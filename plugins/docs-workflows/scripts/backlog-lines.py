@@ -2296,7 +2296,7 @@ def _unprotected(shape):
 
 def cmd_check(top, forms=False):
     """check's answer. forms adds its two keys on formatters, `formatter` or `unprotected`, and check always asks for
-    them; drift-compare.py, whose pages verb prints neither, compares its own answer with this one without them."""
+    them; drift-compare.py, whose pages verb prints `formatter` too, holds its own answer to this one."""
     data, _ = _read_backlog(top)
     try:
         shape = read_shape(data)

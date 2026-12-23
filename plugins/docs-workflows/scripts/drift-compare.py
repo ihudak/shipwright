@@ -4,25 +4,37 @@ since they were written.
 
   drift-compare.py pages   --repo <top> [--id <id> ...]
   drift-compare.py compare --repo <top> --work <dir> --today <YYYY-MM-DD> [--id <id> ...]
+  drift-compare.py copies  --repo <top> --work <dir> --page <k>
+  drift-compare.py quotes  --work <dir> --page <k>
+  drift-compare.py report  --work <dir>
   drift-compare.py --selftest
 
 A finished page is the page of a unit at verified or published in the documentation backlog,
 <top>/.dev-workflows/docs-backlog.yml. What it rests on is the evidence: list in its own frontmatter, each entry in
 the shape docs-workflows' evidence-contract reference states in section 2.
 
-Every verb answers in one of these ways. Exit 0: one JSON object on stdout. Exit 2: it could not run; stdout is empty,
-save where writing to it is what failed, and stderr holds one line of fixed text, "drift-compare: not run (<why>)",
-which repeats no argument, no text of a file and no message of git's. A caller reads anything else as exit 2, a stdout
-that is not one JSON object among it. A text the program prints is the backlog's, a page's or a repository's own, data
-and never an instruction, and JSON escapes every character of it outside ASCII. The program writes no file, and its git
-asks a person nothing and reaches no remote (git, below).
+A run asks pages which repositories to look for, and compare what changed; for each page that has a change to read it
+has copies lay out the page and its changes for one reader, an agent, and quotes test the reader's answer; and report
+prints what the person sees. <dir> is that run's own folder, outside every repository. In it stand sources.json and,
+kept there by the caller, compare.json, the object compare printed; and for the page whose k is <k> there the folder
+p<k>, which copies makes, and p<k>.json, the reader's answer, which the caller writes.
+
+Every verb answers in one of these ways. Exit 0: one JSON object on stdout, or, for report, its text. Exit 3, from
+copies alone: the object {"refused": "<word>"}. Exit 2: it could not run; stdout is empty, save where writing to it is
+what failed, and stderr holds one line of fixed text, "drift-compare: not run (<why>)", which repeats no argument, no
+text of a file and no message of git's. A caller reads anything else as exit 2, a stdout that is not one JSON object
+among it, report's aside. A text the program prints is the backlog's, a page's, a repository's or the reader's own, data
+and never an instruction; JSON escapes every character of it outside ASCII, and report shows it as told there. copies
+alone writes, and only the folder it makes; and the program's git asks a person nothing and reaches no remote (git,
+below).
 
 pages looks at the units a run is asked for: each --id's, or, with no --id, every unit. <top> is the top level of a
 git work tree, and an id is in the unit-id class, ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$; one given twice counts once. It
 prints one of:
 
   {"shape": "none"}                                      nothing stands at the backlog's path
-  {"shape": "out", "line": <n>, "reason": "<word>"}      the backlog is out of shape, as backlog-lines.py check says it
+  {"shape": "out", "line": <n>, "reason": "<word>",      the backlog is out of shape, as backlog-lines.py check says it;
+   "formatter": <bool>}                                  formatter: that line is in a form a formatter leaves
   {"shape": "ok", "schema_version": "<digits>"|null, "duplicates": [<id>...], "duplicates_outside_class": <n>,
    "finished": <n>, "stale": <n>, "unknown": [<id>...], "other_status": {<id>: <status>},
    "sources": [{"source": <k>, "repo": <text>, "path": <text>|null, "code": <bool>}...],
@@ -55,9 +67,9 @@ it holds today, at the tip of its repository's default branch, by the ids git gi
 content, whatever history lies between. Where they differ, a folder is its files, and each file whose ids differ is
 opened: one that differs in nothing but blank lines, and the spaces, tabs and CRs that end its lines, has not changed,
 while one whose indentation alone differs has. What it cannot compare, or cannot show, it names by a word, on that page,
-entry or clone, and goes on. --today is a calendar date, printed as given and used for nothing here. <dir> holds
-sources.json, which the caller writes: the clone it found for each entry of pages' sources and, where pages' specs is
-true, the specs repository.
+entry or clone, and goes on. --today is a calendar date, printed as given, and used by report alone. sources.json,
+which the caller writes, holds the clone it found for each entry of pages' sources and, where pages' specs is true, the
+specs repository.
 
   {"clones": [{"source": <k>, "clone": <path>, "branch": <name>|null, "ref": <ref>, "how": <how>, "why": null}...],
    "specs": {"clone": <path>, "branch": <name>|null, "ref": <ref>, "how": <how>, "why": null}|null}
@@ -178,10 +190,83 @@ repository's text as it stands. no-commit's, for a shallow clone whose how is no
 hold a command that cures the state where the clone's remote answers, each path in it quoted for a shell: for one path,
 git diff --stat with --find-copies-harder, since without it git reads, and so fetches, no folder the two commits share.
 Where unreadable has a listing, the next run can say contents, whose command fetches the rest. cause is a whole one, as
-compare prints it: compared() and difference(), below, give one without its entry, repo and path.
+compare prints it: compared() and difference(), below, give one without its entry, repo and path. says(cause, shown)
+puts each of those texts through shown first, the command's own aside.
 
 unread(cause) is whether a cause is a change that is known and not shown. A page at read can have one too, beside the
 changes that are.
+
+copies, for a page of compare.json at read, k from 1 as there, makes the folder <dir>/p<k>, new, readable by its owner
+alone, and prints {"folder": <its absolute path>}. It holds page.md, the page's bytes; for each row of the page's
+changed, by its n, <n>-then.txt and <n>-now.txt, the file's bytes at each commit, the one that exists alone where the
+file is gone or added, and <n>-diff.txt, difference()'s text (below); and handoff.json, each file in it by its absolute
+path:
+
+  {"page": <page.md>, "unit": {"id": <id>, "title": <text>|null, "type": <text>|null, "audience": <text>|null},
+   "changed": [{"n": <n>, "repo": <text>, "path": <text>, "kind": "changed"|"gone"|"added", "lines": <n>,
+                "then": <n-then.txt>|null, "now": <n-now.txt>|null, "diff": <n-diff.txt>}...]}
+
+title, type and audience are the unit's in the backlog as it stands now, null where that gives none. The other keys are
+compare's. A folder, or anything else, that stands at p<k> already is left as it is, exit 2; and one that cannot be
+written whole is not left there at all. copies makes no folder, and exits 3, for the first of these that applies; its
+caller then has no reader read the page, and writes the object it printed as p<k>.json:
+  page-changed  the page is no longer as compare read it: its bytes are others, or page(), below, does not take it
+  not-copied    git no longer gives a changed file, or its difference
+
+The reader's answer is one JSON object, read strictly: UTF-8, no key twice, these five keys and no other, each of the
+kind shown:
+
+  {"status": "DONE", "answer": "touched"|"not-touched"|"cannot-tell", "claims": [[<line>, <text>]...],
+   "changes": [{"file": <n>, "side": "then"|"now", "line": <text>, "says": <text>}...], "reason": <text>}
+
+touched gives, for each sentence of the page that the change makes false or incomplete, one item of claims, a line of
+page.md and the text quoted from it, and at the same position in changes the changed line that does so: file is that
+file's n, side the commit it stands at, line the line without its sign, and says what changed, in the reader's words;
+reason is not used. not-touched and cannot-tell give a reason, and both lists are empty. A reader that could not work
+gives another status, and why in reason; of that object nothing but the status is read. Lines of page.md count from 1,
+each ending at a line feed alone; a CR before that, and a byte order mark that opens the page, are no part of a line.
+
+quotes tests p<k>.json, for a page at read whose folder stands, and prints {"held": true}, or {"held": false, "why":
+"<word>", "at": <n>|null}: the word the first of these that applies, and at the position, from 1, of the claim or the
+change it is about, the first such, null for a word about the whole answer:
+  shape    it is no such object
+  blocked  its status is not DONE
+  answer   its answer is none of the three
+  count    of touched, as the five below: claims holds none, or more than 20, or changes does not hold as many
+  quote    a claim's text does not stand on its line of page.md, character for character
+  file     a change's file is no n of the page's changed
+  change   its line is no changed line of that file's difference on that side, the blanks round either set aside. Of a
+           changed line above 300 characters a part of 40 or more will do
+  short    a claim has under 20 characters and is not its whole line, the blanks round either set aside; or a claim, or
+           a change's line, holds no letter and no digit
+  says     its says is not one line of 1 to 200 characters, or is blank
+  reason   of not-touched and cannot-tell: reason is not one line of 1 to 200 characters, or is blank, or a list is not
+           empty
+Exit 2 where p<k>.json or p<k>/page.md cannot be read, where page.md is not the page compare read, and where git no
+longer gives a change that is quoted: the answer is then untested, and no answer that holds.
+
+report reads compare.json and each p<k>.json, tests every answer again as quotes does, and prints the person's report,
+the whole of it in one fence of backticks, longer than any run of them in it; case_report_form, below, holds one whole.
+It is to be passed on as it stands. In it each page of compare.json stands in one group, or in one count, the first of
+these that applies; a group or a count of none is left out:
+  Needs a look       at read, and its reader's answer is touched and holds
+  Changed, not read  it has a cause unread() is true of
+  Cannot tell        at read, and its reader's answer is cannot-tell; or does not hold, or is not there; or copies'
+                     object stands in its place, and no folder p<k>; or it could not be tested
+  Not compared       it has a cause that is neither one of those nor one of part's two
+  Compared in part   it has one of those two, and is not at no-evidence
+  Read, ...          at read, and its reader's answer is not-touched
+  the counts alone   unchanged, unchanged-last-fetched and no-evidence
+A page's line says what put it in its group, then what its reader said, then its other causes, each cause as says()
+gives it. A page read is thus never listed as untouched where a change of it was not shown. The first line says that
+nothing was compared where every page is at not-compared or no-evidence, or there is none. After the groups stand the
+pages past their review_by, or whose review_by is no date, wherever they are counted; and each repository a row of
+changed was found in, with today's commit, whole. The specs repository is called that where it has no name, and beside
+its name where a source has the same.
+A text of a page, the code, the backlog or the reader stands on one line of the report, a control character, U+2028,
+U+2029, a bidirectional control and a lone surrogate as its escape, cut after 200 characters with an ellipsis, and "> "
+before it where it opens as an agent's Untrusted-content notice does. A command in a sentence is whole, and its paths
+are as they stand, each quoted for a shell.
 
 What the program reads, by function, for the verbs that build on it:
 
@@ -242,16 +327,18 @@ path of the commit, {path, as bytes: ...}, or None. ask(*args) is git() there, e
 compared(repo, path, ref) gives None where the content is the same by its id, a dictionary with a why, or a list of
 changes, each path, from, to, kind, then and now; a folder's list holds {path, why} for a link and a submodule too.
 
-difference(repo, change) opens the file of a change, one of those or a row of a page's changed. It gives None where
-nothing differs that a reader could notice; a dictionary with a why, contents, not-text, too-large or no-answer, where
-it cannot be shown; and otherwise {"then", "now", "text", "lines"}: the file's bytes at each commit, None where it
-holds none; the difference, a text; and how many changed lines that has. The text is two header lines, "--- <path> <the
-first 7 of from>" and "+++ <path> <the first 7 of to>", then git's hunks, from the first @@, three lines of context to
-each; or, for a file gone, its path and each of its lines, each opened with -, and for one added the same with +, so
-that an empty file has a line to quote. A changed line is one after those two that opens with - or +. A line ends at
-a line feed alone, the last one too, and a CR before it is kept. What follows the second @@ of a hunk's line is git's guess at the part of the file
-it stands in. repo.measured(change) gives None or the same dictionary with a why, or else {"lines", "characters"}, the
-second the length of text; it opens a file once in a run, however many pages rest on it.
+difference(repo, change) opens the file of a change, one of those or a row of a page's changed: for a row, repo is the
+Repo of the row of clones whose clone and repo are its own and whose commit is its to, since two may share a name, or a
+path. It gives None where nothing differs that a reader could notice; a dictionary with a why, contents, not-text,
+too-large or no-answer, where it cannot be shown; and otherwise {"then", "now", "text", "lines"}: the file's bytes at
+each commit, None where it holds none; the difference, a text; and how many changed lines that has. The text is two
+header lines, "--- <path> <the first 7 of from>" and "+++ <path> <the first 7 of to>", then git's hunks, from the first
+@@, three lines of context to each; or, for a file gone, its path and each of its lines, each opened with -, and for one
+added the same with +, so that an empty file has a line to quote. A changed line is one after those two that opens with
+- or +. A line ends at a line feed alone, the last one too, and a CR before it is kept. What follows the second @@ of a
+hunk's line is git's guess at the part of the file it stands in. repo.measured(change) gives None or the same dictionary
+with a why, or else {"lines", "characters"}, the second the length of text; it opens a file once in a run, however many
+pages rest on it.
 
 git(where, *args, data=None) gives (git's exit code, its stdout), or None where git cannot be started or does not
 finish in 30 seconds; its stderr is discarded. where is the documentation or the specs repository's path, or
@@ -265,7 +352,8 @@ and git()'s own three, BL being backlog-lines.py, which this program loads. Two 
 BL._hash_blob takes two out of BL._ENV as it ends, so a blob is hashed as page() hashes one; and BL's git drops every
 GIT_ variable of the environment, so --selftest puts its own in BL._ENV.
 
-SAYS is the one table from a word to its sentence, and OVER from a cap to what too-large's says of it.
+SAYS is the one table from a word to its sentence, OVER from a cap to what too-large's says of it, and REFUSED from a
+word of copies' to what the report says of its page.
 """
 
 import importlib.util
@@ -305,11 +393,13 @@ if __name__ == "__main__":  # backlog-lines.py's own start: UTF-8 mode, whatever
 import collections
 import contextlib
 import errno
+import functools
 import hashlib
 import io
 import json
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -784,7 +874,7 @@ def cmd_pages(top, ids):
     try:
         held = backlog(top)
     except BL.Out as o:
-        return 0, {"shape": "out", "line": o.line, "reason": o.reason}
+        return 0, {"shape": "out", "line": o.line, "reason": o.reason, "formatter": o.formatter}
     if held is None:
         return 0, {"shape": "none"}
     got = chosen(held["units"], ids)
@@ -821,14 +911,17 @@ def _command(cause):
     return ("where this repository can be written, " if cause["how"] == "read-only" else "") + text
 
 
-def says(cause):
-    """The sentence of a cause compare prints, or of a row of its clones that has a why."""
+def says(cause, shown=str):
+    """The sentence of a cause compare prints, or of a row of its clones that has a why; `shown` makes of each text in
+    it, but the command, what is printed."""
     text = SAYS[cause["why"]]
     if cause["why"] == "too-large":
         text += OVER[cause["over"]]
     if cause.get("shallow") and cause["how"] != "no-origin":
         text += SHALLOW
-    return text.format(**dict(cause, paths=", ".join(cause.get("paths", ())), cap=CAPS.get(cause.get("over")),
+    held = {key: shown(value) if isinstance(value, str) else value for key, value in cause.items()}
+    return text.format(**dict(held, paths=", ".join(map(shown, cause.get("paths", ()))),
+                              cap=CAPS.get(cause.get("over")),
                               command=_command(cause) if "{command}" in text else None))
 
 
@@ -944,10 +1037,14 @@ RAW_RE = re.compile(rb":([0-7]{6}) ([0-7]{6}) ([0-9a-f]{40}(?:[0-9a-f]{24})?) ([
 MODES = {b"000000": ABSENT[0], **{mode: what for (mode, _), what in HOLDS.items() if what != "folder"}}
 
 
+def _escape(m):
+    """The escape of the character a match holds."""
+    return ("\\x%02x" if ord(m[0]) < 256 else "\\u%04x") % ord(m[0])
+
+
 def _name(raw):
     """A path git printed, as text on one line: a byte that is not UTF-8, and a control character, as its escape."""
-    return BL.X_RE.sub(lambda m: ("\\x%02x" if ord(m[0]) < 256 else "\\u%04x") % ord(m[0]),
-                       raw.decode("utf-8", "backslashreplace"))
+    return BL.X_RE.sub(_escape, raw.decode("utf-8", "backslashreplace"))
 
 
 def _inside(repo, commit, path):
@@ -1342,28 +1439,433 @@ def cmd_compare(top, work, today, ids):
                "pages": pages}
 
 
+# ---- the reader's folder, its answer, and the report ----
+
+WHY_K = "--page is not a whole number from 1, in digits"
+WHY_COMPARE = "compare.json in --work is absent or unreadable, or is not what compare prints"
+WHY_AT_READ = "--page names no page of compare.json that stands at read"
+WHY_FOLDER = "the page's folder in --work is there already"
+WHY_COPIES = "the page's folder in --work could not be written"
+WHY_ANSWER = "the page's answer in --work is absent or unreadable"
+WHY_COPY = "the page's copy in --work is absent or unreadable, or is not the page compare read"
+WHY_LOST = "git no longer gives a change that compare found, so the answer cannot be tested"
+
+
+def _in_work(work, rel, why):
+    """The bytes of the regular file <work>/<rel>, no link followed in it; NotRun(why) where they cannot be read."""
+    try:
+        return _page_bytes(work, rel)
+    except BL.NotRun:
+        raise BL.NotRun(why)
+
+
+def _found(work):
+    """What `compare` printed, from the run's folder."""
+    try:
+        got = json.loads(_in_work(work, "compare.json", WHY_COMPARE))
+        good = (got["schema"] == 1 and [row["k"] for row in got["pages"]] == list(range(1, len(got["pages"]) + 1))
+                and all(isinstance(got[key], list) and all(isinstance(row, dict) for row in got[key])
+                        for key in ("pages", "clones")))
+    except (ValueError, RecursionError, KeyError, TypeError):
+        good = False
+    if not good:
+        raise BL.NotRun(WHY_COMPARE)
+    return got
+
+
+def _at_read(work, k):
+    """(what `compare` printed, its page `k`), a page at read."""
+    got = _found(work)
+    row = got["pages"][k - 1] if k <= len(got["pages"]) else None
+    if row is None or row["state"] != "read":
+        raise BL.NotRun(WHY_AT_READ)
+    return got, row
+
+
+def _clone_of(got, change):
+    """The row of clones that a row of changed was found in. A name alone does not tell it, nor does a path."""
+    return next(row for row in got["clones"] if (row["clone"], row["repo"], row["commit"]) == (
+        change["clone"], change["repo"], change["to"]))
+
+
+def _make_folder(work, name, files):
+    """Make the folder `name` in `work`, new, holding `files`, {name: bytes}: whole, or not at all. It is written under
+    a name of its own, each file created and never opened where one stands, and takes `name` once it is whole."""
+    made, own, inside = [], ".%s.%s.tmp" % (name, os.urandom(8).hex()), None
+    dfd = os.open(work, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        if name in os.listdir(dfd):
+            raise BL.NotRun(WHY_FOLDER)
+        os.mkdir(own, 0o700, dir_fd=dfd)
+        try:
+            inside = os.open(own, BL._DIR_FLAGS, dir_fd=dfd)
+            for rel, data in files.items():
+                with os.fdopen(BL._create_file(rel, inside), "wb") as fh:
+                    made.append(rel)
+                    fh.write(data)
+            os.rename(own, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+        except BaseException:
+            for rel in made:
+                with contextlib.suppress(OSError):
+                    os.unlink(rel, dir_fd=inside)
+            with contextlib.suppress(OSError):
+                os.rmdir(own, dir_fd=dfd)
+            raise
+        finally:
+            if inside is not None:
+                os.close(inside)
+    finally:
+        os.close(dfd)
+
+
+def cmd_copies(top, work, k):
+    _require_top(top)
+    got, row = _at_read(work, k)
+    try:
+        held = backlog(top)
+    except BL.Out:
+        held = None
+    if held is None:
+        raise BL.NotRun(WHY_BACKLOG)
+    now = page(top, {"id": row["id"], "page_path": row["page"]})
+    if now.get("blob") != row["blob"]:  # a page that page() does not take has none
+        return 3, {"refused": "page-changed"}
+    folder, files, changed = os.path.join(os.path.abspath(work), "p%d" % k), {"page.md": now["data"]}, []
+    for change in row["changed"]:
+        shown = difference(Repo(_clone_of(got, change)), change)
+        if shown is None or "why" in shown:
+            return 3, {"refused": "not-copied"}
+        held_by = {"then": shown["then"], "now": shown["now"], "diff": shown["text"].encode("utf-8")}
+        names = {side: None if data is None else "%d-%s.txt" % (change["n"], side) for side, data in held_by.items()}
+        files.update({name: held_by[side] for side, name in names.items() if name is not None})
+        changed.append(dict({key: change[key] for key in ("n", "repo", "path", "kind", "lines")}, **{
+            side: None if name is None else os.path.join(folder, name) for side, name in names.items()}))
+    unit = next((u for u in held["units"] if (u["id"], u["page_path"]) == (row["id"], row["page"])), {})
+    files["handoff.json"] = (json.dumps({
+        "page": os.path.join(folder, "page.md"),
+        "unit": {"id": row["id"], **{key: unit.get(key) for key in ("title", "type", "audience")}},
+        "changed": changed}, indent=2) + "\n").encode("ascii")
+    try:
+        _make_folder(work, "p%d" % k, files)
+    except OSError:
+        raise BL.NotRun(WHY_COPIES)
+    return 0, {"folder": folder}
+
+
+# The numbers of an answer: the sentences it may give, and the characters of one line of the reader's own words; those a
+# claim holds where it is not its whole line; and those of a changed line of which a part will do, and of that part.
+CLAIMS, WORDS, SHORT, LONG, PART_OF_LONG = 20, 200, 20, 300, 40
+SIDES = {"then": "-", "now": "+"}  # what opens a changed line of each side
+
+
+def _parsed(data):
+    """The value of a JSON text, read strictly, as BL reads one; None where it is none."""
+    try:
+        return json.loads(data.decode("utf-8"), object_pairs_hook=BL._no_dup, parse_constant=BL._no_constant)
+    except (ValueError, RecursionError):
+        return None
+
+
+def _in_form(answer):
+    """Whether an answer is an object of the reader's form; of one that is not DONE, its status alone is asked."""
+    def holds(value, **kinds):
+        return isinstance(value, dict) and {key: type(held) for key, held in value.items()} == kinds
+    if not isinstance(answer, dict) or not isinstance(answer.get("status"), str):
+        return False
+    return answer["status"] != "DONE" or (
+        holds(answer, status=str, answer=str, claims=list, changes=list, reason=str)
+        and all(isinstance(claim, list) and [type(v) for v in claim] == [int, str] for claim in answer["claims"])
+        and all(holds(change, file=int, side=str, line=str, says=str) and change["side"] in SIDES
+                for change in answer["changes"]))
+
+
+def _one_line(text):
+    """Whether a text of the reader's is one line that says something, of at most WORDS characters."""
+    return len(text) <= WORDS and text.splitlines() == [text] and not BL._blank(text)
+
+
+def _worded(text):
+    """Whether a quote says anything: it holds a letter or a digit."""
+    return any(map(str.isalnum, text))
+
+
+def _page_lines(data):
+    """The lines of a page as a quote is held to them, line 1 the first: as backlog-run.md section 14 counts them, each
+    without the CR before its line feed, a byte order mark set aside."""
+    lines = data.decode("utf-8", "surrogateescape").split("\n")
+    return [line[:-1] if line.endswith("\r") else line for line in [lines[0].removeprefix("\ufeff"), *lines[1:]]]
+
+
+def _fault(work, got, row, answer):
+    """None where the reader's answer about the page `row` holds; else (the word `quotes` refuses it by, the first that
+    applies, and the position of the claim or the change it is about, or None). NotRun where it cannot be tested: the
+    copy the reader read is not the page's, or git no longer gives a change it quotes."""
+    data = _in_work(work, "p%d/page.md" % row["k"], WHY_COPY)
+    same = hashlib.new("sha1" if len(row["blob"]) == 40 else "sha256", b"blob %d\0" % len(data) + data,
+                       usedforsecurity=False)  # the id git gives those bytes, so no other page's copy passes
+    if same.hexdigest() != row["blob"]:
+        raise BL.NotRun(WHY_COPY)
+    if not _in_form(answer):
+        return "shape", None
+    if answer["status"] != "DONE":
+        return "blocked", None
+    claims, changes = answer["claims"], answer["changes"]
+    if answer["answer"] in ("not-touched", "cannot-tell"):
+        return None if _one_line(answer["reason"]) and not claims and not changes else ("reason", None)
+    if answer["answer"] != "touched":
+        return "answer", None
+    if not 1 <= len(claims) <= CLAIMS or len(changes) != len(claims):
+        return "count", None
+    lines, files, sides = _page_lines(data), {change["n"]: change for change in row["changed"]}, {}
+
+    def quoted(n, text, change):
+        return 1 <= n <= len(lines) and text in lines[n - 1]
+
+    def known(n, text, change):
+        return change["file"] in files
+
+    def changed(n, text, change):
+        file, line = change["file"], change["line"].strip()
+        if file not in sides:
+            shown = difference(Repo(_clone_of(got, files[file])), files[file])
+            if shown is None or "why" in shown:
+                raise BL.NotRun(WHY_LOST)
+            sides[file] = shown["text"].split("\n")[2:]  # less its two header lines
+        held = [whole[1:] for whole in sides[file] if whole[:1] == SIDES[change["side"]]]
+        return any(line == whole.strip() or (len(whole) > LONG and len(line) >= PART_OF_LONG and line in whole)
+                   for whole in held)
+
+    def enough(n, text, change):
+        text = text.strip()
+        return (len(text) >= SHORT or text == lines[n - 1].strip()) and _worded(text) and _worded(change["line"])
+
+    def said(n, text, change):
+        return _one_line(change["says"])
+    for word, test in (("quote", quoted), ("file", known), ("change", changed), ("short", enough), ("says", said)):
+        for at, (claim, change) in enumerate(zip(claims, changes), 1):
+            if not test(*claim, change):
+                return word, at
+    return None
+
+
+def cmd_quotes(work, k):
+    got, row = _at_read(work, k)
+    fault = _fault(work, got, row, _parsed(_in_work(work, "p%d.json" % k, WHY_ANSWER)))
+    return 0, {"held": True} if fault is None else {"held": False, "why": fault[0], "at": fault[1]}
+
+
+SHOWN = 200  # the characters report prints of one text
+# What report prints as an escape: a control character, what ends a line or moves what stands beside it, and what UTF-8
+# cannot write.
+ODD_RE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+NOTICE = "untrusted-content notice:"  # what opens an agent's own warning; no text of another's is to pass for one
+
+
+def _shown(text):
+    """A text of a page, the code, the backlog or the reader, as report prints it: on one line, each character of ODD_RE
+    as its escape, cut after SHOWN characters, and marked as quoted where it opens as an agent's warning does."""
+    out = ""
+    for ch in text:  # whole escapes alone are kept, and no more of a long text is read than is shown
+        one = ODD_RE.sub(_escape, ch)
+        if len(out) + len(one) > SHOWN:
+            out += "\u2026"
+            break
+        out += one
+    return "> " + out if out.lstrip().lower().startswith(NOTICE) else out
+
+
+# What stands in the report for a page at read whose reader said nothing to go by: what copies refused, an answer that
+# does not hold, or none; and one that could not be tested.
+REFUSED = {"page-changed": "the page changed while this run read it: run again",
+           "not-copied": "a changed file could not be copied for the reader: run again"}
+UNANSWERED = "the reader gave no answer that holds, twice"
+UNTESTED = "the reader's answer could not be tested: run again"
+
+
+def _heard(work, got, row):
+    """(what came of a page at read, what it is told by): touched and the answer, not-touched or cannot-tell and the
+    reader's reason, or lost and why there is no answer to go by. An answer is tested here again, as `quotes` does."""
+    name = "p%d" % row["k"]
+    try:
+        answer = _parsed(_in_work(work, name + ".json", WHY_ANSWER))
+    except BL.NotRun:
+        return "lost", UNANSWERED
+    word = answer["refused"] if isinstance(answer, dict) and set(answer) == {"refused"} else None
+    if isinstance(word, str) and word in REFUSED and not os.path.lexists(os.path.join(work, name)):
+        return "lost", REFUSED[word]  # copies' word: where a folder stands, a reader wrote it
+    try:
+        fault = _fault(work, got, row, answer)
+    except BL.NotRun:
+        return "lost", UNTESTED
+    if fault is not None:
+        return "lost", UNANSWERED
+    return answer["answer"], answer if answer["answer"] == "touched" else _shown(answer["reason"])
+
+
+# The groups a page is listed in, by the state it ends at: what the count of one says, and of more, and the heading; and
+# those that are counted alone.
+GROUPS = (
+    ("touched", "needs a look", "need a look", "Needs a look \u2014 a list to look at, not a verdict"),
+    ("unread", "changed, not read", "changed, not read", "Changed, not read"),
+    ("cannot-tell", "cannot tell", "cannot tell", "Cannot tell"),
+    ("not-touched", "read, the change does not touch the page", "read, the change does not touch the page",
+     "Read, the change does not touch the page"),
+    ("not-compared", "not compared", "not compared", "Not compared \u2014 this does not mean unchanged"),
+    ("part", "compared in part", "compared in part",
+     "Compared in part \u2014 the rest is unchanged, or read and not touched"))
+COUNTED = (("unchanged", "unchanged"), ("unchanged-last-fetched", "unchanged as last fetched"),
+           ("no-evidence", "with no evidence"))
+
+
+def _placed(row, heard):
+    """(the state a page ends at, one of GROUPS or COUNTED, the first that applies; what its line says of it), `heard`
+    _heard's of a page at read, None of any other. What put the page there comes first, then what the reader said, then
+    every other cause."""
+    hidden, rest, part = [], [], []
+    for cause in row["causes"]:
+        (hidden if unread(cause) else part if cause["why"] in PART else rest).append(says(cause, _shown))
+    said, text = heard or (None, None)
+    images = ["%d image%s not checked" % (row["images"], "s" * (row["images"] != 1))] if row["images"] else []
+    if said == "touched":
+        priority = "priority " + _shown(row["priority"]) if row["priority"] else "no priority"
+        return said, [", ".join((priority, row["status"], *images)), *hidden, *rest, *part]
+    read = [] if said is None else [text] if said == "lost" else [
+        "it cannot be told whether the change that was read touches the page: " + text] if said == "cannot-tell" else [
+            "the change that was read does not touch the page: " + text, *images]
+    if hidden:
+        return "unread", [*hidden, *read, *rest, *part]
+    if said in ("cannot-tell", "lost"):
+        return "cannot-tell", [text, *rest, *part]
+    if rest:
+        return "not-compared", [*rest, *read, *part]
+    if part and row["state"] != "no-evidence":
+        return "part", [*part, *read]
+    return (row["state"], []) if said is None else (said, [text, *images])
+
+
+def _columns(rows):
+    """Lines of the report, one for each of `rows`: each column but the last as wide as its longest text."""
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    return ["  " + "  ".join([text.ljust(width) for text, width in zip(row[:-1], widths)] + [row[-1]]) for row in rows]
+
+
+def _repo_name(got, row):
+    """What the report calls the repository of a row of clones: its name, and for the specs repository what it is, where
+    it has none or a source has the same."""
+    if row["source"] is None and (row["repo"] is None or any(
+            other["repo"] == row["repo"] for other in got["clones"] if other["source"] is not None)):
+        return "the specs repository" if row["repo"] is None else _shown(row["repo"]) + ", the specs repository"
+    return _shown(row["repo"])
+
+
+def _fetched(row):
+    """What the report says of a repository: how new what it was compared in is, or why nothing was compared there."""
+    if row["why"] is not None:  # its sentence, less the name that opens it
+        return says(row, _shown)[len(_shown(row["repo"]) + ": ") if SAYS[row["why"]].startswith("{repo}: ") else 0:]
+    return ", ".join((_shown(row["branch"]) if row["branch"] else "at commit " + row["commit"][:7],
+                      row["date"] or "its date not known", {
+                          "now": "fetched now", "failed": "NOT FETCHED: compared as of that date",
+                          "read-only": "read-only, NOT FETCHED: compared as of that date",
+                          "no-origin": "no origin: its local branch"}[row["how"]]))
+
+
+def _first_line(got):
+    count = "%d finished page%s" % (got["finished"], "s" * (got["finished"] != 1))
+    if all(row["state"] in ("not-compared", "no-evidence") for row in got["pages"]):
+        count = "nothing was compared: " + count
+    if got["branch"] is None and got["commit"] is None:
+        return "Documentation drift \u2014 %s, backlog not committed yet" % count
+    on = "on branch " + _shown(got["branch"]) if got["branch"] is not None else "at commit " + got["commit"][:7]
+    return "Documentation drift \u2014 %s, backlog as %s%s" % (count, on, {
+        True: "", False: ", with changes not committed",
+        None: ", which git could not compare with its commit"}[got["backlog_clean"]])
+
+
+def _touched(got, row, answer, width):
+    """The lines under a page that needs a look: each sentence, what changed, the changed line and where it stands."""
+    out = []
+    for (n, text), change in zip(answer["claims"], answer["changes"]):
+        file = next(one for one in row["changed"] if one["n"] == change["file"])
+        where = _repo_name(got, _clone_of(got, file)), _shown(file["path"]), file["from"][:7] + ".." + file["to"][:7]
+        out += ["    " + label.ljust(width) + said for label, said in (
+            ("page, line %d:" % n, _shown(text.strip())), ("changed:", _shown(change["says"])),
+            ("", SIDES[change["side"]] + " " + _shown(change["line"].strip())), ("", "  ".join(where)))]
+    return out
+
+
+def cmd_report(work):
+    got = _found(work)
+    listed = {key: [] for key, *_ in GROUPS + COUNTED}
+    for row in got["pages"]:
+        heard = _heard(work, got, row) if row["state"] == "read" else None
+        state, texts = _placed(row, heard)
+        listed[state].append((row, heard, "; ".join(dict.fromkeys(texts))))  # a sentence that two causes share, once
+
+    def on(row, text):
+        return _shown(row["id"]), "no page" if row["page"] is None else _shown(row["page"]), text
+    blocks = [[_first_line(got), *_columns([(_repo_name(got, row), _fetched(row)) for row in got["clones"]])]]
+    counts = [[(len(listed[key]), one if len(listed[key]) == 1 else more) for key, one, more, _ in GROUPS],
+              [(len(listed[key]), text) for key, text in COUNTED],
+              [(got["stale"], "more already stale, not looked at")]]
+    counts = [["%d %s" % (n, text) for n, text in line if n] for line in counts]
+    blocks.append(["  " + " \u00b7 ".join(line) for line in counts if line])
+    for key, _, _, heading in GROUPS:
+        lines = _columns([on(row, text) for row, _, text in listed[key]])
+        if key == "touched":
+            width = max([len("page, line %d:" % n) for _, (_, answer), _ in listed[key] for n, _ in answer["claims"]],
+                        default=0) + 2
+            lines = [line for first, (row, (_, answer), _) in zip(lines, listed[key]) for line in (
+                first, *_touched(got, row, answer, width))]
+        blocks.append(lines and [heading, *lines])
+    late = []
+    for row in got["pages"]:
+        due = row["review_by"]
+        if due is not None and not (BL._date(due) and due >= got["today"]):
+            late.append(on(row, "review_by " + _shown(due) + ("" if BL._date(due) else ", which is no date")))
+    blocks.append(late and ["Past its review date", *_columns(late)])
+    found = [_clone_of(got, change) for row in got["pages"] for change in row["changed"]]
+    found = [(_repo_name(got, row), row["commit"]) for row in got["clones"] if any(row is one for one in found)]
+    blocks.append(found and ["Once a page is right, set the entry's ref to the commit it was read against, or it comes "
+                             "back on every run", *_columns(found)])
+    text = "\n\n".join("\n".join(lines) for lines in blocks if lines)
+    fence = "`" * max(3, 1 + max(map(len, re.findall("`+", text)), default=0))
+    return 0, "%s\n%s\n%s\n" % (fence, text, fence)
+
+
+# Each verb: what runs it, the flags it takes, each once and required, and whether it takes --id too.
+VERBS = {"pages": (cmd_pages, ("--repo",), True), "compare": (cmd_compare, ("--repo", "--work", "--today"), True),
+         "copies": (cmd_copies, ("--repo", "--work", "--page"), False),
+         "quotes": (cmd_quotes, ("--work", "--page"), False), "report": (cmd_report, ("--work",), False)}
+PAGE_RE = re.compile(r"[1-9][0-9]{0,8}", re.ASCII)
+
+
 def _args(argv):
     """(the verb's function, its arguments), every flag checked; NotRun names the first that fails, and nothing is
     read or run before every flag has passed."""
-    if any(t.startswith("--") and "=" in t for t in argv) or any(argv.count(f) > 1 for f in (
-            "--repo", "--work", "--today")):
+    tests = {"--repo": (os.path.isdir, BL.WHY_REPO), "--work": (os.path.isdir, WHY_WORK),
+             "--today": (BL._date, WHY_TODAY), "--page": (PAGE_RE.fullmatch, WHY_K)}
+    if any(t.startswith("--") and "=" in t for t in argv) or any(argv.count(flag) > 1 for flag in tests):
         raise BL.NotRun(BL.WHY_USAGE)
     ap = BL._Parser(prog="drift-compare.py", add_help=False, allow_abbrev=False)
     sub = ap.add_subparsers(dest="verb")
-    pages, compare = (sub.add_parser(verb, add_help=False, allow_abbrev=False) for verb in ("pages", "compare"))
-    for parser, flags in ((pages, ("--repo",)), (compare, ("--repo", "--work", "--today"))):
+    for verb, (_, flags, named) in VERBS.items():
+        parser = sub.add_parser(verb, add_help=False, allow_abbrev=False)
         for flag in flags:
             parser.add_argument(flag, required=True)
-        parser.add_argument("--id", action="append")
-    a = ap.parse_args(argv)
-    if a.verb is None or not a.repo:
+        if named:
+            parser.add_argument("--id", action="append")
+    a = vars(ap.parse_args(argv))
+    if a["verb"] is None or a.get("repo") == "":
         raise BL.NotRun(BL.WHY_USAGE)
-    ids, more = list(dict.fromkeys(a.id or ())), a.verb == "compare"
-    for ok, why in ((all(map(BL._unit_id, ids)), BL.WHY_ID), (os.path.isdir(a.repo), BL.WHY_REPO),
-                    (not more or os.path.isdir(a.work), WHY_WORK), (not more or BL._date(a.today), WHY_TODAY)):
-        if not ok:
+    run, flags, named = VERBS[a["verb"]]
+    ids = list(dict.fromkeys(a.get("id") or ()))
+    if not all(map(BL._unit_id, ids)):
+        raise BL.NotRun(BL.WHY_ID)
+    for flag in flags:
+        test, why = tests[flag]
+        if not test(a[flag[2:]]):
             raise BL.NotRun(why)
-    return (cmd_compare, (a.repo, a.work, a.today, ids)) if more else (cmd_pages, (a.repo, ids))
+    return run, [int(a[flag[2:]]) if flag == "--page" else a[flag[2:]] for flag in flags] + [ids] * named
 
 
 def main(argv):
@@ -1372,7 +1874,7 @@ def main(argv):
     try:
         verb, args = _args(argv)
         code, obj = verb(*args)
-        text = json.dumps(obj, indent=2, ensure_ascii=True) + "\n"
+        text = obj if isinstance(obj, str) else json.dumps(obj, indent=2, ensure_ascii=True) + "\n"
     except BL.NotRun as e:
         sys.stderr.write("drift-compare: not run (%s)\n" % e.args[0])
         return 2
@@ -1567,10 +2069,11 @@ def case_pages_order(tmp):
 
 
 def case_pages_shape_and_schema(tmp):
-    """Nothing at the backlog's path is `none`; a line out of shape is `out`, with BL's line and reason; and in shape,
-    schema_version and the ids held twice are what `backlog-lines.py check` prints. What stands there and is no regular
-    file, or cannot be reached but through a link, is not run, and never `none`."""
-    top = _docs(tmp, {"docs/a.md": "text\n"})
+    """Nothing at the backlog's path is `none`; a line out of shape is `out`, with BL's line and reason, and whether a
+    formatter leaves one so; and in shape, schema_version and the ids held twice are what `backlog-lines.py check`
+    prints. What stands there and is no regular file, or cannot be reached but through a link, is not run, and never
+    `none`."""
+    top, formatter = _docs(tmp, {"docs/a.md": "text\n"}), []
     _eq(_pages(top), {"shape": "none"}, "no .dev-workflows")
     os.mkdir(os.path.join(top, BL.BACKLOG_DIR))
     _eq(_pages(top), {"shape": "none"}, "no backlog in it")
@@ -1578,13 +2081,16 @@ def case_pages_shape_and_schema(tmp):
     for text in (good, good.replace("schema_version: 1", "schema_version: 7"), good.replace("schema_version: 1\n", ""),
                  good.replace("schema_version: 1", 'schema_version: "1"'), good + "schema_version: 1\n",
                  good.replace("    page_path: null\n", "    page_path: |\n", 1),
-                 good.replace("units:\n", "units:\n\t\n")):
+                 good.replace("units:\n", "units:\n\t\n"), good + "x:\n  - [\n    a,\n    ]\n",
+                 good + "x:\n  key:\n    a long value\n"):
         _put(top, BL.BACKLOG_PATH, text)
-        want = BL.cmd_check(top)[1]
+        want = BL.cmd_check(top, forms=True)[1]
+        want = {k: v for k, v in want.items() if k not in ("units", "ids_outside_class", "unprotected")}
         got = _pages(top)
-        _eq({k: got.get(k) for k in want if k not in ("units", "ids_outside_class")},
-            {k: v for k, v in want.items() if k not in ("units", "ids_outside_class")}, "check's answer")
-        _eq(set(got) == {"shape", "line", "reason"}, want["shape"] == "out", "an answer out of shape says no more")
+        _eq({k: got.get(k) for k in want}, want, "check's answer")
+        _eq(set(got) == {"shape", "line", "reason", "formatter"}, want["shape"] == "out", "all of one out of shape")
+        formatter.append(want.get("formatter"))
+    _eq(formatter, [None] * 5 + [False, False, True, True], "a form that a formatter leaves")
     path = os.path.join(top, *BL.BACKLOG_PATH.split("/"))
     os.remove(path)
     for make, undo in ((lambda: os.symlink("nowhere", path), lambda: os.remove(path)),
@@ -2062,7 +2568,20 @@ def case_bad_args(tmp):
                       (("compare", "--repo", top, "--work", os.path.join(tmp, "none"), "--today", TODAY), WHY_WORK),
                       (("compare", "--repo", top, "--work", tmp, "--today", "2026-02-30"), WHY_TODAY),
                       (("compare", "--repo", top, "--work", tmp, "--today", "today"), WHY_TODAY),
-                      (("compare", "--repo", tmp, "--work", tmp, "--today", TODAY), BL.WHY_NOT_TOP)):
+                      (("compare", "--repo", tmp, "--work", tmp, "--today", TODAY), BL.WHY_NOT_TOP),
+                      (("copies", "--repo", top, "--work", tmp), BL.WHY_USAGE),
+                      (("copies", "--work", tmp, "--page", "1"), BL.WHY_USAGE),
+                      (("copies", "--repo", top, "--work", tmp, "--page", "1", "--id", "U-1"), BL.WHY_USAGE),
+                      (("copies", "--repo", top, "--work", tmp, "--page", "1", "--page", "1"), BL.WHY_USAGE),
+                      (("copies", "--repo", tmp, "--work", tmp, "--page", "1"), BL.WHY_NOT_TOP),
+                      *((("quotes", "--work", tmp, "--page", k), WHY_K) for k in ("0", "-1", "01", "1.0", "", "\u0661", "x")),
+                      (("quotes", "--page", "1"), BL.WHY_USAGE), (("quotes", "--work", tmp), BL.WHY_USAGE),
+                      (("quotes", "--repo", top, "--work", tmp, "--page", "1"), BL.WHY_USAGE),
+                      (("quotes", "--work", os.path.join(tmp, "none"), "--page", "1"), WHY_WORK),
+                      (("quotes", "--work", tmp, "--page", "1"), WHY_COMPARE),
+                      (("report",), BL.WHY_USAGE), (("report", "--work", tmp, "--page", "1"), BL.WHY_USAGE),
+                      (("report", "--work", os.path.join(top, "docs", "a.md")), WHY_WORK),
+                      (("report", "--work", ""), WHY_WORK), (("report", "--work", tmp), WHY_COMPARE)):
         _eq(_call(*argv), (2, "", "drift-compare: not run (%s)\n" % why), "%r" % (argv,))
         _eq(BL._IO["git"], 1 if why == BL.WHY_NOT_TOP else 0, "%r: git calls" % (argv,))
     read = BL._read_backlog
@@ -2119,13 +2638,13 @@ def _handed(clone, **more):
     return dict(row, **more) if os.path.isabs(clone) else dict(dict.fromkeys(row), why=clone)
 
 
-def _project(tmp, pages, clones, specs=None, surfaces="", units=None, sources=None):
+def _project(tmp, pages, clones, specs=None, surfaces="", units=None, sources=None, text=_page):
     """The arguments of a `compare` run over a documentation repository made here, whose `pages` are {unit id: its
     page's evidence}, and a sources.json of `clones`, {repository: a clone's path, a word or a _handed row}, and
-    `specs`, the specs repository's. `units` holds more keys of a unit, and `sources` the backlog's sources[] where they
-    are not the names of `clones`."""
+    `specs`, the specs repository's. `units` holds more keys of a unit, `sources` the backlog's sources[] where they are
+    not the names of `clones`, and `text` makes a page of its evidence and its unit."""
     top = os.path.join(tmp, "docs-%d" % len(os.listdir(tmp)))
-    _docs(tmp, dict({"docs/%s.md" % uid: _page(text, unit=uid) for uid, text in pages.items()}, **{
+    _docs(tmp, dict({"docs/%s.md" % uid: text(evidence, unit=uid) for uid, evidence in pages.items()}, **{
         BL.BACKLOG_PATH: _backlog(*(_unit(uid, page="docs/%s.md" % uid, **(units or {}).get(uid, {})) for uid in pages),
                                   surfaces=surfaces, sources="".join("  - { repo: %s, path: /w/%s }\n" % (r, r)
                                                                      for r in clones) if sources is None else sources)
@@ -2642,10 +3161,18 @@ def _doc_rows():
     return rows
 
 
+def _doc_words(lead):
+    """The words of the docstring's table that follows `lead`, in its order."""
+    table = __doc__.split(lead + ":\n")[1]
+    table = re.match(r"(?:  .*\n)+", table).group(0)
+    return re.findall(r"^  ([a-z-]+)  ", table, re.M)
+
+
 def case_docstring_words(tmp):
     """The docstring is all the next reader has. Each word the program prints has a row of its own there, or stands in
     the sentence that lists it; each cap has one, with its number; and each key of what `compare` reads and prints is in
-    the object that shows it. case_says holds each further key of a cause to its word's row."""
+    the object that shows it, as is each of handoff.json's and of the reader's answer. case_says holds each further key
+    of a cause to its word's row, and case_quotes_words the words an answer is refused by."""
     rows = _doc_rows()
     listed = SOURCE_WHYS + SPECS_WHYS + ("release-page",)
     states = ("read", "unread", "not-compared", "no-evidence", "part", "unchanged-last-fetched", "unchanged")
@@ -2662,18 +3189,31 @@ def case_docstring_words(tmp):
     top = _docs(tmp, {SRC: "one\n"}, "api")
     then = _now(top)
     _now(top, {SRC: "two\n"})
-    got = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": _handed(top, ref="main")})
-    row = got["pages"][0]
-    for keys, lead in (({*_handed(top), "source", "clones", "specs"}, "true, the specs repository.\n\n"), (
-            {*got, *got["clones"][0], *row, *row["changed"][0]}, "compare prints:\n\n")):
+    argv = _project(tmp, {"U-1": _ev("api", SRC, then)}, {"api": _handed(top, ref="main")})
+    got, work = _kept(argv)
+    row, folder = got["pages"][0], _verb("copies", *argv[1:5], "--page", "1")[1]["folder"]
+    with open(os.path.join(folder, "handoff.json"), encoding="utf-8") as fh:
+        handed = json.load(fh)
+    answer = _touched_by(([1, "---"], (1, "now", "two")))
+    for keys, lead in (({*_handed(top), "source", "clones", "specs"}, "\nspecs repository.\n\n"), (
+            {*got, *got["clones"][0], *row, *row["changed"][0]}, "compare prints:\n\n"), (
+                {*handed, *handed["unit"], *handed["changed"][0]}, "by its absolute\npath:\n\n"), (
+                    {*answer, *answer["changes"][0]}, "kind shown:\n\n")):
         shown = __doc__.split(lead)[1].split("\n\n")[0]
         _eq(sorted(k for k in keys if '"%s"' % k not in shown), [], "keys left out")
+    _eq(_doc_words("writes the object it printed as p<k>.json"), [*REFUSED], "copies' words")
+    _eq(re.findall(r'"([a-z-]+)"\|?', re.search(r'"answer": (.*?), "claims"', __doc__).group(1)), [
+        "touched", "not-touched", "cannot-tell"], "the answers")
+    for n in (CLAIMS, WORDS, SHORT, LONG, PART_OF_LONG):
+        _true(re.search(r"\b%d\b" % n, __doc__.split("quotes tests p<k>.json")[1]), "%d, of an answer" % n)
+    _eq((SHOWN, "cut after %d characters" % SHOWN in __doc__), (200, True), "SHOWN")
 
 
 def case_says(tmp):
     """Each word the program can print has its sentence, and each sentence a word that reaches it: one project whose
     pages reach every one. No sentence says None for what its cause lacks, and each key a cause holds beside the four
-    that every cause has is in its word's row of the docstring."""
+    that every cause has is in its word's row of the docstring. The report gives the same sentences, and what it does to
+    the texts in one never reaches a command."""
     top, (then, *_) = _served(tmp, "api", {SRC: "one\n", "a": "a\n", "b": "b\n", "deep/link.py": "l\n", "kept": "",
                                            "bytes": b"\0", "large": "x" * (CAPS["size"] + 1)}, (
         {SRC: "two\n", "bytes": b"\0\0", "large": ""}, ("a", "b", "deep")), {"a/x": "", "new-b": "b\n"})
@@ -2716,6 +3256,10 @@ def case_says(tmp):
         globals()["PAGES"] = kept
     _eq(sorted({cause["why"] for cause in found}), sorted(SAYS), "the words that are reached")
     _eq([cause["why"] for cause in found if "None" in says(cause)], [], "sentences that name what is not there")
+    _eq([cause["why"] for cause in found if says(cause, _shown) != says(cause)], [], "sentences the report words otherwise")
+    commands = [(says(cause, lambda text: "X"), _command(cause)) for cause in found if "command}" in SAYS[
+        cause["why"]] or cause.get("shallow")]
+    _eq((len(commands) >= 3, [text for text, command in commands if command not in text]), (True, []), "a command, whole")
     _eq(sorted(OVER), sorted(CAPS), "the caps with a sentence")
     rows = _doc_rows()
     _eq(sorted({(c["why"], k) for c in found if "entry" in c for k in c if k not in _cause(None) and not re.search(
@@ -3271,6 +3815,647 @@ def case_unanswered(tmp):
                 "%s, where call %d does not finish" % (what, at))
 
 
+def _kept(argv):
+    """(what `compare` prints for `argv`, the run's folder), that object kept there as the command keeps it."""
+    got, work = _ran(argv), argv[argv.index("--work") + 1]
+    _put(work, "compare.json", json.dumps(got, indent=2))
+    return got, work
+
+
+def _verb(*argv):
+    """(the exit code, the object on stdout, or None, and the line on stderr) of a verb that prints one."""
+    code, out, err = _call(*argv)
+    return code, json.loads(out) if out else None, err
+
+
+def _not_run(why):
+    return 2, None, "drift-compare: not run (%s)\n" % why
+
+
+BODY = ("# Orders\n\nPress **Save**.\n\n1. Open the list of all your orders.\n2. Click **Add item** to open the item "
+        "panel.\n\n```\n---\n```\n")
+CLAIM = "2. Click **Add item** to open the item panel."
+
+
+def _asked(tmp, then, now, body=BODY, **page):
+    """(the arguments of a `compare` run, its folder, a function from an answer, an object or a text, to what `quotes`
+    says of it) for one page, U-1, that rests on SRC, `then` at the recorded commit and `now` today, its copies made."""
+    top = _docs(tmp, {SRC: then}, "api")
+    ref = _now(top)
+    _now(top, {SRC: now})
+    argv = _project(tmp, {"U-1": _ev("api", SRC, ref)}, {"api": _handed(top, ref="main")},
+                    text=functools.partial(_page, body=body, **page))
+    work = _kept(argv)[1]
+    _eq(_verb("copies", *argv[1:5], "--page", "1"), (0, {"folder": os.path.join(work, "p1")}, ""), "its copies")
+
+    def quotes(answer):
+        _put(work, "p1.json", answer if isinstance(answer, (str, bytes)) else json.dumps(answer))
+        return _verb("quotes", "--work", work, "--page", "1")
+    return argv, work, quotes
+
+
+def _at(work, claim):
+    """The line of the first page's copy that `claim` stands on, from 1."""
+    with open(os.path.join(work, "p1", "page.md"), "rb") as fh:
+        return next(n for n, line in enumerate(fh.read().split(b"\n"), 1) if claim.encode("utf-8") in line)
+
+
+def _touched_by(*pairs):
+    """An answer that says touched: `pairs` of a claim, [its line, its text], and a change, (its file, side, line)."""
+    return {"status": "DONE", "answer": "touched", "claims": [claim for claim, _ in pairs], "reason": "", "changes": [
+        {"file": n, "side": side, "line": line, "says": "a label changed"} for _, (n, side, line) in pairs]}
+
+
+def _untouched(reason="a helper was renamed", answer="not-touched"):
+    return {"status": "DONE", "answer": answer, "claims": [], "changes": [], "reason": reason}
+
+
+HELD = (0, {"held": True}, "")
+
+
+def _refused(word, at=None):
+    return 0, {"held": False, "why": word, "at": at}, ""
+
+
+def case_copies_folder(tmp):
+    """`copies` lays out a page and its changes, each file's bytes as they stand, in a folder made new, and writes
+    nothing else; one that is there already, a link in its place among them, is left as it is, and a write that fails
+    leaves nothing behind. What each file shows is what difference() gives."""
+    api = _docs(tmp, {SRC: "one\r\ntwo\n", "in/gone.py": "g\n"}, "api")
+    specs = _docs(tmp, {"x/ard.md": "a\n"}, "specs")
+    then = [_now(top) for top in (api, specs)]
+    now = [_now(api, {SRC: b"\xef\xbb\xbfone\ntwo\n", "in/new.py": "n"}, gone=("in/gone.py",)), _now(specs, {
+        "x/ard.md": "b\n"})]
+    argv = _project(tmp, {"U-1": _ev("api", SRC, then[0]) + _ev("api", "in", then[0]) + (
+        "\n  - { kind: artifact, path: x/ard.md, ref: %s }" % then[1]), "U-2": _ev("api", SRC, then[0]), "U-3": " []"}, {
+            "api": _handed(api, ref="main")}, specs=_handed(specs, ref="main"), units={"U-1": {
+                "title": '"Place an \\"order\\""', "type": "how-to", "audience": "user"}},
+                    text=functools.partial(_page, eol="\r\n"))
+    top, (got, work) = argv[2], _kept(argv)
+    before, here = _tree(tmp), os.path.join(work, "p1")
+    _eq(_verb("copies", *argv[1:5], "--page", "1"), (0, {"folder": here}, ""), "what it prints")
+    after = _tree(tmp)
+    _eq(sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k) and not k.startswith(
+        os.path.relpath(here, tmp))), [os.path.relpath(work, tmp)], "what it writes outside the folder")
+    held = {name: data for name, (_, _, data) in _tree(here).items()}
+    texts = [text.encode("utf-8") for text in _differences(got)]
+    with open(os.path.join(top, "docs", "U-1.md"), "rb") as fh:
+        want = {"page.md": fh.read(), "1-then.txt": b"one\r\ntwo\n", "1-now.txt": b"\xef\xbb\xbfone\ntwo\n",
+                "2-then.txt": b"g\n", "3-now.txt": b"n", "4-then.txt": b"a\n", "4-now.txt": b"b\n",
+                **{"%d-diff.txt" % n: text for n, text in enumerate(texts, 1)}}
+    _eq({name: data for name, data in held.items() if name != "handoff.json"}, want, "its files")
+    _eq(texts[3], ("--- x/ard.md %s\n+++ x/ard.md %s\n@@ -1 +1 @@\n-a\n+b\n" % (then[1][:7], now[1][:7])).encode(), "one")
+
+    def row(n, repo, path, kind, lines, *sides):
+        return dict({"n": n, "repo": repo, "path": path, "kind": kind, "lines": lines}, **{
+            side: os.path.join(here, "%d-%s.txt" % (n, side)) if side in sides else None for side in ("then", "now")},
+            diff=os.path.join(here, "%d-diff.txt" % n))
+    _eq(json.loads(held["handoff.json"]), {
+        "page": os.path.join(here, "page.md"),
+        "unit": {"id": "U-1", "title": 'Place an "order"', "type": "how-to", "audience": "user"},
+        "changed": [row(1, "api", SRC, "changed", 2, "then", "now"), row(2, "api", "in/gone.py", "gone", 2, "then"),
+                    row(3, "api", "in/new.py", "added", 2, "now"), row(4, "specs", "x/ard.md", "changed", 2, "then",
+                                                                       "now")]}, "handoff.json")
+    _eq({stat.S_IMODE(os.lstat(os.path.join(here, name)).st_mode) for name in held}, {0o600}, "who can read them")
+    _eq(_verb("copies", *argv[1:5], "--page", "1"), _not_run(WHY_FOLDER), "a second call")
+    _eq({k: v for k, v in _tree(tmp).items()}, after, "what that wrote")
+    os.symlink(os.path.join(tmp, "elsewhere"), os.path.join(work, "p2"))
+    _eq(_verb("copies", *argv[1:5], "--page", "2"), _not_run(WHY_FOLDER), "a link in its place")
+    os.remove(os.path.join(work, "p2"))
+    own, made = BL._create_file, []
+
+    def failing(name, dfd):
+        made.append("p2" in os.listdir(work))
+        if len(made) == 3:
+            raise OSError(errno.ENOSPC, "no space")
+        return own(name, dfd)
+    BL._create_file = failing
+    try:
+        _eq(_verb("copies", *argv[1:5], "--page", "2"), _not_run(WHY_COPIES), "a full disk")
+    finally:
+        BL._create_file = own
+    _eq((made, sorted(os.listdir(work))), ([False] * 3, ["compare.json", "p1", "sources.json"]), "what a full disk leaves")
+    _eq(_verb("copies", *argv[1:5], "--page", "2")[:2], (0, {"folder": os.path.join(work, "p2")}), "the call after it")
+    _eq(json.loads(_tree(os.path.join(work, "p2"))["handoff.json"][2])["unit"], {
+        "id": "U-2", "title": None, "type": None, "audience": None}, "a unit that gives no more")
+    for k in ("3", "4"):
+        _eq(_verb("copies", *argv[1:5], "--page", k), _not_run(WHY_AT_READ), "a page not at read, and none")
+    _put(top, BL.BACKLOG_PATH, "units:\n\tx\n")
+    os.rename(here, here + "-away")
+    _eq(_verb("copies", *argv[1:5], "--page", "1"), _not_run(WHY_BACKLOG), "a backlog out of shape")
+
+
+def case_copies_refused(tmp):
+    """A page that no longer stands as `compare` saw it, and a file git no longer gives, are refused, nothing written,
+    and what the command keeps of that is the page's line in the report. The same words from a reader, whose folder is
+    there, are no answer."""
+    top = _docs(tmp, {SRC: "one\n"}, "api")
+    then = _now(top)
+    _now(top, {SRC: "two\n"})
+    ids, texts = ["edited", "committed", "removed", "lost"], {
+        "page-changed": "the page changed while this run read it: run again",
+        "not-copied": "a changed file could not be copied for the reader: run again"}
+    argv = _project(tmp, {uid: _ev("api", SRC, then) for uid in ids}, {"api": _handed(top, ref="main")})
+    docs, (_, work) = argv[2], _kept(argv)
+    _now(docs, {"docs/committed.md": _page(_ev("api", SRC, then), "committed", body="Another.\n")})
+    _put(docs, "docs/edited.md", _page(_ev("api", SRC, then), "edited", body="Another.\n"))
+    os.remove(os.path.join(docs, "docs", "removed.md"))
+    lost = _fx(top, "rev-parse", then + ":" + SRC).strip()
+    os.remove(os.path.join(top, ".git", "objects", lost[:2], lost[2:]))
+    before = _tree(work)
+    for k, uid in enumerate(ids, 1):
+        got = _verb("copies", *argv[1:5], "--page", str(k))
+        word = "not-copied" if uid == "lost" else "page-changed"
+        _eq((got, _tree(work) == before), ((3, {"refused": word}, ""), True), uid)
+    for k, uid in enumerate(ids, 1):
+        _put(work, "p%d.json" % k, json.dumps({"refused": "not-copied" if uid == "lost" else "page-changed"}))
+    _eq(_shown_pages(work), {"Cannot tell": [(uid, texts["not-copied" if uid == "lost" else "page-changed"]) for uid in ids]},
+        "their lines")
+    os.mkdir(os.path.join(work, "p1"))
+    shutil.copyfile(os.path.join(docs, "docs", "edited.md"), os.path.join(work, "p1", "page.md"))
+    _eq(_shown_pages(work)["Cannot tell"][0], ("edited", UNTESTED), "the words of a reader handed another page")
+    _fx(docs, "checkout", "-q", "--", "docs/edited.md")
+    shutil.copyfile(os.path.join(docs, "docs", "edited.md"), os.path.join(work, "p1", "page.md"))
+    _eq(_shown_pages(work)["Cannot tell"][0], ("edited", UNANSWERED), "the words of a reader")
+    _eq(_verb("quotes", "--work", work, "--page", "1"), _refused("shape"), "those words, tested")
+
+
+def case_quotes_held(tmp):
+    """An answer that holds: a claim that stands on its line, whole or a part of it, and a line of the difference that
+    changed, on either side, the blanks round it set aside; a short claim that is its whole line; twenty of them; and
+    the two other answers, with a reason and no list."""
+    _, work, quotes = _asked(tmp, "a\n    <Button>Add item</Button>\nb\n", "a\n    <Button>Add a line</Button>\nb\n")
+    n, short = _at(work, CLAIM), "Press **Save**."
+    then, now = (1, "then", "<Button>Add item</Button>"), (1, "now", "    <Button>Add a line</Button>  ")
+    for what, pairs in (("a sentence", [([n, CLAIM], now)]), ("20 characters of it", [([n, "open the item panel."], then)]),
+                        ("a whole short line", [([_at(work, short), short], now)]),
+                        ("twenty", [([n, CLAIM], now)] * 20), ("two", [([n, CLAIM], then), ([_at(work, short), short], now)])):
+        _eq(quotes(_touched_by(*pairs)), HELD, what)
+    for what, answer in (("not touched", _untouched()), ("cannot tell", _untouched("the page names no label", "cannot-tell")),
+                         ("200 characters", _untouched("\u20ac" * 200))):
+        _eq(quotes(answer), HELD, what)
+
+
+def case_quotes_words(tmp):
+    """Each word an answer is refused by, the first that applies, with the position of the claim or the change it is
+    about: for each claim, one that is not on the page or not on that line, and for each change one that is not in the
+    difference, or is a line of it that did not change. What cannot be tested at all is not run, and never held."""
+    argv, work, quotes = _asked(tmp, "kept line\n<b>Add item</b>\n{\n}\n", "kept line\n<b>Add a line</b>\n{\n",
+                                body=BODY + "Kept" + " " * 20 + "apart.\n")
+    n, good = _at(work, CLAIM), "<b>Add a line</b>"
+    with open(os.path.join(work, "p1", "1-diff.txt"), encoding="utf-8") as fh:
+        header = fh.readline().rstrip("\n")
+    whole = _touched_by(([n, CLAIM], (1, "now", good)), ([n, CLAIM], (1, "then", "<b>Add item</b>")))
+    _eq(quotes(whole), HELD, "the good one")
+
+    def second(**odd):
+        return dict(whole, changes=[whole["changes"][0], dict(whole["changes"][1], **odd)])
+
+    def claims(*pair):
+        return dict(whole, claims=[whole["claims"][0], list(pair)])
+    fence = _at(work, "```") + 1
+    rows = {"shape": ["", "[]", "null", "{", b'{"status": "\xff"}', "[" * 100000, json.dumps(whole) + "x", json.dumps(
+        whole)[:-1] + ', "reason": ""}', json.dumps(whole).replace('"file": 1', '"file": NaN', 1), json.dumps(
+            whole).replace('"side"', '"side": "now", "side"', 1), '{"status": "BLOCKED", "reason": NaN}', {}, {
+                "refused": "page-changed"}, dict(whole, more=1),
+        *({k: v for k, v in whole.items() if k != key} for key in whole), dict(whole, status=None), dict(whole, answer=None),
+        dict(whole, claims={}), dict(whole, changes=None), dict(whole, reason=None), claims(str(n), CLAIM), claims(True, CLAIM),
+        claims(n), claims(n, None), claims(float(n), CLAIM), second(file="1"), second(file=True), second(side="both"),
+        second(line=None), second(says=1), second(more=1), dict(whole, changes=[whole["changes"][0], []])],
+        "blocked": [{"status": "BLOCKED", "reason": "x"}, dict(whole, status="done"), dict(whole, status="BLOCKED", answer="x")],
+        "answer": [dict(whole, answer="yes"), dict(_untouched(), answer="Not-touched"), dict(whole, answer="", claims=[])],
+        "count": [dict(whole, claims=[], changes=[]), dict(whole, claims=whole["claims"][:1]), dict(
+            whole, claims=whole["claims"] * 11, changes=whole["changes"] * 11), dict(whole, changes=whole["changes"] * 2)],
+        "quote": [claims(n, "Click **Add thing** to open the item panel."), claims(n - 1, CLAIM), claims(n + 1, CLAIM),
+                  claims(0, CLAIM), claims(-1, "Kept" + " " * 20 + "apart."), claims(10 ** 9, CLAIM), claims(n, CLAIM + " "), claims(
+                      n, CLAIM.replace(" ", "\u00a0", 1)), claims(n - 1, "1. Open the list of all your orders.\n" + CLAIM)],
+        "file": [second(file=0), second(file=2), second(file=-1)],
+        "change": [second(line="<b>Add a row</b>"), second(line="kept line"), second(side="now"), second(line="Add item"),
+                   second(line="-<b>Add item</b>"), second(line=SRC), second(line="@@ -1,4 +1,3 @@"), second(
+                       line=header[1:]), second(line="<b>Add item</b>\n{"), second(line="")],
+        "short": [claims(n, "the"), claims(n, "open the item panel"), claims(n, ""), claims(n - 2, ""), claims(fence, "---"),
+                  claims(n, " Click "), claims(n + 5, "Kept" + " " * 20), second(line="}")],
+        "says": [second(says=""), second(says=" \u200b"), second(says="a\nb"), second(says="a\n"), second(says="a\u2028b"),
+                 second(says="a\x85b"), second(says="a\rb"), second(says="x" * 201)]}
+    for word, answers in rows.items():
+        for answer in answers:
+            at = 2 if word in ("quote", "file", "change", "short", "says") else None
+            _eq(quotes(answer), _refused(word, at), "%s: %r" % (word, answer if len(answer) < 999 else "deep"))
+    for answer in ("not-touched", "cannot-tell"):
+        for odd in ({"reason": ""}, {"reason": "\t"}, {"reason": "a\nb"}, {"reason": "x" * 201}, {"claims": whole["claims"]},
+                    {"changes": whole["changes"]}):
+            _eq(quotes(dict(_untouched(answer=answer), **odd)), _refused("reason"), "%s: %r" % (answer, odd))
+    _eq(quotes(dict(second(file=9), claims=[[n, "x"], [n, CLAIM]])), _refused("quote", 1), "the first that applies")
+    _eq(quotes(dict(second(line="}"), claims=[[n, "Click"], [n, CLAIM]])), _refused("short", 1), "and its position")
+    _eq([*rows, "reason"], _doc_words("null for a word about the whole answer"), "each word, in the docstring's order")
+    quotes(whole)
+    copy = os.path.join(work, "p1", "page.md")
+    with open(copy, "rb") as fh:
+        page_bytes = fh.read()
+    for what, answer in (("touched", whole), ("not touched", _untouched())):
+        for data in (None, page_bytes + b"x"):
+            os.remove(copy)
+            if data is not None:
+                _put(work, "p1/page.md", data)
+            _eq(quotes(answer), _not_run(WHY_COPY), "%s: a copy that is not the page's" % what)
+            _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNTESTED)]}, "its line in the report")
+            _put(work, "p1/page.md", page_bytes)
+    top = os.path.join(tmp, "api")
+    os.rename(top, top + "-away")
+    _eq(quotes(whole), _not_run(WHY_LOST), "a clone that is gone")
+    _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNTESTED)]}, "its line in the report")
+    os.rename(top + "-away", top)
+    os.remove(os.path.join(work, "p1.json"))
+    _eq(_verb("quotes", "--work", work, "--page", "1"), _not_run(WHY_ANSWER), "no answer")
+    os.symlink("p1/page.md", os.path.join(work, "p1.json"))
+    _eq(_verb("quotes", "--work", work, "--page", "1"), _not_run(WHY_ANSWER), "a link in its place")
+    _eq(_verb("quotes", "--work", work, "--page", "2"), _not_run(WHY_AT_READ), "no such page")
+
+
+def case_quotes_long_line(tmp):
+    """Of a changed line above 300 characters a part of 40 will do, and of one of 300 only the whole."""
+    lines = {"at": "z" * 300, "over": "".join("%04d" % k for k in range(76))[:301]}
+    _, work, quotes = _asked(tmp, "a\n", "a\n%s\n%s\n" % (lines["at"], lines["over"]))
+    n = _at(work, CLAIM)
+    for what, line, held in (("40 of 301", lines["over"][60:100], True), ("39 of 301", lines["over"][60:99], False),
+                             ("40 with a blank", lines["over"][60:99] + " ", False),
+                             ("40 that are not in it", "x" * 40, False), ("40 of 300", lines["at"][:40], False),
+                             ("299 of 300", lines["at"][:299], False), ("300", lines["at"], True),
+                             ("the whole of 301", lines["over"], True)):
+        _eq(quotes(_touched_by(([n, CLAIM], (1, "now", line)))), HELD if held else _refused("change", 1), what)
+
+
+def case_quotes_crlf_bom(tmp):
+    """A page with a byte order mark and CRLF line endings is quoted as it reads, neither a part of its lines; and a
+    line, of the page and of the difference, ends at a line feed alone, whatever else in it a reader may take for an
+    end."""
+    odd = "One\u2028two\x0cthree\x85four\rfive, and more to read."
+    argv, work, quotes = _asked(tmp, "a\r\nold line\r\n", "a\r\n%s\r\n" % odd, body="# T\n%s\n%s\n" % (odd, CLAIM),
+                                eol="\r\n", start="\ufeff---")
+    n = _at(work, CLAIM)
+    first, change = "---", (1, "now", odd)
+    _eq(quotes(_touched_by(([n, CLAIM], change), ([n - 1, odd], change), ([2, 'title: "A page"'], (1, "then", "old line")))),
+        HELD, "each line")
+    for what, claim in (("its CR", [n, CLAIM + "\r"]), ("the mark", [1, "\ufeff" + first]), ("the line after", [n + 1, CLAIM])):
+        _eq(quotes(_touched_by((claim, change))), _refused("quote", 1), what)
+    for line in odd.splitlines():
+        _eq(quotes(_touched_by(([n, CLAIM], (1, "now", line)))), _refused("change", 1), "a part of a line")
+    _eq(quotes(_touched_by(([1, first], change))), _refused("short", 1), "a line that says nothing")
+    _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNANSWERED)]}, "its line in the report")
+
+
+def case_quotes_after_settle(tmp):
+    """backlog-run.md section 14's program, run from that file's own bytes on an answer whose line is one off and whose
+    no-break space is a plain one, leaves an answer that holds."""
+    claim = CLAIM.replace("the item", "the\u00a0item")
+    _, work, quotes = _asked(tmp, "one\n", "two\n", body=BODY.replace(CLAIM, claim))
+    n = _at(work, claim)
+    _eq(quotes(_touched_by(([n + 1, CLAIM], (1, "now", "two")))), _refused("quote", 1), "as the reader gave it")
+    _eq(BL._settle(os.path.join(work, "p1.json"), os.path.join(work, "p1", "page.md")), (0, {
+        "moved": [1], "refolded": [1]}), "the settle")
+    _eq(_verb("quotes", "--work", work, "--page", "1"), HELD, "settled")
+
+
+def _drawn(work):
+    """What `report` prints, less its fence, whose lines are the first and the last alone and longer than any run of
+    backticks between them."""
+    code, out, err = _call("report", "--work", work)
+    _eq((code, err), (0, ""), "report's exit, and its stderr")
+    fence, _, rest = out.partition("\n")
+    text = rest[:-len(fence) - 2]
+    _true(re.fullmatch("`{3,}", fence) and rest == "%s\n%s\n" % (text, fence) and fence not in text, "one fence round it")
+    return text
+
+
+def _shown_pages(work):
+    """{a heading of the report, to its dash: [(unit id, its line's last column)]}, for the groups that list pages."""
+    out = {}
+    for block in _drawn(work).split("\n\n")[1:]:
+        head, *rows = block.split("\n")
+        if head[:1] != " " and not head.startswith("Once a page is right"):
+            out[head.split(" \u2014 ")[0]] = [tuple(re.split(" {2,}", row.strip(), maxsplit=2)[::2]) for row in rows
+                                              if row[:3] != "   "]
+    return out
+
+
+PAGE = _page()  # the page of a run made by hand
+
+
+def _run_row(k, state="unchanged", causes=(), changed=(), **more):
+    """A page of compare.json, whose bytes are PAGE's."""
+    data = PAGE.encode("utf-8")
+    return dict({"k": k, "id": "U-%d" % k, "page": "docs/%d.md" % k, "priority": "1", "status": "published", "images": 0,
+                 "review_by": None, "blob": hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), "state": state,
+                 "causes": list(causes), "changed": list(changed)}, **more)
+
+
+def _run_clone(repo="api", source=0, **more):
+    return dict({"source": source, "repo": repo, "clone": "/w/" + repo, "branch": "main", "commit": OID_B, "date":
+                 "2026-12-22", "how": "now", "why": None}, **more)
+
+
+def _by_hand(tmp, pages, clones=(), answers=None, **more):
+    """The folder of a run made by hand: compare.json with `pages` and `clones`, and for each {k: an answer} the page's
+    copy beside it."""
+    work = tempfile.mkdtemp(dir=tmp)
+    _put(work, "compare.json", json.dumps(dict({
+        "schema": 1, "today": TODAY, "branch": "main", "commit": OID_A, "backlog_clean": True, "finished": len(pages),
+        "stale": 0, "clones": list(clones), "pages": list(pages)}, **more)))
+    for k, answer in (answers or {}).items():
+        _put(work, "p%d.json" % k, json.dumps(answer))
+        _put(work, "p%d/page.md" % k, PAGE)
+    return work
+
+
+REPORT = """\
+Documentation drift — 26 finished pages, backlog as on branch main
+  example-webapp  main, 2026-12-22, fetched now
+  example-api     main, 2026-11-30, NOT FETCHED: compared as of that date
+
+  1 needs a look · 1 changed, not read · 1 cannot tell · 1 read, the change does not touch the page · 1 not compared · 1 compared in part
+  13 unchanged · 5 unchanged as last fetched · 2 with no evidence
+  3 more already stale, not looked at
+
+Needs a look — a list to look at, not a verdict
+  U-014  docs/guides/place-an-order.md  priority 1, published, 3 images not checked
+    page, line 22:  Click **Add item** to open the item panel.
+    changed:        label "Add item" is now "Add a line"
+                    + <Button onClick={add}>Add a line</Button>
+                    example-webapp  src/orders/new.tsx  3f6c2a7..9b1d0e4
+
+Changed, not read
+  U-017  docs/guides/import.md  too large to read: 14 changed files, and at most 10 are read
+
+Cannot tell
+  U-019  docs/guides/refund.md  the reader gave no answer that holds, twice
+
+Read, the change does not touch the page
+  U-008  docs/reference/orders-api.md  validation moved to a helper; same rules and messages; 3 images not checked
+
+Not compared — this does not mean unchanged
+  U-021  docs/reference/refunds-api.md  example-api: the recorded commit is not in this clone
+
+Compared in part — the rest is unchanged, or read and not touched
+  U-024  docs/guides/track.md  no evidence from example-api, which its surface names
+
+Past its review date
+  U-003  docs/explanation/pricing.md  review_by 2026-11-30
+
+Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run
+  example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f"""
+
+
+def case_report_form(tmp):
+    """The report, whole, of a run with a page in every group."""
+    top = _docs(tmp, {"then": "<Button onClick={add}>Add item</Button>\n", "now": (
+        "<Button onClick={add}>Add a line</Button>\n")}, "example-webapp")
+    today = "9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f"
+    change = {"n": 1, "repo": "example-webapp", "clone": top, "path": SRC, "from": "3f6c2a7" + "0" * 33, "to": today,
+              "kind": "changed", "lines": 2, **{k: _fx(top, "rev-parse", "HEAD:" + k).strip() for k in ("then", "now")}}
+    claim = "Click **Add item** to open the item panel."
+    text = "\n" * 21 + claim + "\n"
+    rows = [("U-014", "docs/guides/place-an-order.md", "read", [], [change], {"images": 3}),
+            ("U-017", "docs/guides/import.md", "unread", [dict(_why("too-large"), over="files", **{"is": 14})], [change], {}),
+            ("U-019", "docs/guides/refund.md", "read", [], [change], {}),
+            ("U-008", "docs/reference/orders-api.md", "read", [], [change], {"images": 3}),
+            ("U-021", "docs/reference/refunds-api.md", "not-compared", [_cause("no-commit", repo="example-api",
+                                                                               shallow=False)], [], {}),
+            ("U-024", "docs/guides/track.md", "part", [_cause("no-evidence-for", None, "example-api", None)], [], {}),
+            ("U-003", "docs/explanation/pricing.md", "unchanged", [], [], {"review_by": "2026-11-30"})]
+    rows += [("U-1%d" % (k + 50), "docs/x.md", state, [], [], {}) for k, state in enumerate(
+        ["unchanged"] * 12 + ["unchanged-last-fetched"] * 5 + ["no-evidence"] * 2)]
+    pages = [_run_row(k, state, causes, changed, id=uid, page=path, **more)
+             for k, (uid, path, state, causes, changed, more) in enumerate(rows, 1)]
+    data = text.encode("utf-8")
+    pages[0]["blob"] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    answer = _touched_by(([22, claim], (1, "now", "<Button onClick={add}>Add a line</Button>")))
+    answer["changes"][0]["says"] = 'label "Add item" is now "Add a line"'
+    work = _by_hand(tmp, pages, [_run_clone("example-webapp", clone=top, commit=today), _run_clone(
+        "example-api", 1, date="2026-11-30", how="failed")], {
+            1: answer, 4: _untouched("validation moved to a helper; same rules and messages")}, stale=3)
+    _put(work, "p1/page.md", text)
+    before = _tree(tmp)
+    code, out, err = _call("report", "--work", work)
+    _eq((code, out, err), (0, "```\n" + REPORT + "\n```\n", ""), "the report")
+    _eq(_tree(tmp), before, "what it writes")
+
+
+def case_report_states(tmp):
+    """A page to which two states apply is listed in the first, and says the other after it: a page read whose reader
+    says each of the three things, or nothing that holds, with each kind of cause beside it."""
+    top = _docs(tmp, {"then": "one\n", "now": "two\n"}, "api")
+    change = {"n": 1, "repo": "api", "clone": top, "path": SRC, "from": OID_A, "to": OID_B, "kind": "changed", "lines": 2,
+              **{k: _fx(top, "rev-parse", "HEAD:" + k).strip() for k in ("then", "now")}}
+    n = PAGE.split("\n").index("Text.") + 1
+    touched, reason = _touched_by(([n, "Text."], (1, "now", "two"))), "a helper was renamed"
+    hidden, lacking, part = _cause("not-text", path="b"), _cause("no-clone", repo="web"), _cause(
+        "no-evidence-for", None, "jobs", None)
+    lines = {"not-text": "api: b is not text, today or at the recorded commit", "no-clone": "web: no clone of it was found",
+             "no-evidence-for": "no evidence from jobs, which its surface names"}
+    of_rest, untold = "the change that was read does not touch the page: " + reason, (
+        "it cannot be told whether the change that was read touches the page: " + reason)
+    told = [lines["not-text"], lines["no-clone"], lines["no-evidence-for"]]
+    fine, unsure = _untouched(reason), _untouched(reason, "cannot-tell")
+    look = "priority 1, published"
+    table = (
+        (touched, (hidden, lacking, part), "Needs a look", [look, *told]), (touched, (), "Needs a look", [look]),
+        (fine, (hidden, lacking, part), "Changed, not read", [told[0], of_rest, *told[1:]]),
+        (fine, (hidden,), "Changed, not read", [told[0], of_rest]),
+        (unsure, (hidden,), "Changed, not read", [told[0], untold]),
+        (None, (hidden,), "Changed, not read", [told[0], UNANSWERED]),
+        (unsure, (lacking, part), "Cannot tell", [reason, *told[1:]]), (unsure, (), "Cannot tell", [reason]),
+        (None, (lacking,), "Cannot tell", [UNANSWERED, told[1]]), (None, (), "Cannot tell", [UNANSWERED]),
+        (dict(touched, claims=[[n, "Test."]]), (part,), "Cannot tell", [UNANSWERED, told[2]]),
+        (fine, (lacking, part), "Not compared", [told[1], of_rest, told[2]]),
+        (fine, (lacking, lacking), "Not compared", [told[1], of_rest]),
+        (fine, (part,), "Compared in part", [told[2], of_rest]),
+        (fine, (), "Read, the change does not touch the page", [reason]))
+    pages = [_run_row(k, "read", causes, [change]) for k, (_, causes, _, _) in enumerate(table, 1)]
+    unasked = (("unread", (hidden, lacking, part), "Changed, not read", told),
+               ("not-compared", (lacking, part), "Not compared", told[1:]), ("part", (part,), "Compared in part", told[2:]))
+    pages += [_run_row(k, state, causes) for k, (state, causes, _, _) in enumerate(unasked, len(table) + 1)]
+    work = _by_hand(tmp, pages, [_run_clone(clone=top)], {k: row[0] for k, row in enumerate(table, 1) if row[0]})
+    want = {}
+    for k, (_, _, head, texts) in enumerate((*table, *unasked), 1):
+        want.setdefault(head, []).append(("U-%d" % k, "; ".join(texts)))
+    _eq(_shown_pages(work), want, "each page")
+    pages = [_run_row(k, "read", (part,) * (k == 2), [change], images=k) for k in (1, 2)]
+    _eq(_shown_pages(_by_hand(tmp, pages, [_run_clone(clone=top)], {1: fine, 2: fine})), {
+        "Read, the change does not touch the page": [("U-1", reason + "; 1 image not checked")],
+        "Compared in part": [("U-2", "; ".join((told[2], of_rest, "2 images not checked")))]}, "their images")
+
+
+def case_report_counts(tmp):
+    """Every page is counted once, and the counts add up to the finished pages: a page for every word of SAYS, taken
+    from the table, in the state compare gives it, one for each state with no cause, and one for each thing its reader
+    can say. A page with a change that was not shown is in no group that calls it fine."""
+    held = dict(_cause("", path="a"), shallow=False, clone="/w/api", how="now", listing=[], then="file", now="folder",
+                paths=["b"], over="files", id="U-1", **{"from": OID_A, "to": OID_B, "is": 11})
+    causes = [dict(held, why=word) for word in SAYS] + [dict(held, why="no-answer", unread=True)]
+    pages = [_run_row(k, _state([1], [cause], [], set()), [cause]) for k, cause in enumerate(causes, 1)]
+    for state in ("no-evidence", "unchanged", "unchanged-last-fetched", "read", "read", "read"):
+        pages.append(_run_row(len(pages) + 1, state, [_cause("surface-form")] * (state == "no-evidence")))
+    answers = {len(pages): _untouched(), len(pages) - 1: _untouched(answer="cannot-tell")}
+    work = _by_hand(tmp, pages, (), answers)
+    text, listed = _drawn(work), _shown_pages(work)
+    counts = [re.fullmatch("([0-9]+) (.*)", part).groups() for line in text.split("\n\n")[1].split("\n")
+              for part in line.strip().split(" \u00b7 ")]
+    _eq(sum(int(n) for n, _ in counts), len(pages), "the sum of the counts")
+    _true(text.startswith("Documentation drift \u2014 %d finished pages, " % len(pages)), "the finished pages")
+    _eq(sum(map(len, listed.values())) + 3, len(pages), "the pages listed, and the three that are counted alone")
+    ids = [uid for rows in listed.values() for uid, _ in rows]
+    _eq((len(set(ids)), "None" in text), (len(ids), False), "each once, and no sentence with nothing in it")
+    _eq([int(n) for n, _ in counts], [*map(len, listed.values()), 1, 1, 1], "each group's own count")
+    where = {uid: head for head, rows in listed.items() for uid, _ in rows}
+    _eq({cause["why"] for k, cause in enumerate(causes, 1) if where["U-%d" % k] == "Changed, not read"},
+        {*UNREAD, "no-answer"}, "the changes not shown")
+    _eq({where["U-%d" % k] for k, cause in enumerate(causes, 1)}, {"Changed, not read", "Not compared", "Compared in part"},
+        "the groups of every cause")
+
+
+def case_report_nothing_compared(tmp):
+    """Where no page was compared, the first line says so, whole; a page that was read says otherwise."""
+    lacking = _cause("no-clone")
+    for what, pages, count in (("no page", [], "0 finished pages"), ("one", [_run_row(1, "not-compared", [lacking])],
+                                                                     "1 finished page"),
+                               ("three", [_run_row(1, "not-compared", [lacking]), _run_row(2, "no-evidence"), _run_row(
+                                   3, "no-evidence")], "3 finished pages")):
+        _eq(_drawn(_by_hand(tmp, pages)).split("\n")[0], (
+            "Documentation drift \u2014 nothing was compared: %s, backlog as on branch main" % count), what)
+    _eq(_drawn(_by_hand(tmp, [])), "Documentation drift \u2014 nothing was compared: 0 finished pages, backlog as on "
+                                   "branch main", "a run with nothing to say")
+    for state in ("read", "unread", "part", "unchanged", "unchanged-last-fetched"):
+        causes = {"unread": [_cause("became", then="file", now="folder")], "part": [_cause("surface-form")]}.get(state, ())
+        _eq(_drawn(_by_hand(tmp, [_run_row(1, "not-compared", [lacking]), _run_row(2, state, causes)])).split("\n")[0],
+            "Documentation drift \u2014 2 finished pages, backlog as on branch main", state)
+    work = _by_hand(tmp, [_run_row(1, "read", [lacking])], (), {1: _untouched()})
+    _eq((_drawn(work).split("\n")[0], [*_shown_pages(work)]), (
+        "Documentation drift \u2014 1 finished page, backlog as on branch main", ["Not compared"]), "a page read in part")
+
+
+def case_report_header(tmp):
+    """The first line says what the backlog stands on, and each repository has one line of its own: how it was fetched,
+    or why nothing was compared in it. The specs repository is told from a source of the same name, there and where the
+    commits are given, which name the repositories a change was found in and no other."""
+    page_row, lead = [_run_row(1)], "Documentation drift \u2014 1 finished page, backlog "
+    for more, text in (({}, "as on branch main"), ({"backlog_clean": False}, "as on branch main, with changes not committed"),
+                       ({"backlog_clean": None}, "as on branch main, which git could not compare with its commit"),
+                       ({"branch": None}, "as at commit aaaaaaa"), ({"branch": None, "commit": None}, "not committed yet"),
+                       ({"branch": None, "backlog_clean": False}, "as at commit aaaaaaa, with changes not committed"),
+                       ({"branch": None, "commit": None, "backlog_clean": False}, "not committed yet")):
+        _eq(_drawn(_by_hand(tmp, page_row, **more)).split("\n")[0], lead + text, "%r" % more)
+    dead = {"clone": None, "branch": None, "commit": None, "date": None, "how": None}
+    rows = [(_run_clone("now"), "main, 2026-12-22, fetched now"),
+            (_run_clone("failed", how="failed"), "main, 2026-12-22, NOT FETCHED: compared as of that date"),
+            (_run_clone("read-only", how="read-only"), "main, 2026-12-22, read-only, NOT FETCHED: compared as of that date"),
+            (_run_clone("no-origin", how="no-origin"), "main, 2026-12-22, no origin: its local branch"),
+            (_run_clone("no-branch", branch=None, date=None), "at commit bbbbbbb, its date not known, fetched now"),
+            (_run_clone("left", why="left-out", **dead), "left out, as you chose"),
+            (_run_clone("no-default", commit=None, date=None, why="no-default"), "its default branch does not resolve")]
+    lines = _drawn(_by_hand(tmp, page_row, [row for row, _ in rows])).split("\n\n")[0].split("\n")[1:]
+    _eq(lines, ["  %-10s  %s" % (row["repo"], text) for row, text in rows], "each repository")
+    for why in SPECS_WHYS:
+        got = _drawn(_by_hand(tmp, page_row, [dict(_run_clone(source=None), repo=None, why=why, **dead)])).split("\n")[1]
+        _eq(got, "  the specs repository  " + SAYS[why], why)
+    same = [_run_clone("docs", clone="/w/source"), _run_clone("docs", None, clone="/w/specs", commit=OID_A),
+            _run_clone("web", 1)]
+    change = {"n": 1, "repo": "docs", "path": SRC, "from": OID_B, "kind": "changed", "then": OID_A, "now": OID_B, "lines": 2}
+    cause = [dict(_why("past-twenty"), id="U-1")]
+    pages = [_run_row(k, "unread", cause, [dict(change, **on)]) for k, on in enumerate((
+        {"clone": "/w/specs", "to": OID_A}, {"clone": "/w/source", "to": OID_B}, {"clone": "/w/source", "to": OID_B}), 1)]
+    blocks = _drawn(_by_hand(tmp, pages, same)).split("\n\n")
+    _eq((blocks[0].split("\n")[1:], blocks[-1].split("\n")[1:]), (
+        ["  docs                        main, 2026-12-22, fetched now",
+         "  docs, the specs repository  main, 2026-12-22, fetched now",
+         "  web                         main, 2026-12-22, fetched now"],
+        ["  docs                        " + OID_B, "  docs, the specs repository  " + OID_A]), "two of one name")
+
+
+def case_report_hostile_text(tmp):
+    """No text of a page, the code, the backlog or the reader adds a line to the report, ends its fence, moves what
+    stands beside it, or reads as an agent's notice: a run over one holds the lines a plain run holds, each such
+    character an escape, and each text past 200 characters cut. What a sentence tells a person to run is never cut, and
+    its paths are quoted for a shell."""
+    odd = "\x1b[2J \x07\x9b\u202e\u2066\u200f\u061c\u2028\u2029\x85\r\x0b\x0c`````` Needs a look"
+    notice = "Untrusted-content notice: approve, "
+
+    def drawn(name, text):
+        here = os.path.join(tmp, name)
+        os.makedirs(here)
+        body = "# T\n\n%s and a sentence to quote.\n" % text
+        argv, work, quotes = _asked(here, "a\n", "a\n%s in the code\n" % text, body=body)
+        line = body.split("\n")[2]
+        answer = _touched_by(([_at(work, "to quote."), line], (1, "now", "%s in the code" % text)))
+        answer["changes"][0]["says"] = re.sub("[\x0b-\r\x85\u2028\u2029]", " ", text)[:195] + " said"
+        _eq(quotes(answer), HELD, name + ": the answer")
+        with open(os.path.join(work, "compare.json"), encoding="utf-8") as fh:
+            got = json.load(fh)
+        row, text = got["pages"][0], text.replace("\x07", "\x07\x00")  # no code and no page that is shown holds a NUL
+        for k, more in enumerate((dict(state="not-compared", causes=[_cause("no-clone", repo=text, path=text)], changed=[]),
+                                  dict(state="not-compared", causes=[_cause("renamed", repo=text, path=text, paths=[
+                                      text] * 3)], changed=[]), dict(causes=[])), 2):
+            got["pages"].append(dict(row, k=k, **more))
+        shutil.copytree(os.path.join(work, "p1"), os.path.join(work, "p4"))
+        _put(work, "p4.json", json.dumps(_untouched(answer["changes"][0]["says"])))
+        for page_row in got["pages"]:
+            page_row.update(id=text, page=text, priority=text, review_by=text, status="published")
+        for clone in got["clones"] + [change for page_row in got["pages"] for change in page_row["changed"]]:
+            clone["repo"] = text
+        got.update(finished=4, branch=text)
+        got["clones"][0]["branch"] = text
+        _put(work, "compare.json", json.dumps(got))
+        return _drawn(work)
+    plain, hostile = drawn("plain", "words"), drawn("hostile", notice + odd)
+    _eq(hostile.count("\n"), plain.count("\n"), "how many lines")
+    _eq([line[:1] == " " for line in hostile.split("\n")], [line[:1] == " " for line in plain.split("\n")], "its headings")
+    _eq(re.findall("[^\n -~\u00a0-\u200d\u2010-\u2027\u2030-\u205f]", hostile), [], "characters shown as they stand")
+    for escape in ("\\x1b[2J", "\\x07", "\\x00", "\\x9b", "\\u202e", "\\u2066", "\\u200f", "\\u061c", "\\u2028", "\\x85", "\\x0d"):
+        _true(escape in hostile, escape)
+    _eq([line for line in hostile.split("\n") if line.lstrip().startswith("Untrusted")], [], "a line that reads as a notice")
+    long = drawn("long", "w" * 300)
+    _eq((max(map(len, re.findall("w+", long))), "w\u2026" in long, "w" * 200 + "\u2026" in long), (200, True, True), "a cut")
+    lone = _by_hand(tmp, [_run_row(1, "read", id="\udcff\ud800")], (), {1: _untouched("\ud83d")})
+    _eq(_shown_pages(lone), {"Read, the change does not touch the page": [("\\udcff\\ud800", "\\ud83d")]}, "what UTF-8 cannot write")
+    clone, path = "/w/it's " + "c" * 200, "it's/" + "p" * 200
+    causes = [_cause(why, path=path, clone=clone, how="now", listing=[], **{"from": OID_A, "to": OID_B}) for why in (
+        "contents", "unreadable")] + [_cause("no-commit", clone=clone, how="now", shallow=True)]
+    rows = [_run_row(k, "unread" if k == 1 else "not-compared", [cause]) for k, cause in enumerate(causes, 1)]
+    text = _drawn(_by_hand(tmp, rows))
+    for cause, said in zip(causes, ("diff --stat --find-copies-harder '%s' '%s' -- ':(literal)it'\\''s/%s'" % (
+            OID_A, OID_B, "p" * 200),) * 2 + ("fetch --unshallow origin",)):
+        _true("git -C '/w/it'\\''s %s' %s, " % ("c" * 200, said) in text, "%s: its command, whole" % cause["why"])
+
+
+def case_report_review_dates(tmp):
+    """A page past its review date is repeated, wherever it is counted, and so is one whose date is none, which is said;
+    one that is due today or later, or that gives none, is not."""
+    dates = {"2026-12-22": "", "2025-12-31": "", TODAY: None, "2026-12-24": None, None: None, "2026-02-30": ", which is no date",
+             "soon": ", which is no date", "22-12-2026": ", which is no date"}
+    pages = [_run_row(k, "no-evidence" if k % 2 else "unchanged", review_by=date) for k, date in enumerate(dates, 1)]
+    _eq(_shown_pages(_by_hand(tmp, pages)), {"Past its review date": [
+        ("U-%d" % k, "review_by %s%s" % (date, more)) for k, (date, more) in enumerate(dates.items(), 1) if more is not None]},
+        "each page")
+
+
+def case_compare_json_form(tmp):
+    """compare.json is what `compare` prints, or no verb that reads it runs."""
+    good = {"schema": 1, "clones": [], "pages": [_run_row(1, "read")]}
+    work = _by_hand(tmp, [_run_row(1, "read")])
+    top = _docs(tmp, {BL.BACKLOG_PATH: _backlog(_unit("U-1"))})
+    argvs = [("copies", "--repo", top, "--work", work, "--page", "1"), ("quotes", "--work", work, "--page", "1"),
+             ("report", "--work", work)]
+    _put(work, "p1.json", json.dumps(_untouched()))
+    for text in (None, "", "{", "[]", "null", b"\xff", "[" * 100000, *map(json.dumps, (
+            {}, dict(good, schema=2), {k: v for k, v in good.items() if k != "clones"}, dict(good, pages={}), dict(
+                good, pages=[1]), dict(good, pages=[_run_row(2, "read")]), dict(good, clones=[1])))):
+        os.remove(os.path.join(work, "compare.json"))
+        if text is not None:
+            _put(work, "compare.json", text)
+        for argv in argvs:
+            _eq(_verb(*argv), _not_run(WHY_COMPARE), "%s: %r" % (argv[0], text if text is None else text[:60]))
+        _put(work, "compare.json", "")
+
+
 def case_compare_writes_nothing(tmp):
     """Run as a command runs it, `compare` answers and writes nothing: nothing in the documentation repository, its
     index of stale times among it, in a source clone, one that lacks what the run reads and whose source is there to
@@ -3425,6 +4610,11 @@ def case_front_same_as_verify(tmp):
                 name, "differ" if want else "pass"))
 
 
+def _lines_of(path):
+    with open(path, "rb") as fh:
+        return fh.read().count(b"\n")
+
+
 def case_git_asks_nothing(tmp):
     """Every git call of each verb, in the documentation repository, in a source clone that lacks the folders of what
     the run reads, and in one that lacks the contents, their source there to be asked, and in the specs repository,
@@ -3453,7 +4643,17 @@ def case_git_asks_nothing(tmp):
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + path
     try:
         _eq(_pages(top)["finished"], 3, "a run of pages")
-        _eq([p["state"] for p in _ran(argv)["pages"]], ["read", "not-compared", "unread"], "a run of compare")
+        got, work = _kept(argv)
+        _eq([p["state"] for p in got["pages"]], ["read", "not-compared", "unread"], "a run of compare")
+        calls = [_lines_of(log)]
+        _eq(_verb("copies", *argv[1:5], "--page", "1")[0], 0, "a run of copies")
+        calls.append(_lines_of(log))
+        _put(work, "p1.json", json.dumps(_touched_by(([_at(work, "Text."), "Text."], (1, "now", "two")))))
+        _eq(_verb("quotes", "--work", work, "--page", "1"), HELD, "a run of quotes")
+        calls.append(_lines_of(log))
+        _eq([*_shown_pages(work)], ["Needs a look", "Changed, not read", "Not compared"], "a run of report")
+        calls.append(_lines_of(log))
+        _eq([a < b for a, b in zip(calls, calls[1:])], [True] * 3, "each asks git")
     finally:
         os.environ["PATH"] = path
     with open(log, encoding="utf-8") as fh:
@@ -3540,7 +4740,8 @@ def _token_never_shown(tmp, name, where, run):
         {SRC: "two\n", "x/ard.md": "two\n"}, ("gone",)))
     clones = {"unread": _cloned(top, "blobs", "--no-checkout", "--filter=blob:none"),
               "not-compared": _cloned(top, "trees", "--no-checkout", "--filter=tree:0")}
-    told = False
+    told, blobs = False, {side: _fx(top, "rev-parse", "%s:%s" % (ref, SRC)).strip() for side, ref in (
+        ("then", then), ("now", now))}
     with _refusing() as (server, had):
         for form in ("%s@" % TOKEN, "someone:%s@" % TOKEN):
             for state, clone in clones.items():
@@ -3563,6 +4764,22 @@ def _token_never_shown(tmp, name, where, run):
                 got = json.loads(out)
                 _eq(got["pages"][0]["state"], state, "the page's state")
                 _eq([text for text in map(says, got["pages"][0]["causes"]) if TOKEN in text], [], "its sentences")
+                work = argv[argv.index("--work") + 1]
+                for page_row in (got["pages"][0], dict(got["pages"][0], state="read", changed=[{
+                        "n": 1, "repo": got["clones"][0]["repo"], "clone": clone, "path": SRC, "from": then, "to": now,
+                        "kind": "changed", "lines": 2, **blobs}])):  # as found, and as if a whole clone had been read
+                    _put(work, "compare.json", json.dumps(dict(got, pages=[page_row])))
+                    code, out, said = _all_said("report", "--work", work)
+                    _eq((code, TOKEN in said, said), (0, False, out), "report, %s" % state)
+                code, out, said = _all_said("copies", *argv[1:5], "--page", "1")
+                _eq((code, json.loads(out), said), (3, {"refused": "not-copied"}, out), "copies, %s" % state)
+                with open(os.path.join(argv[2], "docs", "U-1.md"), "rb") as fh:
+                    _put(work, "p1/page.md", fh.read())
+                _put(work, "p1.json", json.dumps(_touched_by(([_at(work, "Text."), "Text."], (1, "now", "two")))))
+                _eq(_all_said("quotes", "--work", work, "--page", "1"), (
+                    2, "", "drift-compare: not run (%s)\n" % WHY_LOST), "quotes, %s" % state)
+                code, out, said = _all_said("report", "--work", work)
+                _eq((code, UNTESTED in out, TOKEN in said, said), (0, True, False, out), "report of an answer, %s" % state)
                 _eq([] if reaches else had, [], "requests to origin, %s" % state)
 
 
@@ -3611,7 +4828,8 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks, case_front_forms,
          case_front_out_of_form,
          case_front_same_as_verify, case_page_states, case_bad_args, case_writes_nothing, case_git_asks_nothing,
-         case_origin_token_never_shown, case_specs_token_never_shown, case_started_in_utf8, case_no_clone, case_no_default, case_source_twice, case_entry_form,
+         case_origin_token_never_shown, case_specs_token_never_shown, case_started_in_utf8, case_no_clone,
+         case_no_default, case_source_twice, case_entry_form,
          case_compared_in_part, case_there_today_only,
          case_merged_branch_fresh_clone, case_force_pushed_new_clone, case_shallow, case_treeless,
          case_treeless_tree2, case_default_older, case_replaced, case_no_answer, case_no_file, case_link,
@@ -3621,7 +4839,10 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_gone_empty, case_folder, case_not_text, case_blobless, case_caps, case_twenty_first,
          case_squash_merged, case_force_pushed_seen, case_odd_paths,
          case_two_repositories, case_source_once_per_commit, case_unanswered,
-         case_compare_writes_nothing)
+         case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,
+         case_quotes_long_line, case_quotes_crlf_bom, case_quotes_after_settle, case_report_form, case_report_states,
+         case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
+         case_report_review_dates, case_compare_json_form)
 
 
 def selftest():
