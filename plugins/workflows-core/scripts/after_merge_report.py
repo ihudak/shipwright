@@ -44,14 +44,17 @@ UNKNOWN = "cannot be told: no record names the command this work came from"
 TITLED = {"pm": "PM", "pa": "PA", "pe": "PE", "dev": "Dev"}  # the lane a pointer's title ends on, as a role
 ASKABLE = ("answered", "gitlab")  # the host_answers by which a cleanup pull request can be offered
 SHOWN = 600  # characters of a pointer's next step
-# The way on that settle gives for a stopped checkout, %s, in words that need no line before them; LOOK for any other.
+# The way on that settle gives for a stopped checkout, %s, in words that need no line before them; any other has them.
 UNBLOCK = {"put them aside, or commit them on another branch":
            "put the uncommitted changes in %s aside, or commit them on another branch",
            "finish it or abort it": "finish or abort the git operation in progress in %s",
            "wait until it has finished": "wait until the other git command in %s has finished",
            "let it finish, or, where it is over, run this in a new session":
-           "let the other run in %s finish, or, where it is over, start a new session"}
-LOOK = "put right what the line on %s names"
+           "let the other run in %s finish, or, where it is over, start a new session",
+           "put right what that names": "put right what the line on %s names"}
+LOOK = UNBLOCK["put right what that names"]
+# Where a merge request that git does not show allows the delete of its branch: one that merged can have dropped a commit.
+SAFE = "merged with all your commits, or was closed and you no longer need them"
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
 # word, and whether the merge of the pull request it means is all that it waits for.
 CLAUSES = {
@@ -171,10 +174,10 @@ def _state(item, got=None):
         return said
     if item["host_answer"] == "gitlab" and not (item["offline"] and not url):
         return "git does not show its work on %s%s%s" % (default, late, (
-            "%s \u2014 look at %s: merge it, or, where it has merged already or was closed, delete %s here and on origin" % (
-                "; most likely it was closed or merged over two weeks ago" if item["dropped"] else "", url, branch) if url else
-            ", and shows no merge request for it \u2014 open one and merge it, or, where it has merged already or its work is "
-            "not wanted, delete the branch here and on origin"))
+            "%s \u2014 look at %s: merge it; or, where it %s, delete %s here and on origin" % (
+                "; most likely it was closed or merged over two weeks ago" if item["dropped"] else "", url, SAFE, branch) if url
+            else ", and shows no merge request for it \u2014 open one and merge it; or, where it merged with all your commits, or "
+            "you no longer need them, delete the branch here and on origin"))
     look = " \u2014 look at " + url if url else ""
     if _unsure(item):
         return "closed without merging, and whether another pull request replaced it could not be told \u2014 " + url
@@ -238,7 +241,9 @@ def _done(item, got):
         delete = _delete(item, got)
         return "kept %s: %s" % (it, why) + (
             " \u2014 to delete it: " + delete if delete else "; it is checked out at " + short(got["at"]))
-    look = ". Where %s shows it merged, delete %s here yourself" % (item["url"], branch) if item["loose"] and item["url"] else ""
+    look = "" if not (item["loose"] and item["url"]) else (
+        ". Where %s shows it merged with all your commits, or you no longer need them, delete %s here yourself" % (
+            item["url"], branch))
     return "kept %s: %s%s" % (it, _tilde(got["kept"]), look)
 
 
@@ -323,8 +328,7 @@ def _wants(item):
         return "see that origin can be reached from " + short(item["repo_path"]) if item["offline"] \
             else "bring %s into %s" % (item["merged_into"], item["default"])
     if item["host_answer"] == "gitlab" and item["pr"]:
-        return "merge %s, or, where it has merged already or was closed, delete %s here and on origin" % (
-            _name(item), item["branch"])
+        return "merge %s; or, where it %s, delete %s here and on origin" % (_name(item), SAFE, item["branch"])
     if item["host_answer"] not in ("answered", "gitlab"):
         return "look at " + (_name(item) if item["pr"] else "the pull request of " + item["branch"])
     return ("delete %s here and on origin" if _nothing_left(item) else "open a pull request for %s and merge it") \
@@ -362,7 +366,7 @@ def _held(plan):
     way, there = entries[0]["way"], entries[0]["default_at"]
     return "%s, then run %s again" % (
         way.replace("that worktree", "the worktree " + short(there)) if there else
-        UNBLOCK.get(way, LOOK) % short(entries[0]["repo_path"]), _command(plan))
+        UNBLOCK[way] % short(entries[0]["repo_path"]) if way in UNBLOCK else way, _command(plan))
 
 
 def _records(plan):

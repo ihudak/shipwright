@@ -1269,17 +1269,31 @@ def _changes(sg, root, untracked, submodules=None):
     return dict(sorted(out.items()))
 
 
-def _in_submodules(sg, root, above=""):
-    """[(path, its uncommitted files)] for each submodule checked out at <root>, at any depth, that holds any, whatever its
-    repository's settings show of them."""
-    out = []
+def _submodules(sg, root, above=""):
+    """(its path, its folder, the commit that the index of the repository around it names) for each submodule checked out at
+    <root>, at any depth."""
     for entry in sg.sb.nul_list(sg.sb.git(root, "ls-files", "-s", "-z")):
         about, path = entry.split("\t", 1)
         inside = os.path.join(root, path)
         if about.startswith("160000 ") and os.path.lexists(os.path.join(inside, ".git")):
-            files = _changes(sg, inside, "normal", "dirty")
-            out += [(above + path, files)] * bool(files) + _in_submodules(sg, inside, above + path + "/")
-    return out
+            yield above + path, inside, about.split(" ")[1]
+            yield from _submodules(sg, inside, above + path + "/")
+
+
+def _in_submodules(sg, root):
+    """[(path, its uncommitted files)] for each of _submodules that holds any, whatever its repository's settings show."""
+    held = [(path, _changes(sg, inside, "normal", "dirty")) for path, inside, _ in _submodules(sg, root)]
+    return [(path, files) for path, files in held if files]
+
+
+def _unnamed(sg, root):
+    """(path, commit) of each of _submodules that stands on a commit which neither the repository around it nor a ref of its
+    own names."""
+    for path, inside, named in _submodules(sg, root):
+        commit = sg.sb.rev(inside, "HEAD")
+        if commit not in (None, named) and not sg.sb.text(sg.sb.git(
+                inside, "for-each-ref", "--count=1", "--contains=" + commit)):
+            yield path, commit
 
 
 def _some(paths):
@@ -1361,11 +1375,17 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             entry["stayed"] = ("left as it is: HEAD is on no branch this command can name" if head is None
                                else "left on %s, which is %s" % (head, "not a merged branch" if own is None else "kept"))
             return True
-        # In the specs repository a session file is none. A submodule's own work is the repository's setting to show, since a
-        # switch leaves it alone; with submodule.recurse it moves the submodule, and takes the last name of a commit there.
-        moves = sg.sb.config(root, "submodule.recurse", as_bool=True) == "true"
-        dirty = [path for path in _changes(sg, root, "no", "dirty" if moves else None)
-                 if not (specs and sg.sb.classify(path))]
+        # A switch leaves a submodule alone, save with submodule.recurse: that moves it, and leaves a commit there unnamed.
+        path, commit = next(_unnamed(sg, root), (None, None)) if sg.sb.config(
+            root, "submodule.recurse", as_bool=True) == "true" else (None, None)
+        if path:
+            entry["stayed"] = "the switch would move the submodule %s (submodule.recurse) off a commit that no branch holds" % path
+            there = os.path.join(root, path)
+            entry["way"] = "give the commit in %s a branch (git -C %s branch kept-%s)" % (
+                _ar().short(there), _ar().word(there), commit[:7])
+            return False
+        # In the specs repository a session file is none.
+        dirty = [path for path in _changes(sg, root, "no") if not (specs and sg.sb.classify(path))]
         if dirty:
             entry["stayed"] = "uncommitted changes on %s: %s" % (head, _some(dirty))
             entry["way"] = "put them aside, or commit them on another branch"
@@ -3700,7 +3720,8 @@ def group_gitlab(tmp):
               and "refs/remotes/origin/" + FEAT in heads and "refs/remotes/origin/" + FEAT in _out(tmp, repo, "for-each-ref"),
               "but nothing of it is deleted, and no command is offered: " + name)
         want = "  !1  merged, as git shows it \u2014 kept %s: main does not have its lines as they were pushed. Where %s shows " \
-            "it merged, delete %s here yourself" % (FEAT, home % (name, 1), FEAT) if not review else (
+            "it merged with all your commits, or you no longer need them, delete %s here yourself" % (
+                FEAT, home % (name, 1), FEAT) if not review else (
                 "  !1  merged, as git shows it \u2014 kept %s: its pull request got other commits before it merged, and 1 commit here "
                 "is not on main as you pushed it. Look at it: git -C ~/%s log -p origin/main..%s \u2014 and if nothing of it is "
                 "missing on main, delete %s here yourself" % (FEAT, name, FEAT, FEAT))
@@ -3778,7 +3799,8 @@ def group_gitlab(tmp):
             _settle(tmp, item, said=lines)
             check(not was - set(_out(tmp, repo, "rev-list", "--all").split()), "and no commit is lost: " + name)
             want = "  !1  git does not show its work on main; most likely it was closed or merged over two weeks ago \u2014 look " \
-                "at %s: merge it, or, where it has merged already or was closed, delete %s here and on origin" % (
+                "at %s: merge it; or, where it merged with all your commits, or was closed and you no longer need them, delete " \
+                "%s here and on origin" % (
                     home % (name, 1), FEAT)
             check((want in lines) == (state == "none"), "what that most likely means is said\n" + "\n".join(lines))
     # A fast-forward leaves the request's own commit at the tip of main, where a branch just cut stands too.
@@ -4249,17 +4271,70 @@ def group_settle(tmp):
     _git(tmp, repo, "push", "-q", "origin", "HEAD:main")
     _git(tmp, repo, "update-ref", "refs/heads/" + FEAT, head)
     _git(tmp, repo, "reset", "-q")
+    _git(tmp, os.path.join(repo, "lib"), "checkout", "-q", "--detach")
     _commit(tmp, os.path.join(repo, "lib"), "own.txt")
     own = _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")
     _git(tmp, repo, "config", "submodule.recurse", "true")
     s, b, on, tip, rec = settle(repo, head, **kw)
-    check((on, s["stayed"], _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == (
-        FEAT, "uncommitted changes on %s: lib" % FEAT, own), "with submodule.recurse on, a commit that stands in a submodule alone "
-          "stops the switch, which would take its last name")
+    alone = "the switch would move the submodule %s (submodule.recurse) off a commit that no branch holds"
+    _same((on, s["stayed"], s["way"], _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")), (
+        FEAT, alone % "lib", "give the commit in ~/holder/lib a branch (git -C ~/holder/lib branch kept-%s)" % own[:7], own),
+          "with submodule.recurse on, a commit that stands in a submodule alone stops the switch, which would take its last name")
     _git(tmp, repo, "config", "submodule.recurse", "false")
     s, b, on, tip, rec = settle(repo, head, **kw)
     check((on, _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == ("main", own), "without it the switch leaves the "
           "submodule alone, and the setting is obeyed")
+
+    # The same of a submodule within one, whichever of the two repositories shows or hides it.
+    def nested(name, ignore=None, recurse="true", branch=False):
+        """(where settle leaves the checkout, why, whether the commit that stands in the inner submodule alone, or with
+        <branch> on a branch of it, still has a name) for a merged branch that moved both, as main has moved them back."""
+        allow, pins = ("-c", "protocol.file.allow=always"), []
+        inner, outer = (_repo(tmp, name + part) for part in ("-inner", "-outer"))
+        for repo in (inner, outer):
+            _git(tmp, repo, "checkout", "-qb", "main")
+        for text in ("one\n", "two\n"):
+            _commit(tmp, inner, "l.txt", text)
+            if not pins:
+                _git(tmp, outer, *allow, "submodule", "add", "-q", inner, "in")
+            _git(tmp, outer, "update-index", "--cacheinfo", "160000,%s,in" % _out(tmp, inner, "rev-parse", "HEAD"))
+            _git(tmp, outer, "commit", "-qm", text)
+            pins.append(_out(tmp, outer, "rev-parse", "HEAD"))
+        repo = _clone(tmp, name)
+
+        def pin(commit):
+            _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,out" % commit)
+            _git(tmp, repo, "commit", "-qm", "out")
+            return _out(tmp, repo, "rev-parse", "HEAD")
+
+        _git(tmp, repo, *allow, "submodule", "add", "-q", outer, "out")
+        if ignore:
+            _git(tmp, repo, "config", "-f", ".gitmodules", "submodule.out.ignore", ignore)
+            _git(tmp, repo, "add", ".gitmodules")
+        pin(pins[0])
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-qb", FEAT)
+        head = pin(pins[1])
+        _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
+        pin(pins[0])
+        _git(tmp, repo, "push", "-q", "origin", "HEAD:main")
+        _git(tmp, repo, "update-ref", "refs/heads/" + FEAT, head)
+        _git(tmp, repo, "reset", "-q")
+        _git(tmp, repo, *allow, "submodule", "update", "--init", "--recursive", "-q")
+        there = os.path.join(repo, "out", "in")
+        if branch:
+            _git(tmp, there, "checkout", "-qb", "mine")
+        _commit(tmp, there, "own.txt")
+        own = _out(tmp, there, "rev-parse", "HEAD")
+        _git(tmp, repo, "config", "submodule.recurse", recurse)
+        s, _, on, _, _ = settle(repo, head)
+        return on, s["stayed"], own == _out(tmp, there, "rev-parse", "HEAD") or bool(
+            _out(tmp, there, "for-each-ref", "--contains", own))
+
+    _same([nested("deep"), nested("deephid", "all")], [(FEAT, alone % "out/in", True)] * 2,
+          "a commit that stands in a submodule of a submodule alone stops it as well, shown by git status or not")
+    _same([nested("deepnamed", "all", branch=True), nested("deepalone", "all", "false")], [("main", "", True)] * 2,
+          "one that a branch holds does not, nor any without submodule.recurse")
     repo, head = _merged(tmp, "mainaway")
     _git(tmp, repo, "worktree", "add", "-q", os.path.join(tmp, "mainaway-main"), "main")
     s = settle(repo, head)[0]
@@ -5812,14 +5887,15 @@ def group_report_items(tmp):
         i("none", host_answer="unsafe-base", evidence="git"), "a base no command may name")
     lab = dict(evidence="git", host_answer="gitlab")
     one("!97  merged, as git shows it \u2014 deleted feat/x", i(**lab), "merged on a GitLab")
-    one("!97  git does not show its work on main \u2014 look at %s: merge it, or, where it has merged already or was closed, "
-        "delete feat/x here and on origin" % (URL % ("api", 97)), i("none", **lab), "not on main there: the link, and each "
-        "case that git cannot tell from the others")
-    one("!97  git does not show its work on main, on refs as last fetched \u2014 look at %s: merge it, or, where it has merged "
-        "already or was closed, delete feat/x here and on origin" % (URL % ("api", 97)), i("none", offline=True, **lab),
+    one("!97  git does not show its work on main \u2014 look at %s: merge it; or, where it merged with all your commits, or "
+        "was closed and you no longer need them, delete feat/x here and on origin" % (URL % ("api", 97)), i("none", **lab),
+        "not on main there: the link, and each case that git cannot tell from the others, a delete where it is safe alone")
+    one("!97  git does not show its work on main, on refs as last fetched \u2014 look at %s: merge it; or, where it merged with "
+        "all your commits, or was closed and you no longer need them, delete feat/x here and on origin" % (URL % ("api", 97)),
+        i("none", offline=True, **lab),
         "with what its refs are worth")
-    one("feat/x  git does not show its work on main, and shows no merge request for it \u2014 open one and merge it, or, where "
-        "it has merged already or its work is not wanted, delete the branch here and on origin", i("none", pr=None, **lab),
+    one("feat/x  git does not show its work on main, and shows no merge request for it \u2014 open one and merge it; or, where "
+        "it merged with all your commits, or you no longer need them, delete the branch here and on origin", i("none", pr=None, **lab),
         "with no request to show")
     one("feat/x  git does not show its work on main, on refs as last fetched", i("none", pr=None, offline=True, **lab),
         "and where origin did not say")
@@ -5930,7 +6006,9 @@ def group_report_rest(tmp):
             (dict(stayed="a", way="take main off that worktree, or remove it", default_at=home + "/m"),
              "take main off the worktree ~/m, or remove it"),
             (dict(stayed="a", way="unlock ~/api (git -C ~/m worktree unlock ~/api)", default_at=home + "/m"),
-             "unlock ~/api (git -C ~/m worktree unlock ~/api)")):
+             "unlock ~/api (git -C ~/m worktree unlock ~/api)"),
+            (dict(stayed="a", way="give the commit in ~/api/lib a branch (git -C ~/api/lib branch kept-1)"),
+             "give the commit in ~/api/lib a branch (git -C ~/api/lib branch kept-1)")):
         p = held(i(), i("open", pr=98, **away), **kw)
         _same((blocks(p)[1:], _ar().next_step(p)), ([
             "code  ~/api \u2014 nothing cleaned up: %s; %s\n  #97  merged\ncode  ~/web\n  #98  OPEN \u2014 %s" % (
@@ -5964,8 +6042,8 @@ def group_report_rest(tmp):
     lab = dict(evidence="git", host_answer="gitlab")
     has(_worded_plan(i(**lab), i("none", **lab), **done), "On GitLab git alone is asked: it shows what has reached the default "
         "branch, not whether a merge request is open or closed.", "what a GitLab's lines rest on, once")
-    _same(blocks(_worded_plan(i("none", **lab)))[-1], "Next: merge !97, or, where it has merged already or was closed, delete "
-          "feat/x here and on origin, then run /workflows-core:after-merge PRD-12-3 again", "with nothing merged there, Next "
+    _same(blocks(_worded_plan(i("none", **lab)))[-1], "Next: merge !97; or, where it merged with all your commits, or was closed "
+          "and you no longer need them, delete feat/x here and on origin, then run /workflows-core:after-merge PRD-12-3 again", "with nothing merged there, Next "
           "goes no further than git")
     _same(blocks(_worded_plan(i("closed", **lab)))[-1], "Next: cannot be told for PRD-12-3: nothing shows that feat/x was "
           "merged", "nor where the branch is gone everywhere")
