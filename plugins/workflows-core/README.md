@@ -1,18 +1,19 @@
 # workflows-core
 
-Shared foundation for the workflow plugin family — `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, cost/feedback/follow-up emission, and the grounding and grilling conventions every authoring command applies. It also carries seven slash commands — the family-meta utilities, `/frames`, the design-frame-set indexer, and `/diagnose-session`, which reads a session's transcripts to say why a run went wrong — plus the agents any plugin in the family may dispatch.
+Shared foundation for the workflow plugin family — `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, cost/feedback/follow-up emission, and the grounding and grilling conventions every authoring command applies. It also carries eight slash commands — the family-meta utilities, `/frames`, the design-frame-set indexer, `/after-merge`, which tidies up once you have merged a run's pull requests, and `/diagnose-session`, which reads a session's transcripts to say why a run went wrong — plus the agents any plugin in the family may dispatch.
 
 > Part of the `shipwright` marketplace — see [Getting started](docs/getting-started.md) for marketplace install + prerequisites.
 
 ## What it does
 
-Most of this plugin is not a command at all. It is the corpus a sibling plugin reads: 45 files under `references/`, reached through the `reference` loader skill, the `model-routing` skill that resolves the classification rules, the `specs-git` skill that runs a command's specs-repository start, gates, handoff and end, the `weakness-classes` skill that hands a command the weakness classes the security findings registers hold, the `agent-file` skill that names one of its agents' files for a sibling's run folder, the `origin-url` skill that prints a repository's `origin` URL with every credential stripped for a sibling's command that records or prints it, and writes a docs profile's recorded origins over so before a sibling reads the profile, and fifteen agents dispatched by name. The seven commands it does ship are the ones that belong to no single pipeline — they act on the plugin family itself, or on the specs tree rather than on a phase of it.
+Most of this plugin is not a command at all. It is the corpus a sibling plugin reads: 45 files under `references/`, reached through the `reference` loader skill, the `model-routing` skill that resolves the classification rules, the `specs-git` skill that runs a command's specs-repository start, gates, handoff and end, the `weakness-classes` skill that hands a command the weakness classes the security findings registers hold, the `agent-file` skill that names one of its agents' files for a sibling's run folder, the `origin-url` skill that prints a repository's `origin` URL with every credential stripped for a sibling's command that records or prints it, and writes a docs profile's recorded origins over so before a sibling reads the profile, the `opened-pr` skill that records a pushed branch for `/after-merge`, and fifteen agents dispatched by name. The eight commands it does ship are the ones that belong to no single pipeline — they act on the plugin family itself, on the specs tree rather than on a phase of it, or on the repositories once a phase's pull requests have merged.
 
 | Group | Commands | What it does |
 |-------|----------|--------------|
 | Plugin feedback | [`/feedback`](docs/commands/feedback.md), [`/prompt`](docs/commands/prompt.md), [`/prompt-brainstorm`](docs/commands/prompt-brainstorm.md), [`/prompt-grill-me`](docs/commands/prompt-grill-me.md) | Log friction about the plugin itself, or capture a correction you just made and act on it. |
 | Session diagnosis | [`/diagnose-session`](docs/commands/diagnose-session.md) | Read a session's transcripts and report, with evidence, what happened in a run that went wrong. |
 | Setup | [`/statusline`](docs/commands/statusline.md) | Install the plugin family's multi-line status line into your Claude Code settings. |
+| After a merge | [`/after-merge`](docs/commands/after-merge.md) | Check that the pull requests a run opened are merged, bring each repository back to its default branch, delete the merged branches, and name the next command. |
 | Specs-tree repair | [`/frames`](docs/commands/frames.md) | (Re)build the index every exported design frame set must carry before anything can read it. |
 
 `/statusline` and `/feedback` each collide with a Claude Code built-in of the same name, so type the qualified `/workflows-core:statusline` and `/workflows-core:feedback`.
@@ -23,7 +24,7 @@ Most of this plugin is not a command at all. It is the corpus a sibling plugin r
 |------|--------------|
 | [Documentation index](docs/README.md) | The command list and the reference inventories. |
 | [Getting started](docs/getting-started.md) | Install, environment variables, and what this plugin is for. |
-| [Workflow overview](docs/workflow.md) | Where these seven commands sit relative to the pipeline they serve. |
+| [Workflow overview](docs/workflow.md) | Where these eight commands sit relative to the pipeline they serve. |
 | [Family map](docs/family-map.md) | The whole plugin family on one diagram: every command of the five plugins, by role. |
 | [Roles and phases](docs/roles-and-phases.md) | The cost-attribution phases these commands reach, and how. |
 | [Agents](docs/reference/agents.md) | The fifteen agents this plugin bundles and who dispatches them. |

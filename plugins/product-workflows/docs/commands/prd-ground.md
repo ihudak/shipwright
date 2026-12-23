@@ -489,6 +489,9 @@ specs repo's default branch — under the shared `brd/<KEY>-<slug>` branch prefi
 `/create-prd`, `/update-prd` and [`/prd-proposal`](prd-proposal.md)). A collision between the two is unreachable in the
 sanctioned flow: an idea-route run has already gated `prd.md` with `require-on-main`, so it only
 ever proceeds once `/create-prd`'s own `prd/<KEY>-<slug>` branch has merged.
+After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
+pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
+branch and names the next command.
 
 ## Gates
 

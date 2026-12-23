@@ -564,7 +564,10 @@ that moved — the customer's choice and quoted reason left exactly as they stan
 next answer to re-decide.
 
 Behind the handoff phase's consent choice, these are committed, pushed, and a pull request opened
-against the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix. That
+against the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix.
+After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
+pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
+branch and names the next command. The consent
 choice is preceded by a probe for an `origin` remote, which fetches from it again where the run's start could not. Where the specs repo has no `origin`, the run says so in a line above the choice: the first option still branches and commits locally, but the push and the pull request cannot run. Where `origin` could not be fetched at the run's start and does not answer the probe either, the line says the first option commits locally and prints the push to run, pushing nothing and opening no pull request, and that a branch it reuses may already be merged on `origin`; where `origin` answers though it could not be fetched, the line says the first option pushes as ever, with the same warning about a branch it reuses. Where `origin` holds no default branch yet, or is no GitHub repository `gh` can open a pull request in, the line says the first option pushes and that the pull request is opened by hand — save, for the first, once the default branch is pushed there, a push the line names, and, on a host other than `github.com`, where `gh` is logged in to it. On a run that found a detached HEAD in the specs repository, or a branch there whose name it will not write into a command, a misplaced `$SPECS_PATH` or its environment changed since its preflight, the line above
 the choice says instead that the first option will be refused, and nothing is committed whichever
 option is picked.

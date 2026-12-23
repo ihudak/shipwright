@@ -103,7 +103,7 @@ Start with `/docs-profile`, once per documentation repository:
 /docs-workflows:docs-profile ~/repos/your-docs
 ```
 
-It scans the repository, proposes a `.dev-workflows/docs-profile.yml` and complementary `CLAUDE.md` guidance, commits both on a branch, drafts a pull-request message, and asks once whether to push the branch and open the pull request — on a GitHub-hosted repository it opens it through `gh`; anywhere else it pushes and prints the draft for you to open. It never merges. Skip this step and `/document` still runs — it falls back to a bundled default profile, or offers to profile the repository inline.
+It scans the repository, proposes a `.dev-workflows/docs-profile.yml` and complementary `CLAUDE.md` guidance, commits both on a branch, drafts a pull-request message, and asks once whether to push the branch and open the pull request — on a GitHub-hosted repository it opens it through `gh`; anywhere else it pushes and prints the draft for you to open. It never merges. Once you have merged it, `/workflows-core:after-merge` checks the merge, brings the checkout back to its default branch and deletes the merged branch, here and after every other pull request of these commands. Skip this step and `/document` still runs — it falls back to a bundled default profile, or offers to profile the repository inline.
 
 Then document a feature from its PRD:
 

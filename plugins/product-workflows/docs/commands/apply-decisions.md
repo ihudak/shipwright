@@ -83,7 +83,7 @@ The first shows two accepted ADRs, three team decisions and one open review. In 
 
 ## What it offers next
 
-It asks no next-step question. The report names what each settled review leads to: the next [`/create-ard`](create-ard.md) refine ticks one you allowed and puts one you refused back to its architect, and the next [`/promote-decisions`](promote-decisions.md) run offers to supersede each ADR you asked to, for a review or for any other decision. Merge the pull request before you run this command again.
+It asks no next-step question. The report names what each settled review leads to: the next [`/create-ard`](create-ard.md) refine ticks one you allowed and puts one you refused back to its architect, and the next [`/promote-decisions`](promote-decisions.md) run offers to supersede each ADR you asked to, for a review or for any other decision. Before you run this command again, merge the pull request and run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the clone back to an up-to-date default branch, where the next run starts, and deletes the merged branch.
 
 ## See also
 

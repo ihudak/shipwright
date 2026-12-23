@@ -212,7 +212,7 @@ Here the run walks every link that note makes, has each linked image transcribed
 
 Phase 5 names the next step and never runs it for you. What it names depends on the brief's `status`:
 
-- **A refined brief** → it first offers the handoff (branch, commit, push, pull request), then, whichever answer you give, recommends [`/create-prd <KEY>`](create-prd.md), which finds `idea.md` in the same folder. The offer says what has to reach the specs repo's default branch first, worded for how the handoff ended: while the pull request is open, `/create-prd <KEY>` stops on it.
+- **A refined brief** → it first offers the handoff (branch, commit, push, pull request), then, whichever answer you give, recommends [`/create-prd <KEY>`](create-prd.md), which finds `idea.md` in the same folder. The offer says what has to reach the specs repo's default branch first, worded for how the handoff ended: while the pull request is open, `/create-prd <KEY>` stops on it. After you merge it, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged branch and names the next command.
 - **A refined brief whose handoff you declined, or whose gate, commit or branch switch failed** → it also offers `/create-prd <KEY> @<path to idea.md>`, which reads the brief where it sits and waits for nothing.
 - **A draft brief** (any open `[NEEDS CLARIFICATION]` marker) → no handoff and no question, but it still names two steps: `/idea <KEY> <the same source>` (recommended), which puts the open markers to you one at a time, or, only to author the PRD from the draft as it stands, `/create-prd <KEY> @<path to idea.md>`. Neither waits on a merge, since nothing was handed off.
 

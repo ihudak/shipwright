@@ -1,6 +1,6 @@
 # Workflow
 
-`workflows-core` runs no pipeline of its own. It is the shared foundation the workflow plugin family draws on — the reference corpus, the `model-routing` and `specs-git` skills, and fifteen agents — plus seven commands that sit beside a pipeline rather than inside one.
+`workflows-core` runs no pipeline of its own. It is the shared foundation the workflow plugin family draws on — the reference corpus, the `model-routing` and `specs-git` skills, and fifteen agents — plus eight commands that sit beside a pipeline rather than inside one.
 
 ```mermaid
 flowchart TD
@@ -17,6 +17,7 @@ flowchart TD
         repair["/frames — (re)build a design/ frame-set index"]:::core
         improve["/workflows-core:feedback · /prompt · /prompt-brainstorm · /prompt-grill-me"]:::core
         diagnose["/diagnose-session — why a run went wrong, with evidence"]:::core
+        aftermerge["/workflows-core:after-merge — after you merge"]:::core
     end
     pipeline["a sibling plugin's pipeline command"]:::other
 
@@ -31,6 +32,8 @@ flowchart TD
     pipeline -->|a bad result you corrected| improve
     pipeline -.->|its transcripts| diagnose
     diagnose -.->|a summary you choose to log| improve
+    pipeline -.->|"its pull requests, once you merge them"| aftermerge
+    aftermerge -.->|"names the next command"| pipeline
     setup -.->|status-line cross-check| pipeline
     repair -.->|"a readable frame-set index — design grounding in /product-workflows:prd-ground needs one"| pipeline
 
@@ -48,10 +51,11 @@ These run outside any role pipeline, at any time:
 
 - **Plugin improvement.** [`/feedback`](commands/feedback.md) logs a note about the plugin itself — it collides with Claude Code's built-in `/feedback`, which sends feedback to Anthropic, so type the qualified `/workflows-core:feedback`; [`/prompt`](commands/prompt.md), [`/prompt-brainstorm`](commands/prompt-brainstorm.md), and [`/prompt-grill-me`](commands/prompt-grill-me.md) turn a correction you just made into logged feedback plus a fix — applied directly, redesigned with `superpowers:brainstorming`, or grilled inline.
 - **Session diagnosis.** [`/diagnose-session`](commands/diagnose-session.md) reads a session's transcripts — this one, or a past one — and reports what happened in a run that went wrong, a `path:line` behind every finding. It says whether the family was involved and where, proposes no fix, and leaves you a ready-to-run `/workflows-core:feedback` line when it was.
+- **After a merge.** [`/after-merge`](commands/after-merge.md) is for the moment after you merged the pull requests a run opened. It checks that each one really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command. Every run that pushes a branch for you to merge reminds you of it.
 - **Setup.** [`/statusline`](commands/statusline.md) installs the family's multi-line status line. It collides with a Claude Code built-in of the same name, so type the qualified `/workflows-core:statusline`.
 - **Specs-tree repair.** [`/frames`](commands/frames.md) (re)builds the frame-set index of any folder holding exported design frames — a BRD, PRD, or Epic folder alike — so a set somebody dropped in by hand becomes readable. It advances no phase and grounds nothing.
 
-None of the seven advances a pipeline phase. What six of them share with the pipeline is the cost ledger: five are charged to the phase of the command they are correcting or the folder they are acting on, `/diagnose-session` to `plugin-feedback`, while `/statusline` emits no cost entry at all — see [Roles and phases](roles-and-phases.md).
+None of the eight advances a pipeline phase. What six of them share with the pipeline is the cost ledger: five are charged to the phase of the command they are correcting or the folder they are acting on, `/diagnose-session` to `plugin-feedback`, while `/statusline` and `/after-merge` emit no cost entry at all — see [Roles and phases](roles-and-phases.md).
 
 For every command of the five plugins on one diagram — by role, coloured by plugin, with the deliverable each hands the next — see the [Family map](family-map.md).
 

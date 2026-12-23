@@ -84,6 +84,8 @@ It asks no next-step question. The report ends with the steps that apply, also w
 3. Run `/promote-decisions` once more: it records on the team's decisions what became of their ADRs.
 4. Run [`/apply-decisions`](apply-decisions.md): it carries what is decided into the chapters.
 
+After you merge either pull request, `/workflows-core:after-merge`, which the run names once it has pushed, checks the merge, brings that checkout back to its default branch and deletes the merged branch. It names this command to run again. Where the ADR pull request was closed without merging, it says so, and that running this command again frees the team's records it had marked.
+
 ## See also
 
 - [`/harvest-decisions`](harvest-decisions.md) — builds the records this command promotes.
