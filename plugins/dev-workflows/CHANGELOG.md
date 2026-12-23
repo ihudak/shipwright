@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.77.0] — 2026-12-23
+
+Install with `workflows-core` 1.132.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+
+### Added
+
+- **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
+
 ## [4.76.0] — 2026-12-23
 
 With `workflows-core` 1.131.0.
