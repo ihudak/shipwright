@@ -13,6 +13,14 @@ Install with `workflows-core` 1.132.0. Beside an older one your code is committe
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
 
+## [4.76.1] — 2026-12-23
+
+With `workflows-core` 1.132.0. No release breaks beside an older one of the other, and no command of this plugin's changed: `workflows-core`'s changelog says what its gates and its commits in the specs repository now do.
+
+### Changed
+
+- `run-state.py`'s comment and self-test name the script that now holds the redaction rule it copies, `workflows-core`'s `session-branch.py`.
+
 ## [4.76.0] — 2026-12-23
 
 With `workflows-core` 1.131.0.
