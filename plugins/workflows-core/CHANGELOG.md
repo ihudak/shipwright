@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.129.2] — 2026-12-23
+
+You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: `test-notify.sh`, the hook that runs after every Bash call, ran a `json.py` lying in the folder the session works in.** It starts Python three times, and Python started that way imports from the working folder first. So opening a repository that holds such a file, a cloned one included, and letting one Bash command run was enough; no command of this plugin had to be typed. Each start now passes `-I`, which leaves the folder out. `product-workflows` 3.104.5 and `dev-workflows` 4.75.4 fix the same in a hook of their own; update them together.
+
 ## [1.129.1] — 2026-12-23
 
 With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.

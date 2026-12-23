@@ -381,6 +381,13 @@ jobs:
         # as a clean tree. The hostile case first sees plain git and plain python3 run each program.
         run: bash scripts/selftests/preload_context_selftest.sh
 
+      - name: Self-test that no hook runs a module from the working folder
+        # Python started as `python3 -c` imports from the working folder first, so a json.py at the top
+        # of a cloned repository ran at every prompt and after every Bash call. This runs each hook every
+        # hooks.json declares in a folder that holds a module of each standard name, so a hook added
+        # later without -I fails here.
+        run: python3 scripts/selftests/hook_isolation_selftest.py
+
       - name: Self-test the acli drift check
         # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
         # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are
