@@ -30506,6 +30506,34 @@ exit 3
         check(handoff_diff(r.path, ["data.md", "big.md"], "HEAD")["differ"] is False,
               "i_binary_handoff: %r" % (handoff_diff(r.path, ["data.md", "big.md"], "HEAD"),))
 
+        r = new_repo(base, "many")
+        many = ["b%03d.bin" % n for n in range(501)]
+        for rel in many:
+            with open(os.path.join(r.path, rel), "wb") as fh:
+                fh.write(b"\0")
+        r.commit_all("many")
+        for rel in many:
+            touch(r, rel)
+        plain, sizes = sb.git, []
+
+        def counted(root, *args, **kw):
+            if "--name-only" in args:
+                sizes.append(len(args))
+            return plain(root, *args, **kw)
+        sb.git = counted
+        try:
+            got = sb.changed_paths(r.path, None, [])
+        finally:
+            sb.git = plain
+        check(got == ([], []) and sorted(sizes) == [6, 505],
+              "i_binary_batch: one command line holds every path (%r, %r)" % (got, sizes))
+        r.git("config", "core.splitIndex", "true")
+        shared = lambda: [n for n in os.listdir(os.path.join(r.path, ".git")) if n.startswith("sharedindex.")]
+        sb.changed_paths(r.path, None, [])
+        check(shared() == [], "i_split_index_read: a read leaves a shared index in the repository (%r)" % shared())
+        sb.tree_with(r.path, "HEAD^{tree}", ["0 %s\tb000.bin" % sb.ZERO])
+        check(shared() == [], "i_split_index_tree: a scratch index leaves a shared one in the repository (%r)" % shared())
+
         # --- what is kept of the configuration ends where this process may have changed it ---
         def evil_repo(name, how):
             r = new_repo(base, name)
@@ -31062,7 +31090,13 @@ exit 3
         check(got == ["deck.bin"], "i_ha_listed_only: a refusal that names only an unread file names none (%r)" % got)
         r.write("notes.md", "mine\n")
         got = listed()
-        check(got == ["notes.md"], "i_ha_listed_other: an unread file is named beside one that was read (%r)" % got)
+        check(got == ["deck.bin", "notes.md"], "i_ha_listed_both: git names two files and one is left out (%r)" % got)
+        done = sb.git(r.path, "switch", "-q", "main", check=False)
+        said = gate._refused_over(argparse.Namespace(host=_handoff_host(), root=r.path, lines=_flow()[1]), done)
+        check(said.endswith(": deck.bin, notes.md"), "i_refused_over: a refusal names no file (%r)" % said)
+        r.git("add", "deck.bin")
+        r.write("deck.bin", "mine again\n")
+        check("deck.bin" in blocking(), "i_blocking_staged: a staged change to a filtered file is left out (%r)" % blocking())
 
         # --- as the index recorded it ---
         r = filtered_repo("recorded", "*.bin filter=lfs\n", (("deck.bin", "slides\n"), ("held.bin", "held\n")))
@@ -31130,6 +31164,29 @@ exit 3
                         and open(os.path.join(r.path, rel), encoding="utf-8").read() != "old\n"]
                 check(said is not None and "a.png could not be put back (" in said and said.endswith(")" + more)
                       and left == [], "i_move_every%d: one failure stops the rest (%r, %r)" % (len(bad), said, left))
+
+        if os.name == "posix" and os.geteuid() != 0:
+            # the move changes which driver a file has, and is undone: the file is what the old attributes make of it
+            for name, was, now in (("dropped", "*.x filter=x\n", "*.y filter=x\n"), ("gained", "*.y filter=x\n", "*.x filter=x\n")):
+                r = new_repo(base, "move-attrs-" + name)
+                r.git("config", "filter.x.clean", "tr a-z b-za")
+                r.git("config", "filter.x.smudge", "tr b-za a-z")
+                for body, attrs in (("old\n", was), ("new\n", now)):
+                    r.write(".gitattributes", attrs)
+                    for rel in ("a.x", "ro/y.txt"):
+                        r.write(rel, body)
+                    tip = r.commit_all(body)
+                old = r.git("rev-parse", tip + "^")
+                r.git("reset", "-q", "--hard", old)
+                r.git("status")
+                got = move(r, old, tip)
+                check(got == ({"reason": "cannot-move", "path": None}, None) and r.git("status", "--porcelain") == ""
+                      and worktree(r, "a.x") == "old\n", "i_move_attrs_%s: (%r, %r)" % (name, got, worktree(r, "a.x")))
+            r, old, tip = mworld("move-skip-held")
+            r.git("update-index", "--skip-worktree", "a.png")
+            got = move(r, old, tip)
+            check(worktree(r, "a.png") == "old\n",
+                  "i_move_skip_held: a skip-worktree file on disk is not put back (%r, %r)" % (got, worktree(r, "a.png")))
 
         # --- a path as it is declared ---
         r = new_repo(base, "spelled")

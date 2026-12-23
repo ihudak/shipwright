@@ -288,12 +288,13 @@ def _blocking(host, root, default, ref, remote, mode):
     """§3.3 row C′'s dirt: the paths dirty here -- a change to a tracked one against HEAD, staged or not, and an
     untracked one no ignore rule hides; in session-branch mode not the session files, which the repair lifts -- that
     the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
-    overwrite. A path a filter driver applies to that no read could tell was changed is not counted: git, which runs
-    the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
+    overwrite. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
+    there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
     changed, unread = _changed(host, root, "HEAD", [], relative=True)
+    staged = _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if unread else set()
     # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
     # one and that refusal is reported
-    dirty = (set(changed) - set(unread)) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
+    dirty = (set(changed) - (set(unread) - staged)) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
     if mode == "on":
         dirty = {p for p in dirty if not host.sb.classify(p)}
     target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
@@ -707,7 +708,7 @@ def _moves(ctx):
                 sb.git(root, "branch", "--set-upstream-to=" + ref, default, check=False)
         r = sb.git(root, "switch", "--no-guess", default, check=False)
         if r.returncode != 0:
-            return "switch", host.first_line(r, error=True), True
+            return "switch", _refused_over(ctx, r), True
         ctx.switched = before != default
         if origin:
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
@@ -718,7 +719,7 @@ def _moves(ctx):
                     ahead = sb.git(root, "merge-base", "--is-ancestor", "refs/heads/" + default, ref, check=False)
                 if ahead.returncode == 1:
                     return "diverged", None, False
-                return "pull", host.first_line(p, error=True), True
+                return "pull", _refused_over(ctx, p), True
         return None
 
     with _as_called(ctx):
@@ -727,6 +728,23 @@ def _moves(ctx):
             return move()
         moved, got = sess.wrap(move)
     return got if moved else ("switch", got, False)
+
+
+def _refused_over(ctx, r):
+    """git's first error line of the refused switch or pull <r>, redacted, and, where it opens a list of files, those of
+    them that are changed or untracked here: none is taken out of git's words alone."""
+    host, root = ctx.host, ctx.root
+    line = host.first_line(r, error=True)
+    said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
+    if not said or not line.endswith(":"):
+        return line
+    try:
+        with _no_lazy_fetch():
+            here = (set(_changed(host, root, "HEAD", [])[0])
+                    | _names(host, root, "ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"))
+    except (_Unread, host.not_run, OSError):
+        return line
+    return "%s %s" % (line, ctx.lines.shown_list(sorted(here & said))) if here & said else line
 
 
 def _session_of(ctx, tid="rom.repair.session-not-run"):
@@ -2710,23 +2728,21 @@ def _ha_listed(ctx, r, target):
     known set -- the paths dirty here (a change to a tracked one against HEAD, staged or not, and an untracked one no
     ignore rule hides; in session-branch mode not the session files, which the lift takes and puts back) that <target>
     changes against HEAD -- each kept where a line of git's opening with a tab names it, so no path is taken out of
-    git's words alone. A path a filter driver applies to that no read could tell was changed is among them only where
-    no other path would be. Sorted; none where git named no file, or a read fails."""
+    git's words alone. A path a filter driver applies to is changed where git names it, since git ran the filter first. Sorted; none where git named no file, or a read fails."""
     host, sb, root = ctx.host, ctx.sb, ctx.root
     said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
     if not said:
         return []
     try:
         with _no_lazy_fetch():
-            changed, unread = _changed(host, root, "HEAD", [])
+            changed, _untold = _changed(host, root, "HEAD", [])
             dirty = set(changed) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
             moves = _names(host, root, "diff", "--name-only", "-z", "--no-renames", "HEAD", target)
     except (_Unread, host.not_run, OSError):
         return []
     if _mode(ctx)[0] == "on":
         dirty = {p for p in dirty if not sb.classify(p)}
-    named = sorted(p for p in dirty & moves if p in said)
-    return [p for p in named if p not in set(unread)] or named
+    return sorted(p for p in dirty & moves if p in said)
 
 
 def _ha_switch_refused(ctx, branch, head, why, listed=(), copies=()):

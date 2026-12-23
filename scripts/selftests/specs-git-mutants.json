@@ -3619,8 +3619,8 @@
     "id": "i_undo_filtered",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    for p in sorted(filtered - _as_recorded(root, sorted(filtered))):",
-    "new": "    for p in []:",
+    "old": "    wrote = sorted(filtered - _as_recorded(root, sorted(filtered)))",
+    "new": "    wrote = []",
     "fails": "i_undo_filtered:"
   },
   {
@@ -3811,25 +3811,9 @@
     "id": "i_blocking_unread",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    dirty = (set(changed) - set(unread)) |",
+    "old": "    dirty = (set(changed) - (set(unread) - staged)) |",
     "new": "    dirty = set(changed) |",
     "fails": "i_blocking_unread:"
-  },
-  {
-    "id": "i_ha_listed_none",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return [p for p in named if p not in set(unread)] or named",
-    "new": "    return [p for p in named if p not in set(unread)]",
-    "fails": "i_ha_listed_only:"
-  },
-  {
-    "id": "i_ha_listed_all",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return [p for p in named if p not in set(unread)] or named",
-    "new": "    return named",
-    "fails": "i_ha_listed_other:"
   },
   {
     "id": "rom_g_recorded",
@@ -3926,5 +3910,69 @@
     "old": "    paths = [p for p in found if p not in binary]",
     "new": "    paths = list(found)",
     "fails": "i_binary_touched:"
+  },
+  {
+    "id": "i_ha_listed_unread",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            dirty = set(changed) | _names(host, root, \"ls-files\", \"--others\", \"--exclude-standard\", \"-z\")",
+    "new": "            dirty = (set(changed) - set(_untold)) | _names(host, root, \"ls-files\", \"--others\", \"--exclude-standard\", \"-z\")",
+    "fails": "i_ha_listed_only:"
+  },
+  {
+    "id": "i_blocking_staged",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "(set(unread) - staged)",
+    "new": "set(unread)",
+    "fails": "i_blocking_staged:"
+  },
+  {
+    "id": "i_refused_over",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not said or not line.endswith(\":\"):",
+    "new": "    if True:",
+    "fails": "i_refused_over:"
+  },
+  {
+    "id": "i_move_attrs_gain",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if mode is not None and filtered_paths(root, [path]):  # by an attributes file put back before it",
+    "new": "        if False:",
+    "fails": "i_move_attrs_dropped:"
+  },
+  {
+    "id": "i_move_attrs_order",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "key=lambda p: posixpath.basename(p) != \".gitattributes\"",
+    "new": "key=lambda p: posixpath.basename(p) == \".gitattributes\"",
+    "fails": "i_move_attrs_dropped:"
+  },
+  {
+    "id": "i_move_skip_held",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "\"--worktree\", \"--ignore-skip-worktree-bits\", \"--\",",
+    "new": "\"--worktree\", \"--\",",
+    "fails": "i_move_skip_held:"
+  },
+  {
+    "id": "i_differ_batch",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                                    *[\":(literal)\" + p for p in paths[i:i + 500]], env={\"GIT_INDEX_FILE\": copy},",
+    "new": "                                    *[\":(literal)\" + p for p in paths], env={\"GIT_INDEX_FILE\": copy},",
+    "fails": "i_binary_batch:"
+  },
+  {
+    "id": "i_differ_split",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_WHOLE_INDEX = (\"-c\", \"core.splitIndex=false\")",
+    "new": "_WHOLE_INDEX = ()",
+    "fails": "i_split_index_read:"
   }
 ]

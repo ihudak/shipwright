@@ -847,6 +847,10 @@ def status_records(root, *flags):
 _NO_REFRESH = ("-c", "diff.autoRefreshIndex=false")
 
 
+# For a scratch index: under core.splitIndex git would write, and could expire, a shared index file in the repository.
+_WHOLE_INDEX = ("-c", "core.splitIndex=false")
+
+
 def _differ(root, ref, paths, *flags):
     """Those of <paths>, each relative to <root>, that a plain diff --name-only <flags> against <ref> lists: it compares
     what a touched file holds, binary or not, and then writes a refreshed index -- here a copy of the index, in the
@@ -860,9 +864,12 @@ def _differ(root, ref, paths, *flags):
             pass
         except OSError as e:
             raise NotRun("the index could not be copied: %s" % (e.strerror or e))
-        return set(nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", *flags, *([ref] if ref else []), "--",
-                                *[":(literal)" + p for p in paths], env={"GIT_INDEX_FILE": copy},
-                                settings=("-c", "diff.autoRefreshIndex=true"))))
+        out = set()
+        for i in range(0, len(paths), 500):
+            out |= set(nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", *flags, *([ref] if ref else []), "--",
+                                    *[":(literal)" + p for p in paths[i:i + 500]], env={"GIT_INDEX_FILE": copy},
+                                    settings=("-c", "diff.autoRefreshIndex=true", *_WHOLE_INDEX))))
+        return out
 
 
 def changed_paths(root, ref, specs, relative=False):
@@ -871,7 +878,9 @@ def changed_paths(root, ref, specs, relative=False):
     <relative>, from <root> and none outside it. A file git takes for binary it lists once the file was touched, whatever
     it holds, so what such a file holds is compared apart (_differ). For a path a filter driver applies to, the comparison is of the
     unfiltered file: where the working copy is as the index recorded it (_as_recorded) it is compared through the index
-    (diff --cached; with no <ref>, unchanged); any other such file that stands there is unread, and counts as changed."""
+    (diff --cached; with no <ref>, unchanged); any other such file that comparison lists is unread, and counts as
+    changed. One whose bytes are the index's blob, unfiltered, it does not list, though a filter might make another of
+    them."""
     rel = ("--relative",) if relative else ()
     records = [x.split("\t", 2) for x in nul_list(git(root, "diff", "--numstat", "-z", "--no-renames", *rel,
                                                      *([ref] if ref else []), "--", *specs, settings=_NO_REFRESH))]
@@ -1320,13 +1329,13 @@ def tree_with(root, tree, entries):
     gitdir = text(git(root, "rev-parse", "--absolute-git-dir"))
     with tempfile.TemporaryDirectory(dir=gitdir, prefix="session-branch-") as td:
         env = {"GIT_INDEX_FILE": os.path.join(td, "index")}
-        git(root, "read-tree", tree, env=env)
+        git(root, "read-tree", tree, env=env, settings=_WHOLE_INDEX)
         if entries:
             git(root, "update-index", "-z", "--index-info",
-                data=("\0".join(entries) + "\0").encode("utf-8", "surrogateescape"), env=env)
+                data=("\0".join(entries) + "\0").encode("utf-8", "surrogateescape"), env=env, settings=_WHOLE_INDEX)
         # --missing-ok: the entries come from a tree git holds and from blobs just written, and a partial clone lacks
         # the sibling blobs write-tree would otherwise ask after
-        return text(git(root, "write-tree", "--missing-ok", env=env))
+        return text(git(root, "write-tree", "--missing-ok", env=env, settings=_WHOLE_INDEX))
 
 
 def settle_merge(root, tree, tip, c, conflicted):
@@ -2385,7 +2394,8 @@ def _undo_partial(root, old, tip):
     naming the first that could not be put back and how many more. Only where read-tree stopped before it
     wrote the index: move_branch tells the two apart. A path a filter driver applies to cannot be read
     without it, so what the index recorded tells: one whose file is not as recorded (_as_recorded) was
-    written, and plain git puts it back (restore, which runs the filter)."""
+    written, and plain git puts it back (restore, which runs the filter) once each attributes file is <old>'s
+    again."""
     paths = nul_list(git(root, "diff-tree", "-r", "-z", "--name-only", "--no-renames", old, tip))
     skipped = set()
     for i in range(0, len(paths), 500):
@@ -2403,15 +2413,21 @@ def _undo_partial(root, old, tip):
 
     def restore(path):
         if blob(root, old, path) is None:
-            _remove_file(root, path)
+            _put_back(root, old, path, None)
         else:
-            r = git(root, "restore", "--source=" + old, "--worktree", "--", ":(literal)" + path, check=False)
+            r = git(root, "restore", "--source=" + old, "--worktree", "--ignore-skip-worktree-bits", "--",
+                    ":(literal)" + path, check=False)
             if r.returncode != 0:
                 raise NotRun(quoted(r.stderr))
 
+    def put(path, mode):
+        if mode is not None and filtered_paths(root, [path]):  # by an attributes file put back before it
+            restore(path)
+        else:
+            _put_back(root, old, path, mode)
+
     filtered = set(filtered_paths(root, paths))
-    for p in sorted(filtered - _as_recorded(root, sorted(filtered))):
-        tried(p, lambda: restore(p))
+    wrote = sorted(filtered - _as_recorded(root, sorted(filtered)))
     back = []
 
     def written(path):
@@ -2421,8 +2437,11 @@ def _undo_partial(root, old, tip):
     for p in (p for p in paths if p not in filtered):
         tried(p, lambda: written(p))
     modes = {p: mode for p, (mode, _sha) in _tree_entries(root, old, back).items()}
-    for p in back:
-        tried(p, lambda: _put_back(root, old, p, modes.get(p)))
+    # the attributes files first and the filtered files last: which driver runs on a file is theirs to say
+    for p in sorted(back, key=lambda p: posixpath.basename(p) != ".gitattributes"):
+        tried(p, lambda: put(p, modes.get(p)))
+    for p in wrote:
+        tried(p, lambda: restore(p))
     if failed:
         path, why = failed[0]
         raise NotRun("read-tree stopped partway from %s to %s, and %s could not be put back (%s)%s"

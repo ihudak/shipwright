@@ -27,8 +27,8 @@ the merged-branch leave's switch, B2's or B4's; stopped, an early stop before th
 run's command where the run was typed mid-run, else null; each preflight derives its own, so a --rerun starts with none,
 and a start that leaves the branch clears it. A record an earlier version of this plugin wrote holds merged_stay,
 {branch, reason}, in its place, which load maps to a stay of kind merged with its merged flag set. start_dirty is null,
-or {path: blob or null}: the snapshot of the session files dirty when the run's start took it, each path's working copy
-kept as a blob (null for a path with no file), taken by a fresh start that is not a --rerun, where the gate passed, no
+or {path: blob, null or false}: the snapshot of the session files dirty when the run's start took it, each path's
+working copy kept as a blob (null for a path with no file, false for one a filter driver leaves untold), taken by a fresh start that is not a --rerun, where the gate passed, no
 misrooted flag stands and session-branch mode is not on, and null where it could not be taken; every start call whose
 gate passed narrows it as it returns to the paths still dirty, each keeping its blob, and a --rerun carries its first
 start's. midrun is null, or {command, started, branch, keys}: the open run this one was typed under (specs-repo-git
@@ -158,7 +158,7 @@ FIELDS = {
     "b2_left": None,
     "b4_left": None,
     "stay": None,  # {branch, kind, reason, merged, command}: the branch the preflight stayed on and would have left
-    "start_dirty": None,  # {path: blob | None}: the session files dirty when the start took its snapshot
+    "start_dirty": None,  # {path: blob | None | False}: the session files dirty when the start took its snapshot
     "midrun": None,  # {command, started, branch, keys}: the open run this one was typed under
     "protects": True,  # false on a record a later start of its command with the same key set, or keyless, parked or
     # marked (stop_protecting), and kept by the end that restores it; true where the key sets differed
