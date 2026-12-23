@@ -28,8 +28,8 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py id-class --id <id>
   backlog-lines.py nav-test  --repo <top> --file <rel> --page <rel> --root <rel> --row <row> [--internal]
   backlog-lines.py nav-added --repo <top> --copy <file> --file <rel> --page <rel> --root <rel> --row <row>
-  backlog-lines.py release-drafts --specs <abs> --commit <oid> --path <rel> [--path <rel> ...]
-                         [--title <version> | --version-index <k> --out <abs>]
+  backlog-lines.py release-drafts --specs <abs> --commit <oid> [--path <rel> ...]
+                         [--title <version> [--find] | --version-index <k> --out <abs>]
   backlog-lines.py release-page --repo <top> --id <id> --root <rel> --page <rel> --version <version>
                          --commit <oid> --path <rel> [--path <rel> ...] --review-by <date> --today <date>
                          --body <abs> --sha256 <hex> [--order --major <digits>]
@@ -880,9 +880,26 @@ other file read, an absent one staying in absent alone; "sections", {"Breaking c
 first appearance in the body's order (below), printed only where it is in workflows-core:addressing section 1's key
 grammar, ^[A-Z][A-Z0-9_]*(-[0-9]+)+$, and otherwise named nowhere; and "major", --title's leading ASCII digits after one
 optional leading v, as a string, or null where it opens with no digit. Where title_index is null, files is [], lacking
-every file read, each section 0 and keys_twice []. With --version-index <k>, a place in versions, and --out it writes
-entry <k>'s body to --out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...},
-"keys_twice": [...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
+every file read, each section 0 and keys_twice []. With --find beside --title, --path may be left out, and the version's
+other drafts files are looked for too. A candidate is a regular file named release-notes.md under the commit's
+specifications tree that no --path names, in the order `git ls-tree -r -z --full-tree <commit> --
+':(literal)specifications/'` lists them, and is read by its object id as a --path's file is. One whose bytes do not hold
+--title's text -- as it stands, or with a NUL between its characters, as UTF-16 has it -- is passed over, named nowhere.
+One that holds it is found where a version heading in it is --title, and doubtful where a --path's file would be
+refused, which here refuses nothing, by that refusal's reason: one of the outline's, not-utf8 or control. Read, with no
+heading that is --title, it is doubtful by the reason heading where a level-1 heading of it outside the version class
+holds that text, as # 2.4 — 2026-12-01 does for 2.4, and passed over otherwise. One that is not read is doubtful whether
+or not it holds that text, since nobody knows: not-read, git not giving its blob, as in a clone that lacks it;
+too-large, above 1 MiB; and too-large-total, above what the --path files and the files found before it leave of 16 MiB,
+of which a file passed over, or doubtful, uses none. It then prints what --title prints for the --path files and, after
+them, the found ones, as if --path had named those too, so that title_index, files, lacking, sections and keys_twice
+hold for a body call given those paths in that order; and, after major, "found": [<path>...], the found files,
+"doubtful": [{"path": <path>, "reason": "<word>"}...], the doubtful ones, each list in that listing's order, and
+"outside": <n>, the candidates whose path is outside the release-artifact-path class, which it prints nowhere, counted
+where their bytes hold that text or are not read. A --path's file is refused as without --find, before any candidate is
+looked for. With --version-index <k>, a place in versions, and --out it writes entry <k>'s body to --out and prints
+{"version_index": <k>, "files": [...], "lacking": [...], "sections": {...}, "keys_twice": [...], "sha256": "<hex>"},
+those four as --title prints them for that entry, and sha256 the body's SHA-256
 in lowercase hexadecimal. The body is, for each section in that order that holds a draft, `## <name>` and a \n, a blank
 line before it but the first, then each of its drafts -- from each file in --path's order, each of its parts under that
 heading and each of their sections of that name, in file order -- a blank line before each, and after that blank line,
@@ -1004,8 +1021,9 @@ that holds a surrogate -- bytes that are not strict UTF-8 -- and held to backlog
 release-artifact-path class -- specifications, one folder or more, each opening with a letter, a digit or _ and holding
 letters, digits, combining marks and . _ @ + - alone and no .., then release-notes.md -- and reaches git as that text's
 UTF-8 bytes, no other argument decoded so by the script itself (each is decoded as UTF-8, below); --title is in the
-version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions
-being exit 2; and --out is held as export's. release-page's
+version class; at least one --path is given, save under --find, which is given with --title alone; --version-index is in
+^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions being exit 2; and --out is held as
+export's. release-page's
 --repo is held, as nav-test's is, to being a git work tree's top level; each argument it writes into the page --
 --version, --commit, each --path, --review-by and --today -- is read as UTF-8 whatever the locale's codec, as
 release-drafts' --path is, before any class test, and one that holds a surrogate refuses the run, exit 3, encoding,
@@ -1013,8 +1031,8 @@ nothing read or run; then --id is in the unit-id class, --root and --page are he
 the version class, --commit in the object-id class, each --path in the release-artifact-path class, --review-by and
 --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
 ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
-rather than refusing it. --own-moves, --records, --clear-stale-reason, --whole, --record, --prune, --internal and
---order take no value;
+rather than refusing it. --own-moves, --records, --clear-stale-reason, --whole, --record, --prune, --internal, --find
+and --order take no value;
 export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
 the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, --path and --omit
@@ -1029,7 +1047,8 @@ branch class, a worktree's path in the absolute-path class, a status moved presu
 version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path and object-id classes,
 walk-retarget's, walk-remove's, walk-restore's and walk-attest's blob in the object-id class, walk-retarget's field, a
 key of a step's expect in the line shape's key grammar, a step number, a capture's image in the image-path class,
-nav-test's sibling, a page git tracks, in the relative-path class, release-drafts' --path in its release form, version
+nav-test's sibling, a page git tracks, in the relative-path class, release-drafts' --path, and each path --find finds or
+doubts, in its release form, version
 heading in the version class, key in the key grammar, major's digits and body's SHA-256, and release-page's --page, in
 the page-path class, each directory it made, a leading part of that --page, its page's SHA-256, its convention read's
 two booleans and its order's number. A value that fails is counted, never printed, not even in an error; an observed
@@ -1072,10 +1091,11 @@ the record that failed, the file as it was, or one not reading back as written -
 --right names outside its class, a --left record_step with no --id, records or the record refused as above or unreadable
 --, nav-test's and nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class
 --, release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level,
---commit naming no commit there, git not listing a --path at it in its form or not giving a blob as it listed it or
-sized it, a --version-index past versions, an entry --out names when it is made, or the body's write failing, the file
-it made removed where --out still names it, as its paragraph says --, release-page's own -- the file --body names
-outside its class, the working backlog out of shape, the unit's type, audience or visibility absent or outside its
+--commit naming no commit there, git not listing a --path at it in its form, or, under --find, the specifications tree,
+as in a clone made without folders, or not giving a --path's blob as it listed it or sized it, a --version-index past
+versions, an entry --out names when it is made, or the body's write failing, the file it made removed where --out still
+names it, as its paragraph says --, release-page's own -- the file --body names outside its class, the working backlog
+out of shape, the unit's type, audience or visibility absent or outside its
 class, a directory on --page's path that cannot be read or made, git not listing the pages under --root, the page's
 write failing, or a directory it made not removed by it after a refusal or a failure, or swapped for another writer's
 entry, each as its paragraph says -- or an internal error; stdout is empty and stderr holds one line, "backlog-lines:
@@ -1149,7 +1169,8 @@ print one JSON object holding refused as outline, with path, line and reason, or
 drafts file /docs-write cannot draft from: at its unit test 9 the unit is not actionable, a run named for it stopping
 and --next and --batch passing it over. Any other answer -- another exit but 0, an exit 3 whose print is not such an
 object, or an exit 0 whose print is not one JSON object holding the members the caller reads -- is no answer, never read
-as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over. At
+as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over. A file
+--find names in doubtful, or counts in outside, may hold a draft of the version, and is never read as holding none. At
 /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so does a print whose files, lacking,
 sections or keys_twice differ from the --title print the run held; a file at --out after an exit but 0 is never read.
 release-page exiting 3, its print one JSON object holding refused as one of its eight words, wrote nothing, no page and
@@ -1399,7 +1420,9 @@ RN_HEADING_RE = re.compile(r" {0,3}(#{1,6})(?:[ \t]|$)")  # a heading's line, ma
 RN_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")  # a fence's opening line: its run, then its info string
 RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing line
 MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading digits after one optional v (R11)
-# Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file).
+# Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file). Each but
+# not-regular, a candidate being a regular file, is a reason --find doubts one for too; not-read and heading are that
+# list's own.
 OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
 # release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
@@ -1511,7 +1534,7 @@ SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "-
                 "--at", "--n",
                 "--answer", "--record", "--roles", "--covers", "--after", "--records", "--left", "--right",
                 "--left-record", "--file", "--root", "--row", "--copy",
-                "--internal", "--specs", "--title", "--version-index", "--version", "--review-by", "--today",
+                "--internal", "--specs", "--title", "--find", "--version-index", "--version", "--review-by", "--today",
                 "--body", "--sha256", "--order", "--major", "--was", "--attestation", "--keep", "--claims",
                 "--prune")  # each taken once: a second refuses the run
 # backlog-run.md section 3's X: the characters its relative-path and absolute-path classes, and export's names, refuse.
@@ -1672,6 +1695,7 @@ WHY_TITLE = "--title is outside the version class"
 WHY_VERSION_INDEX = "--version-index is not a whole number from 1"
 WHY_VERSION_PAST = "--version-index names no version the drafts list"
 WHY_DRAFTS_TREE = "git could not list a --path at --commit, or answered outside its form"
+WHY_DRAFTS_FIND = "git could not list the specifications tree at --commit, or answered outside its form"
 WHY_DRAFTS_BLOB = "git did not give a drafts file's blob as its listing named it"
 WHY_BODY_WRITE = "the body could not be written in full; --out is not to be read"
 WHY_RP_VERSION = "--version is outside the version class"
@@ -8280,14 +8304,15 @@ class _RdBlocks:
         return None
 
 
-def _rd_outline(data):
+def _rd_outline(data, heads=None):
     """A drafts file read in release-notes' outline (the docstring's release-drafts paragraph): ({each version
     heading it holds, in first-appearance order: an array('q') of its sections, under every part it heads, in file
     order, each three numbers -- its name's place in RN_SECTIONS, the offset of its first line, the offset after its
     last -- or () where it heads none}, the level-1 headings it counts in outside_class). Each line is read once and
     none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. Every
     line of a section passes through _rd_tag, a fresh _RdBlocks at each ## heading, so only a heading it reads at the
-    section's top level is one of the outline's. _Outline at the first line out of the outline."""
+    section's top level is one of the outline's. `heads`, a list where it is given, takes the text of each heading
+    counted in outside_class. _Outline at the first line out of the outline."""
     parts, version, sec, outside, blocks, in_part = {}, None, None, 0, None, False
     for n, (start, stop, text) in enumerate(_rd_lines(data), 1):
         if sec is not None and _rd_tag(n, text, blocks) != "heading":
@@ -8310,6 +8335,8 @@ def _rd_outline(data):
                     parts.setdefault(v, ())
                 else:
                     outside += 1
+                    if heads is not None:
+                        heads.append(v)
                 continue
             if not in_part:
                 raise _Outline(n, "before-version")
@@ -8438,15 +8465,15 @@ def _rd_joins(tail, head):
 
 def _rd_entry(read, version):
     """(files, lacking, sections, keys_twice, body) for `version` -- None for none -- over `read`, each file read
-    at the commit, in --path's order, as (its path, its bytes, its parts) (F6-D3, R11): the files holding a version
-    heading equal to it, every other file lacking it; each section's drafts, from each file, each of its parts under
-    that heading and each of their sections of that name, in that order, each written into its section's body as it
-    is read, no draft held apart; each key two or more drafts hold, in the key class, by first appearance in the
-    body's order; and the body: each section in RN_SECTIONS' order that holds a draft, its heading `## <name>` and a
-    \\n, a blank line before each but the first, then each of its drafts, a blank line before each, and after that
-    blank line, before a draft _rd_joins finds would be read on inside what the draft before it in that section
-    leaves open, the line <!-- --> and another blank line; and directly after a draft whose tail is a fence its list
-    item leaves open, the line <!-- -->, before the next draft's blank line or, after a section's last draft, the
+    at the commit, in --path's order, and then those --find found, as (its path, its bytes, its parts) (F6-D3, R11): the
+    files holding a version heading equal to it, every other file lacking it; each section's drafts, from each file,
+    each of its parts under that heading and each of their sections of that name, in that order, each written into its
+    section's body as it is read, no draft held apart; each key two or more drafts hold, in the key class, by first
+    appearance in the body's order; and the body: each section in RN_SECTIONS' order that holds a draft, its heading `##
+    <name>` and a \\n, a blank line before each but the first, then each of its drafts, a blank line before each, and
+    after that blank line, before a draft _rd_joins finds would be read on inside what the draft before it in that
+    section leaves open, the line <!-- --> and another blank line; and directly after a draft whose tail is a fence its
+    list item leaves open, the line <!-- -->, before the next draft's blank line or, after a section's last draft, the
     next section's. Each section keeps its previous draft's tail across parts and files, a superseded note none."""
     files, lacking = [], []
     bodies, counts = [bytearray() for _ in RN_SECTIONS], [0] * len(RN_SECTIONS)
@@ -8500,6 +8527,96 @@ def _rd_tree(specs, commit, path):
     if len(entries) > 1 or any(m is None or m.group(4) != want for m in entries):
         raise NotRun(WHY_DRAFTS_TREE)
     return (entries[0].group(1), entries[0].group(2), entries[0].group(3).decode("ascii")) if entries else None
+
+
+def _rd_files(specs, commit):
+    """Each regular file of the commit's specifications tree, (its path, as bytes, its object id), in git's order, by
+    one `ls-tree -r`. NotRun where git does not list the whole of it in its form: a folder the clone lacks fails the
+    call, so a part of the tree is never read as the whole."""
+    r = _git(specs, "ls-tree", "-r", "-z", "--full-tree", commit, "--", ":(literal)specifications/")
+    if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
+        raise NotRun(WHY_DRAFTS_FIND)
+    entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
+    if any(m is None for m in entries):
+        raise NotRun(WHY_DRAFTS_FIND)
+    return [(m.group(4), m.group(3).decode("ascii")) for m in entries
+            if m.group(1) in FILE_MODES and m.group(2) == b"blob"]
+
+
+def _rd_blob(specs, oid):
+    """A candidate's bytes by its object id, or the word for why they are not read: too-large, sized first, or not-read
+    where git does not give them, as in a clone that lacks the blob."""
+    size = _blob_size(specs, oid)
+    if size is not None and size > DRAFTS_FILE_CAP:
+        return "too-large"
+    data = None if size is None else _blob_bytes(specs, oid, size)
+    return "not-read" if data is None else data
+
+
+def _rd_candidates(files, named):
+    """--find's candidates among `files`, a commit's regular files as _rd_files gives them: (rows, beyond), rows the
+    (path, object id) of each release-notes.md under specifications/ in _release_path's class that `named` does not
+    hold, and beyond the object id of each outside that class, whose path is never printed (_rd_outside counts them)."""
+    rows, beyond = [], []
+    for raw, oid in files:
+        if raw.startswith(b"specifications/") and raw.endswith(b"/release-notes.md"):
+            path = raw.decode("utf-8", "replace")  # U+FFFD is in no class: a name that is not UTF-8 is outside it
+            if not _release_path(path):
+                beyond.append(oid)
+            elif path not in named:
+                rows.append((path, oid))
+    return rows, beyond
+
+
+def _rd_holds(data, version):
+    """Whether a file's bytes hold the version's text, which is ASCII: as it stands, or with NULs between its
+    characters, as UTF-16 writes it -- such a file is no drafts file, and may hold a draft all the same."""
+    text = version.encode("ascii")
+    return text in data or (b"\0" in data and text in data.replace(b"\0", b""))
+
+
+def _rd_holding(rows, read, version, room):
+    """--find's answer over its candidates, `rows` as (path, object id): (found, doubtful) -- found each one a heading
+    of `version` stands in, as _rd_entry takes a file read, (path, bytes, parts); doubtful {"path", "reason"} for each
+    that may hold a draft of it and is not read as one. `read(object id)` gives a candidate's bytes, or too-large or
+    not-read, its reason then, whether or not it holds the version's text; and so is too-large-total the reason of one
+    longer than `room`, the bytes left for found files, which a found one alone uses up. Any other that does not hold
+    that text is passed over. One that does, and that _rd_content refuses, has that refusal's reason; and one it reads,
+    no heading of `version` in it, is passed over too, save where a level-1 heading outside the version class holds that
+    text, as # 2.4 — 2026-12-01 does for 2.4: heading, since its drafts are likely the version's, under a heading no
+    release is filed by. It makes no git call."""
+    found, doubtful = [], []
+    for path, oid in rows:
+        data = read(oid)
+        reason = data if isinstance(data, str) else "too-large-total" if len(data) > room else None
+        if reason is None:
+            if not _rd_holds(data, version):
+                continue
+            got = _rd_content(path, data)
+            if not isinstance(got, dict):
+                if version in got[0]:
+                    found.append((path, data, got[0]))
+                    room -= len(data)
+                    continue
+                heads = []
+                _rd_outline(data, heads)
+                if not any(version in head for head in heads):
+                    continue
+                reason = "heading"
+            else:
+                reason = got["reason"]
+        doubtful.append({"path": path, "reason": reason})
+    return found, doubtful
+
+
+def _rd_outside(beyond, read, version):
+    """How many of `beyond`, _rd_candidates' object ids of the files at a path never printed, may hold a draft of the
+    version: their bytes hold its text, or `read` does not give them."""
+    count = 0
+    for oid in beyond:  # one file's bytes held at a time
+        data = read(oid)
+        count += isinstance(data, str) or _rd_holds(data, version)
+    return count
 
 
 def _rd_content(path, data):
@@ -8574,7 +8691,7 @@ def _rd_create(out, body):
         os.close(dfd)
 
 
-def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
+def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None, find=False):
     _require_top(specs, WHY_SPECS_GIT, WHY_SPECS_TOP)
     r = _git(specs, "cat-file", "-e", commit + "^{commit}")
     if r is None:
@@ -8607,6 +8724,14 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
             return 3, got
         read.append((path, data, got[0]))
         outside += got[1]
+    more = {}
+    if find:
+        rows, beyond = _rd_candidates(_rd_files(specs, commit), paths)
+        found, doubtful = _rd_holding(rows, lambda oid: _rd_blob(specs, oid), title, DRAFTS_TOTAL_CAP - total)
+        more = {"found": [path for path, _, _ in found], "doubtful": doubtful,
+                "outside": _rd_outside(beyond, lambda oid: _rd_blob(specs, oid), title)}
+        read += found  # from here on, each is read as if --path had named it after the others
+        outside += sum(_rd_outline(data)[1] for _, data, _ in found)
     versions, places = [], {}  # places: each heading's 1-based place in versions
     for path, _, parts in read:
         for v in parts:
@@ -8628,7 +8753,7 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
         files, lacking, sections, twice, _ = _rd_entry(read, title if k is not None else None)
         major = MAJOR_RE.match(title)
         obj.update({"title_index": k, "files": files, "lacking": lacking, "sections": sections, "keys_twice": twice,
-                    "major": major.group(1) if major else None})
+                    "major": major.group(1) if major else None}, **more)
     return 0, obj
 
 
@@ -9093,6 +9218,7 @@ def _args(argv):
     for flag in ("--specs", "--commit", "--title", "--version-index", "--out"):
         rp.add_argument(flag)
     rp.add_argument("--path", action="append")
+    rp.add_argument("--find", action="store_true")
     gp = sub.add_parser("release-page", add_help=False, allow_abbrev=False)
     for flag in ("--repo", "--root", "--page", "--version", "--commit", "--review-by", "--today", "--body", "--sha256",
                  "--major"):
@@ -9282,14 +9408,14 @@ def _rd_args(a):
     """release-drafts' (function, arguments), every flag checked before anything is read or run: each --path read
     as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so here,
     each decoded as UTF-8 at the script's start (_utf8_restart_argv)."""
-    if (a.specs is None or a.commit is None or not a.path or (a.version_index is None) != (a.out is None)
-            or (a.title is not None and a.version_index is not None)):
+    if (a.specs is None or a.commit is None or not (a.path or a.find) or (a.version_index is None) != (a.out is None)
+            or (a.title is not None and a.version_index is not None) or (a.find and a.title is None)):
         raise NotRun(WHY_USAGE)
     if not _abs_path(a.specs):
         raise NotRun(WHY_SPECS)
     if OBJECT_ID_RE.fullmatch(a.commit) is None:
         raise NotRun(WHY_COMMIT)
-    paths = [_rd_path(p) for p in a.path]
+    paths = [_rd_path(p) for p in a.path or ()]
     if None in paths:
         raise NotRun(WHY_RELEASE_PATH)
     for ok, why in ((a.title is None or VERSION_RE.fullmatch(a.title) is not None, WHY_TITLE),
@@ -9302,7 +9428,7 @@ def _rd_args(a):
     if a.out is not None:
         _fresh(a.out, WHY_OUT)
     return cmd_release_drafts, (a.specs, a.commit, list(dict.fromkeys(paths)), a.title,
-                                None if a.version_index is None else int(a.version_index), a.out)
+                                None if a.version_index is None else int(a.version_index), a.out, a.find)
 
 
 def _date(s):
@@ -20669,13 +20795,15 @@ def _drafts_repo(tmp, files, name="specs"):
     return _src(tmp, {p: d.encode("utf-8") if isinstance(d, str) else d for p, d in files.items()}, name)
 
 
-def _drafts(specs, commit, *paths, title=None, index=None, out=None):
+def _drafts(specs, commit, *paths, title=None, index=None, out=None, find=False):
     argv = ["release-drafts", "--specs", specs, "--commit", commit]
     for p in paths:
         argv += ["--path", p]
     for flag, value in (("--title", title), ("--version-index", index), ("--out", out)):
         if value is not None:
             argv += [flag, str(value)]
+    if find:
+        argv.append("--find")
     return _call(argv)
 
 
@@ -20820,6 +20948,168 @@ def case_release_drafts_title_index(tmp):
     got = _drafts_ok(specs, oid, RD_A, bare, title="1.2")
     _eq({k: got[k] for k in RD_ENTRY}, dict(entry, files=[RD_A, bare], lacking=[]),
         "a file holding the heading with no section under it holds it")
+
+
+RD_D = "specifications/PRD-4/release-notes.md"
+RD_24A = RD_TITLE + "\n# 2.4\n\n## Fixes\n\n" + "Fixed a.\n\n# 2.5\n\n## Fixes\n\nFixed later.\n"
+RD_24B = "# 2.4\n\n## Feature updates\n\nNew b.\n\n## Fixes\n\nFixed b.\n\n# Appendix one\n"
+RD_23 = "# 2.3\n\n## Fixes\n\nFixed c.\n"
+RD_BAD = "# 9.9\n\n## Notes\n\nSince 2.4, a note.\n"  # out of the outline at its ## line: section
+
+
+def _drafts_found(specs, oid, *paths, title="2.4"):
+    """--find's three keys, over `paths`: (found, doubtful as (path, reason) pairs, outside)."""
+    got = _drafts_ok(specs, oid, *paths, title=title, find=True)
+    _true(all(list(d) == ["path", "reason"] for d in got["doubtful"]), "a doubtful entry's keys")
+    return got["found"], [(d["path"], d["reason"]) for d in got["doubtful"]], got["outside"]
+
+
+def case_release_drafts_find(tmp):
+    """--find: every release-notes.md of the commit's specifications tree that no --path names and that holds a heading
+    of --title's version is found, in git's order, and read as if --path had named it after the named ones: the print is
+    --title's over the named files, then the found, with found, doubtful and outside after its keys; so title_index
+    holds for a body call given those paths, whose body holds both files' drafts. A file of another version, one whose
+    text alone names it, and a file of another name are nowhere. --path may be left out, and a commit with no
+    specifications tree gives nothing. The commit is read, never the working tree, and nothing is written."""
+    other = "specifications/PRD-10/release-notes.md"  # between PRD-1 and PRD-2 in git's order
+    specs, oid = _drafts_repo(tmp, {
+        RD_A: RD_24A, RD_B: RD_24B, RD_C: RD_23, other: "# 2.3\n\n## Fixes\n\nGone in 2.4, as 12.4 and 2.40 said.\n",
+        "specifications/PRD-5/notes.md": RD_24B, "docs/PRD-6/release-notes.md": RD_24B, "release-notes.md": RD_24B})
+    _put_files(specs, {"specifications/PRD-7/release-notes.md": RD_24B.encode("utf-8")})
+    code, out, err = _drafts(specs, oid, RD_A, title="2.4", find=True)
+    _eq((code, err, _IO["writes"]), (0, "", 0), "exit 0, nothing written")
+    _true(RD_C not in out and other not in out, "a file of 2.3 is nowhere")
+    got, both = _obj(out), _drafts_ok(specs, oid, RD_A, RD_B, title="2.4")
+    _eq(list(got), list(both) + ["found", "doubtful", "outside"], "--find's keys, after --title's")
+    _eq(got, dict(both, found=[RD_B], doubtful=[], outside=0), "--title's print over the named file, then the found")
+    _eq((got["files"], got["lacking"], got["title_index"], got["sections"]["Fixes"], got["outside_class"]),
+        ([RD_A, RD_B], [], 1, 2, 1), "files, lacking, title_index, a section's drafts, headings outside the class")
+    _eq(_drafts_body(tmp, specs, oid, RD_A, RD_B, index=got["title_index"])[1],
+        b"## Feature updates\n\nNew b.\n\n## Fixes\n\nFixed a.\n\nFixed b.\n", "the body call over them")
+    _eq(_drafts_ok(specs, oid, title="2.4", find=True), dict(both, found=[RD_A, RD_B], doubtful=[], outside=0),
+        "no --path: both found")
+    got = _drafts_ok(specs, oid, RD_C, RD_D, RD_B, title="2.4", find=True)
+    _eq((got["files"], got["lacking"], got["absent"], got["found"], got["title_index"]),
+        ([RD_B, RD_A], [RD_C], [RD_D], [RD_A], 2), "the named first, one lacking and one absent among them")
+    _eq(_drafts_ok(specs, oid, RD_C, title="7.0", find=True),
+        dict(_drafts_ok(specs, oid, RD_C, title="7.0"), found=[], doubtful=[], outside=0), "a version nobody holds")
+    code, out, err = _drafts(specs, oid, RD_A, RD_C, title="2.4", find=False)
+    _eq((code, "found" in out, "doubtful" in out, "outside\"" in out), (0, False, False, False), "without the flag")
+    bare, bare_oid = _src(tmp, {"README.md": b"# 2.4\n"}, "bare")
+    _eq(_drafts_found(bare, bare_oid), ([], [], 0), "no specifications tree")
+
+
+def case_release_drafts_doubtful(tmp):
+    """--find names, and never refuses for, a file that may hold a draft of the version and cannot be read as drafts:
+    one whose bytes hold its text and are out of the outline, not UTF-8 -- UTF-16 among them, which holds that text a
+    NUL after each character -- or hold a control character, by the reason a named one is refused for, and none whose
+    bytes lack that text; one that reads as drafts, no heading of the version in it, by the reason heading where a
+    level-1 heading outside the version class holds the text, and not where a comment in a code block, the file's title
+    or a heading in the class does; and, whether they hold it or not, one whose blob the clone lacks (not-read), one
+    above 1 MiB (too-large), and one past what the named files and the found ones before it leave of DRAFTS_TOTAL_CAP
+    (too-large-total), of which a file passed over, or doubtful, uses none. A path outside the class is counted in
+    outside where its bytes hold the text or cannot be read, and printed nowhere. A named file is refused as without
+    --find."""
+    paths = {k: "specifications/P-%s/release-notes.md" % k
+             for k in ("bad", "bom", "ctl", "lone", "nul", "sec", "utf16")}
+    specs, oid = _src(tmp, dict({RD_A: RD_24A.encode(), RD_C: RD_23.encode(), RD_D: RD_BAD.encode(),
+                                 paths["bad"]: b"# 2.4\n\n## Fixes\n\nFixed \xff.\n",
+                                 paths["bom"]: RD_24B.encode("utf-16"), paths["ctl"]: b"# 2.4\r# 2.4\n",
+                                 paths["lone"]: b"Fixed \xff.\n", paths["nul"]: RD_24B.encode("utf-16-le"),
+                                 paths["sec"]: RD_BAD.replace("2.4", "2.3").encode(),
+                                 paths["utf16"]: RD_23.encode("utf-16")}))
+    want = [(paths["bad"], "not-utf8"), (paths["bom"], "not-utf8"), (paths["ctl"], "control"),
+            (paths["nul"], "control"), (RD_D, "section")]
+    want.sort()
+    _eq(_drafts_found(specs, oid, RD_A), ([], want, 0), "each by the reason a named one takes")
+    _drafts_refused(tmp, specs, oid, [RD_D], {"refused": "outline", "path": RD_D, "line": 3, "reason": "section"})
+    code, out, err = _drafts(specs, oid, RD_D, title="2.4", find=True)
+    _eq((code, _obj(out), err), (3, {"refused": "outline", "path": RD_D, "line": 3, "reason": "section"}, ""),
+        "a named file refuses under --find too")
+    _eq(_drafts_ok(specs, oid, RD_A, title="2.4", find=True)["files"], [RD_A], "a doubtful file is not read into it")
+
+    fixes, rows = "\n\n## Fixes\n\nFixed x.\n", {
+        "date": "# 2.4 — 2026-12-01%s", "word": "# 2.3%s\n# Release 2.4%s",
+        "other": "# 2.3%s\n# Appendix 9%s\nSince 2.4.\n",
+        "code": "# Appendix 9%s\n" + RD_F + "sh\n# build 2.4 now\n" + RD_F + "\n", "next": "# v2.4%s\n# 2.40%s",
+        "title": RD_TITLE.replace("slug", "2.4") + "\n# 2.3%s\n# Appendix 9%s"}
+    names = {k: "specifications/H-%s/release-notes.md" % k for k in rows}
+    specs, oid = _drafts_repo(tmp, {names[k]: v.replace("%s", fixes) for k, v in rows.items()}, "headings")
+    _eq(_drafts_found(specs, oid), ([], [(names["date"], "heading"), (names["word"], "heading")], 0),
+        "a heading outside the version class that holds the version")
+
+    over, gone, links = "specifications/L/release-notes.md", "specifications/G/release-notes.md", "specifications/K"
+    big = b"x" * DRAFTS_FILE_CAP
+    for name, text in (("held", b"# 2.4\n"), ("not-held", b"# 2.3\n")):  # the text test is not reached by either
+        specs, oid = _src(tmp, {RD_A: RD_24A.encode(), over: text + big, gone: text + b"\nlacked\n",
+                                links + "/release-notes.md": "../PRD-2.4/release-notes.md"}, name)  # a link: none
+        blob = _fx(specs, "rev-parse", oid + ":" + gone).strip()
+        os.remove(os.path.join(specs, ".git", "objects", blob[:2], blob[2:]))
+        _eq(_drafts_found(specs, oid), ([RD_A], [(gone, "not-read"), (over, "too-large")], 0), name)
+
+    first, last = "specifications/A0/release-notes.md", "specifications/Z/release-notes.md"
+    files = {first: RD_23, RD_A: RD_24A, RD_B: RD_24B, RD_D: RD_BAD, last: RD_24A}
+    specs, oid = _drafts_repo(tmp, files, "room")
+    a, b, d = len(RD_24A.encode()), len(RD_24B.encode()), len(RD_BAD)
+    _true(len(RD_23) < d < min(a, b), "the 2.3 file the shortest, the bad one the next")
+    for cap, named, found, doubtful in (
+            (2 * a + b, (), [RD_A, RD_B, last], [(RD_D, "section")]),
+            (2 * a + b, (RD_A,), [RD_B, last], [(RD_D, "section")]),
+            (2 * a + b - 1, (), [RD_A, RD_B], [(RD_D, "section"), (last, "too-large-total")]),
+            (a, (RD_A,), [], [(p, "too-large-total") for p in (first, RD_B, RD_D, last)]),
+            (a + d, (RD_A,), [], [(RD_B, "too-large-total"), (RD_D, "section"), (last, "too-large-total")])):
+        _eq(_with("DRAFTS_TOTAL_CAP", cap, lambda: _drafts_found(specs, oid, *named)), (found, doubtful, 0),
+            "%r named, a total cap of %d" % (named, cap))
+
+    odd = ("specifications/release-notes.md", "specifications/a b/release-notes.md",
+           "specifications/.x/release-notes.md", "specifications/PRD-1/a..b/release-notes.md")
+    specs, oid = _drafts_repo(tmp, dict({RD_A: RD_24A}, **{p: RD_24B for p in odd[:3]}, **{odd[3]: RD_23}), "outside")
+    _eq(_drafts_found(specs, oid), ([RD_A], [], 3), "three outside the class hold the text, a fourth does not")
+    held = _fx(specs, "rev-parse", oid + ":" + odd[0]).strip()
+    _commit_entry(specs, "100644", held, "specifications/\udcff/release-notes.md")  # in the index alone
+    lacked = _fx_in(specs, b"no word of it\n", "hash-object", "-w", "--stdin").strip()
+    oid = _commit_entry(specs, "100644", lacked, "specifications/c d/release-notes.md")
+    code, out, err = _drafts(specs, oid, title="2.4", find=True)
+    _eq((code, err, _obj(out)["outside"]), (0, "", 4), "a name that is not UTF-8 is outside too")
+    _true(not any(w in out for w in ("a b", ".x", "udcff", "c d", "specifications/release-notes.md")), "none printed")
+    os.remove(os.path.join(specs, ".git", "objects", lacked[:2], lacked[2:]))
+    _eq(_drafts_found(specs, oid), ([RD_A], [], 5), "one outside that cannot be read is counted")
+
+
+def case_release_drafts_find_args(tmp):
+    """--find without --title, given twice, with --version-index, or as --find=<value> is exit 2, nothing read or run;
+    so is a call with neither --path nor --find. In a clone made without folders git cannot list the tree, exit 2 with
+    a line of its own, never an empty answer, and one listing the tree out of its form is so too; in a clone made
+    without file contents each file is not-read."""
+    specs, oid = _drafts_repo(tmp, {RD_A: RD_24A, RD_B: RD_24B})
+    base = ["release-drafts", "--specs", specs, "--commit", oid]
+    out = os.path.join(tmp, "release-body.md")
+    for args in (["--find"], ["--path", RD_A, "--find"], ["--title", "2.4", "--find", "--find"], ["--title", "2.4"],
+                 ["--path", RD_A, "--version-index", "1", "--out", out, "--find"],
+                 ["--title", "2.4", "--version-index", "1", "--out", out, "--find"],
+                 ["--title", "2.4", "--out", out, "--find"], ["--title", "2.4", "--find=x"],
+                 ["--title", "2.4", "--find", "x"]):
+        code, stdout, err = _call(base + args)
+        _refused(code, stdout, err, WHY_USAGE)
+        _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (args,))
+    _true(not os.path.lexists(out), "no body")
+    _fx(specs, "config", "uploadpack.allowFilter", "true")
+    for spec in ("tree:0", "tree:2", "blob:none"):
+        clone = os.path.join(tmp, spec.replace(":", "-"))
+        _fx(tmp, "-c", "protocol.file.allow=always", "clone", "-q", "--no-checkout", "--filter=" + spec,
+            "file://" + specs, clone)
+        if spec == "blob:none":
+            _eq(_drafts_found(clone, oid), ([], [(RD_A, "not-read"), (RD_B, "not-read")], 0), spec)
+            continue
+        code, stdout, err = _drafts(clone, oid, title="2.4", find=True)
+        _refused(code, stdout, err, WHY_DRAFTS_FIND)
+    real = _git
+    for tail in (b"x\0", b"100644 blob %s\tspecifications/a/release-notes.md" % (b"1" * 40)):
+        def git(top, *args, tail=tail):
+            got = real(top, *args)
+            return (got[0], got[1] + tail) if args[0] == "ls-tree" and "-r" in args else got
+        code, stdout, err = _with("_git", git, lambda: _drafts(specs, oid, title="2.4", find=True))
+        _refused(code, stdout, err, WHY_DRAFTS_FIND)
 
 
 def case_release_drafts_unreleased_set_aside(tmp):
@@ -22579,7 +22869,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
-         case_release_drafts_listing, case_release_drafts_title_index, case_release_drafts_unreleased_set_aside,
+         case_release_drafts_listing, case_release_drafts_title_index, case_release_drafts_find,
+         case_release_drafts_doubtful, case_release_drafts_find_args, case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
          case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,
