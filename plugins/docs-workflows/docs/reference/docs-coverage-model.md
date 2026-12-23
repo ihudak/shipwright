@@ -68,23 +68,25 @@ So the audit proposes and you pick. It writes its candidates — the shortest pa
 
 ## Surfaces and units are two tables, on purpose
 
-A surface is a thing in the product. A **unit** is one page about it — one unit, one page. The backlog keeps them apart because one surface usually earns several pages, and because staleness is detected **per surface** and then fans out to every unit that surface feeds: one detection, many consequences.
+A surface is a thing in the product. A **unit** is one page about it — one unit, one page. The backlog keeps them apart because one surface usually earns several pages, and those pages share what is true of the surface: the files it was found in, and how fast they change. A refresh finds that out once and uses it for every page about the surface.
 
 A unit is created by crossing a surface with the types that surface **actually earns**, which is a judgement rather than a multiplication. `order-placement` is a `task` surface: it earns a how-to, and probably a reference page for the endpoint behind it. It does not earn an architecture page. Crossing every surface with all eight page types instead would give each one eight units, nearly all of them pages nobody should write — and each of those, left unwritten, is then counted as missing.
 
-Five things put a unit in the backlog, and only the first three happen on their own:
+Four things put a unit in the backlog, and only the first two happen on their own. The third row of this table puts none there: it is the command that looks again at the pages already finished.
 
 | # | How | Automatic | What it adds |
 |---|---|---|---|
 | 1 | The first audit run | Yes | Every unit the scanned surfaces earn — this is where a backlog comes from on day one |
 | 2 | A later `--refresh` run | Yes | Units for surfaces that did not exist before, and existing pages matched back to their units |
-| 3 | A drift run, when that command ships | Yes | No new units — it moves existing ones to `stale` and re-queues them |
+| 3 | A `/docs-drift` run | No | Nothing, and it moves no unit — it lists the finished pages whose recorded sources have changed, for you to look at |
 | 4 | Tutorial selection | No | The candidates you picked by editing the backlog |
 | 5 | You, editing the backlog file | No | Anything the code does not imply: a migration guide, a policy, a comparison, a customer's actual question |
 
 Path 5 is meant to be used. The backlog is a tracked file reviewed in a pull request precisely so that hand-adding a page is a normal act rather than a workaround.
 
-**It has one consequence worth knowing before you use it.** Drift watches a unit's `surface`. A hand-written unit either attaches to a surface that already exists — and is then watched like everything else — or it sets `surface: null` and gives its evidence by hand, in which case **nothing can tell you when it has gone out of date** and the page relies on its `review_by` date alone. That is a fair trade for a page with no code behind it, but it is a trade, so every run reports how many `surface: null` units you have. The number is there to be watched.
+**It has one consequence worth knowing before you use it.** A `--refresh` knows what a page is about only by the surface its unit names. A hand-written unit either attaches to a surface that already exists — and is then ranked again, and marked when that surface has gone, like every other unit — or it sets `surface: null` and gives its evidence by hand, in which case **no refresh can tell you that what the page is about has left the product**. That is a fair trade for a page with no code behind it, but it is a trade, so every audit run reports how many `surface: null` units you have. The number is there to be watched.
+
+Whether a page has gone out of date is another question, and there a missing surface changes nothing. `/docs-drift` compares the sources a finished page records in its own frontmatter, whether or not its unit names a surface. A page that records none relies on its `review_by` date alone.
 
 ## What gets written first
 
