@@ -109,7 +109,7 @@ Report:
 - each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine; `refused` — the ARD has to change, by the same run; `needs-adr`, a review's or another item's — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`, and the item comes back here once that is done or turned down;
 - each decision refused though it is live in its ARD, which its ARD still has to settle;
 - what the code search found built, not built, or left unknown;
-- each entry dropped as `over`, with its `why`; each `unbacked` exception, `<text> — its review is no longer in <KEY>'s ARD: does it still hold?`; and `<n> entries of decisions this specs repository does not know, left as they are` where `unknown` is not empty;
+- each entry dropped as `over`, with its `why`; each `unbacked` exception, with what was answered; and `<n> entries of another specs repository, or of decisions this one does not know, left as they are` where `unknown` is not empty;
 - the rows left out, which come back next run; the items *not planned*; the records waiting for their ADR; the suggestions;
 - the test line, the review's verdict and every finding left open, and that no secret scan ran;
 - the pull request's URL, or `committed locally on <branch>`, and that the clone is back on its default branch — pull it once the pull request merges;
