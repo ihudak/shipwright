@@ -7,8 +7,9 @@ its own record and parallel sessions never share a file. after-merge.py is its c
 
 A record holds FIELDS, NULLABLE's of them perhaps null. host is "" for an origin that is a local path. origin's URL is
 never a field, since it can hold a credential. specs says which specs repository key belongs to, as specs_name gives it:
-two specs repositories can hold the same key. A record of kind specs whose specs is null is of its own host and slug,
-and a record read that lacks the field reads as null.
+two specs repositories can hold the same key. A record of kind specs whose specs is null is of its own host and slug.
+head is the commit that was pushed, a full object id, or null where the handoff could not tell it. A record read that
+lacks specs or head reads as null there.
 
 A record is data: write() and read_all() both check every field, and a branch or base outside safe_branch's class is
 refused, so no caller hands git a name that reads as an option or runs in a shell. This module imports nothing of
@@ -22,12 +23,13 @@ import stat
 import tempfile
 
 FIELDS = ("repo_path", "host", "slug", "owner_repo", "branch", "base", "pr", "url", "kind", "command", "key",
-          "specs", "session", "at")
+          "specs", "head", "session", "at")
 KINDS = ("specs", "code", "docs", "architecture")
-NULLABLE = ("pr", "url", "owner_repo", "base", "key", "specs", "session")
+NULLABLE = ("pr", "url", "owner_repo", "base", "key", "specs", "head", "session")
 READ_CAP = 64 * 1024  # bytes: a larger file is no record
 
 SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")
+_COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 # A control character, or a lone surrogate, which no UTF-8 file can hold.
 _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
@@ -36,6 +38,11 @@ _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 def safe_branch(name):
     """Whether <name> is a branch name a command may hand git: specs-git.py's safe_branch."""
     return isinstance(name, str) and SAFE_BRANCH.match(name) is not None
+
+
+def is_commit(value):
+    """Whether <value> is a commit's full object id."""
+    return isinstance(value, str) and _COMMIT.match(value) is not None
 
 
 def specs_name(origin):
@@ -70,6 +77,8 @@ def _validated(rec):
     for field in ("branch", "base"):
         if rec[field] is not None and not safe_branch(rec[field]):
             raise ValueError("%s is not a safe branch name" % field)
+    if rec["head"] is not None and not is_commit(rec["head"]):
+        raise ValueError("head is not a full commit id")
     if rec["kind"] not in KINDS:
         raise ValueError("kind is not one of %s" % ", ".join(KINDS))
     if not _AT.match(rec["at"]):
@@ -118,7 +127,7 @@ def _read(path):
         rec = json.loads(data.decode("utf-8"))
     except (ValueError, RecursionError):
         raise ValueError("not JSON")
-    return _validated(dict({"specs": None}, **rec) if isinstance(rec, dict) else rec)
+    return _validated(dict({"specs": None, "head": None}, **rec) if isinstance(rec, dict) else rec)
 
 
 def held(host, slug, branch):

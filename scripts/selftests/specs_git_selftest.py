@@ -24573,7 +24573,7 @@ exit 3
         case("hpr_misrooted_reused", misrooted_reused)
         case("hpr_probe_not_json", probe_not_json)
 
-        # hpr_record, hpr_record_none, hpr_record_key, hpr_record_refused: the record of the branch each outcome leaves
+        # hpr_record, hpr_record_none, hpr_record_key, hpr_record_head, hpr_record_refused: the record of the branch each outcome leaves
         # to merge or to open (opened_prs.py), the hint PH §4.1 gives after it, and neither where nothing is left
         def records(env):
             folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
@@ -24589,7 +24589,7 @@ exit 3
             want = {"repo_path": os.path.realpath(r.path), "host": "github.com", "slug": "acme/specs",
                     "owner_repo": "acme/specs", "branch": OWN, "base": "main", "pr": None, "url": None, "kind": "specs",
                     "command": "/product-workflows:create-prd", "key": "ACME-1", "specs": "github.com/acme/specs",
-                    "session": env["CLAUDE_CODE_SESSION_ID"]}
+                    "session": env["CLAUDE_CODE_SESSION_ID"], "head": r.git("rev-parse", "refs/remotes/origin/" + OWN)}
             return (len(got) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got[0].pop("at", "")) is not None
                     and got[0] == dict(want, **kw))
 
@@ -24668,7 +24668,7 @@ exit 3
                               specs="git.example.com/scm/proj/specs") if url == slug else {})
                 whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "owner_repo": "acme/specs",
                               "branch": OWN, "base": "main", "kind": "specs", "command": "/x", "key": None, "specs": None,
-                              "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
+                              "head": None, "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
                 with in_env(env):
                     at_path = _load_module("opened_prs").write(dict(whole, **dict(old, branch=OWN)))
                     with open(at_path, "w", encoding="utf-8") as fh:
@@ -24678,6 +24678,28 @@ exit 3
                 say("hpr_record_kept: %s" % what,
                     (shape(got) and got["print"][-1] == HINT and not [x for x in got["print"] if x.startswith("\u26a0")]
                      and recorded(env, r, **dict(there, **want)), repr((got, records(env)))))
+
+        def record_head():
+            fails = dict(list_rc=1, list_err="no")
+            for what, mode, alone, sha, want in (
+                    ("--mode new, a commit made there since: the one act pushed", "new", False, "at", "at"),
+                    ("--mode new, origin's ref not moved here, as in a clone of one branch: act's too", "new", True, "at", "at"),
+                    ("--mode new, no commit recorded: null, and the record stands", "new", False, None, None),
+                    ("--mode new, a damaged one: null too", "new", False, "at7", None),
+                    ("--mode earlier, a commit here alone: origin's", "earlier", False, None, "at"),
+                    ("--mode reused, a commit here alone: origin's", "reused", False, None, "at")):
+                r, env, s, at = pr_world("rec-head-%d" % counter[0], mode, session_commit=True)
+                with in_env(env):
+                    p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                    rec["handoff_branches"][0]["sha"] = {"at": at, "at7": at[:7]}.get(sha)
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                if alone:
+                    r.git("update-ref", "-d", "refs/remotes/origin/" + OWN)
+                got = pr(dict(env, **gh(**fails)), s, mode)
+                kept = records(env)
+                say("hpr_record_head: %s" % what,
+                    (shape(got) and got["print"][-1] == HINT and not [x for x in got["print"] if x.startswith("\u26a0")]
+                     and [x["head"] for x in kept] == [{"at": at}.get(want)], repr((got, kept))))
 
         def record_refused():
             r, env, s, at = pr_world("rec-refused", "new")
@@ -24699,7 +24721,7 @@ exit 3
             def fails(*a, **k):
                 raise RuntimeError("two\nlines https://user:TOKEN@github.com/x")
             real = globals()["_load_module"]
-            opened_prs = types.SimpleNamespace(specs_name=lambda origin: None, write=fails)
+            opened_prs = types.SimpleNamespace(specs_name=lambda origin: None, is_commit=lambda head: True, write=fails)
             globals()["_load_module"] = lambda name: opened_prs if name == "opened_prs" else real(name)
             try:
                 with in_env(dict(env, **gh())):
@@ -24715,6 +24737,7 @@ exit 3
         case("hpr_record_none", record_none)
         case("hpr_record_key", record_key)
         case("hpr_record_kept", record_kept)
+        case("hpr_record_head", record_head)
         case("hpr_record_refused", record_refused)
 
     def scenarios_tail(tmp):

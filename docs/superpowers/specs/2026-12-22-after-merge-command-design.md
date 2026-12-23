@@ -52,9 +52,12 @@ One JSON file per pushed branch, under `~/.claude/dev-workflows/opened-prs/`, ou
 | `kind` | `specs`, `code`, `docs` or `architecture` |
 | `command`, `key` | the command that ran, and its unit's key or null |
 | `specs` | which specs repository the key belongs to, `<host>/<slug>` of its `origin`, never a URL or a path; null where the run had none, or its `origin` has no such name |
+| `head` | the commit that was pushed, or null where the handoff could not tell it |
 | `session`, `at` | the session id and the UTC time |
 
 A key is unique only inside one specs repository, and one machine can hold two, so `specs` says whose the key is. A handoff outside the specs repository takes it from `$SPECS_PATH`, or from the specs repository the run worked in where that is another, and the specs handoff from its own repository. Not being able to tell it leaves null, and never fails the record.
+
+`head` is what makes a merge by hand a fact. The specs handoff records the commit it pushed, or, where it pushed nothing, the one origin's ref has from an earlier push. The others leave it to the script, which takes the local branch's commit, since that is what a push sends, or origin's where that one holds it. Origin's ref alone would not do: in a clone of one branch no push moves it.
 
 A record is written after every successful push of a handoff, whether the run opened the pull request, found one open, or opened none (no `gh`, another host, or the user chose push only). A failure to write it is one warning line and never fails the handoff.
 
@@ -97,15 +100,15 @@ Ask the hosting service through `gh`: by number where recorded, else by head bra
 | Merged into another branch, and the default branch holds the merged head, by ancestry or by its exact content | Goes to step 3, reported as `merged into <that branch>, and its work is on <default>` |
 | Merged into another branch, and git does not show it there | Reported with that branch's name; record and branch kept |
 | Open | Reported as not merged, with its link; record and branch kept |
-| Closed without merging | Reported; branch kept; record removed, so it is not reported again |
-| No pull request found, and the recorded branch was merged by hand: its tip is on the default branch, or the default branch holds its exact content | Goes to step 3, reported as `merged, as git shows it — there is no pull request` |
-| No pull request found, the fetch succeeded, and the branch stands neither here nor on origin | Reported: nothing is left to check; record removed. Whether it was merged is not known, and the report says so where the unit's next step rests on it |
+| Closed without merging | Reported; branch kept; record removed, so it is not reported again. For an ADR pull request of `/promote-decisions`, the report adds that running that command again unmarks its team records |
+| No pull request found, and the recorded branch was merged by hand: the default branch holds the commit that was pushed, or its exact content, whether the branch still stands or not | Goes to step 3, reported as `merged, as git shows it — there is no pull request` |
+| No pull request found, the fetch succeeded, and the branch stands neither here nor on origin | Reported: nothing is left to check; record removed. Nothing shows that it was merged, and the report says so where the unit's next step rests on it |
 | No pull request found, otherwise | Reported, with the two ways on: open one, or delete the branch here and on origin where its work is not wanted; record and branch kept |
-| `gh` cannot answer | Falls back to the family's git tests for a merged branch, and the report says `merged, as git shows it — the hosting service did not answer` |
+| `gh` cannot answer | Falls back to the family's git tests for a merged branch, or for the recorded commit where the branch stands nowhere, and the report says `merged, as git shows it — the hosting service did not answer` |
 
 One unmerged pull request does not stop the others' cleanup.
 
-A tip on the default branch's own first-parent line is what a fast-forward leaves, and what a branch just cut there, with no commit of its own, shows too. So there the tip's commit must also be no later than the record: a pushed branch's is older, and one cut again from a default branch that has moved is not. *Exact content* means that merging each of the branch's changes would change nothing, read without any git attribute, since one can name a merge driver that keeps a side.
+The recorded commit decides, and not what stands under the branch's name now: a branch cut again there shows nothing of the work that was pushed. Commits the branch has beyond it, here or on origin, are counted, and the report says that they still need a merge. Where the branch was rewritten after the push, or the commit is not known, the branch's own tips decide, here and on origin alike, save one on the default branch's own first-parent line, where a branch just cut stands too. *Exact content* means that merging each of the branch's changes would change nothing, read without any git attribute, since one can name a merge driver that keeps a side.
 
 **Nothing is reported for ever without a way to end it.** Where an item stays recorded and what it needs may never come (no pull request, merged into another branch, a branch git keeps), the report names, once for all such items, the record file to delete. A skipped record whose checkout is not here gets the same way out on its own line, for where that clone is gone for good.
 

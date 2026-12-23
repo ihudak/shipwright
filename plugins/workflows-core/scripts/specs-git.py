@@ -6326,7 +6326,8 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
     """The record of a branch the handoff of /<name> <command> left to merge or to open (opened_prs.py, which says where
     and in what shape), for /workflows-core:after-merge: <repo>'s top level, <origin> as owner_repo_of gives it, the
     command as command-namespaces.json qualifies it, <origin>'s name as the specs repository the key is of, <fields> --
-    branch, base, pr and url -- and the key the branch is named for: of <label>, which is an Epic's key where a run
+    branch, base, pr, url and head, the commit that was pushed, null where that is no commit's full id -- and the key
+    the branch is named for: of <label>, which is an Epic's key where a run
     hands off one Epic after another, and the keys of <run>, the run's record; else that record's commit key; else null,
     a value there that is no key being passed over. With <keep>, a null pr takes the pr and url of the record already
     held for that branch. None, or, whatever stopped it, the reason on one line: a handoff never fails on its record."""
@@ -6344,6 +6345,7 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
         old = opened.held(origin["host"], origin["slug"], fields["branch"]) if keep and fields["pr"] is None else None
         if old:
             fields.update(pr=old["pr"], url=old["url"])
+        fields.update(head=fields["head"] if opened.is_commit(fields["head"]) else None)
         opened.write(dict(fields, key=branch_key(fields["branch"], named)["key"] or (last if is_key(last) else None),
                           repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
                           host=origin["host"], slug=origin["slug"], owner_repo=origin["owner_repo"],

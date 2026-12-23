@@ -171,7 +171,7 @@ Print one report, in this order, leaving out a part with nothing to say, but nev
 | `closed`, `pr` null | `no pull request for <branch>, and no branch of that name here or on origin: nothing to check` | |
 | `closed` | `closed without merging` | `reopen <url>, or open a new pull request, if its work is still wanted` |
 
-What a `none` item needs ends with `, or delete <branch> here and on origin where its work is not wanted`. Add `, on refs as last fetched` to the words where `offline` is true and git gave the answer: `evidence` is `git`, or `merged_into` names a branch other than `default`. Where a `host_answer` is `no-answer`, say once, under the items: `Where gh serves the host, it answers once logged in: gh auth status`.
+What a `none` item needs ends with `, or delete <branch> here and on origin where its work is not wanted`; what a `closed` `architecture` one of `/product-workflows:promote-decisions` needs, with `; if not, run /product-workflows:promote-decisions again, which unmarks its team records`. Add `, on refs as last fetched` to the words where `offline` is true and git gave the answer: `evidence` is `git`, or `merged_into` names a branch other than `default`. Where a `host_answer` is `no-answer`, say once, under the items: `Where gh serves the host, it answers once logged in: gh auth status`.
 
 **What `settle` did**, from the entry of `repos` with the item's `repo_path`, and in it the one of `branches` with the item's `branch`. Where there is none, say `not cleaned up`: the call's line or a skipped reason says why. Otherwise say each fact that holds, and no other:
 
@@ -180,6 +180,7 @@ What a `none` item needs ends with `, or delete <branch> here and on origin wher
 - `deleted` true: `deleted <branch>`. `kept` not null: `kept <branch>: <kept>`. Neither: `no local <branch> here`.
 - `command` not null: `git shows it merged but would not delete it; to delete it yourself: <command>`.
 - `ahead` above 0, on an item whose `evidence` is `host`: `<ahead> commit(s) on <branch> are in no merged pull request. They need a pull request of their own: push <branch> and open one.` Add `Its record is gone, so a later run may not mention them.` where `record` is `removed`.
+- The item's `later` above 0: `<later> commit(s) on <branch>, here or on origin, are not in what was merged: they need a merge of their own.`, with the same addition.
 - A closed item whose `record` is `removed`: `its record is removed, so it is not reported again`.
 - Each entry of `notes`, once for the repository.
 - `stopped` true, once for the repository: `nothing was deleted in <repo_path>: once that is settled (uncommitted changes: committed or put aside), run /workflows-core:after-merge again`.
@@ -194,7 +195,7 @@ What a `none` item needs ends with `, or delete <branch> here and on origin wher
 | no merged item has a `key`, and an item needs something | what the first of them needs, in the state table's order |
 | no item, and a `skipped` entry whose reason asks for something | what it asks for, and where, then `, then run /workflows-core:after-merge again` |
 | no item, and `elsewhere` is not empty | what the first `left for another specs repository` line says to do |
-| no merged item has a `key`, and a `closed` one with a null `pr` has | `the next command for <key> cannot be told — nothing shows whether <branch> was merged`, for the first such |
+| no merged item has a `key`, and a `closed` one with a null `pr` has | `the next command for <key> cannot be told — nothing shows that <branch> was merged`, for the first such |
 | no merged item has a `key` | `nothing follows in the pipeline` |
 | `<specs>` is nothing | `set $SPECS_PATH to the specs repository's top level — without it the next command cannot be told` |
 | no merged item has a `folder` | `the next command for <key> cannot be told — <its reason>` |

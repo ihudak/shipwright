@@ -2664,6 +2664,22 @@
     "fails": "hpr_record_kept: --mode new keeps none"
   },
   {
+    "id": "hpr_hpr_record_head",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                return entry.get(\"sha\") if mode == \"new\" else sb.rev(root, \"refs/remotes/origin/\" + branch)",
+    "new": "                return sb.rev(root, \"refs/heads/\" + branch)",
+    "fails": "hpr_record_head: --mode new, a commit made there since"
+  },
+  {
+    "id": "hpr_hpr_record_head_damaged",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        fields.update(head=fields[\"head\"] if opened.is_commit(fields[\"head\"]) else None)",
+    "new": "        pass",
+    "fails": "hpr_record_head: --mode new, a damaged one"
+  },
+  {
     "id": "end_end_not_acted_line",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
