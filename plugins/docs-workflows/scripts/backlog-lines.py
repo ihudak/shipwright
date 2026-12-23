@@ -199,13 +199,13 @@ listing exits other than 0 or does not answer -- an older git exits 129 on -z --
 null otherwise, the other worktree members holding nothing but where it is null. A worktree the listing marks bare, or
 prunable, its directory or its .git gone, is skipped and counted nowhere; one whose path is not strict UTF-8 in the
 absolute-path class is counted in worktrees_outside_class, never resolved, read or printed; and so is skipped, counted
-nowhere, the one --repo names, where its listed path is --repo's real path or resolves to it, to --repo's own git
-directory, as a listing names a submodule's checkout, or a repository made with --separate-git-dir, by that directory,
-or where git names that directory there. Each path is resolved by os.path.realpath in a thread joined for no longer than
-a git call is given
+nowhere, the one --repo names, where its listed path is --repo's real path or resolves to it, or where git names there
+--repo's own git directory, as a listing names a submodule's checkout, or a repository made with --separate-git-dir, by
+that directory. Each path is resolved by os.path.realpath in a thread joined for no longer than a git call is given
 (above), since a hung mount can hold it. Each other worktree is asked in its own directory, with GIT_CEILING_DIRECTORIES
 naming the parent of its real path, so that git, where that worktree holds no repository of its own, never answers from
-one above it, in this order: `git rev-parse --path-format=absolute --git-common-dir --absolute-git-dir`, exit 0 and two
+one above it -- a main worktree listed by its git directory with GIT_DIR naming that, and unreadable unless git names
+another folder as its work tree --, in this order: `git rev-parse --path-format=absolute --git-common-dir --absolute-git-dir`, exit 0 and two
 absolute paths -- where the second's real path is --repo's own git directory, the worktree is --repo's, skipped as
 above, and otherwise the first's real path must be this repository's common directory, both read the same way once in
 --repo, so that a repository git finds there that is not this one is never read as its worktree; `git
@@ -2781,13 +2781,10 @@ def _filtered_records(path, specs, paths, written):
     where its configuration defines a filter driver: (those changed, those that cannot be told). No filter is run, so
     where one covers a record the status compares what stands there with what the filter made of it. git-read.py's
     changes() then says which of them something wrote since git last looked at it: whether that changed it only the
-    filter could tell, and one that nothing wrote has not changed. _Spent where the budget ends first."""
+    filter could tell, and one that nothing wrote has not changed. None of them can be told where that call fails."""
     try:
         listed, doubt = GR.changes(_read(path), *specs, untracked="no", timeout=_slice(8))
     except GR.NotRun:
-        left = _left()
-        if left is not None and left <= 0:
-            raise _Spent() from None
         return set(), written
     changed, unsure = set(), set()
     for _, names in listed:
@@ -2913,7 +2910,7 @@ def _worktrees(top, paths, ids, base_oid, ordinary):
         except _Spent:  # the budget ended before this worktree was read: it and every one after
             unreadable += candidates[i:]
             break
-        if real in (here, mine[1]):  # --repo's own: git is told to take no git directory it is started in for a repository
+        if real == here:
             continue
         answer = ((set(), False, False) if real is None
                   else _worktree_held(path, real, paths, mine, base_oid, ordinary))
@@ -19600,6 +19597,9 @@ def case_moved_records_configuration_in_budget(tmp):
     both = _in_order(top, *wts)
     _eq((run()["unreadable_worktrees"], [t for r, t in given if r == both[0]]), (both, [2.0, 1.0]), "eight seconds shared")
     _eq((run(read=9)["unreadable_worktrees"], [r for r, _ in given]), (both, [both[0]] * 2), "a read that takes them all")
+    late = _with("_read", lambda top_, read=_read: (time.sleep(0.2), read(top_))[1], lambda: _with(
+        "GIT_TIMEOUT", 0.1, lambda: _git(top, "rev-parse", "HEAD")))
+    _eq((late, _git(top, "rev-parse", "HEAD")[0]), (None, 0), "opening it that took a call's whole time leaves the call none")
     _eq((run(opened=5)["unreadable_worktrees"], given), (both, [(both[0], 2.0), (both[0], 0.375), (both[1], 0.75)]),
         "the first takes five, the second has what is left")
 
