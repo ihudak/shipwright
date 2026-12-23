@@ -101,12 +101,13 @@ neither -- and is named in dropped. No reflog, an expired one, one git does not 
 object-id class, whose entries are then never asked, or no entry that holds the tip leaves it read. A limit: a
 branch merged into the local <base> alone, its pull request then closed, was never on origin/<base>, so its move is
 named as an unpushed move is, since nothing either history holds tells the two apart. It lists `git for-each-ref
---sort=-committerdate` over refs/heads and refs/remotes/origin, each ref with its object id, full name and short name,
+--sort=-committerdate` over refs/heads and refs/remotes/origin, each ref with its object id, full name and short name --
+exit 2 where git says that it cannot read one, or lacks its commit; one it passes over without a word, as a folder of
+refs it may not open, or one whose name it takes for no ref's, is not seen here either --
 and drops refs/remotes/origin/HEAD, HEAD's branch, <base> and origin/<base> -- by full name, since git shortens
 refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/..." -- and
 every ref whose short name is outside the branch class, ^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$, which is counted in
-names_outside_class and named nowhere, as is each ref git leaves out of its listing because it cannot read what that
-holds. Of the rest, newest first, it examines at most 60, and keeps each whose object
+names_outside_class and named nowhere. Of the rest, newest first, it examines at most 60, and keeps each whose object
 id is a full object name, ^[0-9a-f]{40}([0-9a-f]{24})?$, that is not merged into the base and whose backlog differs
 from its merge base's (or that shares no merge base with the base), stopping once it has kept 20. A kept ref's backlog
 is read by its object id with `git cat-file`, at most 1 MiB, and tested as check tests one. An entry absent there, or
@@ -121,9 +122,8 @@ kept ref's limits, and one those limits make unreadable makes the ref unreadable
 the unit, is a status that differs; and a ref sharing no merge base with the base is compared as without the flag.
 Without it a merge base's backlog is compared with the ref's by tree entry alone, never read. The flag does not change
 how the base or the local <base> is read. moved holds a whole-call budget of 240 seconds, its clock started with the
-verb: its calls up to the listing, four or six -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
-rev-parse, made twice where origin/<base> does not resolve, a `for-each-ref` between the two then telling no such branch
-from one git cannot read, which is exit 2, and the listing -- take the 30-second timeout alone, and
+verb: its calls up to the listing, four or five -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
+rev-parse, made twice where origin/<base> does not resolve, and the listing -- take the 30-second timeout alone, and
 every git call after the listing -- the status read's, and under --records the records read's (below) -- is checked
 against the budget first and given the 30-second timeout or what is left of the budget, whichever is less: a call the
 budget so cuts short is the budget's end, never git's answer. Past it moved makes no further call and exits 0 with what
@@ -205,8 +205,9 @@ that directory. Each path is resolved by os.path.realpath in a thread joined for
 (above), since a hung mount can hold it. Each other worktree is asked in its own directory, with GIT_CEILING_DIRECTORIES
 naming the parent of its real path, so that git, where that worktree holds no repository of its own, never answers from
 one above it -- a main worktree listed by its git directory with GIT_DIR naming that, and unreadable unless git names
-another folder as its work tree --, in this order: `git rev-parse --path-format=absolute --git-common-dir --absolute-git-dir`, exit 0 and two
-absolute paths -- where the second's real path is --repo's own git directory, the worktree is --repo's, skipped as
+another folder as its work tree --, in this order: `git rev-parse --path-format=absolute --git-common-dir
+--absolute-git-dir`, exit 0 and two absolute paths -- where the second's real path is --repo's own git directory, the
+worktree is --repo's, skipped as
 above, and otherwise the first's real path must be this repository's common directory, both read the same way once in
 --repo, so that a repository git finds there that is not this one is never read as its worktree; `git
 status --porcelain -z --untracked-files=all --ignored=traditional -- ':(literal)<path>'...`, every --id's path in that
@@ -279,8 +280,9 @@ or composed (_as_held) -- a listing git does not give within 30 seconds, as on a
 first each path under an --omit, whatever its mode, counting it under each --omit it lies under and printing none: an
 --omit is compared by its segments, every empty and . segment dropped, as backlog-run.md section 5 step 6's filter
 compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no --omit docs, and a path equal to an
---omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a submodule (submodule); any other mode but 100644 and
-100755 (other); a name not strict UTF-8, holding an empty, . or .. segment, a segment .git in any case, a control
+--omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a
+submodule (submodule); any other mode but 100644 and 100755 (other); a name not strict UTF-8, holding an empty, . or ..
+segment, a segment .git in any case, a control
 character, U+2028, U+2029 or a bidirectional control, or above 4,096 bytes, or whose written path under --out reaches
 the file system's PATH_MAX, so that no reader could open it by its absolute path (name); and a blob above 1 MiB (large).
 Where the clone lacks a blob it would write -- a partial clone's, which the listing sizes BAD, or, on a git before 2.45,
@@ -1049,21 +1051,22 @@ shell, with a 30-second timeout per call, or less where a budget has less left -
 seconds, and moved's calls after its listing under its 240-second budget, its --records read's of the other worktrees
 and the refs under a 20-second one besides (above) -- in its own environment less every variable whose name starts with
 GIT_, plus GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never and LC_ALL=C, and, for a call moved --records makes in another
-worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path. Each git call is git-read.py's inert
-read, that script standing beside this one: it runs no program the repository's configuration names -- a file-system
-monitor, a filter, a textconv, an external diff, a hook and gpg among them -- writes no index but the one a diff
-refreshes, reaches no remote and asks nothing, and an object a partial clone lacks is a failed call. It is made once a
-run for each repository, worktree and clone, by a few git calls that list its configuration, and again once the run has
-written a file; each of those calls, at most four, and of the calls of git-read.py's changes(), at most eight, is given
-its share of the time one call has. Where it cannot be made -- the configuration cannot be read, or git is older than
-2.31 and that names a filter or merge driver -- git counts as not answering. Git's stderr is never printed.
+worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path and, for a main worktree listed by its
+git directory, GIT_DIR naming that; LANGUAGE is dropped. Each git call is git-read.py's inert read, that script standing
+beside this one: it runs no program the repository's configuration names -- a file-system monitor, a filter, a textconv,
+an external diff, a hook and gpg among them -- writes no index but the one a diff refreshes, reaches no remote and asks
+nothing, and an object a partial clone lacks is a failed call. It is made once a run for each repository, worktree and
+clone, by a few git calls that list its configuration, and again once the run has written a file; each of those calls,
+at most four, and of the calls of git-read.py's changes(), at most eight where no submodule stands at a record's path,
+is given its share of the time one call has. Where it cannot be made -- the configuration cannot be read, or git is
+older than 2.31 and that names a filter or merge driver -- git counts as not answering. Git's stderr is never printed.
 
 Exit 0: it ran, and the answer is the one JSON object on stdout -- for check, the shape in or out. Exit 2: it could not
 run -- an argument outside its class, a usage error, --repo no directory or no work tree's top level, .dev-workflows or
 the backlog refused as above or unreadable, git not run or not answering where moved must have an answer (HEAD, the
-base, the branch list, and under --records the ls-tree of a base or a ref answering out of its form, or a ref's object
-id outside its class), the working backlog out of shape or not holding an --id once (moved), a write that failed (the
-backlog unchanged), export's
+base, the branch list -- a branch git cannot read among them --, and under --records the ls-tree of a base or a ref
+answering out of its form, or a ref's object id outside its class), the working backlog out of shape or not holding an
+--id once (moved), a write that failed (the backlog unchanged), export's
 own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
 blob as it listed it, or a write of the export that failed, a partial --out then left --, a walk verb's own --
 walkthroughs or the walkthrough, or under --record, or where walk-new takes from it, records or the record, refused as
@@ -1601,8 +1604,8 @@ WHY_NO_GIT = "git could not be run in --repo" + NO_READ
 WHY_NOT_TOP = "--repo is not the top level of a git work tree"
 WHY_HEAD = "git could not read HEAD in --repo"
 WHY_NO_BASE = "--base names neither origin/<base> nor a local branch <base>"
-WHY_BASE_REF = "git could not read a branch --base names"
-WHY_LIST = "git could not list the branches of --repo"
+WHY_LIST = ("git could not list the branches of --repo, or could not read one of them: git for-each-ref there names a "
+            "damaged one")
 WHY_WORKING_SHAPE = "the working backlog is out of shape (run check)"
 WHY_WORKING_ID = "an --id is not held by exactly one unit of the working backlog"
 WHY_WRITE = "the backlog could not be written; it is unchanged"
@@ -2254,26 +2257,21 @@ def _write_backlog(top, data, mode, expect):
 AS_SPELLED = ("-c", "core.precomposeunicode=false")
 # Set for every git call, beside what git-read.py sets: git runs no askpass program, and ssh asks through none.
 NO_ASK = {"GIT_ASKPASS": "", "SSH_ASKPASS_REQUIRE": "never"}
-# What _git_env adds while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES; and the timeout _mgit
-# gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
+# What _git_env adds while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES and, for a main worktree
+# listed by its git directory, GIT_DIR; and the timeout _mgit gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
 _ENV = {}
-_CALL = {"timeout": None, "said": b""}  # said: the last call's stderr, which is never printed (_broken)
+_CALL = {"timeout": None, "said": b""}  # said: the last call's stderr, never printed: cmd_moved reads its listing's
 # git-read.py's inert read of each repository a verb asks, by its path and _ENV as it stood. main empties it, and so does
 # each file written, since a repository's configuration can include a file of its own.
 _READS = {}
-
-
-def _broken():
-    """How many refs the last call, a for-each-ref, left out because git could not read what they hold. It exits 0 all the
-    same, and says so on stderr alone."""
-    return _CALL["said"].count(b"ignoring broken ref")
 
 
 def _git_env():
     """The environment git-read.py's inert read is made from: the script's less every GIT_ variable -- so a stray GIT_DIR,
     GIT_WORK_TREE or GIT_INDEX_FILE never points git away from <top> -- plus NO_ASK and, while moved --records asks git in
     another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so that git, finding no repository
-    there, never answers from one above it. LC_ALL=C, since _broken reads git's own words."""
+    there, never answers from one above it; and GIT_DIR for the main worktree listed by its git directory. LC_ALL=C, and
+    no LANGUAGE, since cmd_moved reads git's own words."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "LANGUAGE"}
     env.update(NO_ASK, LC_ALL="C")
     env.update(_ENV)
@@ -3080,26 +3078,21 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
         if base_oid is not None:
             base_name = name
             break
-        # git answers the same for no such ref and for one whose content it cannot read; one whose commit the clone lacks
-        # ends the listing below
-        r = _git(top, "for-each-ref", "--format=%(refname)", ref)
-        if r is None or r[0] != 0 or _broken():
-            raise NotRun(WHY_BASE_REF)
-    if base_oid is None:
-        raise NotRun(WHY_NO_BASE)
     # The full name is listed beside the short one, and the drops compare full names: the short name of
     # refs/remotes/origin/HEAD is "origin", and a local branch can shadow another ref's short name.
     r = _git(top, "for-each-ref", "--sort=-committerdate", "--format=%(objectname) %(refname) %(refname:short)",
              "refs/heads", "refs/remotes/origin")
-    if r is None or r[0] != 0:
+    # git exits 0 over a ref whose content it cannot read, and says so on stderr alone; one whose commit the clone lacks
+    # fails the call. Either could be the base, which the rev-parse above answered for as for none, or hold a move.
+    if r is None or r[0] != 0 or b"ignoring broken ref" in _CALL["said"]:
         raise NotRun(WHY_LIST)
-    broken = _broken()
+    if base_oid is None:
+        raise NotRun(WHY_NO_BASE)
     drop = {"refs/remotes/origin/HEAD", "refs/heads/" + base, "refs/remotes/origin/" + base, head_ref}
     # remaining: the refs in the branch class, newest first, which the status read takes; every_ref: those and the refs
     # outside the class, in the listing's order, each (object id, short name, index in remaining) -- the name and the
-    # index None outside the class -- which the records read takes; odd: the rows outside the listing's form,
-    # and the refs git left out of it, since it could not read them.
-    remaining, every_ref, outside, odd, listed = [], [], broken, broken, None
+    # index None outside the class -- which the records read takes; odd: the rows outside the listing's form.
+    remaining, every_ref, outside, odd, listed = [], [], 0, 0, None
     for row in r[1].decode("utf-8", "surrogateescape").split("\n"):
         if not row:
             continue
@@ -3120,7 +3113,7 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
         every_ref.append((oid, short, len(remaining)))
         remaining.append((oid, short))
     # Every git call from here -- the status read's, and under --records the records read's -- is checked against the
-    # budget first (_mgit). The calls above, four or six -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's
+    # budget first (_mgit). The calls above, four or five -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's
     # rev-parse (two, where origin/<base> does not resolve) and the listing -- took GIT_TIMEOUT alone, so a spent budget
     # still leaves a base name and a ref list to count; the clock they ran on started with the verb.
     _BUDGET["until"] = start + MOVED_BUDGET
@@ -19605,10 +19598,10 @@ def case_moved_records_worktree_states(tmp):
 
 
 def case_moved_refs_git_cannot_read(tmp):
-    """A ref git cannot read is never one that is not there. One that names a commit the clone lacks ends the listing, exit
-    2. One that holds garbage, or nothing, git leaves out of its listing and exits 0: as origin/<base>, or as the local
-    <base> where that is the base, it is exit 2 too, and any other is counted with the names outside the class, its records
-    unknown."""
+    """A branch git cannot read is never one that is not there: one that holds garbage or nothing, which git leaves out of
+    its listing with exit 0, and one that names a commit the clone lacks, each as origin/<base>, as the local <base> with
+    origin/<base> and without, or as another, is exit 2. A name no branch can have, and origin/HEAD naming a branch that is
+    gone, are none."""
     top = _repo(tmp, _units(("U-1", "missing")))
     _fx(top, "switch", "-q", "-c", "work")
     head = _fx(top, "rev-parse", "HEAD").strip()
@@ -19620,28 +19613,23 @@ def case_moved_refs_git_cannot_read(tmp):
             fh.write(text + "\n")
         return path
     for text in ("1" * 40, "garbage", ""):
-        lost = text == "1" * 40
-        path = held("refs/remotes/origin/main", text)
-        _refused(*_moved(top, "U-1", records=True), WHY_LIST if lost else WHY_BASE_REF)
-        os.remove(path)
-        held("refs/heads/main", text)
-        _refused(*_moved(top, "U-1", records=True), WHY_NO_BASE if lost else WHY_BASE_REF)
-        path = held("refs/remotes/origin/main", head)
-        for ref in ("refs/heads/main", "refs/heads/docs/x"):
-            other = held(ref, text)
-            code, out, err = _moved(top, "U-1", records=True)
-            if lost:
-                _refused(code, out, err, WHY_LIST)
-            else:
-                got = _obj(out)
-                _eq((code, err, got["base"]["unreadable"], got["names_outside_class"], got["records"]["unread"]),
-                    (0, "", [], 1, 1), "%s holding %r" % (ref, text))
-            held("refs/heads/main", head)
-        os.remove(other)
-        os.remove(path)
+        for remote in (None, head):
+            for ref in ("refs/remotes/origin/main", "refs/heads/main", "refs/heads/docs/x", "refs/remotes/origin/docs/x"):
+                path = held(ref, text)
+                if remote is not None and ref != "refs/remotes/origin/main":
+                    held("refs/remotes/origin/main", remote)
+                for records in (False, True):
+                    _refused(*_moved(top, "U-1", records=records), WHY_LIST)
+                os.remove(path)
+                held("refs/heads/main", head)
+                if os.path.exists(os.path.join(top, ".git", "refs/remotes/origin/main")):
+                    os.remove(os.path.join(top, ".git", "refs/remotes/origin/main"))
     _fx(top, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")  # as a fetch that prunes leaves it
+    held("refs/heads/docs/x (copy)", head)
     _fx(top, "update-ref", "refs/remotes/origin/main/x", head)  # a branch under the base's name is not the base
     _eq(_moved_records(top, "U-1"), _recs(), "nothing git cannot read")
+    os.remove(os.path.join(top, ".git", "refs/heads/main"))
+    _refused(*_moved(top, "U-1"), WHY_NO_BASE)
 
 
 def case_moved_records_configuration_in_budget(tmp):

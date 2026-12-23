@@ -138,6 +138,22 @@ def reminded(tmp, env, check):
             check("changelog reminder, %s, filter %s" % (state, clean), r.returncode == 0 and (b"changelog: newest" in r.stdout) == (
                 want or only_the_filter) and (want or only_the_filter or not r.stdout), "%r, plain git says %r" % (r.stdout, listed))
             shutil.rmtree(top)
+    # where git gives no answer, the changelog is passed over, and the page's owners are still asked for
+    top = tempfile.mkdtemp(dir=tmp)
+    page = os.path.join(top, "docs", "page.md")
+    os.makedirs(os.path.join(top, ".dev-workflows")), os.makedirs(os.path.dirname(page))
+    with open(os.path.join(top, ".dev-workflows", "docs-profile.yml"), "w") as fh:
+        fh.write("spaces:\n  - id: a\n    content_root: docs\nfrontmatter:\n  owners_spaces: [a]\n")
+    subprocess.run(["git", "init", "-q", top], env=env, check=True)
+    for text in ("", "[core\n"):
+        with open(os.path.join(top, ".git", "config"), "a") as fh:
+            fh.write(text)
+        with open(page, "w") as fh:
+            fh.write(old)
+        r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
+                           input=json.dumps({"tool_input": {"file_path": page}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        check("owners reminder, git configuration %s" % ("damaged" if text else "whole"),
+              r.returncode == 0 and b"owners: add" in r.stdout and b"changelog" not in r.stdout, r.stdout)
 
 
 def main():

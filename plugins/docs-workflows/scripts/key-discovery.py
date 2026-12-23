@@ -878,11 +878,35 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
         refused("dubious ownership", excludes=(mono,))
     finally:
         del os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"]
-    for part in ("HEAD", "objects", "refs"):
-        os.rename(os.path.join(dot, part), away)
-        refused("git cannot read " + dot, docs_root=root)
-        refused("git cannot read " + dot, excludes=(mono,))
-        os.rename(away, os.path.join(dot, part))
+    for outer in (False, True):  # and in a repository further up, which git would answer from
+        if outer:
+            _git(tmp, "init", "-q"), _commit(tmp, "ACME-7 of the repository around it", "f.txt")
+        for part in ("HEAD", "objects", "refs"):
+            os.rename(os.path.join(dot, part), away)
+            refused("git cannot read " + dot, docs_root=root)
+            refused("git cannot read " + dot, excludes=(mono,))
+            assert scan_clone(mono, "head", ["ACME-7"], {"ACME-7": whole_pattern("ACME-7")})[3] is None, "no ref to land on"
+            os.rename(away, os.path.join(dot, part))
+        for mode in (0, 0o600):  # one this user may not search
+            os.chmod(dot, mode)
+            try:
+                if not os.access(os.path.join(dot, "HEAD"), os.R_OK):  # as root may, whatever the mode
+                    refused("cannot tell which repository holds", docs_root=root)
+                    refused("cannot tell which repository holds", excludes=(mono,))
+            finally:
+                os.chmod(dot, 0o755)
+    shutil.rmtree(os.path.join(tmp, ".git"))
+    # a submodule, a linked worktree and a work tree the configuration names are each read
+    _read.cache_clear()
+    linked, sup = os.path.join(tmp, "linked"), _repo(tmp, "sup")
+    _git(mono, "worktree", "add", "-q", "--detach", linked)
+    _git(sup, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", mono, "sub")
+    named = _repo(tmp, "named")
+    os.makedirs(os.path.join(named, "in"))
+    os.rename(os.path.join(named, ".git"), os.path.join(named, "in", ".git"))
+    _git(os.path.join(named, "in"), "config", "core.worktree", "../..")
+    for folder, top in ((linked, linked), (os.path.join(sup, "sub", "src"), os.path.join(sup, "sub")), (os.path.join(named, "in"), named)):
+        assert _passed_over(folder) is None and _top_of(folder, "x") == top, (folder, _passed_over(folder), _top_of(folder, "x"))
     os.rename(dot, away)
     with open(dot, "w", encoding="utf-8") as fh:
         fh.write("gitdir: %s\n" % os.path.join(tmp, "nowhere"))
@@ -924,6 +948,9 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
         for answer in ((None, "", "timed out after 60s"), (128, "", "fatal: boom")):
             with _git_answers(asked, answer):
                 assert landing(mono, found, [{}, {}])[:2] == (None, []) and why in landing(mono, found, [{}, {}])[2], (asked, answer)
+    for asked, why in (((found, "HEAD"), "cannot tell whether"), ((_git(mono, "rev-parse", "HEAD"),), "cannot tell whether")):
+        with _git_answers(("merge-base", "--is-ancestor", *asked), (1, "", "error: Could not read 1111")):  # git before 2.45
+            assert why in landing(mono, found, [])[2], landing(mono, found, [])
     with _git_answers(("symbolic-ref",), (None, "", "timed out after 60s")):
         assert default() == (None, 0, "git symbolic-ref failed: timed out after 60s"), default()
     with _git_answers(("log", "HEAD"), (0, "gpg: text\n%s\x1fa date\x1f[ACME-7] intake\n\0" % found, "")):
@@ -2023,6 +2050,9 @@ def scan_clone(clone, scope, keys, patterns, pathspecs=()):
              "probe_error": None, "docs_rule": bool(pathspecs)}
     commits, docs_only, ref = [], [], None
     try:
+        lost = _passed_over(clone)
+        if lost:
+            raise SearchFailed("git cannot read %s" % lost)
         ref, shown = scan_ref(clone, scope)
         entry["ref"] = shown
         # The count is the one walk under the pathspecs, so it takes --full-history: a pathspec alone simplifies
@@ -2237,8 +2267,8 @@ def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
     if rc != 0:
         return None, [], ("merge commit not in the clone" if rc == 1 else "cannot read the clone: " + _why(clone, rc, err))
     rc, _, err = _git_in(clone, "merge-base", "--is-ancestor", merge_oid, ref)
-    if rc != 0:
-        return None, [], ("merge commit not on %s" % shown if rc == 1 else
+    if rc != 0:  # a git before 2.45 exits 1 for a commit it could not read on the way too, and says so
+        return None, [], ("merge commit not on %s" % shown if rc == 1 and not err else
                           "cannot tell whether the merge commit is on %s: %s" % (shown, _why(clone, rc, err)))
     rc, out, err = _git_in(clone, "rev-list", "--parents", "-n", "1", merge_oid)
     if rc != 0:
@@ -2252,7 +2282,7 @@ def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
             for parent in line.split()[2:]:
                 inside, _, err = _git_in(clone, "merge-base", "--is-ancestor", parent, merge_oid + "^1")
                 if inside != 0:
-                    return None, [], ("lands other branches' merges -- read by hand" if inside == 1 else
+                    return None, [], ("lands other branches' merges -- read by hand" if inside == 1 and not err else
                                       "cannot tell whose merges it lands: " + _why(clone, inside, err))
         rc, out, err = _git_in(clone, "rev-list", "--reverse", "--no-merges", "%s^1..%s^2" % (merge_oid, merge_oid))
         if rc != 0:
@@ -2410,18 +2440,25 @@ def _describe(clone, shas):
     return rows
 
 
+def _no_part(at):
+    """Whether `at` is a folder that holds no part of a repository, which git passes over. One that cannot be listed
+    may hold them all."""
+    try:
+        return os.path.isdir(at) and not {"HEAD", "objects", "refs"} & set(os.listdir(at))
+    except OSError:
+        return False
+
+
 def _dot_git(folder):
-    """The nearest .git at the folder or above it that is no empty folder's: one that holds a part of a repository, or is
-    a file or a link; None where there is none before the place where git itself stops looking, another file system or a
-    folder of GIT_CEILING_DIRECTORIES."""
+    """The nearest .git at the folder or above it that git would not pass over (_no_part); None where there is none before
+    the place where git itself stops looking, another file system or a folder of GIT_CEILING_DIRECTORIES."""
     ceilings = {os.path.realpath(at) for at in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep)
                 if os.path.isabs(at)}
     folder = os.path.realpath(folder)
     device = os.stat(folder).st_dev
     while True:
         at = os.path.join(folder, ".git")
-        if os.path.lexists(at) and (not os.path.isdir(at) or any(os.path.lexists(os.path.join(at, part))
-                                                                 for part in ("HEAD", "objects", "refs"))):
+        if os.path.lexists(at) and not _no_part(at):
             return at
         above = os.path.dirname(folder)
         if above == folder or above in ceilings or os.stat(above).st_dev != device:
@@ -2429,17 +2466,34 @@ def _dot_git(folder):
         folder = above
 
 
+def _passed_over(folder):
+    """The .git at the folder or above it that git could not read and passed over, to answer from a repository further up
+    or to say that there is none; None where it passed over none."""
+    at = _dot_git(folder)
+    if at is None:
+        return None
+    rc, out, _ = _git_in(folder, "rev-parse", "--absolute-git-dir")
+    if rc != 0:
+        return at
+    held = at  # the folder the .git is, or the one the file it is names
+    if not os.path.isdir(at):
+        try:
+            with open(at, encoding="utf-8", errors="surrogateescape") as fh:
+                held = os.path.join(os.path.dirname(at), fh.read().partition("gitdir:")[2].strip())
+        except OSError:
+            return at
+    return None if os.path.realpath(held) == os.path.realpath(out.rstrip("\n")) else at
+
+
 def _top_of(folder, what):
     """The top level of the work tree that holds `folder`, or None where git says it lies in none. Any other failure of
     git to say -- a timeout, a repository it does not trust, one whose .git it cannot read -- is Unrunnable, `what` its
     subject."""
     rc, out, err = _git_in(folder, "rev-parse", "--show-toplevel", c_messages=True)
-    if rc == 0:
+    lost = _passed_over(folder) if rc == 0 or rc is not None and NO_REPOSITORY in err else None
+    if lost is None and rc == 0:
         return out.rstrip("\n") or None  # no top level: no work tree
-    if rc is not None and NO_WORK_TREE_RE.search(err):
-        return None
-    lost = _dot_git(folder) if rc is not None and NO_REPOSITORY in err else None
-    if rc is not None and NO_REPOSITORY in err and lost is None:
+    if lost is None and rc is not None and (NO_REPOSITORY in err or NO_WORK_TREE_RE.search(err)):
         return None
     raise Unrunnable("cannot tell which repository holds %s %s: %s" % (
         what, folder, "git cannot read %s" % lost if lost else _reason(rc, err)))
