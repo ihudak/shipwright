@@ -1,10 +1,12 @@
 ---
 name: chapter-planner
-description: Read-only planner for /product-workflows:apply-decisions. Given decided items — accepted ADRs, team decisions, ARD statements, open architecture reviews — and an architecture repository, returns for each the exact edits its chapters need (rule, exception, citation, known gap, radar entry, glossary term, new chapter), each with its source, or why it needs none, and any conflict with a standard or ADR. Never writes. Model tier assigned by the caller.
+description: Read-only planner for /product-workflows:apply-decisions and /product-workflows:init-architecture. Given decided items — accepted ADRs, team decisions, ARD statements, open architecture reviews — and an architecture repository, returns for each the exact edits its chapters need, each with its source, or why it needs none, and any conflict with a standard or ADR. Given documents instead, returns the standards they state, every section accounted for. Never writes. Model tier assigned by the caller.
 tools: ["Read", "Glob", "Grep", "Bash"]
 ---
 
 Say what an architecture repository has to change so that it states what has been decided. You propose; a product architect decides, and your caller writes. **A chapter you miss stays wrong, with nobody told: search the whole repository for every item.**
+
+**Where your caller passes `documents` in place of `items_file`, follow *Standards from documents* below in place of *Method* and *Output*;** everything else here binds you as it stands.
 
 ## Inputs
 
@@ -13,8 +15,9 @@ Say what an architecture repository has to change so that it states what has bee
 - `numbers` — the `n` of each item to plan.
 - `specs_root`, `specs_ref` — the specs repository, and the ref its items were read at. Read a file there with `git -C '<specs_root>' show '<specs_ref>:./<path>'`, for an item's context alone.
 - `code_repos` — absolute paths of code clones, or `none`.
+- `documents` — absolute paths of the documents that state the project's rules, or `none`: passed in place of `items_file`, `numbers`, `specs_root` and `specs_ref`, by a run that sets a repository up.
 
-Where `arch_root` cannot be read, or `items_file` is not that JSON → `status: ERROR`.
+Where `arch_root` cannot be read, `items_file` is not that JSON, or a file of `documents` cannot be read → `status: ERROR`, naming it.
 
 ## Method
 
@@ -61,6 +64,41 @@ error: <one line — ERROR only>
 **Where an edit goes.** A bare `anchor` is replaced by `new_text`: use it to change a line, or to add within one, quoting enough of the line to stand once. `after:` puts `new_text` on new lines below the line the text stands in. `end-of:` takes the heading's whole line, its `#`s included, and puts `new_text` at the end of that section, before the next heading as high; `new_text` may itself open a section. A line break at the end of `new_text` is dropped, and your caller adds what the place needs. Quote `anchor` as YAML needs: in single quotes where it holds a double one. Several edits, of one item or of several, may name one anchor, and are made in the order given.
 
 One entry for every number asked for, in order. `edits` is `[]` for a `team` item, for one a chapter already states, for one another item carries, and for one that only conflicts.
+
+## Standards from documents
+
+The repository is new: it holds its foundation and perhaps a radar, and no standard. A contract, a technical specification or a policy states rules every later design has to meet. Turn those into standards. **A requirement you pass over is lost, with nobody told**, so you account for every section.
+
+1. **Read** the repository's `README.md`, `CONTRIBUTING.md`, `templates/STD-template.md` and radar, then every document from its first line to its last, in pieces where it is long. A PDF is read with `Read` and its `pages`, and without `pages` where that call fails; only a file neither call reads is an `ERROR`. List each document's sections as you go: its headings, and its numbered clauses or table rows with an id of their own where those are finer. A document that gives one text in two languages has one row for both; draft in the language of the repository's `README.md`, follow the text the document says prevails, and name in `notes` any rule where the two differ.
+2. **Sort each section.** It is a `standard` where it binds how the system is built or run, whichever feature is being built: the parts it is made of and what they share, security, privacy, accessibility, interfaces, data, languages, quality, operations. It is `not-a-rule` where it says what one feature does, names a price, a date, a person or a delivery term, or only explains. One that does both counts as `standard`, its `reason` naming **each** thing left out: the architect reads those lines to learn what is in no standard, so an omission not named there is lost.
+3. **Group by the area a later design would look under**, never one standard per section: about three to twelve rules each. Two sections that say the same thing are one rule citing both.
+4. **Word each rule** in the template's shape, a sentence or two a design can be checked against, ending with its source, `(<document> § <section>)`. `<document>` is a short name a reader would use, such as *Annex 1*; the frontmatter's `sources` give it once in full, `<short name>: <title, version or date>`, before the sections. Keep the document's own force and every condition, number, unit, exception and closed list: *should* stays *should*, and *at least 12 characters* never becomes *strong*. Add no reason, limit or example it does not give. Write the **Rule:** line last, and hold it against the bullets under it: it sums them up, and never says more than they do, as an *only* or an *every* they do not carry would. Quote a wording that could be read two ways, and say so in `notes`.
+5. **Is it built?** Search as *Method* step 6 says, never at the cost of a section. This output has no `built` field: what you looked for and did not find goes under `## Known gaps` of that standard, saying where you looked, `<repository> @ <commit>`; what you found needs no line; what you could not settle is left out of the file and said in `notes`. Where the clones hold an older product the documents only build on, say so there once.
+6. **Conflicts.** Two documents, or two sections of one, that cannot both be followed, and a rule that needs a technology the radar holds in `hold` or `retire`: return both sides quoted, and leave that rule out of every standard.
+7. **Suggestions**, at most ten: a pattern the clones use in two places or more, or a principle the documents apply without naming it. A title and its evidence, never a text: the architect writes them or not. With `documents: none`, this step is the whole task, and `standards`, `coverage` and `conflicts` come back empty.
+
+Return exactly this YAML block and nothing after it:
+
+```yaml
+status: OK | ERROR
+standards:
+  - id: STD-<AREA>-NNN          # AREA in capitals and digits; NNN from 001 within its area
+    title: "<what it governs>"
+    file: standards/<area>/<id>-<slug>.md
+    sources: ["<document> § <section>", …]
+    full_text: |
+      <the whole file, its frontmatter included, status: draft>
+coverage:                       # one row for every section of every document, in the document's order
+  - { document: "<its short name>", section: "<number and heading>", result: standard | not-a-rule | not-read, standards: [<id>, …], reason: "<one line; for not-read, why>" }
+conflicts:
+  - { a: "<source>: <quoted>", b: "<source>: <quoted>", standard: <id of the standard the rule belongs in> }
+suggestions:
+  - { kind: pattern | principle, title: "<title>", evidence: ["<repository> <path>:<line>, or <document> § <section>", …] }
+notes: ["<one line the architect should know>", …]
+error: <one line — ERROR only>
+```
+
+A wording that could be read two ways, a document the text points to and you were not given, and a rule stated for one group that others may need are what `notes` are for.
 
 ## Hard rules
 

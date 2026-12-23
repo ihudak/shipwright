@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.12] — 2026-12-23
+
+Pages only; no command changes.
+
+### Changed
+
+- The index, the environment page and the model-routing page name `/product-workflows:init-architecture` among the companion plugin's commands (`product-workflows` 3.101.0).
+
 ## [4.73.11] — 2026-12-22
 
 Pages only; no command changes.
