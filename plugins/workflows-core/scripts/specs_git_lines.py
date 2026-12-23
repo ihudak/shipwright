@@ -262,8 +262,9 @@ T = {
     # session/<identity>:<path> as shell_path writes it.
     "app.session.unsettled": "; <path> and session/<identity>'s version of it each hold a change the other lacks, so it was left out of this commit and is as it was in your working tree — git -C \"<SPECS_PATH>\" show <session/<identity>:<path>, as one shell word> shows the branch's version",
     "app.session.unsettled.close": "; once a copy left out is the branch's version with your own entries added after it, in the line endings your checkout gives the file, the next run commits it, or says why it cannot, and an edit or removal of an entry the branch your specs checkout stands on holds can then be made again; until then lift will not discard it, so each move of the specs checkout is skipped",
-    # In place of both where a filter covers the path: every such path in one clause, after the closing one.
-    "app.session.unsettled.filtered": "; <path>[, …] git keeps through a filter (git-lfs, say), so nothing here can tell what session/<identity>'s version holds: left out of this commit, and as it was in your working tree — commit it by hand; until then lift will not discard it, so each move of the specs checkout is skipped",
+    # In place of both where a filter covers the path (sb.commit's filtered): each such path, then the closing clause.
+    "app.session.unsettled.filtered": "; git keeps <path> through a filter (git-lfs, say), so nothing here can put your copy and session/<identity>'s version of it together: it was left out of this commit and is as it was in your working tree — git -C \"<SPECS_PATH>\" cat-file --filters <session/<identity>:<path>, as one shell word> shows the branch's version",
+    "app.session.unsettled.filtered.close": "; make a copy so left out hold what both hold and commit it on <default> by hand, and the next run takes it onto session/<identity>; until then lift will not discard it, so each move of the specs checkout is skipped",
     "app.session.stranded": "; your local <default> still holds <K> commit(s) origin refused, whose files are on session/<identity> now — to drop them, standing on <default>, run python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" lift --branch session/<identity> && git -C \"<SPECS_PATH>\" reset --keep origin/<default> && python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" put-back --branch session/<identity> --default-ref origin/<default>",
     "app.session.unsupported": "; session-branch mode is on for this clone, but this git's merge-tree cannot merge without a checkout (it needs --write-tree and -X), so these files stay on <branch> until git is upgraded",
     # Replaces the push-refused and refused-before remedies from "to land the commits" on, for the session branch.
@@ -315,7 +316,8 @@ T = {
     "reason.land.dropped": "this run's copy of <path> drops a line that <onto> does not hold, which only you can settle",
     "reason.land.edited": "this run's copy of <path> changes or removes an entry, or the file's header, that was there when the run started, which only you can settle",
     "reason.land.forms": "<path> has other line endings on <default> than in your working tree",
-    "reason.land.filtered": "<path> is kept in git through a filter (git-lfs, say), and <onto> holds another version of it than this run started from, so the two are not merged",
+    "reason.land.filtered": "<path> is kept in git through a filter (git-lfs, say), and <onto> does not hold the version of it this run started from, so nothing here can put the two together",
+    "reason.land.filter-differs": "<onto>'s .gitattributes puts <path> through a filter that this checkout's does not, so what this run stored of it is not put there",
     "reason.land.deleted": "this run deleted <path>, which <default> holds in another version",
     "reason.land.folder-gone": "<default> does not hold the folder <path> is in",
     # The first where the call carried no --register-rebuild, the second where it did.

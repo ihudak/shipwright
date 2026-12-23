@@ -11,16 +11,21 @@ The scan covers each text file of each plugin under plugins/, hooks included, bu
 run by path, and CHANGELOG.md, which is history. docs-workflows' backlog-lines.py holds that plugin to the same lead by a
 test of its own (case_inline_programs_utf8); a lead that passes there passes here.
 
-A python here is python, python3 or python3.<n>, behind a path or not, or a shell variable whose name opens with "py" or
-holds "python", in either case, with a flag or a < after it. A line continuation is a blank. Of those, a program is one the flags lead to by -c (a cluster that
-ends in one, as -Bc, too), - or a <; a prose name of the form, as in "a `python3 -c` program", counts, since the next
-reader copies it. Not a program, and passed over:
+A python here is python, python3 or python3.<n>, behind a path or not; a shell variable whose name opens with "py" or
+holds "python", in either case, with a default or not; or what `command -v python3` or `which python3` finds. It is read with what
+follows on its line, a line continuation as a blank, a quote round a flag as none, a list's `", "` as a blank, and each
+redirection but the one that gives stdin left out. A program is what the flags lead to by -c (a cluster that ends in
+one, as -Bc, too), - or a <, what a pipe feeds a python with nothing after it, and -m of a module of the standard
+library, which is looked for in the working folder first as well. A prose name of the form, as in "a `python3 -c`
+program", counts, since the next reader copies it. Not a program, and passed over:
   - python3 [flags] <path>: the script's own folder is searched, not the working one
-  - python3 -m <module>: a module the text names, looked for in the working folder on purpose, as a project's tests are
+  - python3 -m <module> of no standard library, and -m unittest: looked for in the working folder on purpose, as a
+    project's tests are
   - python3 --version, -V, --help, -h: nothing is imported
-  - python3 <word>, a placeholder in the text's own notation, and not a redirection
-What this cannot see: a program run by another tool's option (uv run -), one whose python stands behind a variable
-of another name, and one a command's text describes in words alone.
+  - python3 <word>, a placeholder in the text's own notation and not a redirection, </tag> and < 3.12
+What this cannot see: a program run by another tool's option (uv run -) or xargs; one whose python stands behind a
+variable of another name; one another program builds and runs; and one a command's text describes in words alone. And
+prose that writes a lower-case python and then a lone dash is taken for one: reword it.
 
 Prints `<file>:<line>: <the text>` for each program without the lead, then a line that counts them. Exit 0 where each has
 it, 1 where one has not or where the scan finds no program at all, 2 on a wrong call. Standard library only, Python 3.11
@@ -34,9 +39,15 @@ import tempfile
 
 LEAD = "python3 -I -X utf8"
 BLANK = r"(?:[ \t]|\\\n)"
-PYTHON = re.compile(r'(?:\bpython3?(?:\.\d+)?|\$\{?(?:py|\w*python)\w*\}?"?)(?=%s+[-<]|<)' % BLANK, re.IGNORECASE)
+NAME = r"python3?(?:\.\d+)?"
+VARIABLE = r'\$(?:(?i:py|\w*python)\w*|\{(?i:py|\w*python)\w*(?:[:#%%/?=+-][^}\n]*)?\})"?'
+FOUND = r'\$\((?:command -v|which|type -P) +%s *\)"?' % NAME
+PYTHON = re.compile(r"""(?:%s|%s|\b%s)(?=(?:%s|["'],\s*["'])+["']?[-<>\d&]|["']?[<>]|%s*(?:$|[;)`&"']))"""
+                    % (FOUND, VARIABLE, NAME, BLANK, BLANK), re.MULTILINE)
 LED = re.compile(r"python3 -I -X utf8(?=[ `\"')]|$)")
 WINDOW = 400  # characters read after a python for its flags; no lead is near that long
+FED = re.compile(r"\|%s*(?:[\w./-]*/)?$" % BLANK)  # what stands before a python that a pipe feeds
+OWN = frozenset(("unittest",))  # the standard library's modules that are given the working folder's on purpose
 
 
 def programs(text):
@@ -44,24 +55,37 @@ def programs(text):
     out = []
     for m in PYTHON.finditer(text):
         run = re.sub(BLANK + "*\\\\\n" + BLANK + "*", " ", text[m.start():m.end() + WINDOW]).split("\n")[0]
-        if _program(re.sub(r"[ \t]+", " ", run[len(m[0]):])):
+        rest = re.sub(r"""["'],\s*["']""", " ", run[len(m[0]):])
+        fed = bool(FED.search(text, max(0, m.start() - 80), m.start()))
+        if _program(re.sub(r"[ \t]+", " ", rest), fed):
             out.append((text.count("\n", 0, m.start()) + 1, run, bool(LED.match(run))))
     return out
 
 
-def _program(rest):
-    """Whether what follows a python on its line hands it a program: `rest`, blanks single."""
+def _program(rest, fed):
+    """Whether what follows a python on its line, blanks single, hands it a program; <fed>: a pipe leads into it."""
+    if re.match(r" ?(?:</\w+>|<=? ?\d)", rest):  # a tag's end, a version
+        return False
+    # Every redirection but stdin's: 2>/dev/null, >out, &>all, 2>&1.
+    rest = re.sub(r"(?<![\w<])(?:\d*|&)>{1,2}(?:&\d|&-| ?[^\s<>|;&)`]+)", "", rest)
     words = iter(re.findall(r"[^ `]+|`", rest))
     for word in words:
+        word = word.strip("'\"")
         if word.startswith("<"):
-            return not re.match(r"<\w[^<>]*>", rest[rest.index(word):])  # <the script>, in the text's own notation
+            # <the script>, in the text's own notation: closed next to a letter, and no name of a file stuck to it
+            return not re.match(r"<\w(?:[^<>]*[^\s<>])?>(?![\w.])", rest[rest.index(word):])
         if word in ("-X", "-W"):
             next(words, None)
-        elif word == "-" or re.fullmatch(r"-[A-Za-z]*c['\"$]?.*", word) and not word.startswith(("-m", "-X", "-W")):
+        elif word.startswith("-m"):
+            module = (word[2:] or next(words, "")).split(".")[0].strip("'\")`")
+            return module in sys.stdlib_module_names and module not in OWN
+        elif word == "-" or re.fullmatch(r"-[A-Za-z]*c['\"$]?.*", word) and not word.startswith(("-X", "-W")):
             return True
-        elif not word.startswith("-") or word.startswith("-m") or word in ("-V", "-VV", "-h", "--version", "--help"):
+        elif word in ("-V", "-VV", "-h", "--version", "--help"):
             return False
-    return False
+        elif not word.startswith("-"):
+            return fed and word[:1] in ("", "`", ";", ")", "|", "&")
+    return fed
 
 
 def texts(root):
@@ -131,6 +155,23 @@ ROWS = (
     ('"$PYTHON" -c "import json"', [False]),
     ("${py3} -c 'import json'", [False]),
     ("python3 -I -X utf8 -c '1' && python3 -c 'import json'", [True, False]),
+    ("cat prog.py | python3", [False]),
+    ("cat prog.py | python3 -I -X utf8", [True]),
+    ("x=$(cat prog.py | python3)", [False]),
+    ("cat prog.py | python3 -u && echo done", [False]),
+    ("cat prog.py | /usr/bin/python3; echo", [False]),
+    ("python3 2>/dev/null <<'EOF'\nimport json\nEOF", [False]),
+    ("python3 >out <<'EOF'\nimport json\nEOF", [False]),
+    ("python3 -u 2>/dev/null <<'EOF'\nimport json\nEOF", [False]),
+    ("python3 &>/dev/null -c 'import json'", [False]),
+    ("python3 <prog.py >out.json", [False]),
+    ("python3 <prog.py>out.json", [False]),
+    ("python3 -m json.tool", [False]),
+    ("python3 -I -X utf8 -m json.tool", [True]),
+    ('"${PYTHON:-python3}" -c "import json"', [False]),
+    ("$(command -v python3) -c 'import json'", [False]),
+    ("python3 '-c' 'import json'", [False]),
+    ('["python3", "-c", "import json"]', [False]),
     # No program, or none from the working folder.
     ('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.py" peek', []),
     ("python3 -I <path> rebuild --specs <root>", []),
@@ -145,6 +186,17 @@ ROWS = (
     ('python-version: "3.12"', []),
     ("Run it with python3, which the image ships.", []),
     ('cp -c "$copy" -', []),
+    ("python3 -m unittest discover", []),
+    ("python3 '<the plugin>/scripts/x.py' check 2>&1", []),
+    ('python3 "$script" 2>/dev/null', []),
+    ("the test needs Python < 3.15", []),
+    ("on a python <3.11 it fails", []),
+    ("Python - the language", []),
+    ("<td>python</td>", []),
+    ("| tool | python3 | needed |", []),
+    ('"command": "python3"', []),
+    ("type python3;", []),
+    ("whether `python3` is there", []),
 )
 
 

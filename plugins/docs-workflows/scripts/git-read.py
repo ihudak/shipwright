@@ -48,8 +48,8 @@ One more read is the module's changes(), as a list to read:
   git-read.py -C <repo> changes [--untracked-files=no|normal|all] [--] [<pathspec>...]
       One line for each entry of a plain `status --porcelain`, a submodule changed inside among them, the untracked files
       last; nothing where there is none:
-        XY "<path>"                 the two status letters, and the path from the work tree's top level as a JSON string,
-        XY "<old>" -> "<new>"       so that no name reads as two; a renamed or copied file has both
+        XY "<path>"                 the two status letters, and the path from the work tree's top level as a JSON string
+        XY "<old>" -> "<new>"       in UTF-8, so that no name reads as two; a renamed or copied file has both
       and after the path, on a line that is in doubt:  (in doubt: <what FILTERED says>)
       Without --untracked-files, status.showUntrackedFiles decides, as for a plain status. Exit 0 where it was read.
 
@@ -509,7 +509,9 @@ def _attribute_paths(args):
 
 
 def _quoted(path):
-    """The path as a JSON string: each character that prints as it is, every other one escaped."""
+    """The path as a JSON string, its bytes read as UTF-8 whatever the locale: each character that prints as it is, every
+    other one escaped, a byte that is no UTF-8 as the surrogate Python gives it."""
+    path = os.fsencode(path).decode("utf-8", "surrogateescape")
     return "".join(c if c.isprintable() else json.dumps(c)[1:-1] for c in json.dumps(path, ensure_ascii=False))
 
 
@@ -529,8 +531,8 @@ def _print_changes(repo, args):
     listed, doubt = changes(inert(repo), *pathspecs, untracked=untracked)
     # git's order: changes() has a submodule changed inside after the untracked files.
     listed.sort(key=lambda entry: (entry[0] == "??", os.fsencode(entry[1][0])))
-    left = os.fsencode("".join("%s %s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))),
-                                              " (in doubt: %s)" % FILTERED if paths[0] in doubt else "") for xy, paths in listed))
+    left = "".join("%s %s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))),
+                                              " (in doubt: %s)" % FILTERED if paths[0] in doubt else "") for xy, paths in listed).encode()
     try:
         while left:
             left = left[os.write(1, left):]
@@ -1472,6 +1474,11 @@ def _other_cases(lab):
             if (got.returncode, got.stderr) != (0, b"") or [line for line, rest in lines if not rest] != want or lab.marks() \
                     or [line for line, rest in lines if rest == " (in doubt: %s)" % FILTERED] != unsure or len(lines) != len(want + unsure):
                 wrong.append((asked, got, want))
+        # The list is UTF-8 whatever the locale, one that decodes no byte above 127 among them.
+        ascii_ = {**lab.env, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+        lists = [lab.cli("-C", lab.path("told"), "changes", env=env).stdout for env in (utf8, ascii_)]
+        if lists[0] != lists[1] or b"\xc3\xa9" not in lists[0]:
+            wrong.append(("another locale", lists))
         quiet = lab.cli("-C", clean, "changes", "--untracked-files=all")
         below = lab.cli("-C", lab.path("told/new"), "changes", "--untracked-files=no", env=utf8), lab.cli(
             "-C", lab.path("told"), "changes", "--untracked-files=no", env=utf8)

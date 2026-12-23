@@ -475,15 +475,15 @@ class _Adder:
         does not look at (assume-unchanged, skip-worktree) or holds in conflict."""
         gr, read = _inert(self.specs)
         spec = "./" + path
-        try:
-            listed, _ = gr.changes(read, spec, untracked="no")
-        except gr.NotRun as exc:
-            raise LineageError(f"{path}: a filter driver applies to it, and git cannot say whether it changed: {exc}")
-        (rc, prefix), (rc2, out) = _git(self.specs, "rev-parse", "--show-prefix"), _git(self.specs, "ls-files", "-s", "-v", "-z", "--full-name", "--", spec)
-        if rc or rc2:
+        said = [_git(self.specs, *args) for args in (("rev-parse", "--show-prefix"), ("rev-parse", "--show-toplevel"),
+                                                     ("ls-files", "-s", "-v", "-z", "--full-name", "--", spec), ("diff-files", "--no-relative", "--name-only", "-z", "--", spec))]
+        if any(rc for rc, _ in said):
             return None
+        prefix, top, out, written = (answer for _, answer in said)
         name = posixpath.normpath(os.fsdecode(prefix.removesuffix(b"\n")) + path)
-        if any(xy[1] != " " and name in paths for xy, paths in listed):
+        # By the times and the size the index holds, never by the content, which was stored before a filter covered it where
+        # it is the blob's own. diff-files looks inside a file written in the second the index was, which those times tell too.
+        if name in os.fsdecode(written).split("\0") and name not in gr._unwritten(read, os.fsdecode(top.removesuffix(b"\n")), [spec], None):
             return None
         for record in out.split(b"\0"):
             head, _, held = record.partition(b"\t")
@@ -1967,6 +1967,12 @@ def test_a_filtered_document_nothing_wrote_is_captured():
         r.commit()
         _check("filtered: and committed", capture_of(r.prd)["blob"] == r.run("rev-parse", f"main:{r.prd}"))
         r.write(r.design, "# Design\n")
+        capture_of(r.design, said=written)
+        r.write(".git/info/attributes", "")
+        r.commit()
+        r.write(".git/info/attributes", "*.md filter=up\n")
+        _check("filtered: stored before the filter covered it", capture_of(r.design)["blob"] == r.run("rev-parse", f"main:{r.design}"))
+        os.utime(os.path.join(r.root, r.design), (1, 1))  # the blob's own bytes, which the filter would change
         capture_of(r.design, said=written)
         r.run("update-index", "--assume-unchanged", r.spec)
         capture_of(r.spec, said=written)

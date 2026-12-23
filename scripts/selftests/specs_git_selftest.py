@@ -2846,7 +2846,7 @@ def selftest(groups=None):
         land_source = "".join(defined(os.path.abspath(__file__), f) for f in ("_land_change", "_here_move", "_land"))
         land_codes = set(re.findall(r'(?:refused\s*=\s*(?:entry\["refused"\] or )?|refused=|"refused": )'
                                     r'\{"reason": "([a-z-]+)"', land_source))
-        check(own_codes == {"deleted", "folder-gone", "edited", "forms", "dropped", "register-rebuild"}
+        check(own_codes == {"deleted", "folder-gone", "edited", "forms", "dropped", "filtered", "filter-differs", "register-rebuild"}
               and land_codes == {"checked-out", "moved", "locked", "unfinished"}
               and own_codes | land_codes <= set(mapped) and permanent == own_codes,
               "l_ids: LAND_REASONS maps every refusal code own_change and the landing write, and LAND_PERMANENT is "
@@ -31041,10 +31041,83 @@ exit 3
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
         check(got.get("unsettled") == [fu] and c.git("rev-parse", "session/aa") == tip and worktree(c, fu) == "- [ ] one\n- [ ] four\n",
               "i_filter_unsettled: a copy without the branch's entries replaced them (%r)" % got)
-        lines_ = _flow()[1]
-        said = _appends(lines_, {"specs": c.path, "session_branch": "session/aa", "default": "main", "unsettled": [fu]})
-        check(said == lines_.fill("app.session.unsettled.filtered", {"<path>": [fu], "<identity>": "aa"}),
-              "i_filter_unsettled_line: (%r)" % said)
+        said = _appends(_flow()[1], {"specs": c.path, "session_branch": "session/aa", "default": "main", "unsettled": got.get("unsettled"),
+                                     "filtered": got.get("filtered")})
+        shown = re.search(r"git -C \"[^\"]*\" cat-file --filters \S+", said)
+        with open(os.path.join(base, "shown"), "wb") as fh:  # the command it prints shows the branch's version, checked out
+            subprocess.run(["sh", "-c", shown[0] if shown else "false"], stdout=fh)
+        marked()
+        check(said.count(fu) == 2 and "commit it on main by hand" in said and "with your own entries added after it" not in said
+              and open(os.path.join(base, "shown")).read() == "- [ ] one\n- [ ] two\n- [ ] three\n", "i_filter_unsettled_line: (%r)" % said)
+        # the way out it names: the copy made to hold both, and committed by hand
+        c.write(fu, "- [ ] one\n- [ ] four\n- [ ] two\n- [ ] three\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [fu], "i_filter_told_early: a copy nobody committed is taken (%r)" % got)
+        c.git("commit", "-q", "-m", "by hand", "--", fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [] and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
+              "i_filter_told: the user's own commit of it is not taken (%r)" % got)
+        marked()
+
+        # a store no commit followed, for a filter that failed on another file, leaves the branch's version known
+        up, origin, c = covered("filter-later")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        c.write(fu, "- [ ] one\n- [ ] two\n- [ ] three\n")
+        c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+        clean = c.git("config", "filter.up.clean")
+        c.git("config", "filter.up.clean", "cat >&2; test -f no-such-file")
+        check("stopped" in went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m")), "i_filter_later_fixture: it did not fail")
+        c.git("config", "filter.up.clean", clean)
+        went(lambda: sb.store_blob(c.path, fu))
+        c.write(fu, "- [ ] one\n- [ ] two\n- [ ] three\n- [ ] four\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("unsettled") == [] and got.get("paths") == [fu, log], "i_filter_later: a store no commit followed hides the branch's version (%r)" % got)
+        marked()
+
+        # what a filter's command line holds is not printed
+        for key in ("clean", "process"):
+            c.git("config", "filter.up." + key, "no-such-program -pass pass:hunter2")
+            c.write(fu, "- [ ] one\n- [ ] %s\n" % key)
+            for call in (lambda: sb.commit(c.path, "session/aa", "origin/main", "m"), lambda: sb.store_blob(c.path, fu)):
+                said = went(call)
+                check("hunter2" not in repr(said) and "clean filter 'up' failed" in said.get("stopped", ""),
+                      "i_filter_command: a filter's command line is printed (%r)" % said)
+            r = subprocess.run(["git", "-C", c.path, "-c", "filter.up.required=true", "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True)
+                  + sb.quoted(r.stderr[r.stderr.index(b"error:"):]),
+                  "i_filter_command_quoted: (%r, %r)" % (r.stderr, _first_line(r)))
+
+        # a local commit origin refused, over a filtered file: on the branch, and its remedy is safe to run
+        up, origin, c = covered("filter-stranded")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        c.git("commit", "-q", "-m", "refused", "--", fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [] and got.get("stranded") == 1 and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
+              "i_filter_stranded: the commit's file is not on the branch (%r)" % got)
+        # and where the branch holds a version of its own, the commits are not said to be there
+        up, origin, c = covered("filter-stranded-two")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        c.write(fu, "- [x] one\n")
+        c.git("commit", "-q", "-m", "refused", "--", fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [fu] and got.get("stranded") == 0, "i_filter_stranded_two: dropping the commits would lose it (%r)" % got)
+        marked()
+
+        # attributes that name a filter nobody defines here: pointers, which nothing puts together either
+        up, origin, c = covered("filter-undefined", driver=False)
+        c.write(fu, "oid B\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        c.write(fu, "oid C\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("unsettled") == [fu] and worktree(c, fu) == "oid C\n" and c.git("cat-file", "blob", "session/aa:" + fu) == "oid B",
+              "i_filter_undefined_commit: two pointers are put together (%r)" % got)
+        got = went(lambda: sb.put_back(c.path, "session/aa", "origin/main"))
+        check(got.get("skipped") == [fu] and worktree(c, fu) == "oid C\n", "i_filter_undefined_put_back: (%r)" % got)
+        c.write(fu, "oid B\noid C\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("unsettled") == [] and got.get("paths") == [fu], "i_filter_undefined_opens: a copy that opens with the branch's is left out (%r)" % got)
 
         # core.autocrlf, whose answer depends on what the index holds: git add's, whatever it is
         for crlf, eol in (("true", "\r\n"), ("input", "\r\n"), ("false", "\r\n")):
@@ -31129,6 +31202,63 @@ exit 3
         c.write(fu, "- [ ] one\n- [ ] three\n- [ ] four\n")
         got = cli("--specs", c.path, *landing, env=env)
         check(got["_rc"] == 0 and c.git("rev-parse", "main:" + fu) == want, "i_filter_land_again: (%r)" % got)
+
+        # another branch's attributes put the file through a filter this checkout does not name
+        def adopted(name, renormalised):
+            up = new_repo(base, name + "-up")
+            up.write(fu, "- [ ] one\n")
+            up.commit_all("one")
+            origin = os.path.join(base, name + ".git")
+            subprocess.run(["git", "clone", "-q", "--bare", up.path, origin], check=True)
+            here = os.path.join(base, name)
+            subprocess.run(["git", "clone", "-q", origin, here], check=True)
+            c = Repo(here)
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
+                         ("filter.up.clean", "base64"), ("filter.up.smudge", "cat")):
+                c.git("config", k, v)
+            up.write(".gitattributes", "specifications/** filter=up\n")
+            if renormalised:
+                up.write(fu, "LSBbIF0gb25lCg==\n")
+            up.commit_all("a filter")
+            up.git("push", "-q", origin, "main")
+            return c
+
+        for renormalised in (True, False):
+            name = "filter-adopted-%d" % renormalised
+            c = adopted(name, renormalised)
+            c.git("switch", "-q", "-c", "prd/A-1-x")
+            c.git("fetch", "-q", "origin")
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+            got = cli("--specs", c.path, *landing, env=clean_env_inert("s-" + name, os.path.join(base, "home-" + name)))
+            check(got["_rc"] == 0 and "'filter-differs'" in repr(got) and "mine" not in c.git("log", "-p", "--format=", "main"),
+                  "i_filter_adopted_land: a copy stored without the filter lands where it applies (%s: %r)" % (name, got))
+            c = adopted(name + "-replay", renormalised)
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            c.commit_all("mine")
+            tip = c.git("rev-parse", "main")
+            got = went(lambda: sb.replay(c.path, "main"))
+            check(got.get("refused") == {"reason": "conflict", "path": fu} and c.git("rev-parse", "main") == tip,
+                  "i_filter_adopted_replay: a copy stored without the filter is pushed where it applies (%s: %r)" % (name, got))
+            c = adopted(name + "-sync", renormalised)
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+            tip = c.git("rev-parse", "session/aa")
+            c.git("fetch", "-q", "origin")
+            got = went(lambda: sb.sync(c.path, "session/aa", "origin/main"))
+            check(got.get("conflict") == [fu] and c.git("rev-parse", "session/aa") == tip,
+                  "i_filter_adopted_sync: a copy stored without the filter is merged where it applies (%s: %r)" % (name, got))
+            c.git("switch", "-q", "--detach", "origin/main~1")
+            c.git("branch", "-f", "session/bb", "origin/main")
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            tip = c.git("rev-parse", "session/bb")
+            got = went(lambda: sb.commit(c.path, "session/bb", "origin/main", "m"))
+            check("does not" in got.get("stopped", "") + "does not" and "attributes" in got.get("stopped", "") and c.git("rev-parse", "session/bb") == tip,
+                  "i_filter_adopted_commit: a copy is committed without the filter where it applies (%s: %r)" % (name, got))
+        # `filter` alone, which git ignores, names none
+        c = adopted("filter-bare", False)
+        c.write(".git/info/attributes", "specifications/** filter\n")
+        check(sb.filter_named(c.path, [fu]) == set() and sb.filter_named(c.path, [fu], "HEAD") == set(), "i_filter_bare: a bare filter attribute names one")
 
         # a register is not rebuilt out of records a filter made, nor its two files stored without it
         script = os.path.join(base, "rebuild.py")
@@ -31289,6 +31419,28 @@ exit 3
             check(getattr(sb, name) == getattr(_load_module("lineage"), name),
                   "i_bring_settings: %s is not what lineage.py's fetch takes" % name)
 
+        # fifty commits of a teammate's, and a clone without trees: two requests, and none a commit; and what git finds out
+        for flt, want in (("blob:none", ["fetch", "fetch", "fetch"]), ("tree:0", ["fetch", "diff", "log"])):
+            up = new_repo(base, "bring-many-up-" + flt[:4])
+            up.write(fb, "- [ ] one\n")
+            up.commit_all("one")
+            up.git("config", "uploadpack.allowFilter", "true")
+            many = os.path.join(base, "bring-many-" + flt[:4])
+            subprocess.run(["git", "clone", "-q", "--filter=" + flt, "file://" + up.path, many], check=True)
+            for n in range(50 if flt == "blob:none" else 3):
+                up.write(fb, "- [ ] one\n- [ ] %d\n" % n)
+                up.write(pic, "%d\0" % n)
+                up.commit_all(str(n))
+            real, calls = sb.git_bounded, []
+            try:
+                sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or real(*a, **kw)
+                sb.fetch(many, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            finally:
+                sb.git_bounded = real
+            lacks = subprocess.run(["git", "-C", many, "rev-list", "--objects", "--missing=print", "origin/main", "--not", "HEAD"],
+                                   stdout=subprocess.PIPE, env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).stdout.count(b"\n?")
+            check(calls == want and lacks == 0, "i_bring_many: %s, %d still missing (%r)" % (flt, lacks, calls))
+
         # a whole clone fetches as before, in one call; and what the cap leaves nothing of is not tried
         whole = os.path.join(base, "bring-whole")
         subprocess.run(["git", "clone", "-q", origin, whole], check=True)
@@ -31300,12 +31452,14 @@ exit 3
             c.git("reset", "-q", "--hard", "HEAD~1")
             del calls[:]
             sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
-            check([call[0] for call in calls] == ["fetch", "diff", "log"], "i_bring_steps: (%r)" % calls)
+            check([call[0] for call in calls] == ["fetch"], "i_bring_steps: a clone that lacks nothing is asked for more (%r)" % calls)
             del calls[:]
+            listed, sb._missing = sb._missing, lambda *a: (_ for _ in ()).throw(NotRun("a tree filter"))
             sb.git_bounded = lambda *a, **kw: calls.append((a[2], a[1])) or subprocess.CompletedProcess(a, 0 if a[2] == "fetch" else 124, b"", b"")
             done = sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
-            check([call[0] for call in calls] == ["fetch", "diff"] and calls[1][1] <= 60 and done.returncode == 0,
+            check([call[0] for call in calls] == ["fetch", "diff"] and calls[1][1] <= sb.TREE_CAP and done.returncode == 0,
                   "i_bring_cap: a step after the cap is reached, or the fetch reads as failed (%r)" % calls)
+            sb._missing = listed
             sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or subprocess.CompletedProcess(a, 128, b"", b"")
             del calls[:]
             sb.fetch(here, 60, "origin", "gone", refs=("HEAD", "origin/main"))

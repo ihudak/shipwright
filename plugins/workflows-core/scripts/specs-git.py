@@ -1262,10 +1262,10 @@ START_TIMEOUT_MS = 600000  # the Bash call the skill runs start and end in
 def _first_line(r, error=False):
     """The first non-empty line of a git call's stderr, else of its stdout; else how it exited. With <error>, the first
     that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error. Each
-    stream is redacted whole (redact_text) before it is split into lines: an older git, or a transport helper, can quote
+    stream is redacted whole (redact_text), the commands git quotes taken out first, before it is split into lines: an older git, or a transport helper, can quote
     origin's URL whole, and a credential a line break splits is stripped only across the break."""
     found = [line.strip() for stream in (r.stderr, r.stdout)
-             for line in redact_text((stream or b"").decode("utf-8", "replace")).splitlines() if line.strip()]
+             for line in redact_text(sb.without_commands((stream or b"").decode("utf-8", "replace"))).splitlines() if line.strip()]
     if error:
         found = [line for line in found if line.startswith(("fatal:", "error:"))] or found
     return found[0] if found else "git exited %d" % r.returncode
@@ -1399,7 +1399,7 @@ STAY_REASONS = ("g1", "unlisted", "refused", "stopped", "mid-run")
 # HEAD's branch.
 LAND_REASONS = {
     "dropped": "reason.land.dropped", "edited": "reason.land.edited", "forms": "reason.land.forms",
-    "filtered": "reason.land.filtered",
+    "filtered": "reason.land.filtered", "filter-differs": "reason.land.filter-differs",
     "deleted": "reason.land.deleted", "folder-gone": "reason.land.folder-gone",
     "register-rebuild": "reason.land.register", "moved": "reason.land.moved",
     "checked-out": "reason.land.checked-out", "locked": "reason.locked", "unfinished": "reason.land.unfinished",
@@ -1409,7 +1409,7 @@ LAND_REASONS = {
 # names no commit, specs-repo-git §4 step 1 (3)); moved and locked pass. unfinished is no held change's: its journal
 # entry is dropped and no run retries it, so, like every refusal of the here form, it is marked permanent
 # (specs-repo-git §6), outside this set.
-LAND_PERMANENT = frozenset({"dropped", "edited", "forms", "filtered", "deleted", "folder-gone", "register-rebuild"})
+LAND_PERMANENT = frozenset({"dropped", "edited", "forms", "filtered", "filter-differs", "deleted", "folder-gone", "register-rebuild"})
 
 
 # The detail of a refusal on the landing's remote path (ruling C2's refspec push), a JSON object the held record keeps:
@@ -1645,7 +1645,7 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
         on_write()
     r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths
     if r.returncode != 0:
-        return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r))
+        return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r, error=True))
     listed = [p for p in sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--",
                                             *_literal(paths))) if not _folder(root, p)]
     if not listed:
@@ -1865,7 +1865,7 @@ def _appends(lines, f):
     """specs-repo-git §6's session-branch appends to the outcome line, in §6's order: the created clause
     (f's created, where f names a session branch), sync.conflict by source -- <default-ref>'s paths, then
     origin/<session branch>'s, each in sync.conflicts' order -- sync.error, each unsettled path then the closing clause
-    once, stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
+    once, those a filter covers (filtered) after them in clauses of their own, stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
     the files stay, for unsupported), mode, and the last sb.commit's sync, unsettled and stranded. The declined append,
     which §6 puts after these, is _declined's, which finish_end and the blocked rows add. The blocked rows and a line on
     a detached HEAD pass the created clause's facts alone, since §6 gives them no other session append; the misrooted
@@ -1882,20 +1882,18 @@ def _appends(lines, f):
         out += _conflict_clause(lines, "app.session.conflict-origin", "origin/" + branch, sync, v)
         if sync.get("error"):
             out += lines.fill("app.session.sync-error", dict(v, **{"<sync.error>": " ".join(str(sync["error"]).split())}))
-        word = lines.placeholder("app.session.unsettled", "<session/")  # the show's operand, pasted as one shell word
-        left = f.get("unsettled") or []
-        try:
-            through = sb.filtered_paths(f.get("specs") or "", left)  # git shows what the filter made of these, never the file
-        except NotRun:
-            through = []
-        for path in left:
-            if path not in through:
-                out += lines.fill("app.session.unsettled", dict(v, **{"<path>": path, word: lines.shell_path(
-                    "%s:%s" % (branch, path))}))
-        if len(left) > len(through):
+        def left(tid, path):  # the command's operand, pasted as one shell word
+            return lines.fill(tid, dict(v, **{"<path>": path, lines.placeholder(tid, "<session/"): lines.shell_path(
+                "%s:%s" % (branch, path))}))
+
+        through = f.get("filtered") or []  # git shows what the filter made of these, never the file
+        plain = [path for path in f.get("unsettled") or [] if path not in through]
+        out += "".join(left("app.session.unsettled", path) for path in plain)
+        if plain:
             out += T["app.session.unsettled.close"]
+        out += "".join(left("app.session.unsettled.filtered", path) for path in through)
         if through:
-            out += lines.fill("app.session.unsettled.filtered", dict(v, **{"<path>": through}))
+            out += lines.fill("app.session.unsettled.filtered.close", v)
         if f.get("stranded"):
             out += lines.fill("app.session.stranded", dict(v, **{"<K>": f["stranded"]}))
     if f.get("mode") == "unsupported":
@@ -3029,7 +3027,7 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     if c is None:
         report(err)
     last = c or sess.commits[-1]
-    facts = {"sync": last["sync"], "unsettled": last["unsettled"], "stranded": last["stranded"]}
+    facts = {"sync": last["sync"], "unsettled": last["unsettled"], "filtered": last.get("filtered"), "stranded": last["stranded"]}
     if not made:
         return ending("nothing", lines.fill("row.nothing", {}), facts)
     paths = _unique([p for x in made for p in x.get("paths") or []])
