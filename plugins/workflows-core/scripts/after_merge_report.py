@@ -37,10 +37,13 @@ ROLES.update({name: ("dev", "Dev") for name in (
     *BUILT_BY, "/dev-workflows:design", "/dev-workflows:ready", "/docs-workflows:document", CONFORM, SCAN, NOTES)})
 UNKNOWN = "cannot be told: no record names the command this work came from"
 TITLED = {"pm": "PM", "pa": "PA", "pe": "PE", "dev": "Dev"}  # the lane a pointer's title ends on, as a role
+ASKABLE = ("answered", "gitlab")  # the host_answers by which a cleanup pull request can be offered
 SHOWN = 160  # characters of another pointer's next step
 UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status",
               "capped": "The hosting service did not answer in time, so git alone was asked.",
-              "malformed": "The hosting service's answer could not be read, so git alone was asked."}
+              "malformed": "The hosting service's answer could not be read, so git alone was asked.",
+              "gitlab": "On GitLab git alone is asked: it shows what has reached the default branch, not whether a merge "
+                        "request is open or closed."}
 # What a terminal obeys rather than shows: control characters, the marks that turn or join text, and lone surrogates.
 _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]+")
 
@@ -73,7 +76,7 @@ def _and(names):
 
 def _name(item):
     """What the report calls <item>: its pull request's number, else its branch."""
-    return "#%d" % item["pr"] if item["pr"] else item["branch"]
+    return ("!%d" if item["host_answer"] == "gitlab" else "#%d") % item["pr"] if item["pr"] else item["branch"]
 
 
 # ---- one item ----
@@ -104,11 +107,17 @@ def _state(item):
             said += ("; then, once its kb/ pull request has merged, run /product-workflows:promote-decisions again, which "
                      "unmarks its team records")
         return said
+    if item["host_answer"] == "gitlab" and not (item["offline"] and not url):
+        return "git does not show its work on %s%s, and %s" % (default, late, (
+            "cannot tell whether it is open or closed \u2014 look at %s: merge it, or, where it was closed, delete %s here and "
+            "on origin" % (url, branch) if url else "shows no merge request for it \u2014 open one and merge it, or delete the "
+            "branch here and on origin where its work is not wanted"))
     look = " \u2014 look at " + url if url else ""
     if item["host_answer"] == "unsafe-base":
         return "its pull request goes into a branch whose name this command does not handle" + look
     if item["host_answer"] != "answered":
-        return "git does not show it merged%s%s" % (late, look)
+        return "git does not show %s%s%s" % (
+            "its work on " + default if item["host_answer"] == "gitlab" else "it merged", late, look)
     if _nothing_left(item):
         return ("no pull request, and no commit that %s lacks: git cannot tell whether its work was merged or given up. "
                 "Delete it here and on origin, which loses no commit" % default)
@@ -220,7 +229,9 @@ def _wants(item):
     if item["state"] == "merged-elsewhere":
         return "see that origin can be reached from " + short(item["repo_path"]) if item["offline"] \
             else "bring %s into %s" % (item["merged_into"], item["default"])
-    if item["host_answer"] != "answered":
+    if item["host_answer"] == "gitlab" and item["pr"]:
+        return "merge %s, if it is still open" % _name(item)
+    if item["host_answer"] not in ("answered", "gitlab"):
         return "look at " + (_name(item) if item["pr"] else "the pull request of " + item["branch"])
     return ("delete %s here and on origin" if _nothing_left(item) else "open a pull request for %s and merge it") \
         % item["branch"]
@@ -438,8 +449,11 @@ def _cleanup_lines(plan):
     if not due:
         return []
     if got["pending"]:
-        return ["Resume pointers: a cleanup pull request is open already \u2014 " + got["pending"]]
-    if got["host_answer"] != "answered":
+        return ["Resume pointers: " + ("a cleanup pull request is open already \u2014 " + got["pending"]
+                                      if got["host_answer"] != "gitlab" else
+                                      "an earlier cleanup branch stands on origin, %s: merge it, or delete it there, before "
+                                      "another is offered" % got["pending"])]
+    if got["host_answer"] not in ASKABLE:
         return ["Resume pointers: %s could be deleted; none is offered, since whether a cleanup pull request is open "
                 "already could not be told" % counted]
     return ["Resume pointers: %s left for now" % counted]
@@ -658,7 +672,7 @@ def asked(plan):
     merged, out = _merged(plan), []
     if plan["settled"]:
         got = plan["cleanup"]
-        if not got or got["opened"] or not got["due"] or got["pending"] or got["host_answer"] != "answered":
+        if not got or got["opened"] or not got["due"] or got["pending"] or got["host_answer"] not in ASKABLE:
             return []
         return [_question(plan, "pointers", [
             "Superseded resume pointers can be deleted, since a later pointer carries what they left open:",

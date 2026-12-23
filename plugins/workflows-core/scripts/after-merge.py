@@ -50,8 +50,8 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 holds the tip here and on origin alike, or its content. A tip on the default branch's own first-parent
                 line shows nothing by itself: a branch cut again there, with no commit of its own, stands so too.
                 Where the hosting service did not answer, it still counts while head is null or not here
-  host_answer   answered; or why the hosting service's word is missing: no-answer (no gh, a failed call, or an origin
-                on no hosting service), capped (a call for this repository reached its time cap, after which it is
+  host_answer   answered; or why the hosting service's word is missing: gitlab (forge.py says that origin is one, which
+                gh cannot be asked; below), no-answer (no gh, a failed call, or an origin on no hosting service), capped (a call for this repository reached its time cap, after which it is
                 not asked again), malformed (not what was asked for) or unsafe-base (it did answer, but the pull
                 request's base is a branch name no command may hold)
   merged_head   the head commit the hosting service merged; null in any other case
@@ -75,6 +75,12 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 where the record does not say whose its key is (specs, on a record of any kind but specs), and where the
                 unit's folder could not be placed on that branch: no folder asserts the key, or several do, or the one
                 that does has a name no command may hold, or is an Epic's under no other folder, or git failed there
+On a GitLab git alone answers, by the exact tests of a branch with no pull request, and one thing more: a server keeps a
+merge request's last commit at refs/merge-requests/<n>/head once its branch is gone, so that commit is read there beside
+the recorded one, and shows a merge by the same tests, a tip on the default branch's own line aside. pr is the number the
+record names, or else of the newest request on the recorded commit or on a tip of the branch, and url its address. What
+is not shown merged is none, never open or closed, since git has no word for either. Where a ref alone says that a host
+is a GitLab, over https, gh is asked first.
 Beside the items: a record of another specs repository is none, and nothing is asked or fetched for it; it stays, and
 elsewhere names it, by specs, that repository's host/slug, or its path where it has no hosted origin, with its records,
 {"branch", "path"}; with --key, that unit's and those under it alone. Two names that differ in case alone are one
@@ -223,6 +229,10 @@ def _op():
 
 def _rp():
     return _load("resume_pointers", "resume_pointers.py")
+
+
+def _fo():
+    return _load("forge", "forge.py")
 
 
 def _ar():
@@ -417,24 +427,41 @@ def _git_test(sg, root, tip, default_ref):
         return None
 
 
-def _heads(sg, root):
-    """(the default branch, None where origin names none, {branch: commit}), asked of origin itself: what a tracking ref
-    here says of a branch can be long out of date. (None, None) where origin does not answer."""
+def _gitlab(sg, root, origin):
+    """What forge.py says of <root>'s origin, whose host and slug <origin> holds, where that is a GitLab: only git can be
+    asked there. None on github.com, on a path, and on a host that is none or cannot be told. Its sure is false where a
+    ref alone says so."""
+    if not origin["host"] or origin["host"] == "github.com":
+        return None
     try:
-        r = sg._run_capped(sg.LS_REMOTE_CAP, ["git", "-C", root, "ls-remote", "--symref", "origin", "HEAD",
-                                              "refs/heads/*"], {})
+        at = _fo()._which(root)
+    except Exception:  # not told
+        return None
+    return at if at["forge"] == "gitlab" else None
+
+
+def _heads(sg, root, requests=False):
+    """(the default branch, None where origin names none, {branch: commit}, {number: commit} of GitLab's merge requests
+    where <requests>), asked of origin itself: what a tracking ref here says of a branch can be long out of date. None for
+    each where origin does not answer."""
+    asked = ["HEAD", "refs/heads/*"] + ["refs/merge-requests/*/head"] * requests
+    try:
+        r = sg._run_capped(sg.LS_REMOTE_CAP, ["git", "-C", root, "ls-remote", "--symref", "origin", *asked], {})
     except OSError:  # the call could not start
-        return None, None
+        return None, None, None
     if r.returncode != 0:
-        return None, None
-    name, heads, place = None, {}, "refs/heads/"
+        return None, None, None
+    name, heads, merging, place = None, {}, {}, "refs/heads/"
     for line in r.stdout.decode("utf-8", "replace").splitlines():
         said, _, ref = line.partition("\t")
+        request = re.fullmatch(r"refs/merge-requests/([0-9]+)/head", ref)
         if ref == "HEAD" and said.startswith("ref: " + place):
             name = said[len("ref: " + place):]
         elif ref.startswith(place):
             heads[ref[len(place):]] = said
-    return name, heads
+        elif request:
+            merging[int(request.group(1))] = said
+    return name, heads, merging
 
 
 def _as_default(sg, root, name):
@@ -485,9 +512,10 @@ def _later(sg, root, tips, onto, head=None):
     return _count(sg, root, tips, onto, *([head] if head else [])) if tips else 0
 
 
-def _item(sg, rec, at, offline, heads, ask):
+def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
     """<rec> as an item of check's; ValueError where there is none. <at> is the repository's _default, <heads> origin's
-    branches, None where it did not say, and <ask>(branch, number, passed) its _pull_request."""
+    branches, None where it did not say, and <ask>(branch, number, passed) its _pull_request. On a GitLab, <requests> are
+    its merge requests, {number: commit}, and <link>(number) one's address."""
     root, branch = rec["repo_path"], rec["branch"]
     if at is None:
         raise NoDefault("its default branch cannot be told")
@@ -517,16 +545,23 @@ def _item(sg, rec, at, offline, heads, ask):
     onto = _full(at["default_ref"])
     places = ("refs/heads/", "refs/remotes/origin/")[:1 if item["on_origin"] is False else 2]
     tips = [sg.sb.rev(root, place + branch) for place in places]
-    tips, head = list(dict.fromkeys(filter(None, tips))), rec["head"]
+    tips, head, asked = list(dict.fromkeys(filter(None, tips))), rec["head"], None
     if said == "answered":
         item.update(pr=None, url=None)
-        if _landed(sg, root, head, onto):
+    elif said == "gitlab":
+        n, asked = _request(sg, root, rec, tips, requests or {}, offline)
+        item.update(pr=n, url=rec["url"] or link(n) if n else None)
+        head = head or (asked if asked in tips else None)  # no record says what was pushed, but its request does
+    if said == "answered" or said == "gitlab" and (rec["path"] or head):
+        landed = next((c for c in (head, asked) if _landed(sg, root, c, onto)
+                       and (c == head or not _on_line(sg, root, c, onto))), None)
+        if landed:
             item.update(state="merged", evidence="git", merged_into=at["default"],
-                        later=_later(sg, root, tips, onto, head))
+                        later=_later(sg, root, tips, onto, landed))
         elif rec["path"] and tips and all(tip != head and _holds_work(sg, root, onto, tip)
                                           and not _on_line(sg, root, tip, onto) for tip in tips):
             item.update(state="merged", evidence="git", merged_into=at["default"])
-        elif not tips and not offline:  # nothing is left to check
+        elif said == "answered" and not tips and not offline:  # nothing is left to check
             item["state"] = "closed"
         else:
             item["later"] = _later(sg, root, tips, onto)
@@ -541,6 +576,17 @@ def _item(sg, rec, at, offline, heads, ask):
     if test:
         item.update(state="merged", merged_into=at["default"])
     return item
+
+
+def _request(sg, root, rec, tips, requests, offline):
+    """(the number of <rec>'s GitLab merge request, its last commit where that can be read here), Nones where there is
+    none: the one the record names, else the newest of <requests> on the recorded commit or on one of <tips>. A server
+    keeps that commit once the branch is gone."""
+    n = rec["pr"] or max((n for n, commit in requests.items() if commit in {rec["head"], *tips}), default=None)
+    commit = requests.get(n)
+    if commit and not offline:
+        _here(sg, root, commit, "refs/merge-requests/%d/head" % n)
+    return n, sg.sb.rev(root, commit) if commit else None
 
 
 def _checkout_of(sg, rec):
@@ -579,12 +625,12 @@ def _refresh(sg, root, heads, default, branches, specs):
         return False
 
 
-def _check_all(sg, recs, capped, specs=None):
+def _check_all(sg, recs, silent, specs=None):
     """(the items of <recs>, in their order; a skipped entry for each that has none; whether <specs>' repository could
     not be fetched, None where there is nothing to fetch; origin's branches there, None where origin did not say). Each
     repository is fetched once, whichever of its worktrees the records name, <specs>' too where none names it, and one
-    that fails or is slow holds up no other. The set <capped> gains the (common git directory, host, slug) of each whose
-    gh call reached its cap."""
+    that fails or is slow holds up no other. <silent> gains, by (common git directory, host, slug), why gh is asked nothing
+    more of a repository: a call reached its cap (capped), or it is a GitLab's (gitlab)."""
     out, groups, offline, there, ours = [None] * len(recs), {}, {}, {}, None
 
     def skipped(rec, e):
@@ -611,13 +657,18 @@ def _check_all(sg, recs, capped, specs=None):
         origin, root, members = groups[name]
 
         def ask(branch, number, passed):
-            """_pull_request, until a call reaches its cap: one that hangs is made once per repository, whatever
-            becomes of the record it was made for."""
-            said, pr = ("capped", None) if name in capped else _pull_request(sg, origin, branch, number, passed)
-            capped.update([name] if said == "capped" else [])
+            """_pull_request, until <silent> says why not: a call that hangs is made once per repository, whatever becomes
+            of the record it was made for."""
+            said, pr = (silent[name], None) if name in silent else _pull_request(sg, origin, branch, number, passed)
+            if gitlab and said in ("no-answer", "capped"):  # a ref alone says what it is, and gh knows no better
+                said = silent[name] = "gitlab"
+            elif said == "capped":
+                silent[name] = said
             return said, pr
 
-        at, (said, heads) = None, _heads(sg, root)
+        at, gitlab = None, _gitlab(sg, root, origin)
+        silent.update({name: "gitlab"} if gitlab and gitlab["sure"] else {})
+        said, heads, requests = _heads(sg, root, gitlab is not None)
         offline[name], there[name] = heads is None, heads
         try:
             default = sg._origin_head(root)
@@ -630,7 +681,7 @@ def _check_all(sg, recs, capped, specs=None):
             pass
         for n, rec in members:
             try:
-                out[n] = _item(sg, rec, at, offline[name], heads, ask)
+                out[n] = _item(sg, rec, at, offline[name], heads, ask, requests, lambda n: _fo()._page(gitlab, n))
             except Exception as e:  # as above
                 out[n] = skipped(rec, e)
 
@@ -646,12 +697,12 @@ def _session_branch(sg, top, at):
     return mode["branch"] if mode["mode"] == "on" else None
 
 
-def _session_pr(sg, specs, capped):
+def _session_pr(sg, specs, silent):
     """The url of the open pull request of <specs>' session branch; None where session-branch mode is off, or where
-    there is none or it cannot be told: a repository in <capped> (_check_all) is not asked about again."""
+    there is none or it cannot be told: a repository in <silent> (_check_all) is not asked about."""
     try:
         top, origin = _origin_of(sg, specs)
-        if (_common(sg, top), origin["host"], origin["slug"]) in capped:
+        if (_common(sg, top), origin["host"], origin["slug"]) in silent:
             return None
         branch = _session_branch(sg, top, _default(sg, top))
     except (sg.NotRun, ValueError):
@@ -917,9 +968,9 @@ def cmd_check(args):
                 {"branch": rec["branch"], "path": rec["path"]})
 
         def look(some):
-            return _check_all(sg, [r for r in some if (r["host"], r["slug"], r["branch"]) not in theirs], capped, specs)
+            return _check_all(sg, [r for r in some if (r["host"], r["slug"], r["branch"]) not in theirs], silent, specs)
 
-        capped, recs = set(), [r for r in recs if r not in others and (under(r) or above(r))]
+        silent, recs = {}, [r for r in recs if r not in others and (under(r) or above(r))]
         items, more, offline, heads = look(recs)
         items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
         fallback = all(i["above"] for i in items)
@@ -936,7 +987,7 @@ def cmd_check(args):
         plan = dict(EMPTY, key=key, fallback=fallback, recorded=bool(recs or skipped), items=items, skipped=skipped + more,
                     elsewhere=list(elsewhere.values()), specs_offline=offline,
                     specs={"path": specs, "why": why, "default": at and at["default"], "ref": at and at["default_ref"]},
-                    session_pr=_session_pr(sg, specs, capped) if specs else None)
+                    session_pr=_session_pr(sg, specs, silent) if specs else None)
         if specs:
             plan["looked"] = _looked(sg, specs, at, heads, items, key, folders.get(key))
         fd, path = tempfile.mkstemp(prefix="after-merge-", suffix=".json")
@@ -999,10 +1050,14 @@ def _holds(sg, root, item):
     """Whether <item>'s merged head can be read here, fetched where it is not: the remote may have deleted the branch
     before its last commit was ever fetched. The fetch writes no ref, and what it brought counts only where it holds
     that very commit."""
-    if not sg.sb.rev(root, item["merged_head"]):
-        sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "--no-write-fetch-head", "origin",
-                                "refs/pull/%d/head" % item["pr"]], {})
-    return sg.sb.rev(root, item["merged_head"]) is not None
+    return _here(sg, root, item["merged_head"], "refs/pull/%d/head" % item["pr"])
+
+
+def _here(sg, root, commit, ref):
+    """Whether <commit> can be read here, origin's <ref> fetched where it cannot, onto no ref of this repository."""
+    if not sg.sb.rev(root, commit):
+        sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "--no-write-fetch-head", "origin", ref], {})
+    return sg.sb.rev(root, commit) is not None
 
 
 def _beyond(sg, root, item, tip):
@@ -2325,8 +2380,13 @@ else:
 got = [{f: p["head" if f == "headRefName" else f] for f in fields} for p in prs]
 print(json.dumps(got[0] if a[:2] == ["pr", "view"] else got))
 """
-# The fake ssh serves $HOME/remote/<path> as git@github.com:<path>; $HOME/ssh-down makes it fail.
+# The fake ssh serves $HOME/remote/<path> as git@<any host>:<path>, and greets as a GitLab on git.example.com;
+# $HOME/ssh-down makes it fail.
 FAKE_SSH = """#!/bin/sh
+case " $* " in
+  *" -G "*) exit 1 ;;
+  *" -T "*) echo x >> "$HOME/greet.log"; case "$*" in *git.example.com*) echo "Welcome to GitLab, @ann!" ;; esac; exit 1 ;;
+esac
 echo x >> "$HOME/ssh.log"
 [ ! -e "$HOME/ssh-down" ] || { echo "https://user:TOKEN@github.com is down" >&2; exit 1; }
 for last; do :; done
@@ -2376,6 +2436,16 @@ def _clone(tmp, name):
     _git(tmp, repo, "push", "-q", "origin", "main")
     _git(tmp, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
     return repo
+
+
+def _on_gitlab(tmp, name):
+    """_clone's checkout with its origin on a GitLab, whose side of a push is forge.py's own stand-in: a push that asks
+    for a merge request opens one, and its commit stays at refs/merge-requests/<n>/head."""
+    repo, bare = _clone(tmp, name), os.path.join(tmp, "remote", "acme", name + ".git")
+    _git(tmp, repo, "remote", "set-url", "origin", "git@git.example.com:acme/%s.git" % name)
+    _write(os.path.join(bare, "hooks", "post-receive"), _fo().HOOK.replace("/acme/shop/", "/acme/%s/" % name), 0o755)
+    _git(tmp, bare, "config", "receive.advertisePushOptions", "true")
+    return repo, bare
 
 
 def _branch(tmp, repo, name, merged=False):
@@ -3277,6 +3347,97 @@ def group_check_replaced(tmp):
     item = of(pr(98, "MERGED"))[2]
     got = _settle(tmp, item)["repos"][0]["branches"][0]
     check((got["deleted"], got["record"]) == (True, "removed"), "and what the other merged is settled")
+
+
+def group_gitlab(tmp):
+    """after-merge.py on a GitLab origin, where git alone can be asked: forge.py's stand-in answers the pushes."""
+    _tools(tmp)
+    op, home = _op(), "https://git.example.com/acme/%s/-/merge_requests/%d"
+
+    def world(name, how=None, gone=True, number=True, review=False, into="main"):
+        """(the item check gives a branch pushed with a merge request, its checkout, the plan) of a new repository, the
+        request merged into <into> by <how>, its source branch deleted there where <gone>; the record names the request
+        where <number>; with <review>, a reviewer rewrote the work in the request first."""
+        repo, bare = _on_gitlab(tmp, name)
+        _git(tmp, repo, "branch", "develop")
+        _git(tmp, repo, "push", "-q", "origin", "develop")
+        _git(tmp, repo, "checkout", "-qb", FEAT)
+        _commit(tmp, repo, "a.txt", "one\n")
+        _git(tmp, repo, "push", "-qu", "-o", "merge_request.create", "origin", FEAT)
+        head = _out(tmp, repo, "rev-parse", "HEAD")
+        there = os.path.join(tmp, name + "-there")
+        _git(tmp, tmp, "clone", "-q", bare, there)
+        _git(tmp, there, "checkout", "-q", FEAT)
+        if review:
+            _commit(tmp, there, "a.txt", "two\n")
+            _git(tmp, there, "push", "-q", "origin", FEAT)
+        _git(tmp, there, "checkout", "-q", into)
+        if how != "--ff-only":
+            _commit(tmp, there, "news")
+        if how == "rebase":
+            _git(tmp, there, "cherry-pick", FEAT)
+        elif how:
+            _git(tmp, there, "merge", "-q", how, *(["-m", "merge"] if how == "--no-ff" else []), FEAT)
+            _git(tmp, there, "commit", "-q", "--allow-empty", "-m", "take it") if how == "--squash" else None
+        _git(tmp, there, "push", "-q", "origin", into)
+        if gone:
+            _git(tmp, bare, "branch", "-D", FEAT)
+        _no_records()
+        op.write(_rec(repo_path=repo, host="git.example.com", slug="acme/" + name, branch=FEAT, head=head,
+                      pr=1 if number else None, url=None))
+        plan = _check(tmp)
+        return plan["items"][0], repo, plan
+
+    def said(item):
+        return tuple(item[f] for f in ("state", "evidence", "host_answer", "pr", "url"))
+
+    greeted = 0
+    for how in ("--no-ff", "--squash", "rebase", "--ff-only"):
+        for gone in (True, False):
+            name = "shop%s%d" % (how.strip("-"), gone)
+            item, repo, _ = world(name, how, gone)
+            check(said(item) == ("merged", "git", "gitlab", 1, home % (name, 1)),
+                  "a request merged by %s reads merged, its source branch %s" % (how, "deleted" if gone else "standing"))
+            lines, was = [], _out(tmp, repo, "rev-parse", "origin/main")
+            got = _settle(tmp, item, said=lines)["repos"][0]
+            b = got["branches"][0]
+            check((_out(tmp, repo, "branch", "--show-current"), got["pulled"], b["deleted"] or b["command"] is not None)
+                  == ("main", True, True) and _out(tmp, repo, "rev-parse", "main") == was
+                  and (b["deleted"] or "git -C ~/%s branch -D %s" % (name, FEAT) in "\n".join(lines)),
+                  "and is settled by the rule for git's word: gone, or its delete given")
+            greeted += 1
+    check((_lines(tmp, "gh.log"), len(_lines(tmp, "greet.log"))) == ([], greeted),
+          "gh is asked nothing, and the server once for each repository what it is")
+    for name, how, kw in (("open", None, {"gone": False}), ("shut", None, {}), ("dev", "--no-ff", {"into": "develop"})):
+        item, repo, plan = world(name, how, **kw)
+        lines = _ar().report(plan)
+        check(said(item) == ("none", "git", "gitlab", 1, home % (name, 1)) and os.path.exists(item["path"])
+              and not any(word in " ".join(lines) for word in ("OPEN", "closed without")),
+              "one that is not on main is not shown merged, and never open or closed on git's word: " + name)
+    item = world("found", "--squash", number=False)[0]
+    check(said(item)[:4] == ("merged", "git", "gitlab", 1), "a record with no number finds the request by its commit")
+    item = world("review", "--squash", review=True)[0]
+    check(said(item)[:4] == ("merged", "git", "gitlab", 1),
+          "a request whose work was rewritten in review is read at its own last commit")
+    repo = world("norecord", "--squash")[1]
+    _no_records()
+    got = _check(tmp, DOCS_PATH=repo)
+    check((got["fallback"], [said(i)[:4] for i in got["items"]]) == (True, [("merged", "git", "gitlab", 1)]),
+          "a branch no record names is known by its request")
+    item, repo, _ = world("never", None, number=False)
+    _git(tmp, os.path.join(tmp, "remote", "acme", "never.git"), "update-ref", "-d", "refs/merge-requests/1/head")
+    check(said(_check(tmp)["items"][0]) == ("none", "git", "gitlab", None, None), "one with no request at all is none")
+    unsure = """
+import copy
+at = dict(m._fo()._which(%r), sure=False)
+m._fo()._which = lambda root: at
+""" % world("sign", "--squash")[1]
+    head = _check(tmp)["items"][0]["head"]
+    _gh_says(tmp, dict(_pr(1, FEAT, "OPEN", repo="sign", headRefOid=head), url="https://git.example.com/acme/sign/pull/1"))
+    check(said(_check(tmp, patch=unsure)["items"][0])[:3] == ("open", "host", "answered"),
+          "where only a ref says that the host is a GitLab, gh is asked first")
+    _gh_says(tmp, fail=True)
+    check(said(_check(tmp, patch=unsure)["items"][0])[:3] == ("merged", "git", "gitlab"), "and git where gh does not answer")
 
 
 def group_check_fallback(tmp):
@@ -4994,6 +5155,18 @@ def group_report_items(tmp):
         evidence="git", offline=True), "and with none")
     one("#97  its pull request goes into a branch whose name this command does not handle \u2014 look at " + URL % ("api", 97),
         i("none", host_answer="unsafe-base", evidence="git"), "a base no command may name")
+    lab = dict(evidence="git", host_answer="gitlab")
+    one("!97  merged, as git shows it \u2014 deleted feat/x", i(**lab), "merged on a GitLab")
+    one("!97  git does not show its work on main, and cannot tell whether it is open or closed \u2014 look at %s: merge it, "
+        "or, where it was closed, delete feat/x here and on origin" % (URL % ("api", 97)), i("none", **lab),
+        "not on main there: what git cannot tell is said, with the link")
+    one("!97  git does not show its work on main, on refs as last fetched, and cannot tell whether it is open or closed \u2014 "
+        "look at %s: merge it, or, where it was closed, delete feat/x here and on origin" % (URL % ("api", 97)),
+        i("none", offline=True, **lab), "with what its refs are worth")
+    one("feat/x  git does not show its work on main, and shows no merge request for it \u2014 open one and merge it, or delete "
+        "the branch here and on origin where its work is not wanted", i("none", pr=None, **lab), "with no request to show")
+    one("feat/x  git does not show its work on main, on refs as last fetched", i("none", pr=None, offline=True, **lab),
+        "and where origin did not say")
     adr = said(_worded_plan(i("closed", kind="architecture", command="/product-workflows:promote-decisions"), branch={}))[1]
     check(adr.endswith("delete feat/x here and on origin; then, once its kb/ pull request has merged, run "
                        "/product-workflows:promote-decisions again, which unmarks its team records"),
@@ -5082,6 +5255,11 @@ def group_report_rest(tmp):
             "Next: %s, then run /workflows-core:after-merge again" % want, False), "with nothing merged that is Next: " + want)
     has(_worded_plan(i(host_answer="no-answer", evidence="git"), i("none", host_answer="no-answer"), **done),
         "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status", "said once")
+    lab = dict(evidence="git", host_answer="gitlab")
+    has(_worded_plan(i(**lab), i("none", **lab), **done), "On GitLab git alone is asked: it shows what has reached the default "
+        "branch, not whether a merge request is open or closed.", "what a GitLab's lines rest on, once")
+    _same(blocks(_worded_plan(i("none", **lab)))[-1], "Next: merge !97, if it is still open, then run "
+          "/workflows-core:after-merge again", "with nothing merged there, Next goes no further than git")
     has(_worded_plan(i(), i("none", pr=None, branch="feat/y", **away), i(branch="feat/z", pr=98), **done),
         "To stop hearing of one, delete its record:\n  feat/y \u2014 ~/r/97.json", "the way out, for what no run may finish")
     stuck = {"stopped": True, "stayed": "x", "way": None, "finish": ["cd"]}
@@ -5145,6 +5323,11 @@ def group_report_rest(tmp):
     has(cleaned(opened={"url": None, "error": "no access", "branch": "b", "folders": []}),
         "Resume pointers: not cleaned up: no access (b was pushed)", "failed")
     has(cleaned(pending="U"), "Resume pointers: a cleanup pull request is open already \u2014 U", "open already")
+    has(cleaned(host_answer="gitlab"), "Resume pointers: 22 superseded ones in %s left for now" % PRD, "on a GitLab too")
+    check(_ar().asked(cleaned(host_answer="gitlab"))[0]["ask"] == "pointers", "where it is asked about as well")
+    has(cleaned(host_answer="gitlab", pending="cleanup/resume-pointers-2026-12-01 (U)"), "Resume pointers: an earlier cleanup "
+        "branch stands on origin, cleanup/resume-pointers-2026-12-01 (U): merge it, or delete it there, before another is "
+        "offered", "an earlier branch there, whose request git cannot tell to be open")
     has(cleaned(host_answer="capped"), "Resume pointers: 22 superseded ones in %s could be deleted; none is offered, since "
         "whether a cleanup pull request is open already could not be told" % PRD, "not known to be open")
     check(not any("Resume pointers" in b for b in blocks(cleaned(due={}))) and _ar().asked(cleaned(due={})) == []
@@ -5303,7 +5486,7 @@ def group_report_next(tmp):
 GROUPS = (group_report_items, group_report_rest, group_report_next, group_records, group_record, group_skill,
           group_check, group_check_trouble, group_check_records,
           group_check_folders, group_check_specs, group_check_unhosted, group_check_reached, group_check_no_pull_request,
-          group_check_reused_name, group_check_replaced, group_check_fallback, group_settle, group_settle_held,
+          group_check_reused_name, group_check_replaced, group_gitlab, group_check_fallback, group_settle, group_settle_held,
           group_fetches, group_foreign_refs, group_settle_trouble, group_settle_specs, group_pointers,
           group_prune, group_next, group_next_merges)
 
