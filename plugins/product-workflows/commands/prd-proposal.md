@@ -343,7 +343,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
 
    It writes each input `<default-ref>` holds to its path relative to the folder under that
    directory — that file is its landed copy — and prints `commit`, the commit it read, which Phase 2's
-   record names, and five lists of paths relative to `$SPECS_PATH`. For each path under `not_landed`,
+   record names, and six lists of paths relative to `$SPECS_PATH`. For each path under `not_landed`,
    a working-tree input the default branch holds nothing for, print `Landed copy: <path> is not on
    the default branch — not read and not priced; merge it first for this proposal to price it`; for
    each under `not_regular`, an entry the default branch holds as a symbolic link or a submodule where
@@ -353,7 +353,8 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    landed input whose working copy is absent or other than the default
    branch's by `workflows-core:phase-handoff` §3.2's worktree test, which the script applies, print
    `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read
-   and priced; merge the working copy first for this proposal to price it`; for each under
+   and priced; merge the working copy first for this proposal to price it`; for each under `unread`,
+   print `Landed copy: whether your working copy of <path> differs from the default branch's could not be told, since git-lfs or another filter covers it and no filter is run here — the default branch's copy is read and priced`; for each under
    `unrecordable`, an entry the default branch or the working tree holds where an input would be,
    whose name no proposal can record on every system, print `Landed copy: the default branch or the
    working tree holds <path>, whose name no proposal can record on every system (proposal format

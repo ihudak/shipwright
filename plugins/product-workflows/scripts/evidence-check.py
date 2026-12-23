@@ -20,7 +20,8 @@ check: reads one part of the manifest, at most 65,536 bytes --
     finding's commit, in a clone a repos entry pins at that commit (git ls-tree at the commit, never the
     working tree); two clones pinned at one commit -- a fork and its upstream -- are both taken, and the first
     that git can read answers, a clone on which a git call has not answered in time being one it cannot read for
-    the rest of the part;
+    the rest of the part. Git is read through git-read.py, the copy beside this file: no program the clone's
+    configuration names runs, and nothing is fetched;
   - a [DG#n]'s path names a regular file in its frame set, design/<frame_set>/<path>;
   - an entry carrying lines cites no line past its file's last: a file holds one line per newline, and one more
     where it does not end in one, so an empty file holds none.
@@ -50,13 +51,15 @@ of path and lines, or holds another key; its finding holds a key the manifest do
 not true or false, a commit that is not 40 or 64 lowercase hex or none on a [CG#n], a frame_set on a [CG#n], none
 in the folder-name class on a [DG#n], or a [DG#n] in a manifest naming no absolute design; no repos entry pins the
 finding's commit, or none pinning it names a clone git can read and that holds it -- the why telling a path that
-is not absolute, a directory that is no work tree, one git refuses as another user's and one that lacks the commit
-apart; git cannot run, does not answer in time -- GIT_TIMEOUT, 30 seconds a call -- or has stopped answering in
-time on that clone earlier in the part, or fails to list or read the path; the part has run past RUN_BUDGET, 480
-seconds, before it reached the entry; the path is a symbolic link or a submodule at the commit, or lies inside or
-beyond one; its lines are cited and the file is a Git LFS pointer, or passes through a filter at checkout, at the
-commit; the frame set is no directory, is a symbolic link, cannot be read, or the path is or passes through a link
-in it; or reading the place it cites failed. The why is fixed text naming which.
+is not absolute, a directory that is no work tree, one git refuses as another user's, one whose configuration git
+cannot read or whose programs it cannot switch off, and one that lacks the commit apart; git cannot run, does not
+answer in time -- GIT_TIMEOUT, 30 seconds a call, the few that open a clone sharing one call's time -- or has stopped answering in time on that clone earlier in the
+part, or fails to list or read the path; the part has run past RUN_BUDGET, 480 seconds, before it reached the
+entry; the path is a symbolic link or a submodule at the commit, or lies inside or beyond one; its lines are cited
+and the file is a Git LFS pointer, or passes through a filter at checkout, at the commit, or whether it does is not
+known, since a partial clone lacks an attributes file above it; the frame set is no directory, is a symbolic link,
+cannot be read, or the path is or passes through a link in it; or reading the place it cites failed. The why is
+fixed text naming which.
 
 emptied names each finding marked whole every entry of which that cites a place -- every entry but a statement of
 what was searched -- missed, a past-end entry with lines within its file not counting as missed. No output names a
@@ -81,11 +84,13 @@ library only.
 import argparse
 import contextlib
 import errno
+import importlib.util
 import io
 import itertools
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
@@ -101,7 +106,6 @@ FILE_MODES = (b"100644", b"100755", b"100664")
 LINK_MODE, GITLINK_MODE = b"120000", b"160000"
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 BIDI = set("؜‎‏‪‫‬‭‮⁦⁧⁨⁩")
-GIT_SET = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C"}
 GIT_TIMEOUT = 30
 RUN_BUDGET = 480
 GIT_USAGE = 129
@@ -123,6 +127,7 @@ WHY_NO_REPO = "no repository of the run is pinned at the finding's commit"
 WHY_CLONE_PATH = "the clone pinned at the finding's commit is not named by an absolute path"
 WHY_NOT_CLONE = "the clone pinned at the finding's commit is no git work tree"
 WHY_DUBIOUS = "git refuses to read the clone pinned at the finding's commit, which another user owns"
+WHY_NOT_INERT = "git cannot read the configuration of the clone pinned at the finding's commit, or cannot switch off the programs it names"
 WHY_NO_COMMIT = "the clone does not hold the finding's commit"
 WHY_NO_GIT = "git could not run"
 WHY_GIT_SLOW = "git did not answer in time"
@@ -136,14 +141,25 @@ WHY_SUBMODULE = "the path is a submodule at the commit, whose files this check d
 WHY_IN_SUBMODULE = "the path lies inside a submodule at the commit, whose files this check does not read"
 WHY_LFS = "the file is a Git LFS pointer at the commit, which does not hold its lines"
 WHY_FILTERED = "the file passes through a filter at checkout, so its lines at the commit may not be the ones a reader sees"
+WHY_ATTRIBUTES = "this partial clone lacks an attributes file above the file, so whether a filter changes its lines is not known"
 WHY_NO_SET = "the frame set is no directory"
 WHY_SET_LINK = "the frame set is a symbolic link, which this check does not follow"
 WHY_SET_UNREADABLE = "the frame set could not be read"
 WHY_FRAME_LINK = "the path is a symbolic link in its frame set, which this check does not follow"
 WHY_FRAME_THROUGH_LINK = "the path passes through a symbolic link in its frame set, which this check does not follow"
 
-GIT = "git"
 _DEADLINE = None  # when the part's time runs out, on time.monotonic()'s clock; None outside check()
+
+
+def _load(name):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GR = _load("git-read")
 
 
 class Refused(Exception):
@@ -250,15 +266,6 @@ def _finding_problem(f, design):
     return None
 
 
-def _git_env():
-    """The environment the script was given, less every GIT_ variable -- so a stray GIT_DIR or GIT_WORK_TREE never
-    points git away from the clone -- plus GIT_SET, which forbids a prompt, an optional lock and a lazy fetch, and
-    holds git's messages to one locale."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_SET)
-    return env
-
-
 def _limit():
     """(seconds, whether the part's budget set them) one git call may take: GIT_TIMEOUT, or what is left of the
     part's RUN_BUDGET where that is less; Unchecked where nothing is left."""
@@ -270,23 +277,40 @@ def _limit():
     return (left, True) if left < GIT_TIMEOUT else (GIT_TIMEOUT, False)
 
 
-def _git_run(clone, *args):
-    """`git -C <clone> <args>`, an argument list and no shell, its exit, stdout and stderr; Unchecked where git
-    cannot start or does not answer in time. Its stderr is never printed: it can echo a path."""
+def _open(clone):
+    """The inert read of the clone, under the environment the script was given less every GIT_ variable -- so a stray
+    GIT_DIR or GIT_WORK_TREE never points git away from the clone -- with git's messages held to one locale; Unchecked
+    where none can be made. The module makes four calls at most, of a quarter of one call's time each."""
+    limit, budget = _limit()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        return GR.inert(clone, dict(env, LC_ALL="C"), timeout=limit / 4)
+    except GR.NotRun as e:
+        if "did not answer within" in str(e):
+            raise Unchecked(WHY_BUDGET if budget else WHY_GIT_SLOW)
+        raise Unchecked(WHY_NO_GIT if str(e).startswith("git cannot be run") else WHY_NOT_INERT)
+
+
+def _argv(read, sub, *args, settings=()):
+    return GR.argv(read, sub, *args, settings=("--literal-pathspecs", *settings))
+
+
+def _git_run(read, sub, *args, settings=()):
+    """The read's exit, stdout and stderr, from an argument list and no shell; Unchecked where git cannot start or does
+    not answer in time. Its stderr is never printed: it can echo a path, or an address with a credential."""
     limit, budget = _limit()
     try:
-        return subprocess.run([GIT, "-c", "safe.bareRepository=explicit", "--literal-pathspecs", "-C", clone]
-                              + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, env=_git_env(), timeout=limit)
+        return subprocess.run(_argv(read, sub, *args, settings=settings), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env=read.env, timeout=limit)
     except OSError:
         raise Unchecked(WHY_NO_GIT)
     except subprocess.TimeoutExpired:
         raise Unchecked(WHY_BUDGET if budget else WHY_GIT_SLOW)
 
 
-def _git(clone, *args):
+def _git(read, sub, *args, settings=()):
     """git's stdout; Unchecked on a non-zero exit too."""
-    r = _git_run(clone, *args)
+    r = _git_run(read, sub, *args, settings=settings)
     if r.returncode != 0:
         raise Unchecked(WHY_GIT_FAILED)
     return r.stdout
@@ -311,14 +335,13 @@ def _kill(p):
             p.kill()
 
 
-def _blob_read(clone, oid):
+def _blob_read(read, oid):
     """(line count, is a Git LFS pointer) of the blob `oid`, read by its id with no filter and streamed, the whole
     read -- not only the wait after it -- bounded as every git call is (_limit); Unchecked where git cannot read it."""
     limit, budget = _limit()
     try:
-        p = subprocess.Popen([GIT, "-c", "safe.bareRepository=explicit", "-C", clone, "cat-file", "blob", oid],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             env=_git_env(), start_new_session=True)
+        p = subprocess.Popen(_argv(read, "cat-file", "blob", oid), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, env=read.env, start_new_session=True)
     except OSError:
         raise Unchecked(WHY_NO_GIT)
     fired = threading.Event()
@@ -351,7 +374,7 @@ class Clone:
 
     def __init__(self, path, commit):
         self.path, self.commit, self.why = path, commit, None
-        self.tree, self.blobs, self.filters = {}, {}, {}
+        self.tree, self.blobs, self.filters, self.attributes = {}, {}, {}, {}
         if not isinstance(path, str) or not os.path.isabs(path) or "\0" in path:
             self.why = WHY_CLONE_PATH
             return
@@ -359,12 +382,17 @@ class Clone:
             self.why = WHY_NOT_CLONE
             return
         try:
-            r = _git_run(path, "rev-parse", "--git-dir")
+            self.read = _open(path)
+            r = _git_run(self.read, "rev-parse", "--git-dir")
             if r.returncode != 0:
                 self.why = WHY_DUBIOUS if b"dubious ownership" in r.stderr else WHY_NOT_CLONE
                 return
-            if _git_run(path, "cat-file", "-e", commit + "^{commit}").returncode != 0:
+            if _git_run(self.read, "cat-file", "-e", commit + "^{commit}").returncode != 0:
                 self.why = WHY_NO_COMMIT
+                return
+            # Matched here: git matches a pattern of keys in the caller's locale, and misses a name that is not in it
+            keys = _git(self.read, "config", "-z", "--name-only", "--list").split(b"\0")
+            self.partial = any(k == b"extensions.partialclone" or k.startswith(b"remote.") and k.endswith(b".promisor") for k in keys)
         except Unchecked as e:
             self.why = str(e)
 
@@ -377,7 +405,7 @@ class Clone:
             # git on macOS composes a path it is given: a tree can hold it decomposed, and a disk one the tree holds composed.
             # So it is asked for as spelled, and where that finds nothing as the clone's own setting has it
             for spelled in (("-c", "core.precomposeunicode=false"), ()) if not path.isascii() else ((),):
-                for item in _git(self.path, *spelled, "ls-tree", "-z", "--full-tree", self.commit, "--", path).split(b"\0"):
+                for item in _git(self.read, "ls-tree", "-z", "--full-tree", self.commit, "--", path, settings=spelled).split(b"\0"):
                     head, tab, name = item.partition(b"\t")
                     fields, name = head.split(), name.decode("utf-8", "surrogateescape")
                     if tab and len(fields) == 3 and (name == path if spelled or path.isascii() else unicodedata.normalize("NFC", name) == unicodedata.normalize("NFC", path)):
@@ -388,16 +416,29 @@ class Clone:
 
     def filtered(self, path):
         """Whether the path's filter attribute is set at the commit: `check-attr --source`, or, on a git older than
-        2.40 that refuses it, `check-attr --cached`, the index, which on a clone clean at its pin holds the commit's."""
+        2.40 that refuses it, `check-attr --cached`, the index, which on a clone clean at its pin holds the commit's.
+        Unchecked where the clone lacks an attributes file above the path, which git passes over without a word."""
         if path not in self.filters:
-            r = _git_run(self.path, "check-attr", "-z", "--source=" + self.commit, "filter", "--", path)
+            if self.partial:
+                self._attributes(path)
+            r = _git_run(self.read, "check-attr", "-z", "--source=" + self.commit, "filter", "--", path)
             if r.returncode == GIT_USAGE:
-                r = _git_run(self.path, "check-attr", "-z", "--cached", "filter", "--", path)
+                r = _git_run(self.read, "check-attr", "-z", "--cached", "filter", "--", path)
             if r.returncode != 0:
                 raise Unchecked(WHY_GIT_FAILED)
             fields = r.stdout.split(b"\0")
             self.filters[path] = len(fields) >= 3 and fields[2] not in (b"unspecified", b"unset", b"")
         return self.filters[path]
+
+    def _attributes(self, path):
+        parts = path.split("/")
+        for n in range(len(parts)):
+            above = "/".join(parts[:n] + [".gitattributes"])
+            if above not in self.attributes:
+                found = self.entry(above)
+                self.attributes[above] = found is None or _git_run(self.read, "cat-file", "-e", found[2]).returncode == 0
+            if not self.attributes[above]:
+                raise Unchecked(WHY_ATTRIBUTES)
 
     def _absent(self, path):
         """Why a path the commit lists nothing at is not there: absent, or Unchecked where a component before it is a
@@ -431,7 +472,7 @@ class Clone:
         if lines is None:
             return None, None
         if oid not in self.blobs:
-            self.blobs[oid] = _blob_read(self.path, oid)
+            self.blobs[oid] = _blob_read(self.read, oid)
         last, pointer = self.blobs[oid]
         if pointer:
             raise Unchecked(WHY_LFS)
@@ -809,8 +850,8 @@ def case_a_link_a_submodule_or_a_filtered_file_is_unchecked_with_a_true_reason(t
     assert got["emptied"] == [] and got["checked"] == 4, got
     # a git with no `check-attr --source` (before 2.40) reads the attributes from the index instead
     old_git = _fake_git(tmp, "old-git", 'for a; do case "$a" in --source|--source=*) exit 129;; esac; done\n'
-                                        'exec git "$@"\n')
-    with _swapped(GIT=old_git):
+                                        'exec "$GIT" "$@"\n')
+    with old_git:
         got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("enc/secret.txt", [9]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_FILTERED, got
 
@@ -941,13 +982,9 @@ def case_a_source_it_cannot_read_leaves_its_entries_unchecked(tmp):
 def case_a_git_that_cannot_run_leaves_the_code_entries_unchecked(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(2)})
     design = _design(tmp, {"web": {"index.md": "# frames\n", "a.png": b"x"}})
-    real = globals()["GIT"]
-    globals()["GIT"] = os.path.join(tmp, "no-such-git")
-    try:
+    with _path(os.path.join(tmp, "no-git-here")):
         got = check(_manifest(repos=[(path, sha)], design=design, findings=[
             _cg("[CG#1]", sha, _e("src/a.py", [1])), _dg("[DG#1]", "web", _e("a.png"), _e("b.png"))]))
-    finally:
-        globals()["GIT"] = real
     assert set(_unchecked(got)) == {("[CG#1]", 1)}, got
     assert set(_misses(got)) == {("[DG#1]", 2)}, got
 
@@ -1047,9 +1084,8 @@ def case_a_refused_path_is_never_printed(tmp):
 
 def case_a_clone_git_refuses_is_told_apart_from_one_missing_the_commit(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(2)})
-    refusing = _fake_git(tmp, "refusing-git",
-                         "echo \"fatal: detected dubious ownership in repository at '$PWD'\" >&2\nexit 128\n")
-    with _swapped(GIT=refusing):
+    refusing = _fake_git(tmp, "refusing", 'GIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "$GIT" "$@"\n')
+    with refusing:
         got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_DUBIOUS, got
     got = check(_manifest(repos=[(path, "e" * 40)], findings=[_cg("[CG#1]", "e" * 40, _e("src/a.py", [1]))]))
@@ -1063,9 +1099,9 @@ def case_a_clone_git_refuses_is_told_apart_from_one_missing_the_commit(tmp):
 def case_a_blob_read_that_hangs_is_bounded(tmp):
     hang = _fake_git(tmp, "hang-git", "exec sleep 60\n")
     start = time.monotonic()
-    with _swapped(GIT=hang, GIT_TIMEOUT=1):
+    with hang, _swapped(GIT_TIMEOUT=1):
         try:
-            _blob_read(tmp, "0" * 40)
+            _blob_read(GR.Inert(tmp, dict(os.environ), frozenset()), "0" * 40)
         except Unchecked as e:
             assert str(e) == WHY_GIT_SLOW, e
         else:
@@ -1116,9 +1152,9 @@ def case_a_design_folder_holding_a_nul_leaves_only_its_own_entries_unchecked(tmp
 def case_a_clone_that_stops_answering_is_asked_no_more(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(2)})
     hang = _fake_git(tmp, "hang-ls-tree", 'for a; do case "$a" in ls-tree) exec sleep 30;; esac; done\n'
-                                          'exec git "$@"\n')
+                                          'exec "$GIT" "$@"\n')
     start = time.monotonic()
-    with _swapped(GIT=hang, GIT_TIMEOUT=1):
+    with hang, _swapped(GIT_TIMEOUT=1):
         got = check(_manifest(repos=[(path, sha)], findings=[
             _cg("[CG#1]", sha, *[_e("src/f%d.py" % i, [1]) for i in range(6)]),
             _cg("[CG#2]", sha, _e("src/a.py", [1]))]))
@@ -1127,11 +1163,15 @@ def case_a_clone_that_stops_answering_is_asked_no_more(tmp):
     assert u[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
     assert all(u[("[CG#1]", i)]["why"] == WHY_CLONE_STALLED for i in range(2, 7)), got
     assert u[("[CG#2]", 1)]["why"] == WHY_CLONE_STALLED and got["misses"] == [], got
+    hang = _fake_git(tmp, "hang-config", 'for a; do case "$a" in config) exec sleep 30;; esac; done\nexec "$GIT" "$@"\n')
+    with hang, _swapped(GIT_TIMEOUT=1):
+        got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
+    assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
     # a second clone pinned at the commit answers for the entries the stalled one cannot
     fork = os.path.join(tmp, "fork")
     _run_git(tmp, "clone", "-q", path, fork)
-    real = _fake_git(tmp, "hang-first", 'case "$*" in *"%s"*ls-tree*) exec sleep 30;; esac\nexec git "$@"\n' % path)
-    with _swapped(GIT=real, GIT_TIMEOUT=1):
+    real = _fake_git(tmp, "hang-first", 'case "$*" in *"%s"*ls-tree*) exec sleep 30;; esac\nexec "$GIT" "$@"\n' % path)
+    with real, _swapped(GIT_TIMEOUT=1):
         got = check(_manifest(repos=[(path, sha), (fork, sha)], findings=[
             _cg("[CG#1]", sha, _e("src/a.py", [1]), _e("src/a.py", [3]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
@@ -1140,10 +1180,10 @@ def case_a_clone_that_stops_answering_is_asked_no_more(tmp):
 
 def case_a_part_stops_checking_at_its_time_budget(tmp):
     path, sha = _repo(tmp, {"src/f%d.py" % i: _lines_text(2) for i in range(8)})
-    slow = _fake_git(tmp, "slow-ls-tree", 'for a; do case "$a" in ls-tree) sleep 0.5;; esac; done\nexec git "$@"\n')
+    slow = _fake_git(tmp, "slow-ls-tree", 'for a; do case "$a" in ls-tree) sleep 0.5;; esac; done\nexec "$GIT" "$@"\n')
     design = _design(tmp, {"web": {"a.png": b"x"}})
     start = time.monotonic()
-    with _swapped(GIT=slow, GIT_TIMEOUT=5, RUN_BUDGET=2):
+    with slow, _swapped(GIT_TIMEOUT=5, RUN_BUDGET=2):
         got = check(_manifest(repos=[(path, sha)], design=design, findings=[
             _cg("[CG#1]", sha, *[_e("src/f%d.py" % i, [1]) for i in range(8)]), _dg("[DG#1]", "web", _e("a.png"))]))
     assert time.monotonic() - start < 5, "the part ran past its budget"
@@ -1172,13 +1212,25 @@ def case_the_result_names_how_many_entries_each_finding_listed(tmp):
     assert got["listed"] == {"[CG#1]": 3, "[CG#2]": 0, "[CG#3]": 1}, got
 
 
+@contextlib.contextmanager
 def _fake_git(tmp, name, body):
-    """An executable stand-in for git, for the states a real repository cannot be put in here."""
-    path = os.path.join(tmp, name)
-    with open(path, "w") as fh:
-        fh.write("#!/bin/sh\n" + body)
+    """Puts a stand-in for git ahead of it on PATH, for the states a real repository cannot be put in here; $GIT is the
+    real one."""
+    path = os.path.join(tmp, name, "git")
+    _put(path, "#!/bin/sh\nGIT=%s\n%s" % (shutil.which("git"), body))
     os.chmod(path, 0o755)
-    return path
+    with _path(os.path.dirname(path) + os.pathsep + os.environ["PATH"]):
+        yield
+
+
+@contextlib.contextmanager
+def _path(value):
+    old = os.environ["PATH"]
+    os.environ["PATH"] = value
+    try:
+        yield
+    finally:
+        os.environ["PATH"] = old
 
 
 @contextlib.contextmanager
@@ -1244,6 +1296,58 @@ def case_the_cli_prints_one_json_object_and_refuses_with_exit_3(tmp):
         code, out, err = _main_with(["check"], stdin)
         assert code == 3 and not out and err.startswith("evidence-check: "), (stdin, code, out, err)
         assert tmp not in err, "printed a local path"
+
+
+def case_git_runs_nothing_the_configuration_names(tmp):
+    path, sha = _repo(tmp, {"src/a.py": _lines_text(3), "b.bin": "x"})
+    lab = os.path.join(tmp, "lab")
+    os.mkdir(lab)
+    ran = _load("architecture-harvest").lab_hostile(path, lab)
+    m = _manifest(repos=[(path, _run_git(path, "rev-parse", "HEAD"))], findings=[
+        _cg("[CG#1]", _run_git(path, "rev-parse", "HEAD"), _e("src/a.py"), _e("src/a.py", [4]), _e("none.py", [1]))])
+    got = check(m)
+    assert set(_misses(got)) == {("[CG#1]", 3)} and _unchecked(got)[("[CG#1]", 2)]["why"] == WHY_FILTERED, got
+    assert ran() == [], "a program ran"
+
+
+def case_a_repository_the_environment_names_is_not_the_clone(tmp):
+    path, sha = _repo(tmp, {"src/a.py": _lines_text(3)})
+    other, _ = _repo(tmp, {"b": "x"}, name="other")
+    os.environ.update(GIT_DIR=os.path.join(other, ".git"), GIT_WORK_TREE=other)
+    try:
+        got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [3]))]))
+    finally:
+        del os.environ["GIT_DIR"], os.environ["GIT_WORK_TREE"]
+    assert got["checked"] == 1 and got["misses"] == got["unchecked"] == [], got
+
+
+def case_what_a_partial_clone_lacks_is_unchecked(tmp):
+    path, sha = _repo(tmp, {"a.py": _lines_text(3), "src/deep/b.py": _lines_text(3), "enc/c.py": _lines_text(3), "enc/.gitattributes": "* filter=x\n", "sub/d.py": _lines_text(3),
+                            "sub/.gitattributes": "*.txt filter=x\n"})
+    for rel in ("a.py", "src/deep/b.py", "enc/c.py", "sub/d.py"):
+        _put(os.path.join(path, rel), "changed\n")
+    _run_git(path, "commit", "-qam", "two")
+    entries = [_e(p, n) for p in ("a.py", "src/deep/b.py", "enc/c.py", "sub/d.py") for n in (None, [3], [9])] + [_e("none/x.py", [1]), _e("src", [1])]
+    want = None
+    lab = _load("architecture-harvest")
+    clones, fetched = lab.lab_partial(path, tmp)
+    for name, clone in clones:
+        def one():
+            got = check(_manifest(repos=[(clone, sha)], findings=[_cg("[CG#1]", sha, *entries)]))
+            missed, unsure = _misses(got), _unchecked(got)
+            return [missed.get(("[CG#1]", k)) or unsure.get(("[CG#1]", k)) for k in range(1, len(entries) + 1)]
+        got = one()
+        want = want or got
+        for k, (a, b) in enumerate(zip(got, want), 1):
+            assert a == b or ":" in name and a and a["why"] in (WHY_GIT_FAILED, WHY_ATTRIBUTES), (name, k, a, b)
+        if name != "blob:none":
+            continue
+        # the file itself is here and an attributes file above it is not: git 2.56 says no filter applies, with exit 0
+        for rel in ("enc/c.py", "a.py"):
+            lab.lab_fetch(clone, "cat-file", "blob", sha + ":" + rel)
+        got = one()
+        assert got[:3] == want[:3] and got[7]["why"] == got[8]["why"] == WHY_ATTRIBUTES, got
+    assert not fetched(), "a read fetched"
 
 
 def selftest():

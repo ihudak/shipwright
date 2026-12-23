@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.106.1] — 2026-12-23
+## [3.106.2] — 2026-12-23
 
-With `workflows-core` 1.131.2; nothing breaks where one side lags.
+With `workflows-core` 1.132.1; nothing breaks where one side lags.
 
 ### Fixed
 
@@ -17,6 +17,25 @@ With `workflows-core` 1.131.2; nothing breaks where one side lags.
 - **`/apply-decisions` is faster on a large change**: 15 seconds in place of 23 for 3,500 statements edited at once.
 - **`/init-architecture` reads the version of a package from its own workspace's catalog.** A pnpm, Yarn or Bun catalog below the top folder was not read, so a package there got no version or, where the top folder had a catalog too, that one's, which can be another. Where a pnpm workspace's own catalog does not give the version, or writes it in a form that is not read, that is now said. If you ran it on such a repository, check those entries of `radar/radar.yaml`.
 - **On a Mac, `/prd-ground` no longer reports evidence as missing, nor a proposal's record a file, where its accented name is stored in the decomposed spelling.** On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
+
+## [3.106.1] — 2026-12-23
+
+Nothing breaks beside an older version of another plugin.
+
+### Changed
+
+- **SECURITY: the bundled scripts behind `/prd-proposal`, `/brd-proposal`, `/prd-ground`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions` and `/init-architecture` run no program the repository's `.git/config` names, and fetch nothing.** Until now their git reads ran a file-system monitor, a filter driver, a hook, gpg or a remote's helper where that configuration says so. The commands' own git calls outside the scripts still do, so a repository you do not trust is no safer to work in yet.
+- **In a partial clone (`git clone --filter=…`) that lacks a file or folder a script needs, the command stops and says so**, where git fetched it before. Make a full clone. `/init-architecture` lists each package file it could not read instead, and `/prd-ground` keeps the citation and reports it as not checked.
+- **Where git-lfs or another filter covers what a proposal prices**, the run says that it could not tell whether your working copy differs; and a proposal profile, or a `--baseline` in the specs repository, that such a filter covers has to be committed before the run can record it.
+- `/init-architecture` counts a file under such a filter as uncommitted where it was written since git last looked at it, and the stop says that it may not have changed.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), these commands stop, save `/prd-ground`, which reports its citations as not checked; update git.
+
+### Fixed
+
+- **SECURITY: `/init-architecture` could print a password.** A remote that git keeps under its URL, as a fetch with `--filter` from a URL leaves one, was named by that URL, credential included. And `/apply-decisions` could write part of a credential into `applied.yaml`, as the specs repository's name, where origin's URL holds one out of its place.
+- **A branch, a ledger or a file git could not read no longer counts as one that is not there.** `/apply-decisions` and `/init-architecture` passed over a branch whose commit the clone lacks, and they and `/harvest-decisions` one whose ref is damaged, so an earlier run's unmerged work could go unmentioned; `/apply-decisions` took a ledger it could not read for an empty one; and `/init-architecture` left the Compose files out, without a word, where a search of the clone broke off.
+- **The proposals no longer take a specs repository git cannot read, such as one with a damaged `.git`, for a folder outside git**, whose files are priced as they stand.
+- **With `log.follow` in your git configuration**, `/harvest-decisions` could stop on a `kb/` branch that was merged already.
 
 ## [3.106.0] — 2026-12-23
 

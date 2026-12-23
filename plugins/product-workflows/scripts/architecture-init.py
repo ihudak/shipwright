@@ -9,7 +9,9 @@
   architecture-init.py --selftest
 
 --state: what the repository at <dir> holds already — its default branch, its remote, whether it is an architecture
-repository, what else is in it, and the branches of an earlier run. Reads only.
+repository, what else is in it, the branches of an earlier run, and the paths that are not committed, as `dirty`. Of
+those, `unsure` names each one git-lfs or another filter covers: it was written since git last looked at it, and whether
+its content changed only the filter could say, which is not run. Reads only.
 --foundation: writes the files bundled in ../scaffold/architecture into <dir>, with {"project", "approver", "date"}
 from the answers file in their placeholders, and an applied.yaml that already holds the one decision they record. A
 file that is there already is left as it stands and listed, unless --replace names it; a .gitignore gets the lines it
@@ -187,12 +189,11 @@ def _sources(files):
 
 
 def _has(root, ref):
-    return subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", ref + "^{commit}"], stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL).returncode == 0
+    return H.commit_of(root, ref) is not None
 
 
 def _branches(root, at):
-    return [r[len(at):] for r in H.git(root, "for-each-ref", "--format=%(refname)", at).split() if r != "refs/remotes/origin/HEAD"]
+    return [r[len(at):] for r in H.refs(root, at) if r != "refs/remotes/origin/HEAD"]
 
 
 def _set_up(root, ref):
@@ -206,12 +207,9 @@ RUN_BRANCH_RE = re.compile(r"(^|/)init-\d{4}-\d{2}-\d{2}(-[0-9a-z]+)?$")  # what
 def _default(root, branch):
     """Origin's HEAD branch; where nothing recorded it, the branch of origin that can only be it; with no branch on origin,
     the same of this clone's own, a run's branch never being it. Empty where nothing tells it."""
-    try:
-        name = H.git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").strip()[len("origin/"):]
-        if _has(root, "refs/remotes/origin/" + name):
-            return name
-    except Abort:
-        pass
+    name = (H.git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", none=1) or "").strip()[len("origin/"):]
+    if name and _has(root, "refs/remotes/origin/" + name):
+        return name
     theirs, mine = _branches(root, "refs/remotes/origin/"), _branches(root, "refs/heads/")
     held = theirs or mine
     usual = [b for b in ("main", "master") if b in held]
@@ -229,43 +227,34 @@ def _default(root, branch):
 
 def _host(root):
     """github or gitlab where origin's host name says so. The URL can hold a credential, so it is never shown."""
-    try:
-        url = H.git(root, "config", "--get", "remote.origin.url").strip()
-    except Abort:
-        return None
+    url = (H.git(root, "config", "--get", "remote.origin.url", none=1) or "").strip()
     m = re.match(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(?:[^/@]*@)?([^/:]+)[:/]", url)
     return next((h for h in ("github", "gitlab") if m and h in m.group(1).lower()), None)
 
 
 def _dirty(root):
-    """The paths git calls changed or untracked. On a Mac an accented name can stand composed in the tree and decomposed on
-    disk, or the other way round, and each setting of core.precomposeunicode calls one of the two changed: a name is only
-    where both do."""
-    def read(*more):
-        return [e[3:] for e in H.git(root, *more, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all").split("\0") if e]
+    """(the paths git calls changed or untracked, those of them that may not be: nothing of theirs is staged). On a Mac an accented name can stand
+    composed in the tree and decomposed on disk, or the other way round, and each setting of core.precomposeunicode calls
+    one of the two changed: a name is only where both do."""
+    def read(precompose=None):
+        records, doubt = H.changes(root, precompose)
+        return list(dict.fromkeys(p for _, paths in records for p in paths)), {paths[0] for xy, paths in records if xy[0] == " "} & doubt
     one = lambda p: unicodedata.normalize("NFC", p)
-    dirty = read()
-    if all(p.isascii() for p in dirty):
-        return dirty
-    both = set.intersection(*({one(p) for p in read("-c", "core.precomposeunicode=" + v)} for v in ("true", "false")))
-    return [p for p in dirty if one(p) in both]
+    dirty, doubt = read()
+    if not all(p.isascii() for p in dirty):
+        both = set.intersection(*({one(p) for p in read(v)[0]} for v in ("true", "false")))
+        dirty = [p for p in dirty if one(p) in both]
+    return dirty, [p for p in dirty if p in doubt]
 
 
 def state(root):
-    if not os.path.isdir(root):
-        raise Abort("%s is not a directory" % root)
-    try:
-        top = H.git(root, "rev-parse", "--show-toplevel").strip()
-    except Abort:
-        raise Abort("%s is not a git repository" % root)
-    if os.path.realpath(top) != os.path.realpath(root):
-        raise Abort("%s is not its repository's top level (%s is)" % (root, top))
+    H.check_top(root)
     branch = H.git(root, "branch", "--show-current").strip()
-    dirty = _dirty(root)
+    dirty, unsure = _dirty(root)
     default = _default(root, branch)
-    remotes = H.git(root, "remote").split()
+    remotes = [H.quoted(name) for name in H.git(root, "remote").split("\n") if name]  # one can be named by its URL
     local, theirs = "refs/heads/" + default, "refs/remotes/origin/" + default
-    out = {"commit": None, "branch": branch, "default": default, "host": _host(root), "remotes": remotes, "dirty": dirty, "ahead": 0, "behind": 0,
+    out = {"commit": None, "branch": branch, "default": default, "host": _host(root), "remotes": remotes, "dirty": dirty, "unsure": unsure, "ahead": 0, "behind": 0,
            "origin": "none" if "origin" not in remotes else "ok" if _has(root, theirs) else "empty",
            "sources": [], "adrs": [], "other": [], "other_count": 0, "pending": []}
     at = next((r for r in (local, theirs, "HEAD") if _has(root, r)), None)
@@ -277,7 +266,7 @@ def state(root):
     out.update(commit=H.git(root, "rev-parse", "--short", at).strip(), sources=sources, adrs=adrs, other=other[:20], other_count=len(other))
     if out["origin"] == "ok" and at == local:
         out["behind"], out["ahead"] = (int(n) for n in H.git(root, "rev-list", "--left-right", "--count", "%s...%s" % (theirs, local)).split())
-    for ref in H.git(root, "for-each-ref", "--format=%(refname)", "--no-merged", at, "refs/heads", "refs/remotes/origin").split():
+    for ref in H.unmerged(root, at, "refs/heads", "refs/remotes/origin"):
         # a run's branch holds both files from its first commit, and a branch that only adds an ADR is somebody's work
         if ref not in ("refs/remotes/origin/HEAD", theirs) and _set_up(root, ref) and not {"index.yaml", P.LEDGER} & set(files):
             out["pending"].append(re.sub(r"^refs/(heads|remotes)/", "", ref))
@@ -560,11 +549,16 @@ def _text(raw):
     return raw.decode("utf-8-sig", "replace")
 
 
+class _Unread(ValueError):
+    """git could not give a package file's content."""
+
+
 def _show(root, sha, path):
-    r = subprocess.run(["git", "-C", root, "-c", "core.precomposeunicode=false", "show", "%s:%s" % (sha, path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    if r.returncode:
-        raise ValueError("git could not read it")
-    return _text(r.stdout)
+    try:
+        raw = H.git_bytes(root, "show", "%s:%s" % (sha, path), settings=H.AS_SPELLED)
+    except Abort:
+        raise _Unread("git could not read it" + (": this partial clone has not fetched it" if H.partial(root) else ""))
+    return _text(raw)
 
 
 def _own(eco, text):
@@ -642,10 +636,7 @@ ONE_NAME = {"go.mod", "CMakeLists.txt", "conanfile.txt", "conanfile.py", "vcpkg.
 
 def _guessed(clone, default):
     """Says so where the branch read is only the one checked out: nothing tells the clone's default."""
-    try:
-        told = bool(H.git(clone, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").strip())
-    except Abort:
-        told = False
+    told = H.git(clone, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", none=1)
     held = _branches(clone, "refs/remotes/origin/") or _branches(clone, "refs/heads/")
     return {} if told or default in ("main", "master") or len(held) < 2 else {"guessed": True}
 
@@ -663,15 +654,27 @@ def inventory(clones):
         name = name if "/" in (P._repo_path(clone) or "") and re.fullmatch(r"[\w.-]+", name) else os.path.basename(os.path.realpath(clone))
         if name in [r["name"] for r in out["repos"]]:
             raise Abort("two clones are named %s" % name)
-        commit, date = H.git(clone, "log", "-1", "--no-show-signature", "--format=%h %cs", sha).split()
+        commit, date = H.git(clone, "log", "-1", "--format=%h %cs", sha).split()
         out["repos"].append(dict({"name": name, "commit": commit, "date": date, "branch": default}, **_guessed(clone, default)))
         files, catalogs = sorted(H.list_files(clone, sha)), {}
         held, vendors = set(files), _own_vendors(files)
+        named, dim = set(), []
         try:  # a Compose file can have any name: one with services at its top, and an image or a build under them
-            named = set(H.git(clone, "grep", "--no-color", "-lzE", "^[^a-zA-Z0-9#[:space:]-]{0,4}services[\"']?[[:space:]]*:", sha, "--", "*.yml", "*.yaml").split("\0"))
-        except Abort:
-            named = set()
-        named = {p.split(":", 1)[1] for p in named if ":" in p}
+            hits = H.git(clone, "grep", "--no-color", "-lzE", "^[^a-zA-Z0-9#[:space:]-]{0,4}services[\"']?[[:space:]]*:", sha, "--", "*.yml", "*.yaml", none=1)
+            named = {p.split(":", 1)[1] for p in (hits or "").split("\0") if ":" in p}
+        except Abort:  # it ends at the first file a partial clone lacks, so each is looked at by itself
+            for p in files:
+                folders = p.split("/")[:-1]
+                fetched, known = _vendored(folders, held, vendors)
+                if not p.endswith((".yml", ".yaml")) or _reader(p)[0] or known or not fetched and any(d.startswith(".") for d in folders):
+                    continue
+                try:
+                    if re.search(r"(?m)^[^a-zA-Z0-9#\s-]{0,4}services[\"']?[^\S\n]*:", _show(clone, sha, p)):
+                        named.add(p)
+                except _Unread:
+                    dim.append(p)
+                except ValueError:
+                    pass
 
         def lost(kind, path, line, why):
             out["problems"].append(dict(H.problem(kind, path, line, why), repo=name))
@@ -749,6 +752,9 @@ def inventory(clones):
                     if not version:
                         lost("unknown-version", path, n, "its version stands in a catalog of the workspace, and none read here gives it")
                 rows.append((eco, package, group, {"repo": name, "version": _version(version, eco), "path": path, "line": n}))
+        if dim:
+            lost("unreadable", dim[0], 0, "git could not read it%s%s, so whether it is a Compose file is not known" % (
+                " and %d more YAML files" % (len(dim) - 1) if dim[1:] else "", ": this partial clone has not fetched them" if H.partial(clone) else ""))
     found = {}
     for eco, package, group, place in rows:
         t = found.get((eco, package))
@@ -1369,6 +1375,86 @@ def selftest():
         check(list(said(cli("--inventory", o)[1])) == ["old"], "inv_reads_origin_s_branch_not_head")
         _, out = scan({"package.json": '{"optionalDependencies": {"o": "1"}, "devDependencies": {"both": "1"}}', "b/package.json": '{"dependencies": {"both": "1"}}'})
         check({k: v[0] for k, v in said(out).items()} == {"o": "runtime", "both": "runtime"}, "inv_optional_and_promoted: %r" % said(out))
+
+        # git runs nothing the configuration names, and what a clone lacks is said, never read as not there
+        r, want = scan({"package.json": '{"dependencies": {"vue": "1"}}', "svc.yml": "services:\n  a:\n    image: redis:7\n", "x/a.yml": "a: 1\n", "x/b.yaml": "b: 1\n", "x/pod.yml": "spec:\n  image: nginx:1\n",
+                         "lib/vendor/z/odd.yml": "services:\n  a:\n    image: x\n", ".github/w.yml": "a: 1\n", "node_modules/p/x.yml": "a: 1\n", "README.md": "x"})
+        check(sorted(said(want)) == ["redis", "vue"] and want["problems"] == [] and [u["path"] for u in want["unread"]] == ["lib/vendor/"], "inv_plain: %r" % want)
+        put(tmp, {"lab/x": "", "labs/x": "", "sub/f": "x"})
+        clones, fetched = H.lab_partial(r, os.path.join(tmp, "labs"))
+        for name, clone in clones:
+            code, state_, err = cli("--state", "--root", clone)
+            if name == "full":
+                full = state_
+            check(code == 0 and state_ == full or name != "full" and code == 2 and "partial clone" in err, "state_in_a_%s_clone: %r %s" % (name, state_, err))
+            code, out, err = cli("--inventory", clone)
+            if name == "full":
+                check(code == 0 and sorted(said(out)) == ["redis", "vue"], "inv_full: %s" % err)
+            elif name == "tree:0":
+                check(code == 2 and "partial clone" in err, "inv_treeless: %r %s" % (out, err))
+            else:
+                bad = [(p["kind"], p["file"], "and 4 more YAML files" in p["detail"]) for p in out.get("problems", [])]
+                check(code == 0 and out["technologies"] == [] and bad == [("unreadable", "package.json", False), ("unreadable", "lib/vendor/z/odd.yml", True)], "inv_blobless: %r %s" % (out, err))
+                check(not fetched(), "inv_fetches_nothing")
+                for p in ("svc.yml", "x/pod.yml"):
+                    H.lab_fetch(clone, "cat-file", "blob", "HEAD:" + p)
+                _, out, _ = cli("--inventory", clone)
+                bad = [(p["kind"], p["file"], "and 2 more YAML files" in p["detail"]) for p in out.get("problems", [])]
+                check(sorted(said(out)) == ["redis"] and bad == [("unreadable", "package.json", False), ("unreadable", "lib/vendor/z/odd.yml", True)], "inv_blobless_with_two_fetched: %r" % out)
+                H.lab_fetch(clone, "cat-file", "blob", "HEAD:lib/vendor/z/odd.yml")
+                check([u["path"] for u in cli("--inventory", clone)[1]["unread"]] == ["lib/vendor/"], "inv_blobless_vendor")
+                # origin's default branch names a commit that is lost, or nothing git can read: never another branch instead
+                git(clone, "update-ref", "refs/remotes/origin/develop", "HEAD")
+                git(clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop")
+                for held in ("1" * 40, "0" * 40, "garbage", ""):
+                    put(clone, {".git/refs/remotes/origin/develop": held + "\n" * bool(held)})
+                    code, out, err = cli("--inventory", clone)
+                    check(code == 2 and "refs/remotes/origin/" in err, "inv_a_default_branch_git_cannot_read: %r: %r %s" % (held, out.get("repos"), err))
+        ran = H.lab_hostile(r, os.path.join(tmp, "lab"), "tr x y")
+        init(os.path.join(tmp, "sub"))
+        commit(os.path.join(tmp, "sub"), {})
+        H._plain(r, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", os.path.join(tmp, "sub"), "sub", check=True)
+        os.utime(os.path.join(r, "README.md"), (1, 1))
+        commit(r, {})  # as the filter gives it
+        now = time.time_ns() // 10**9 * 10**9 - 10**12 + 123
+        for touched, inside, new in ((t, i, n) for t in (False, True) for i in (False, True) for n in (None, "new/n.txt", "n\u00e9.txt")):
+            os.utime(os.path.join(r, "README.md"), ns=(now, now))
+            H._plain(r, "add", "-A"), H._plain(r, "reset", "-q")
+            if touched:
+                os.utime(os.path.join(r, "README.md"), ns=(now + 10**10, now + 10**10))
+            put(r, {"sub/f": "y" if inside else "x"})
+            if new:
+                put(r, {new: "x"})
+            ran()
+            code, got, err = cli("--state", "--root", r)
+            names = ran()
+            want = {p for p in ("README.md" if touched else None, "sub" if inside else None, new) if p}
+            check(code == 0 and set(got["dirty"]) == want and got["unsure"] == ["README.md"] * touched and names == [], "state_runs_no_program: %r: %r %r %s" % (want, got, names, err))
+            if new:
+                os.remove(os.path.join(r, new))
+        put(r, {"sub/f": "x"})
+        H._plain(r, "mv", "README.md", "READ.md", check=True)
+        os.utime(os.path.join(r, "READ.md"), ns=(now + 10**11, now + 10**11))
+        code, got, err = cli("--state", "--root", r)
+        check(code == 0 and sorted(got["dirty"]) == ["READ.md", "README.md"] and got["unsure"] == [], "state_a_staged_change_is_certain: %r %s" % (got, err))
+        H._plain(r, "mv", "READ.md", "README.md", check=True)
+        git(r, "config", "status.renames", "copies")
+        put(r, {"x/a.yml": "a: 1\nb: 2\n", "x/copy.yml": "a: 1\n"})
+        H._plain(r, "add", "-A")
+        code, got, err = cli("--state", "--root", r)
+        check(code == 0 and sorted(got["dirty"]) == ["x/a.yml", "x/copy.yml"], "state_names_a_path_once: %r %s" % (got, err))
+        H._plain(r, "reset", "-q", "--hard")
+        ran()
+        code, got, err = cli("--inventory", r)
+        check(code == 0 and sorted(said(got)) == ["redis", "vue"] and ran() == [], "inv_runs_no_program: %r %s" % (got, err))
+        # a remote named by its URL, as `git fetch --filter=blob:none <URL>` leaves one
+        git(r, "config", "remote.https://u:SECRET@h.example/o/r.git.promisor", "true")
+        git(r, "config", "remote.upstream.url", "x")
+        _, got, _ = cli("--state", "--root", r)
+        check(sorted(got.get("remotes", [])) == ["<an address>", "upstream"] and "SECRET" not in json.dumps(got), "state_a_remote_named_by_its_url: %r" % got.get("remotes"))
+        git(r, "config", "core.bare", "https://u:SECRET@h.example/o/r.git")
+        code, _, err = cli("--state", "--root", r)
+        check(code == 2 and "SECRET" not in err and "an address" in err, "state_no_credential_out_of_git_s_words: %r %s" % (code, err))
 
         # --- the radar
         inv = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}, {"name": "acme-web", "commit": "def5678", "date": "2026-12-21"}],

@@ -224,8 +224,9 @@ def _numbered(base):
 
 def git_files(root):
     """The files of the work tree: tracked and untracked, ignored ones left out, those that stand on disk."""
-    out = H.git(root, "ls-files", "-z", "-co", "--exclude-standard")
-    return sorted({p for p in out.split("\0") if p and os.path.isfile(os.path.join(root, p))})
+    # The new ones as a status lists them: that stops where a partial clone lacks an ignore file, and ls-files goes on
+    new = [p for xy, paths in H.changes(root)[0] if xy == "??" for p in paths]
+    return sorted({p for p in H.git(root, "ls-files", "-z").split("\0") + new if p and os.path.isfile(os.path.join(root, p))})
 
 
 def _shown(text):
@@ -257,7 +258,7 @@ def _specs_name(specs):
     if not path:
         return None
     # some forges put a word of their own into the path of one kind of URL and not of the other
-    web = re.match(r"https?:", H.git(specs, "config", "--get", "remote.origin.url").strip(), re.I)
+    web = re.match(r"https?:", H.git(specs, "config", "--get", "remote.origin.url", none=1).strip(), re.I)
     return re.sub(r"^scm/(?=[^/]+/)|(?<=/)_git/" if web else r"^v3/(?=[^/]+/)", "", path.lower())
 
 
@@ -713,16 +714,21 @@ def _over(e, by):
 
 
 def _repo_path(arch):
-    """`<owner>/<repository>` of origin, or None. The URL can hold a credential, so it is read here and never shown."""
-    try:
-        url = H.git(arch, "config", "--get", "remote.origin.url").strip()
-    except Abort:
-        return None
-    if re.match(r"[./~\\]|file:|[A-Za-z]:[\\/]", url, re.I):
+    """`<owner>/<repository>` of origin, or None."""
+    return _path_in((H.git(arch, "config", "--get", "remote.origin.url", none=1) or "").strip())
+
+
+def _path_in(url):
+    """The path of a remote's URL, or None. The URL can hold a credential, so it is never shown: one written out of its
+    place, as with a `/` in it, leaves an `@` or a `:` in what stands as the path, and that is then none."""
+    if not url or re.match(r"[./~\\]|file:|[A-Za-z]:[\\/]", url, re.I):
         return None  # a folder of this machine
-    url = re.sub(r"[?#].*$", "", url)
     path = re.sub(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*/", "", url) if "://" in url else url.rsplit(":", 1)[-1]
-    return re.sub(r"\.git$", "", path.strip("/")) or None
+    if "@" in path:
+        return None
+    path = re.sub(r"[?#].*$", "", path)
+    path = re.sub(r"\.git$", "", path.strip("/"))
+    return path if path and ":" not in path else None
 
 
 def _names_artifact(word, target, known):
@@ -758,10 +764,7 @@ def _reviews(text, known):
 
 
 def _ledger_at(arch, sha):
-    try:
-        return H.read(arch, sha, LEDGER)
-    except Abort:
-        return None
+    return H.read(arch, sha, LEDGER) if H.entry(arch, sha, LEDGER) else None
 
 
 def _pending(arch, sha):
@@ -778,17 +781,14 @@ def _pending(arch, sha):
         return kept[ref]
 
     def fork(ref):
-        try:
-            return H.git(arch, "merge-base", sha, ref).split()[0]
-        except (Abort, IndexError):
-            return None
+        return ((H.git(arch, "merge-base", sha, ref, none=1) or "").split() or [None])[0]
     now, out = held(sha), []
-    for full in H.git(arch, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/heads", "refs/remotes/origin").split():
+    for full in H.unmerged(arch, sha, "refs/heads", "refs/remotes/origin"):
         if full == "refs/remotes/origin/HEAD":
             continue
         at = fork(full)
         has, had = held(full), held(at)
-        since = [held(c) for c in H.git(arch, "log", "--format=%H", at + ".." + sha if at else sha, "--", LEDGER).split()]
+        since = [held(c) for c in H.git(arch, "rev-list", at + ".." + sha if at else sha, "--", LEDGER).split()]
         put = {k: e for k, e in has.items() if had.get(k) != e and not any(h.get(k) == e for h in since)}
         gone = {k for k in had if k not in has and k in now and not any(k not in h for h in since)}
         if put or gone:
@@ -2330,6 +2330,78 @@ def selftest():
                        (" - a\n - b\n   - in b\n\npara\n\n  - c\n  - d\n- e\n", [(1, "a"), (2, "b - in b"), (5, "para"), (7, "c"), (8, "d"), (9, "e")]),
                        ("- a\n\n  para of a\n  1. of a\n", [(1, "a para of a 1. of a")])):
         check(statements(body) == want, "governance and indented lists: %r: %r" % (body, statements(body)))
+
+    @part
+    def part_git_runs_nothing(tmp):
+        # git runs nothing the configuration names, and what a clone lacks is never read as not there
+        w = World(tmp, "lab", dict({ARD_AT: doc(DEC, ("Contracts", "- Stmt."), ("Open questions", "- [ ] radar: Kafka not listed"))}, **KB), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), ".gitignore": "out/\n"})
+        w.record([ent(i, "not-needed", note="n") for i in w.out()["items"] if i["source"] == "ADR-0001"])
+        git(w.ar, "switch", "-q", "-c", "docs/apply-1")
+        w.record([ent(i, "not-needed", note="n") for i in w.out()["items"]])
+        git(w.ar, "switch", "-q", "main")
+        for d in (w.sp, w.ar):
+            git(d, "config", "remote.origin.url", "file:///nowhere/x")  # no repository's name, as in the clones
+        full = w.out()
+        check(full["pending"] == ["docs/apply-1"] and len(full["items"]) == 3, "a branch waits, and three items: %r" % full)
+
+        def asked(sp, ar):
+            both = "--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main"
+            return [cli(*both, "--collect"), cli(*both, "--needs-adr"), cli("--arch", ar, "--arch-ref", "main", "--reviews", os.path.join(w.sp, ARD_AT))]
+        want = asked(w.sp, w.ar)
+        os.mkdir(os.path.join(tmp, "s")), os.mkdir(os.path.join(tmp, "a"))
+        (sps, fetched_s), (ars, fetched_a) = H.lab_partial(w.sp, os.path.join(tmp, "s")), H.lab_partial(w.ar, os.path.join(tmp, "a"))
+        sps, ars = dict(sps), dict(ars)
+        for name in ars:
+            git(ars[name], "branch", "-q", "docs/apply-1", "origin/docs/apply-1"), git(ars[name], "update-ref", "-d", "refs/remotes/origin/docs/apply-1")
+        for sn, sp in sps.items():
+            for an, ar in ars.items():
+                for n, (got, exp) in enumerate(zip(asked(sp, ar), want)):
+                    check(got == exp or got[0] == 2 and got[1] is None and "partial clone" in got[2] and ":" in sn + an,
+                          "a %s specs clone and a %s architecture one answer %d as full ones do, or say what they lack: %r" % (sn, an, n, got))
+        check(not fetched_s() and not fetched_a(), "nothing is fetched")
+        git(w.ar, "switch", "-q", "--orphan", "alone")
+        commit(w.ar, {LEDGER: render_ledger([{"source": "ADR-0009", "digest": "9" * 16, "outcome": "not-needed", "note": "n"}])})
+        git(w.ar, "switch", "-q", "main")
+        check(w.out()["pending"] == ["alone", "docs/apply-1"], "a branch with no commit in common waits too: %r" % w.out()["pending"])
+        git(w.ar, "branch", "-q", "-D", "alone")
+        for d in (w.sp, w.ar):
+            os.mkdir(d + "-lab")
+        rans = [H.lab_hostile(d, d + "-lab") for d in (w.sp, w.ar)]
+        got = asked(w.sp, w.ar)
+        got[0][1].update(specs=want[0][1]["specs"], arch=want[0][1]["arch"])  # the lab signed both commits
+        code, err = w.record([ent(i, "applied", chapters=["GLOSSARY"]) for i in full["items"]], land=False)
+        names = [ran() for ran in rans]
+        check(got == want and names == [[], []] and code == 2 and "no file answers" in err, "no program run: %r %r %r" % (got, names, err))
+        # an ignored file answers to no name; where the ignore file is neither here nor fetched, the run says so
+        for more, want_code in (({"new/GLOSSARY.md": "# G\n"}, 0), ({"new/GLOSSARY.md": None, "out/GLOSSARY.md": "# G\n"}, 2)):
+            for p, body in more.items():
+                p = os.path.join(w.ar, p)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                os.remove(p) if body is None else open(p, "w").close()
+            code, err = w.record([ent(i, "applied", chapters=["GLOSSARY"]) for i in full["items"]], land=False)
+            check(code == want_code, "a new file answers to its name, and an ignored one does not: %r %s" % (more, err))
+        blobless = ars["blob:none"]
+        os.makedirs(os.path.join(blobless, "out"))
+        open(os.path.join(blobless, "out", "GLOSSARY.md"), "w").close()
+        git(blobless, "read-tree", "main")
+        plan = os.path.join(tmp, "plan.json")
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"entries": [ent(i, "applied", chapters=["GLOSSARY"]) for i in full["items"]]}, fh)
+        code, _, err = cli("--arch", blobless, "--record", plan, "--specs", w.sp, "--check")
+        check(code == 2 and "partial clone" in err, "an ignore file the clone lacks: %r %s" % (code, err))
+        # the ledger of main is here and the branch's is not: whether the branch holds one more entry is not known
+        for name in ("blob:none", "tree:0"):
+            H.lab_fetch(ars[name], "reset", "-q", "--hard")
+            code, out, err = cli("--specs", w.sp, "--specs-ref", "main", "--arch", ars[name], "--arch-ref", "main", "--collect")
+            check(code == 2 and "partial clone" in err, "a branch whose ledger a %s clone lacks: %r %r %s" % (name, code, out and out["pending"], err))
+        # a credential, wherever origin's URL holds it, is in no name
+        odd = ("", "/", "#", "?", "@", ":", "/#", "#/", ".", " ")
+        shapes = ("https://u:%s@h.example/o/r.git", "https://%s@h.example/o/r", "https://u:%s@h.example", "https:/u:%s@h.example/o/r.git", "u:%s@h.example/o/r.git",
+                  "u:%s@h.example:o/r.git", "%s@h.example:o/r.git", "ssh://git:%s@h.example:22/o/r.git")
+        for url in [shape % ("SECRET%sSECRET%sSECRET" % (a, b)) for shape in shapes for a in odd for b in odd] + [
+                "https://h.example/o/r.git?private_token=SECRET", "https://h.example/o/r.git#SECRET", "https://h.example/o/r.git?x=a@SECRET", "https://h.example:8443", "https://h.example", "ext::sh -c SECRET@h/x"]:
+            got = _path_in(url)
+            check(got in (None, "o/r"), "a credential in a repository's name: %s: %s" % (url, got))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(6, os.cpu_count() or 2))) as pool:
         list(pool.map(run_part, parts))
