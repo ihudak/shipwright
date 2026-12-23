@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.131.1] — 2026-12-23
+
+With `product-workflows` 3.106.0; nothing breaks where one side lags.
+
+### Changed
+
+- **The PRD format says that a requirement can change with its own text untouched**: where a new or changed one overrides, narrows or widens it, or makes an exception to it, it is superseded by one that states what now holds. The specification format has said so since `product-workflows` 3.103.1.
+
 ## [1.131.0] — 2026-12-23
 
 With `docs-workflows` 1.57.0, `dev-workflows` 4.76.0 and `product-workflows` 3.105.1.

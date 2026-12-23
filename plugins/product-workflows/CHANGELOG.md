@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.106.0] — 2026-12-23
+
+With `workflows-core` 1.131.1; nothing breaks where one side lags.
+
+### Added
+
+- **`/update-prd` shows you the old and the new text of every requirement whose words change, before it writes.** Until now the run decided alone which requirement kept its id, so one could change its meaning under an id that Epics and specifications already cite. A change you asked for takes a new id with no further question. The run asks about a difference nobody asked for: a rewording that decides some case differently, or a requirement you did not touch that a change narrows or widens. Those that only read better are shown together and keep their ids. `prd-reviewer` checks the result against the archived copy.
+- **`/create-ard` does the same for the Rule and the Binds of each decision an existing ARD holds**, on a refine and on a fresh start over a merged ARD. Where a new decision narrows one that stays, you choose: supersede it by one that states what now holds (recommended), keep both, the new Rule opening `Read with [AD#N]`, or change the new one. `ard-reviewer` checks for one that is none of these.
+
+### Fixed
+
+- **`/update-spec`: withdrawing an exception no longer asks for a new ID for the item it was made to.** Where that item's own text already states what now holds, it stands under its ID, and `spec-reviewer` no longer blocks on it.
+
 ## [3.105.1] — 2026-12-23
 
 ### Changed

@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **Update `workflows-core` 1.131.1 with `product-workflows` 3.106.0**: nothing breaks where one side lags. Beside an older `workflows-core`, `/update-prd` finds what a change reaches by its own steps, though the PRD format it cites does not yet name that case.
 - **Update `workflows-core` 1.131.0 with `docs-workflows` 1.57.0, `dev-workflows` 4.76.0 and `product-workflows` 3.105.1**: beside a `workflows-core` before 1.128.0, `docs-workflows` 1.57.0 finds no `forge` skill, takes a GitLab documentation repository as any other host, and pushes and prints the draft as before. Beside 1.128.0 to 1.130.0, `forge.py find` gives no `state`, so `dev-workflows` 4.76.0 marks no open request a draft on a push-only blocked run. Beside older dependents the newer core changes nothing they rely on.
 - **Update `workflows-core` 1.130.0 with `product-workflows` 3.105.0**: beside an older `workflows-core`, `/create-ard` stops where the architect chooses to refine: it requests `document-lineage built-inputs`, an entry point that reference does not hold, and the loader fails such a request. A first ARD and one started fresh are written as before. Beside an older `product-workflows` the newer core changes nothing. Read from the texts, not run.
 - **Update `workflows-core` to 1.128.2**: `dev-workflows` 4.75.1 and `product-workflows` 3.104.2 change a page each. Nothing breaks where one side lags.
