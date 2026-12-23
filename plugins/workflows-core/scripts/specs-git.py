@@ -129,7 +129,8 @@ primitives above: specs_git_handoff.py only for require-on-main, branch-check, i
 start --rerun reaches a move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
-change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
+change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes, each path's blob id, null
+where no file stood, or false where a filter driver's part leaves it untold) to the working copies now --
 committed on the default branch without moving the checkout, by session-branch.py's move_branch, or by a refspec push
 where another worktree has the default branch checked out, then lifted out of the working tree; where --branch is the
 default branch, or with --here, committed on HEAD's branch instead, its index restored and no file written. A
@@ -480,8 +481,9 @@ def handoff_stage(root, declared, hidden=None):
     held = set()
     if left and sb.rev(root, "HEAD") is not None:  # an unborn HEAD holds nothing
         for p in left:
-            if not _outside(p):
-                entry = sb._tree_entries(root, "HEAD", [p]).get(p)
+            norm = posixpath.normpath(p)
+            if not _outside(p) and norm not in reported:  # a change under another spelling stays unaccounted
+                entry = sb._tree_entries(root, "HEAD", [norm]).get(norm)
                 if entry and entry[0] in ("100644", "100755", "120000"):
                     held.add(p)
     left = [p for p in left if p not in held]
@@ -5034,9 +5036,10 @@ PENDING_FIELDS = ("c1", "c2", "old", "tip", "onto", "paths", "remote_only", "her
 # a resumed landing prints the register clause the end would have (specs-repo-git §6). An entry with none -- a held
 # entry, a here journal, or one an earlier version wrote -- reads as no move.
 JOURNAL_MOVES = "moves"
-# A change's own extra field (specs-repo-git §4 step 1 (1)'s guard): kept, the snapshot paths of a class that is not
-# appended that _own_commits left out of the change, each changed since the snapshot -- already uncommitted when the
-# run started, they stay in the working tree for a later commit on the branch -- carried with the entry into its
+# A change's own extra field (specs-repo-git §4 step 1 (1)'s guard): kept, the snapshot paths _own_commits left out of
+# the change -- those of a class that is not appended, each changed since the snapshot, and those the snapshot holds at
+# False that status still lists. Already uncommitted when the run started, they stay in the working tree for a later
+# commit on the branch -- carried with the entry into its
 # journal (_pending), so the run's row, a resumed one's included, names them (app.start-dirty-kept). Absent: none.
 KEPT = "kept"
 # end_commit's field for §4 step 2's held files changed since they were held, which its commit takes as they stand:
@@ -5258,10 +5261,16 @@ def _held_info(e):
 
 def snapshot(root):
     """P11, P24: the snapshot a run's start takes -- every ARTIFACT path status() lists, mapped to its working copy's
-    blob (written, so a later land reads it), None for a path absent from the working tree. NotRun where status cannot
-    run, where a folder on an artifact path is a symbolic link (session-branch.py's worktree_blob reads nothing
-    through one), or where a filter driver applies to a path whose blob it cannot tell."""
-    return {p: sb.worktree_blob(root, p, write=True) for p in status(root)["artifact"]}
+    blob (written, so a later land reads it), None for a path absent from the working tree, False for one a filter
+    driver applies to whose blob cannot be told (no filter is run). NotRun where status cannot run, or where a folder
+    on an artifact path is a symbolic link (session-branch.py's worktree_blob reads nothing through one)."""
+    out = {}
+    for p in status(root)["artifact"]:
+        try:
+            out[p] = sb.worktree_blob(root, p, write=True)
+        except sb.Filtered:
+            out[p] = False
+    return out
 
 
 def _changed(root, a, b):
@@ -5276,19 +5285,24 @@ def _own_commits(root, snap, message):
     sb.SETTLED: a whole file, a record or a register) keeps c1's version in c2: already uncommitted when the run
     started, it is the branch's (S1), left out of the change -- neither landed, lifted nor committed here -- and stays
     in the working tree for a later commit on the branch; an appended file's entries added since the start go with the
-    change. Returns (c1, c2, kept): c2 None where the two trees are
-    one, nothing of the run's; kept the paths so left out whose working copy differs from the snapshot's version,
-    sorted."""
+    change. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
+    c2 and is kept while status lists it. Returns (c1, c2, kept): c2 None where the two trees are
+    one, nothing of the run's; kept the paths the guard left out whose working copy differs from the snapshot's version,
+    and each path at False that status lists, sorted."""
     head = _commit(root, "HEAD")
     base = _tree(root, head)
     snap = snap or {}
     modes = {p: m for p, (m, _sha) in sb._tree_entries(root, head, sorted(snap)).items()} if snap else {}
-    t1 = sb.tree_with(root, base, ["%s %s\t%s" % (modes.get(p, "100644"), b, p) if b else "0 %s\t%s" % (sb.ZERO, p)
-                                   for p, b in sorted(snap.items())]) if snap else base
+    taken = ["%s %s\t%s" % (modes.get(p, "100644"), b, p) if b else "0 %s\t%s" % (sb.ZERO, p)
+             for p, b in sorted(snap.items()) if b is not False]
+    t1 = sb.tree_with(root, base, taken) if taken else base
     c1 = sb.commit_tree(root, t1, [head], SNAPSHOT_MESSAGE)
     entries, kept = [], []
     for p in status(root)["artifact"]:
         full = os.path.join(root, p)
+        if snap.get(p) is False:
+            kept.append(p)
+            continue
         if p in snap and sb.merge_class(p) not in sb.SETTLED:
             if sb.worktree_blob(root, p) != snap[p]:
                 kept.append(p)
@@ -6084,8 +6098,8 @@ def _default_of(ref):
 
 
 def _snapshot_arg(root, value):
-    """--snapshot's map, from the file it names or, for -, stdin: {path: blob id or null}, each blob one this repository
-    holds; NotRun otherwise."""
+    """--snapshot's map, from the file it names or, for -, stdin: {path: blob id, null or false}, each blob one this
+    repository holds; NotRun otherwise."""
     try:
         if value == "-":
             data = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
@@ -6095,10 +6109,10 @@ def _snapshot_arg(root, value):
         snap = json.loads(data)
     except (OSError, ValueError) as e:
         raise NotRun("--snapshot could not be read: %s" % " ".join(str(e).split()))
-    if not isinstance(snap, dict) or not all(isinstance(p, str) and p and (b is None or (isinstance(b, str) and
-                                                                                       _OBJECT_ID.fullmatch(b)))
+    if not isinstance(snap, dict) or not all(isinstance(p, str) and p and (b is None or b is False or
+                                                                        (isinstance(b, str) and _OBJECT_ID.fullmatch(b)))
                                              for p, b in snap.items()):
-        raise NotRun("--snapshot is not a map of paths to blob ids or null")
+        raise NotRun("--snapshot is not a map of paths to blob ids, null or false")
     blobs = sorted({b for b in snap.values() if b})
     if blobs:
         asked = "".join(b + "\n" for b in blobs).encode()

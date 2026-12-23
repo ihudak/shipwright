@@ -288,9 +288,12 @@ def _blocking(host, root, default, ref, remote, mode):
     """§3.3 row C′'s dirt: the paths dirty here -- a change to a tracked one against HEAD, staged or not, and an
     untracked one no ignore rule hides; in session-branch mode not the session files, which the repair lifts -- that
     the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
-    overwrite. Read from SPECS_PATH (--relative), sorted."""
-    dirty = (set(_changed(host, root, "HEAD", [], relative=True)[0])
-             | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z"))
+    overwrite. A path a filter driver applies to that no read could tell was changed is not counted: git, which runs
+    the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
+    changed, unread = _changed(host, root, "HEAD", [], relative=True)
+    # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
+    # one and that refusal is reported
+    dirty = (set(changed) - set(unread)) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
     if mode == "on":
         dirty = {p for p in dirty if not host.sb.classify(p)}
     target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
@@ -2707,21 +2710,23 @@ def _ha_listed(ctx, r, target):
     known set -- the paths dirty here (a change to a tracked one against HEAD, staged or not, and an untracked one no
     ignore rule hides; in session-branch mode not the session files, which the lift takes and puts back) that <target>
     changes against HEAD -- each kept where a line of git's opening with a tab names it, so no path is taken out of
-    git's words alone. Sorted; none where git named no file, or a read fails."""
+    git's words alone. A path a filter driver applies to that no read could tell was changed is among them only where
+    no other path would be. Sorted; none where git named no file, or a read fails."""
     host, sb, root = ctx.host, ctx.sb, ctx.root
     said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
     if not said:
         return []
     try:
         with _no_lazy_fetch():
-            dirty = (set(_changed(host, root, "HEAD", [])[0])
-                     | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z"))
+            changed, unread = _changed(host, root, "HEAD", [])
+            dirty = set(changed) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
             moves = _names(host, root, "diff", "--name-only", "-z", "--no-renames", "HEAD", target)
     except (_Unread, host.not_run, OSError):
         return []
     if _mode(ctx)[0] == "on":
         dirty = {p for p in dirty if not sb.classify(p)}
-    return sorted(p for p in dirty & moves if p in said)
+    named = sorted(p for p in dirty & moves if p in said)
+    return [p for p in named if p not in set(unread)] or named
 
 
 def _ha_switch_refused(ctx, branch, head, why, listed=(), copies=()):

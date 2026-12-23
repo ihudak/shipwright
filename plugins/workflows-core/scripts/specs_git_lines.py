@@ -171,8 +171,8 @@ T = {
     "row.pushed-plugin": "Specs repo: committed <sha7> (<N> files) on <branch> — pushed",
     "row.pushed-default": "Specs repo: committed <sha7> (<N> files) on <default> — pushed straight to <default>, and no pull request was opened: this plugin lands its session files there without review; to land them through a pull request of your own instead, turn on session-branch mode (§8) with git -C \"<SPECS_PATH>\" config workflows.sessionBranch true — where a container mounts this repository's .git/config read-only, run it on the host",
     "row.pushed-session": "Specs repo: committed <sha7> (<N> files) on session/<identity> — pushed; <F> session file(s) not on <default> yet: merge its pull request, or open one with gh pr create --head session/<identity> --base <default>",
-    "row.no-identity": "Specs repo: NOT COMMITTED — session-branch mode is on and no identity names its branch; set GIT_USER_INITIALS (or git config user.initials), and the next run commits these files",
-    "row.session-not-run": "Specs repo: NOT COMMITTED — session-branch.py could not run (<the first line of its stderr>); the files stay in your working tree, and the next run commits them",
+    "row.no-identity": "Specs repo: NOT COMMITTED — session-branch mode is on and no identity names its branch; set GIT_USER_INITIALS (or git config user.initials), and the next run tries to commit these files",
+    "row.session-not-run": "Specs repo: NOT COMMITTED — session-branch.py could not run (<the first line of its stderr>); the files stay in your working tree, and the next run tries again",
     "row.not-ours": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: this plugin pushes only the default branch and the branches it creates, so <branch> is yours to push; the artifacts reach the maintainer when you push or merge it",
     "row.no-remote": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: this specs repo has no origin remote",
     "row.elsewhere": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: your git configuration pushes <branch> to <remote>, not to origin, which is the remote this plugin reads; push it where it belongs yourself",
@@ -283,8 +283,9 @@ T = {
     "app.landed.unlisted": "; its preflight could not list the uncommitted paths, so every session file uncommitted on <branch> went with them",
     # §4 step 1 (1)'s guard (P1): after the here row, after app.landed (and app.landed.unlisted, which never meets it),
     # after the pushed or replayed row of a here form, or after the there and nothing rows of the landing or the here
-    # form, the snapshot paths of a class that is not appended that the guard left out of the run's change; <branch>
-    # the stayed branch, or HEAD's in the here form.
+    # form, the snapshot paths that the guard left out of the run's change -- those of a class that is not appended, and
+    # those the snapshot holds at false (a filtered file no read could tell); <branch> the stayed branch, or HEAD's in
+    # the here form.
     "app.start-dirty-kept": "; <path>[, …] stayed out, as they stand in your working tree: uncommitted when this run started, they are left for a later commit on <branch>",
     "app.held.stuck": "; <path>[, …] could not go with them: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with 'git -C \"<SPECS_PATH>\" show <sha7>', put it on <default> yourself if you want it there, then run 'python3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>'",
 
@@ -395,7 +396,7 @@ T = {
     # §8: commit-artifacts' report of a lift or put-back around step 2, or a step 4 commit after a lift's commit made the
     # run's, that could not run; printed before the outcome line.
     "end.session-not-run": "Specs repo: session-branch.py could not run (<the first line of its stderr>)",
-    "end.stopped": "Specs repo: NOT FINISHED — the terminal step stopped early (<the error>); what it committed or pushed is as it left it, and the next run's preflight flushes the rest",
+    "end.stopped": "Specs repo: NOT FINISHED — the terminal step stopped early (<the error>); what it committed or pushed is as it left it, and the next run's preflight tries the rest again",
     # The reason a push or pull the 60 s cap ended gives in place of git's.
     "text.push-capped": "the push did not finish within 60 s",
     "text.pull-capped": "the pull did not finish within 60 s",

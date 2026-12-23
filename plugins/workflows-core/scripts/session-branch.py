@@ -712,6 +712,8 @@ def _refuse_folder_link(root, path):
 
 # What a filter driver's part in a file leaves unknown to a read that runs none.
 UNREAD = "%s: a filter driver applies to it, so what git would store for it was not read"
+# Appended to UNREAD for a session file, which no run's commit takes while that holds.
+FILTERED_REMEDY = "; commit it by hand, or take session files out of that filter in .gitattributes"
 
 
 def filtered_paths(root, paths):
@@ -729,10 +731,14 @@ def filtered_paths(root, paths):
     return out
 
 
+class Filtered(NotRun):
+    """A read that answered nothing because a filter driver applies to the file."""
+
+
 def _refuse_filtered(root, path):
-    """NotRun where a filter driver applies to <path> (filtered_paths)."""
+    """Filtered where a filter driver applies to <path> (filtered_paths), for a session file with what to do."""
     if filtered_paths(root, [path]):
-        raise NotRun(UNREAD % path)
+        raise Filtered((UNREAD % path) + (FILTERED_REMEDY if classify(path) else ""))
 
 
 # One entry of ls-files --stage --debug -z: the entry, its path, then what the index recorded of the file.
@@ -773,6 +779,22 @@ def _stat_equal(root, paths):
                 and (mtime_s, mtime_ns) == (st.st_mtime_ns // 10 ** 9 % wrap, st.st_mtime_ns % 10 ** 9)
                 and (ino, size) == (st.st_ino % wrap, st.st_size % wrap)):
             out.add(p)
+    return out
+
+
+def _as_recorded(root, paths):
+    """Those of <paths>, each relative to <root>, whose working copy is as the index recorded it: _stat_equal's, or
+    one with a plain entry (ls-files -v's H: at stage 0, not assume-unchanged or skip-worktree) that diff-files does
+    not list against the index -- not racily clean, its recorded stat matching as git compares it (core.checkStat,
+    core.trustctime, a time with no fraction of a second)."""
+    out = _stat_equal(root, paths)
+    rest = [p for p in paths if p not in out]
+    for i in range(0, len(rest), 500):
+        batch = rest[i:i + 500]
+        specs = [":(literal)" + p for p in batch]
+        plain = {r[2:] for r in nul_list(git(root, "ls-files", "-v", "-z", "--", *specs)) if r.startswith("H ")}
+        listed = set(nul_list(git(root, "diff-files", "--name-only", "-z", "--relative", "--", *specs)))
+        out |= {p for p in batch if p in plain and p not in listed}
     return out
 
 
@@ -829,8 +851,7 @@ def changed_paths(root, ref, specs, relative=False):
     """(changed, unread): the paths the pathspecs <specs> name at which the working tree differs from <ref>, or from the
     index where <ref> is None, as diff --numstat --no-renames compares them -- from the repository's top level, or, with
     <relative>, from <root> and none outside it. For a path a filter driver applies to, that comparison is of the
-    unfiltered file: where its recorded stat equals the file's (_stat_equal) it is as the index holds it, so it is
-    compared through the index (diff --cached; with no <ref>, unchanged); any other such file that stands there is
+    unfiltered file: where the working copy is as the index recorded it (_as_recorded) it is compared through the index (diff --cached; with no <ref>, unchanged); any other such file that stands there is
     unread, and counts as changed."""
     rel = ["--relative"] if relative else []
     paths = [x.split("\t", 2)[2] for x in nul_list(git(root, "diff", "--numstat", "-z", "--no-renames", *rel,
@@ -840,7 +861,7 @@ def changed_paths(root, ref, specs, relative=False):
     at = (lambda p: p) if relative else _from_top(root)
     names = {p: at(p) for p in paths}
     filtered = set(filtered_paths(root, [q for q in names.values() if not os.path.isdir(os.path.join(root, q))]))
-    equal = _stat_equal(root, sorted(filtered))
+    equal = _as_recorded(root, sorted(filtered))
     kept = set()
     if equal and ref:
         kept = set(nul_list(git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", *rel, ref, "--",
@@ -1353,8 +1374,11 @@ def align(root, old_tip, new_tip):
             new = blob(root, new_tip, p)
             if new is not None and p in filtered:
                 continue
-            mark(root, put={p: new} if new else None, drop=() if new else [p])
+            if new is None:
+                mark(root, drop=[p])
             write_from(root, new_tip, p)
+            if new is not None:  # recorded as placed only once it is there
+                mark(root, put={p: new})
             done.append(p)
     return done
 
@@ -1512,6 +1536,9 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     created = False
     tip = rev(root, ref)
     if tip is None:
+        # a copy no read can tell stops the commit: before the branch is made, so none is left behind
+        for p in filtered_paths(root, dirty_session_paths(root)):
+            worktree_blob(root, p)
         tip = create_at(root, branch, default_ref)
         created = True
     paths = overlay_paths(root, tip)
@@ -1652,8 +1679,11 @@ def put_back(root, branch, default_ref):
                 write_bytes(root, p, settled)
                 merged.append(p)  # unrecorded: it holds entries of its own for the next commit
             continue
-        mark(root, put={p: want} if want else None, drop=() if want else [p])
+        if want is None:
+            mark(root, drop=[p])
         write_from(root, tip, p)
+        if want is not None:  # recorded as placed only once it is there: a write that fails leaves no record of it
+            mark(root, put={p: want})
         (removed if want is None else written).append(p)
     return {"written": written, "removed": removed, "merged": merged, "skipped": skipped, "sync": synced}
 
@@ -1680,10 +1710,10 @@ def replay_ok(root):
 
 
 def _tree_entries(root, tree, paths):
-    """path -> (mode, object id) for each of <paths> that <tree> holds."""
+    """path -> (mode, object id) for each of <paths> that <tree> holds, each path read as that name."""
     out = {}
     if paths:
-        for rec in nul_list(git(root, "ls-tree", "-z", tree, "--", *paths)):
+        for rec in nul_list(git(root, "ls-tree", "-z", tree, "--", *[":(literal)" + p for p in paths])):
             meta, path = rec.split("\t", 1)
             mode, _kind, sha = meta.split()
             out[path] = (mode, sha)
@@ -2285,10 +2315,18 @@ def _would_overwrite(root, old, tip):
     path, but writes over an ignored file at a path the tip adds (git 2.43, measured): this check
     refuses ignored files too, on purpose, before anything moves, and is the only guard there. It is
     stricter than read-tree in one place, conservatively: a path whose staged or unstaged change
-    already equals the tip's is refused too."""
+    already equals the tip's is refused too. One record is not counted: a change in the working tree alone to a file a
+    filter driver applies to whose stat is what the index recorded (_stat_equal) -- a racily clean file, which the
+    inert status compares without the filter: a file just put back, say."""
     changed = set(nul_list(git(root, "diff-tree", "-r", "-z", "--name-only", "--no-renames", old, tip)))
     dirty = set()
-    for r in status_records(root, "--ignored"):
+    records = list(status_records(root, "--ignored"))
+    at = _from_top(root)
+    maybe = filtered_paths(root, [at(r.path) for r in records if r.xy == " M"])
+    recorded = _stat_equal(root, maybe) if maybe else set()
+    for r in records:
+        if r.xy == " M" and at(r.path) in recorded:
+            continue
         dirty.add(r.path.rstrip("/"))
         if r.original:
             dirty.add(r.original.rstrip("/"))
@@ -2318,26 +2356,53 @@ def _undo_partial(root, old, tip):
     <old>'s entries. Every path <old> and <tip> differ on was clean before it ran (_would_overwrite named
     none), so each whose working copy is now <tip>'s version -- or now missing, where <tip> lacks it --
     was written there by read-tree, and is put back as <old> holds it (_put_back); a working copy
-    holding anything else is left as it is. A write that fails raises NotRun. Only where read-tree
-    stopped before it wrote the index: move_branch tells the two apart. A path a filter driver applies
-    to cannot be read without it, so what the index recorded tells: one whose file is not as recorded
-    (_stat_equal) was written, and plain git puts it back (restore, which runs the filter)."""
+    holding anything else is left as it is. A path the index marks skip-worktree and that is not on disk
+    was not written, and is passed over. Every other path is tried before a failure is raised: NotRun,
+    naming the first that could not be put back and how many more. Only where read-tree stopped before it
+    wrote the index: move_branch tells the two apart. A path a filter driver applies to cannot be read
+    without it, so what the index recorded tells: one whose file is not as recorded (_as_recorded) was
+    written, and plain git puts it back (restore, which runs the filter)."""
     paths = nul_list(git(root, "diff-tree", "-r", "-z", "--name-only", "--no-renames", old, tip))
+    skipped = set()
+    for i in range(0, len(paths), 500):
+        skipped |= {r[2:] for r in nul_list(git(root, "ls-files", "-v", "-z", "--",
+                                                *[":(literal)" + p for p in paths[i:i + 500]]))
+                    if r[:1] in "Ss"}
+    paths = [p for p in paths if p not in skipped or os.path.lexists(os.path.join(root, p))]
+    failed = []
+
+    def tried(path, step):
+        try:
+            step()
+        except (OSError, NotRun) as e:
+            failed.append((path, (e.strerror or str(e)) if isinstance(e, OSError) else str(e)))
+
+    def restore(path):
+        if blob(root, old, path) is None:
+            _remove_file(root, path)
+        else:
+            r = git(root, "restore", "--source=" + old, "--worktree", "--", ":(literal)" + path, check=False)
+            if r.returncode != 0:
+                raise NotRun(quoted(r.stderr))
+
     filtered = set(filtered_paths(root, paths))
-    for p in sorted(filtered - _stat_equal(root, sorted(filtered))):
-        if blob(root, old, p) is None:
-            _remove_file(root, p)
-        elif git(root, "restore", "--source=" + old, "--worktree", "--", ":(literal)" + p, check=False).returncode != 0:
-            raise NotRun("read-tree stopped partway from %s to %s, and %s could not be put back" % (old, tip, p))
-    back = [p for p in paths if p not in filtered
-            and _link_aware_blob(root, p) == blob(root, tip, p)]  # each path is on one side at least
+    for p in sorted(filtered - _as_recorded(root, sorted(filtered))):
+        tried(p, lambda: restore(p))
+    back = []
+
+    def written(path):
+        if _link_aware_blob(root, path) == blob(root, tip, path):  # each path is on one side at least
+            back.append(path)
+
+    for p in (p for p in paths if p not in filtered):
+        tried(p, lambda: written(p))
     modes = {p: mode for p, (mode, _sha) in _tree_entries(root, old, back).items()}
     for p in back:
-        try:
-            _put_back(root, old, p, modes.get(p))
-        except (OSError, NotRun) as e:
-            raise NotRun("read-tree stopped partway from %s to %s, and %s could not be put back (%s)"
-                         % (old, tip, p, (e.strerror or e) if isinstance(e, OSError) else e))
+        tried(p, lambda: _put_back(root, old, p, modes.get(p)))
+    if failed:
+        path, why = failed[0]
+        raise NotRun("read-tree stopped partway from %s to %s, and %s could not be put back (%s)%s"
+                     % (old, tip, path, why, ", nor could %d more" % (len(failed) - 1) if failed[1:] else ""))
 
 
 def _link_aware_blob(root, path):
@@ -2487,6 +2552,8 @@ def move_branch(root, branch, old, tip, here, message=None):
                                  "put back" % (branch, old, tip))
             else:
                 _undo_partial(root, old, tip)
+                # a file put back carries new times: refreshed, so it does not read as in the way of the move
+                git(root, "update-index", "-q", "--refresh", check=False)
             _tell(txn, "abort")
             if os.path.lexists(lock_full):
                 return {"reason": "locked", "path": lock}
