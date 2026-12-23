@@ -660,9 +660,11 @@ def inventory(clones):
         held, vendors = set(files), _own_vendors(files)
         named, dim = set(), []
         try:  # a Compose file can have any name: one with services at its top, and an image or a build under them
+            if H.partial(clone):  # at a file it lacks, some gits exit 1, macOS's 2.54 among them, as where none matches
+                raise Abort("each file is looked at by itself")
             hits = H.git(clone, "grep", "--no-color", "-lzE", "^[^a-zA-Z0-9#[:space:]-]{0,4}services[\"']?[[:space:]]*:", sha, "--", "*.yml", "*.yaml", none=1)
             named = {p.split(":", 1)[1] for p in (hits or "").split("\0") if ":" in p}
-        except Abort:  # it ends at the first file a partial clone lacks, so each is looked at by itself
+        except Abort:  # a grep ends at the first file a partial clone lacks, so each is looked at by itself
             for p in files:
                 folders = p.split("/")[:-1]
                 fetched, known = _vendored(folders, held, vendors)

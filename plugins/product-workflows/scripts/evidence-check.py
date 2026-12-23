@@ -401,7 +401,7 @@ class Clone:
         per path, never several paths to one call, whose pathspecs interact -- a file under a directory one names
         lists the file in place of the directory. Unchecked where git cannot list it."""
         if path not in self.tree:
-            self.tree[path] = None
+            found = None
             # git on macOS composes a path it is given: a tree can hold it decomposed, and a disk one the tree holds composed.
             # So it is asked for as spelled, and where that finds nothing as the clone's own setting has it
             for spelled in (("-c", "core.precomposeunicode=false"), ()) if not path.isascii() else ((),):
@@ -409,9 +409,10 @@ class Clone:
                     head, tab, name = item.partition(b"\t")
                     fields, name = head.split(), name.decode("utf-8", "surrogateescape")
                     if tab and len(fields) == 3 and (name == path if spelled or path.isascii() else unicodedata.normalize("NFC", name) == unicodedata.normalize("NFC", path)):
-                        self.tree[path] = (fields[0], fields[1], fields[2].decode("ascii", "replace"))
-                if self.tree[path]:
+                        found = (fields[0], fields[1], fields[2].decode("ascii", "replace"))
+                if found:
                     break
+            self.tree[path] = found  # only once git has answered: a call that failed is no absent file
         return self.tree[path]
 
     def filtered(self, path):
