@@ -560,7 +560,8 @@ def _need_ref(specs, ref):
 def check(specs, ref, docs, output=None, accepted_from=()):
     """Walk from docs (paths relative to specs) up recorded upstreams through covered kinds. A link
     counts as accepted where output, or a document in accepted_from built on the link's downstream (_above),
-    records it accepted — read from disk, or at ref where it is not on disk. A ref that does not resolve is an error. walked lists
+    records it accepted — read from disk, or at ref where it is not on disk — and one whose upstream moved again since is
+    judged by what moved after the newest copy accepted (_since). A ref that does not resolve is an error. walked lists
     every document the walk reached: each of docs, and each upstream a record it read names, wherever
     the ref holds that upstream. Each stale link carries `touches` and `unsure` (_judge). recommend is "stop" where any
     link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
@@ -581,7 +582,9 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         acc += [(about, a["path"], a["blob"]) for a in _accepted_of_text(rel, text) if a.get("path") and a.get("blob")]
 
     def accepted(downstream, path, blob):
-        return any((p, b) == (path, blob) and (about is None or downstream in about) for about, p, b in acc)
+        """The newest copy of path accepted for downstream: blob where it is one, else by ref's history; None where none is."""
+        blobs = {b for about, p, b in acc if p == path and (about is None or downstream in about)}
+        return blob if blob in blobs else next((b for b in _held(specs, ref, path) if b in blobs), None) if blobs else None
 
     res = {"stale": [], "missing": [], "absent": [], "accepted": [], "highest": None, "top_missing": None,
            "recommend": None}
@@ -603,7 +606,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             return
         found, has = read_record(_cat_blob(specs, blob) or "")
         if not has:
-            if accepted(doc, doc, blob):
+            if accepted(doc, doc, blob) == blob:
                 res["accepted"].append({"missing": doc, "blob": blob})
             else:
                 res["missing"].append({"doc": doc, "blob": blob})
@@ -615,7 +618,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             if not _path_in_class(up):  # never read, walked or printed: not checkable, by its place (§6 step 3)
                 res["stale"].append({"downstream": doc, "upstream": None, "entry": n, "unchecked": "path",
                                      "recorded": {"blob": e.get("blob"), "version": e.get("version")}, "current": None,
-                                     "added": [], "changed": [], "withdrawn": [], "unavailable": True})
+                                     "added": [], "changed": [], "withdrawn": [], "unavailable": True, "accepted_copy": None})
                 at.append(depth)
                 continue
             cur = _blob_at(specs, ref, up)
@@ -623,9 +626,10 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 res["absent"].append({"downstream": doc, "upstream": up})
                 continue
             if cur != e["blob"]:
-                link = _link(specs, doc, e, up, cur, kinds()[kind].get("altitude"), _skip_set(specs, ref, up))
+                how = kinds()[kind].get("altitude"), _skip_set(specs, ref, up)
+                link = _link(specs, doc, e, up, cur, *how)
                 if link is not None:
-                    if accepted(doc, up, cur):
+                    if not _since(specs, link, accepted(doc, up, cur), *how):
                         res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur})
                     else:
                         res["stale"].append(link)
@@ -635,7 +639,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     for d in docs:
         walk(d, 0)
     res["walked"] = sorted(seen)
-    _judge(specs, ref, res)
+    _judge(specs, ref, res, os.path.relpath(output, specs).replace(os.sep, "/") if output else None)
     if res["stale"]:
         matter = [i for i, s in enumerate(res["stale"]) if s["touches"] != []]
         res["recommend"] = "stop" if matter else "neither" if any(s["unsure"] for s in res["stale"]) else "proceed"
@@ -680,6 +684,24 @@ def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset()):
     return link
 
 
+def _since(specs, link, base, altitude, skip):
+    """Narrow a stale link to what moved after base, the copy of its upstream an acceptance names, and whether anything did.
+    An item is left out where that copy and the current one agree on it, and one put back as the recorded copy held it is
+    none of the link's to begin with. With no base, or a copy the clone does not hold, the link stands as it is."""
+    link["accepted_copy"] = None
+    up, cur = link["upstream"], link["current"]["blob"]
+    if base == cur:
+        return False
+    since = _link(specs, link["downstream"], {"blob": base}, up, cur, altitude, skip) if base else None
+    if link["unavailable"] or base is None or since and since["unavailable"]:
+        return True
+    after = {key for how in ("added", "changed", "withdrawn") for key in since[how]} if since else set()
+    for how in ("added", "changed", "withdrawn"):
+        link[how] = [key for key in link[how] if key in after]
+    link["accepted_copy"] = {"blob": base, "version": _version_any(up, _cat_blob(specs, base) or "")}
+    return any(link[how] for how in ("added", "changed", "withdrawn"))
+
+
 _CITED = re.compile(r"\[[A-Z]+#?\d+(?:/[A-Z]+\d+)*\](?:/\[[A-Z]+\d+(?:/[A-Z]+\d+)*\])*")
 _DASH = "-‐‑‒–—―−~→⇒"
 _RANGE = re.compile(r"(?:^|[\s)])(?:[%s]|->|to|through|thru|until|till)\s*$|^\s*[%s]\s*$" % (_DASH, _DASH))
@@ -691,6 +713,15 @@ _OPEN_LAST = re.compile(r"^[\s,;(—–-]*(?:through\b|to the\b|up to\b|until\b|
 _BETWEEN = re.compile(r"\b(?:between|from)\s*$", re.I)
 _BARE_LIST = re.compile(r"^(?:\s*(?:[-*+]|\d+[.)])\s)?(?:[\s,;:/&|()*_`.+—–-]|and\b)*$")  # a line with its ids taken out
 _WIDE = re.compile(r"\b(?:all|whole|entire|every\w*|each|rest|remain\w*|other\w*|story|stories)\b", re.I)
+# words that leave out what follows them, and the ways the text before an id, or a line that opens a list, says all but something
+_LESS = r"(?:but|except\w*|exclud\w+|other than|apart from|aside from|without|minus|less|save(?: for)?|besides)"
+_ALL_BUT = re.compile(r"%s.*\b%s\b" % (_WIDE.pattern, _LESS), re.I)
+_BUT_THIS = re.compile(r"\b(?:except\w*|exclud\w+|other than|apart from|aside from)\b|\b(?:not|than|outside|beyond|bar(?:ring)?|%s)\s*"
+                       r"(?:(?:for|the|in|of|under|part|covered by|those)\s+|these\s*|following\s*|stor(?:y|ies)\s+|criteri(?:on|a)\s+)*[\s:(\[*_`]*$" % _LESS, re.I)
+_UNBOUND = r"^(?!.*(?:\b(?:of|in|for|from)|:)\s*[(*_`]*$).*"  # the text before an id does not say that the id is what it speaks of
+_REST = re.compile(_UNBOUND + r"\b(?:everything|anything|whatever|rest|remain\w*|else|others)\b", re.I)
+_ALL_LESS = re.compile(_UNBOUND + _WIDE.pattern, re.I)
+_LEFT_OUT = re.compile(r"^[\s,;:(\u2014\u2013-]*(?:is\s+|are\s+)?(?:excluded|excepted|aside|apart|omitted|left out|out of scope|not (?:included|covered))\b", re.I)
 _HASH_ID = re.compile(r"\b[A-Z]+#\d+")
 _LEVELS = {"U": 0, "AC": 1, "TC": 2}
 
@@ -736,9 +767,22 @@ def _line_ids(line, covers=False):
     return [p for ids in found for p in ids]
 
 
-_Epic = collections.namedtuple("_Epic", "ids covers out loose wide", defaults=(frozenset(), frozenset()))
+def _takes_all_but(line):
+    """Whether a line of Covers takes all but what it names, and so says nothing of whose any other item is: an exception
+    before its first id, `everything except [US#1]`, or more than it names taken there, `the rest ([US#1] is another's)`; one
+    made of a story after another id, `[US#2] and every story but [US#1]`; or an id it says is left out of all it takes, `all
+    stories, [US#1] excluded`. One made of a story it names, `[US#1], all but [AC#2]`, leaves only the rest of that story
+    undecided (_vague)."""
+    gaps, ids = _CITED.split(line), _CITED.findall(line)
+    return bool(_ALL_BUT.search(gaps[0]) or _BUT_THIS.search(gaps[0])
+                or ids and (_REST.search(gaps[0]) or _ALL_LESS.search(gaps[0]) and any(_LEFT_OUT.match(g) for g in gaps[1:]))
+                or any(re.match(r"\[(?:US#|U)\d+\]$", i) and _ALL_BUT.search(g) for i, g in zip(ids[1:], gaps[1:])))
+
+
+_Epic = collections.namedtuple("_Epic", "ids covers out loose wide but", defaults=(frozenset(), frozenset(), frozenset()))
 _Epic.__doc__ = """The id paths an Epic cites outside its Out of scope, those its Covers cites, and those its Out of scope names; of its
-Covers', those on a line that says anything beside its ids (loose), and those beside a word such as `all` or `rest` (wide)."""
+Covers', those on a line that says anything beside its ids (loose), those beside a word such as `all` or `rest` (wide), and those
+on a line that takes all but what it names, or in the list such a line opens (but)."""
 
 
 def _epic_ids(text):
@@ -766,7 +810,7 @@ def _epic_ids(text):
             lines[-1][1] += " " + line.strip()
         else:
             lines.append([where, line])
-    ids = {"out": set(), "covers": set(), "text": set()}
+    ids, but, opened = {"out": set(), "covers": set(), "text": set()}, set(), False
     for where, line in lines:
         got = _line_ids(line, where == "covers")
         if where == "out":  # what it names in a form that cannot be read is no evidence either way
@@ -775,6 +819,10 @@ def _epic_ids(text):
         if got is None or where == "covers" and not got and not line.rstrip().endswith(":"):
             return None
         ids[where].update(got)
+        if where == "covers":
+            opened = opened and bool(got) or not got and _takes_all_but(line)  # "Every story except:", and the list under it
+            if opened or _takes_all_but(line):
+                but.update(got)
         said = _CITED.sub(" ", line)
         if where == "covers" and not _BARE_LIST.match(said):
             loose.update(got)
@@ -783,7 +831,7 @@ def _epic_ids(text):
     cited = ids["covers"] | ids["text"]
     if not ids["covers"] or any("#" not in i[0] and not i[0].startswith("U") or len(i) == 2 and i[1].startswith("TC") for i in cited):
         return None
-    return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide))
+    return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide), frozenset(but))
 
 
 def epic_cites(text):
@@ -842,8 +890,8 @@ class _Up:
 
 
 def _whole(epic, stories):
-    """The PRD stories an Epic covers whole: its Covers cites them beside none of their own criteria."""
-    heads = {i[0] for i in epic.covers}
+    """The PRD stories an Epic covers whole: its Covers cites them beside none of their own criteria, and not as what it leaves out."""
+    heads = {i[0] for i in epic.covers - epic.but}
     return {h for h in heads if h.startswith("US#") and not any(h in stories.get(x, ()) for x in heads)}
 
 
@@ -859,7 +907,7 @@ def _bears(key, added, epic, up, also=frozenset()):
     specification items the Epic cites, name the item, one above it or one beneath it -- a PRD story being above each of
     its criteria -- or where the Epic covers its story whole; "no" where something written shows it is another's: the Epic's
     Out of scope, its Covers taking the item's story in part or not at all, a specification story it does not cite; else
-    "unsure", an item in no story that names none among them."""
+    "unsure", an item in no story that names none among them, and every other item where its Covers takes all but some."""
     path = _id_path(key)
     head = path[0]
     cited = epic.ids | {(x,) for x in up.linked} | {(_part(x),) for x in also}
@@ -879,7 +927,7 @@ def _bears(key, added, epic, up, also=frozenset()):
     if head.startswith("AD#"):
         return "unsure"  # a decision binds a requirement that does not name it
     if "#" not in head:
-        if not both or added and head in heads:
+        if not both or epic.but or added and head in heads:
             return "unsure"
         # a specification names the criteria and requirements it serves, and has no reason to name a use case or a metric
         takes = {h for h in prd if h.startswith(("AC#", "FR#"))} | {c for c, its in stories.items() if its & whole}
@@ -900,7 +948,7 @@ def _bears(key, added, epic, up, also=frozenset()):
         return "unsure"
     if mine and not mine & above and all((m,) in epic.out for m in mine):
         return "no"
-    if serves:
+    if serves or epic.but:
         return "unsure"
     if not both:
         return "no" if mine or of or head.startswith("US#") else "unsure"
@@ -985,18 +1033,18 @@ def _same_folder(a, b):
     return a == b
 
 
-def _judge(specs, ref, res):
+def _judge(specs, ref, res, output=None):
     """Give each stale link `touches` and `unsure` (document-lineage §6 step 3), read by the ids of the Epic it bears on:
     its own downstream where that is an epic.md, else the one Epic the walk reached, a document of whose own folder adds
-    the PRD and ARD ids its text cites. touches: the moved items _bears says yes to; unsure: those it cannot say, and text
-    moved outside every item. Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
+    the PRD and ARD ids its text cites, or, where the walk reached none, output, the epic.md the run rewrites. touches: the
+    moved items _bears says yes to; unsure: those it cannot say, and text moved outside every item. Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
     whose ids _epic_ids cannot tell, a copy not comparable, an upstream whose kind row has no `epic_ids`, or one in the
     Epic's own folder, whose ids are its own series, which the Epic does not name."""
     def text_of(path):
         blob = _blob_at(specs, ref, path)
         return (_cat_blob(specs, blob) if blob else None) or ""
 
-    epics = [d for d in res["walked"] if kind_of(d) == "epic"]
+    epics = [d for d in res["walked"] if kind_of(d) == "epic"] or [d for d in [output] if d and kind_of(d) == "epic"]
     cites = {}
     for link in res["stale"]:
         link["touches"] = link["unsure"] = None
@@ -2113,6 +2161,28 @@ def test_highest_is_a_link_that_matters():
     _with_repo(body)
 
 
+def test_the_epic_a_run_rewrites_is_the_epic_it_is_read_for():
+    """`/epics <EPIC>` checks what stands above the Epic and passes the Epic as its output: the links are read by that
+    Epic's ids, so the run that sent the user there to revise the Epic, and this one, name the same document to fix first."""
+    def body(r):
+        epic, _ = _epic_chain(r)
+        _edit(r, r.prd, "within one minute", "within two minutes")   # the specification's link: nothing the Epic cites
+        _edit(r, r.spec, "shall record the payment.", "shall log the payment.")  # the Epic's: cited
+        sent, out = check(r.root, "main", [epic]), os.path.join(r.root, epic)
+        _check("sent to the Epic", (sent["recommend"], sent["highest"]["downstream"]) == ("stop", epic), json.dumps(sent))
+        got = check(r.root, "main", [r.prd, r.spec], output=out)
+        _check("and not sent back", [(s["downstream"], s["touches"], s["unsure"]) for s in got["stale"]] == [(r.spec, [], [])]
+               and got["recommend"] == "proceed", json.dumps(got))
+        _check("no Epic, nothing told", check(r.root, "main", [r.prd, r.spec])["recommend"] == "stop")
+        _edit(r, r.prd, "### [US#1]: Pay by card", "### [US#1]: Pay by any card")  # now the Epic cites what the specification lags behind
+        sent, got = check(r.root, "main", [epic]), check(r.root, "main", [r.prd, r.spec], output=out)
+        _check("both send to the specification", [(c["recommend"], c["highest"]["downstream"]) for c in (sent, got)] == [("stop", r.spec)] * 2, json.dumps(got))
+        r.write(f"{os.path.dirname(epic)}/ard.md", ARD)
+        got = check(r.root, "main", [r.prd, r.spec], output=os.path.join(r.root, os.path.dirname(epic), "ard.md"))
+        _check("an output that is no Epic names none", got["stale"][0]["touches"] is None, json.dumps(got))
+    _with_repo(body)
+
+
 def test_cited_story_and_series():
     """A story cited with none of its criteria covers them all; an Epic that cites no id of an upstream's series cannot
     say what of it moved bears on it; and two ids are one only where they are."""
@@ -2376,6 +2446,28 @@ def test_a_story_taken_in_part_is_read_from_a_plain_list_alone():
         _check(f"no list, a neighbour's: {covers!r}", _reads(covers, "[AC#3]") == "no", str(_reads(covers, "[AC#3]")))
 
 
+def test_a_line_that_takes_all_but_something():
+    """A Covers line that takes everything but what it names says nothing of whose the rest is: an item it does not name is
+    undecided, a criterion of the story it leaves out too, and only an Out of scope that names the item gives it away."""
+    for covers in ("- all but [US#1]", "- everything except [US#1]", "- Every requirement except [US#1]", "- all stories other than [US#1]", "- the PRD without [US#1]",
+                   "- everything but the card story ([US#1])", "- the whole PRD, not [US#1]", "- [[PRD-1]] apart from paying by card, [US#1]", "- all but [AC#1]", "- all but [AC#1] of [US#1]",
+                   "- everything, [US#1] excluded", "- all stories ([US#1] is out of scope)", "- every requirement not in [US#1]", "- all stories outside [US#1]", "- every other story than [US#1]",
+                   "- the rest of the PRD ([US#1] is [[PRD-1-02]]'s)", "- everything else ([US#1] goes elsewhere)", "- whatever [US#1] leaves", "- [FR#4], and every other story but [US#1]",
+                   "Every story except:\n- [US#1]", "Everything but these:\n\n- [AC#1]\n- [US#1]", "### All but [US#1]"):
+        for key in ("[US#2]", "[AC#3]", "[FR#2]", "[SM#1]"):
+            _check(f"all but, not named: {covers!r} {key}", _reads(covers, key) == "unsure", str(_reads(covers, key)))
+        _check(f"all but, a criterion of the story left out: {covers!r}", _reads(covers, "[AC#2]") == "unsure", str(_reads(covers, "[AC#2]")))
+        _check(f"all but, given away: {covers!r}", _bears("[AC#3]", False, _epic_ids(_epic2(covers).replace("- Refunds.", "- Invoices ([AC#3]).")),
+                                                         _says("prd", (PRD2, PRD2), PRD2, "", _epic_ids(_epic2(covers)))) == "no")
+    _check("all but, of the specification", _reads("- [US#1], [AC#1]\n- all but [U01]", "[U02]/[AC01]", kind="specification", spec=SPEC2) == "unsure")
+    for covers in ("- [US#1], all but [AC#2]", "- every criterion of [US#1] but [AC#2]", "- [US#1] without [AC#2]", "- Every card payment: [US#1]", "- all criteria of [US#1]", "- [US#1] \u2014 all but refunds",
+                   "- Pay without an account ([US#1])", "- [AC#1], not [US#1]", "- [US#1], everything but the footer", "- everything in [US#1]", "- the rest of [US#1]", "- Everything about cards: [US#1]", "- The pay-by-card story ([US#1])",
+                   "All of it:\n- [US#1]"):
+        _check(f"a story named, less a part of it: {covers!r}", _reads(covers, "[AC#3]") == "no", str(_reads(covers, "[AC#3]")))
+    got = _advice(_epic2("- all but [US#1]"), "prd", ("within one minute", "within two minutes"))
+    _check("all but: the advice", got == ([], ["[AC#3]"], "neither"), str(got))
+
+
 def test_prose_beside_an_id_is_no_list():
     """What another line of an Epic says beside an id names no more than the id: only Covers is a list."""
     for line in ("[[PRD-1-02]] delivers [US#2] and its API.", "The gateway interface from [AD#1] and [AD#2].", "Needs [AD#1] plus the sandbox account.",
@@ -2503,6 +2595,93 @@ def test_accepted_from_covers_only_what_it_was_built_on():
         accept(os.path.join(r.root, folder, "_conformance.md"), check(r.root, "main", [design]))
         res = check(r.root, "main", [own, design], accepted_from=[os.path.join(r.root, folder, "_conformance.md")])
         _check("a record of acceptances alone", res["stale"] == [], json.dumps(res))
+    _with_repo(body)
+
+
+def test_a_change_after_an_accepted_one_is_judged_alone():
+    """A link whose upstream moved again after an acceptance lists what the accepted copy did not hold yet, and is judged by
+    that: the change accepted already asks for nothing, and one accepted and then changed again is reported like any other."""
+    MINUTE, HOUR = "within one minute", "within one hour"
+    CARD = ("charged once", "charged twice")
+
+    def world(covers, *steps):
+        """(changed, added, withdrawn, touches, unsure, recommend, whether an accepted copy is named) of the Epic's link to the
+        PRD after each step: an (old, new) edit of the PRD, or "accept", by the Epic's own specification."""
+        out = []
+
+        def body(r):
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            epic, own = f"{folder}/epic.md", f"{folder}/specification.md"
+            os.makedirs(os.path.join(r.root, folder))
+            r.write(r.prd, PRD2)
+            r.commit()
+            r.write(epic, _epic2(covers))
+            stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd], []))
+            r.commit()
+            r.write(own, SPEC)
+            stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [epic], []))
+            for step in steps:
+                if step == "accept":
+                    accept(os.path.join(r.root, own), check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)]))
+                    continue
+                if step == "forget":  # the accepted blob is one the clone does not hold
+                    r.write(own, re.sub(r"(accepted:\n  - path: .*\n    blob: ).*", r"\g<1>" + "e" * 40, r.read(own)))
+                    continue
+                if step == "lose":  # its history names the accepted blob, and the clone does not hold it
+                    blob = r.run("rev-parse", f"main:{r.prd}")
+                    os.unlink(os.path.join(r.root, ".git", "objects", blob[:2], blob[2:]))
+                    continue
+                _edit(r, r.prd, *step)
+            res = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)])
+            for s in res["stale"]:
+                out.append((s["changed"], s["added"], s["withdrawn"], s["touches"], s["unsure"], res["recommend"], bool(s["accepted_copy"])))
+            out.append(len(res["accepted"]))
+        _with_repo(body)
+        return out
+    two, one = "- [US#2], [AC#3], [AC#4]", "- [US#1], [AC#1], [AC#2]"
+    AC5 = ("shows the reason.\n", "shows the reason.\n- [AC#5] It is logged.\n")
+    for name, covers, steps, want in (
+            ("accepted", two, [(MINUTE, HOUR), "accept"], [1]),
+            ("another Epic's criterion after it", two, [(MINUTE, HOUR), "accept", CARD], [(["[AC#1]"], [], [], [], [], "proceed", True), 0]),
+            ("the accepted one, changed again", two, [(MINUTE, HOUR), "accept", (HOUR, "within one day"), CARD],
+             [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", True), 0]),
+            ("the accepted one, put back", two, [(MINUTE, HOUR), "accept", (HOUR, MINUTE), CARD], [(["[AC#1]"], [], [], [], [], "proceed", True), 0]),
+            ("one of two accepted ones, put back", two, [(MINUTE, HOUR), CARD, "accept", (HOUR, MINUTE)], [1]),
+            ("a note after it", two, [(MINUTE, HOUR), "accept", ("## Use cases", "## Engineering review\n\n- [ ] a note\n\n## Use cases")], [1]),
+            ("a criterion accepted as new, then changed", one, [AC5, "accept", ("It is logged.", "It is logged twice.")],
+             [([], ["[AC#5]"], [], [], ["[AC#5]"], "neither", True), 0]),
+            ("two acceptances, the later one counts", two, [(MINUTE, HOUR), "accept", CARD, "accept", ("in euro", "in dollars")], [(["[FR#1]"], [], [], [], [], "proceed", True), 0]),
+            ("an accepted copy the clone lacks", two, [(MINUTE, HOUR), "accept", "forget", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            ("an accepted copy lost from the clone", two, [(MINUTE, HOUR), "accept", "lose", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            ("nothing accepted", two, [(MINUTE, HOUR), CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0])):
+        got = world(covers, *steps)
+        _check(f"since an acceptance: {name}", got == want, f"{got} != {want}")
+
+
+def test_the_newest_of_several_acceptances():
+    """Two documents of the unit accepted two copies: the newer one is the base, in whichever order they are given; and an
+    acceptance by a document not built on the stale one is no base."""
+    def body(r):
+        epic, _ = _epic_chain(r, _epic2("- [US#2], [AC#4]"))
+        folder = os.path.dirname(epic)
+        docs = [f"{folder}/specification.md", f"{folder}/design.md"]
+        for n, doc in enumerate(docs):
+            r.write(doc, "---\nkind: x\n---\n# X\n")
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [epic], []))
+            _edit(r, r.prd, "within one minute" if not n else "within 2 minutes", f"within {n + 2} minutes")
+            accept(os.path.join(r.root, doc), check(r.root, "main", [epic]))
+            r.commit()
+        _edit(r, r.prd, "to pay by card, so", "to use a card, so")
+        for given in (docs, docs[::-1]):
+            res = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, d) for d in given])
+            link = next(s for s in res["stale"] if s["downstream"] == epic)
+            _check(f"the newer acceptance, given {given[0][-9:]} first", (link["changed"], res["recommend"]) == (["[US#1]"], "proceed"), json.dumps(res))
+        other = f"{r.dir}/other.md"
+        r.write(other, r.read(docs[1]))
+        stamp(r.root, "main", os.path.join(r.root, other), capture(r.root, "main", [r.prd], []))
+        accept(os.path.join(r.root, other), {"stale": [{"upstream": r.prd, "current": {"blob": r.run("rev-parse", f"main~1:{r.prd}")}}]})
+        link = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, other)])["stale"][0]
+        _check("not built on it", link["accepted_copy"] is None and "[AC#4]" in link["changed"], json.dumps(link))
     _with_repo(body)
 
 
