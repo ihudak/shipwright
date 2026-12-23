@@ -1,6 +1,6 @@
 ---
 name: drift-reader
-description: "Judges, for /docs-drift, whether the changes in the files a finished documentation page rests on touch that page. Reads the run's copies of the page, of both versions of each changed file and of their difference, and answers touched, quoting each sentence the change makes false or incomplete beside its changed line; not-touched, with a reason; or cannot-tell. It holds no shell, reads no repository and writes nothing. The orchestrator pins it to the §2 Opus reasoning chain."
+description: "Judges, for /docs-drift, whether the changes in the files a finished documentation page rests on touch that page. Reads the run's copies of the page, of both versions of each changed file and of their difference, and answers touched, quoting the sentences the change makes false or incomplete, each beside its changed line; not-touched, with a reason; or cannot-tell. It holds no shell, reads no repository and writes nothing. The orchestrator pins it to the §2 Opus reasoning chain."
 tools: ["Read", "Grep", "Glob"]
 ---
 

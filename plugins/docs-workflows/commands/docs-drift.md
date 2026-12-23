@@ -1,6 +1,6 @@
 ---
 name: docs-drift
-description: "Lists the finished documentation pages whose recorded sources have changed since each page was read against them, with each sentence a change may have made wrong beside that change. Compares the evidence a verified or published page records with its repository's default branch, has an Opus reader judge at most 20 changed pages a run, and names every page it could not compare, and why. Use on a cadence, or name unit ids. A list to look at, not a verdict: it moves no unit, edits no page and commits nothing in the docs repository."
+description: "Lists the finished documentation pages whose recorded sources have changed since each page was read against them, with the sentences a change may have made wrong, each beside that change. Compares the evidence a verified or published page records with its repository's default branch, has an Opus reader judge at most 20 changed pages a run, and names every page it could not compare, and why. Use on a cadence, or name unit ids. A list to look at, not a verdict: it moves no unit, edits no page and commits nothing in the docs repository."
 allowed-tools: Read Write Bash Glob Grep Task Skill
 disable-model-invocation: true
 ---
@@ -21,7 +21,7 @@ Find the finished documentation pages a source change has touched: $ARGUMENTS
 
 **A call of `drift-compare.py`** is one Bash call, with a timeout of 600000 ms. It has answered only where it exits 0 and prints what its step names. On anything else, `<its line>`, in a stop below, is the one line it wrote to stderr, whose text is fixed, or `exited <n>` where it wrote no such line.
 
-**Ending early.** **Every stop in this command takes the same route, and each site says so.** A stop is still a run: it prints its line — its `DOCS_DRIFT_*` line, or the line its site gives — **skips to the Phase 5 report**, which states the stop, and then runs the **emitter tail (Phases 6–8)** — so its cost and feedback are recorded and `commit-artifacts` runs as the last action, the family invariant every command writing into `$SPECS_PATH` holds. That is what *takes the stop route* means below. **Five ends take no tail, and this command declines it by its own statement:** `DOCS_DRIFT_UNKNOWN_FLAG`, `DOCS_DRIFT_ARGUMENTS`, a run-flag stop, a *Cancel* at the repository ladder, and `DOCS_DRIFT_NOT_A_REPOSITORY`. Each ends before a target is resolved and before the specs preflight, with nothing read or written; a cost or feedback entry would record a run that did nothing, so the run prints its line and ends, recording nothing. Beyond the five, a start `python3` cannot run, which the specs-git skill stops at Phase 0 step 4, after the target, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none either. **A page, a clone or a specs repository that cannot be compared is not a stop**: the report names it and why, and the run goes on.
+**Ending early.** **Every stop in this command takes the same route, and each site says so.** A stop is still a run: it prints its line, **skips to the Phase 5 report**, which states the stop, and then runs the **emitter tail (Phases 6–8)** — so its cost and feedback are recorded and `commit-artifacts` runs as the last action, the family invariant every command writing into `$SPECS_PATH` holds. That is what *takes the stop route* means below. **Five ends take no tail, and this command declines it by its own statement:** `DOCS_DRIFT_UNKNOWN_FLAG`, `DOCS_DRIFT_ARGUMENTS`, a run-flag stop, a *Cancel* at the repository ladder, and `DOCS_DRIFT_NOT_A_REPOSITORY`. Each ends before a target is resolved and before the specs preflight, with nothing read or written; a cost or feedback entry would record a run that did nothing, so the run prints its line and ends, recording nothing. Beyond the five, a start `python3` cannot run, which the specs-git skill stops at Phase 0 step 4, after the target, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none either. **A page, a clone or a specs repository that cannot be compared is not a stop**: the report names it and why, and the run goes on.
 
 ---
 
@@ -106,7 +106,7 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
    No option is recommended: only the person knows those paths. *Leave them out* gives each the word `left-out`. *Cancel* prints `Cancelled at the question — no page was compared.` and takes the stop route. A free-text answer naming one of the three, and no other, is that one; any other is asked again.
 
 3. **The default branch, then the fetch**, for each clone with no word, a clone two entries share taken once, up to four side by side:
-   1. **`origin`**, by §4's origin test. `origin test 1` says that the clone has none.
+   1. **`origin`**, by §4's origin test.
    2. **The branch, before the fetch.** With no `origin`, it is the local `main`, then `master`, each tested as §4's opening tests it. Otherwise it is the name `read-only-repos` §3's chain gives, tested as that section says; an exhausted chain takes no local branch in its place.
    3. **No fetch**, and `how` says why: with no `origin`, `no-origin`; where `test -w '<clone>' && test -w '<clone>/.git'` fails (`read-only-repos` §1), `read-only`; where the origin test printed neither `origin test 0` nor `origin test 1`, `failed`.
    4. **Otherwise ask `origin` for its branch, then fetch**, each in one Bash call a clone with a timeout of 65000 ms. The clone may have recorded no default branch, or one that `origin` has renamed since, so this call asks, writing nothing; `<branch>` is the name the chain's rung 1 gave, the one the clone recorded, and is nothing where rung 2 or 3 gave the name, which is a guess, or where the chain gave none:
@@ -114,15 +114,17 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
       ```bash
       r=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 60 git -c credential.interactive=false -c safe.bareRepository=explicit -C '<clone>' ls-remote --symref origin HEAD 'refs/heads/<branch>' 2>/dev/null) && printf '%s\n' "$r" | python3 -I -X utf8 -c 'if 1:
           import re, sys
-          b, h = sys.argv[1], ""
+          b, h, d = sys.argv[1], "", ""
+          ok = lambda x: re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", x, re.ASCII)
           for l in sys.stdin.buffer.read().decode("utf-8", "replace").split("\n"):
               v, _, n = l.partition("\t")
-              if n == "refs/heads/" + b: h = b; break
-              if n == "HEAD" and v.startswith("ref: refs/heads/"): h = v[16:]
-          print("branch " + h if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", h, re.ASCII) else "no branch")' '<branch>'
+              if n == "refs/heads/" + b: h = b
+              if n == "HEAD" and v.startswith("ref: refs/heads/"): d = v[16:]
+          h = h or d
+          print("branch " + h + (" default " + d if d != h and ok(d) else "") if ok(h) else "no branch")' '<branch>'
       ```
 
-      `branch <name>` gives the name: the recorded one, where `origin` still has it, else the one its HEAD names. After `no branch` the clone has none. On anything else `origin` did not answer, and the chain's name stands. Where that leaves a name, make §4 step 2's fetch: `fetch exit 0` is `now`; any other exit, or no such line, is `failed`.
+      `branch <name>` gives the name: the recorded one, where `origin` still has it, else the one its HEAD names. ` default <other>` after it says that `origin` keeps the recorded branch and calls another its default: the comparison is at `<name>`, and the report's *Target* says so. After `no branch` the clone has none. On anything else `origin` did not answer, and the chain's name stands. Where that leaves a name, make §4 step 2's fetch with one setting more, `-c 'remote.origin.fetch=+refs/heads/<name>:refs/remotes/origin/<name>'`, directly before `-C`: git adds it to the refspecs the clone configures, so the ref this run compares at is fetched also where they leave that branch out. `fetch exit 0` is `now`; any other exit, or no such line, is `failed`.
 
    A clone these leave with no name is `no-default`. `branch` is the name, and `ref` is `refs/heads/<name>` with no `origin`, else `refs/remotes/origin/<name>`.
 
@@ -154,7 +156,7 @@ One Bash call, with an `--id '<unit-id>'` for each unit id given:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" compare --repo '<top>' --work '<work>' --today "$(date +%F)" > '<work>/compare.json' && python3 -I -X utf8 -c 'import json, sys; print("read:", *[p["k"] for p in json.load(open(sys.argv[1], encoding="utf-8"))["pages"] if p["state"] == "read"])' '<work>/compare.json'
 ```
 
-Exit 0 prints one line, `read:` and the number `<k>` of each page the reader is to read, in the order it reads them, at most 20. Anything else stops: `DOCS_DRIFT_COMPARE: drift-compare.py compare: <its line> — mend what that names, and run /docs-workflows:docs-drift again; a sources.json it names is this run's own file, which the next run writes afresh.` Then take the stop route. Never read `compare.json` yourself: the report says what it holds.
+Exit 0 prints one line, `read:` and the number `<k>` of each page the reader is to read, at most 20. Anything else stops: `DOCS_DRIFT_COMPARE: drift-compare.py compare: <its line> — mend what that names, and run /docs-workflows:docs-drift again; a sources.json it names is this run's own file, which the next run writes afresh.` Then take the stop route. Never read `compare.json` yourself: the report says what it holds.
 
 ---
 
@@ -162,13 +164,13 @@ Exit 0 prints one line, `read:` and the number `<k>` of each page the reader is 
 
 **With no number after `read:`, no reader runs**: go to Phase 5. Otherwise read `backlog-run.md` §14. Where the session names no scratchpad directory, say once that the reader's files lie in `<work>`, outside the project, so that each of its reads may ask for permission. Then take the pages in that line's order, in groups of at most four, a group's dispatches in one response, each page through these steps:
 
-1. **The copies.** `command rm -rf -- '<work>/p<k>' && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" copies --repo '<top>' --work '<work>' --page <k>`, since `copies` writes over no folder, prints `{"folder": "<work>/p<k>"}`: the page, and both versions and the difference of each changed file. On any other answer nothing is dispatched for the page: write to `<work>/p<k>.json`, with the Write tool, the object it printed, `{"refused": "<word>"}`, or `{"refused": "not-copied"}` where it printed none, and the page is done.
+1. **The copies.** `command rm -rf -- '<work>/p<k>' && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" copies --repo '<top>' --work '<work>' --page <k>` prints `{"folder": "<work>/p<k>"}`: the page, and both versions and the difference of each changed file. On any other answer nothing is dispatched for the page: write to `<work>/p<k>.json`, with the Write tool, the object it printed, `{"refused": "<word>"}`, or `{"refused": "not-copied"}` where it printed none, and the page is done.
 2. **The reader.**
 
 → Agent (subagent_type: "docs-workflows:drift-reader", model: `<implementation_model — §2 Opus chain; under §10, run_flags.enforced_model>`):
   > "Judge whether the changes in this folder touch its page: [the folder `copies` printed]"
 
-3. **Its answer, tested.** Write the JSON object of its reply, as it gave it, to `<work>/p<k>.json` with the Write tool; for a reply that holds none, or a dispatch that failed, write `{}`. Run §14's program, its held file `<work>/p<k>.json` and its copy `<work>/p<k>/page.md`, and, whatever it answers, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" quotes --work '<work>' --page <k>`. `{"held": true}`: the page is done.
+3. **Its answer, tested.** Write the JSON object of its reply, as it gave it, to `<work>/p<k>.json` with the Write tool; for a reply that holds none, or a dispatch that failed, write `{}`. Run §14's program, its held file `<work>/p<k>.json` and its copy `<work>/p<k>/page.md` — what it prints is not reported, since `quotes` and `report` test the settled answer — and, whatever it answers, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" quotes --work '<work>' --page <k>`. `{"held": true}`: the page is done.
 4. **Once more, and no third time.** Where `quotes` prints `"held": false`, or gives no answer, dispatch the reader again as in step 2, the text adding, on a line of its own, `Your earlier answer did not hold: <word>` — `<word>` its `why`, or `not tested` where it gave no answer. The new answer replaces the file: `command rm -f -- '<work>/p<k>.json'`, since §14's program may have written it since you did, then write it and run §14's program as in step 3. The page is done, whether that answer holds or not: `report` tests it, and lists the page as *cannot tell* where it does not.
 
 ---
@@ -193,6 +195,7 @@ Run flags: [the `Run flags: …` line, repeated, whenever Phase 0 printed one �
 
 ### Target
 Docs repo: <resolved directory>  (resolved via: <the rung that answered>)   Top level: <top>
+Not origin's default: [one for each such clone: <clone>: compared at <name>, which origin keeps, while its default is now <other> — where your pages follow <other>, run git -C '<clone>' fetch origin '+refs/heads/<other>:refs/remotes/origin/<other>' && git -C '<clone>' remote set-head origin '<other>', then this command again — omit this line otherwise]
 Profile rewritten: [`.dev-workflows/docs-profile.yml`, rewritten without the user part by this run's redaction — commit it — only where Phase 2's redaction printed its credential line; omit this line otherwise]
 Left behind: [a scratch path the scratch test refused — omit this line otherwise]
 
@@ -200,7 +203,7 @@ Left behind: [a scratch path the scratch test refused — omit this line otherwi
 <each distinct line, verbatim | omit the section where there is none>
 
 ### Next step
-[For each page that needs a look, read step 8 of *The documentation route* (`${CLAUDE_PLUGIN_ROOT}/docs/docs-workflow.md`) before changing it. Where the page is still right, set the `ref` of each evidence entry behind the change to the full commit the report's last group gives, or take the entry out where the path it names is gone, and commit the page, or it comes back on every run. Where it is wrong, what comes first turns on its unit's status: a `verified` page is published before a word of it changes. For a page the reader could not tell of, not compared, compared in part, or changed and not read: cure what its line names — run its command, make the clone, correct the path or the entry, set `$SPECS_PATH`, or do what this run's notice says of the specs repository — then `/docs-workflows:docs-drift <its unit id>`; where nothing there can be cured, read the page against its sources yourself, then as above. For a repository NOT FETCHED: fetch it yourself, then run again. For a page past its review date: read it again, and give it a new `review_by` where it is right, else step 8. Where no page is finished: `/docs-workflows:docs-verify --next` checks the next drafted one. Where the report lists none of these: nothing to do until the product moves. Where the run stopped: the one thing its line says to change; where it was cancelled, nothing.]
+[For each page that needs a look, read step 8 of *The documentation route* (`${CLAUDE_PLUGIN_ROOT}/docs/docs-workflow.md`) before changing it. Where the page is still right, set the `ref` of each evidence entry behind the change — of every entry, where the report does not name each changed file — to the full commit the report's last group gives for its repository, or, where the path it names is gone, point the entry at the path that holds that code now, with that `ref`, and take it out only where nothing took its place; and commit the page, or it comes back on every run. Where it is wrong, what comes first turns on its unit's status: a `verified` page is published before a word of it changes. For a page the reader could not tell of, not compared, compared in part, or changed and not read: cure what its line names — run its command, make the clone, correct the path or the entry, set `$SPECS_PATH`, or do what this run's notice says of the specs repository — then `/docs-workflows:docs-drift [<the path this run was given>] <its unit id>`; where nothing there can be cured, read the page against its sources yourself, then as above. For a repository NOT FETCHED: fetch it yourself, then run again. For a page past its review date: read it again, and give it a new `review_by` where it is right, else step 8. Where no page is finished: `/docs-workflows:docs-verify --next` checks the next drafted one. Where the report lists none of these: nothing to do until the product moves. Where the run stopped: the one thing its line says to change; where it was cancelled, nothing.]
 ```
 
 The `### Next step` is guidance only, never auto-invoked, by `Skill(skill: "workflows-core:reference", args: "next-phase-offer not-pipeline")`'s *Not pipeline nodes*. **It carries no `<merge-clause>`**: `workflows-core:next-phase-offer`'s *merge-clause rule* applies where an offer names a downstream command whose `require-on-main` gate is fed by *this run's own artefact*, and this run writes no deliverable, in the documentation repository or in `$SPECS_PATH`.
@@ -261,9 +264,9 @@ Otherwise (not skipping), invoke `Skill(skill: "workflows-core:reference", args:
 
 ## Invariants (always enforced)
 
-- NEVER write anywhere but the profile's redaction (Phase 2 step 1), what the one fetch of each clone's `origin` writes, `<work>`, and the bookkeeping paths inside `$SPECS_PATH`: in the documentation repository no page, backlog, status, branch or commit; in a clone no branch switched, nothing pulled and no file touched
+- NEVER write anywhere but the profile's redaction (Phase 2 step 1), what the one fetch of each clone's `origin` writes — the ref of the branch compared at among it, also where the clone's own refspecs leave it out — `<work>`, and the bookkeeping paths inside `$SPECS_PATH`: in the documentation repository no page, backlog, status, branch or commit; in a clone no branch switched, nothing pulled and no file touched
 - NEVER name a path in a git call as a source repository before the clone test's `test -e '<path>/.git'` has succeeded on it, and NEVER fetch or read a clone outside `"${REPOS_PATH:-/workspace}"` but on the question's *Read them*
-- NEVER print a message of git's: the program words every cause, and this body's git calls discard their error output
-- NEVER say that a page is right, and NEVER call unchanged a page the run did not compare: the program writes the report, and the run prints it as it stands
+- NEVER print a message of git's
+- NEVER say that a page is right, and NEVER call unchanged a page the run did not compare
 - NEVER resolve docs grounding (`workflows-core:docs-grounding`): this command compares files and authors no prose
 - ALWAYS run `specs-preflight` at Phase 0 step 4, keyless, and `commit-artifacts` as the last action (`workflows-core:specs-repo-git`) on every run past Phase 0 step 3, save where *Ending early* says that no tail runs
