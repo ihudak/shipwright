@@ -7,7 +7,8 @@ its own record and parallel sessions never share a file. after-merge.py is its c
 
 A record holds FIELDS, NULLABLE's of them perhaps null. host is "" for an origin that is a local path. origin's URL is
 never a field, since it can hold a credential. specs says which specs repository key belongs to, as specs_name gives it:
-two specs repositories can hold the same key. A record of kind specs whose specs is null is of its own host and slug.
+two specs repositories can hold the same key. A record of kind specs whose specs is null is of its own host and slug,
+and a record read that lacks the field reads as null.
 
 A record is data: write() and read_all() both check every field, and a branch or base outside safe_branch's class is
 refused, so no caller hands git a name that reads as an option or runs in a shell. This module imports nothing of
@@ -117,7 +118,7 @@ def _read(path):
         rec = json.loads(data.decode("utf-8"))
     except (ValueError, RecursionError):
         raise ValueError("not JSON")
-    return _validated(rec)
+    return _validated(dict({"specs": None}, **rec) if isinstance(rec, dict) else rec)
 
 
 def held(host, slug, branch):

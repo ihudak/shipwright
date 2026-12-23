@@ -30,7 +30,7 @@ Neither line names the value that failed.
 
 ## The call
 
-Make one Bash call, with a timeout of 60000 ms, `<flags>` being the argument's flags in their order, each value between single quotes exactly as it was given:
+Make one Bash call, with a timeout of 60000 ms, `<flags>` being the argument's flags in their order, each value between single quotes exactly as it was given. The record also says which specs repository the key is of, the one `$SPECS_PATH` names in the call: where this run works in another than its environment's — at a path the user gave when asked, or in the tree of a unit addressed by its path — write `SPECS_PATH='<path>' ` directly after `err=$(`, `<path>` being its top level, and leave that out where it holds a character step 3 does not allow in `--repo`'s value:
 
 ```bash
 said='after-merge: the pull request was not recorded ('
