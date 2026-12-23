@@ -5,21 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.126.0] — 2026-12-23
+## [1.127.0] — 2026-12-23
 
 For `dev-workflows` 4.75.0 and `product-workflows` 3.104.1.
 
 ### Added
 
-- **On GitLab the push opens the merge request.** Every handoff in the specs repository, and `/promote-decisions`, `/apply-decisions` and `/init-architecture` in the architecture repository, now ask GitLab for the merge request in the push itself, with its title and text, and print its link. That needs no `gh`, no `glab` and no token: the right to push is enough. Until now the push landed, `gh` failed, and the outcome line said that no request was opened. Whether an origin is a GitLab is what its server says, never its name.
+- **On GitLab the push opens the merge request.** Every handoff in the specs repository, and `/promote-decisions`, `/apply-decisions` and `/init-architecture` in the architecture repository, now ask GitLab for the merge request in the push itself, with its title and text, and print its link. That needs no `gh`, no `glab` and no token: the right to push is enough. Until now the push landed, `gh` failed, and the outcome line said that no request was opened. Whether an origin is a GitLab is what its server says, never its name. A text longer than a push can carry, about 65,000 bytes, is cut, and the run says so.
 - **`forge`**, a skill and a script, for a command that pushes a branch of its own.
 
 ### Changed
 
-- **What a person wrote on an open merge request stays**: a later push of the branch adds its commits and sends no title, text or target.
+- **What a person wrote on an open merge request stays**: a later push of the branch adds its commits and sends no title, text or target, nor does a push made where the open requests could not be read.
 - **`/promote-decisions` asks on GitLab which waiting merge requests were closed**, since git does not show it, and a record whose request was closed can be proposed again.
 
-## [1.125.0] — 2026-12-23
+## [1.126.0] — 2026-12-23
 
 For `/dev-workflows:design` 4.74.0 and `/product-workflows:specify` 3.104.0.
 
@@ -27,6 +27,26 @@ For `/dev-workflows:design` 4.74.0 and `/product-workflows:specify` 3.104.0.
 
 - **`sibling-epics`**, a reference, a skill and a script: what the other Epics of a PRD say about one of them, merged or on a branch — the passages that name it, the files its design and theirs both change, and the threats their designs have taken. It fetches origin's `design/`, `spec/` and `epics/` branches first, reads git objects alone and judges nothing. A sibling's document nobody has committed is not seen.
 - **`sibling-reader`**, a read-only Opus agent that reads those passages and returns work a sibling hands to this Epic, what this Epic rests on that a sibling does not hold, and one thing two designs both take, each with both sides quoted.
+
+## [1.125.0] — 2026-12-23
+
+Corrects what 1.122.0 advises when a document has changed since another was built from it. With `dev-workflows` 4.73.16 and `product-workflows` 3.103.2, whose `/design` and `/specify` do not run beside an older `workflows-core`.
+
+### Added
+
+- **`document-lineage` has a new entry point, `session-inputs`**: `/specify` and `/design` keep, in their session file, the version of each document the settled stages were built on, and a resumed run says what changed since. `lineage.py` gains `keep` and `resume` for it. A session file from an earlier release cannot say, and the run tells you so once.
+
+### Fixed
+
+- **A change you accepted is not put to you again because the document changed once more.** The question is now about what changed after the copy you accepted, and says that the earlier change was accepted.
+- **A line under an Epic's `## Covers` such as `all stories but [US#1]` no longer reads as covering `[US#1]` alone.** What such a line does not name is left undecided, where *proceed* was recommended before. This is a rule of thumb about prose and can miss a wording, so list the ids an Epic takes; `document-lineage` §6 says what it reads.
+- **A run on one Epic reads the links above that Epic by its ids**, so `/epics <EPIC>` does not recommend revising a document above the Epic where the command that sent you there did not, unless that command had accepted it in its own record.
+- **While a run works**, a document that lands on the default branch for the first time, such as a first ARD, is named; an input that is gone is named whatever else changed; and a checkout that is behind a merge is noticed where it was missed.
+- **A change taken in while a run works** is written where a later session reads it only once it is built in (`document-lineage` §8). `/design` wrote it at your answer.
+
+### Changed
+
+- `lineage.py check` gives `accepted_copy` on a stale link, `moved` gives `landed`, and a capture also holds the commit the default branch stood at.
 
 ## [1.124.2] — 2026-12-23
 

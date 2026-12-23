@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.75.0] — 2026-12-23
 
-With `workflows-core` 1.126.0.
+With `workflows-core` 1.127.0.
 
 ### Added
 
@@ -15,12 +15,27 @@ With `workflows-core` 1.126.0.
 
 ## [4.74.0] — 2026-12-23
 
-With `workflows-core` 1.125.0.
+With `workflows-core` 1.126.0.
 
 ### Added
 
 - **`/design` reads what the PRD's other Epics say**, on a per-Epic design. It asks about work they hand to this Epic, anything this one rests on that they do not hold, and one thing two designs both take, such as a default server on the same port in one nginx file: two designs that did passed their reviews apart and could not have been deployed together. It looks again before the handoff, for what others merged or pushed meanwhile. Nothing stops the run.
 - **The threat review offers another design's answer** to a deferred threat that design has taken, in place of proposing to return it to the architect.
+
+## [4.73.16] — 2026-12-23
+
+Needs `workflows-core` 1.125.0: beside an older one `/design` stops.
+
+### Fixed
+
+- **`/fix` keeps a fix that touches a sanctioned ARD deviation.** A departure from an ARD Rule that the Epic, the specification or the design records came back from the review as a `BLOCKER`, and the fix was handed to `/implement`. It is now noted for the architect. One that no document records is handed over as before.
+- **`/design`, resumed where its run folder is not** — on another machine, or in a container whose home was not kept — says which of its documents changed since the settled stages were built on them, and goes back over what rests on them.
+- **A change `/design` takes in while it works is recorded only once it is built in.** A session that ended between your answer and the edit left the change recorded as done, and nothing asked about it again.
+- **`/design` on an Epic names the first ARD or threat model that lands in the PRD folder** while it works.
+
+### Changed
+
+- The pages of `/design`, `/implement` and `/conformance` say in which cases revising first is always recommended, and that only what changed after an accepted change counts.
 
 ## [4.73.15] — 2026-12-23
 

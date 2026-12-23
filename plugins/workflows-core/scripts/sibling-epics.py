@@ -62,7 +62,7 @@ class Stop(Exception):
 
 
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
-FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)-[^/]+$" % KEY)
+FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)(?:-[^/]+)?$" % KEY)
 FOUND_IN = "+refs/heads/%s/*:refs/remotes/origin/%s/*"
 KINDS = ("epic", "prd", "brd")  # what a folder's carrier may say it is
 BRANCH_RE = re.compile(r"^(?:design|spec|epics)/")
@@ -152,14 +152,15 @@ def entries(root, ref, parent, own):
     return out
 
 
-def documents(root, sha, parent, own):
+def documents(root, sha, parent, own, folder):
     """(each document of a sibling: (key, name, state, branch, blob, local), merged ones first; the refs git could not list).
     local: only this clone holds the branch in that state."""
     unlisted = []
     held = entries(root, sha, parent, own)
     if held is None:
         raise Stop("git could not list --specs at --ref")
-    found = [(k, n, "merged", None, blob, False) for (k, n), (blob, _) in held.items() if k != own]
+    ours = lambda k, path: k == own or path.rpartition("/")[0] == folder  # whatever that folder's name reads as
+    found = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in held.items() if not ours(k, path)]
     refs = (git(root, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/remotes/origin", "refs/heads") or "").split()
     for ref in refs:
         short = re.sub(r"^refs/(?:heads|remotes/origin)/", "", ref)
@@ -175,7 +176,7 @@ def documents(root, sha, parent, own):
         base = (git(root, "merge-base", sha, ref) or "").split()
         before = (entries(root, base[0], parent, own) if base else {}) or {}
         for (k, n), (blob, path) in now.items():
-            if k == own or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
+            if ours(k, path) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
             if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", parent) or "").strip():
                 continue  # it landed, and has been revised or moved since
@@ -305,7 +306,7 @@ def answered(text):
 
 def fetched(specs, cap=FETCH):
     """Whether origin's design/, spec/ and epics/ branches were fetched now, one deleted there removed here: best-effort and
-    capped; None with no origin. The clone's own ssh settings hold; in a session of its own, nothing it starts can prompt, and
+    capped; None with no origin. The clone's own ssh settings hold; in a session of its own, nothing it starts can prompt in the terminal, and
     at the cap all of it ends."""
     if not (git(specs, "config", "--get", "remote.origin.url") or "").strip():
         return None
@@ -373,7 +374,7 @@ def collect(specs, ref, key, folder, out, draft, since):
     res = {"names": [], "shared": [], "threats": []}
     index = {"epic": key, "ref": sha, "fetched": fetched(specs), "known": sorted(known), "documents": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
     shared, merged = {}, {}
-    listed, unlisted = documents(specs, sha, parent, key)
+    listed, unlisted = documents(specs, sha, parent, key, folder)
     index["unread"] = [{"key": None, "name": None, "state": "branch", "branch": b} for b in unlisted]
     for k, name, state, branch, blob, local in listed:
         if (k, name, blob) in known:
@@ -652,6 +653,10 @@ def selftest():
         # the carrier says the key, whatever the folder's name reads as, and a deeper name is no copy of this Epic
         x = World(tmp, "says", dict({PRD + "EPIC-ACME-1-07-x/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 seven.\n", PRD + "EPIC-ACME-1-07-x/epic.md": "---\r\nkey: ACME-1-77\r\nkind: epic\r\n---\r\n", PRD + "EPIC-ACME-1-02-01-sub/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 sub.\n", PRD + "EPIC-ACME-1-02-01-sub/epic.md": "no carrier\n"}, **ME))
         check([(e["key"], e["text"]) for e in x.run()["names"]] == [("ACME-1-02-01", "ACME-1-02 sub."), ("ACME-1-77", "ACME-1-02 seven.")], "the carrier's key: %r" % x.run()["names"])
+        # this Epic's own folder is no sibling, whatever its name reads as; and a folder with no slug
+        own = PRD + "EPIC-ACME-1-02-2-factor"
+        y = World(tmp, "own", {own + "/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 is me.\n", own + "/epic.md": "no carrier\n", PRD + "EPIC-ACME-1-05/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 five.\n", PRD + "EPIC-ACME-1-05/epic.md": "no carrier\n"})
+        check([(e["key"], e["text"]) for e in y.run(epic=own)["names"]] == [("ACME-1-05", "ACME-1-02 five.")], "its own folder, and one with no slug: %r" % y.run(epic=own)["names"])
         # what one index read, the next one's reader passes on
         x.run()
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 eight.")})
