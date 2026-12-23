@@ -273,7 +273,10 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     git last looked at it, as the times and the size in the index say. It is then in doubt, as is a submodule in which
     nothing else changed. NotRun where git makes no status here, where one of the submodules cannot be read, and where an
     ignore file, or with a driver defined an attributes file, is neither here nor fetched."""
-    top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
+    where = [_answer(read, "rev-parse", flag, timeout=timeout).removesuffix("\n") for flag in ("--absolute-git-dir", "--show-toplevel")]
+    # The repository is named, not looked for again from its top level: core.worktree can set that inside another one,
+    # whose configuration `read` has not listed.
+    top = Inert(where[1], {**read.env, "GIT_DIR": where[0]}, read.drivers)
     if not pathspecs:
         read = top  # ls-files, unlike status, lists the folder it is run in
     form = () if untracked is None else ("--untracked-files=" + untracked,)
@@ -1133,6 +1136,28 @@ def _other_cases(lab):
             wrong += [] if str(e).startswith("in the submodule outer: ") else [str(e)]
         return _problem(not wrong and listed >= 7 and not any("outer" in p for _, p in got), wrong, listed, got)
 
+    def changes_with_the_work_tree_elsewhere():
+        """core.worktree sets the top level inside another repository, whose own configuration names a filter: the read
+        is still of the repository asked about, as plain git's is, and runs nothing. So too for a submodule's."""
+        for root in ("other", "moved", "holds/sub", "holds"):
+            lab.git(lab.tmp, "init", "-q", root)
+            lab.put(root + "/.gitattributes", b"*.txt filter=there\n")
+            lab.put(root + "/f.txt", b"one\n")
+            lab.commit(root, "one")
+        lab.git("other", "config", "filter.there.clean", "mark-clean")
+        lab.put("other/f.txt", b"two\n")
+        lab.git("moved", "config", "core.worktree", lab.path("other"))
+        lab.git("holds/sub", "config", "core.worktree", lab.path("other"))
+        seen = []
+        for root in ("other", "moved", "holds"):
+            os.utime(lab.path("other/f.txt"), (len(seen) + 1,) * 2)  # written again, so git compares the contents
+            lab.before(root)
+            want = plainly(root)
+            plain = lab.marks()
+            lab.before(root)
+            seen.append((root, changes(inert(lab.path(root), lab.env))[0] == want, want != [], plain, lab.marks()))
+        return _problem(seen == [("other", True, True, ["clean"], []), ("moved", True, True, [], []), ("holds", True, True, [], [])], seen)
+
     def changes_under_a_filter():
         """A file the filter changes: git writes it in the second it writes the index, and plain git runs the filter to
         see that it holds nothing new. changes() lists it once it is written again, in doubt; a submodule holding only
@@ -1298,7 +1323,8 @@ def _other_cases(lab):
     cases = [(f.__name__, "", f) for f in (
         settings_ahead, starts_on_python_3_9, plain_answers, index_unwritten, index_written_by_diff, env_set,
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
-        old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules, changes_under_a_filter,
+        old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules,
+        changes_with_the_work_tree_elsewhere, changes_under_a_filter,
         rules_never_fetched, module_by_path, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git)]
     return cases + [("filtered", "", filtered_paths),

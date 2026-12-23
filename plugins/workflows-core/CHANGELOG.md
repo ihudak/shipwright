@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.129.1] — 2026-12-23
+
+With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: `tree-snapshot.py` and `run-folder.py` ran a filter driver where a submodule's own configuration sets its work tree inside another repository** (`core.worktree`), and that other one's configuration names the driver. `git-read.py`'s `changes()`, which both ask, switched off the programs of the submodule, then looked the repository up again from the top level and read the other one. It now names the repository instead, there and where the repository it is asked about is itself set up so. For whom: someone who opens a folder that came with its `.git` folders and was built that way; an ordinary clone, worktree or submodule was not affected, and its answers do not change. In 1.129.0 alone.
+
 ## [1.129.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2a.md`), with `dev-workflows` 4.75.2, `docs-workflows` 1.56.10, `product-workflows` 3.104.3 and `security-workflows` 0.13.24; no release breaks beside an older one of the others. `tree-snapshot.py`, `run-folder.py` and `lineage.py` read git through the inert read 1.127.0 shipped, so a repository whose `.git/config` you did not write runs none of its programs through them. **In an ordinary clone you see no difference.** If you use git-lfs, submodules or a partial clone, read on.
