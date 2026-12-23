@@ -3,25 +3,31 @@
 
 A `git status`, `diff`, `log` or `blame` runs the programs named by the configuration git reads at that repository: a
 file-system monitor, a filter, an external diff, a textconv, a merge driver, gpg, a hook, a pager, a remote's helper.
-The inert read is the same read with each of them set off. This file is the one place that says how, as a module other
-scripts load and as a command.
+The inert read is the same read with each of them switched off. This file is the one place that says how, as a module
+other scripts load and as a command.
 
 The module. Nothing runs at import; a script loads it by path (importlib.util.spec_from_file_location), since
 `python3 -I` puts no script directory on sys.path.
   inert(repo, env=None, timeout=None) -> Inert
       One repository's inert read under `env` (os.environ by default), built once and used for each read there while
-      its configuration stands. It lists the configuration, sets off each filter, merge driver and hook it names
-      through GIT_CONFIG_COUNT, and reads the settings back. Of the variables in `env`, GIT_EXTERNAL_DIFF and GIT_CONFIG
-      are dropped, ENV's four are set over the caller's, and GIT_CONFIG_COUNT grows by the entries numbered after the
-      caller's own; every other one is kept, GIT_INDEX_FILE among them. Raises NotRun.
+      its configuration stands. It lists the configuration, switches off each filter, merge driver and hook it names
+      through GIT_CONFIG_COUNT, and reads the overrides back. Of the variables in `env`, GIT_EXTERNAL_DIFF and
+      GIT_CONFIG are dropped, ENV's four are set over the caller's, and GIT_CONFIG_COUNT grows by the entries numbered
+      after the caller's own; every other one is kept, GIT_INDEX_FILE among them. Raises NotRun.
   Inert: repo (an absolute path, a relative one being taken from the working directory at that moment), env, drivers
       (the filter drivers the configuration gives a clean, a smudge or a process)
-  run(read, sub, *args, **kw)          subprocess.run of the read, its stdin empty unless `kw` gives one
-  argv(read, sub, *args), flags(sub)   the same read's command line, to run under read.env; what it adds after `sub`
+  run(read, sub, *args, settings=(), **kw)
+      subprocess.run of the read, its stdin empty unless `kw` gives one. `settings` are the git options it needs ahead
+      of its subcommand: ("-c", "core.quotePath=false"), or ("--literal-pathspecs",). Where one sets a key FIXED sets,
+      FIXED wins. A git option as `sub` is a ValueError.
+  argv(read, sub, *args, settings=())  the same read's command line, to run under read.env
+  flags(sub)                           what that command line adds after `sub`
   filtered(read, paths, timeout=None)  those of the paths a driver in read.drivers applies to. Raises NotRun.
   FIXED, ENV                           what every read carries
   NotRun                               no inert read can be made; str() is the reason, one printable line
-A script's own arguments are not checked: --ext-diff, --textconv and the others the command refuses run the program.
+A script's own arguments and settings are not checked. --ext-diff, --textconv and the others the command refuses run the
+program, and so does a setting that gives a filter, a merge driver or a hook one. A -C or a --git-dir among the settings
+reads another repository, while the filters, merge drivers and hooks switched off are this one's.
 
 The command makes one of the reads in _READS and becomes git, so its output, exit code and signals are git's own. It
 refuses an argument that would switch a program back on, wherever it stands: --help, --ext-diff, --textconv, --filters,
@@ -42,13 +48,15 @@ What an inert read answers otherwise than a plain one, most of it without an err
     --batch, --batch-check and --batch-command print `missing` and exit 0; ls-tree -l prints BAD for its size and exits
     0; rev-parse --verify <rev>:<path> fails where a tree is missing; and an error can say that the path does not exist.
     So in a partial clone a failed test of existence does not show that something is absent from the repository.
+  - No remote is asked: cat-file --batch-command fails at a remote-object-info.
   - A work-tree file is read without its filter driver; end-of-line and ident conversions still apply. Where the driver
     changes content, as git-lfs does, an unchanged file can read as changed (status, diff, diff-files, diff-index,
     ls-files -m, blame), and hash-object and cat-file --filters answer without the driver's part. filtered() says which
     paths a driver covers.
   - No textconv and no external diff is used: diff, log, show and blame work on the content itself.
   - A path that a configured merge driver would have merged is a conflict under merge-tree --write-tree and
-    --remerge-diff. merge-tree's older three-argument form prints no merged content for it.
+    --remerge-diff, and its content there is our side's, with no conflict markers. merge-tree's older three-argument
+    form lists it as changed in both and prints no merged content for it.
   - In status, diff, diff-files and diff-index, a submodule at another commit shows as changed even where the
     configuration ignores it, and changes inside one do not show. The caller's own --ignore-submodules=all still hides
     the submodule.
@@ -70,6 +78,7 @@ learns to run later is added here, with its row in _Lab.vectors().
 Standard library only, Python 3.11 or newer. `python3 git-read.py --selftest` builds hostile repositories in a temporary
 directory and checks that each program runs under plain git and not under the inert read.
 """
+import ast
 import contextlib
 import json
 import os
@@ -86,8 +95,8 @@ from typing import Callable, NamedTuple
 
 NOT_READ = 125
 
-# Before the subcommand of every read. Each stops a program one key names; a value given here is read after every
-# configuration file and wins over it.
+# Before the subcommand of every read, after the caller's settings. Each stops a program one key names; a value given
+# here is read after every configuration file and every setting, and wins over them.
 FIXED: tuple[str, ...] = (
     "--no-pager",                                # core.pager and pager.<cmd>, where stdout is a terminal
     "-c", "core.fsmonitor=false",
@@ -105,7 +114,9 @@ FIXED: tuple[str, ...] = (
 ENV: dict[str, str] = {
     "GIT_OPTIONAL_LOCKS": "0",     # status writes no refreshed index; diff writes one whatever this says
     "GIT_NO_LAZY_FETCH": "1",      # an object a partial clone lacks is never fetched ...
-    "GIT_ALLOW_PROTOCOL": "none",  # ... nor by a git that reads no GIT_NO_LAZY_FETCH
+    # ... nor by a git that reads no GIT_NO_LAZY_FETCH. And only GIT_ALLOW_PROTOCOL stops a read that asks a remote
+    # outright, as cat-file --batch-command does at a remote-object-info.
+    "GIT_ALLOW_PROTOCOL": "none",
     "GIT_TERMINAL_PROMPT": "0",
 }
 
@@ -125,13 +136,15 @@ _FLAGS: dict[str, tuple[str, ...]] = {
     "diff-index": ("--ignore-submodules=dirty",),
 }
 
-# A key <section>.<name>.<variable> that names a program: the variable and the value that set it off for <name>.
+# A key <section>.<name>.<variable> that names a program: the variable to set for <name>, and the value that switches
+# the program off.
 _OFF: dict[tuple[str, str], tuple[str, str]] = {
     ("filter", "clean"): ("clean", ""),
     ("filter", "smudge"): ("smudge", ""),
     ("filter", "process"): ("process", ""),
-    ("filter", "required"): ("required", "false"),  # a required filter set off fails the read
-    ("merge", "driver"): ("driver", ""),            # the path is then a conflict
+    ("filter", "required"): ("required", "false"),  # a required filter that is switched off fails the read
+    # The path is then a conflict. On an empty driver git 2.39 fails merge-tree --write-tree and crashes --remerge-diff.
+    ("merge", "driver"): ("driver", "exit 1"),
     ("hook", "command"): ("enabled", "false"),
 }
 
@@ -148,9 +161,11 @@ class Inert:
     drivers: frozenset[str]  # the filter drivers the configuration gives a clean, a smudge or a process
 
 
-def inert(repo: str, env: Mapping[str, str] | None = None, timeout: float | None = None) -> Inert:
-    """The inert read of `repo` under `env` (the process's own by default); NotRun where git does not list the
-    configuration, or does not take an override. `timeout` caps each git call this makes, in seconds."""
+# Each `X | None` in this file is quoted: evaluated, it ends the import on Python 3.9 with exit code 1, which is also an
+# answer of `diff --quiet` and of `grep`.
+def inert(repo: str, env: "Mapping[str, str] | None" = None, timeout: "float | None" = None) -> Inert:
+    """The inert read of `repo` under `env` (the process's own by default); NotRun where the configuration cannot be
+    listed and read back, or git does not take an override. `timeout` caps each git call this makes, in seconds."""
     if not os.path.isabs(repo):
         # Held absolute, so a read made after a change of directory is still of this repository. Joined, not
         # os.path.abspath, which folds `link/..` by its spelling where git follows the link.
@@ -194,7 +209,7 @@ def inert(repo: str, env: Mapping[str, str] | None = None, timeout: float | None
         last[key] = value if line else None
     for key, value in overrides.items():
         if last.get(key) != value:
-            version = _answer(read, "--version", timeout=timeout)
+            version = _answer(read, "version", timeout=timeout)
             raise NotRun(_line("%s did not take the override of %s" % (version.strip(), key)))
     return read
 
@@ -204,19 +219,23 @@ def flags(sub: str) -> tuple[str, ...]:
     return _FLAGS.get(sub, ())
 
 
-def argv(read: Inert, sub: str, *args: str) -> list[str]:
-    """The read's command line, to be run under read.env."""
-    return ["git", "-C", read.repo, *FIXED, sub, *flags(sub), *args]
+def argv(read: Inert, sub: str, *args: str, settings: Sequence[str] = ()) -> list[str]:
+    """The read's command line, to be run under read.env. `settings` are git's own options, which go ahead of the
+    subcommand; FIXED follows them, so it wins. ValueError where `sub` is such an option: flags() would add nothing."""
+    if sub.startswith("-"):
+        raise ValueError("a git option goes in settings, not in the subcommand's place: %s" % sub)
+    return ["git", "-C", read.repo, *settings, *FIXED, sub, *flags(sub), *args]
 
 
-def run(read: Inert, sub: str, *args: str, **kw) -> subprocess.CompletedProcess:
-    """subprocess.run of the read, `kw` passed on; stdin is empty unless the caller gives `stdin` or `input`."""
+def run(read: Inert, sub: str, *args: str, settings: Sequence[str] = (), **kw) -> subprocess.CompletedProcess:
+    """subprocess.run of argv()'s command line, `kw` passed on; stdin is empty unless the caller gives `stdin` or
+    `input`."""
     if kw.get("input") is None:
         kw.setdefault("stdin", subprocess.DEVNULL)
-    return subprocess.run(argv(read, sub, *args), env=read.env, **kw)
+    return subprocess.run(argv(read, sub, *args, settings=settings), env=read.env, **kw)
 
 
-def filtered(read: Inert, paths: Sequence[str], timeout: float | None = None) -> list[str]:
+def filtered(read: Inert, paths: Sequence[str], timeout: "float | None" = None) -> list[str]:
     """The paths, in order, that one of read.drivers applies to: those whose filtered form an inert read cannot give.
     NotRun where git does not answer for each path, as for one outside the repository."""
     if not paths or not read.drivers:
@@ -229,7 +248,8 @@ def filtered(read: Inert, paths: Sequence[str], timeout: float | None = None) ->
 
 
 def _answer(read, sub, *args, timeout):
-    """What a git call this module makes for itself prints; NotRun where it does not exit 0."""
+    """What a git call this module makes for itself prints; NotRun where it does not exit 0, or where other bytes would
+    read as the same text."""
     try:
         r = run(read, sub, *args, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -238,7 +258,11 @@ def _answer(read, sub, *args, timeout):
         raise NotRun(_line("git cannot be run: %s" % (e.strerror or e))) from None
     if r.returncode:
         raise NotRun(_line("git %s exited %d: %s" % (sub, r.returncode, os.fsdecode(r.stderr).strip())))
-    return os.fsdecode(r.stdout)
+    text = os.fsdecode(r.stdout)
+    # Big5 has two codes for some characters, so there one driver's name can be read, and overridden, as another's.
+    if os.fsencode(text) != r.stdout:
+        raise NotRun("what git %s prints cannot be read back in this locale's encoding" % sub)
+    return text
 
 
 def _line(text):
@@ -408,7 +432,7 @@ class _Vector(NamedTuple):
     also: Callable[[subprocess.CompletedProcess], bool] = lambda r: r.returncode == 0
     cli: bool = True             # False: the command does not make this read
     config: bytes = b""          # what this row alone adds to the repository's configuration
-    input: bytes | None = None
+    input: "bytes | None" = None
     tty: bool = False            # stdout is a terminal
     env: Mapping[str, str] = {}
     skip: str = ""               # why this git cannot show the vector
@@ -429,7 +453,10 @@ class _Lab:
         for tag in ("clean", "smudge", "sub-clean", "odd-clean", "pager"):
             self.program("bin/mark-" + tag, "cat", tag)
         self.program("bin/mark-textconv", 'cat "$1"', "textconv")
-        for tag in ("fsmonitor", "process", "command", "external", "merge", "gpg", "hook-config", "man", "ext",
+        # It speaks the protocol and offers nothing: one that only exits ends the read with an error on git 2.43.
+        self.program("bin/mark-process", r"printf '0016git-filter-server\n000eversion=2\n00000000'; cat > /dev/null",
+                     "process")
+        for tag in ("fsmonitor", "command", "external", "merge", "gpg", "hook-config", "man", "ext",
                     "uploadpack", "sub-command", "bare-fsmonitor", "alternates", "odd-merge", "odd-hook"):
             self.program("bin/mark-" + tag, "exit 1", tag)
         version = re.search(r"(\d+)\.(\d+)", self.git(tmp, "--version").stdout.decode())
@@ -473,8 +500,9 @@ class _Lab:
         return self.git(repo, "rev-parse", rev).stdout.decode().strip()
 
     def source(self):
-        """`src`: two commits that change every file, `left` and `right` in conflict over the two merge files, and on
-        top a commit signed in each format -- HEAD the OpenPGP one. `clean` is a clone of it, `r` a hostile one."""
+        """`src`: two commits that change every file, `left` and `right` in conflict over the two merge files, `merged`
+        a merge of them, and on top a commit signed in each format -- HEAD the OpenPGP one. `clean` is a clone of it,
+        `r` a hostile one."""
         self.git(self.tmp, "init", "-q", "src")
         self.put("src/.gitattributes", _ATTRIBUTES)
         for text in (b"one\n", b"two\n"):
@@ -486,6 +514,8 @@ class _Lab:
             self.put("src/merge.txt", side.encode())
             self.put("src/oddmerge.txt", side.encode())
             self.commit("src", side)
+        merged = self.git("src", "commit-tree", "right^{tree}", "-p", "left", "-p", "right", "-m", "merged")
+        self.git("src", "update-ref", "refs/heads/merged", merged.stdout.decode().strip())
         self.git("src", "checkout", "-q", "--detach", "left~1")
         head, tree = self.id("src", "HEAD"), self.id("src", "HEAD^{tree}")
         for name, title in (("x509", "SIGNED MESSAGE"), ("ssh", "SSH SIGNATURE"), ("openpgp", "PGP SIGNATURE")):
@@ -495,6 +525,7 @@ class _Lab:
             self.git("src", "update-ref", "refs/heads/" + name, made.stdout.decode().strip())
         self.git("src", "checkout", "-q", "openpgp")
         self.git("src", "config", "uploadpack.allowFilter", "true")
+        self.git("src", "config", "transfer.advertiseObjectInfo", "true")
         for name in ("clean", "r"):
             self.git(self.tmp, "clone", "-q", self.path("src"), name)
         self.put("r/.git/config", _HOSTILE, "ab")
@@ -574,6 +605,8 @@ class _Lab:
         utf8 = {"LC_ALL": "C.UTF-8"}
         old = "" if self.version >= (2, 38) else "git before 2.38"
         loud = "" if self.version >= (2, 45) else "git before 2.45, which may exit 128 here"
+        asks = b"remote-object-info origin %s\n" % blob.encode()
+        info = self.git("clean", "cat-file", "--batch-command", input=asks, check=False).returncode
         hooks = self.hooks()
         no_hook = ["" if name in hooks else "git hook list names no such hook" for name in (b"evil", b"ev\xffil")]
 
@@ -581,11 +614,19 @@ class _Lab:
             return r.returncode == 128
 
         def conflict(r):
-            return r.returncode == 1 and re.match(rb"[0-9a-f]{40}", r.stdout)
+            return r.returncode == 1 and re.match(rb"[0-9a-f]{40}", r.stdout) and not r.stderr
+
+        def remerged(r):
+            # our side's content, and none of the markers git's own merge would put round it
+            return (r.returncode == 0 and b"CONFLICT (content): Merge conflict in merge.txt" in r.stdout
+                    and re.findall(rb"(?m)^-[^-].*", r.stdout) == [b"-left"] and not r.stderr)
+
+        def listed(r):
+            return r.returncode == 0 and b"changed in both" in r.stdout and b"@@" not in r.stdout and not r.stderr
 
         return [
             _Vector("t1_fsmonitor", "r", status, "fsmonitor"),
-            # stderr empty: a driver that is required and set off, but still required, fails the read
+            # stderr empty: a driver that is switched off and still required fails the read
             _Vector("t2_clean", "r", ("diff", "--quiet"), "clean", lambda r: r.returncode == 0 and not r.stderr),
             _Vector("t2_process", "r", status, "process"),
             _Vector("t3_smudge", "r", ("cat-file", "--filters", "HEAD:smudge.txt"), "smudge", cli=False),
@@ -606,19 +647,24 @@ class _Lab:
             _Vector("t7_config_hook", "r", refresh, "hook-config", cli=False, skip=no_hook[0]),
             _Vector("t8_ext", "ext", ("cat-file", "-p", blob), "ext", refused),
             _Vector("t8_uploadpack", "uploadpack", ("cat-file", "-p", blob), "uploadpack", refused),
+            _Vector("t8_remote_info", "ext", ("cat-file", "--batch-command"), "ext", refused, input=asks,
+                    skip="git cat-file answers no remote-object-info" if info else ""),
             # The reads that answer "absent" for an object that is only not here.
             _Vector("t8_exists", "ext", ("cat-file", "-e", blob), "ext", skip=loud,
                     also=lambda r: (r.returncode, r.stdout) == (1, b"")),
             _Vector("t8_batch", "ext", ("cat-file", "--batch-check"), "ext", input=blob.encode(), skip=loud,
                     also=lambda r: (r.returncode, r.stdout) == (0, b"%s missing\n" % blob.encode())),
             _Vector("t9_merge", "r", merge, "merge", conflict, skip=old),
+            _Vector("t9_remerge", "r", ("show", "--remerge-diff", "--format=", "origin/merged", "--", "merge.txt"),
+                    "merge", remerged, skip=old),
+            _Vector("t9_three", "r", ("merge-tree", "origin/left~1", "origin/left", "origin/right"), "merge", listed),
             _Vector("sub_status", "sup", status, "sub-clean"),
             _Vector("sub_diff", "sup", ("diff",), "sub-clean"),
             _Vector("sub_diff_files", "sup", ("diff-files",), "sub-clean"),
             _Vector("sub_diff_index", "sup", ("diff-index", "HEAD"), "sub-clean"),
             _Vector("sub_inline", "sup", ("diff", "HEAD~1", "HEAD"), "sub-command"),
             _Vector("bare_dir", "holder/laid-out", status, "bare-fsmonitor", refused, skip=old),
-            _Vector("alternates", "shared", ("rev-list", "--stdin"), "alternates", input=b"--alternate-refs\n"),
+            _Vector("alternates", "shared", ("rev-list", "-1", "HEAD", "--alternate-refs"), "alternates"),
             _Vector("odd_filter", "r", status, "odd-clean", env=utf8),
             _Vector("odd_merge", "r", merge, "odd-merge", conflict, env=utf8, skip=old),
             _Vector("odd_hook", "r", refresh, "odd-hook", env=utf8, cli=False, skip=no_hook[1]),
@@ -671,7 +717,7 @@ def _raises(*args, **kw):
 
 
 def _other_cases(lab):
-    """The cases no vector's row holds, as {name: function}."""
+    """The cases no vector's row holds, as (name, why it is skipped or "", function)."""
     r, clean, broken = lab.path("r"), lab.path("clean"), lab.path("broken")
     outside, covered, uncovered, an_id = lab.path("outside.txt"), "clean.txt", "plain.txt", rb"[0-9a-f]{40,64}\n"
     count = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "caller"}
@@ -681,6 +727,66 @@ def _other_cases(lab):
         lab.before("r")
         run(inert(r, env), "diff", "--quiet", capture_output=True)
         return not lab.marks()
+
+    def settings_ahead():
+        """A git option in the subcommand's place, where the read would lose its flags, is refused. Given as `settings`
+        it reaches git, and loses to FIXED."""
+        lab.git(lab.tmp, "init", "-q", "quoted")
+        for text in (b"one\n", b"two\n"):
+            blob = lab.git("quoted", "hash-object", "-w", "--stdin", input=text).stdout.strip()
+            # Into the index alone: a file system can store the name in another form.
+            lab.git("quoted", "update-index", "--index-info", input=b"100644 %s\t\xc3\xa9.txt\n" % blob)
+            lab.git("quoted", "commit", "-q", "-m", "all")
+        lab.git("quoted", "config", "diff.external", "mark-external")
+        lab.before("quoted")
+        read, asked = inert(lab.path("quoted"), lab.env), ("diff", "HEAD~1", "HEAD", "--", "*.txt")
+        bare = run(read, *asked, capture_output=True)
+        for given in (("-c", "core.quotePath=false"), ("--literal-pathspecs",)):
+            try:
+                return _problem(False, given, run(read, *given, *asked, capture_output=True), lab.marks())
+            except ValueError:
+                pass
+            got = run(read, *asked, settings=given, capture_output=True)
+            plain = lab.git("quoted", *given, "diff", "--no-ext-diff", *asked[1:])
+            if (got.returncode, got.stdout) != (0, plain.stdout) or got.stdout == bare.stdout or lab.marks():
+                return _problem(False, given, got, plain, bare, lab.marks())
+        for key, _, value in (setting.partition("=") for setting in FIXED if "=" in setting):
+            got = run(read, "config", "--get", key, settings=("-c", key + "=lost"), capture_output=True)
+            if os.fsdecode(got.stdout) != value + "\n":
+                return _problem(False, key, got)
+        return None
+
+    big5 = {**lab.env, "LC_ALL": "zh_TW", "PYTHONUTF8": "0"}
+    installed = "import locale; locale.setlocale(locale.LC_ALL, '')"
+    no_big5 = lab.start([sys.executable, "-c", installed], env=big5).returncode
+
+    def two_codes_one_character():
+        """Where Python reads a driver's name as the text of another name, no read is made: its override would switch
+        the other one off. Big5 has such names, and git takes any byte in one."""
+        name, probe = b"\xa2\xcc", "import os; n = b'\\xa2\\xcc'; print(os.fsencode(os.fsdecode(n)) == n)"
+        same = lab.start([sys.executable, "-c", probe], env=big5).stdout == b"True\n"
+        lab.git(lab.tmp, "init", "-q", "big5")
+        lab.put("big5/.gitattributes", b"* filter=%s\n" % name)
+        lab.commit("big5", "all")
+        lab.put("big5/.git/config", b'[filter "%s"]\n\tclean = mark-odd-clean\n' % name, "ab")
+        lab.before("big5")
+        lab.git("big5", "status")
+        plain = lab.marks()
+        lab.before("big5")
+        got = lab.cli("-C", lab.path("big5"), "status", "--porcelain", env=big5)
+        want = (0, b"") if same else (125, b"git-read: not run (what git config prints cannot be read back in this "
+                                           b"locale's encoding)\n")
+        return _problem(plain == ["odd-clean"] and not lab.marks() and (got.returncode, got.stderr) == want,
+                        plain, same, got, lab.marks())
+
+    def starts_on_python_3_9():
+        """No syntax 3.9 lacks and no annotation it fails on, either of which ends the import with exit code 1."""
+        with open(__file__, encoding="utf-8") as fh:
+            tree = ast.parse(fh.read(), feature_version=(3, 9))
+        notes = [note for node in ast.walk(tree) for note in (getattr(node, "annotation", None),
+                                                              getattr(node, "returns", None)) if note]
+        evaluated = [note.lineno for note in notes for part in ast.walk(note) if isinstance(part, ast.BinOp)]
+        return _problem(notes and not evaluated, "lines", evaluated)
 
     def plain_answers():
         for read in (("status", "--porcelain"), ("log", "-3"), ("show", "HEAD"), ("diff", "HEAD~2", "HEAD~1")):
@@ -877,12 +983,13 @@ def _other_cases(lab):
         return _problem(absent.returncode == 1 and piped.stdout == b"%s blob 4\n" % blob.encode()
                         and ended.returncode == -signal.SIGPIPE and not ended.stdout, absent, piped, ended)
 
-    cases = {f.__name__: f for f in (
-        plain_answers, index_unwritten, index_written_by_diff, env_set, caller_count_kept, caller_parameters_refused,
-        odd_names, no_keys, config_unreadable, git_not_answering, old_git_refused, old_git_runs, repo_held_absolute,
-        module_by_path, cli_hash_object, cli_refused, cli_accepted, cli_becomes_git)}
-    cases["filtered"] = filtered_paths
-    return cases
+    cases = [(f.__name__, "", f) for f in (
+        settings_ahead, starts_on_python_3_9, plain_answers, index_unwritten, index_written_by_diff, env_set,
+        caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
+        old_git_refused, old_git_runs, repo_held_absolute, module_by_path, cli_hash_object, cli_refused, cli_accepted,
+        cli_becomes_git)]
+    return cases + [("filtered", "", filtered_paths),
+                    ("two_codes_one_character", "no zh_TW locale here" if no_big5 else "", two_codes_one_character)]
 
 
 def selftest() -> int:
@@ -891,7 +998,7 @@ def selftest() -> int:
         lab = _Lab(os.path.realpath(tmp))
         cases = [("%s.%s" % (v.name, how), v.skip, lambda v=v, how=how: _vector_case(lab, v, how))
                  for v in lab.vectors() for how in ("plain", "inert", "cli") if how != "cli" or v.cli]
-        cases += [(name, "", test) for name, test in _other_cases(lab).items()]
+        cases += _other_cases(lab)
         for name, skip, test in cases:
             done += 1
             if skip:
