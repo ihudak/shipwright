@@ -1085,7 +1085,9 @@ def case_a_refused_path_is_never_printed(tmp):
 
 def case_a_clone_git_refuses_is_told_apart_from_one_missing_the_commit(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(2)})
-    refusing = _fake_git(tmp, "refusing", 'GIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "$GIT" "$@"\n')
+    # under no configuration of this machine's: one that trusts every folder, as GitHub's runners have, refuses none
+    refusing = _fake_git(tmp, "refusing", "GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "
+                         'exec "$GIT" "$@"\n')
     with refusing:
         got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_DUBIOUS, got
