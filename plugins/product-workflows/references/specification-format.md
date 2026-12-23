@@ -163,6 +163,12 @@ requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` a
   changed or was withdrawn; a term it uses. The test is the same, one of its cases decided otherwise.
   Saying which of two items wins settles the conflict between them, but the item narrowed does not
   keep its ID for it: it is superseded by one that states its exception itself.
+- **An item's own cases.** An item that fires on another's outcome decides only what follows once that
+  occurs: a change to when it occurs is the other item's, and naming the new ID is wording. One that
+  takes over another's set, condition or value ("each returning customer", as that one defines them)
+  changes with it. **A story** changes its meaning only where its own role, capability or benefit has to read
+  differently, never because a criterion under it changed or a term was redefined. An item nested
+  under one that takes a new ID goes with it.
 - **A change of meaning gets a new ID**: the new item takes the next free number in its scope — after
   every number already used there, superseded and withdrawn ones included — and the old item stays
   where it is, its text unchanged, its heading marked superseded.

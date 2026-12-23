@@ -76,7 +76,8 @@ The caller passes:
   `BLOCKER` where it changes a live item's meaning, else `MINOR`; an item the list calls `wording`
   whose meaning changed → `BLOCKER` (a change of meaning takes a new ID and supersedes the old one), by
   the test of `specification-format.md` § Identifier conventions: name the case the two texts decide
-  differently; a live item of the base one of whose cases the result decides otherwise with
+  differently; a live item of the base one of whose own cases (that section's *An item's own cases*, which says
+  when a story's meaning changes) the result decides otherwise with
   its own text untouched — a new or changed item overrides, narrows or widens it, an exception to it
   was made or taken away, an ID it cites changed or was withdrawn, a term it uses was redefined —
   still live under its own ID → `BLOCKER`; an
