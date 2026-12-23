@@ -50,7 +50,8 @@ flowchart TD
 - **`$SPECS_PATH`**, with `architecture/index.yaml` on its default branch, no uncommitted change under `architecture/`, and no unmerged `kb/` branch.
 - **`python3`** — the signals are product-workflows' bundled script `scripts/promotion-signals.py`, run with `--layout prd`. `uv` is optional: it runs the repository's decision tests from prebuilt wheels, which needs the network; without it the run says the tests did not run.
 - **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it, save where it was only to list the ADRs a review asked to replace, which the run then goes on without. The run's other git calls are plain ones.
-- **`gh`** (optional): it opens both pull requests, and checks whether a pending promotion's pull request was closed. On GitLab it is not needed: the push opens the merge request, and the run asks you which pending ones were closed.
+- **`gh`** (optional): it opens both pull requests, and checks whether a pending promotion's pull request was closed. On GitLab it is not needed: the push opens the merge request.
+- **`glab`** (optional, for an architecture repository on GitLab): where GitLab's own client is installed and logged in to that host, the run reads from it which pending merge requests were merged or closed, and which open ones propose to supersede an ADR. Without it the run asks you which pending ones are still open, and says that it did not look for superseding proposals.
 - **Security findings registers** (optional): the registers `/security-workflows:scan` keeps under `$SPECS_PATH/security/`, read on the default branch for the weakness classes that recur across them. None is required, and none ever stops the run.
 
 ## What it produces

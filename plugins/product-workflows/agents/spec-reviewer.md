@@ -80,7 +80,7 @@ The caller passes:
   when a story's meaning changes) the result decides otherwise with
   its own text untouched — a new or changed item overrides, narrows or widens it, an exception to it
   was made or taken away, an ID it cites changed or was withdrawn, a term it uses was redefined —
-  still live under its own ID → `BLOCKER`; an
+  still live under its own ID → `BLOCKER`, save where its own text already states exactly what now holds, as when an exception to it is withdrawn; an
   ID renumbered or reused, or a superseded or withdrawn item's text changed → `BLOCKER` — save its open-question lines, which an update ticks when it adopts or declines them (`specification-format.md` § Notes other commands write); `Version`
   not one above the base's, or `Created`, `Author` or `Published` changed → `MAJOR`.
 
