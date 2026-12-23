@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.8 — 2026-12-23
+
+### Fixed
+
+- **`prose-style-checker` finds what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
+
 ## 0.8.7 — 2026-12-22
 
 ### Fixed

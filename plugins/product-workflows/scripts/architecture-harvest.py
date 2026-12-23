@@ -75,10 +75,7 @@ def problem(kind, path, line, detail):
 
 
 def git(root, *args):
-    # core.precomposeunicode=false: git on macOS otherwise composes each argument, so a path a tree holds decomposed,
-    # handed back as `ls-tree` printed it, names nothing. No call here reads the work tree, where the setting matters.
-    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", *args],
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if r.returncode != 0:
         raise Abort("git %s: %s" % (" ".join(args), r.stderr.decode("utf-8", "replace").strip()))
     return r.stdout.decode("utf-8", "replace")
@@ -105,7 +102,9 @@ def list_files(root, sha):
 
 
 def read(root, sha, path):
-    return git(root, "show", "%s:%s" % (sha, path))
+    # git on macOS otherwise composes each argument, so a path a tree holds decomposed, handed back as `ls-tree` printed
+    # it, names nothing. Only here: a call that reads the work tree needs the setting on, or every such name is untracked.
+    return git(root, "-c", "core.precomposeunicode=false", "show", "%s:%s" % (sha, path))
 
 
 def natural(s):
@@ -280,7 +279,7 @@ def discover_prd(root, sha, files, present):
         if not KEY_RE.match(key):
             problems.append(problem("unparseable", p, 0, "its key: %s is not a key" % key))
             continue
-        area, kind = m.group(1), km.group(1)
+        area, kind = m.group(1) and unicodedata.normalize("NFC", m.group(1)), km.group(1)  # one id, however the file's name is stored
         if area:
             scope, skey, epic = "area", "%s-%s" % (key, area), (key if kind == "EPIC" else None)
         elif kind == "PRD":
@@ -598,8 +597,9 @@ def harvest(root, ref, layout="vi", write=False):
             t["cross"] = "**Superseded by:** [%s %s](%s.md)" % (r["id"], r["title"], r["id"])
 
     decisions_dir = KB + "/decisions/"
-    old = {p[len(decisions_dir):-3]: read(root, sha, p) for p in files
-           if p.startswith(decisions_dir) and p.endswith(".md") and "/" not in p[len(decisions_dir):]}
+    held = {unicodedata.normalize("NFC", p[len(decisions_dir):-3]): p for p in files
+            if p.startswith(decisions_dir) and p.endswith(".md") and "/" not in p[len(decisions_dir):]}
+    old = {k: read(root, sha, p) for k, p in held.items()}
     texts, entries = {}, []
     for rid in sorted(records, key=natural):
         r, o = records[rid], old.get(rid)
@@ -619,7 +619,7 @@ def harvest(root, ref, layout="vi", write=False):
                     "withdraw" if r["status"] == "withdrawn" and was != "withdrawn" else "update")
         plan[kind].append(rid)
         if kind != "unchanged":
-            texts[decisions_dir + rid + ".md"] = new
+            texts[held.get(rid, decisions_dir + rid + ".md")] = new
         entries.append({"id": rid, "title": r["title"], "status": r["status"], "tags": r["tags"], "group": r["group"],
                         "promotion": promo[0], "promoted_to": promo[1]})
     for rid in sorted((k for k in old if k not in records), key=natural):
@@ -1059,6 +1059,12 @@ def selftest():
             made = str(e)
         check(isinstance(made, list) and [unicodedata.normalize("NFC", k) for k in made] == ["ACME-90-04-r\u00fcck-AD1"],
               "prd: an ARD whose name is stored decomposed is read and harvested: %s" % made)
+        harvest(tmp, "HEAD", "prd", write=True)
+        git(tmp, "add", "architecture")
+        git(tmp, "commit", "-q", "-m", "its record, its name composed by git")
+        again = harvest(tmp, "HEAD", "prd", write=False)
+        check([k for k in again["create"] + again["kept"] + again["update"] if "90-04" in k] == [] and [p for p in again["files"] if "90-04" in p] == [],
+              "prd: its record is found again, whichever form its name is stored in: %s" % (again["create"] + again["kept"]))
         refused = {x["file"] for x in pa["problems"] if x["kind"] == "unparseable"}
         check({pay + "ard-.md", pay + "ard-a b.md", pay + "ard-a..b.md"} <= refused,
               "prd: an ard- file naming no area, or named outside the class, is reported, never harvested: %s"
