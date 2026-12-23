@@ -2022,7 +2022,7 @@ SAYS = {
     "no-source": "evidence entry {entry} names no one repository of the backlog",
     "unlisted": "evidence entry {entry} rests on a repository this run did not look for: run again",
     "no-clone": "{repo}: no clone of it was found",
-    "bad-path": "{repo}: the recorded path is no clone's top level",
+    "bad-path": "{repo}: the recorded path is no clone's top level, or holds a character a run does not take",
     "specs-clone": "{repo}: the clone found is the specs repository",
     "left-out": "{repo}: left out, as you chose",
     "specs-unknown": "{repo}: it cannot be told from the specs repository while $SPECS_PATH is unset: set it, then run "
@@ -2880,7 +2880,8 @@ def case_no_clone(tmp):
     clone's own row; and a clone that is none after all, found here."""
     top = _docs(tmp, {SRC: "one\n", "sub/x": ""}, "api")
     then = _now(top)
-    words = {"no-clone": "%s: no clone of it was found", "bad-path": "%s: the recorded path is no clone's top level",
+    words = {"no-clone": "%s: no clone of it was found",
+             "bad-path": "%s: the recorded path is no clone's top level, or holds a character a run does not take",
              "specs-clone": "%s: the clone found is the specs repository", "left-out": "%s: left out, as you chose",
              "specs-unknown": "%s: it cannot be told from the specs repository while $SPECS_PATH is unset: set it, then "
                               "run again"}
