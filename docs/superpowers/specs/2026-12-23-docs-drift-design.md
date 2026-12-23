@@ -1,311 +1,323 @@
-# `/docs-workflows:docs-drift` — which published pages to look at again
+# `/docs-workflows:docs-drift` — which finished pages to look at again
 
-Date: 2026-12-23. Status: design, awaiting approval. Nothing is built.
+Date: 2026-12-23, revision 2. Status: design, awaiting approval. Nothing is built.
 
 ## In short
 
-The command is worth building, but smaller than the family design of 2026-08-29, section 12.4 (no longer in the tree) has it, and in three batches. `reviews/2026-10-26-feature-gaps-review.md`, *DOC-D-G2*, holds a summary of that section.
+Documentation goes wrong silently when the code under it changes. `/docs-drift` names the finished pages a change has touched, and shows the sentence beside the change. It is worth building, in four batches:
 
-- **Batch 1** compares each verified or published page's sources with today's, has one reader say whether a change reaches the page, and prints the list. It writes nothing. It is useful alone.
-- **Batch 2** records the answer: it marks pages `stale` in the backlog, and `/docs-verify` takes them back to `verified`. It should wait for a trial of batch 1 on a real project.
-- **Batch 3** brings a *What's new* page level with its release-notes drafts.
+1. **The report.** It changes nothing in the documentation repository.
+2. **The way back.** `/docs-verify` takes a page marked `stale`.
+3. ***What's new* pages.** `/docs-write` assembles one again when its drafts have changed.
+4. **The marks.** `/docs-drift` marks pages `stale` itself.
 
-One thing in the family design does not work in today's tree. It compares from the commit the backlog records for each repository, and every `/docs-audit --refresh` overwrites that commit. This design compares from the commit each **page** records instead.
+Batches 2 and 3 do not depend on how good the report is. Batch 4 does: it is built only if the agent that reads the changes passes the test described below.
+
+**Until batch 4 the report records nothing, so it repeats itself**: each run reads the same changed pages again.
+
+This is smaller than the family design of 2026-08-29, section 12.4 (no longer in the tree), and it starts from another place. That design compared from the commit the backlog keeps for each repository. Every `/docs-audit --refresh` overwrites that commit. This one compares from the commits each page records.
 
 Seven questions at the end need your answer.
 
-## Terms
+## Words used
 
 - **Unit** — one page's entry in the backlog, `.dev-workflows/docs-backlog.yml`.
-- **Evidence** — the `evidence:` list in a page's frontmatter: the files the page rests on, each with the commit it was read at (`evidence-contract.md` §2).
-- **Recorded commit** — that commit. **Today's commit** — the tip of the source repository's default branch, as this run fetched it.
+- **Status** — where a unit stands: `drafted` is written and unchecked, `verified` is checked, `published` is shipped, and `stale` is known to be out of date.
+- **Finished page** — a page whose unit is `verified` or `published`.
+- **Surface** — the thing in the product a page is about. Several pages can share one.
+- **Evidence** — the `evidence:` list in a page's frontmatter: the files the page rests on.
+- **Recorded commit** — an evidence entry's `ref`: the commit its file was read at. **Today's commit** — the tip of that repository's default branch.
+- **The reader** — the new agent that judges whether a change touches a page.
 
 ## Intent
 
-A page goes wrong silently when the code or decision under it changes. Today the only defence is the page's `review_by` date, which a person has to sort and read by hand (`docs/docs-workflow.md`, step 8). `/docs-drift` tells a person which finished pages a change has reached, and shows the sentence and the change side by side.
+Today the only defence is each page's `review_by` date, which a person sorts and reads by hand (`docs/docs-workflow.md`, step 8).
 
 **Goals**
 
-1. Name each finished page a source change reaches, with the sentence and the change.
-2. Say plainly what could not be compared. Never let it pass for "nothing changed".
-3. Give a marked page a way back that does not start with rewriting it by hand.
-4. Close the open lifecycle entries that wait for this command.
+1. Name each finished page a source change touches, with the sentence and the change.
+2. Say what could not be compared. Never let it pass for "nothing changed".
+3. Give a stale page a way back that does not start with rewriting it by hand.
+4. Close the four entries of `docs/superpowers/to-fix.md` listed below.
 
-**Non-goals**
-
-- Finding what the product gained. That is `/docs-audit --refresh`.
-- Proving a page right. That is `/docs-verify`.
-- Rewriting pages, running unattended, or watching `/document`'s pages, which record no evidence.
+**Non-goals.** Finding what the product gained: that is `/docs-audit --refresh`. Proving a page right: that is `/docs-verify`. Rewriting pages. Running unattended. Watching pages `/document` wrote, which record no evidence.
 
 **It has failed, even if it works, when**
 
 - it lists so many pages that nobody reads the list;
-- people learn to answer "mark none", because the marks are usually wrong;
-- `stale` becomes a pile nothing takes pages out of;
+- its marks are so often wrong that people learn to refuse them;
+- pages pile up in `stale` and nothing takes them out;
 - it reports a quiet tree when it could not read one.
 
-## What there is to read
+## What can be compared
 
-**No backlog with real pages exists to measure.** The repository holds none, and `docs/superpowers/to-test-on-real-project.md` lists the live checks of `/docs-write`, `/docs-verify` and `/docs-capture` as not run. What follows comes from the formats, from the commands that write them, and from scratch repositories I built and ran.
+No backlog with finished pages exists to measure. The repository holds none, and the live checks of the commands that make them are recorded as not run (`docs/superpowers/to-test-on-real-project.md`). This section comes from the formats, the commands, and scratch repositories.
 
-### Which finished pages can be compared
-
-| How the page came to be | Evidence on the page | Comparable |
+| How the page came to be | Its evidence | Comparable |
 |---|---|---|
-| `/docs-write`, from code | one entry per code path of its surface, with a full commit id | yes |
-| the same, one repository skipped | no entry for that repository | in part |
-| `/docs-write`, a tutorial | the entries of every surface on its journey | yes |
-| `/docs-write`, a decision page | the `ard.md`, with the specs commit | yes |
-| `/docs-write`, a *What's new* page | each `release-notes.md`, with the specs commit | yes, batch 3 |
-| `/docs-write`, a unit with no surface and hand-given evidence | that evidence | yes |
-| written by hand, then tagged with its unit | what the person wrote, often nothing | often no |
+| `/docs-write`, from code | one entry per code path, each with a commit | yes |
+| the same, one repository skipped | nothing for that repository | in part |
+| `/docs-write`, a decision page | its `ard.md`, with a commit | yes |
+| `/docs-write`, a *What's new* page | its `release-notes.md` files, with a commit | from batch 3 |
+| written by hand | what the person wrote, often nothing | often no |
 
-Two limits follow. A page can rest on a file its scan found but its evidence does not name; that file is not watched. And a `walkthrough` entry has nothing to compare.
+A page with no surface but its own evidence is covered too. The family design left those out.
 
-### Why the backlog's own commit cannot be used
+**Limits.** A page can rest on a file its evidence does not name; that file is not watched. A user page is compared from its drafting, not from its later walk, so its first run reads changes the walk already covered.
 
-- `backlog-format.md` §2 calls `sources[].ref` "what makes drift computable at all". §1 of the same file has every refresh re-derive `sources[]`. `docs-audit.md` Phase 0 step 8 does not even keep the old one.
-- In a scratch backlog refreshed after the code changed, that commit reported no change. The pages' own commits found a changed file, a changed folder and two files that had gone.
-- It is one commit for a whole repository. Pages are drafted on different days.
-- `/docs-write` records on the page the commit its scan read, "never the backlog's `sources[].ref`" (`unit-brief.md` §2).
+**The test.** For each evidence entry, git gives the id of the content at that path, at the recorded commit and at today's. Equal ids mean equal content, for a file or a whole folder. No history between the two is needed, so a squash merge does no harm.
 
-### What a recorded commit is worth
-
-Run with git 2.56.1, on scratch repositories. The test compares the object id of the path at the two commits. It needs no history between them and no file's text.
-
-| The recorded commit | The object ids say |
+| The recorded commit | What the test gives |
 |---|---|
-| on the default branch | right |
-| on a branch, since squash-merged, same clone | right, though the commit is no ancestor of the default branch |
-| the same, in a fresh clone, or once git has pruned it | nothing: the commit is not there |
-| on a default branch since force-pushed | right in a clone that saw it, absent in a new one |
-| older than a shallow clone reaches | nothing: the commit is not there |
-| in a clone without file contents (`--filter=blob:none`) | right; showing the change needs a fetch |
-| in a clone without folders (`--filter=tree:0`) | nothing, and a careless test reads **both** sides as empty, so as unchanged |
-| in a read-only clone | right |
-| of a file since renamed | gone; the same content is found at its new path |
-
-A recorded commit can be on a branch where the person answered *Continue with current local state* when the scan could not refresh the clone, or wrote the entry by hand.
-
-In a clone without file contents, `git diff` printed the token in origin's URL when origin refused it. The object-id test, told to fetch nothing, printed nothing.
-
-### How long a plain list would be
-
-This repository's own history is the only one here to measure, and a poor stand-in: it is unusually busy. Over seven 30-day windows, 72% of command files and 50% of scripts changed. So a list of "pages whose files changed" would soon name most pages.
-
-How many of those pages would really be wrong is not known. Here, when a command file changed within a week, its page changed too 85% of the time (322 of 376). But these commands are prose that their pages restate; application code is not. The trial after batch 1 answers this.
+| on the default branch, or on a branch since squash-merged, in the same clone | the right answer |
+| on a merged branch, in a fresh clone or once git has pruned it | the commit is not there |
+| on a default branch since force-pushed | right in a clone that saw it, not there in a new one |
+| older than a shallow clone reaches | not there |
+| in a clone made without file contents | right; showing the change needs a fetch |
+| in a clone made without folders | nothing for either side, which a careless test takes for equal |
 
 ## The run
 
 `/docs-drift [<docs-repo-path>] [<unit-id> …]`. With no unit it looks at every finished page.
 
-1. **Resolve.** The documentation repository, its backlog and the clones, as `/docs-verify` resolves them. It asks one question, and only where a clone lies outside `$REPOS_PATH`, since reading it needs consent. A clone it cannot find is reported, not asked about.
-2. **Fetch.** Each clone's `origin`, once, capped at 60 seconds, all output discarded. No checkout is moved and no branch is switched. Where a fetch fails, the run goes on and the report says the refs are as last fetched.
-3. **Compare.** A script compares each evidence entry of each `verified` or `published` page. Same object id: nothing happened, and no agent is called. A `drafted` page is not looked at, since `/docs-verify` will check it against today's product anyway. Pages already `stale` are counted in one line. *What's new* pages are listed as not compared until batch 3.
-4. **Read.** Each page with a changed entry goes to its own reader, four at a time, in the backlog's priority order, at most 20 pages a run. The rest are listed as *changed, not read*.
-5. **Report.** The list below. Batch 1 ends here.
-6. **Ask, and record** (batch 2).
+1. **Resolve** the documentation repository, the backlog as the checkout holds it, and each source clone. Each clone's default branch is found by `workflows-core:read-only-repos` §3. The run asks one question, and only where a clone lies outside `$REPOS_PATH`.
+2. **Fetch** each clone's `origin`, once, capped at 60 seconds. No checkout moves. A read-only clone is not fetched; the report gives the date of what it holds.
+3. **Compare** each evidence entry by a script. A change in line endings, trailing spaces or blank lines alone counts as none. A change of indentation counts, since in some languages it changes meaning.
+4. **Read** each changed page, one reader a page, four at a time, in the backlog's priority order, at most 20 pages a run. Until batch 4 the same 20 come first each time; naming units reads others.
+5. **Report.** Batches 1 to 3 end here.
+6. **Ask and record**, in batch 4.
 
-### Who judges, and how a harmless change is told apart
+A `drafted` page is not looked at: `/docs-verify` will check it against today's product anyway. Pages already `stale` are counted in one line.
 
-A new agent, `drift-reader`, on the Opus chain that `claim-reader` uses. It holds the Read tool only. It gets a copy of the page, the old and new text of each changed file, and the difference between them. It answers one of three:
+### The reader
 
-- **Reached** — it must quote the sentence on the page **and** the changed line that makes it false or incomplete.
-- **Not reached** — with one line saying why.
+`drift-reader` runs on the Opus chain, as `claim-reader` does. It holds Read, Grep and Glob, over copies the run makes for it: the page, both versions of each changed file, and the difference. It reaches no repository. It gives one of three answers:
+
+- **Touched**, quoting the sentence on the page **and** the changed line that makes it false or incomplete.
+- **Not touched**, with a one-line reason.
 - **Cannot tell.**
 
-**No quote, no mark.** A program checks that the sentence is on the page and the line is in the difference. An answer that fails is asked for once more, then counts as *cannot tell*. This is the main guard against a long list.
+These rules bind it:
 
-The reader never says a user page is right. `evidence-contract.md` §6 forbids settling a user page's claim from code, and that stays true. It says only whether this change touches what the page says.
+- **No quote, no finding.** A program checks that both quotes stand where the reader says. An answer that fails is asked for once more, then counts as *cannot tell*.
+- **Every "not touched" is listed with its reason.** The quotes guard against false alarms only. Nothing but a person can catch a missed change, so the list must show them.
+- **An addition touches a page only where a sentence lists or bounds the thing added to**, such as "there are three settings". Anything else new is `/docs-audit --refresh`'s to find.
+- **An image's alt text counts as a sentence.** A screenshot no sentence describes is not checked. The page's line says how many images it holds.
+- **It never says a user page is right.** Only a person's walk can (`evidence-contract.md` §6). It says whether this change touches it.
 
-One consequence: a change that adds something the page never mentions is not flagged. Finding that is `/docs-audit --refresh`'s job.
+**Caps for one page:** 10 changed files, 400 changed lines and 60,000 characters of difference. Past any of them the page is listed as *changed, too large to read*. In this repository's history, 90% of three-day changes to a command file fit (377 of 417). The character cap is there because one line can hold thousands. Ten files is a starting value.
 
-There is no filter for formatting or comment changes. The reader answers those, and a filter would need rules for each language.
+**Cost, estimated and not measured.** About 15,000 tokens for an ordinary page, 50,000 at the caps. A full run of 20 pages is about 300,000, and 1 million at the caps. A run with no changed page calls no agent.
 
 ### What the person sees
 
 ```
-Documentation drift — 24 finished pages
-  1 needs a look · 4 read, still right · 1 not compared · 16 unchanged · 2 with nothing to compare
+Documentation drift — 24 finished pages, backlog as on branch main
+  example-webapp  main, 2026-12-22, fetched now
+  example-api     main, 2026-11-30, NOT FETCHED: compared as of that date
 
-Needs a look
+  1 needs a look · 2 read, the change does not touch the page · 1 not compared
+  13 unchanged · 5 unchanged as last fetched · 2 with no evidence
+
+Needs a look — a list to look at, not a verdict
   U-014  docs/guides/place-an-order.md   priority 1, published
     page, line 22:  Click **Add item** to open the item panel.
     changed:        label "Add item" is now "Add a line"
                     example-webapp  src/orders/new.tsx  3f6c2a7..9b1d0e4
 
+Read, the change does not touch the page
+  U-008  docs/reference/orders-api.md    validation moved to a helper; same rules and messages
+  U-011  docs/guides/cancel-an-order.md  a log line added; 3 images not checked
+
 Not compared — this does not mean unchanged
-  U-021  docs/reference/orders-api.md   example-api: the commit the page was read at is not in this clone
+  U-021  docs/reference/refunds-api.md   example-api: the recorded commit is not in this clone
 
 Past its review date
-  U-003  docs/explanation/pricing.md    review_by 2026-11-30
+  U-003  docs/explanation/pricing.md     review_by 2026-11-30
 ```
 
-Every page is counted once, and the counts add up. Text from a page or from code is shown as data, escaped, and never followed. The last section costs nothing, since the script reads the frontmatter anyway. It is the only signal for a page with nothing to compare.
+Each page is counted once. Text from pages and code is shown escaped, as data. *Past its review date* repeats pages counted above; it is the only signal for a page with no evidence.
 
-### Asking, and recording (batch 2)
+### What to do with a page that needs a look
 
-One question, after the list:
+- **After batch 1:** what step 8 of the route says today. Correct the page by hand, and set the entry's `ref` to the commit you read it at, which the report prints. Setting it also stops a page that was right from coming back.
+- **After batch 2:** set the unit to `stale` with a reason, commit, and run `/docs-verify <unit-id>`.
+- **After batch 4:** say yes to the question, then run `/docs-verify`.
 
-- *Mark all N stale, and record the M read (Recommended)*
-- *Choose which to mark*
-- *Mark none — record all as still right*
-- *Write nothing*
+## Recording what was read (batch 4)
 
-*Cannot tell* pages are never marked unless the person names them. Then the branch and push questions every backlog run asks (`finish-and-handoff.md` §6.2 and §6.5). On the branch, the run checks that each page and unit is still as it was read, and leaves out and names any that is not. One commit holds the pages' new recorded commits and the backlog. Page text is never changed, so no style check, build or page review runs.
+One question follows the list:
 
-### When a recorded commit moves
+- *Mark the N pages stale, and remember what was read (Recommended)*
+- *Choose which to mark* — the pages left out come back on the next run
+- *Mark none: these pages are right. Remember that*
+- *Change nothing*
 
-| The reader's answer | The page's recorded commit | The unit |
-|---|---|---|
-| not reached, or the person says "still right" | moves to today's | unchanged |
-| reached, and the person agrees | moves to today's | `stale`, with a reason |
-| cannot tell, not read, not compared | stays | unchanged |
-| unchanged file | stays | unchanged |
+Then come the branch and push questions of `finish-and-handoff.md` §6. The commit holds the backlog alone, one commit for the run, and its message lists every page read with its answer and reason. §6.3 asks for one commit per unit, so it gains this form.
 
-Only the entries the reader was given move. The same change is therefore never raised twice. The commit stays on the page, where `/docs-verify` already reads it; a copy in the backlog would be a second record to keep in step.
+**The page's recorded commit never moves on a drift read.** It keeps its meaning: the commit the file was read at. The unit keeps the rest, on one line:
 
-The reason is a new optional key on the unit, `stale_reason`: the file, the two commits, and the page lines. The full sentences go in the commit message and the pull request. Whatever takes the unit out of `stale` sets the key to `null`. A person who marks a page by hand may leave it out.
+```yaml
+evidence_read: [{ repo: example-webapp, from: <recorded commit>, to: <today's commit> }]
+```
 
-The family design moved the commit only once the page was verified again, to keep the record of the problem. Here the status and the reason are that record. Leaving the commit behind has a cost: `/docs-verify` does not advance a **user** page's commits (`unit-brief.md` §2.1). A user page walked and found right would be flagged for the same change on every run.
+- **The next run compares from `to`**, but only while the page still records `from` and the clone holds `to`. Otherwise it compares from the page's own commit.
+- **It is written for a page marked stale too.** `/docs-verify` advances the recorded commits of an engineering page and not of a user page (`unit-brief.md` §2.1). In my test, a user page marked, walked and verified was raised again for the same change unless its record had been kept.
+- **It is written only where every entry of that repository was unchanged or judged.** After *cannot tell*, *too large* or *not compared*, nothing is recorded.
+- **Losing it is safe.** The page is read again, and no change is missed.
 
-### How a page returns
-
-`/docs-verify` takes a `stale` unit as it takes a `drafted` one, with `--next` too. It re-reads an engineering page, or walks a user page, corrects what is wrong, and moves the unit to `verified`. A person then sets `published` when the page ships, as today.
-
-The page carries no "not checked" marker on this route. It is live, and most of it is right.
+It adds 140 bytes a repository to a unit, and `backlog-lines.py` accepts the line as it is. Two runs that record different units merge cleanly. Two that record the same unit conflict, and either side may be kept.
 
 ## The lifecycle
 
-| Edge | Writer | Batch |
+| Edge | Who writes it, and from which batch |
+|---|---|
+| `published → stale` | a person, as today; `/docs-drift`, 4 |
+| `verified → stale`, new | a person, 2; `/docs-drift`, 4 |
+| `stale → verified`, new | `/docs-verify`, 2; a person who checked the page by hand or undoes a wrong mark, 2 |
+| `stale → drafted` | a person who rewrites the page, as today; `/docs-write` for a *What's new* page, 3 |
+| `drafted → stale`, new, *What's new* pages only | a person, 3; `/docs-drift`, 4 |
+
+`backlog-format.md` §3 names `/docs-drift` as the writer of `stale → drafted`. It will not write that edge.
+
+**A mark carries its reason**, in a new key on the unit, `stale_reason`: the status it came from, the file, the two commits, and the sentence. A person writes a few words. `/docs-verify` shows it before it starts and sets it to `null` when it moves the unit. Where the unit was `published`, its report says so, and a person sets that again.
+
+**A live page is not disfigured.** A page `/docs-write` drafts opens with a line saying it is unchecked. A stale page does not get that line.
+
+### What each command does with `stale`
+
+| Command | Today | After |
 |---|---|---|
-| `published → stale` | `/docs-drift`; a person | 2 |
-| `verified → stale` | `/docs-drift`; a person — **new** | 2 |
-| `stale → verified` | `/docs-verify` — **new** | 2 |
-| `drafted → stale`, a *What's new* page only | `/docs-drift` — **new** | 3 |
-| `stale → drafted` | `/docs-write`, a *What's new* page; a person who rewrites a page by hand | 3 |
+| `/docs-verify` | refuses it | takes it, with `--next` too, save a *What's new* page |
+| `/docs-write` | refuses it | takes a *What's new* page by its id (batch 3), and refuses any other |
+| `/docs-capture` | refuses it | the same |
+| `/docs-audit --refresh` | keeps the status | the same, and keeps the two new keys |
 
-`backlog-format.md` §3 gives `stale → drafted` to this command. It no longer writes that edge.
+- **A blocked page stays put.** `/docs-verify` refuses a unit with a `blocked_by` token, stale or not. The report names such a page.
+- **The coverage figures wait for the next refresh**, as after every status set by hand today (`docs/reference/docs-backlog.md`). The report and the command's page say so.
 
-### What each reader of the status does
+### The four entries of `docs/superpowers/to-fix.md`
 
-| Reader | With `stale` today | After |
+| Entry | Batch | How it closes |
 |---|---|---|
-| `/docs-verify` | refuses | takes it, save a *What's new* page |
-| `/docs-write` | refuses | refuses, save a *What's new* page |
-| `/docs-capture` | refuses | the same |
-| `/docs-audit --refresh` | keeps it | keeps it, and `stale_reason` |
-| the `coverage` figures | not counted as published | the same, and recomputed in the marking commit |
-
-**Coverage has to be recomputed.** This is the first command that takes a unit out of `published`. Left alone, the figures would claim done work that is not, until the next refresh.
-
-### The four register entries
-
-| Entry | Closed by | How |
-|---|---|---|
-| VERIFIED-NO-DRAFTED | batch 2 | `verified → drafted` is not added. A `verified` page found out of date goes to `stale`, and `/docs-verify` takes it back. Step 8 of the route no longer has a person publish a page they know is wrong. |
-| RELEASE-PAGE-STALE | batch 3 | `/docs-drift` marks the page; `/docs-write` assembles it again. |
-| RELEASE-EVIDENCE-STALE | batch 3 | `/docs-write` reads every drafts file that holds the version (question 6), so no file is left out. |
-| REFRESH-SKIP-REMOVES | batch 1, a fix in `/docs-audit`, not by this command | A refresh that could not read the specs tree keeps the decision and release surfaces, writes no `[surface-removed]`, and says so. Left open, a wrong token would stop `/docs-write` redrafting a *What's new* page. |
+| REFRESH-SKIP-REMOVES | 1 | A fix in `/docs-audit`. A refresh that could not read the specs tree keeps the decision and *What's new* surfaces, writes no `[surface-removed]`, and says so. |
+| VERIFIED-NO-DRAFTED | 2 | A `verified` page past its date goes to `stale`, and `/docs-verify` takes it back. Nobody has to publish a page they know is wrong. |
+| RELEASE-PAGE-STALE | 3 | `/docs-write` assembles the page again. |
+| RELEASE-EVIDENCE-STALE | 3 | `/docs-write` reads every drafts file that holds the version. |
 
 AUDIT-PARTIAL-CLONE and SPECS-READ-SHOWS-URL stay open. This command must not add to either.
 
-### `moved` stays right
+### Two branches moving one unit
 
-`backlog-lines.py moved` tells a run whether the default branch has moved a unit since this branch left it. I ran it with `stale` on either side.
+Before `/docs-verify` works a unit, `backlog-lines.py moved` asks whether the default branch has moved it since this branch left.
 
-- **Where the two branches share readable history**, all eight cases were right, the backward moves among them. It compares statuses and needs no order.
-- **Where they do not** (a shallow clone, an orphan branch), a base at `stale` is taken as the base's own move, and the unit is left alone, which is safe. A branch at `stale` makes the base read as "cannot tell".
-- **No code change is needed.** `stale` stays outside the order. The script's own check of the lifecycle table still passes with the new rows added. Its comments, which rest on units almost never moving back, must change.
+**Where the two branches share readable history**, it answers rightly for every single move with `stale` on either side. I ran eight.
 
-`/docs-drift` holds one stricter rule: where `moved` cannot tell, for any reason, it prints its report and marks nothing.
+**Where they do not**, as in a shallow clone, it needs a change, in batch 2. Today it cannot tell when this branch holds `stale` and the default branch holds `verified`, so `/docs-verify` would check the page a second time. The new rule: a default branch at `drafted`, `verified` or `published` over a `stale` here counts as its move, and the unit is left alone.
 
-## A *What's new* page (batch 3)
+- Self-test rows: those three statuses count as a move; `missing` and `captured` stay "cannot tell".
+- One pinned case changes: the last check of `case_moved_presumed_status_outside_five`, "drafted over stale". I made the change on a copy. That check alone failed, and the five related cases passed.
+- The price: in a shallow clone, the branch that made the mark is left alone too, until the clone is deepened. The run already prints how.
 
-No agent is needed. The page is an assembly of drafts, so a program compares two assemblies: the version's drafts at the recorded commit, and today's. In a scratch specs repository, rewording another version in the same file changed the file and left the assembly identical. A new draft changed it.
+**A round trip is not seen.** The default branch can take a page out of `stale` and put it back while this branch works on it. Its status then looks unmoved. I ran four such histories, and `moved` reported nothing in any. The merge catches it where both marks gave a reason: git stops on a conflict in the backlog. Where the later mark gave none, the merge is clean and that mark is lost. So the route tells a person always to write a reason.
 
-- `/docs-drift` marks the unit `stale` where the two differ, or where another drafts file now holds the version.
-- `/docs-write <unit-id>` then assembles the page again, puts the "not checked" marker back, and moves the unit to `drafted`. `--next` and `--batch` do not take such a unit.
-- **It never overwrites a person's edits.** It replaces the page only where its body is, byte for byte, what the recorded commit assembles. Otherwise it names the drafts files that changed, for a person to add by hand.
+In batch 4, `/docs-drift` marks nothing where `moved` cannot tell.
 
-## What it reuses, and what it leaves out
+## *What's new* pages (batch 3)
 
-**Reuses:** the clone and specs rules of `backlog-run.md` §2 to §5 and §8; its bounded fetch; the branch, commit and push steps of `finish-and-handoff.md` §6; `backlog-lines.py`, which stays the only reader of the backlog and gains a comparing verb, a marking verb, and a replace mode for *What's new* pages; `release-drafts`; and `/docs-verify` for every correction.
+No agent is needed. The page is assembled from drafts, so a program compares the version's drafts at the recorded commit with today's. Rewording another version in the same file does not count as a change. The report names a page whose drafts differ, or whose version now stands in another file too. Until then it lists these pages as not compared.
 
-| The family design has | Here | Why |
-|---|---|---|
-| `diff-summarizer` | not used | it takes branches, not paths, and never sees the page |
-| `docs-audit-reviewer` as the gate | not used | its own rules forbid opening a page |
-| comparing a surface, then spreading to its pages | each page by its own evidence | a surface has no commit of its own |
-| the repository's commit moving on verification | not used | a refresh already overwrites it |
-| re-queueing for a rewrite | re-verification | most of a stale page is right |
+A person sets the unit to `stale` and runs `/docs-write <unit-id>`. It assembles the page again, marks it unchecked, and moves the unit to `drafted`. `--next` and `--batch` leave such a unit alone.
+
+**It never overwrites a person's edits.** It replaces the page only where the body is, byte for byte, what the recorded commit assembles. Otherwise it names the changed files, for a person to add by hand.
+
+## What it reuses and leaves out
+
+It reuses the clone, specs and export rules of `backlog-run.md` (§2 to §5, §8, §13), its settling of quotes (§14), `finish-and-handoff.md` §6, `backlog-lines.py` and `/docs-verify`.
+
+| Left out | Why |
+|---|---|
+| `diff-summarizer` | it takes branches, not files, and never sees the page |
+| `docs-audit-reviewer` as a second check | its own rules forbid opening a page |
+| comparing a surface and spreading the result to its pages | a surface has no commit of its own |
+| a filter for comments and formatting | it needs rules for each language, and the reader answers it |
 
 ## Failure states
 
-| What is wrong | What the run says | The page counts as |
+| What is wrong | The page is listed as |
+|---|---|
+| no clone for a repository, or its default branch does not resolve | not compared |
+| a clone that could not be fetched, or is read-only | compared, and where equal *unchanged as last fetched* |
+| the recorded commit is not in the clone; for a shallow one, the report names the command that deepens it | not compared |
+| the clone lacks a folder on the path: "cannot be read here", never "gone" | not compared |
+| the clone's default branch is older than the recorded commit | not compared |
+| a path that is there at neither commit, or lies in a submodule: "the entry names no file" | not compared |
+| the file is renamed, its content unchanged: the report names the new path, on every run until the entry is corrected | not compared |
+| the file is gone, content and all | read, as a change |
+| a decision page, and `$SPECS_PATH` is unset, misplaced, blocked or without a default branch | not compared |
+| the change cannot be shown: contents missing, or not text | changed, not read |
+| over a cap, or past the twentieth page | changed, not read, saying which |
+| an evidence entry out of its form | not compared |
+| the page is missing, uncommitted, or carries another unit's id | not compared |
+| the reader fails twice, or its quotes do not hold | cannot tell |
+
+A page with several entries takes the first that applies: needs a look; changed, not read; cannot tell; not compared; read, not touched; unchanged. A run that compared nothing says so in its first line. No backlog, or one out of shape, stops the run.
+
+**No message of git's is printed.** Git can show the token in `origin`'s URL when `origin` refuses it. I saw `git diff` do so. The run words each cause itself.
+
+## The batches
+
+| Batch | What it holds | Shared `workflows-core` files |
 |---|---|---|
-| no backlog, or one out of shape | stops, naming the line | — |
-| no clone for a repository | names it | not compared |
-| the recorded commit is not in the clone | says so; in a shallow clone, names the command that deepens it | not compared |
-| a folder the clone lacks | "this clone cannot read it", never "gone" | not compared |
-| the clone's default branch is older than the recorded commit | asks for a fetch | not compared |
-| the file is gone, its content now elsewhere | names the new path, to correct on the page | not compared |
-| the file is gone, content and all | — | read, as a change |
-| the change cannot be shown: contents missing, not text, above 1 MiB, or over 50 files | gives which | changed, not read |
-| an evidence entry the script cannot read | names its position | not compared |
-| no evidence at all | — | nothing to compare |
-| the page is missing, uncommitted, or carries another unit | says which | not compared |
-| the reader fails twice, or its quotes do not hold | — | cannot tell |
-| every page not compared | the first line says nothing was compared | — |
+| 1 | the report, `drift-reader`, the comparing script, the REFRESH-SKIP-REMOVES fix, the command's page | question 7's; `next-phase-offer.md` with its generated part; `command-namespaces.json` |
+| 2 | `/docs-verify` takes `stale`; `stale_reason`, which `backlog-lines.py edit` learns to clear; the `moved` change; step 8 rewritten | none |
+| 3 | *What's new* pages in `/docs-write` and in the report | none |
+| 4 | the question, the marks, `evidence_read` | `branch-naming.md`, `read-only-repos.md`, `escalation-rules.md` with its generated parts |
 
-A page with several entries takes its worst answer: needs a look, then changed but not read, cannot tell, not compared, still right, unchanged.
+Each is a minor release of `docs-workflows`. Batches 1 and 4 add a patch of `workflows-core`. Batch 3 follows batch 2. In `/docs-verify`, batch 2 touches the status test, the refusal of *What's new* pages, the tests for the unchecked line and its removal, the `--next` candidates, the re-check on the branch, and each backlog edit that moves a unit from `drafted`. An older `docs-workflows` would drop the new keys on a refresh, so batches 2 and 4 each carry a note to update every machine.
 
-**No message of git's is ever printed.** Each call discards its error output and the run words the cause itself.
+**Sentences each batch makes false.** A starting set, for a sweep by subject:
 
-## Building it
+- **1:** every "when that command ships" note. `backlog-format.md` §3, where it names `/docs-drift` as a writer. The accounts of drift by surface: `backlog-format.md` §1 and §2, `coverage-model.md` §6, `docs-audit.md` Phase 2 step 3 and Phase 5 step 6 with the report's count of units "outside drift entirely", and `docs-audit-reviewer` dimension 4.
+- **2:** `backlog-format.md` §1 and §3, step 8 of the route, each line saying `/docs-verify` takes a `drafted` unit only, and `moved`'s comments.
+- **3:** the rule in `.claude/rules/docs-workflows-backlog.md` on what is read from the specs repository.
+- **4:** `backlog-format.md` §1 and §3, and `finish-and-handoff.md` §6.3.
 
-| Batch | Holds | Release |
-|---|---|---|
-| 1 | the command as a report; `drift-reader`; the comparing verb; the REFRESH-SKIP-REMOVES fix; its page and inventory entries | `docs-workflows` minor, `workflows-core` patch for the command's name in shared lists |
-| — | **the trial** | — |
-| 2 | the question, the marking verb, coverage, `stale_reason`; `/docs-verify` taking `stale`; step 8 of the route rewritten | `docs-workflows` minor |
-| 3 | *What's new* pages in `/docs-drift` and `/docs-write` | `docs-workflows` minor |
+### The test before batch 4
 
-**The trial.** One real project with at least ten finished pages. The bookstore demo the live checks use is the candidate, and its pages have to be drafted and verified first. A person judges every page listed as needing a look, and ten listed as still right. Batch 2 goes ahead where at least three in four of the first are agreed, and none of the ten was wrong.
+It needs no customer project. This repository documents its own commands, one page beside each command file, and its history says which pages were changed when.
 
-**In `/docs-verify`, batch 2 touches** the status test, the refusal of *What's new* pages, the page-marker test, the `--next` candidates, the re-check on the branch, the marker's removal, and each backlog edit that names `drafted` as the status it moves from.
+- **The sample.** Take the 60 days to December 23 in three-day steps. A command file that has a page changed 417 times, 377 within the caps. The page changed in the same step in 293 of those, and not in 84. The test takes 20 of each, the newest first, at most four from one step and no page twice in either 20: 40 cases, on 24 pages.
+- **The run.** Each page as it stood at the older commit is given evidence at that commit. The later commit stands for today.
+- **The answer.** The history gives the first one: did the page change? A person judges every case where the reader disagrees.
+- **The bar.** At least three in four pages the reader calls touched are right. It finds at least nine in ten of those that were.
+- **Missing the bar.** Batch 4 is not built. The report stays, and keeps saying it is a list to look at, not a verdict.
 
-**Sentences that become false:** `backlog-format.md` §1 (hand-given evidence buys no drift coverage), §2 and §3; `coverage-model.md` §6; `docs-audit.md` Phase 2 step 3, which says a refresh measures drift from `sources[].ref`; and the pages and rules files that repeat them.
+It costs about 1.2 million tokens. It is not a typical project: these pages are long, and the commands are prose, not application code.
 
-### Risks
+## Risks and tests
 
 | Risk | Answer |
 |---|---|
-| The reader marks too much, or misses a change | the quote rule; the person's answer; the trial before anything is written |
-| A formatting sweep sends every page to the reader | 20 pages a run, by priority, and each page read once in batch 2 |
-| Batch 1 records nothing, so a second run reads the same pages again | name units on the command line; batch 2 ends it |
-| A user page needs a whole walk for one changed label | accepted; a person may fix and verify it by hand, as today |
-| Two runs open at once edit the same lines | `moved` passes over units the other marked; merge one before running the next |
-| A live page's coverage falls on a false mark | nothing is marked without the person's answer |
+| The reader misses a change | each *not touched* is listed with its reason; the bar counts misses |
+| A sweep over many files sends every page to the reader | 20 pages a run; from batch 4 each change is read once |
+| Two runs open at once read and record the same units | merge one before running the next |
+| A user page needs a whole walk for one changed label | accepted; a person may check it by hand |
 
-### Tests
-
-- The script's self-test, a case for every row of *Failure states* and of *What a recorded commit is worth*. The clone without folders is the one that must fail first.
-- `moved`, the cases above, kept as self-test cases.
-- The reader, on twelve planted pages: six reached, six not, with a renamed label, a new option missing from a list, a refactor and a comment change among them.
-- A full run on a scratch project: marked, merged, taken by `/docs-verify`, and unflagged on the next run.
-- A partial clone whose origin refuses a token: no output holds the token.
+**Tests.** A self-test case for each row of *Failure states* and of the recorded-commit table; the clone without folders must fail first. The `moved` cases and the round trips. The reader on planted pages: a renamed label, an option missing from a list, a refactor, a comment. A full run on a scratch project: marked, verified, merged, and quiet on the next run. A clone whose `origin` refuses a token: no output holds it.
 
 ## Questions
 
-1. **Build batch 1, then decide on batch 2 after a trial?** *Recommended: yes.* It decides whether pages are marked before anyone has seen how good the list is. Building both at once saves a release, and risks changing the lifecycle and `/docs-verify` for a list people ignore. Batch 3 follows batch 2 either way.
-2. **Compare from each page's own evidence, not from the backlog's commit per repository?** *Recommended: yes.* It decides what today's sources are compared with. The other answer needs `/docs-audit --refresh` to stop overwriting that commit, and a commit per surface in the backlog's format.
-3. **Move a page's recorded commit as soon as it has been read, whatever the answer?** *Recommended: yes, with the reason kept in the backlog.* It decides whether the same change can be raised twice. The other answer keeps the old commit until the page is verified; `/docs-verify` would then have to find and read the code for user pages, which it does not do today.
-4. **Let `/docs-verify` take a `stale` page directly to `verified`?** *Recommended: yes.* It decides how a page comes back. The other answer sends it through `drafted`, leaves `/docs-verify` alone, and puts the "not checked" marker on a live page.
-5. **Is one Opus reader, plus your own answer to the list, enough of a gate?** *Recommended: yes.* It decides whether a second agent reviews the marks. A second costs one more Opus call a run and another new agent, since the existing reviewer may not open pages.
-6. **May `/docs-write` read every `release-notes.md` on the specs default branch that holds the version, not only those the last audit recorded?** *Recommended: yes.* It decides whether a late drafts file reaches the page by itself. The other answer only names the missing file and sends the person to run `/docs-audit --refresh` first. Either way `.claude/rules/docs-workflows-backlog.md`'s rule on what a backlog run reads from the specs repository is reworded.
-7. **May batch 1 add this command's name to files other tracks own?** *Recommended: yes, names and table rows only.* It decides whether the command's cost and feedback are filed.
-   - TAIL-G1: `cost-emission.md` (one table row, two lists), `feedback-emission.md` and `followup-emission.md` (one list each); and the end-of-run phases, copied from `/docs-verify` as they stand.
-   - GIT-G1: `specs-repo-git.md` (one list) and `specs_git_tail.py` (two tables).
+1. **Which batches land before the full review and the customer demo?** *Recommended: 1, 2 and 3, with the reader's test straight after batch 1, and 4 too if the reader passes.* None of the four to-fix entries then stays open, and batch 4 is either built or dropped before the review. With 1 and 2 only, RELEASE-PAGE-STALE and RELEASE-EVIDENCE-STALE stay open. With 1 only, VERIFIED-NO-DRAFTED does too.
+2. **Compare from each page's own evidence, not from the backlog's commit for each repository?** *Recommended: yes.* It decides what today's code is compared with. The other answer needs `/docs-audit --refresh` to stop overwriting that commit, and a commit for each surface in the backlog.
+3. **Where is it kept that a change was read?** *Recommended: in the backlog, the page untouched.* It decides whether a drift run edits published pages. It costs one more key for a refresh to keep. The other answers:
+   - *Move the page's commit.* No new key, but published pages change on every run, `ref` no longer means "read at", and `/docs-verify` loses the old reading it compares an engineering page with.
+   - *Move it only when a user page is marked.* No new key, but each page judged *not touched* is read and paid for again on every run.
+4. **May `/docs-verify` take a `stale` page straight to `verified`?** *Recommended: yes.* It decides how a page comes back. It is a large edit: `docs-verify.md` says `drafted` 62 times and names the unchecked line 17 times. The other answer sends the page through `drafted`, leaves `/docs-verify` alone, and puts the unchecked line on a live page.
+5. **Is one Opus reader enough, at most 20 pages a run and four at once?** *Recommended: yes.* It decides cost and trust. A second agent to review the marks adds an Opus call and an agent to maintain. A Sonnet reader costs less and judges the same hard cases; the test can run both.
+6. **May `/docs-write` read every `release-notes.md` on the specs default branch that holds the version, not only those the last audit recorded?** *Recommended: yes.* It decides whether a late drafts file reaches the page by itself. It widens a set that `.claude/rules/docs-workflows-backlog.md` fixes on purpose, and that rule says widening it breaks the rule, so the rule changes with it. The other answer only names the missing file and sends the person to `/docs-audit --refresh`; it needs the same wider read.
+7. **May batch 1 add the command's name to files two other tracks own?** *Recommended: yes, names and table rows only.* It decides whether the command records its cost and feedback.
+   - TAIL-G1: `cost-emission.md` (three places), `feedback-emission.md`, `followup-emission.md`, and the end-of-run phases copied from `/docs-verify`.
+   - GIT-G1: `specs-repo-git.md` (one list), `specs_git_tail.py` (two tables).
 
-   Without them the command's cost and feedback have no place in the specs repository, and the shared end-of-run script refuses the command by name.
+   The other answer makes batches 1 to 3 a plain utility, as `/docs-serve` is: no end-of-run steps, no edit to either track, and no record of what its Opus calls cost. Batch 4 would need the edits anyway.
