@@ -36,6 +36,7 @@ ROLES.update({"/product-workflows:" + name: ("proposals", "PM") for name in ("pr
 ROLES.update({name: ("dev", "Dev") for name in (
     *BUILT_BY, "/dev-workflows:design", "/dev-workflows:ready", "/docs-workflows:document", CONFORM, SCAN, NOTES)})
 UNKNOWN = "cannot be told: no record names the command this work came from"
+TITLED = {"pm": "PM", "pa": "PA", "pe": "PE", "dev": "Dev"}  # the lane a pointer's title ends on, as a role
 SHOWN = 160  # characters of another pointer's next step
 UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status",
               "capped": "The hosting service did not answer in time, so git alone was asked.",
@@ -248,7 +249,7 @@ def _records(plan):
     for item in plan["items"]:
         entry, got = _entry(plan, item)
         stuck = item["state"] in ("none", "merged-elsewhere") or got is not None and got["record"] == "kept" and (
-            not entry["stopped"] or bool(entry["finish"]))
+            bool(entry["finish"]) if entry["stopped"] else not got["command"] and not got["at"])
         if stuck and item["path"]:
             out.append("  %s \u2014 %s" % (item["branch"], short(item["path"])))
     return ["To stop hearing of one, delete its record:"] + out if out else []
@@ -259,8 +260,8 @@ def _left_alone(plan):
     skipped = plan["skipped"] + (plan["settled"] or {"skipped": []})["skipped"]
     gone = [s for s in skipped if s.get("gone")]
     lines = [] if not gone else [
-        "Not checked, since no checkout of theirs is here: most often another container's, which cleans up its own. "
-        "Where one is gone for good, delete its record:"]
+        "Not here, so not checked: most often another container's, which cleans up its own. Where a clone is gone for "
+        "good, delete the record:"]
     lines += ["  %s in %s \u2014 %s" % (s["branch"], short(s["repo_path"]), short(s["path"])) for s in gone]
     lines += ["Skipped: %s%s" % (_tilde(s["reason"]), " (%s)" % short(s["path"]) if s["path"] else "")
               for s in skipped if not s.get("gone")]
@@ -492,19 +493,21 @@ def _role(plan, command, key):
 
 
 def _steps(plan):
-    """The step of each unit, the newest first: {key, folder, step, text, commands, command, pointer, why}. step is the
-    line the report prints, None where the routing graph decides; text is that line without its source; command is the
-    unit's recorded one; why says, in the pointer's own line, what became of its next step."""
+    """The step of each unit, the newest first: {key, folder, step, text, commands, command, role, pointer, why}. step is
+    the line the report prints, None where the routing graph decides; text is that line without its source; command is the
+    unit's recorded one, and role who ran it, or else whose pointer the step is from; why says, in the pointer's own line,
+    what became of its next step."""
     out, waiting = [], _first(plan)
     for key in _units(plan):
         items = [i for i in plan["items"] if i["key"] == key]
         command = next((i["command"] for i in reversed(items) if i["state"] == "merged" and i["command"] in ROLES), None)
         got = {"key": key, "folder": next(i["folder"] for i in items if i["folder"]), "step": None, "text": None,
-               "commands": [], "command": command, "pointer": None, "why": None}
+               "commands": [], "command": command, "role": _role(plan, command, key), "pointer": None, "why": None}
         out.append(got)
         code = _code(plan, key)
         unmerged = next((i for i, _ in code if i["state"] != "merged"), None)
         pointer = _own_pointer(plan, key)
+        got["role"] = got["role"] or pointer and TITLED.get(pointer["role"])
         if unmerged:
             first = _missing(plan, key)[2]
             got["step"] = got["text"] = first or _wants(unmerged)
@@ -557,15 +560,15 @@ def next_step(plan):
         return None
     units = []
     for s in steps:
-        lane, role = ROLES.get(s["command"], (None, None))
-        code = _code(plan, s["key"])
+        code, folder = _code(plan, s["key"]), plan["looked"]["folders"][s["folder"]]
         units.append({
-            "key": s["key"], "step": s["step"], "command": s["command"], "lane": lane,
-            "role": _role(plan, s["command"], s["key"]) or role, "folder": s["folder"],
+            "key": s["key"], "step": s["step"], "command": s["command"], "lane": ROLES.get(s["command"], (None,))[0],
+            "role": s["role"], "folder": s["folder"],
+            "ready": any(i["key"] == s["key"] and i["unit_folder"] in folder["ready"] for i in plan["items"]),
             "code_merged": all(i["state"] == "merged" for i, _ in code) if code else None,
             "ran": sorted({i["command"] for i in plan["items"] if i["key"] == s["key"] and i["command"]
                            and i["state"] != "closed"} - {s["command"]}),
-            "epics": [e for e in plan["looked"]["folders"][s["folder"]]["epics"] if e["key"] != s["key"]]})
+            "epics": [e for e in folder["epics"] if e["key"] != s["key"]]})
     return {"units": units, "first": _first(plan), "specs": plan["specs"]["path"], "default_ref": plan["specs"]["ref"],
             "keyless": [{"command": i["command"], "role": "Dev" if i["kind"] == "docs" else "PA",
                          "repo_path": i["repo_path"], "adr_here": any(
@@ -584,7 +587,8 @@ def _nothing_merged(plan):
     fix = next((s["fix"] for s in plan["skipped"] if s.get("fix")), None)
     if fix:
         return "%s, then run %s again" % (fix, COMMAND)
-    return "nothing newly merged was found, so no next step is named"
+    return "nothing newly merged was found, so no next step is named" + (
+        "; the resume pointers above say where the work stands" if _pointer_lines(plan, []) else "")
 
 
 def _next_lines(plan, steps):
@@ -602,10 +606,9 @@ def _next_lines(plan, steps):
     lead = next((s for s in steps if not s["text"].startswith(idle)), steps[0])
     lines = ["Next: " + lead["step"]]
     lines += ["  %s: %s" % (s["key"], s["step"]) for s in steps if s is not lead and s["text"] != lead["text"]]
-    own = _role(plan, lead["command"], lead["key"])
     printed = [role for s in steps for role in _missing(plan, s["key"])[1]]
     printed += [_role(plan, *c) for s in steps for c in s["commands"]]
-    return lines + context(own, [role for role in printed if role])
+    return lines + context(lead["role"], [role for role in printed if role])
 
 
 def context(own, printed):

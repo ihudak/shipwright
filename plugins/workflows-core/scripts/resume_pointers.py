@@ -59,7 +59,7 @@ def _instant(stamp):
 
 
 def about(text, commands, keys):
-    """What a report says of the pointer <text>: {title, key: the last its title names, at: its Last completed instant,
+    """What a report says of the pointer <text>: {title, key: the last its title names, role: the lane it ends on, at: its Last completed instant,
     None where that cannot be read, day: that line's date as it reads, or "", next: its Next step line, commands: [each
     of <commands>, a set of full names, that this line names, the key after it or None], items: {each of <keys> that its
     Carry-forward decisions name: how many of those lines do}}."""
@@ -70,6 +70,7 @@ def about(text, commands, keys):
     ran = [("/" + m.group(1), _WHOSE.match(ahead, m.end())) for m in re.finditer(r"/([a-z0-9-]+:[a-z0-9-]+)[ \t`']*", ahead)]
     items = [_WHOSE.findall(line) for line in _block(text, "Carry-forward decisions")]
     return {"title": title or "no title", "key": named[-1] if named else None, "at": _instant(stamp),
+            "role": title.rpartition("(")[2].rstrip(")") if title.endswith(")") else None,
             "day": stamp[:10] if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp) else "", "next": ahead,
             "commands": [(name, key.group(0) if key else None) for name, key in ran if name in commands],
             "items": {key: n for key in sorted(keys) for n in [sum(key in found for found in items)] if n}}
