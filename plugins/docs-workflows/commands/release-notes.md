@@ -339,9 +339,10 @@ PRD folder — a listing of the working tree and of `<default-ref>` together, th
 `specs-preflight` resolved it, each name held to `workflows-core:addressing` §2's class as the records
 above hold it — and the PRD folder itself. Each unit's `docs`, and each of its
 `--accepted-from`, are its `specification.md` and `design.md` where present, in the working tree or on
-`<default-ref>`, with no `--output`; a unit holding neither is skipped, and where every unit is —
-nothing is specified yet, or only on a branch this checkout is not on — one check takes the PRD folder's
-`prd.md` as both. **Print what it finds before Phase 1 asks anything**, so its diff-grounding question
+`<default-ref>`, with no `--output`; a unit holding neither is skipped, and where none of these checks
+reached the PRD folder's `prd.md`, as §6 step 6 tells it — nothing is specified yet, what is specified
+stands only in the working tree, or a chain ended at a document with no lineage record — one check more
+takes that `prd.md` as both. **Print what it finds before Phase 1 asks anything**, so its diff-grounding question
 is answered knowing it: each stale link `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
 worded as §6 step 3 words it — each (downstream, upstream) pair once across the units, as §6 step 6
 lists them — a link accepted in its own unit marked so, each missing record, each
@@ -356,6 +357,9 @@ plan says how the claims are checked. It is reported,
 never a reason to stop: nothing is asked, accepted or written, and this command records no lineage of
 its own. Where there is no specs repository to read — an `@<path>` run with `$SPECS_PATH` unset, or one
 leading outside the work tree of the repository `$SPECS_PATH` stands in — run nothing, and carry `Lineage: not checked — no specs repository`.
+Otherwise, where the start gave no `default_ref`, a read-only specs mount among the causes, run nothing
+either, and carry `Lineage: not checked — no default branch to check against`: the run writes from the checkout's own
+copies there, which no check reads.
 
 ---
 
