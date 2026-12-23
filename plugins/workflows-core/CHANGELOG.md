@@ -33,6 +33,12 @@ GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.
 - **A fetch, pull or push is not covered** (GIT-FETCH-CONFIG).
 - **When this release was cut, the self-test had been run on Linux alone**, not on macOS: it passed with git 2.56.1, 2.43.0 and 2.39.5. It does not pass with git 2.30.9: a git before 2.31 reads no `GIT_CONFIG_COUNT`, so there the script refuses, with exit 125, every read in a repository whose configuration names a filter, a merge driver or a hook.
 
+## [1.124.2] — 2026-12-23
+
+### Changed
+
+- **`prd-format` § Changing a requirement** says when wording leaves a requirement's meaning unchanged: only where every case either text decides, the other decides the same way.
+
 ## [1.124.1] — 2026-12-23
 
 With `docs-workflows` 1.56.9 and `dev-workflows` 4.73.15.
