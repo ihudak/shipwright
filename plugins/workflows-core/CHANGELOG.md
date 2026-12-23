@@ -13,7 +13,7 @@ For `/product-workflows:apply-decisions` (`product-workflows` 3.102.0).
 
 - **`architecture-chapters`**: a decision that waits for an ADR comes back when the wait is over; the architect sees what an edit takes out; a moved citation is recorded; a clone behind origin stops the run; and what to do after a stop once the branch is cut.
 - **`chapter-planner`** takes out no more than its new text replaces, names a bare anchor in one edit alone, and looks for the words of a decision that is gone in the chapters `applied.yaml` names. **`chapter-reviewer`** checks that a removed rule no longer holds, and reads what is recorded as one team's own.
-- **`architecture-promotion` §5, `promotion-scout` and `adr-drafter`**: a superseding request carries its whole text, from a review or any other decision, and the drafter reads the file it stands in. Where a request says only what it cannot follow, the draft marks what the architect has to decide.
+- **`architecture-promotion` §5, `promotion-scout` and `adr-drafter`**: a superseding request carries its whole text, from a review or any other decision, and the drafter reads the file it stands in. Where a request says only what it cannot follow, the draft marks what the architect has to decide, and the pull request names it.
 
 ### Fixed
 
