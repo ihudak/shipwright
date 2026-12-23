@@ -13,6 +13,12 @@ Install with `workflows-core` 1.133.0. Beside an older one the documentation bra
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
 
+## [1.58.1] — 2026-12-23
+
+### Fixed
+
+- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. Names without accents were never affected.
+
 ## [1.58.0] — 2026-12-23
 
 Install with `workflows-core` 1.128.0 or later.
