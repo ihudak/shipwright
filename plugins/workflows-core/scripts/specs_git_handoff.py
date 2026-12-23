@@ -2229,8 +2229,8 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
 
 
 def _hp_out(**kw):
-    """handoff prepare's JSON: print, ask, offered, remote, noted, label and error."""
-    out = {"print": [], "ask": None, "offered": True, "remote": None, "noted": None, "label": None, "error": None}
+    """handoff prepare's JSON: print, ask, offered, remote, noted, forge, label and error."""
+    out = {"print": [], "ask": None, "offered": True, "remote": None, "noted": None, "forge": None, "label": None, "error": None}
     out.update(kw)
     return out
 
@@ -2259,7 +2259,7 @@ def _hp_probe(host, root, rec, default, flagged):
     return "origin", "fetch-failed" if answered else "no-default"
 
 
-def _hp_line(host, root, remote, noted, default):
+def _hp_line(host, root, remote, noted, default, forge=None):
     """§4.3's no-remote line: the notices that apply, in its order, each after the one before and a space -- none,
     unreachable, then, beside origin, fetch-failed or no-default, then the forge's, no-slug where owner-repo gives a
     null owner_repo, else not-github where its host is other than github.com, none where the call fails. None where no
@@ -2278,7 +2278,9 @@ def _hp_line(host, root, remote, noted, default):
             got = host.owner_repo_of(root)
         except host.not_run:
             got = None
-        if got is not None and got.get("owner_repo") is None:
+        if forge == "gitlab":  # the push opens its merge request: nothing to warn of (§2.6.2)
+            pass
+        elif got is not None and got.get("owner_repo") is None:
             found.append("hand.no-remote.no-slug")
         elif got is not None and got.get("host") != "github.com":
             found.append("hand.no-remote.not-github")
@@ -2333,11 +2335,21 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
         return _finish_prepare(host, session, command, started, cls, label, remote, None, flag)
     default = rec.get("default") or host.resolve_default(root, False)["default"]
     remote, noted = _hp_probe(host, root, rec, default, False)
-    line = _hp_line(host, root, remote, noted, default)
-    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line)
+    forge = _forge_of(host, root) if remote == "origin" else None
+    line = _hp_line(host, root, remote, noted, default, forge)
+    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge)
 
 
-def _finish_prepare(host, session, command, started, cls, label, remote, noted, line):
+def _forge_of(host, root):
+    """§2.6.2's test: gitlab where origin's server says it is one, github for github.com, else other -- other too where
+    the test could not run."""
+    try:
+        return host.forge().which(root)["forge"]
+    except Exception:  # what the forge is only adds to a handoff, and never stops one
+        return "other"
+
+
+def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge=None):
     """The end of handoff_prepare: the handoff's handoff_consent entry under <label> written afresh in the record
     <started> names -- the choice asked again, so the decline an earlier answer for the label recorded is taken off
     first (_hd_undecline) -- then the consent question (_hp_ask) with <line> above it. A record the disk will not take
@@ -2348,14 +2360,14 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
     if rec is not None:
         _hd_undecline(rec, label or "")  # the choice asked again: the earlier answer's decline is void (§4.1)
         consent = dict(rec.get("handoff_consent") or {})
-        consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "answer": None, "acted": False,
+        consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "forge": forge, "answer": None, "acted": False,
                                 "at": time.strftime(state.STAMP, time.gmtime())}
         rec["handoff_consent"] = consent
         try:
             state.save(session, command, rec, at=path)
         except OSError as e:
             error = "the run's record could not be saved: %s" % (e.strerror or type(e).__name__)
-    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=remote, noted=noted, label=label, error=error)
+    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=remote, noted=noted, forge=forge, label=label, error=error)
 
 
 def _hd_undecline(rec, key):
@@ -2491,6 +2503,7 @@ def _ha_call(ctx, stamps):
     parts += ["--paths-from=" + f for f in g.get("paths_from") or []]
     parts += ["--inputs-from=" + g["inputs_from"]] if g.get("inputs_from") else []
     parts += ["--message-file=" + g["message_file"]] if g.get("message_file") else []
+    parts += ["--body-file=" + g["body_file"]] if g.get("body_file") else []
     for s in stamps:
         parts += ["--ended", s]
     return " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts])
@@ -2770,6 +2783,26 @@ def _ha_push(ctx, branch):
     return "failed", why or (said[0] if said else "git exited %d" % p.returncode)
 
 
+def _ha_push_asking(ctx, branch):
+    """_ha_push on a GitLab origin the consent step found, the merge request asked for in the push itself (§2.6.2): the
+    commit message's first line its title, the run's body file its text, <default> its target. (outcome, reason, asked),
+    asked what the server answered, for handoff pr: {request, note, new}."""
+    host, sb = ctx.host, ctx.sb
+    forge = host.forge()
+    try:
+        with open(ctx.given["message_file"], encoding="utf-8") as fh:
+            title = fh.readline().strip()
+        with _as_called(ctx):
+            sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "origin", ctx.default)
+            got = forge.push_request(ctx.root, branch, ctx.default, title, ctx.given["body_file"])
+    except (forge.Stop, host.not_run, OSError, ValueError):  # it did nothing: the plain push
+        return _ha_push(ctx, branch) + (None,)
+    if not got["pushed"]:
+        why = got["why"] or "git push"
+        return ("refused" if _ACCESS.search(why) else "failed"), why, None
+    return "pushed", None, {k: got[k] for k in ("request", "note", "new")}
+
+
 def _ha_switch_back(ctx, name, head):
     """§2.3's *Nothing staged*, for a branch this run cut: the switch back to <head>, §2.2's noted branch -- in
     session-branch mode inside lift and put-back (_session_of, rom.repair.session-not-run) -- then branch -d <name>,
@@ -2931,11 +2964,11 @@ def _ha_finish(ctx, done, created, refused):
                 for x in st["unreadable"]]
         return out
 
-    def end(row, line, clauses, paths=(), record_line=None, **more):
+    def end(row, line, clauses, paths=(), record_line=None, asked=None, **more):
         printed = list(ctx.notes) + ([_ha_with(line, clauses)] + _ha_beneath(lines, list(paths))
                                      if line is not None else [])
         error = _ha_outcome(ctx, {"row": row, "sha": more.get("sha"), "paths": list(paths), "clauses": clauses,
-                                  "line": record_line, "nothing_at": more.get("nothing_at")})
+                                  "line": record_line, "nothing_at": more.get("nothing_at"), "asked": asked})
         if error is not None and (more.get("next") or {}).get("run"):  # pr reads that outcome: name no call (§2.2)
             more["next"] = dict(more["next"], run=None, timeout_ms=None, reason=lines.PH_T["hand.pr.outcome-unrecorded"])
         out = dict(done, row=row, print=printed, clauses=clauses, paths=list(paths), unaccounted=st["unaccounted"],
@@ -2959,9 +2992,14 @@ def _ha_finish(ctx, done, created, refused):
         if remote == "unreachable":
             return end("unreachable", _render(ctx, "hand.remote.unreachable", v), clauses_for("unreachable", name),
                        paths, sha=sha, committed=committed)
-        outcome, reason = _ha_push(ctx, name)
+        consent = ((ctx.rec or {}).get("handoff_consent") or {}).get(ctx.label or "") or {}
+        asked = None
+        if consent.get("forge") == "gitlab" and ctx.given.get("body_file") and ctx.default:
+            outcome, reason, asked = _ha_push_asking(ctx, name)
+        else:
+            outcome, reason = _ha_push(ctx, name)
         if outcome == "pushed":
-            return end("pushed", None, clauses_for("pushed", name), paths, sha=sha, committed=committed, pushed=True,
+            return end("pushed", None, clauses_for("pushed", name), paths, sha=sha, committed=committed, pushed=True, asked=asked,
                        next=_ha_pr_call(ctx, name, "new"))
         if outcome == "refused":
             return end("push-refused", _render(ctx, "hand.push.refused", dict(v, **{"<git's first error line>": reason})),
@@ -3331,6 +3369,24 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         notes = list(misrooted)
         first = next((x.strip() for x in misrooted if x.strip()), "specs_git: misrooted")
         return cannot(lines.fill("hand.pr.misrooted", {"<that notice's first line>": first}))
+    if consent.get("forge") == "gitlab":  # §2.6.2: the server answered the push, and gh has nothing to say
+        asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
+        got = asked.get("request")
+        if isinstance(got, dict) and not asked.get("note"):
+            url = _hr_printable(lines, str(got["url"]))
+            return _hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
+                           print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
+                           + _ha_beneath(lines, paths))
+        mod = host.forge()
+        try:
+            held = got if isinstance(got, dict) else mod.find(root, branch)
+            new = asked.get("new") or mod.page(root, branch, ctx.default, title)
+        except (mod.Stop, KeyError):
+            held, new = {}, None
+        if held.get("number"):
+            return cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": _hr_printable(lines, str(held["url"]))}))
+        why = _hr_printable(lines, asked["note"]) if asked.get("note") else lines.PH_T["hand.mr.not-asked"]
+        return cannot(lines.fill("hand.mr.none", {"<reason>": why, "<url>": _hr_printable(lines, new)}) if new else why)
     try:
         forge = host.owner_repo_of(root)
     except host.not_run:

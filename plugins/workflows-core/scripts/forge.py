@@ -122,6 +122,18 @@ def _page(at, rest):
     return "https://%s/%s/-/merge_requests/%s" % (at["host"], at["slug"], rest)
 
 
+def page(root, branch, target, title):
+    """The page that opens a merge request for <branch>, its title filled in."""
+    at = which(root)
+    if not at["host"]:
+        raise Stop("origin names no host")
+    return _new(at, branch, target, title)
+
+
+def _new(at, branch, target, title):
+    return _page(at, "new?" + urllib.parse.urlencode([("merge_request[source_branch]", branch), ("merge_request[target_branch]", target), ("merge_request[title]", title)]))
+
+
 def heads(root):
     """{commit: number} of the merge requests origin holds, the latest of a commit's."""
     r = git(root, "ls-remote", "origin", "refs/merge-requests/*/head", cap=60)
@@ -177,7 +189,7 @@ def push_request(root, branch, target, title, body_file):
                     note=None if m else "nothing new was pushed, so GitLab did not say whether it is still open")
     warned = re.search(r"WARNINGS:\s*(.*?)\s*={10,}", said)
     out["note"] = out["note"] or _line(warned.group(1) if warned else "", "\0") or "origin's answer named no merge request"
-    out["new"] = _page(at, "new?" + urllib.parse.urlencode([("merge_request[source_branch]", branch), ("merge_request[target_branch]", target), ("merge_request[title]", title)]))
+    out["new"] = _new(at, branch, target, title)
     return out
 
 

@@ -808,6 +808,10 @@ PH_T = {
     "hand.pr.capped": "gh did not finish within 30 s",
     "hand.pr.unread": "gh's answer could not be read",
     "hand.pr.no-url": "gh pr create printed no pull request URL",
+    # §2.6.2, a GitLab origin's <reason>s: a merge request git shows but not the state of, and none.
+    "hand.mr.held": "merge request !<n> was opened for this commit, <url>, and git cannot tell whether it is still open",
+    "hand.mr.none": "<reason>; <url> opens one, its title filled in",
+    "hand.mr.not-asked": "GitLab opens a merge request with a push, and this run pushed nothing that asked for one",
     "hand.pr.misrooted": "specs_git: misrooted (<that notice's first line>)",
     "hand.downstream.gated": "The next phase runs once it is merged.",
     "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
