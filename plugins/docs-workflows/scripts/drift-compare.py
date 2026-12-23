@@ -97,7 +97,8 @@ specs-misplaced, no-default, specs-no-default or no-answer found here, and then 
 
 pages holds the finished ones in the order a run takes them, k from 1; page is the unit's page_path, and images,
 review_by and blob are page()'s (below), null for a page it does not take. state is the first of these that applies:
-  read                    it holds a change that can be shown, is over no cap, and is one of the first 20 such pages
+  read                    it holds a change that can be shown, is over no cap, and is one of the first 20 such pages;
+                          it can hold one that cannot be shown too (unread(), below)
   unread                  it holds a change that is not to be read: a cause of it is became, contents, not-text,
                           too-large or past-twenty, or a no-answer that has the key unread
   not-compared            it has any other cause but the two of part
@@ -247,8 +248,8 @@ it cannot be shown; and otherwise {"then", "now", "text", "lines"}: the file's b
 holds none; the difference, a text; and how many changed lines that has. The text is two header lines, "--- <path> <the
 first 7 of from>" and "+++ <path> <the first 7 of to>", then git's hunks, from the first @@, three lines of context to
 each; or, for a file gone, its path and each of its lines, each opened with -, and for one added the same with +, so
-that an empty file has a line to quote. A changed line is one after those two that opens with - or +. A line's CR is
-kept, and a line feed ends the last. What follows the second @@ of a hunk's line is git's guess at the part of the file
+that an empty file has a line to quote. A changed line is one after those two that opens with - or +. A line ends at
+a line feed alone, the last one too, and a CR before it is kept. What follows the second @@ of a hunk's line is git's guess at the part of the file
 it stands in. repo.measured(change) gives None or the same dictionary with a why, or else {"lines", "characters"}, the
 second the length of text; it opens a file once in a run, however many pages rest on it.
 
@@ -1428,7 +1429,7 @@ SAYS = {
     "became": "{repo}: {path} was a {then} and is now a {now}",
     "renamed": "{repo}: {path} is now {paths}: correct the entry's path and ref together",
     "contents": "{repo}: this clone lacks the contents of {path}: {command}, then run again",
-    "not-text": "{repo}: {path} is not text",
+    "not-text": "{repo}: {path} is not text, today or at the recorded commit",
     "too-large": "too large to read: ",
     "past-twenty": "past the %d pages a run reads: /docs-workflows:docs-drift {id}" % PAGES,
     "no-commit": "{repo}: the recorded commit is not in this clone",
@@ -1436,7 +1437,7 @@ SAYS = {
 # What follows too-large's sentence, by the cap that is passed.
 OVER = {
     "opened": "{is} files to open, and at most {cap} are opened",
-    "size": "{path} holds {is} bytes, and at most {cap} are read",
+    "size": "{path} has {is} bytes, today or at the recorded commit, and at most {cap} are read",
     "files": "{is} changed files, and at most {cap} are read",
     "lines": "{is} changed lines, and at most {cap} are read",
     "characters": "{is} characters of difference, and at most {cap} are read",
@@ -2869,6 +2870,8 @@ def case_diff_config_ignored(tmp):
     _eq([text.split("\n", 2)[:2] for text in plain[1]], [["--- %s %s" % (name[4:], then[:7]), "+++ %s %s" % (
         name[4:], today[:7])] for name in names], "the header")
     _eq(plain[0][2].split("\n", 2)[2], "@@ -1,3 +1,3 @@\n a\n \n-b\n+c\n", "one of them, below its header")
+    _eq([row for row in plain[0][0].split("\n")[2:] if row[:1] in ("-", "+")], [
+        "+/*", "+ * two", "+ */", "+int b;", "+", "-then", "+now"], "every hunk of another")
     _eq([text.split("\n", 2)[2] for text in plain[1]], [text.split("\n", 2)[2] for text in plain[0]], "the two clones")
     _put(tmp, "attributes", "* diff=tool\n")
     _put(tmp, "gitconfig", (
@@ -2904,7 +2907,7 @@ def case_folder(tmp):
     unchanged, and a specs repository that is a folder of one names its files from there."""
     top = _docs(tmp, {"src/a.py": "one\n", "src/in/gone.py": "g\n", "src/kept.py": "k\n", "src/mode.sh": "m\n",
                       "src/end.py": "e\n", "srcs/x.py": "x\n", "quiet/a": "a\n", "quiet/b": "b\n",
-                      "old/ard.md/x": "o\n", "links/file": "real", "linked/x": "", "module/x": ""}, "api")
+                      "old/ard.md/x": "o\n", "links/file": "real", "linked/x": "", "module/x": "", "[a]/x": "x\n", "a/x": "x\n"}, "api")
     for name in ("src/link", "old/link", "linked/a"):
         os.makedirs(os.path.join(top, os.path.dirname(name)), exist_ok=True)
         os.symlink("one", os.path.join(top, name))
@@ -2918,11 +2921,12 @@ def case_folder(tmp):
         _fx(top, "commit", "-qm", "next")
         return _now(top)
     _put(top, "quiet/bytes", b"\0")
-    then = commit(("src/lib", OID_A), ("module/lib", OID_A))
+    then = commit(("src/lib", OID_A), ("module/lib", OID_A), ("module/gone", OID_A))
     _put(top, "src/a.py", "two\n")
     _put(top, "src/end.py", "e\r\n\n")
     _put(top, "quiet/a", "a  \n")
     _put(top, "srcs/x.py", "y\n")
+    _put(top, "a/x", "y\n")
     os.rename(os.path.join(top, "src", "in", "gone.py"), os.path.join(top, "src", "in", "\nnew\udcff.py"))
     for name in ("src/link", "linked/a", "links/file"):
         os.remove(os.path.join(top, name))
@@ -2931,15 +2935,17 @@ def case_folder(tmp):
     for name in ("src/mode.sh", "quiet/b", "quiet/bytes"):
         os.chmod(os.path.join(top, name), 0o755)
     today = commit(("src/lib", OID_B), ("module/lib", OID_B), ("module/new", OID_B))
-    got = _compare(tmp, {name: _ev("api", name, then) for name in ("src", "quiet", "old", "links", "linked", "module")}, {"api": _handed(top, ref="main")})
+    got = _compare(tmp, dict({name: _ev("api", name, then) for name in ("src", "quiet", "old", "links", "linked", "module")},
+                             brackets=_ev("api", "[a]", then)), {"api": _handed(top, ref="main")})
     link, module = "api: %s is a symbolic link, whose target is not followed", "api: the entry names no file, %s"
     _eq(_told(got), {"src": ["read", module % "src/lib", link % "src/link"], "quiet": ["unchanged"], "old": [
         "read", link % "old/link"], "links": ["not-compared", link % "links/file"], "linked": [
             "not-compared", link % "linked/a"], "module": [
-                "not-compared", module % "module/lib", module % "module/new"]}, "each page")
+                "not-compared", module % "module/gone", module % "module/lib", module % "module/new"], "brackets": [
+                    "unchanged"]}, "each page")
     _eq([[(c["path"], c["kind"], c["lines"]) for c in p["changed"]] for p in got["pages"]], [
         [("src/a.py", "changed", 2), ("src/in/\\x0anew\\xff.py", "added", 2), ("src/in/gone.py", "gone", 2)], [],
-        [("old/ard.md/x", "gone", 2)], [], [], []], "their changes")
+        [("old/ard.md/x", "gone", 2)], [], [], [], []], "their changes")
     _eq(got["pages"][0]["causes"], [_cause("no-file", path="src/lib"), _cause("link", path="src/link")], "its causes")
     odd, blob = "src/in/\\x0anew\\xff.py", _fx(top, "rev-parse", then + ":src/in/gone.py").strip()
     _eq((got["pages"][0]["changed"][1], _differences(got)[1]), ({
@@ -2965,7 +2971,7 @@ def case_not_text(tmp):
     pages = dict({name: _ev("api", name, then) for name in names}, kept=_ev("api", "kept", then), good=_ev(
         "api", "good", then), both=_ev("api", "nul", then) + _ev("api", "good", then), folder=_ev("api", "in", then))
     got = _compare(tmp, pages, {"api": _handed(top, ref="main")})
-    text = "api: %s is not text"
+    text = "api: %s is not text, today or at the recorded commit"
     _eq(_told(got), dict({name: ["unread", text % name] for name in names}, kept=["unchanged"], good=["read"],
                          both=["read", text % "nul"], folder=["unread", text % "in/one", text % "in/two"]), "each page")
     _eq((got["pages"][0]["causes"], got["pages"][0]["changed"]), ([_cause("not-text", path="nul")], []), "its cause")
@@ -3048,12 +3054,12 @@ def case_caps(tmp):
     over = {"files": "14 changed files, and at most 10 are read",
             "lines": "402 changed lines, and at most 400 are read",
             "wide": "%d characters of difference, and at most 60000 are read" % (60000 + good),
-            "size": "size, over holds 1048577 bytes, and at most 1048576 are read",
-            "size-gone": "gone holds 1048577 bytes, and at most 1048576 are read",
+            "size": "size, over has 1048577 bytes, today or at the recorded commit, and at most 1048576 are read",
+            "size-gone": "gone has 1048577 bytes, today or at the recorded commit, and at most 1048576 are read",
             "opened": "202 files to open, and at most 200 are opened",
-            "two": "size, over holds 1048577 bytes, and at most 1048576 are read",
+            "two": "size, over has 1048577 bytes, today or at the recorded commit, and at most 1048576 are read",
             "both": "15 changed files, and at most 10 are read",
-            "grown": "grown holds 1048579 bytes, and at most 1048576 are read"}
+            "grown": "grown has 1048579 bytes, today or at the recorded commit, and at most 1048576 are read"}
     got = _compare(tmp, pages, {"api": _handed(top, ref="main")})
     want = {name: ["unread", "too large to read: " + over[name]] if name in over else ["read"] for name in pages}
     want["opened"][1:1] = ["api: many/link is a symbolic link, whose target is not followed",
