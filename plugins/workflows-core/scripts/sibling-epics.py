@@ -439,6 +439,7 @@ def selftest():
             self.tmp = os.path.join(tmp, name + "-out")
             os.mkdir(self.root)
             self.git("init", "-q", "-b", "main")
+            self.git("config", "core.autocrlf", "false")  # what a test writes is what is read
             for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"), ("maintenance.auto", "false")):
                 self.git("config", k, v)
             self.commit(files)
@@ -588,7 +589,7 @@ def selftest():
         x = World(tmp, "landed", ME)
         x.git("switch", "-q", "-c", "design/z")
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 first.")})
-        x.git("switch", "-q", "main"), x.git("merge", "-q", "--squash", "design/z"), x.commit({})
+        x.git("switch", "-q", "main"), x.git("merge", "-q", "--squash", "design/z"), x.git("commit", "-q", "-m", "squashed")  # a message of its own, or both commits are one
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 later.")})
         check([e["text"] for e in x.run()["names"]] == ["ACME-1-02 later."], "a landed text is no document of its branch: %r" % x.run()["names"])
         # where a threat lands, a heading that names the Epic, and its folder in a link
@@ -649,7 +650,7 @@ def selftest():
             left = False
         check(not left, "the transport ends with the fetch")
         # the carrier says the key, whatever the folder's name reads as, and a deeper name is no copy of this Epic
-        x = World(tmp, "says", dict({PRD + "EPIC-ACME-1-07-x/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 seven.\n", PRD + "EPIC-ACME-1-07-x/epic.md": "---\nkey: ACME-1-77\nkind: epic\n---\n", PRD + "EPIC-ACME-1-02-01-sub/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 sub.\n", PRD + "EPIC-ACME-1-02-01-sub/epic.md": "no carrier\n"}, **ME))
+        x = World(tmp, "says", dict({PRD + "EPIC-ACME-1-07-x/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 seven.\n", PRD + "EPIC-ACME-1-07-x/epic.md": "---\r\nkey: ACME-1-77\r\nkind: epic\r\n---\r\n", PRD + "EPIC-ACME-1-02-01-sub/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 sub.\n", PRD + "EPIC-ACME-1-02-01-sub/epic.md": "no carrier\n"}, **ME))
         check([(e["key"], e["text"]) for e in x.run()["names"]] == [("ACME-1-02-01", "ACME-1-02 sub."), ("ACME-1-77", "ACME-1-02 seven.")], "the carrier's key: %r" % x.run()["names"])
         # what one index read, the next one's reader passes on
         x.run()
