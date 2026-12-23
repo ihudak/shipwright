@@ -1030,6 +1030,7 @@ def _other_cases(lab):
             lab.put(root + "/f.txt", b"one\n")
             lab.put(root + "/g.txt", b"one\n")
             if root == "nest":
+                lab.put("nest/dir/f.txt", b"one\n")
                 lab.put("nest/.gitmodules", b'[submodule "s"]\n\tpath = outer\n\turl = ./x\n')
             lab.commit(root, "one")
             lab.git(root, "config", "filter.sub.clean", "mark-sub-clean")
@@ -1085,12 +1086,10 @@ def _other_cases(lab):
             lab.before("nest")
             got, doubt = changes(inert(lab.path("nest"), env or lab.env), *spec, untracked="all")
             listed += any("outer" in p for _, p in got)
+            if not spec and changes(inert(lab.path("nest", "dir"), env or lab.env), untracked="all") != (got, doubt):
+                wrong.append((state, "asked from a folder below"))
             if sorted(got) != sorted(want) or doubt or lab.marks():
                 wrong.append((state, got, doubt, want, lab.marks()))
-        lab.put("nest/dir/f", b"")
-        from_below = changes(inert(lab.path("nest", "dir"), lab.env))[0]
-        if from_below != changes(inert(lab.path("nest"), lab.env))[0]:
-            wrong.append(("asked from a folder below", from_below))
         os.rename(outer + "/.git", outer + "/was")
         lab.git("nest", "update-index", "--no-skip-worktree", "outer")
         os.symlink("nowhere", outer + "/.git")  # no repository: git's search would find `nest` again
