@@ -7,11 +7,17 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.77.0] — 2026-12-23
 
-Install with `workflows-core` 1.132.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.133.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
+
+## [4.76.2] — 2026-12-23
+
+### Fixed
+
+- **`/design`, resumed after a break: the report no longer passes a review off as covering a change it never read.** A change taken in from the specification or the ARD after the copies that review read were made, in this session or an earlier one, now counts as an edit made after the review: the report and the pull request name it, and the re-review still left is offered for it, with `workflows-core` 1.132.1.
 
 ## [4.76.1] — 2026-12-23
 

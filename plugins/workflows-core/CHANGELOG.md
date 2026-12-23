@@ -7,12 +7,12 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.133.0] — 2026-12-23
 
-With `dev-workflows` 4.77.0, `docs-workflows` 1.59.0, `product-workflows` 3.106.1 and `security-workflows` 0.13.27. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.77.0, `docs-workflows` 1.59.0, `product-workflows` 3.106.3 and `security-workflows` 0.13.28. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
 - **`/workflows-core:after-merge` tidies up once you have merged the pull requests a workflow command opened.** Type it after a merge: without a key for everything recorded on this machine for the specs repository in use, or with a unit's key, such as `PRD-12-3`, for that unit and those under it. For each pull request it checks that it really merged. In each repository it then moves your default branch forward to origin's, switches the checkout to it where it stood on a merged branch, and deletes the merged branches on your machine. The report names the command to run next, the unit's checks that have not run (`/dev-workflows:conformance`, `/security-workflows:scan`) and its open resume pointers. A pull request that is still open holds up none of the others, and you can run the command as often as you like.
-- **What it never does.** It merges nothing, never rebases, resets, stashes or force-pushes, and deletes no branch on the hosting service. A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch, and a checkout with uncommitted changes to tracked files stays where it stands. The one thing it can put on the hosting service is the clean-up pull request below, once you agree to it.
+- **What it never does.** It merges nothing, never rebases, resets, stashes or force-pushes, and deletes no branch on the hosting service. A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch, and a checkout with uncommitted changes to tracked files stays where it stands. So does one with a file that git-lfs or another filter covers and that was written again: the run does not run the filter, cannot tell whether the file changed, and names the `git status` that does. The one thing it can put on the hosting service is the clean-up pull request below, once you agree to it.
 - **What it asks**: before it cleans up merged branches it has no record of, before it cleans up where it could not look at a unit's checks or resume pointers, and before it opens that pull request. Most runs ask nothing.
 - **Superseded resume pointers can be removed.** Nothing removed them until now. Where a folder of the work you merged holds 20 or more, `/workflows-core:after-merge` offers one pull request that deletes those and changes nothing else. A pointer that is still open always stays.
 - **Every command that pushes a branch for you to merge prints `After you merge, run /workflows-core:after-merge.`** near its end, and records the branch in a small file on your machine, under `~/.claude/dev-workflows/opened-prs/`: the checkout, the branch, the commit, the pull request, the command and its key. A record never holds origin's own address, and none goes into a repository. Where one cannot be made, the command says so in one line and goes on.
@@ -24,12 +24,27 @@ With `dev-workflows` 4.77.0, `docs-workflows` 1.59.0, `product-workflows` 3.106.
 - **GitLab**: git alone, also where you have `glab`. It shows whether the work reached the default branch, and cannot tell an open merge request from a closed one. Run the command within two weeks of the merge: GitLab drops a merge request's last commit after 14 days, and one that was changed in review and then squashed can read as not merged from then on.
 - **Any other host**: git alone too, and no clean-up of resume pointers is offered.
 - **After a default branch was renamed on the host**, run `git remote set-head origin -a` in your clone first.
+- **In a partial clone** (`git clone --filter=…`) the run fetches no file the clone lacks: where git alone has to tell, squashed or rebased work can read as not merged, and the report gives the command that fetches what git needs.
 - **With git older than 2.41**, squashed or rebased work is not recognised where the host cannot say that it merged: the branch stays.
 - The command's page, `docs/commands/after-merge.md`, has the other limits, each with the way out.
 
 ### Changed
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
+
+## [1.132.1] — 2026-12-23
+
+With `product-workflows` 3.106.2, `dev-workflows` 4.76.2 and `security-workflows` 0.13.27; nothing breaks where one side lags.
+
+### Changed
+
+- **`escalation-rules` lets `/design` offer its unspent re-review for a change taken in from an input after the review**, though such a change answers no finding (`dev-workflows` 4.76.2).
+
+### Fixed
+
+- **On a GitLab at a port of its own, `glab` is asked for a merge request's state at all.** It was given the host with the port, which it refuses, so the state stayed unknown. Log it in with `glab auth login --hostname <host> --api-host <host>:<port>`.
+- **`/init-architecture` no longer hands any number of short documents to one agent**: they go together up to 150 KB a dispatch, a further one takes the rest, and the check of the standards is divided the same way.
+- **On a Mac, the specs scripts find a file whose accented name the history holds in the decomposed spelling**, where they look it up in a commit. On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
 
 ## [1.132.0] — 2026-12-23
 
