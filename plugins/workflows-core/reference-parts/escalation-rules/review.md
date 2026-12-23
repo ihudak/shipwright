@@ -351,9 +351,10 @@ step 7.5 in `/implement`, whose tests still run on either answer:
 `proposal.md`, Epic drafts, pages, code change. The offer is made where all
 three hold: the verdict was not `BLOCK`, or was settled as not `BLOCK` at a triage settle prompt's
 **Proceed**, as *Findings a review leaves open — the offer to apply them* counts such a verdict; the
-run has not re-reviewed this artifact; and an edit answering the verdict's findings followed it. An
-edit of any other kind — a style pass, a resumed verify step — stays under the reporting rule above
-and makes no offer.
+run has not re-reviewed this artifact; and an edit answering the verdict's findings followed it — or,
+in `/design`, a change taken in from an input after the copies that review read were made (its Phase 6,
+*Saved, where the run folder is open*). An edit of any other kind — a style pass, a resumed verify
+step — stays under the reporting rule above and makes no offer.
 
 - **Taken**, it is the cap's one re-review. Dispatch it as the command dispatches its re-review after
   a `BLOCK` — with the fixer's report as `claims_file` where the command passes one there — and

@@ -1241,8 +1241,18 @@ class Repo:
         if path == ".":
             oid = BL._oid(self.ask("rev-parse", "--verify", "--quiet", commit + "^{tree}"))
             return None if oid is None else ("folder", oid)
-        got, name = _listing(self.ask("ls-tree", "-z", commit, "--", ":(literal)" + path)), path.encode("utf-8")
-        return None if got is None or set(got) - {name} else got.get(name, ABSENT)
+        return self.found(commit, path)[1]
+
+    def found(self, commit, path):
+        """(`path` as `commit` spells it, what at() gives of it): git on macOS takes a path outside ASCII as spelled or
+        composed, so each is asked for (BL._spellings). `path` itself where neither finds anything."""
+        for spelled in BL._spellings(path):
+            got = _listing(self.ask(*spelled, "ls-tree", "-z", commit, "--", ":(literal)" + path))
+            if got is None or not all(BL._same_path(name, path) for name in got):
+                return path, None
+            for name, what in got.items():  # the one there is
+                return name.decode("utf-8"), what
+        return path, ABSENT
 
     def tree(self, commit, folder=None):
         """The _listing of the whole of `commit`, its folders among it, or of its `folder` alone, which a clone can hold
@@ -1352,11 +1362,14 @@ def _inside(repo, commit, path):
     """What differs in the folder `path`, whose ids differ, between `commit`, the recorded one, and today's: for each
     file whose content does, a change by its own path, and for each link and submodule its path and the word for it.
     _unread's word where git does not list them, one that lists none among it."""
-    today, within = repo.row["commit"], b"" if path == "." else path.encode("utf-8") + b"/"
+    today = repo.row["commit"]
+    # Two only where the folder's spelling itself changed: each file is then gone by the one and added by the other.
+    names = [path] if path.isascii() else sorted({repo.found(c, path)[0] for c in (commit, today)})
+    within = b"" if path == "." else tuple(name.encode("utf-8") + b"/" for name in names)
     # Without the first flag a .gitmodules file, or a person's setting, hides a submodule that moved; without the second
     # a path is named from the top level, also where the specs repository is a folder below it.
-    r = repo.ask("diff-tree", "-r", "-z", "--raw", "--no-renames", "--ignore-submodules=none", "--relative", commit,
-                 today, "--", ":(literal)" + path)
+    r = repo.ask(*() if path.isascii() else BL.AS_SPELLED, "diff-tree", "-r", "-z", "--raw", "--no-renames",
+                 "--ignore-submodules=none", "--relative", commit, today, "--", *(":(literal)" + name for name in names))
     fields, out = [] if r is None or r[0] != 0 else r[1].split(b"\0"), []
     if len(fields) < 3 or len(fields) % 2 == 0 or fields.pop() != b"":
         return _unread(repo, commit)
@@ -5037,6 +5050,37 @@ def case_folder(tmp):
     _eq([(c["path"], c["kind"]) for c in got["pages"][0]["changed"]], [("ard.md/x", "gone")], "from a folder of it")
 
 
+def case_accented_names(tmp):
+    """A file and a folder outside ASCII are compared as the commit spells them, decomposed or composed, and, where git
+    composes a path it is given, as on macOS, also a composed one the page spells decomposed. One that is there under
+    neither spelling is no file, and a folder whose spelling itself changed is not called unchanged."""
+    top = _docs(tmp, {"f": "f\n"}, "api")
+    low, dot, move = "a\u0304", "e\u0301", "o\u0308"
+    up = {c: unicodedata.normalize("NFC", c) for c in (low, dot, move)}
+
+    def commit(text, moved):
+        _fx(top, "rm", "-rq", "--cached", ".")
+        return BL._held_spelled(top, {name: text for name in (low + "/x", low + "/same" + text[:1], up[dot] + "/x", moved + "/x")})
+    then, today = commit("one\n", move), commit("two\n", up[move])
+    pages = {"low": (low, low + "/x"), "up": (up[dot], up[dot] + "/x"), "none": ("u\u0308",), "moved": (up[move],)}
+    if BL._composes(top, today, dot):
+        pages.update(other=(dot, dot + "/x"), both=(move,))
+    got = _compare(tmp, {name: "".join(_ev("api", path, then) for path in paths) for name, paths in pages.items()},
+                   {"api": _handed(top, ref="main")})
+    want = {"low": [(low + "/samet", "added"), (low + "/x", "changed"), (low + "/sameo", "gone")],
+            "up": [(up[dot] + "/x", "changed")], "both": [(up[move] + "/x", "gone"), (up[move] + "/x", "added")]}
+    for p in got["pages"]:
+        has = {(unicodedata.normalize("NFC", c["path"]), c["kind"]) for c in p["changed"]}
+        if p["id"] in ("low", "up", "other", "both"):
+            _eq((p["causes"], has), ([], {(unicodedata.normalize("NFC", path), kind) for path, kind in want[
+                "up" if p["id"] == "other" else p["id"]]}), p["id"])
+        elif p["id"] == "none":
+            _eq((p["state"], [c["why"] for c in p["causes"]]), ("not-compared", ["no-file"]), "none")
+        else:
+            _true(p["state"] != "unchanged", "moved: %r" % p["state"])
+    _eq(len(got["pages"]), len(pages), "every page")
+
+
 def case_not_text(tmp):
     """A changed file that is not text on either side, one gone among them: known to have changed, and not shown, where
     its line endings alone changed too, which in no text can break it. One whose name says nothing is told by what it
@@ -7123,11 +7167,11 @@ def case_runs_no_program(tmp):
     specs = _docs(tmp, {"%s/ard.md" % name: "one\n" for name in names}, "specs")
     then = _now(specs)
     _now(specs, {"%s/ard.md" % name: "two\n" for name in names})
-    clones, evidence = {}, {name: _ev("r", name, lab.git("r", "rev-list", "--max-parents=0", "HEAD").stdout.decode().strip())
+    clones, evidence = {}, {name: _ev("r", name, lab.git("r", "rev-list", "--max-parents=0", "HEAD", "--").stdout.decode().strip())
                             for name in names}
     places = [*dict.fromkeys(v.repo for v in vectors)]
     for place in places:
-        name, first = place.replace("/", "-"), lab.git(place, "rev-list", "--max-parents=0", "HEAD").stdout.decode().strip()
+        name, first = place.replace("/", "-"), lab.git(place, "rev-list", "--max-parents=0", "HEAD", "--").stdout.decode().strip()
         clones[name], evidence["all-" + name] = _handed(lab.path(place), ref="HEAD"), _ev(name, ".", first)
     evidence["records"] = "".join("\n  - { kind: artifact, path: %s/ard.md, ref: %s }" % (name, then) for name in names)
     argv = _project(tmp, evidence, clones, specs=_handed(specs, ref="main"))
@@ -7338,7 +7382,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_reassemble_refused, case_reassemble_writes_nothing_else, case_reassemble_words,
          case_compare_object, case_docstring_words, case_says, case_sources_form, case_gone_is_read, case_unfetched_equal,
          case_ref_on_default, case_line_endings_none, case_indentation_counts, case_diff_config_ignored,
-         case_gone_empty, case_folder, case_not_text, case_blobless, case_caps, case_twenty_first,
+         case_gone_empty, case_folder, case_accented_names, case_not_text, case_blobless, case_caps, case_twenty_first,
          case_squash_merged, case_force_pushed_seen, case_odd_paths,
          case_two_repositories, case_source_once_per_commit, case_unanswered,
          case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,

@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.59.0] — 2026-12-23
 
-With `workflows-core` 1.132.1 and `dev-workflows` 4.76.2, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.
+With `workflows-core` 1.132.2 and `dev-workflows` 4.76.3, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.
 
 **None of this has been run live on a real project.** The scripts passed their own tests, and the commands' calls were run on scratch repositories, with no agent taking part.
 
@@ -39,6 +39,12 @@ With `workflows-core` 1.132.1 and `dev-workflows` 4.76.2, which change texts alo
 - **Do not put a *What's new* page together again on one branch while somebody checks it by hand on another.** The two merge without a conflict, and the page counts as checked with drafts nobody looked at.
 - **Some *What's new* pages read as edited though nobody changed them**, and are then yours to bring up to date by hand: in a checkout with Windows line endings, each one whose drafts changed, which cloning with git's `core.autocrlf` set to `input` cures; and one that 1.53.0 to 1.54.2 assembled with two lists in one section.
 - The commands' own pages give the rest.
+
+## [1.58.1] — 2026-12-23
+
+### Fixed
+
+- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. Names without accents were never affected.
 
 ## [1.58.0] — 2026-12-23
 

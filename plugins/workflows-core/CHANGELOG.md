@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.132.1] — 2026-12-23
+## [1.132.2] — 2026-12-23
 
 With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothing breaks where one side lags.
 
@@ -14,6 +14,20 @@ With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothi
 - **The family map** says how a finished documentation page that has gone wrong comes back: you mark its unit `stale`, and `/docs-verify` checks the page again, or `/docs-write` puts a *What's new* page together again from its drafts.
 - **The handoff's list of what reads a `release-notes.md` on the default branch alone** gains `/docs-drift`, which compares a version's *What's new* page with its drafts there, and says that `/docs-write` reads every file there that holds the version, whether the backlog names it or not. So a draft you declined to hand off is on no such page, and no drift report names it.
 - The page on code grounding, and the `code-scanner` agent's own text, say that `/docs-verify` reads the code for a page marked `stale` too.
+
+## [1.132.1] — 2026-12-23
+
+With `product-workflows` 3.106.2, `dev-workflows` 4.76.2 and `security-workflows` 0.13.27; nothing breaks where one side lags.
+
+### Changed
+
+- **`escalation-rules` lets `/design` offer its unspent re-review for a change taken in from an input after the review**, though such a change answers no finding (`dev-workflows` 4.76.2).
+
+### Fixed
+
+- **On a GitLab at a port of its own, `glab` is asked for a merge request's state at all.** It was given the host with the port, which it refuses, so the state stayed unknown. Log it in with `glab auth login --hostname <host> --api-host <host>:<port>`.
+- **`/init-architecture` no longer hands any number of short documents to one agent**: they go together up to 150 KB a dispatch, a further one takes the rest, and the check of the standards is divided the same way.
+- **On a Mac, the specs scripts find a file whose accented name the history holds in the decomposed spelling**, where they look it up in a commit. On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
 
 ## [1.132.0] — 2026-12-23
 

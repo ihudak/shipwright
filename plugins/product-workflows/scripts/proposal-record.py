@@ -1427,6 +1427,20 @@ def case_names_some_system_reserves(tmp):
         assert _unsafe(path) is None, path
 
 
+def case_an_accented_name_is_found_in_either_spelling_git_finds(tmp):
+    """git on macOS composes a path given to ls-tree. A tree can hold it decomposed, and a disk one the tree holds composed."""
+    _git_in(tmp, None, "init", "-q")
+    _git_in(tmp, None, "config", "core.precomposeunicode", "true")
+    oid = _git_in(tmp, b"x\n", "hash-object", "-w", "--stdin").decode().strip()
+    one, two = "PRD-A-1-a\u0304/proposal.md", "PRD-A-2-e\u0301/proposal.md"
+    for held in (one, two.replace("e\u0301", "\u00e9")):
+        _git_in(tmp, None, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (oid, held))
+    _git_in(tmp, None, "commit", "-q", "-m", "one")
+    for asked in (one, two.replace("e\u0301", "\u00e9")) + ((two,) if _git_in(tmp, None, "ls-tree", "HEAD", "--", two) else ()):  # the last where git composes
+        assert _blob_at(tmp, "HEAD", asked) == (oid, b"x\n"), ascii(asked)
+    assert _blob_at(tmp, "HEAD", "PRD-A-3-o\u0308/proposal.md") is None
+
+
 def _asked_of(specs, folder, into, *refs):
     """What each call that reads git answers of a slice, what land writes included; an exit 2 as its words."""
     prop = os.path.join(folder, "proposal.md")
@@ -1912,18 +1926,23 @@ def hash_ids(specs, inputs):
 
 # ---- the ref: the inputs as a commit holds them ----
 
-def _git_run(specs, sub, *args, env=None):
+def _git_run(specs, sub, *args, env=None, settings=()):
     read = _open(specs)
     try:
-        return subprocess.run(GR.argv(read, sub, *args), env={**read.env, **(env or {})}, stdin=subprocess.DEVNULL,
+        return subprocess.run(GR.argv(read, sub, *args, settings=settings), env={**read.env, **(env or {})}, stdin=subprocess.DEVNULL,
                               capture_output=True)
     except FileNotFoundError:
         raise Unrunnable("git is not installed -- the record's ids are git's")
 
 
 def _git_out(specs, *args, binary=False):
-    """git's standard output, run against the specs root."""
-    run = _git_run(specs, *args)
+    """git's standard output, run against the specs root. git on macOS composes a path ls-tree is given: a tree can hold it
+    decomposed, and a disk one the tree holds composed. So it is asked for as spelled, and where that finds nothing as the
+    clone's own setting has it."""
+    for spelled in (("-c", "core.precomposeunicode=false"), ()) if args[0] == "ls-tree" and not all(a.isascii() for a in args) else ((),):
+        run = _git_run(specs, *args, settings=spelled)
+        if run.returncode != 0 or run.stdout:
+            break
     if run.returncode != 0:
         raise Unrunnable("git %s failed: %s%s" % (args[0], _quoted(run.stderr.decode("utf-8", "replace")) or "no output",
                                                   _partial(specs)))

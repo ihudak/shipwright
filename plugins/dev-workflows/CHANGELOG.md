@@ -5,13 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.76.2] — 2026-12-23
+## [4.76.3] — 2026-12-23
 
 Pages only; no command changes. With `docs-workflows` 1.59.0.
 
 ### Changed
 
 - The page on roles says that `/docs-workflows:docs-verify` also takes a page marked out of date, and that `/docs-workflows:docs-drift` finds the pages a change in what they rest on may have made wrong, *What's new* pages among them.
+
+## [4.76.2] — 2026-12-23
+
+### Fixed
+
+- **`/design`, resumed after a break: the report no longer passes a review off as covering a change it never read.** A change taken in from the specification or the ARD after the copies that review read were made, in this session or an earlier one, now counts as an edit made after the review: the report and the pull request name it, and the re-review still left is offered for it, with `workflows-core` 1.132.1.
 
 ## [4.76.1] — 2026-12-23
 
