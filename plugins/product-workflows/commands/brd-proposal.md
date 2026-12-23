@@ -344,8 +344,9 @@ as `prd.md`, `decisions.md` and `grounding/` — and the profile where it stands
 stale, every path it lists `changed`, `added` or `removed` being why. `working_copy` says where the
 slice's working copy of `proposal.md` stands against that copy, by the worktree test `land`'s
 `differs` applies (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.3): `same`; `current` — it differs, and its own record reads current at
-`<default-ref>`: a re-priced proposal not yet landed, which landing would make the one rolled up; or
-`other`. A proposal that reconciled
+`<default-ref>`: a re-priced proposal not yet landed, which landing would make the one rolled up;
+`unread` — git-lfs or another filter covers it and no filter is run here, so whether it differs could
+not be told, which the walk's picture says; or `other`. A proposal that reconciled
 against a baseline this machine cannot compare — outside the specs repository, or not on this
 machine — also returns it under `unverifiable`: say so in the walk's picture, since that
 reconciliation is not checked. **What landed counts, and a working copy no merge carried does
@@ -498,7 +499,7 @@ not read and not graded; merge it first for the walk to grade on it`, for each u
 `Landed copy: the default branch holds <path> as a symbolic link or a submodule, which is never
 priced (proposal format §15.1) — commit the file itself for the walk to grade on it`, and for each
 under `differs` `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read and
-graded; merge the working copy first for the walk to grade on it`, and for each under `unrecordable`
+graded; merge the working copy first for the walk to grade on it`, for each under `unread` `Landed copy: whether your working copy of <path> differs from the default branch's could not be told, since git-lfs or another filter covers it and no filter is run here — the default branch's copy is read and graded`, and for each under `unrecordable`
 `Landed copy: the default branch or the working tree holds <path>, whose name no proposal can record
 on every system (proposal format §15.1) — never graded; rename it for the walk to grade on it`. **No input's absence stops the
 walk**: a slice whose `prd.md` the default branch does not hold holds none for this test, and one
@@ -713,7 +714,7 @@ this umbrella to carry it`, under `not_regular` `Landed copy: the default branch
 symbolic link or a submodule, which is never priced (proposal format §15.1) — commit the file itself
 for this umbrella to carry it`, and under `differs` `Landed copy: <path> differs from the default
 branch's copy — the default branch's copy is read and rolled up; merge the working copy first for
-this umbrella to carry it`, and under `unrecordable` `Landed copy: the default branch or the working
+this umbrella to carry it`, under `unread` `Landed copy: whether your working copy of <path> differs from the default branch's could not be told, since git-lfs or another filter covers it and no filter is run here — the default branch's copy is read and rolled up`, and under `unrecordable` `Landed copy: the default branch or the working
 tree holds <path>, whose name no proposal can record on every system (proposal format §15.1) — never
 rolled up; rename it for this umbrella to carry it`.
 **A cause beginning `slices not checked out:` is Phase 2's stop**, reached here only where the default
