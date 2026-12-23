@@ -121,7 +121,7 @@ For each repository with a merged pull request:
 
 Only in the PRD and BRD folders of the work whose pull requests this run found merged.
 
-For pruning, pointers are read on the fetched default branch, never the working tree or a session branch. For the next step (step 5), a session branch's pointers are read too. Which pointers are open is what `session-hygiene` §1's two steps find: every *Read* line counts until its pointer is opened and found unreadable, and a pointer that a counted line lists is never opened. A pointer is **removable** where a *Read* line that still counts at the end lists it, whether or not the pointer holding that line is itself listed or unreadable. Removing the whole set reopens nothing: only pointers those steps opened are left, and they open again. Open pointers always stay, and so does an unreadable one nothing lists.
+For pruning, pointers are read on the fetched default branch, never the working tree or a session branch. For the next step (step 5), a session branch's pointers are read too. Which pointers are open is what `session-hygiene` §1's two steps find: every *Read* line counts until its pointer is opened and found unreadable, and a pointer that a counted line lists is never opened. A pointer is **removable** where a *Read* line that still counts at the end lists it, whether or not the pointer holding that line is itself listed or unreadable; a pointer that only its own *Read* line lists stays open. Removing the whole set reopens nothing: only pointers those steps opened are left, and they open again. Open pointers always stay, and so does an unreadable one nothing lists.
 
 The old shared `resume.md` in the same folder:
 
@@ -142,7 +142,7 @@ The commit is built from the default branch's tree and pushed as `cleanup/resume
 ### 5. Say what comes next
 
 - **Something of this work is still unmerged:** that comes first, with its link. A next command that needs it is not offered.
-- **Missed checks come first** (picked by the user). `next-phase-offer` routes an Epic through `/dev-workflows:conformance` and then `/security-workflows:scan` before its pull request merges. Where a code pull request of `/implement` or `/fix` has merged and the unit's folder holds no conformance or scan record for that repository later than its latest `implementation.md` block, the command says which check has not run and offers the form that works after a merge. The step after it follows directly below, and nothing is blocked.
+- **Missed checks come first** (picked by the user). `next-phase-offer` routes an Epic through `/dev-workflows:conformance` and then `/security-workflows:scan` before its pull request merges. Where a code pull request of `/implement` or `/fix` has merged and the unit's folder holds no conformance or scan record for that repository whose commit contains the one its latest `implementation.md` block records, the command says which check has not run and offers the form that works after a merge. The step after it follows directly below, and nothing is blocked.
   - Conformance: `/dev-workflows:conformance <EPIC>`, which traces merged work too.
   - Scan: `/security-workflows:scan <repo-path>` (Security Engineer), since a scan of the Epic refuses once its work has merged.
 - **Then the step forward.** The unit's open items in the folder's open resume pointers: the *Next step* line, and the carry-forward items that name the unit, since another Epic's later run moves an item there. An item the merge itself settled is dropped, and so is the "once merged" clause.

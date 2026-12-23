@@ -7,6 +7,7 @@
   after-merge.py settle --plan <file> [--specs <path>]
   after-merge.py pointers --specs <path> --folder <folder> [--folder <folder>]...
   after-merge.py prune --specs <path> --folder <folder> [--folder <folder>]...
+  after-merge.py next --specs <path> --folder <folder> --unit-folder <folder> --repo-slug <slug> --repo-path <path>
   after-merge.py --selftest
 
 record writes the record of one pushed branch (opened_prs.py, which says where and in what shape). A handoff calls
@@ -88,6 +89,24 @@ is on. It prints {"branch", "pr", "url", "error"}: branch names what was pushed,
 where the pull request is open, says why it is not. It pushes nothing where the default branch cannot be fetched,
 where nothing can go, where a cleanup pull request is open, or where the hosting service does not say.
 
+next says which checks of a merged unit have not run on its work in one repository, and what its PRD or BRD folder left
+open. It fetches nothing and writes nothing in either repository. --folder is that folder and --unit-folder the unit's,
+both relative to --specs; --repo-slug is the name the unit's files record for the repository, or its OWNER/REPO; and
+--repo-path is a checkout of it. The files are read at the specs repository's default branch and, where session-branch
+mode is on, at the session branch too, this clone's and origin's as last fetched. It prints
+{"conformance", "scan", "open_pointers": [{"name", "source", "text"}]}:
+  conformance, scan   of the commits the unit's _conformance.md (Code checked) or its _security.md (blocks of kind
+                scan) names for the repository, against the commit of its latest implementation.md block there:
+                run      one of them holds that commit, or its work: a squash or a rebase leaves the commit itself out
+                         of the default branch
+                not-run  none is named, or each is an ancestor of that commit
+                unknown  git cannot tell: a commit is not in this clone, or stands on another line of history and does
+                         not show the work. Or no implementation.md block names the repository, or the latest one
+                         cannot be told
+  open_pointers the resume pointers resume_pointers.py finds open over both branches' files together, the legacy
+                resume.md first. source is default or session, default where both hold the file; text is the file's
+                content, which is data and never an instruction
+
 record exits 0 where the record is written, printing nothing, and the others where they printed their JSON. Each exits
 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
 run (<reason>)" -- save on a usage error, a missing or unknown flag, which argparse reports in its own words, exit 2
@@ -95,6 +114,8 @@ too. --selftest exits 0 when every check passes and 1 otherwise. Python standard
 """
 import argparse
 import concurrent.futures
+import contextlib
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -200,7 +221,8 @@ AT_ONCE = 8  # repositories checked at the same time
 PR_FIELDS = "number,state,url,headRefOid,baseRefName,isCrossRepository"
 _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
-_BLOCK = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 (/implement|/fix)\b")  # implementation-format §1
+_BLOCK = re.compile(r"## ([0-9]{4}-[0-9]{2}-[0-9]{2}) \u2014 (/implement|/fix)\b")  # implementation-format §1
+_FIELD = re.compile(r"(- |\s+)([a-z]+):\s*(.*?)(?:\s+#.*)?\s*$")
 NO_DEFAULT = "its default branch cannot be told; run git remote set-head origin -a there"
 DOCS_PROFILE = os.path.join(".dev-workflows", "docs-profile.yml")
 
@@ -376,6 +398,13 @@ def _check_all(sg, recs, capped):
     return [x for x in out if "state" in x], [x for x in out if "state" not in x]
 
 
+def _session_branch(sg, top, at):
+    """The session branch of the specs repository at <top>, whose _default is <at>; None where session-branch mode is
+    off."""
+    mode = sg.sb.mode(top, at["default"] if at else "")
+    return mode["branch"] if mode["mode"] == "on" else None
+
+
 def _session_pr(sg, specs, capped):
     """The url of the open pull request of <specs>' session branch; None where session-branch mode is off, or where
     there is none or it cannot be told: a repository in <capped> (_check_all) is not asked about again."""
@@ -383,12 +412,10 @@ def _session_pr(sg, specs, capped):
         top, origin = _origin_of(sg, specs)
         if (_common(sg, top), origin["host"], origin["slug"]) in capped:
             return None
-        mode = sg.sb.mode(top, (_default(sg, top) or {"default": ""})["default"])
+        branch = _session_branch(sg, top, _default(sg, top))
     except (sg.NotRun, ValueError):
         return None
-    if mode["mode"] != "on" or not mode["branch"]:
-        return None
-    pr = _pull_request(sg, origin, mode["branch"])[1]
+    pr = _pull_request(sg, origin, branch)[1] if branch else None
     return pr["url"] if pr and pr["state"] == "OPEN" else None
 
 
@@ -408,21 +435,38 @@ def _units(sg, specs):
     return keys, records
 
 
+def _blocks(text, heading):
+    """[(the match of its heading, [{field: value} for each entry])] of the blocks <text> holds, a block opening where
+    the pattern <heading> matches and closing at the next line that starts with #. A # comment is no part of a value."""
+    found, entries = [], None
+    for line in text.split("\n"):
+        if line.startswith("#"):
+            block, entries = heading.match(line), None
+            if block:
+                entries = []
+                found.append((block, entries))
+            continue
+        field = _FIELD.match(line)
+        if field and entries is not None:
+            if field.group(1) == "- ":
+                entries.append({})
+            if entries:
+                entries[-1].setdefault(field.group(2), field.group(3))
+    return found
+
+
+def _word(entry, field):
+    """The first word of an entry's <field>, "" where it has none."""
+    return (entry.get(field, "").split() or [""])[0]
+
+
 def _recorded_branches(path, slug):
     """{branch: the command that recorded it} for the repository <slug>, off the blocks of the implementation.md at
     <path> (implementation-format §1). A name outside the safe class is none."""
-    found, command, here = {}, None, False
     with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            if line.startswith("#"):
-                block = _BLOCK.match(line)
-                command, here = "/dev-workflows:" + block.group(1)[1:] if block else None, False
-            entry = re.match(r"(- |\s+)(repo|branch):\s*(\S+)", line)
-            if entry and entry.group(1) == "- ":
-                here = command is not None and entry.group(2) == "repo" and entry.group(3) == slug
-            elif entry and here and entry.group(2) == "branch" and _op().safe_branch(entry.group(3)):
-                found[entry.group(3)] = command
-    return found
+        blocks = _blocks(fh.read(), _BLOCK)
+    return {_word(entry, "branch"): "/dev-workflows:" + block.group(2)[1:] for block, entries in blocks
+            for entry in entries if _word(entry, "repo") == slug and _op().safe_branch(_word(entry, "branch"))}
 
 
 def _candidates(sg, specs, cwd, key):
@@ -818,15 +862,15 @@ def _now():
     return time.time()
 
 
-def _specs_of(sg, args):
-    """(the specs repository's top level, its origin, its _default, the folders) for pointers' and prune's <args>;
+def _specs_of(sg, specs, folders):
+    """(the top level of the specs repository <specs>, its origin, its _default, <folders> normalised, each once);
     ValueError where one is unusable."""
-    folders = [posixpath.normpath(folder) for folder in args.folder]
+    folders = [posixpath.normpath(folder) for folder in folders]
     for folder in folders:
         if not sg.sb.classify(folder + "/dev-workflows/resume/x.md"):
-            raise ValueError("--folder is not a folder of the specs tree")
-    top, origin = _origin_of(sg, args.specs)
-    if not os.path.samefile(top, args.specs):
+            raise ValueError("a folder given is not one of the specs tree")
+    top, origin = _origin_of(sg, specs)
+    if not os.path.samefile(top, specs):
         raise ValueError("--specs is not the top level of a repository")
     at = _default(sg, top)
     if at is None:
@@ -840,14 +884,12 @@ def _found(sg, root, at, folders):
     return tip, {folder: _removable(sg, root, tip, folder) for folder in folders}
 
 
-def _removable(sg, root, tip, folder):
-    """The paths of <folder>'s superseded pointers at the commit <tip>, the legacy file among them where it can go."""
-    base = folder + "/dev-workflows/"
-
+def _pointers_at(sg, root, commit, folder):
+    """({name: content} of <folder>'s per-run pointers at <commit>, the legacy file's content or None). A link's
+    content is the path it holds, so it is unreadable."""
     def blobs(tree):
-        """{name: content} of the .md files of <tree>. A link's content is the path it holds, so it is unreadable."""
         out = {}
-        listed = sg.sb.git(root, "ls-tree", "-z", "%s:%s" % (tip, tree), check=False)  # fails where there is no tree
+        listed = sg.sb.git(root, "ls-tree", "-z", "%s:%s" % (commit, tree), check=False)  # fails where there is none
         for entry in sg.sb.nul_list(listed) if listed.returncode == 0 else []:
             about, name = entry.split("\t", 1)
             _, kind, oid = about.split(" ")
@@ -855,13 +897,19 @@ def _removable(sg, root, tip, folder):
                 out[name] = sg.sb.git(root, "cat-file", "blob", oid).stdout.decode("utf-8", "surrogateescape")
         return out
 
-    legacy, age = blobs(base.rstrip("/")).get("resume.md"), None
+    return blobs(folder + "/dev-workflows/resume"), blobs(folder + "/dev-workflows").get("resume.md")
+
+
+def _removable(sg, root, tip, folder):
+    """The paths of <folder>'s superseded pointers at the commit <tip>, the legacy file among them where it can go."""
+    base, age = folder + "/dev-workflows/", None
+    files, legacy = _pointers_at(sg, root, tip, folder)
     if legacy is not None:
         # --first-parent: a merge dates what it brought by when the default branch got it.
         dated = sg.sb.text(sg.sb.git(root, "rev-list", "-1", "--first-parent", "--timestamp", tip, "--",
                                      ":(literal)%sresume.md" % base))
         age = int((_now() - int(dated.split()[0])) // 86400) if dated else None
-    got = _rp().classify(blobs(base + "resume"), legacy, age)
+    got = _rp().classify(files, legacy, age)
     return [base + "resume/" + name for name in got["removable"]] + (
         [base + "resume.md"] if got["legacy"] == "removable" else [])
 
@@ -882,7 +930,7 @@ def _pending(sg, origin):
 def cmd_pointers(args):
     try:
         sg = _sg()
-        root, origin, at, folders = _specs_of(sg, args)
+        root, origin, at, folders = _specs_of(sg, args.specs, args.folder)
         _, found = _found(sg, root, at, folders)
         said, url = _pending(sg, origin)
         print(json.dumps({"folders": [{"folder": folder, "count": len(paths), "paths": paths}
@@ -960,7 +1008,7 @@ def _open(sg, origin, base, branch, title, body):
 def cmd_prune(args):
     try:
         sg = _sg()
-        root, origin, at, folders = _specs_of(sg, args)
+        root, origin, at, folders = _specs_of(sg, args.specs, args.folder)
     except Exception as e:
         print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
@@ -986,6 +1034,172 @@ def cmd_prune(args):
     except Exception as e:
         got["error"] = _reason(e)
     print(json.dumps(got, indent=2))
+    return 0
+
+
+# ---- next ----
+
+_SCAN = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 /security-workflows:scan\b")  # that command's step 7.3
+
+
+def _texts(sg, root, commits, path):
+    """What the file <path> holds at each of <commits> that has it."""
+    blobs = [sg.sb.blob(root, commit, path) for commit in commits]
+    return [sg.sb.git(root, "cat-file", "blob", blob).stdout.decode("utf-8", "replace") for blob in blobs if blob]
+
+
+def _all_blocks(texts, heading):
+    """_blocks of <texts> as one append-only file, a block that several of them hold taken once."""
+    found = []
+    for text in texts:
+        for block, entries in _blocks(text, heading):
+            if not any(block.string == b.string and entries == e for b, e in found):
+                found.append((block, entries))
+    return found
+
+
+def _stands_at(block, entries):
+    """Where implementation-format §5 (Latest, earlier and earliest) puts a block: at the at: its entries share, else
+    at the earliest instant its heading's date can name anywhere. ValueError where that date is none."""
+    said = {entry.get("at", "") for entry in entries}
+    if len(said) == 1 and _op()._AT.match(min(said)):
+        try:
+            return datetime.datetime.strptime(min(said), "%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:  # it names no real time, so the block has no instant
+            pass
+    return datetime.datetime.strptime(block.group(1), "%Y-%m-%d") - datetime.timedelta(hours=14)
+
+
+def _built(texts, slug):
+    """The commit the latest implementation.md block naming <slug> records, as it is written; None where no block
+    does, or where the latest cannot be told."""
+    blocks = [(block, entries) for block, entries in _all_blocks(texts, _BLOCK)
+              if any(_word(entry, "repo") == slug for entry in entries)]
+    try:
+        at = [_stands_at(block, entries) for block, entries in blocks]
+    except (ValueError, OverflowError):
+        return None
+    if not blocks:
+        return None
+    last = max(range(len(blocks)), key=lambda n: (at[n], n))  # of two at one point, the one further down
+    return [_word(entry, "commit") for entry in blocks[last][1] if _word(entry, "repo") == slug][-1]
+
+
+def _conformed(text, slug):
+    """The commits a _conformance.md's Code checked names for <slug> (conformance-format §2: <slug> at <ref> @
+    <commit>, a line per repository), "" standing for one that a line naming <slug> does not give so."""
+    found, here = [], False
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            break
+        field = re.match(r"- \*\*([^*]+):\*\*", line)
+        if field:
+            here = field.group(1) == "Code checked"
+        if here and slug in (word.strip("`,;:") for word in line.split()):
+            commit = re.search(r"(?:^|[\s`])%s`? at \S+ @ `?([0-9a-f]+)\b" % re.escape(slug), line)
+            found.append(commit.group(1) if commit else "")
+    return found
+
+
+@contextlib.contextmanager
+def _writing_nowhere(sg, root):
+    """While this stands, what git writes goes to a scratch object store beside <root>'s own, which it still reads: a
+    merge-tree writes the objects of its merge (implementation-format §5, On a read-only mount)."""
+    own = sg.sb.text(sg.sb.git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects"))
+    names = ("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+    saved = {name: os.environ.get(name) for name in names}
+    with tempfile.TemporaryDirectory(prefix="after-merge-") as scratch:
+        # Quoted, since git splits the list of alternates at each colon.
+        os.environ.update(zip(names, (scratch, '"%s"' % own.replace("\\", "\\\\").replace('"', '\\"'))))
+        try:
+            yield
+        finally:
+            for name, value in saved.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+
+
+def _named(sg, root, commit):
+    """The commit a file records as <commit>, or None: it is outside a commit's shape (implementation-format §5, A
+    recorded branch name), not here, or short for several. A ref can bear such a name, and is none."""
+    found = sg.sb.rev(root, commit) if re.fullmatch(r"[0-9a-f]{4,64}", commit) else None
+    return found if found and found.startswith(commit) else None
+
+
+def _ran_on(sg, root, built, checked):
+    """True where the commit <checked> holds the work of the commit <built>, False where it is an ancestor of it, so
+    older code, None where git shows neither."""
+    built, checked = _named(sg, root, built), _named(sg, root, checked)
+    if not built or not checked:
+        return None
+    if sg.sb.is_ancestor(root, built, checked):
+        return True
+    if sg.sb.is_ancestor(root, checked, built):
+        return False
+    try:
+        test = sg.branch_merged(root, built, checked)["test"]
+    except sg.NotRun:  # no common history
+        return None
+    if test in (3, 4):
+        # Both compare the branch's net change, which hides a commit that undid part of an earlier one: a squash made
+        # before it then seems to hold it. So <built>'s own change must add nothing either.
+        own = sg.sb.git(root, "merge-tree", "--write-tree", "--merge-base=%s^" % built, checked, built, check=False)
+        tree = sg.sb.text(sg.sb.git(root, "rev-parse", checked + "^{tree}"))
+        return True if own.returncode == 0 and sg.sb.text(own).splitlines()[:1] == [tree] else None
+    return True if test else None
+
+
+def _answer(sg, root, built, checked):
+    """run, not-run or unknown for the commits <checked> that a check's record names, against _built's."""
+    if built is None:
+        return "unknown"
+    ran = [_ran_on(sg, root, built, commit) for commit in checked]
+    return "run" if True in ran else "unknown" if None in ran else "not-run"
+
+
+def _open_pointers(sg, root, commits, folder):
+    """next's open_pointers for <folder>, at the default branch's commit and then the session branch's."""
+    files, legacy = {}, None
+    for n, commit in enumerate(commits):
+        source = "session" if n else "default"
+        here, old = _pointers_at(sg, root, commit, folder)
+        for name, text in here.items():
+            files.setdefault(name, (source, text))
+        if legacy is None and old is not None:
+            legacy = (source, old)
+    got = _rp().classify({name: text for name, (_, text) in files.items()}, legacy and legacy[1], None)
+    found = [("resume.md", legacy)] if got["legacy"] == "open" else []
+    return [{"name": name, "source": source, "text": text}
+            for name, (source, text) in found + [(name, files[name]) for name in got["open"]]]
+
+
+def cmd_next(args):
+    try:
+        sg = _sg()
+        specs, _, at, folders = _specs_of(sg, args.specs, [args.folder, args.unit_folder])
+        folder, unit = folders[0], folders[-1]
+        session = _session_branch(sg, specs, at)
+        refs = [_full(at["default_ref"])]
+        refs += ["refs/heads/" + session, "refs/remotes/origin/" + session] if session else []
+        commits = [commit for commit in (sg.sb.rev(specs, ref) for ref in refs) if commit]
+        slug = args.repo_slug.rpartition("/")[2]  # what the files record: components §1's repo-slug
+        if not slug:
+            raise ValueError("--repo-slug names no repository")
+        built = _built(_texts(sg, specs, commits, unit + "/implementation.md"), slug)
+        conformed = [commit for text in _texts(sg, specs, commits, unit + "/_conformance.md")
+                     for commit in _conformed(text, slug)]
+        scanned = [_word(entry, "commit")
+                   for _, entries in _all_blocks(_texts(sg, specs, commits, unit + "/_security.md"), _SCAN)
+                   for entry in entries if _word(entry, "repo") == slug and _word(entry, "kind").rstrip(",") == "scan"]
+        with _writing_nowhere(sg, args.repo_path):
+            got = {"conformance": _answer(sg, args.repo_path, built, conformed),
+                   "scan": _answer(sg, args.repo_path, built, scanned)}
+        print(json.dumps(dict(got, open_pointers=_open_pointers(sg, specs, commits, folder)), indent=2))
+    except Exception as e:
+        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
+        return 2
     return 0
 
 
@@ -1015,6 +1229,10 @@ def parser():
         pointing.add_argument("--specs", required=True)
         pointing.add_argument("--folder", action="append", required=True)
         pointing.set_defaults(func=func)
+    following = sub.add_parser("next", allow_abbrev=False, help="the checks a merged unit missed, and what is open")
+    for flag in ("--specs", "--folder", "--unit-folder", "--repo-slug", "--repo-path"):
+        following.add_argument(flag, required=True)
+    following.set_defaults(func=cmd_next)
     return ap
 
 
@@ -2500,9 +2718,165 @@ m._sg()._run_capped = run
         check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), "the folder %r is refused" % folder)
 
 
+def group_next(tmp):
+    """after-merge.py next, on real repositories."""
+    _tools(tmp)
+    specs, api = _clone(tmp, "specs"), _clone(tmp, "api")
+    prd = "specifications/PRD-PRD-12-orders"
+    unit, resume = prd + "/EPIC-PRD-12-3-intake", prd + "/dev-workflows/resume/"
+
+    def made(*names, text="x\n"):
+        for name in names:
+            _write(os.path.join(api, name), text)
+        _git(tmp, api, "add", "-A")
+        _git(tmp, api, "commit", "-qm", "work")
+        return _out(tmp, api, "rev-parse", "HEAD")
+
+    # The unit's branch: the recorded commit, then a review commit; both are squashed onto a main that has moved.
+    before = _out(tmp, api, "rev-parse", "HEAD")
+    _git(tmp, api, "checkout", "-qb", FEAT)
+    impl, review = made("a.txt", "b.txt"), made("c.txt")
+    _git(tmp, api, "checkout", "-qb", "undo", impl)
+    _git(tmp, api, "rm", "-q", "b.txt")
+    _git(tmp, api, "commit", "-qm", "undo")
+    undo = _out(tmp, api, "rev-parse", "HEAD")
+    _git(tmp, api, "checkout", "-q", "main")
+    beside = made("other")
+    _git(tmp, api, "merge", "-q", "--squash", FEAT)
+    squash, rewritten = made("a.txt"), made("a.txt", text="y\n")
+    _git(tmp, api, "checkout", "-q", "--orphan", "alone")
+    alone = made("alone")
+    _git(tmp, api, "checkout", "-q", "main")
+    _git(tmp, api, "branch", "-q", "-D", FEAT, "undo")
+    _git(tmp, api, "tag", "deadbee", squash)
+
+    def state(repo):
+        return (_out(tmp, repo, "for-each-ref"), _out(tmp, repo, "count-objects", "-v"),
+                _files(os.path.join(repo, ".git")))
+
+    untouched = state(api)
+
+    def block(commit, repo="api", at=None, day="2026-12-10"):
+        return ("## %s \u2014 /implement\n- repo:    %s\n  branch:  %s\n  base:    main\n  commit:  %s\n"
+                "  pushed:  false            # local only\n%s\n"
+                % (day, repo, FEAT, commit[:7], "  at:      %s\n" % at if at else ""))
+
+    def scanned(commit, kind="scan", repo="api"):
+        return ("## 2026-12-10 \u2014 /security-workflows:scan\n- repo:     %s\n  commit:   %s\n"
+                "  kind:     %s, role dev\n  raised:   none\n\n" % (repo, commit[:7], kind))
+
+    def checked(*lines):
+        return ("---\nkey: PRD-12-3\n---\n# Conformance: PRD-12-3\n\n- **Not traced:** api at main @ %s\n"
+                "- **Code checked:** %s\n\n## Satisfied\n\n- api at main @ %s\n"
+                % (squash, "\n  ".join(lines), squash))
+
+    def put(files, *push):
+        """Make <files>, {path: text or None}, what the checked-out branch holds of the unit, and push it."""
+        shutil.rmtree(os.path.join(specs, "specifications"), ignore_errors=True)
+        for path, text in files.items():
+            if text is not None:
+                _write(os.path.join(specs, path), text)
+        _git(tmp, specs, "add", "-A")
+        _git(tmp, specs, "commit", "-q", "--allow-empty", "-m", "records")
+        _git(tmp, specs, "push", "-q", "origin", *(push or ("main",)))
+
+    def ask(slug="acme/api"):
+        return _json(tmp, "next", "--specs", specs, "--folder", prd, "--unit-folder", unit, "--repo-slug", slug,
+                     "--repo-path", api)
+
+    def nxt(conf=None, scan=None, record=None):
+        put({unit + "/implementation.md": block(impl) if record is None else record,
+             unit + "/_conformance.md": conf, unit + "/_security.md": scan})
+        got = ask()
+        return got["conformance"], got["scan"]
+
+    def at(commit):
+        return checked("api at origin/main @ " + commit)
+
+    check(nxt() == ("not-run", "not-run"), "no record: not run")
+    check(ask() == ask("api") == {"conformance": "not-run", "scan": "not-run", "open_pointers": []},
+          "the slug is the recorded name or OWNER/REPO")
+    check(nxt(at(impl), scanned(impl)) == ("run", "run"), "checked at the implementation commit")
+    check(nxt(at(review), scanned(before) + scanned(review)) == ("run", "run"), "or after it, by any scan")
+    check(nxt(at(before), scanned(before)) == ("not-run", "not-run"), "a check of older code does not count")
+    check(nxt(at("0123456"), scanned("0123456")) == ("unknown", "unknown"), "a commit this clone lacks is unknown")
+    check(nxt(None, scanned("deadbee") + scanned(before))[1] == "unknown", "a tag named like a commit is none")
+    check(nxt(None, scanned(impl, "import") + scanned(impl, "verify"))[1] == "not-run", "an import is not a scan")
+    check(nxt(checked("web at feat/api @ " + impl), scanned(impl, repo="web")) == ("not-run", "not-run"),
+          "nor is a check of another repository, or a commit named outside Code checked")
+    check(nxt(checked("web at feat/api @ " + before, "api at %s @ %s" % (FEAT, impl)))[0] == "run",
+          "one line per repository")
+    check(nxt(checked("api, by hand"))[0] == "unknown", "a line that names the repository and no commit is unknown")
+
+    check(nxt(at(squash), scanned(squash)) == ("run", "run"), "a check of the squash commit ran on the work")
+    check(nxt(at(beside), scanned(rewritten)) == ("unknown", "unknown"),
+          "one of main before the squash, or after a rewrite of its lines, is unknown")
+    check(nxt(at(alone))[0] == "unknown", "so is one with no history in common")
+    check(nxt(at(squash), None, block(undo))[0] == "unknown", "main without the unit's last change does not hold it")
+
+    late, early = block(impl, at="2026-12-09T12:00:00Z  # UTC"), block(before)
+    check(nxt(at(before), None, late + early)[0] == "not-run", "the latest block is the one of the latest instant")
+    check(nxt(at(before), None, late.replace("T12", "T25") + early)[0] == "run", "an impossible instant is none")
+    check(nxt(at(before), None, early + block(impl, "web", day="2026-12-11"))[0] == "run",
+          "another repository's is not it")
+    for name, record in (("no block names the repository", block(impl, "web")), ("no block", "# Implementation\n"),
+                         ("a block's date is none", block(impl, day="2026-12-99"))):
+        check(nxt(at(impl), None, record) == ("unknown", "unknown"), "unknown where " + name)
+    check(nxt(at(impl), None, block("--all")) == ("unknown", "not-run"),
+          "a recorded commit of no commit's shape is none")
+    check(_named(None, api, "--all") is None, "and git is never given it")
+
+    legacy = _pointer(at="2026-12-01T10:00:00Z")
+    records = {unit + "/implementation.md": block(before) + block(impl), prd + "/dev-workflows/resume.md": legacy,
+               resume + "1.md": _pointer(), resume + "2.md": _pointer("1.md"),
+               resume + "3.md": _pointer(without="Read")}
+    put(records)
+    got = ask()["open_pointers"]
+    check(got == [{"name": "resume.md", "source": "default", "text": legacy},
+                  {"name": "2.md", "source": "default", "text": _pointer("1.md")}],
+          "the default branch's open pointers")
+    _git(tmp, specs, "checkout", "-qb", "session/tt")
+    more = {resume + "2.md": _pointer("1.md", at="2026-12-21T10:00:00Z"),
+            resume + "4.md": _pointer("resume.md (2026-12-01T10:00:00Z)"),
+            prd + "/dev-workflows/resume.md": _pointer(at="2026-12-22T10:00:00Z"),
+            unit + "/implementation.md": block(before), unit + "/_conformance.md": at(impl),
+            unit + "/_security.md": scanned(before)}
+    put(dict(records, **more), "session/tt")
+    # Another clone's commit, which only origin's copy of the session branch holds.
+    put(dict(records, **more, **{resume + "5.md": _pointer("4.md")}), "session/tt")
+    _git(tmp, specs, "reset", "-q", "--hard", "HEAD~1")
+    _git(tmp, specs, "checkout", "-q", "main")
+    check(ask()["open_pointers"] == got, "a session branch is not read where the mode is off")
+    _git(tmp, specs, "config", "user.initials", "tt")
+    _git(tmp, specs, "config", "workflows.sessionBranch", "true")
+    got = ask()
+    check([(p["name"], p["source"], p["text"]) for p in got["open_pointers"]]
+          == [("2.md", "default", _pointer("1.md")), ("5.md", "session", _pointer("4.md"))],
+          "with it on, its pointers are read beside the default's, whose files come first")
+    check((got["conformance"], got["scan"]) == ("run", "not-run"),
+          "and so are its records, a block both branches hold being one")
+    _git(tmp, specs, "update-ref", "-d", "refs/remotes/origin/session/tt")
+    check([p["name"] for p in ask()["open_pointers"]] == ["2.md", "4.md"], "origin's copy may be missing")
+
+    _git(tmp, specs, "config", "workflows.sessionBranch", "false")
+    put({unit + "/implementation.md": block(impl), unit + "/_security.md": scanned(rewritten)})
+    was = state(specs), _lines(tmp, "ssh.log")
+    check(ask()["scan"] == "unknown" and (state(specs), _lines(tmp, "ssh.log")) == was and state(api) == untouched,
+          "next writes nothing and reaches no remote")
+    for name, bad in (("an absolute folder", {"--folder": "/etc"}), ("one that climbs out", {"--folder": "../x"}),
+                      ("an absolute unit folder", {"--unit-folder": "/etc"}),
+                      ("an empty slug", {"--repo-slug": "acme/"}),
+                      ("one that climbs out", {"--unit-folder": "specifications/../../x"}),
+                      ("a path that is no repository", {"--repo-path": tmp})):
+        flags = dict({"--specs": specs, "--folder": prd, "--unit-folder": unit, "--repo-slug": "api",
+                      "--repo-path": api}, **bad)
+        r = _cli(tmp, "next", *[x for flag in flags.items() for x in flag])
+        check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), name + " is refused")
+
+
 GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback,
           group_settle, group_fetches, group_settle_trouble, group_settle_specs,
-          group_pointers, group_prune)
+          group_pointers, group_prune, group_next)
 
 
 def selftest():
