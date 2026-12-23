@@ -15,7 +15,7 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 
 Usage: `/product-workflows:harvest-decisions [--dry-run]` — `--dry-run` shows the plan and stops. The run flags (`--skip-costs`, `--skip-feedback`, `--enforce-model`) are accepted and ignored (Phase 0's first step); any other argument stops the run with this usage line, which is read once Phase 0's `strip-run-flags` has removed them.
 
-**Ending early.** Every stop in this run — the usage line, each Phase 0 stop, an exit 2, Phase 1's *Nothing to harvest* and *Knowledge base up to date* reports, the `--dry-run` plan and Phase 2's **Cancel** — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once (§7). This command writes no cost entry, resume pointer or feedback. The final report is the stop's own output followed by that line. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no `commit-artifacts` and no `Specs repo:` line. Phase 4 needs no preflight to run: where `$SPECS_PATH` is unset it does nothing and prints nothing (§4 step 1), and after step 3's `specs_git: misrooted` stop it repeats the notice that set the flag and commits nothing. Phase 3's **Cancel** is not one of these: on the handoff's consent choice it declines the handoff, the harvested records stay written, and the run goes on to Phase 4 and the full final report.
+**Ending early.** Every stop in this run — the usage line, each Phase 0 stop, an exit 2, Phase 1's *Nothing to harvest* and *Knowledge base up to date* reports, the `--dry-run` plan and Phase 2's **Cancel** — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once (§7). This command writes no cost entry, resume pointer or feedback. The final report is the stop's own output followed by that line, and, for *Knowledge base up to date*, by *The next step* after it. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no `commit-artifacts` and no `Specs repo:` line. Phase 4 needs no preflight to run: where `$SPECS_PATH` is unset it does nothing and prints nothing (§4 step 1), and after step 3's `specs_git: misrooted` stop it repeats the notice that set the flag and commits nothing. Phase 3's **Cancel** is not one of these: on the handoff's consent choice it declines the handoff, the harvested records stay written, and the run goes on to Phase 4 and the full final report.
 
 ## Phase 0 — Preflight
 
@@ -36,7 +36,7 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/architecture-harvest.py" --specs "$S
 - **Exit 2** → stop with its stderr line. Nothing was written.
 - **Exit 0** → parse the JSON plan from stdout; keep its `sha`.
 - **`no_ards: true`** → report `Nothing to harvest: no ARD on <default-ref>.` and every problem, then stop.
-- **`create`, `update`, `supersede`, `withdraw` and `files` all empty** → report `Knowledge base up to date: <live> live records.` and every problem, then stop.
+- **`create`, `update`, `supersede`, `withdraw` and `files` all empty** → report `Knowledge base up to date: <live> live records.` and every problem, then stop, *The next step* closing the report (*Final report*), save under `--dry-run`.
 - **`--dry-run`** → print the plan below and stop.
 
 **The plan, as printed:** one line per non-empty change kind with its count and ids (`create`, `update`, `supersede`, `withdraw`, then `kept`), every path in `files` — so a change to `index.yaml` or `README.md` alone is shown, never only asked about — the `live` count, then each problem as `<kind> — <file>:<line> — <detail>` followed by the fix `workflows-core:architecture-kb` §8 gives for that kind.
@@ -59,4 +59,12 @@ Execute `commit-artifacts` (Skill(skill: "workflows-core:reference", args: "spec
 
 ## Final report
 
-A run that stopped reports as *Ending early* says. Otherwise: the plan's counts and ids; every problem with its fix; the `Phase handoff:` outcome line; the `Specs repo:` outcome line; then `The next /product-workflows:create-ard, /product-workflows:specify or /dev-workflows:design grounds on <live> live records once this is on <default-ref>.` Where `$ARCHITECTURE_REPO_PATH` is set, add: `Then run /product-workflows:promote-decisions and /product-workflows:apply-decisions in the architecture repository: they propose the decisions worth an ADR, and carry the rest into its chapters.`
+A run that stopped reports as *Ending early* says. Otherwise: the plan's counts and ids; every problem with its fix; the `Phase handoff:` outcome line; the `Specs repo:` outcome line; then `The next /product-workflows:create-ard, /product-workflows:specify or /dev-workflows:design grounds on <live> live records once this is on <default-ref>.`
+
+**The next step** closes the report, its last lines, on a run that found the knowledge base up to date too, save where `live` is 0. Print the lines that apply, numbered from 1:
+
+- where this run handed something off: `Merge the harvest: <the pull request's URL, or its branch where none was opened>.`
+- `Run /product-workflows:promote-decisions in the architecture repository: it proposes the decisions worth an ADR.`
+- `Then run /product-workflows:apply-decisions there: it carries what is decided into the chapters.`
+
+Where `$ARCHITECTURE_REPO_PATH` is unset, add, unnumbered: `Start both inside the architecture repository, or set ARCHITECTURE_REPO_PATH to its clone. A project that has none gets one from /product-workflows:init-architecture.` Where the handoff was declined or failed, the first line reads `Commit architecture/ and bring it to <default-ref>: until then neither command below sees it.`

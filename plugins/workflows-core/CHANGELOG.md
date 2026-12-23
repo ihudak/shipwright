@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.123.0] — 2026-12-23
+
+For `/product-workflows:apply-decisions` (`product-workflows` 3.102.0).
+
+### Changed
+
+- **`architecture-chapters`**: a decision that waits for an ADR comes back when the wait is over; the architect sees what an edit takes out; a moved citation is recorded; a clone behind origin stops the run; and what to do after a stop once the branch is cut.
+- **`chapter-planner`** takes out no more than its new text replaces, names a bare anchor in one edit alone, and looks for the words of a decision that is gone in the chapters `applied.yaml` names. **`chapter-reviewer`** checks that a removed rule no longer holds, and reads what is recorded as one team's own.
+- **`architecture-promotion` §5, `promotion-scout` and `adr-drafter`**: a superseding request carries its whole text, from a review or any other decision, and the drafter reads the file it stands in. Where a request says only what it cannot follow, the draft marks what the architect has to decide, and the pull request names it.
+
+### Fixed
+
+- `specs-repo-git` §4 excepts three keyless commands from its recipe, not two.
+
 ## [1.122.0] — 2026-12-23
 
 Corrects 1.119.0's advice on a stale link and what a run does with an input that changes while it works. With `dev-workflows` 4.73.13, `product-workflows` 3.101.1 and `docs-workflows` 1.56.7.
