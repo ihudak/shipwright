@@ -11,13 +11,14 @@ The status line alone (`/workflows-core:statusline`), under GIT-READ-CONFIG. **Y
 
 ### Fixed
 
-- **The status line runs no filter driver and no hook that a folder's `.git/config` names, whatever its name.** It draws in every folder a session opens, with no command typed, and there it still ran two: a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale, and a `post-index-change` hook the configuration itself defines (`hook.<name>.command`, which recent versions of git read). The two are the status line's part of 1.127.0's *Known limits*; `docs-workflows`' `backlog-lines.py` still runs such a driver.
-- **It no longer writes the folder's index.** Its `git diff` refreshed `.git/index` where a file had been touched and not changed. The line counts it draws are the same.
+- **The status line runs no filter driver and no hook that a folder's `.git/config` names, whatever its name.** It draws in every folder a session opens, with no command typed, and there it still ran three: a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale; a `post-index-change` hook the configuration itself defines (`hook.<name>.command`, which recent versions of git read); and, with a git before 2.31, any filter driver beside one whose command is empty. The first two are the status line's part of 1.127.0's *Known limits*; `docs-workflows`' `backlog-lines.py` still runs a driver so named.
+- **It no longer writes the folder's index.** Its `git diff` refreshed `.git/index` where a file had been touched and not changed. The line counts it draws stay those of `git diff`, but for the case under *Known limits*.
 - **A `GIT_CONFIG` variable in your environment no longer hides the folder's filter drivers from it**, which made it run them.
 
 ### Known limits
 
 - **A folder where very many files were touched and not changed, as after a copy, draws more slowly** until a git command of yours, such as `git status`, refreshes its index: the status line compares those files again at each render, where it used to write the result down. With 5,000 such files a render took about 0.8 seconds instead of 0.1, on a busy machine.
+- **With `diff.renames=copies` in your git configuration**, a new file you have staged can count as a copy of a file that was touched and not changed, so fewer added lines are drawn than `git diff --shortstat HEAD` gives.
 - **With a git before 2.31 the added and removed line counts are not drawn** where the configuration names a filter driver, as before.
 
 ## [1.127.0] — 2026-12-23

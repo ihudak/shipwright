@@ -527,13 +527,17 @@ render_raw "$GITIN" </dev/null
 check "git: the repository's fsmonitor and filter driver run nothing"        '! ls "$work"/ran-* >/dev/null 2>&1'
 check "git: the branch and the velocity are still drawn"                    'has "\(main\)" && has "\+1 -0"'
 # A git before 2.31 reads no GIT_CONFIG_COUNT, so the override never reaches it: a git on
-# the PATH that drops every GIT_CONFIG_* variable stands in for one. The run asks git for
-# the key under the override first, finds the repository's command, and makes no diff.
+# the PATH that drops every GIT_CONFIG_* variable stands in for one. The run first asks git for
+# a value only the override holds, gets none, and makes no diff, though the last driver the
+# config names has an empty clean, as if the override had reached it.
 mkdir -p "$work/oldcfg"
 printf '#!/bin/sh\nfor v in $(env | sed -n "s/^\\(GIT_CONFIG_[A-Z0-9_]*\\)=.*/\\1/p"); do case $v in GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM) ;; *) unset "$v" ;; esac; done\nexec "%s" "$@"\n' "$(command -v git)" > "$work/oldcfg/git"; chmod +x "$work/oldcfg/git"
 rm -f "$work"/ran-*; touch "$grepo/f.txt"
 PATH="$work/oldcfg:$PATH" render_raw "$GITIN" </dev/null
 check "git: before 2.31, the filter driver runs nothing and no velocity is drawn" '! ls "$work"/ran-* >/dev/null 2>&1 && ! has "\+1 -0"'
+gt -C "$grepo" config filter.zz.clean ""; rm -f "$work"/ran-*; touch "$grepo/f.txt"
+PATH="$work/oldcfg:$PATH" render_raw "$GITIN" </dev/null
+check "git: before 2.31, nor does it beside a driver whose clean is empty"  '! ls "$work"/ran-* >/dev/null 2>&1 && ! has "\+1 -0"'
 # The operator's own driver, in global config (git-lfs's are), is overridden too: git-lfs
 # runs commands the repository's own config names, so no driver runs here.
 gcfg="$work/global.gitconfig"; grepo2="$work/own"
@@ -579,8 +583,8 @@ done
 [ "$unlisted" = 1 ] || echo "note no UTF-8 locale here, or a git that lists such a name in each: nothing shows an unlisted driver"
 # A diff that meets a file touched and not changed writes the index, whatever GIT_OPTIONAL_LOCKS
 # says, and runs the post-index-change hooks, one the config defines (hook.<name>.command) among
-# them. The status line only shows the folder, so its diff writes nothing. The counts stay those
-# of git diff: a staged rename has no added and no removed lines.
+# them. The status line only shows the folder, so its diff writes nothing. A staged rename still
+# counts no added and no removed lines, as in git diff and unlike in git diff-index.
 hrepo="$work/hooked"
 gt init -q -b main "$hrepo"; seq 1 40 > "$hrepo/old.txt"; printf 'a\n' > "$hrepo/f.txt"; printf 's\n' > "$hrepo/same.txt"
 gt -C "$hrepo" add -A; gt -C "$hrepo" commit -q -m i; gt -C "$hrepo" mv old.txt new.txt
@@ -595,7 +599,7 @@ loc=$(printf '%s\n' "$utf8" | head -n 1)
 rm -f "$work"/ran-*; LC_ALL=${loc:-C} render_raw "$HIN" </dev/null
 check "git: the index is not written"                                       'cmp -s "$hrepo/.git/index" "$work/index"'
 check "git: no hook runs"                                                   '! ls "$work"/ran-* >/dev/null 2>&1'
-check "git: the counts are those of git diff, a staged rename among them"   'has "\+1 -0"'
+check "git: the velocity is drawn, and a staged rename adds nothing to it"  'has "\+1 -0"'
 # The hooks are off by themselves too, not only for want of a write: a git on the PATH that is
 # asked not to write the index and does stands in for one that runs them.
 mkdir -p "$work/writes"
