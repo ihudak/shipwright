@@ -18,7 +18,10 @@ marker (`gitleaks:allow`, `pragma: allowlist secret`) are dismissed and counted.
 Every read is git-read.py's inert read (workflows-core:read-only-repos section 9;
 the copy beside this script), so it runs no program the repository's configuration
 names and fetches nothing. A file counts as text whatever its attributes or the
-configuration say, and of a line that holds a NUL the printable text is read. What the
+configuration say, and of a line that holds a NUL the printable text is read, UTF-16
+and UTF-32 text among it. One limit there: git ends a line at each byte 0x0a, so a
+value that itself holds a character with that byte, as U+4E0A has, is read in two
+halves and can be missed. What the
 scan could not read as the commit will hold it prints as `in doubt: path  why`:
 a file a filter driver applies to, read as the work tree holds it, since the driver
 was not run (the second mode alone: the index holds what the driver made of it); a
@@ -41,6 +44,7 @@ import codecs
 import collections
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -346,7 +350,7 @@ def scan_file(full, path, hits, dismissed):
         order = byte_order(lines.read(4))
         lines.seek(0)
         for lineno, raw in enumerate(lines, 1):
-            scan_bytes(path, lineno, raw.removesuffix(b"\n"), order, hits, dismissed)
+            scan_bytes(path, lineno, raw.removesuffix(b"\n"), order, hits, dismissed, raw.endswith(b"\n"))
 
 
 def byte_order(raw):
@@ -357,9 +361,9 @@ def byte_order(raw):
     return None
 
 
-def scan_bytes(path, lineno, raw, order, hits, dismissed):
+def scan_bytes(path, lineno, raw, order, hits, dismissed, ended=True):
     """Scan one line as git prints it; where it holds a NUL, its printable text, and its wide text. `order` is its file's
-    byte order, None where it is not known: the line is then read in both. ASCII reads the same in either, so what more
+    byte order, None where it is not known: the line is then read in both. `ended`: a line end follows it. ASCII reads the same in either, so what more
     than one reading finds counts once. The wrong one can take in the letter at a token's end: it then reports a longer
     word that holds one, or a token twice, one character shorter."""
     if b"\0" not in raw:
@@ -367,11 +371,11 @@ def scan_bytes(path, lineno, raw, order, hits, dismissed):
     else:
         readings = [[run.decode("utf-8", "replace") for run in PRINTABLE.findall(raw)]]
         for size, codec, pattern in WIDE:
-            # The line ends at the byte 0x0a, inside a character of either byte order: a character cut there has the
-            # rest of its NULs back, and where one begins is read off the ASCII ones. Whole characters alone are
-            # decoded, since half of one ends the line as U+FFFD, where a rule wants its end: what is left over at
-            # either end is shorter than a character, and so none but the NULs put there.
-            whole = b"\0" * (size - 1) + raw + b"\0" * (size - 1)
+            # git ends a line at the byte 0x0a, inside a character of either byte order: the character cut there has
+            # that byte back, where there was one, and NULs, as a line end has. Where one begins is read off the ASCII ones. Whole characters
+            # alone are decoded, since half of one ends the line as U+FFFD, where a rule wants its end: what is left
+            # over at either end is shorter than a character, and so none but the bytes put there.
+            whole = b"\0" * (size - 2) + (b"\n" if lineno > 1 else b"\0") + raw + (b"\n" if ended else b"\0") + b"\0" * (size - 2)
             for start in sorted({m.start() % size for m in pattern.finditer(whole)}):
                 for end, first in ("-le", start), ("-be", (start + 1) % size):
                     if order in (None, end):
@@ -393,7 +397,9 @@ def scan_patch(out, hits, dismissed):
     # Inside a hunk, lines are counted off its header, never parsed as headers: an
     # added line whose text begins "++ " reads "+++ " in the diff.
     path, order, lineno, old_left, new_left = None, None, 0, 0, 0
-    for raw in out:
+    this, following = itertools.tee(out)
+    next(following, None)
+    for raw, after in itertools.zip_longest(this, following, fillvalue=b""):  # git says after a line that no line end follows it
         raw = raw[:-1] if raw.endswith(b"\n") else raw
         if raw.startswith(b"diff --git "):
             old_left = new_left = 0  # a new file: whatever the last hunk left uncounted ends here
@@ -404,7 +410,7 @@ def scan_patch(out, hits, dismissed):
                 if lineno == 1:
                     order = byte_order(raw[1:])
                 if path:
-                    scan_bytes(path, lineno, raw[1:], order, hits, dismissed)
+                    scan_bytes(path, lineno, raw[1:], order, hits, dismissed, not after.startswith(b"\\"))
                 lineno += 1
                 new_left -= 1
             elif raw.startswith(b"-"):
@@ -526,13 +532,17 @@ def selftest_reads(failures):
         put(repo, "wide.txt", "a = 1\n" + accented, "utf-16")
         put(repo, "wider.txt", accented, "utf-32")
         put(repo, "mixed.txt", accented.rstrip() + "  # " + "\u0439" * 80 + "\n", "utf-16")
+        two = [text.encode("utf-16-le").decode("latin-1") for text in ("hello there", secret.rstrip())]
+        put(repo, "odd.bin", "\0%s\3%s" % tuple(two), "latin-1")  # two texts, one at an even byte and one at an odd one
         put(repo, "late.py", "a = 1\n\0" + accented + accented)  # git reads a file's first 8000 bytes for a NUL
         g(repo, "add", "-A")
-        expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1), ("mixed.txt", 1),
+        expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1), ("mixed.txt", 1), ("odd.bin", 1),
                                                            ("late.py", 2), ("late.py", 3))})
 
         # Every kind of rule, over each encoding, with and without a mark, line end, place in the file and end of the
-        # file. A row is a file name's ending, the line, and the rule it must be reported by, once.
+        # file. A row is a file name's ending, the line, and the rule it must be reported by, once. The files are one
+        # patch as git writes it, since 12,240 of them are too many for some temporary folders; git itself makes the
+        # patch of every 41st, and the scan must find the same there.
         aws = "AK" + "IA" + "Q7W3E5R7T9Y1U3I5"
         pw = "Zx9Qw" + "!Er7Ty"
         tokens = [("private-key", "-----BEGIN " + "EC PRIVATE KEY-----"), ("aws-access-key-id", aws),
@@ -544,7 +554,7 @@ def selftest_reads(failures):
                   ("llm-api-key", "sk" + "-ant-api03-" + "A1b2C3" * 8),
                   ("jwt", "ey" + "JhbGciOiJIUzI1NiJ9" + ".ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0" + ".dozjgNryP4J3jVm"),
                   ("url-credentials", "postgres://admin:" + pw + "@db/x")]
-        rows = [(".txt", shape % token, name) for name, token in tokens for shape in ("%s", "\u540d\u524d%s\u3002", "\u00e9%s\u00e9", "\u4e0a%s\u4e0a")]
+        rows = [(".txt", shape % token, name) for name, token in tokens for shape in ("%s", "\u540d\u524d%s\u3002", "\u00e9%s\u00e9", "\u4e0a%s\u4e0a", "\u0a41%s\u0a41")]
         rows += [(end, line + pw + after, rule) for end, line, after in (
             (".py", 'password = "', '"'), (".yaml", "password: ", ""), (".yaml", "password: ", "  # prod"), (".yaml", "  - DB_PASSWORD=", ""),
             (".env", "DB_PASSWORD=", ""), (".env", "export DB_PASSWORD=", ""), (".npmrc", "//registry.example/:_auth" + "Token=", ""))]
@@ -556,7 +566,7 @@ def selftest_reads(failures):
                   (".env", "DB_PASSWORD=$DB_PASSWORD", rule), (".env", "DB_PASSWORD=************", rule),
                   (".env", "DB_PASSWORD=" + pw + " # gitleaks:allow", "allowlisted"),
                   (".txt", aws + "  # pragma: allowlist secret", "allowlisted")]
-        repo = new_repo(os.path.join(tmp, "grid"))
+        repo, patch, sample = new_repo(os.path.join(tmp, "grid")), [], set()
         where, want, sure, passed = {}, collections.Counter(), set(), collections.Counter()
         for enc in "utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be":
             for mark in "\ufeff", "":
@@ -566,22 +576,35 @@ def selftest_reads(failures):
                             for held, (end, line, name) in [(True, r) for r in rows] + [(False, r) for r in never]:
                                 f = "%d%s" % (len(where), end)
                                 where[f] = (enc, mark, nl, before, last, line)
-                                put(repo, f, mark + before + line + last, enc)
+                                text = (mark + before + line + last).encode(enc)
+                                lines = text.split(b"\n")
+                                close = [b"\\ No newline at end of file"] if lines[-1] else []
+                                lines = lines if close else lines[:-1]
+                                head = "diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%d @@" % (f, f, f, len(lines))
+                                patch += [head.encode(), *(b"+" + one for one in lines), *close]
+                                if len(where) % 41 == 0:
+                                    sample.add(f)
+                                    with open(os.path.join(repo, f), "wb") as fh:
+                                        fh.write(text)
                                 if held:
                                     want[f, name] += 1
-                                    if mark or line.isascii() or enc == "utf-8":
-                                        sure.add(f)  # one reading: the count is exact
+                                    if mark or enc == "utf-8" or line.isascii():
+                                        sure.add(f)  # the count is exact: one reading, or two that agree
                                 elif name:
                                     passed[name] += 1
+        hits, dismissed = [], {}
+        scan_patch(io.BytesIO(b"\n".join(patch) + b"\n"), hits, dismissed)
         g(repo, "add", "-A")
-        r = scan(repo, [])
-        got = collections.Counter((h["path"], h["rule"]) for h in r["hits"])
+        found = scan(repo, [])["hits"]
+        if not found or sorted(map(str, found)) != sorted(str(h) for h in hits if h["path"] in sample):
+            failures.append("grid: git's own patch of %d of the files gives other hits" % len(sample))
+        got = collections.Counter((h["path"], h["rule"]) for h in hits)
         wrong = [k for k in want if not got[k]] + [k for k in got if k not in want or k[0] in sure and got[k] != want[k]]
         if wrong:
             failures.append("grid: %d of %d wrong, such as %s" % (len(wrong), len(where), [
                 (k[1], got[k], where[k[0]][:5], mask(where[k[0]][5])) for k in wrong[::len(wrong) // 4 + 1]]))
-        if r["dismissed"] != dict(passed):
-            failures.append("grid: dismissed %r, not %r" % (r["dismissed"], dict(passed)))
+        if dismissed != dict(passed):
+            failures.append("grid: dismissed %r, not %r" % (dismissed, dict(passed)))
 
         repo = new_repo(os.path.join(tmp, "beside"))
         put(repo, "start-utf-16-be0.txt", "\ufeffb = 1\n", "utf-16-le")
@@ -616,6 +639,11 @@ def selftest_reads(failures):
         os.utime(os.path.join(repo, ".env"), (1, 1))
         expect("left the index", repo, ["untracked.py", "moved.py", "./to.py", "gone.py", "link"],
                {("untracked.py", 2, rule), ("moved.py", 1, rule)})
+        put(repo, "gone.py", "\ufeffxgh" + "p_" + "A1b2C3d4" * 5 + "\n" + secret, "utf-16")
+        expect("left the index, in its byte order", repo, ["gone.py"], {("gone.py", 2, rule)})
+        put(repo, "gone.py", aws + "  # gitleaks:allow", "utf-16-be")
+        expect("left the index, no line end, no mark", repo, ["gone.py"], ())
+        os.remove(os.path.join(repo, "gone.py"))
         expect("left the index, no file", repo, ["sub", "pipe"], (), {("sub", "a submodule"), ("pipe", "not read")})
         unlisted = "git lists no change to it by this name, as for a submodule changed only inside, or a folder"
         expect("written again, not changed", repo, [".env"], (), {(".env", unlisted)})
