@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 1. **Reconcile.** Every ADR whose Context opens with `Origin: team decisions …` updates the records it names: `proposed`, then `accepted` or `rejected` as the ADR's status says.
-2. **Signals.** A bundled script reads the knowledge base and the specs tree on the default branch, all but `security/`: the findings registers and the scan reports copied beside them are text a scanner wrote, so no line there counts. It finds how often each decision is cited from other PRDs, where it was departed from, and which ADRs designs and ARDs keep departing from. An ADR an architecture review asked to have superseded, in an [`/apply-decisions`](apply-decisions.md) run, is offered as well, however few depart from it.
+2. **Signals.** A bundled script reads the knowledge base and the specs tree on the default branch, all but `security/`: the findings registers and the scan reports copied beside them are text a scanner wrote, so no line there counts. It finds how often each decision is cited from other PRDs, where it was departed from, and which ADRs designs and ARDs keep departing from. An ADR you asked to have superseded, in an [`/apply-decisions`](apply-decisions.md) run, is offered as well, however few depart from it, with the whole text of the review or decision that needs it.
    - **Weakness classes recurring across registers.** Where the specs repository keeps security findings registers — one per code repository, written by `/security-workflows:scan` — the run also reads, on the same default branch, each weakness class (a CWE) that two or more registers hold findings of that were judged real: a fix decided or under way, a finding reopened, a risk accepted, or a fix made in the last 180 days. A read-only script in `workflows-core` reads the registers and hands over checked fields only, never a finding's text, and neither the command nor its agents open a register.
    - **When they cannot be read.** A read that fails, or a default branch whose name holds a character the read does not pass, costs only those classes: the report says `weakness classes: not read` and why, and the run goes on as it would without them. A register that cannot be read is named in the report, so a run never reports no class because it saw nothing.
 3. **Comparison.** `workflows-core:promotion-scout` (Opus, read-only) marks each candidate `covered`, `conflicts` or `new` against the architecture repository, and groups the records of different teams that decide the same thing. For each weakness class, it says whether an ADR or standard already covers it.
@@ -77,7 +77,12 @@ Every stop still ends with the run's terminal commit of the specs repository, wh
 
 ## What it offers next
 
-It asks no next-step question. The final report ends with the one step that follows: once the ADR pull request is decided, run `/promote-decisions` again — that run records the outcome on the team records. Once an ADR is accepted and merged, [`/apply-decisions`](apply-decisions.md) carries it into the repository's chapters. A project with no architecture repository gets one from [`/init-architecture`](init-architecture.md). The report also says the architecture clone is back on its default branch, to pull once that pull request merges.
+It asks no next-step question. The report ends with the steps that apply, also when there was nothing to promote:
+
+1. Decide the ADRs in their pull request, setting each one's status to accepted or rejected before it merges.
+2. Merge the specs repository's pull request, which holds the marks on the team's decisions.
+3. Run `/promote-decisions` once more: it records on the team's decisions what became of their ADRs.
+4. Run [`/apply-decisions`](apply-decisions.md): it carries what is decided into the chapters.
 
 ## See also
 

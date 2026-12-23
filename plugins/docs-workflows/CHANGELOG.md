@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.56.8] — 2026-12-23
 
-With `workflows-core` 1.122.1 and `dev-workflows` 4.73.14.
+With `workflows-core` 1.123.1 and `dev-workflows` 4.73.14.
 
 ### Fixed
 
