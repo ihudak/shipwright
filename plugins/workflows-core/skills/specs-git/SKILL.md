@@ -165,7 +165,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" ha
 - `--path='<path>'` and `--paths-from='<file>'` — as for `handoff answer`.
 - `--inputs-from='<file>'` — a file of the handoff's `inputs_read`, each path ended by a NUL byte: `printf '%s\0' '<path>' …`, each `'` a path holds written `'\''`.
 - `--message-file='<file>'` — a file holding the handoff's `title`, a blank line and `Co-Authored-By: <the session model's name> <noreply@anthropic.com>` (§2.4).
-- `--body-file='<file>'` — where `prepare`'s `forge` is `gitlab`, whose push opens the merge request: *`handoff pr`*'s body, written before this call.
+- `--body-file='<file>'` — where `prepare`'s `forge` is `gitlab`: *`handoff pr`*'s body, written before this call.
 - `--misrooted-stdin` — as *Gates* passes it; `--ended <stamp>`, never yours to add.
 
 Its JSON: `ask`, the moving question, by *The question at the start* — on *Still in progress* nothing moves, and your end prints the handoff's line, §4.1's *Stopped before the handoff ran*; `print`; `branch`; `next`, null or the call below; and `row`, `committed`, `pushed`, `sha`, `paths`, `clauses`, `nothing_at`, `acted` and `error`.
@@ -179,7 +179,7 @@ Where `act`'s `next` is not null, write the body, unless `act` took it — by §
 - `--title '<title>'` — the handoff's `title`, each `'` written `'\''`.
 - `--body-file '<file>'` — that file.
 - `--misrooted-stdin` — as *Gates* passes it.
-- `next.run` carries every other flag: none is yours to add.
+- `--command`, `--started`, `--branch`, `--mode`, `--label` — `next.run`'s, never yours to add.
 
 Its JSON: `print`, printed as for `handoff act`, and `row`, `pr` and `url`. Remove the body file once the call returns, save where a line you printed names it. Where `next.run` is null, or the call exits other than 0 — save a usage error naming `--title` or `--body-file`, which you correct and make again — or the harness stops it, print the line §2.6's *Where `handoff pr` exits other than 0, or is never made* builds from the `handoff act` JSON, `next.line` and `next.reason` among it, read with the §4.1 and §4.2 texts it names from `${CLAUDE_PLUGIN_ROOT}/reference-parts/phase-handoff/handoff-to-main.md` as *The handoff by hand* reads it, unless in this conversation word for word.
 

@@ -2724,7 +2724,8 @@ def selftest(groups=None):
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
-                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded")]
+                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
+                                          "mr.none", "mr.not-asked")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -21453,7 +21454,7 @@ def selftest(groups=None):
         T = lines.T
         D = "specifications/PRD-ACME-1-x"
         OWN = "prd/ACME-1-x"
-        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "label", "error"}
+        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "forge", "label", "error"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
@@ -21689,7 +21690,7 @@ def selftest(groups=None):
             entry = consent(env) or {}
             say("hprep_records_consent: the handoff's entry under no label -- class, remote, noted, no answer, not "
                 "acted, at -- in the record --started names",
-                (set(entry) == {"class", "remote", "noted", "answer", "acted", "at"} and entry.get("class") == "advisory"
+                (set(entry) == {"class", "remote", "noted", "forge", "answer", "acted", "at"} and entry.get("class") == "advisory"
                  and entry.get("remote") == "origin" and entry.get("noted") is None and entry.get("answer") is None
                  and entry.get("acted") is False and bool(state.STARTED_RE.fullmatch(entry.get("at") or "")),
                  repr(entry)))

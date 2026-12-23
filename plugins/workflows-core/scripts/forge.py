@@ -34,9 +34,11 @@ import importlib.util
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,14 +50,36 @@ class Stop(Exception):
     pass
 
 
-def git(root, *args, cap=PROBE_CAP, env=None):
-    """git's CompletedProcess, or None where the cap ended it."""
-    e = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="", **(env or {}))
-    e.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+def _run(argv, cap=PROBE_CAP):
+    """The call's CompletedProcess, or None where it could not start or the cap ended it. It runs in a session of its own, so
+    nothing it starts can prompt, and the cap ends all of it. The clone's own ssh settings hold."""
     try:
-        return subprocess.run(["git", "-C", root, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=cap, env=e)
-    except subprocess.TimeoutExpired:
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE=""))
+    except OSError:
         return None
+    try:
+        out, err = p.communicate(timeout=cap)
+        return subprocess.CompletedProcess(argv, p.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        for sent in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(p.pid, sent)
+                p.communicate(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        return None
+
+
+def git(root, *args, cap=PROBE_CAP):
+    return _run(["git", "-C", root, *args], cap)
+
+
+def _ssh(root, *args):
+    """ssh as git would run it for <root>: the command its settings name, else ssh."""
+    r = git(root, "config", "--get", "core.sshCommand")
+    own = os.environ.get("GIT_SSH_COMMAND") or (r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else "")
+    return _run(["sh", "-c", own + ' "$@"', "ssh", *args] if own else ["ssh", *args])
 
 
 def _core():
@@ -97,7 +121,7 @@ def which(root):
         return out
     web = re.match(r"https?://", url, re.I)
     if not web:  # an alias of ~/.ssh/config names another host
-        r = _run(["ssh", "-G", host])
+        r = _ssh(root, "-G", host)
         real = re.search(r"(?m)^hostname (\S+)$", r.stdout.decode("utf-8", "replace")) if r and r.returncode == 0 else None
         out["host"] = {"ssh.github.com": "github.com", "altssh.gitlab.com": "gitlab.com"}.get(real.group(1), real.group(1)) if real else host
     if out["host"].lower() == "github.com":
@@ -106,18 +130,11 @@ def which(root):
         return dict(out, forge="gitlab")
     if not web:
         user = re.match(r"^(?:ssh://)?([^/@:]+)@", url)
-        r = _run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", *(["-p", port] if port else []), "-T", (user.group(1) + "@" if user else "") + host])
+        r = _ssh(root, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", *(["-p", port] if port else []), "-T", (user.group(1) + "@" if user else "") + host)
         if r and re.match(rb"\s*Welcome to GitLab\b", r.stdout):
             return dict(out, forge="gitlab")
     r = git(root, "ls-remote", "origin", "refs/merge-requests/*/head")
     return dict(out, forge="gitlab") if r and r.returncode == 0 and b"refs/merge-requests/" in r.stdout else out
-
-
-def _run(argv):
-    try:
-        return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=PROBE_CAP)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
 
 
 def _page(at, rest):
@@ -368,6 +385,18 @@ def selftest():
         commit(r, "x/three")
         got = run("push", "--repo", r, "--branch", "x/three", "--target", "main", "--title", "T", "--body-file", body)
         check(got.get("pushed") is False and "not allowed" in (got.get("why") or "") and got.get("request") is None, "refused: %r" % got)
+        # the clone's own ssh settings hold
+        used = os.path.join(tmp, "own-ssh.log")
+        with open(os.path.join(tmp, "own-ssh"), "w") as fh:
+            fh.write("#!/bin/sh\necho \"$*\" >> '%s'\ncase \"$*\" in *git-*) sleep 60 ;; esac\necho 'Welcome to GitLab, @bo!'\n" % used)
+        os.chmod(os.path.join(tmp, "own-ssh"), 0o755)
+        o, _ = world("ownssh")
+        sh(o, "remote", "set-url", "origin", "git@other.example.com:acme/shop.git", env=env), sh(o, "config", "core.sshCommand", os.path.join(tmp, "own-ssh"), env=env)
+        check(run("which", "--repo", o).get("forge") == "gitlab" and "-T git@other.example.com" in open(used).read(), "core.sshCommand is used")
+        t0 = time.monotonic()
+        check(_run(["git", "-C", o, "ls-remote", "origin"], 1) is None and time.monotonic() - t0 < 15, "a call that hangs is ended")
+        left = subprocess.run(["pgrep", "-f", os.path.join(tmp, "own-ssh")], stdout=subprocess.PIPE).stdout.split()
+        check(not left, "with all it started: %r" % left)
         # what it is not run on
         sh(w, "remote", "set-url", "origin", "git@github.com:acme/shop.git", env=env)
         check(re.fullmatch(r"forge: not run \([^\n]+\)\n", push("spec/ACME-2-x", code=2)), "an origin that is no GitLab")

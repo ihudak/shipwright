@@ -25,7 +25,7 @@ For `/dev-workflows:design` 4.74.0 and `/product-workflows:specify` 3.104.0.
 
 ### Added
 
-- **`sibling-epics`**, a reference, a skill and a script: what the other Epics of a PRD say about one of them, merged or on a branch — the passages that name it, the files its design and theirs both change, and the threats their designs have taken. It reads git objects alone and judges nothing.
+- **`sibling-epics`**, a reference, a skill and a script: what the other Epics of a PRD say about one of them, merged or on a branch — the passages that name it, the files its design and theirs both change, and the threats their designs have taken. It fetches origin's `design/`, `spec/` and `epics/` branches first, reads git objects alone and judges nothing. A sibling's document nobody has committed is not seen.
 - **`sibling-reader`**, a read-only Opus agent that reads those passages and returns work a sibling hands to this Epic, what this Epic rests on that a sibling does not hold, and one thing two designs both take, each with both sides quoted.
 
 ## [1.124.2] — 2026-12-23

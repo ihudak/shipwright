@@ -4,20 +4,23 @@
 
 ## 1. When it applies
 
-The run's feature folder is an `EPIC-` folder under a `PRD-` folder, and the specs repository's default branch resolved. A PRD-level run skips it without a word. **It is advisory**: where it cannot run, or finds no sibling document, the run prints its one line (§5) and goes on.
+The run's feature folder is an `EPIC-` folder under a `PRD-` folder. A PRD-level run skips it without a word. **It is advisory**: where it cannot run, or finds no sibling document, the run prints its one line (§5) and goes on. Where the specs repository's default branch did not resolve, that line is `Sibling Epics: not compared — no default branch`.
 
 ## 2. What the script gives
 
-`Skill(skill: "workflows-core:sibling-epics", args: "--ref '<default-ref>' --epic-folder '<path>'")`, with `--draft` and `--since` where §4 says, prints the path of an `index.json`. Read that file, and hand its path to the agent; the lists beside it are the agent's to read. It holds:
+`Skill(skill: "workflows-core:sibling-epics", args: "--ref '<default-ref>' --epic '<KEY>' --epic-folder '<path>'")`, `<KEY>` the Epic's key as the run resolved it, with `--draft` and `--since` where §4 says, prints the path of an `index.json`. The script fetches origin's `design/`, `spec/` and `epics/` branches first, for 30 seconds at most. Read that file, and hand its path to the agent; the lists beside it are the agent's to read. It holds:
 
-- `documents` — each sibling's `design.md` and `specification.md`: `key`, `name`, `state` (`merged`, as the default branch holds it; `branch`, as an unmerged `design/`, `spec/` or `epics/` branch does, named by `branch`), its `blob`, a design's `repos` line, and `copy`, a file holding its text;
-- `found` and `files` — how many entries the three lists hold, and where each stands: `names.json`, the passages naming this Epic; `shared.json`, the files this Epic's design and a sibling's both say they change, with the places in each; `threats.json`, the live entries of siblings' threat reviews that take a threat of a threat model;
-- `left_out`, how many of each its limit left out, and `unread`, the documents it could not read.
+- `fetched` — whether that fetch ran; `null` where the repository has no `origin`;
+- `documents` — each sibling's `design.md` and `specification.md`: `key`, `name`, `state` (`merged`, as the default branch holds it; `branch`, as an unmerged `design/`, `spec/` or `epics/` branch does, named by `branch`), `local`, true where only this clone holds the branch in that state, its `blob`, a design's `repos` line, and `copy`, a file holding its text;
+- `found` and `files` — how many entries the three lists hold, and where each stands, every entry naming its document's `key`, `state` and `branch`: `names.json`, the passages naming this Epic, by its key or its folder, or standing under a heading that does; `shared.json`, the files this Epic's design and a sibling's both say they change, with the places in each; `threats.json`, the live entries of siblings' threat reviews that take a threat of a threat model, each with its `where` and `local`;
+- `left_out`, how many of each its limit left out, and `unread`, the documents it could not read — one with no `key` is a whole branch.
+
+**What it cannot see**: a sibling's document nobody has committed; a file a design names in words, or by a bare name of an unusual kind; and one thing two designs settle in two different files. The agent, which reads the documents, may find the last two.
 
 ## 3. `read-siblings` — before the grill
 
-1. Call the skill with no `--draft`. Keep the path as `<index>`.
-2. Where `found.names` is 0, there is nothing to read: go to the line (§5). Otherwise dispatch:
+1. Call the skill with neither `--draft` nor `--since`. Keep the path as `<index>`.
+2. Where `documents` is empty, there is nothing to read: go to the line (§5). Otherwise dispatch — also where `found.names` is 0, since this Epic's own documents may rest on a sibling that never names it:
 
 ```
 → Agent (subagent_type: "workflows-core:sibling-reader", model: <review_model — §2 Opus chain of workflows-core:model-routing/classification; under --enforce-model, run_flags.enforced_model>):
@@ -26,7 +29,7 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder, and the spe
   > mode:  before
   > index: <index>
   > epic:  <the Epic's key>
-  > own:   [<absolute path of each of the Epic's epic.md, specification.md and design.md the run reads>]"
+  > own:   [<absolute path of each of the Epic's epic.md, specification.md and design.md that the run read and that is there; one it read at a ref, where the folder holds none or another copy, is first written, as read, to a file of its name in the folder <index> stands in>]"
 ```
 
 3. Take the findings into the grill, before the scope is settled in `/specify` and as the first of the challenges in `/design`: §5.
@@ -36,15 +39,17 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder, and the spe
 
 ## 4. `compare-siblings` — once the design stands
 
-Run by `/design` once `design.md` holds the whole design, before the whole-artifact gate; and again in its Phase 7 before the handoff is offered, with `--since` naming the `index.json` of the read before, so that only what siblings merged or pushed meanwhile is read.
+Run by `/design` once `design.md` holds the whole design, before the overlap read that precedes the next gate; and again in its Phase 7, before the handoff is offered, for what siblings merged or pushed meanwhile.
 
-1. Call the skill with `--draft` naming the design as written, and `--since` on the second read.
-2. Where `found.shared` is 0 — on the second read, and `found.names` is too — go to the line. Otherwise dispatch as in §3, with `mode: draft`, and `own` naming `design.md` first.
-3. Ask about each finding: §5. An answer that changes the design is an edit like any other: it is played back with the whole-artifact gate, and after the review it is one of the edits the read after the last review takes.
+1. Call the skill with `--draft` naming the design as written. **`--since` is for the second read alone, and only where this Epic's first, made in this session, ended in an answer**: its call printed an index, and its agent, where one was dispatched, returned `status: OK`. That index, and never Phase 4's, which held no design to compare, is what `--since` names. Everywhere else — the first failed, or ran in an earlier session — leave `--since` out, and everything is compared again. A read made again after the second — the design went back to its review — names the latest index in the same way.
+2. Where `documents` is empty, go to the line. Otherwise dispatch as in §3, with `mode: draft`, and `own` naming `design.md` first.
+3. Ask about each finding: §5. **On the first read**, an answer that changes the design is one of the changes the overlap read after it takes and the gate plays back. **On the second**, no gate and no overlap read follows: it is an edit after the last review, read first against what it overlaps as `workflows-core:escalation-rules` *An inline fix is read against what it overlaps* says, and named beside the verdict as every such edit is.
+
+An edit made after the first read is compared with the documents that come after it, and not again with those already read.
 
 ## 5. Asking, and the line
 
-**All `assigned` entries are one question together**, one line each — the work, who says so, and where; **each `claim` and each `clash` is one of its own**, its text quoting both sides with the document and the line. For a `branch`, each says `not merged: <branch>`. All are fitted by `workflows-core:escalation-rules` *A question's own text has a limit*. None has a recommended option: a sibling's document can be wrong, old or abandoned, and which of the two gives way is the user's to say.
+**All `assigned` entries are one question together**, one line each — the work, who says so, and where; **each `claim` and each `clash` is one of its own**, its text quoting both sides with the document and the line. For a `branch`, each says `not merged: <branch>`, and `, in this clone only` where `local` is true. All are fitted by `workflows-core:escalation-rules` *A question's own text has a limit*. None has a recommended option: a sibling's document can be wrong, old or abandoned, and which of the two gives way is the user's to say.
 
 | Finding | Choices |
 |---|---|
@@ -59,9 +64,17 @@ What the answer writes, in this Epic's documents alone:
 - *Keep it* and *Keep this design* → a line under the design's Risks & mitigations, or the specification's Scope, naming the sibling's document and what has to change there; the final report names it as work for that Epic.
 - Everything else is the change or the reason the user gives, recorded where the run records its decisions.
 
-A finding the run has asked about, or its session file records as settled, is not asked about again on the second read.
+Each answer is recorded where the run records its decisions, with the sibling's key, the document and the opening words of what it quoted. **A finding the run has asked about, or its session file records as answered, is not asked about again** — on the second read, and on a run that resumed.
 
-**The line**, once per read, printed and carried to the final report: `Sibling Epics: <n> documents of <m> Epics read, <k> not merged — <a> given to this Epic, <c> claims, <x> clashes`, `; <l> passages left out` where `left_out` is not all 0 and `; not read: <KEY> <name>` for each `unread`; or `Sibling Epics: no other Epic has a specification or a design`; or `Sibling Epics: not compared — <the skill's line, or the agent's error>`.
+**The line**, once per read, printed and carried to the final report, is the first of these that fits:
+
+- `Sibling Epics: not compared — <the skill's line, or the agent's error>`
+- `Sibling Epics: nothing new since the last comparison` — `documents` empty, on a call that passed `--since`
+- `Sibling Epics: no document of another Epic could be read` — `documents` empty, `unread` not
+- `Sibling Epics: no other Epic has a specification or a design` — `documents` empty
+- `Sibling Epics: <n> documents of <m> Epics read, <k> not merged — <a> given to this Epic, <c> claims, <x> clashes`
+
+Each form but the first then takes `; the branches as last fetched, since they could not be fetched now` where `fetched` is false, `; <l> passages left out` where `left_out` is not all 0, and `; not read: <KEY> <name>` — `branch <branch>` for one with no key — for each document the index's `unread` or the agent's names.
 
 ## 6. Rules
 
