@@ -556,7 +556,9 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
     elif said == "gitlab":
         n, asked = _request(sg, root, rec, tips, requests or {}, offline)
         item.update(pr=n, url=rec["url"] or link(n) if n else None)
-        head = head or (asked if asked in tips else None)  # no record says what was pushed, but its request does
+        # No record says what was pushed, but its request does; not on the default branch's own line, where a fast-forward
+        # leaves it and a branch just cut stands too.
+        head = head or (asked if asked in tips and not _on_line(sg, root, asked, onto) else None)
     if said == "answered" or said == "gitlab" and (rec["path"] or head):
         landed = next((c for c in (head, asked) if _landed(sg, root, c, onto)
                        and (c == head or not _on_line(sg, root, c, onto))), None)
@@ -573,8 +575,8 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
         return item
     test = _git_test(sg, root, tips[0] if tips else None, onto)
     if test == 1 and rec["path"] is None:  # ancestry, and no record that the branch was ever pushed
-        raise ValueError("the hosting service did not answer, and git cannot tell a merged branch from one with no "
-                         "commit of its own")
+        raise ValueError("%s cannot tell a merged branch from one with no commit of its own" % (
+            "git alone is asked on GitLab, and" if said == "gitlab" else "the hosting service did not answer, and git"))
     if not tips or test == 1 and _on_line(sg, root, tips[0], onto):
         landed = _landed(sg, root, head, onto)
         test = landed or test and landed is None
@@ -3469,6 +3471,17 @@ def group_gitlab(tmp):
     got = _check(tmp, DOCS_PATH=repo)
     check((got["fallback"], [said(i)[:4] for i in got["items"]]) == (True, [("merged", "git", "gitlab", 1)]),
           "a branch no record names is known by its request")
+    # A fast-forward leaves the request's own commit at the tip of main, where a branch just cut stands too.
+    repo = world("justcut", "--ff-only")[1]
+    _no_records()
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "branch", "-qD", FEAT)
+    _git(tmp, repo, "pull", "-q", "--ff-only", "origin", "main")
+    _git(tmp, repo, "checkout", "-qb", "docs/new")
+    got = _check(tmp, DOCS_PATH=repo)
+    _same((got["items"], [s["reason"] for s in got["skipped"]]), ([], [
+        "docs/new in %s: git alone is asked on GitLab, and cannot tell a merged branch from one with no commit of its own" % repo]),
+          "a branch just cut there is not that request's, and the skip says why")
     item, repo, _ = world("never", None, number=False)
     _git(tmp, os.path.join(tmp, "remote", "acme", "never.git"), "update-ref", "-d", "refs/merge-requests/1/head")
     check(said(_check(tmp)["items"][0]) == ("none", "git", "gitlab", None, None), "one with no request at all is none")
