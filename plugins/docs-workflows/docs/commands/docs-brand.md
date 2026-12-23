@@ -4,7 +4,7 @@ Extracts a logo and a rough primary/accent colour pair from a product's own code
 
 ## Who runs it
 
-`/docs-brand` runs two ways. **Standalone** it is a setup utility reached at any point, as `/docs-workflows:docs-profile` is, but gated by its own Opus review, and it finishes on a branch with a drafted pull request and one question that pushes the branch and, on a GitHub-hosted repository, opens the pull request — never merging it. **`--inline`** it is a phase `/docs-workflows:docs-init` Phase 5 dispatches during a fresh scaffold: its diff and its contrast finding join that command's own single review and single PR rather than opening a second one. And where it cannot brand — any stop below that an `--inline` run can reach, or a Cancel at one of its prompts — it never ends the scaffold: it hands back `no branding applied: <reason>` with an empty diff, and `/docs-init` carries on as if `--no-brand` had been passed. Expectations are deliberately modest — a mark and a colour pair, not a design system — because rebrands happen and re-scaffolding a whole docs site to pick up a new logo would be absurd.
+`/docs-brand` runs two ways. **Standalone** it is a setup utility reached at any point, as `/docs-workflows:docs-profile` is, but gated by its own Opus review, and it finishes on a branch with a drafted pull request and one question that pushes the branch and, on a GitHub- or GitLab-hosted repository, opens the pull request — never merging it. **`--inline`** it is a phase `/docs-workflows:docs-init` Phase 5 dispatches during a fresh scaffold: its diff and its contrast finding join that command's own single review and single PR rather than opening a second one. And where it cannot brand — any stop below that an `--inline` run can reach, or a Cancel at one of its prompts — it never ends the scaffold: it hands back `no branding applied: <reason>` with an empty diff, and `/docs-init` carries on as if `--no-brand` had been passed. Expectations are deliberately modest — a mark and a colour pair, not a design system — because rebrands happen and re-scaffolding a whole docs site to pick up a new logo would be absurd.
 
 ## Synopsis
 
@@ -38,7 +38,7 @@ flowchart TD
     p7 -->|"branch created"| p8s["Phase 8 — Apply: the theme block, extra.css, the logo assets"]
     p8s --> p9["Phase 9 — Review gate: docs-scaffold-reviewer @Opus → triage → the orchestrator applies survivors"]
     p9 -.->|"Cancel, verdict kept, or DOCS_BRAND_UNRESOLVED_BLOCKER — branding left uncommitted"| p11
-    p9 -->|"cleared"| p10["Phase 10 — Finish: ignore test, commit, draft the PR, then one question: push and, on GitHub, open the PR — never merged"]
+    p9 -->|"cleared"| p10["Phase 10 — Finish: ignore test, commit, draft the PR, then one question: push and, on GitHub or GitLab, open the PR — never merged"]
     p10 --> p11["Phase 11 — Report"]
     p11 --> tail["Phases 12–14 — Maintenance & feedback, follow-ups, session cost, resume pointer, commit-artifacts"]
     mode -->|"--inline, from /docs-init Phase 5"| p8i["Phase 8 — Apply, on the caller's branch"]
@@ -83,7 +83,7 @@ On a standalone run every stop below, and a Cancel at one of the extraction, con
 /docs-workflows:docs-brand ~/repos/example-docs --from ~/repos/example-webapp
 ```
 
-Resolves the docs repo and the named code repo, walks the colour and logo precedence, confirms what it found, checks contrast, creates a branch, applies the theme to the MkDocs config the other one inherits from, dispatches the scaffold review, and finishes with a drafted pull request and one question that pushes the branch and, on a GitHub-hosted repository, opens the pull request — never merged. After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the documentation checkout back to its default branch and deletes the merged branch.
+Resolves the docs repo and the named code repo, walks the colour and logo precedence, confirms what it found, checks contrast, creates a branch, applies the theme to the MkDocs config the other one inherits from, dispatches the scaffold review, and finishes with a drafted pull request and one question that pushes the branch and, on a GitHub- or GitLab-hosted repository, opens the pull request — never merged. After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the documentation checkout back to its default branch and deletes the merged branch.
 
 ```
 /docs-workflows:docs-init

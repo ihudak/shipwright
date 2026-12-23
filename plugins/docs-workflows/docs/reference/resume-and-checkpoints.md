@@ -1,6 +1,6 @@
 # Resume and checkpoints
 
-A pipeline command ends by doing two separate things: in its report it suggests — never performs — the right context action for what comes next, `/compact`, `/clear` or a session `/rename`, and then, in its terminal cost phase, it writes a small pointer file recording where things stand. The mechanism is shared across the family and belongs to the companion `workflows-core` plugin's session-hygiene reference; this page says what this plugin's ten commands do with it, and names the other state a command here leaves between runs.
+A pipeline command ends by doing two separate things: in its report it suggests — never performs — the right context action for what comes next, `/compact`, `/clear` or a session `/rename`, and then, in its terminal cost phase, it writes a small pointer file recording where things stand. The mechanism is shared across the family and belongs to the companion `workflows-core` plugin's session-hygiene reference; this page says what this plugin's eleven commands do with it, and names the other state a command here leaves between runs.
 
 ## Which commands write a resume pointer
 
@@ -8,7 +8,7 @@ Two, both on a PRD folder: [`/document`](../commands/document.md) in keyed mode 
 
 The others write none:
 
-- **`/docs-init`, `/docs-audit`, [`/docs-write`](../commands/docs-write.md), [`/docs-capture`](../commands/docs-capture.md), [`/docs-verify`](../commands/docs-verify.md) and a standalone `/docs-brand`** run the resume-pointer step where they reach it, but resolve no PRD folder, so the shared rule's second rung applies: no file, and the printed `### Next step` is the record. An `--inline` `/docs-brand` has no tail of its own.
+- **`/docs-init`, `/docs-audit`, [`/docs-write`](../commands/docs-write.md), [`/docs-capture`](../commands/docs-capture.md), [`/docs-verify`](../commands/docs-verify.md), [`/docs-drift`](../commands/docs-drift.md) and a standalone `/docs-brand`** run the resume-pointer step where they reach it, but resolve no PRD folder, so the shared rule's second rung applies: no file, and the printed `### Next step` is the record. An `--inline` `/docs-brand` has no tail of its own.
 - **`/document` in direct mode** takes no address, so it has no PRD folder to anchor a pointer to, and is on the shared skip list.
 - **`/docs-profile` and `/docs-serve`** have no resume step at all.
 
@@ -42,7 +42,7 @@ Both commands end their report with a `### Context hygiene` block — guidance o
 - **Keyed `/document`** suggests `/compact` before going on to `/release-notes` for the PRD, since that run is still the Dev's, and `/rename <PRD-ID>-<slug>-dev`.
 - **`/release-notes`** suggests nothing where the PRD is fully processed, `/clear` before switching roles where an architecture or Epic phase is still pending for the PRD, and `/rename <PRD-ID>-<slug>-<role>`, `<role>` being `pm` on the early run and `dev` on the late one ([Roles and phases](../roles-and-phases.md)).
 
-Direct-mode `/document`, `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-capture`, `/docs-verify`, `/docs-brand`, `/docs-profile` and `/docs-serve` print no such block.
+Direct-mode `/document`, `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-capture`, `/docs-verify`, `/docs-drift`, `/docs-brand`, `/docs-profile` and `/docs-serve` print no such block.
 
 ## Checkpoints
 

@@ -7,7 +7,7 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 `/docs-profile` writes this file to **`.dev-workflows/docs-profile.yml`** at
 the target docs repo's git work-tree top level (**Where the profile lives**,
 below), and `/docs-init` writes the first one when it scaffolds that repo.
-`/document`, `/docs-serve`, `/docs-brand`, `/docs-audit`, `/docs-write`, `/docs-verify` and `/docs-capture` read it, as do the
+`/document`, `/docs-serve`, `/docs-brand`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture` and `/docs-drift` read it, as do the
 `docs-frontmatter` skill and its reminder hook, and the commit scan of `/document` (keyed mode)
 and of `/release-notes` (with diff grounding on) takes its content paths
 (`references/key-discovery.md` §1) — and `/docs-audit` also writes

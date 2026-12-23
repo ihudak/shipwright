@@ -3326,8 +3326,8 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). Every line
     it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
     Where the row leaves a pull request to merge or to open -- every one but a closed or merged one left as it is, and
-    none under misrooted; on a GitLab origin (§2.6.2) every one, with the number and address of a merge request git shows
-    and not the state of -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
+    none under misrooted; on a GitLab origin (§2.6.2) with the number and address of a merge request whose state nothing
+    says too, and with neither where the request was merged or closed and the row names the page that opens another -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
     could not be written being one line, hand.pr.not-recorded, and never a change to the row; in reused, which pushed
     nothing, a probe that cannot answer keeps the number a record of the same commit already held. The record's head is the
     commit act's entry names, on new, else the one refs/remotes/origin/<branch> does. And hand.pr.after-merge is
@@ -3435,8 +3435,19 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
             new = asked.get("new") or mod.page(root, branch, ctx.default, title)
         except (mod.Stop, KeyError):
             held, new = {}, None
-        if held.get("number"):
-            url = _hr_printable(lines, str(held["url"]))
+        now = held["state"] if "state" in held else {True: "open", False: "ended"}.get(held.get("open"))
+        url = _hr_printable(lines, str(held.get("url")))
+        if held.get("number") and now == "open":  # as glab says it, or GitLab's own merge commit: the lines gh's answer gives
+            return left(_hr_out(row="nothing", pr=held["number"], url=str(url), print=[recorded]) if mode == "reused" else _hr_out(
+                row="pr-existed", pr=held["number"], url=str(url), print=[row("hand.pr.existed", {"<n>": held["number"], "<url>": url})] + _ha_beneath(lines, paths)))
+        if held.get("number") and now in ("merged", "closed"):
+            which = lambda tid, start: {lines.placeholder(tid, start): 0 if now == "merged" else 1}
+            if mode != "new":
+                clause = lines.fill("hand.pr.closed", dict(v, **{"<n>": held["number"]}, **which("hand.pr.closed", "<merged")))
+                return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[_ha_with(recorded, [clause])])
+            ended = lines.fill("hand.mr.ended", {"<n>": held["number"], "<url>": url, **which("hand.mr.ended", "<merged")})
+            return left(cannot(lines.fill("hand.mr.none", {"<reason>": lines.AsIs(ended), "<url>": _hr_printable(lines, new)})))
+        if held.get("number") and now != "ended":
             return left(cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": url})),
                         held={"number": held["number"], "url": str(url)})
         why = _hr_printable(lines, asked["note"]) if asked.get("note") else lines.PH_T["hand.mr.not-asked"]

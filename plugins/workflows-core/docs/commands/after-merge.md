@@ -133,7 +133,7 @@ With nothing newly merged, no next step is made up. Given a key, the run then st
 
 - **`$SPECS_PATH`**, the top level of your specs repository. Without it the run still checks and cleans up, and it then takes the records of every specs repository. It cannot read a unit's checks and resume pointers, or tell the next command.
 - **`gh`, logged in to the host** *(recommended)*. Without it, and always on a host it does not serve, git decides alone, and the report says why. An open, a closed and a never-opened pull request then all read `git does not show it merged`, more branches are left for you to delete, and no clean-up of resume pointers is offered.
-- **On GitLab, nothing more than git.** `gh` cannot ask it, so the run never tries; see *Limits* below for what git can tell there.
+- **On GitLab, nothing more than git.** `gh` cannot ask it, and the run does not ask `glab`, GitLab's own client, which other commands read a merge request's state from. See *Limits* below for what git can tell there.
 - **`git` 2.41 or newer**, to recognise work that was squashed or rebased where the hosting service cannot say that it merged. With an older one such a branch stays, and the report says so.
 - **The checkout the branch was pushed from.** A record whose checkout is not here, or whose origin is another repository by now, is skipped and named.
 

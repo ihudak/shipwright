@@ -446,7 +446,7 @@ def _git_test(sg, root, tip, default_ref):
 
 
 def _gitlab(sg, root, origin):
-    """What forge.py says of <root>'s origin, whose host and slug <origin> holds, where that is a GitLab: only git can be
+    """What forge.py says of <root>'s origin, whose host and slug <origin> holds, where that is a GitLab: git alone is
     asked there. None on github.com, on a path, and on a host that is none or cannot be told. Its sure is false where a
     ref alone says so."""
     if not origin["host"] or origin["host"] == "github.com":
@@ -3495,7 +3495,7 @@ m._pull_request = lambda sg, origin, branch, number=None, *a: ask(sg, origin, br
 
 
 def group_gitlab(tmp):
-    """after-merge.py on a GitLab origin, where git alone can be asked: forge.py's stand-in answers the pushes."""
+    """after-merge.py on a GitLab origin, where git alone is asked: forge.py's stand-in answers the pushes."""
     _tools(tmp)
     op, home = _op(), "https://git.example.com/acme/%s/-/merge_requests/%d"
 

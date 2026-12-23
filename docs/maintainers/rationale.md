@@ -786,11 +786,17 @@ print(total)
 
 ## docs-backlog
 
-The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening.
+The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening. A fifth, on `/docs-drift`'s program, whose bullet is in `.claude/rules/docs-workflows-backlog-2.md` too, was written here from the start (2026-12-23).
 
 ### docs-backlog-shapes
 
 **The line shapes and `backlog-lines.py` change in one commit.** The `--selftest` reads the out-of-shape reasons, the schema, the walkthrough example and stamp, a capture's keys and image classes, the captured and record examples, the record's form reasons and the result line from the references themselves, so a reason added to one side and not the other turns the build red. It pins the page-level marker's phrase and the visibility marker in each program that matches them, so a reword of either side turns the build red rather than ending every unit at its commit step, or a release unit, which no review reads, at its page's write. `export` lives in `backlog-lines.py` so that the same step runs its cases: `.github/workflows/validate-catalog.yml`'s *Self-test the backlog line reader* step, which runs the `--selftest`, runs them too, where a script of its own would need a CI step of its own.
+
+**Why the backlog protects itself from Prettier (2026-12-23).** A documentation repository's commit hook ran Prettier over the backlog, which spread each `sources[]` entry over lines, and every backlog run then refused the file; its remedy, reformat the line or refresh, lasted until the next commit. `# prettier-ignore` above each block was chosen over a line in the repository's `.prettierignore` because it stands in the file `/docs-workflows:docs-audit` already owns, asks nothing of the person, and every released reader accepts it, since a comment line was always in shape. Measured on Prettier 2.0.5, 2.8.8, 3.0.0 and 3.10.3: each version put the schema and each of 18 generated backlogs tried without the comments on 2.8.8 out of shape, and left the schema and 41 generated backlogs with them byte for byte. The comment is obeyed only alone on the line nearest the key: with another comment between, or a word more on it, the key was reformatted.
+
+**Why a walkthrough has a mend and the backlog a refresh.** Prettier puts a walkthrough and a capture's record out of shape the same way, and the same comment keeps it off them. But no command writes either again from its source: a walkthrough's answers and a record's are a person's, and the record's stop told them to remove it. So `walk-mend` joins what Prettier spread, and changes no value: measured on 180 files the walk verbs wrote or a hand varied, under four sets of Prettier's options, each came back in its layout, equal as YAML to two loaders, and each record byte for byte. A person runs it, since every backlog run takes a committed file alone and none commits one it did not change for its unit.
+
+**Why the mend compares by a second reading.** Its first form wrote `preconditions: []` for any list in brackets, items or not, and then compared the values before and after as the same function had read them, so the loss showed on neither side: a review's fuzz found 244 records emptied in 1,604 mends. So the values are now compared as another function reads them off the lines, one that knows nothing of the form; a writer broken on purpose, cutting a text or dropping an item, is refused by it. **The backlog's `edit` writes the comments** because the commit that takes a unit's move is the one whose hook reformats an unprotected file, and in a batch the next unit would then find it out of shape; an edit that changes nothing writes none, since a command reads an empty `changed` as nothing to commit.
 
 ### docs-backlog-move
 
@@ -803,6 +809,20 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 ### docs-backlog-verify
 
 **`/docs-verify` moves a unit in the one commit that holds its resolved page.** Its marker program removes the page-level marker at Phase 6, before any gate, so every gate reads the page as it will be committed. Neither writing agent removes it, so a writing agent's failed return never strips it. `--from` ends the unit on an entry another writer moved meanwhile, since a reading or a walk takes time and the script's own read is all `edit` re-checks.
+
+### docs-backlog-drift
+
+**What `/docs-drift` says of a page is `drift-compare.py`'s.** The report is worth reading only if a page it could not compare never passes for an unchanged one. The rules keep that so, and keep a comparison from asking anybody for a password.
+
+**Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape; a second reader would sooner or later take a file the backlog runs refuse, or pass over a unit they find.
+
+**Never a fetch.** The command fetches each clone once, under a time limit, before the comparison starts. In a partial clone git fetches what it lacks at a mere read, so any call of a comparison could reach a remote and ask for a password there, as a test once did in a window on the maintainer's desktop; and what git prints of a fetch that fails can hold the credential in `origin`'s URL. So the program's git can reach no remote, its messages are discarded, and the program words every cause itself.
+
+**Three answers.** In a clone made without its folders git gives nothing for a path at the recorded commit and nothing at today's, and a test of two answers reads the two nothings as equal: the page would be listed as unchanged, unread (`docs/superpowers/specs/2026-12-23-docs-drift-design.md`, *What can be compared*).
+
+**One commit for the form.** The program tests the reader's answer: each quote must stand where the reader says it does. An agent file that states another form gives answers that all fail that test, and every changed page is then listed as *cannot tell*, after two calls of the reader each.
+
+**No program of a repository's.** A plain `git status` can run a filter that the repository's own configuration names, in a documentation repository somebody else wrote; `git-read.py` asks the same question and runs none.
 
 ## threat-model
 
