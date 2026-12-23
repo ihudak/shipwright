@@ -2,7 +2,7 @@
 """architecture-apply.py — the deterministic half of the apply-decisions command.
 
   architecture-apply.py --specs <root> --specs-ref <ref> --arch <root> --arch-ref <ref> --collect
-  architecture-apply.py --arch <root> --record <plan.json> [--check]     {"entries": [<entry>, …], "drop": [{source, digest}, …]}
+  architecture-apply.py --arch <root> --record <plan.json> --specs <root> [--check]     {"entries": [<entry>, …], "drop": [{source, digest}, …]}
   architecture-apply.py --arch <root> --arch-ref <ref> --reviews <ard file>
   architecture-apply.py --arch <root> --arch-ref <ref> --needs-adr [--specs <root> --specs-ref <ref>]
   architecture-apply.py --selftest
@@ -26,6 +26,7 @@ Exit 0: it ran — problems are listed in the JSON. Exit 2: it could not run.
 """
 
 import argparse
+import concurrent.futures
 import hashlib
 import importlib.util
 import json
@@ -34,6 +35,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -52,7 +54,7 @@ Abort = H.Abort
 LEDGER = "applied.yaml"
 HEADER = "# Written by /apply-decisions: what each decision changed in the chapters, or why it needed none.\napplied:\n"
 OUTCOMES = ("applied", "not-needed", "refused", "needs-adr")
-FIELDS = ("source", "text", "digest", "outcome", "chapters", "note", "adr")
+FIELDS = ("source", "text", "digest", "outcome", "chapters", "note", "adr", "specs")
 NEEDS = {"applied": "chapters", "not-needed": "note", "refused": "note", "needs-adr": "adr"}
 
 
@@ -161,11 +163,11 @@ def _parse(text):
         bad(1, "no applied: list")
     out, seen = [], set()
     for e, a, b in found:
-        why = _fault(e) or ("a second entry for this source and digest" if (e["source"], e["digest"]) in seen else None)
+        why = _fault(e) or ("a second entry for this source and digest" if (e["source"], e["digest"], e.get("specs")) in seen else None)
         if why:
             bad(a, why)
             continue
-        seen.add((e["source"], e["digest"]))
+        seen.add((e["source"], e["digest"], e.get("specs")))
         out.append((e, a, b))
     return out, sorted(problems, key=lambda p: p["line"])
 
@@ -247,7 +249,20 @@ def _token(name):
     return re.compile(r"(?<![\w-])%s(?![\w-])" % re.escape(name))
 
 
-def record(root, plan_path, check=False):
+def _specs_name(specs):
+    """What an entry says its specs repository is called: origin's `<owner>/<repository>`, in lower case, since a forge reads
+    it so. None where there is no origin, or one that is a path on this machine: another repository could be called the same."""
+    path = _repo_path(specs)
+    # some forges put a word of their own into the path of one kind of URL and not of the other
+    return path and re.sub(r"^(?:scm|v3)/(?=[^/]+/)|(?<=/)_git/", "", path.lower())
+
+
+def _of_specs(source):
+    """Whether a source is a specs repository's, an ARD's or a record's, and not the architecture repository's own."""
+    return " ARD § " in source or source.endswith(" ARD review") or bool(S.RECORD_ID_FULL.match(source))
+
+
+def record(root, plan_path, check=False, specs=None):
     H.resolve(root, "HEAD")
     with open(plan_path, encoding="utf-8") as fh:
         plan = json.load(fh)
@@ -275,14 +290,23 @@ def record(root, plan_path, check=False):
         head = H.resolve(root, "HEAD")
         by = _by_name(_organisation(root, head, H.list_files(root, head))[0])
         entries = [_asked(e, by) if e.get("outcome") == "needs-adr" else e for e in entries]
+    entries = [{k: v for k, v in e.items() if k != "specs"} for e in entries]  # the script says whose it is
+    if not specs and any(isinstance(e.get("source"), str) and _of_specs(e["source"]) for e in entries + drop):
+        raise Abort("--specs is needed: an entry of an ARD or a record says which specs repository it is of")
     for n, e in enumerate(entries, 1):
         why = _fault(e)
         lost = [c for c in e.get("chapters", []) if c not in names] if not why else []
         if why or lost or (e["source"], e["digest"]) in seen:
             raise Abort("entry %d: %s" % (n, why or ("no file answers to %s" % lost[0] if lost else "given twice")))
         seen.add((e["source"], e["digest"]))
-    new = [dict(e, text=_shown(e["text"])) if "text" in e else e for e in entries]
-    at = {(e["source"], e["digest"]): (a, b) for e, a, b in old}
+    ours = _specs_name(specs) if specs else None
+    new = [dict(e, **dict({"text": _shown(e["text"])} if "text" in e else {}, **({"specs": ours} if ours and _of_specs(e["source"]) else {}))) for e in entries]
+    # an entry replaces this specs repository's own, and one that does not say whose it is
+    every = {}
+    for e, a, b in sorted(old, key=lambda x: x[0].get("specs") is None):
+        if e.get("specs") in (None, ours) or not _of_specs(e["source"]):
+            every.setdefault((e["source"], e["digest"]), []).append((a, b))
+    at = {k: v[0] for k, v in every.items()}
     out = []
     for d in drop:
         k = (d.get("source"), d.get("digest"))
@@ -292,7 +316,8 @@ def record(root, plan_path, check=False):
             out.append(k)
     lines = re.sub(r"(?m)^applied:\s*\[\s*\]", "applied:", text).split("\n")
     changed = [(at[(e["source"], e["digest"])], _render(e).rstrip("\n").split("\n")) for e in new if (e["source"], e["digest"]) in at]
-    for (a, b), put in sorted(changed + [(at[k], []) for k in set(out)], reverse=True):
+    more = [(x, []) for k in at if k in seen for x in every[k][1:]]
+    for (a, b), put in sorted(changed + more + [(x, []) for k in set(out) for x in every[k]], reverse=True):
         lines[a - 1:b - 1] = put
     text = "\n".join(lines)
     text += "" if text.endswith("\n") else "\n"
@@ -514,7 +539,7 @@ def _organisation(arch, sha, files):
                              + [_section_of(body, "Status")])
             one = H.fm_scalar(b, "supersedes") or ""
             over = [t for t in ([one] if "](" in one else H.fm_list(b, "supersedes") or [one]) if t] + [ln.split(":", 1)[1].strip() for ln in body if S.SUPERSEDE_RE.match(ln)]
-            over += re.findall(r"(?im)^\s*(?:[-*]\s+)?\**supersedes\**:?\**\s+(\S.*)$", _section_of(body, "Status"))
+            over += re.findall(r"(?im)(?:^\s*(?:[-*]\s+)?|^\W*(?:status\W+)?(?:accepted|approved)[\s,;(.]+)\**supersedes\**:?\**\s+(\S.*)$", said)
             adrs.append({"id": aid, "stem": base[:-3], "path": p, "title": title, "status": status, "decision": decision, "rejected": [],
                          "successor": H.fm_scalar(b, "superseded_by"), "said": said.split("\n"), "over": over,
                          "names": {aid, base[:-3]} | _numbered(base)})
@@ -525,6 +550,11 @@ def _organisation(arch, sha, files):
 
     any_name = re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(map(re.escape, sorted(by, key=len, reverse=True)))) if by else re.compile(r"(?!)")
     link = re.compile(r"\[([^\]]*)\]\(<?([^)>]*)>?\)")
+
+    def plain(value):
+        """The value with each way to write an ADR's number, and each file name outside a link, as the name it goes by here."""
+        value = re.sub(r"(?<![\w(/-])[\w./-]*?([\w-]+)\.md\b", lambda m: by[m.group(1)]["id"] if m.group(1) in by else m.group(0), value)
+        return re.sub(r"(?i)(?<![\w/-])(?:ADR[\s#-]*|#)0*(\d+)(?![\w-])", lambda m: "ADR-%d" % int(m.group(1)) if "ADR-%d" % int(m.group(1)) in by else m.group(0), value)
 
     def one(text):
         """The id of the ADR a link leads to, or a name or a bare number names, or None. A link's target decides: its words
@@ -549,8 +579,11 @@ def _organisation(arch, sha, files):
             if i and i not in ids:
                 ids.append(i)
             return " " if i else m.group(0)
-        rest = any_name.sub(take, link.sub(take, value))
-        if not ids and re.fullmatch(r"[\s\[\]\"',;&]*\d+(?:[\s\"',;&]+\d+)*[\s\]\"']*", rest):
+        rest = any_name.sub(take, plain(link.sub(take, value)))
+        titled = re.fullmatch(r"\W*(\d+)\W+(\w.*?)\W*", rest) if not ids else None
+        if titled and one(titled.group(1)) and titled.group(2).casefold() == by[one(titled.group(1))]["title"].casefold():
+            return [one(titled.group(1))], False
+        if re.fullmatch(r"(?:[\s\[\]\"',;&]|\band\b)*\d+(?:[\s\"',;&]+\d+)*(?:[\s\]\"',;&]|\band\b)*", rest):
             rest = re.sub(r"\d+", take, rest)
         rest = " ".join(re.sub(r"\band\b|[^\w\s-]|(?<!\w)-+(?!\w)", " ", rest).split())
         return ids, bool(rest) and not (ids and rest.casefold() == " ".join(re.sub(r"[^\w\s-]", " ", by[ids[-1]]["title"]).split()).casefold())
@@ -559,10 +592,18 @@ def _organisation(arch, sha, files):
     stood = LIVE + ("superseded", "deprecated")  # accepted once, whatever became of it
     pairs, partly = [], lambda a, i, words: problems.append(H.problem("partly-superseded", a["path"], 0,
         "`%s`: %s is read as it stands — a chapter that cites it may need both" % (" ".join(words.split()), i)))
+
+    def nobody(a, value):
+        if not re.fullmatch(r"\W*(?:none|null|no|n/a|nothing)?\W*", value, re.I):
+            problems.append(H.problem("unknown-adr", a["path"], 0, "`%s` names no ADR of this repository" % " ".join(value.split())))
     for a in adrs:
-        first = a.pop("successor")
-        ids, _ = replaced(first or "")
-        a["successor"] = ids[0] if ids else first if first and re.fullmatch(r"[\w.-]+", first) else None
+        first = a.pop("successor") or ""
+        ids, more = replaced(first)
+        if not ids:
+            nobody(a, first)
+        elif more and was[a["id"]] in LIVE:
+            partly(a, a["id"], first)
+        a["successor"] = ids[0] if ids and not (more and was[a["id"]] in LIVE) else first if re.fullmatch(r"[\w.-]*\d[\w.-]*", first) and not ids else None
         for ln in a.pop("said"):
             ln = re.sub(r"^\s*(?:[-*]\s+)?(?:status\s*:\s*)?", "", re.sub(r"[*`]", "", ln), flags=re.I)
             m = re.match(r"(?:(?:accepted|approved|superseded)\b)?[\s(,;:–—-]*superseded\s+by:?\s+(.*)$", ln, re.I)
@@ -575,6 +616,8 @@ def _organisation(arch, sha, files):
             pairs.append((a, by[a["successor"]]))
         for value in a.pop("over"):
             ids, more = replaced(value)
+            if not ids:
+                nobody(a, value)
             for old in (by[i] for i in ids if i != a["id"]):
                 if more and was[a["id"]] in LIVE and was[old["id"]] in LIVE:
                     partly(a, old["id"], value)
@@ -586,27 +629,32 @@ def _organisation(arch, sha, files):
         elif was[new["id"]] in stood and old is not new and was[old["id"]] in LIVE:
             old["status"], old["successor"] = "superseded", new["id"]
 
-    def end(a):
-        """The ADR that stands in place of one today: (it, or None where the last one is dead too, whether they go in a circle)."""
-        seen = {a["id"]}
+    def after(a):
+        """The ADRs that follow one, each the one that replaces the last, up to one that stands or comes a second time."""
+        seen = []
         while a["successor"] in by:
             a = by[a["successor"]]
-            if a["id"] in seen:
-                return None, True
-            seen.add(a["id"])
+            if a in seen:
+                break
+            seen.append(a)
             if a["status"] in LIVE:
-                return a["id"], False
-        return (a["successor"] if a["successor"] and a["successor"] not in by else None), False
-    ends = {a["id"]: end(a) for a in adrs}
+                break
+        return seen
+    for a in [a for a in adrs if was[a["id"]] in LIVE and a in after(a)]:
+        problems.append(H.problem("circular", a["path"], 0, "%s and the ADRs that replace it replace one another: it is read as it stands" % a["id"]))
+        a["status"], a["circle"] = was[a["id"]], True
     for a in adrs:
-        found, circle = ends[a["id"]]
-        if circle and was[a["id"]] in LIVE:
-            problems.append(H.problem("circular", a["path"], 0, "%s and the ADRs that replace it replace one another: it is read as it stands" % a["id"]))
-            a["status"], a["successor"] = was[a["id"]], None
-        elif a["status"] in OLD_STATUS:
-            a["successor"] = found
+        if a.pop("circle", False):
+            a["successor"] = None
+    ends = {a["id"]: after(a) for a in adrs}
+    for a in adrs:
+        if a["status"] in OLD_STATUS:
+            last = ends[a["id"]][-1:]
+            a["end"] = (last[0]["id"] if last[0]["status"] in LIVE else None if last[0]["successor"] in by else last[0]["successor"]) if last else a["successor"]
             if was[a["id"]] in LIVE:
-                problems.append(H.problem("not-updated", a["path"], 0, "its status says %s, and %s, accepted since, supersedes it" % (was[a["id"]], found or "an ADR that is dead too")))
+                problems.append(H.problem("not-updated", a["path"], 0, "its status says %s, and %s, accepted since, supersedes it" % (was[a["id"]], a["end"] or "an ADR that is dead too")))
+    for a in adrs:
+        a["successor"] = a.pop("end", a["successor"])
     return adrs, known, problems
 
 
@@ -634,6 +682,9 @@ def _repo_path(arch):
         url = H.git(arch, "config", "--get", "remote.origin.url").strip()
     except Abort:
         return None
+    if re.match(r"[./~\\]|file:|[A-Za-z]:[\\/]", url, re.I):
+        return None  # a folder of this machine
+    url = re.sub(r"[?#].*$", "", url)
     path = re.sub(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*/", "", url) if "://" in url else url.rsplit(":", 1)[-1]
     return re.sub(r"\.git$", "", path.strip("/")) or None
 
@@ -687,7 +738,7 @@ def _pending(arch, sha):
     def held(ref):
         if ref not in kept:
             text = _ledger_at(arch, ref) if ref else None
-            kept[ref] = {(e["source"], e["digest"]): json.dumps(e, sort_keys=True) for e in parse_ledger(text)[0]} if text else {}
+            kept[ref] = {(e["source"], e["digest"], e.get("specs")): json.dumps(e, sort_keys=True) for e in parse_ledger(text)[0]} if text else {}
         return kept[ref]
 
     def fork(ref):
@@ -751,31 +802,39 @@ def _words(t):
 KEY_OF_RE = re.compile(r"^%s(?=-|\s|$)" % H.KEY)
 
 
+def _ard(source):
+    """The ARD a statement or a review stands in, `ACME-17` or, for an area's, `ACME-17-billing`."""
+    return re.split(r" ARD (?:§ |review$)", source, maxsplit=1)[0]
+
+
 def _base(source):
-    """The key of the folder an ARD's statement, its review or a record belongs to, its area left out: one ARD split by area,
-    or given another area's name, holds the same decisions."""
+    """The key of the folder it belongs to, its area left out."""
     m = KEY_OF_RE.match(source)
     return m.group(0) if m else source
 
 
-def _prior(item, entries, live):
-    """The ledger entry this item's text most likely replaced: same source, its text no longer decided, and — for a
-    statement or a review, whose source many share — half its words in common. A review's words are its own, without
-    those of the artifact it links, and only one refused or waiting for an ADR is reworded: one that was allowed is
-    ticked, and another review of the same artifact is another departure."""
+def _prior(item, entries, standing):
+    """The ledger entry this item's text most likely replaced, its own text no longer decided (standing): of the same source,
+    or, for a statement, of the same folder, with half its words in common; or, for a statement or a review, in the same
+    words anywhere, as in an ARD or a folder given another name. Those are listed again, not taken for settled: two PRDs can
+    say the same, and what one decided is not the other's. A review's words are its own, without those of the artifact it
+    links, and only one refused or waiting for an ADR is reworded: one that was allowed is ticked, and another review of the
+    same artifact is another departure."""
     best, score = None, 0.0
     link = _words(" ".join(re.findall(r"\[([^\]]*)\]\(", item["text"]))) if item["kind"] == "review" else set()
     near = lambda e: item["kind"] == "statement" and " ARD § " in e["source"] and _base(e["source"]) == _base(item["source"])
+    kind = {"statement": " ARD § ", "review": " ARD review"}.get(item["kind"])
     for e in entries:
-        if e["source"] != item["source"] and not near(e) or (e["source"], e["digest"]) in live:
+        same = e["digest"] == item["digest"] and (kind in e["source"] if kind else item["kind"] == "record" and S.RECORD_ID_FULL.match(e["source"]))
+        if e["source"] != item["source"] and not near(e) and not same or standing(e):
             continue
         if item["kind"] in ("adr", "record"):
             best = e  # the last one written
             continue
-        if item["kind"] == "review" and e["outcome"] not in ("refused", "needs-adr"):
+        if item["kind"] == "review" and not same and e["outcome"] not in ("refused", "needs-adr"):
             continue
         a, b = _words(e.get("text", "")) - link, _words(_shown(item["text"])) - link
-        got = len(a & b) / max(len(a | b), 1)
+        got = 1.0 if same else len(a & b) / max(len(a | b), 1)
         got -= 0.01 * (e["source"] != item["source"])  # of two as near, the one from its own section
         if got >= 0.49 and got > score:
             best, score = e, got
@@ -837,19 +896,7 @@ def _changed(d, rec, claimed):
     return None
 
 
-def _once_held(specs, sha):
-    """(keys, record ids) this repository's history held an ARD or a record of and this commit does not: what a ledger says of
-    another source may be another specs repository's, whose team shares the architecture repository."""
-    gone = H.git(specs, "log", "--no-renames", "--diff-filter=D", "--format=", "--name-only", "-z", sha, "--", "specifications", S.DECISIONS).split("\0")
-    keys, recs = set(), set()
-    for p in (p.strip("\n") for p in gone):
-        parts = p.split("/")
-        folder = H.KIND_FOLDER_RE.match(parts[-2]) if len(parts) > 1 else None
-        if p.startswith(S.DECISIONS) and p.endswith(".md"):
-            recs.add(parts[-1][:-3])
-        elif folder and H.PRD_ARD_RE.match(parts[-1]):
-            keys.add(folder.group(2))
-    return keys, recs
+HOLDS = "holds without its review"  # the note of an exception the architect confirmed after its review had gone
 
 
 class _Survey:
@@ -858,7 +905,7 @@ class _Survey:
 
     def __init__(self, specs, sha, adrs, known):
         files = H.list_files(specs, sha)
-        self.specs, self.sha, self.by, self.history = specs, sha, _by_name(adrs), None
+        self.name, self.by = _specs_name(specs), _by_name(adrs)
         self.ards, self.problems = H.discover_prd(specs, sha, files, set(files))
         for p in files:  # `ARD.md` is no ARD to any command, and looks like one to a person
             base = p.rsplit("/", 1)[-1]
@@ -878,7 +925,7 @@ class _Survey:
                         if (self.recs.get(target) or {"group": a["group"]})["group"] != a["group"]:  # the harvest refuses a claim within one PRD
                             claimed.setdefault(target, set()).add("%s-AD%d" % (a["key"], d["n"]))
         for a in self.ards:
-            text, parsed, base = a["text"], a["parsed"], _base(a["key"])
+            text, parsed, ard = a["text"], a["parsed"], a["key"]
             self.problems += a["bad"]
             if _unclosed(text):
                 self.problems.append(H.problem("open-fence", a["path"], _unclosed(text), "a code fence left open: what follows it may be read as code"))
@@ -886,7 +933,7 @@ class _Survey:
             _sections(text, (), strange)
             self.problems += [H.problem("section", a["path"], n, "`%s` is no section of an ARD, or stands at another level than `##`: what it holds is not read — correct it, or read it by hand" % h) for n, h in strange]
             if strange or _unclosed(text):
-                self.unsure.add(base)
+                self.unsure.add(_base(ard))
             ids = {"%s-AD%d" % (a["key"], d["n"]): d for d in parsed["decisions"]}
             changed = [{"id": i, "why": why} for i in sorted(ids, key=H.natural) if i in self.recs
                        for why in [_changed(ids[i], self.recs[i], min(claimed[i]) if len(claimed.get(i, ())) == 1 else None)] if why]
@@ -899,8 +946,11 @@ class _Survey:
                 if r["status"] == "accepted" and r["source"] == a["path"] and n and int(n.group(1)) not in parsed["numbers"]:
                     self.problems.append(H.problem("decision-missing", r["path"], 0, "its decision is no longer in %s, and the record still says accepted: withdraw it there, or put it back" % a["path"]))
             self.own += _ard_items(a["key"], a["path"], text, known)
-            self.stands.setdefault(base, set()).update(digest(t) for _, body in _sections(text, SECTIONS).values() for _, t in statements(body))
-            self.ticked.setdefault(base, []).extend(_ticked(text))
+            self.stands.setdefault(ard, set()).update(digest(t) for _, body in _sections(text, SECTIONS).values() for _, t in statements(body))
+            self.ticked.setdefault(ard, []).extend(_ticked(text))
+        for rid, r in sorted(self.recs.items()):
+            if r["status"] == "accepted" and r["source"] and r["source"] not in files:
+                self.problems.append(H.problem("decision-missing", r["path"], 0, "its ARD, %s, is gone, and the record still says accepted: withdraw it there, or put it back" % r["source"]))
         self.dead = {rid: (r["status"], r["superseded_by"]) for rid, r in self.recs.items() if r["status"] != "accepted"}
         self.dead.update({rid: ("rejected", None) for rid, r in self.recs.items() if r["promotion"] == "rejected" and rid not in self.dead})
         self.dead.update({a["id"]: (a["status"], a["successor"]) for a in adrs if a["status"] in OLD_STATUS})
@@ -922,47 +972,52 @@ class _Survey:
                 self.problems.append(H.problem("no-decision", r["path"], 0, "a record with no **Rule:**"))
         self.items += [i for i in self.own if i["kind"] == "statement"] + [i for i in self.own if i["kind"] == "review"]
         self.live = {(i["source"], i["digest"]) for i in self.items}
-        # a statement or a review keeps its outcome wherever its folder's ARDs hold it
-        self.here = {(i["kind"], _base(i["source"]), i["digest"]): i for i in self.own}
+        self.here = {(i["kind"], _ard(i["source"]), i["digest"]): i for i in reversed(self.own)}
+
+    def ours(self, e):
+        """Whether an entry may be this specs repository's: it says so, or says nothing, or is the architecture repository's."""
+        return e.get("specs") in (None, self.name) or not _of_specs(e["source"])
 
     def item(self, e):
-        """The item an entry settles, in whichever section or area of its folder's ARDs it stands now, or None."""
-        kind = "statement" if " ARD § " in e["source"] else "review" if e["source"].endswith(" ARD review") else None
-        return self.here.get((kind, _base(e["source"]), e["digest"]))
+        """The item an entry settles where it stands now, or None: a statement keeps its outcome in whichever section of its ARD
+        holds it."""
+        kind = "statement" if " ARD § " in e["source"] else "review"
+        return self.here.get((kind, _ard(e["source"]), e["digest"])) if self.ours(e) else None
+
+    def named(self, e):
+        """Whether an entry says it is this specs repository's."""
+        return bool(self.name) and e.get("specs") == self.name
 
     def fate(self, e):
-        """(state, why) of what an entry settles: `stands`; `gone`, on evidence that it was this repository's and is no more;
-        `unknown`, where the ledger's word is all there is of it, as of another team's; `unsure`, where an ARD that may hold it
-        could not be read whole; `unbacked`, a review its ARD holds no more, which does not end what was allowed."""
+        """(state, why) of what an entry settles: `stands`; `gone`, where the entry says it was this repository's and nothing
+        here holds it; `unknown`, where it says another's, or not whose; `unsure`, where an ARD that may hold it could not be
+        read whole; `ticked`, a review closed in its ARD; `unbacked`, one its ARD holds no more, which does not end what was
+        allowed."""
         s = e["source"]
         statement, review = " ARD § " in s, s.endswith(" ARD review")
+        if not self.ours(e):
+            return "unknown", None
         if (s, e["digest"]) in self.live or self.item(e):
             return "stands", None
         if statement or review:
-            base = _base(s)
-            if base in self.stands:
-                if statement and e["digest"] in self.stands[base]:
-                    return "stands", None
-                text = e.get("text", "").removesuffix(" …")
-                if review and any(d == e["digest"] or text and shown.startswith(text) for d, shown in self.ticked[base]):
-                    return "stands", None
-                if base in self.unsure:
-                    return "unsure", None
-                return ("unbacked" if review else "gone"), "no longer in its ARD"
-            if self.refused:
-                return "unsure", None
-            return ("gone", "its ARD is gone") if base in self._gone(0) else ("unknown", None)
+            ard = _ard(s)
+            if statement and e["digest"] in self.stands.get(ard, ()):
+                return "stands", None
+            text = e.get("text", "").removesuffix(" …")
+            if review and any(d == e["digest"] or text and shown.startswith(text) for d, shown in self.ticked.get(ard, ())):
+                return "ticked", "its review is ticked"
+            if _base(ard) in self.unsure or ard not in self.stands and (self.refused or self.unsure):
+                return "unsure", "an ARD could not be read whole"
+            if not self.named(e):
+                return "unknown", None
+            return ("unbacked" if review else "gone"), "no longer in its ARD" if ard in self.stands else "its ARD is gone"
         if s in self.dead:
             return "gone", self.dead[s][0]
         if s in self.recs or s in self.by:
             return "stands", None
         if S.RECORD_ID_FULL.match(s):
-            return ("gone", "its record is gone") if self.recs and s in self._gone(1) else ("unknown", None)
+            return ("gone", "its record is gone") if self.recs and self.named(e) else ("unknown", None)
         return "gone", "no longer there"
-
-    def _gone(self, n):
-        self.history = self.history or _once_held(self.specs, self.sha)
-        return self.history[n]
 
 
 def collect(specs, specs_ref, arch, arch_ref):
@@ -974,8 +1029,10 @@ def collect(specs, specs_ref, arch, arch_ref):
     ledger = _ledger_at(arch, asha)
     entries, bad = parse_ledger(ledger or "")
     problems += bad
-    held = {(e["source"], e["digest"]): e for e in entries}
-    for e in entries:
+    mine, held = [e for e in entries if v.ours(e)], {}
+    for e in sorted(mine, key=lambda e: e.get("specs") is None):  # one that says so before one that says nothing
+        held.setdefault((e["source"], e["digest"]), e)
+    for e in mine:
         i = v.item(e)
         if i and (e["source"], e["digest"]) not in live:
             held.setdefault((i["source"], i["digest"]), e)
@@ -1000,7 +1057,7 @@ def collect(specs, specs_ref, arch, arch_ref):
             if e["source"] != i["source"] and e["outcome"] == "applied" and e["source"] in cited:
                 moved.append({"source": i["source"], "was": e["source"], "digest": i["digest"], "text": i["text"], "chapters": e["chapters"]})
             continue
-        i["cited_in"], i["prior"], i["waited_for"] = where.get(i["source"], []), _prior(i, entries, live) if not e else None, waited
+        i["cited_in"], i["prior"], i["waited_for"] = where.get(i["source"], []), _prior(i, mine, lambda e: v.fate(e)[0] in ("stands", "unsure")) if not e else None, waited
         fresh.append(dict({"n": len(fresh) + 1}, **i))
     stale, lines = [], {p: t.split("\n") for p, t in texts}
     applied = [e for e in entries if e["outcome"] == "applied"]
@@ -1023,15 +1080,16 @@ def collect(specs, specs_ref, arch, arch_ref):
             continue
         state, why = v.fate(e)
         brief = {"source": e["source"], "digest": e["digest"], "outcome": e["outcome"], "text": e.get("text", "")}
-        if state == "unknown":
-            out["unknown"].append(brief)
+        if state in ("unknown", "unsure"):
+            out["unknown"].append(dict(brief, why=why))
         elif state == "unbacked" and e["outcome"] == "applied":
-            out["unbacked"].append(dict(brief, chapters=e["chapters"]))
-        elif state in ("gone", "unbacked") and e["outcome"] != "applied":  # it says why nothing had to be written, and there is nothing left to say it of
+            if HOLDS not in e.get("note", ""):
+                out["unbacked"].append(dict(brief, chapters=e["chapters"]))
+        elif state in ("gone", "unbacked") and e["outcome"] != "applied" or state == "ticked" and e["outcome"] == "needs-adr":  # it says why nothing had to be written, and there is nothing left to say it of
             out["over"].append(dict(brief, why=why))
         elif state == "gone" and not (e["source"] in dead and e["source"] in cited):  # one a chapter cites is a stale citation
             out["orphans"].append({"source": e["source"], "digest": e["digest"], "text": e.get("text", ""), "chapters": e["chapters"], "why": why,
-                                   "successor": dead.get(e["source"], (None, None))[1]})
+                                   "successor": dead.get(e["source"], (None, None))[1] or next((i["source"] for i in v.own if i["digest"] == e["digest"]), None)})
     return dict({"specs": sha, "arch": asha, "team": bool(v.recs), "ledger": "none" if ledger is None else "read",
                  "done": done, "items": fresh, "stale_citations": stale, "waiting": v.waiting,
                  "unharvested": v.unharvested, "pending": _pending(arch, asha), "moved": moved, "problems": problems}, **out)
@@ -1050,12 +1108,15 @@ def reviews(arch, arch_ref, ard):
     source = "%s%s ARD review" % (key, "-" + m.group(1) if m.group(1) else "")
     ledger = _ledger_at(arch, asha)
     entries, problems = parse_ledger(ledger or "")
-    held = {(e["source"], e["digest"]): e for e in entries}
+    # an outcome of an ARD of this folder that has been given another name since is this one's
+    here = {"%s%s ARD review" % (key, "-" + a.group(1) if a.group(1) else "") for f in os.listdir(os.path.dirname(os.path.abspath(ard))) for a in [H.PRD_ARD_RE.match(f)] if a}
+    ours = _specs_name(os.path.dirname(os.path.abspath(ard)))
+    held = {e["digest"]: e for e in sorted(entries, key=lambda e: e.get("specs") is not None) if e["source"] == source and e.get("specs") in (None, ours)}
     adrs, known, _ = _organisation(arch, asha, H.list_files(arch, asha))
     by = _by_name(adrs)
     out = []
     for n, t in _reviews(text, known):
-        e = held.get((source, digest(t)), {})
+        e = held.get(digest(t), {})
         a = by.get(e.get("adr"))
         out.append(dict({"line": n, "text": t, "digest": digest(t)}, **{k: e.get(k) for k in ("outcome", "chapters", "note", "adr")},
                         adr_live=a["status"] in LIVE if a else False if e.get("adr") else None, successor=a["successor"] if a else None,
@@ -1073,9 +1134,9 @@ def needs_adr(arch, arch_ref, specs=None, specs_ref=None):
     whole = {(i["source"], i["digest"]): i for i in v.items} if v else {}
     out = []
     for e in entries:
-        if e["outcome"] != "needs-adr" or e["adr"] not in by or _over(e, by) or v and v.fate(e)[0] in ("gone", "unbacked"):
+        if e["outcome"] != "needs-adr" or e["adr"] not in by or _over(e, by) or v and v.fate(e)[0] in ("gone", "unbacked", "ticked"):
             continue
-        i = v and v.item(e) or whole.get((e["source"], e["digest"])) or {}
+        i = v and v.ours(e) and (v.item(e) or whole.get((e["source"], e["digest"]))) or {}
         ours = i.get("kind") != "adr"  # an ADR's path is one in the architecture repository
         out.append({"adr": by[e["adr"]]["id"], "source": e["source"], "text": i.get("text", e.get("text", "")), "path": i.get("path") if ours else None, "line": i.get("line") if ours else None})
     return {"entries": out, "problems": problems}
@@ -1089,12 +1150,24 @@ def selftest():
         if not ok:
             failures.append(what)
 
+    parts = []  # each in a folder of its own, reading nothing another one makes, so that they can run side by side
+
+    def part(f):
+        parts.append(f)
+
+    def run_part(f):
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                f(tmp)
+        except Exception:  # a part that breaks off fails, and the others still say what they find
+            failures.append("%s broke off: %s" % (f.__name__, traceback.format_exc()))
+
     def git(tmp, *args):
         subprocess.run(["git", "-C", tmp, *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def init(tmp):
         git(tmp, "init", "-q", "-b", "main")
-        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
+        for k, v in (("remote.origin.url", "git@h.example:Acme/%s.git" % os.path.basename(tmp)), ("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
                      ("maintenance.auto", "false")):
             git(tmp, "config", k, v)
 
@@ -1155,7 +1228,8 @@ def selftest():
     check(parse_ledger(render_ledger(E).replace("\n", "\r\n")) == (E, []) and [x["kind"] for x in parse_ledger("applied:\r  - x")[1]] == ["ledger"],
           "ledger_crlf_is_read, and a bare carriage return is said")
 
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_1(tmp):
         init(tmp)
         commit(tmp, {"standards/data/STD-DATA-002-x.md": "---\nid: STD-DATA-002\ntype: standard\nstatus: active\n---\n# X\n",
                      "GLOSSARY.md": "# G\n", "radar/radar.yaml": "entries: []\n", "decisions/ADR-0002-y.md": "# ADR-0002: y\n"})
@@ -1166,7 +1240,7 @@ def selftest():
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(dict({"entries": entries}, **({"drop": drop} if drop is not None else {})), fh)
             try:
-                return cli("--arch", tmp, "--record", plan, *extra)
+                return cli("--arch", tmp, "--record", plan, "--specs", tempfile.gettempdir(), *extra)
             finally:
                 os.unlink(plan)
 
@@ -1271,7 +1345,8 @@ def selftest():
             "GLOSSARY.md": "# G\n", "CONTRIBUTING.md": "Write `docs: propose ADR-0001 ...`, citing ACME-17-AD7.\n", "README.md": "ADR-0001\n",
             "templates/ADR-template.md": "Origin: ACME-17-AD1\n"}
 
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_2(tmp):
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
         os.mkdir(sp), os.mkdir(ar), init(sp), init(ar)
         commit(sp, SPECS), commit(ar, ARCH)
@@ -1328,7 +1403,7 @@ def selftest():
         plan = os.path.join(tmp, "plan.json")
         with open(plan, "w", encoding="utf-8") as fh:
             json.dump({"entries": done}, fh)
-        code, _, err = cli("--arch", ar, "--record", plan)
+        code, _, err = cli("--arch", ar, "--record", plan, "--specs", sp)
         commit(ar, {})
         out = run()
         check(code == 0 and out["items"] == [] and out.get("done") == 10 and out.get("ledger") == "read", "all_done: %s %r" % (err, keys(out)))
@@ -1353,7 +1428,7 @@ def selftest():
         with open(plan, "w", encoding="utf-8") as fh:
             json.dump({"entries": [{"source": i["source"], "digest": i["digest"], "text": i["text"], "outcome": "applied", "chapters": ["GLOSSARY"]} for i in got],
                        "drop": [{"source": i["prior"]["source"], "digest": i["prior"]["digest"]} for i in got if i["prior"]]}, fh)
-        code, _, err = cli("--arch", ar, "--record", plan)
+        code, _, err = cli("--arch", ar, "--record", plan, "--specs", sp)
         commit(ar, {})
         out = run()
         check(code == 0 and len(got) == 1 and out["orphans"] == [] and not [i for i in out["items"] if i["source"].endswith("§ Contracts")],
@@ -1367,7 +1442,7 @@ def selftest():
         c = run()["stale_citations"][-1]
         with open(plan, "w", encoding="utf-8") as fh:
             json.dump({"entries": [{"source": c["source"], "digest": c["digest"], "text": c["text"], "outcome": "not-needed", "note": "history"}]}, fh)
-        code, _, err = cli("--arch", ar, "--record", plan)
+        code, _, err = cli("--arch", ar, "--record", plan, "--specs", sp)
         commit(ar, {"CHANGELOG.md": "- ACME-17-AD7 replaced\n"})
         check(code == 0 and [x["path"] for x in run()["stale_citations"]] == ["CONTRIBUTING.md"], "a dead citation kept on purpose is settled; a changelog is history: %s" % err)
 
@@ -1417,10 +1492,11 @@ def selftest():
         check(code == 2 and err.count("\n") == 1, "bad_ref")
 
     # --- where an architecture repository keeps things
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_3(tmp):
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
         os.mkdir(sp), os.mkdir(ar), init(sp), init(ar)
-        git(ar, "remote", "add", "origin", "git@h:o/r.git")
+        git(ar, "remote", "set-url", "origin", "git@h:o/r.git")
         q = ("- [ ] see the [security questionnaire](https://h/form)\n- [ ] see [their rule](https://h/o/other/blob/main/docs/standards/lists.md)\n- [ ] departs from [ADR-0002-b B](x.md)\n- [ ] and from [PAT-001-outbox Outbox](https://h/o/r/blob/%s/patterns/PAT-001-outbox.md)\n"
              "- [ ] and [our list rule](https://h/o/r/-/blob/main/standards/lists.md#x)\n" % ("a" * 40))
         commit(sp, {ARD_AT: "---\nkey: ACME-17\n---\n# A\n\n## Architecture decisions\n\n### [AD#1]: T\n\nno rule\n\n## Open questions\n\n```\n# c\n```\n\n" + q,
@@ -1444,7 +1520,8 @@ def selftest():
     check(_citations([("a.md", "AB-17 ARD § Contracts")], {}, {"B-17"}) == {}, "a key is matched whole")
 
     # --- the two reads other commands make
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_4(tmp):
         ar = os.path.join(tmp, "arch")
         os.mkdir(ar), init(ar), commit(ar, ARCH)
         ard = os.path.join(tmp, "ard.md")
@@ -1498,7 +1575,7 @@ def selftest():
             plan = os.path.join(self.sp + ".json")
             with open(plan, "w", encoding="utf-8") as fh:
                 json.dump({"entries": entries, "drop": list(drop)}, fh)
-            code, _, err = cli("--arch", self.ar, "--record", plan)
+            code, _, err = cli("--arch", self.ar, "--record", plan, "--specs", self.sp)
             if land:
                 commit(self.ar, {})
             return code, err
@@ -1514,7 +1591,8 @@ def selftest():
 
     DEC = ("Architecture decisions", "### [AD#1]: T1\n\n**Rule:** rule 1.\n")
     KB = {"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD1.md": rid(1)}
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_5(tmp):
         # an ADR asked for comes back once it is there, once it is turned down, and never while it is open
         w = World(tmp, "wait", dict({ARD_AT: doc(DEC, ("Contracts", "- Stmt."))}, **KB),
                   {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "decisions/ADR-0002-b.md": adr(2, "accepted", "New.")})
@@ -1537,6 +1615,8 @@ def selftest():
         check(len([i for i in out["items"] if i.get("waited_for")]) == 3 and "ADR-0001" not in [i["source"] for i in out["items"]] and w.needs() == []
               and [p["kind"] for p in out["problems"]] == ["not-updated"], "superseded by an accepted ADR, whatever its own status still says: %r" % out["problems"])
 
+    @part
+    def part_6(tmp):
         # turned down before anybody asked: the request stands, and is passed on
         w = World(tmp, "before", {ARD_AT: doc(("Contracts", "- Stmt."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."),
                   "decisions/ADR-0003-c.md": adr(3, "rejected", "No.").replace("## Context", "Proposes to supersede: ADR-0001\n\n## Context"), "GLOSSARY.md": "# G\n"})
@@ -1564,6 +1644,8 @@ def selftest():
         got = (cli("--arch", w.ar, "--arch-ref", "main", "--reviews", ard)[1] or {}).get("reviews", [])
         check([(r["adr_live"], r["rejected"]) for r in got] == [(True, ["ADR-0003"]), (False, [])], "reviews say what was turned down, and that an ADR is gone: %r" % got)
 
+    @part
+    def part_7(tmp):
         # which ADR replaces which
         def both(new, old="Status: Accepted", first="0001-a.md", second="0002-b.md"):
             w = World(tmp, "sup%d" % len(os.listdir(tmp)), {ARD_AT: doc(("Contracts", "- Stmt."))}, {
@@ -1578,6 +1660,21 @@ def selftest():
         for part in ("ADR-0001 (section 3 only)", "partially ADR-0001", "ADR-0001 § Retention", "none; amends ADR-0001"):
             got = both('---\nsupersedes: "%s"\n---\n# B\n\nStatus: Accepted' % part)
             check(got == (["0001-a", "0002-b"], [], ["partly-superseded"]), "supersedes in part leaves it live, and is said: %s: %r" % (part, got))
+        for n, value in enumerate(("ADR-0001, 0003", "0001, ADR-0003", "0001 and ADR-0003")):
+            out = World(tmp, "mixed%d" % n, {ARD_AT: doc(DEC)}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "A."), "decisions/ADR-0002-b.md": adr(2, "accepted", "B.", 'supersedes: "%s"\n' % value), "decisions/ADR-0003-c.md": adr(3, "accepted", "C.")}).out()
+            check([i["source"] for i in out["items"] if i["kind"] == "adr"] == ["ADR-0002"] and [p["kind"] for p in out["problems"]] == ["not-updated"] * 2, "a list in two forms: %r" % out["problems"])
+        for new in ("supersedes: ADR 0001", "supersedes: ADR 1", 'supersedes: "#1"', "supersedes: adr-0001", "supersedes: 0001-a.md", "supersedes: docs/adr/0001-a.md", "supersedes: [ADR 1]", 'supersedes: "0001 A"'):
+            check(both("---\n%s\n---\n# B\n\nStatus: Accepted" % new) == gone, "written another way: %s: %r" % (new, both("---\n%s\n---\n# B\n\nStatus: Accepted" % new)))
+        for new in ("Accepted, supersedes ADR-0001", "Accepted (supersedes [1. A](0001-a.md))"):
+            check(both("# B\n\nStatus: " + new) == gone, "on the status's own line: %s: %r" % (new, both("# B\n\nStatus: " + new)))
+        got = both("# B\n\nStatus: Accepted", "Status: Accepted, superseded by ADR 0002")
+        check(got == gone, "ADR 0002, in words: %r" % (got,))
+        for old in ('"ADR-0002 (retention only)"', '"ADR-0002, in part"', '"none yet; ADR-0002 is proposed for it"'):
+            got = both("# B\n\nStatus: Accepted", "X", first="0001-a.md")[0], World(tmp, "fm%d" % len(os.listdir(tmp)), {ARD_AT: doc(DEC)}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.", "superseded_by: %s\n" % old), "decisions/ADR-0002-b.md": adr(2, "accepted", "B.")}).out()
+            check([i["source"] for i in got[1]["items"] if i["kind"] == "adr"] == ["ADR-0001", "ADR-0002"] and [p["kind"] for p in got[1]["problems"]] == ["partly-superseded"], "superseded_by, in part: %s: %r" % (old, got[1]["problems"]))
+        for value, kinds in (("supersedes: ADR-0077\n", ["unknown-adr"]), ("supersedes: none\n", []), ("supersedes: []\n", []), ("superseded_by: the new one\n", ["unknown-adr"]), ("superseded_by: null\n", [])):
+            got = World(tmp, "no%d" % len(os.listdir(tmp)), {ARD_AT: doc(DEC)}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.", value)}).out()["problems"]
+            check([p["kind"] for p in got] == kinds, "a value that names no ADR here is said: %r: %r" % (value, got))
         for part in ('"[ADR-0001 A](0001-a.md) in part"', '"ADR-0001, in part"', '"ADR-0001, retention only"', '"ADR-0001, section 3"'):
             got = both("---\nsupersedes: %s\n---\n# B\n\nStatus: Accepted" % part)
             check(got[0] == ["0001-a", "0002-b"] and got[2] == ["partly-superseded"], "in part, however it is written: %s: %r" % (part, got))
@@ -1597,6 +1694,9 @@ def selftest():
         check([i["source"] for i in out["items"] if i["kind"] == "adr"] == ["ADR-0003"], "one whose successor was replaced too")
         out = chain((1, "accepted", up(2)), (2, "accepted", up(1)))
         check([i["source"] for i in out["items"] if i["kind"] == "adr"] == ["ADR-0001", "ADR-0002"] and [p["kind"] for p in out["problems"]] == ["circular", "circular"], "two that replace each other are said, and stand: %r" % out["problems"])
+        out = chain((1, "accepted", up(2)), (2, "accepted", up(1)), (5, "accepted", up(1)))
+        check([i["source"] for i in out["items"] if i["kind"] == "adr"] == ["ADR-0001", "ADR-0002"] and [p["kind"] for p in out["problems"]].count("circular") == 2, "one replaced by an ADR of a circle is in none: %r" % out["problems"])
+        check(next((p["detail"] for p in out["problems"] if p["file"].startswith("decisions/ADR-0005")), "").endswith("ADR-0001, accepted since, supersedes it"), "and goes to the one that does, read as it stands: %r" % out["problems"])
         out = chain((1, "superseded", up(2)), (2, "deprecated", ""))
         check([c["successor"] for c in out["stale_citations"]] == [None], "a dead ADR is nobody's successor")
         w = World(tmp, "chain", {ARD_AT: doc(("Contracts", "- Stmt."))}, {"decisions/ADR-%d-x.md" % n: ("---\nid: ADR-%d\nstatus: accepted\n%s---\n# x\n\n## Decision\n\nD%d.\n" % (n, "supersedes: ADR-%d\n" % (n - 1) if n > 8 else "", n)) for n in (8, 9, 10)})
@@ -1604,6 +1704,8 @@ def selftest():
         out = w.out()
         check([i["source"] for i in out["items"] if i["kind"] == "adr"] == ["ADR-10"] and [c["successor"] for c in out["stale_citations"]] == ["ADR-10"], "a chain, whatever order it is read in: %r" % out["stale_citations"])
 
+    @part
+    def part_8(tmp):
         # one dead id on two lines alike, and every way to write a list of decisions
         w = World(tmp, "twice", dict({ARD_AT: doc(DEC)}, **{"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD1.md": rid(1, "withdrawn")}),
                   {"decisions/ADR-0001-a.md": adr(1, "deprecated", "Old."), "standards/a.md": "# A\n\nSource: ADR-0001\n\nb\n\nSource: ADR-0001\n",
@@ -1611,10 +1713,14 @@ def selftest():
         c = [x for x in w.out()["stale_citations"] if x["id"] == "ADR-0001"]
         check(len(c) == 1 and c[0]["lines"] == [3, 7] and w.record([ent(x, "applied", chapters=["standards/a.md"], note="on docs/x") for x in c])[0] == 0, "one row for lines alike: %r" % c)
         check([x["line"] for x in w.out()["stale_citations"] if x["id"] == "ACME-17-AD1"] == [3, 4, 5], "lists of decisions: %r" % [x["line"] for x in w.out()["stale_citations"] if x["id"] == "ACME-17-AD1"])
+    @part
+    def part_9(tmp):
         # another repository's ADR 1, in words, is no sign that this one is carried
         w = World(tmp, "words", {ARD_AT: doc(DEC)}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "standards/a.md": "# A\n\nThe billing repository keeps its own ADR 1.\n"})
         check([i["cited_in"] for i in w.out()["items"] if i["kind"] == "adr"] == [[]], "ADR 1 in words is no citation of a live one")
 
+    @part
+    def part_10(tmp):
         # what the harvest itself writes, with and without the field that came later; and one decision replacing another PRD's
         def two(first, second=None):
             w = World(tmp, "real%d" % len(os.listdir(tmp)), dict({ARD_AT: doc(("Architecture decisions", first))}, **({"specifications/PRD-ACME-18-y/ard.md": doc(("Architecture decisions", second), key="ACME-18")} if second else {})),
@@ -1637,6 +1743,26 @@ def selftest():
         commit(w.sp, {"specifications/PRD-ACME-18-y/ard.md": doc(("Architecture decisions", other.split("\n\n**Supersedes")[0] + "\n"), key="ACME-18")})
         check(seen(w) == (["ACME-18-AD1"], [{"id": "ACME-17-AD1", "why": "live again in its ARD"}], []), "live again: %r" % (seen(w),))
 
+        # a whole ARD taken away, its record left
+        w = two(bare)
+        commit(w.sp, {ARD_AT: None, "specifications/PRD-ACME-18-y/ard.md": doc(DEC, key="ACME-18")})
+        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a record whose ARD is gone is said: %r" % w.out()["problems"])
+
+        # a claim the harvest refuses replaces nothing, and a decision taken out of its ARD is said
+        carrier = "### [AD#1]: E1\n\n**Rule:** two.\n\n**Supersedes:** [ACME-17-AD1 T1](x) — for all\n"
+        w = two(bare)
+        commit(w.sp, {"specifications/PRD-ACME-17-x/EPIC-ACME-17-01-e/ard.md": doc(("Architecture decisions", carrier), key="ACME-17-01")})
+        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
+        check(seen(w) == (["ACME-17-01-AD1", "ACME-17-AD1"], [], []), "claimed from within its own PRD: %r" % (seen(w),))
+        w = two(bare)
+        commit(w.sp, {"specifications/PRD-ACME-%d-y/ard.md" % n: doc(("Architecture decisions", carrier), key="ACME-%d" % n) for n in (18, 19)})
+        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
+        check(seen(w) == (["ACME-17-AD1", "ACME-18-AD1", "ACME-19-AD1"], [], []), "claimed by two: %r" % (seen(w),))
+        w = two(bare)
+        commit(w.sp, {ARD_AT: doc(("Architecture decisions", bare.replace("AD#1", "AD#2")))})
+        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a decision taken out of its ARD is said: %r" % w.out()["problems"])
+    @part
+    def part_11(tmp):
         # what is left of a decision that is gone, and of a statement that moved
         w = World(tmp, "left", dict({ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed\n- [ ] radar: Kafka not listed"))}, **KB),
                   {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n\nTwo (ACME-17 ARD § Contracts).\n"})
@@ -1659,6 +1785,67 @@ def selftest():
             commit(w.sp, {ARD_AT: doc(DEC, ("Open questions", "- [x] radar: Kafka not listed%s\n- [x] radar: Redis not listed%s" % (end, end)))})
             check(w.out()["unbacked"] == [], "a review ticked by hand is there: %r: %r" % (end, w.out()["unbacked"]))
 
+    @part
+    def part_12(tmp):
+        # what a request waits for ends with its review
+        w = World(tmp, "tick", {ARD_AT: doc(DEC, ("Open questions", "- [ ] radar: Redis not listed"))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
+        w.record([ent(i, "needs-adr", adr="ADR-0001") for i in w.out()["items"] if i["kind"] == "review"])
+        check(len(w.needs("--specs", w.sp, "--specs-ref", "main")) == 1, "a request with its review open")
+        for end in ("", " — no longer departs: [AD#1]"):
+            commit(w.sp, {ARD_AT: doc(DEC, ("Open questions", "- [x] radar: Redis not listed" + end))})
+            check(w.needs("--specs", w.sp, "--specs-ref", "main") == [] and [o["why"] for o in w.out()["over"]] == ["its review is ticked"], "a request whose review is ticked is over: %r: %r" % (end, w.out()["over"]))
+    @part
+    def part_13(tmp):
+        # an outcome that still stands is nobody's earlier form
+        w = World(tmp, "near", {ARD_AT: doc(DEC, ("Contracts", "- Lists use a cursor of 50."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
+        w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["kind"] == "statement"])
+        commit(w.sp, {ARD_AT: doc(DEC, ("Contracts", "- Exports use a cursor of 50."), ("Stack & invariants", "- Lists use a cursor of 50."))})
+        check([i["prior"] for i in w.out()["items"] if i["kind"] == "statement"] == [None], "a statement that moved is no earlier form of what took its place")
+    @part
+    def part_14(tmp):
+        # a review is one ARD's, and goes with it where the file is given another name
+        two_areas = lambda a, b: {ARD_AT.replace("ard.md", "ard-%s.md" % n): doc(DEC, ("Open questions", "- [%s] radar: Redis not listed" % x)) for n, x in (("billing", a), ("shop", b))}
+        w = World(tmp, "areas", two_areas(" ", " "), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
+        w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["source"].startswith("ACME-17-billing")])
+        commit(w.sp, two_areas("x", " "))
+        check([i["source"] for i in w.out()["items"] if i["kind"] == "review"] == ["ACME-17-shop ARD review"], "another area's review is not decided by the same words")
+        commit(w.sp, {ARD_AT.replace("ard.md", "ard-billing.md"): None})
+        got = [(i["source"], (i["prior"] or {}).get("source")) for i in w.out()["items"] if i["kind"] == "review"]
+        check(got == [("ACME-17-shop ARD review", "ACME-17-billing ARD review")], "nor is it once that area's ARD is gone: %r" % got)
+        # an ARD given another name, a folder another key: listed again, its earlier answer beside it, by both who read it
+        new = ARD_AT.replace("ard.md", "ard-billing.md")
+        for name, at, key in (("renamed", new, "ACME-17"), ("rekeyed", "specifications/PRD-NOVA-5-x/ard.md", "NOVA-5")):
+            w = World(tmp, name, {ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n\nOne (ACME-17 ARD § Contracts).\n"})
+            its = {i["text"]: i for i in w.out()["items"]}
+            w.record([ent(its["One."], "applied", chapters=["GLOSSARY"]), ent(its["Two."], "refused", note="n"), ent(its["radar: Redis not listed"], "refused", note="no")])
+            commit(w.sp, {ARD_AT: None, at: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"), key=key)})
+            out = w.out()
+            got = (cli("--arch", w.ar, "--arch-ref", "main", "--reviews", os.path.join(w.sp, at))[1] or {}).get("reviews", [{}])
+            check([(i["text"], (i["prior"] or {}).get("outcome")) for i in out["items"] if i["kind"] != "adr"] == [("One.", "applied"), ("Two.", "refused"), ("radar: Redis not listed", "refused")]
+                  and [r.get("outcome") for r in got] == [None] and [out[k] for k in ("orphans", "over", "unbacked", "moved")] == [[]] * 4, "%s: %r %r" % (name, out["items"], got))
+    @part
+    def part_15(tmp):
+        # the same words in two PRDs are two decisions
+        at = {k: "specifications/PRD-ACME-%s-x/ard.md" % k for k in ("17", "99")}
+        both = lambda a, b: {at[k]: doc(DEC, *(("Contracts", "- Times are UTC."),) * v, key="ACME-" + k) for k, v in (("17", a), ("99", b))}
+        w = World(tmp, "words", both(1, 1), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
+        its = {i["source"]: i for i in w.out()["items"]}
+        w.record([ent(its["ACME-17 ARD § Contracts"], "not-needed", note="internal to one service")])
+        commit(w.sp, both(0, 1))
+        out = w.out()
+        check([(i["source"], i["prior"]["source"]) for i in out["items"] if i["kind"] == "statement"] == [("ACME-99 ARD § Contracts", "ACME-17 ARD § Contracts")] and out["over"] == [], "one nobody decided is listed: %r" % out["items"])
+        w.record([ent(its["ACME-17 ARD § Contracts"], "applied", chapters=["GLOSSARY"]), ent(its["ACME-99 ARD § Contracts"], "applied", chapters=["GLOSSARY"])])
+        out = w.out()
+        check([(o["source"], o["successor"]) for o in out["orphans"]] == [("ACME-17 ARD § Contracts", "ACME-99 ARD § Contracts")] and [i["kind"] for i in out["items"]] == ["adr"], "one that is gone is an orphan, with what still says it: %r" % out["orphans"])
+    @part
+    def part_16(tmp):
+        # an exception that holds without its review
+        w = World(tmp, "holds", {ARD_AT: doc(DEC, ("Open questions", "- [ ] radar: Redis not listed"))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
+        i = next(i for i in w.out()["items"] if i["kind"] == "review")
+        w.record([ent(i, "applied", chapters=["ADR-0001"])]), commit(w.sp, {ARD_AT: doc(DEC)})
+        check(len(w.out()["unbacked"]) == 1 and w.record([ent(i, "applied", chapters=["ADR-0001"], note="holds without its review")])[0] == 0 and w.out()["unbacked"] == [], "answered once: %r" % w.out()["unbacked"])
+    @part
+    def part_17(tmp):
         # two teams, each with a specs repository of its own, and one architecture repository
         w = World(tmp, "team-a", dict({ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"))}, **KB), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
         its = {i["text"]: i for i in w.out()["items"]}
@@ -1670,28 +1857,87 @@ def selftest():
         check(out["orphans"] == [] and out["over"] == [] and sorted(u["source"] for u in out["unknown"]) == ["ACME-17 ARD review", "ACME-17 ARD § Contracts", "ACME-17 ARD § Contracts", "ACME-17-AD1"]
               and sorted(i["source"] for i in out["items"]) == ["ADR-0001", "SHOP-3 ARD § Contracts", "SHOP-3-AD1"], "another team's entries are left alone, and named: %r %r %r" % (out["orphans"], out["over"], out["unknown"]))
         check([e["source"] for e in other.needs("--specs", other.sp, "--specs-ref", "main")] == ["ACME-17 ARD review"], "and so are its requests")
+        same = World(tmp, "team-c", dict({ARD_AT: doc(DEC, ("Contracts", "- Other."), ("Open questions", "- [ ] radar: Kafka not listed"))}, **{k: v.replace("rule 1.", "rule one.") for k, v in KB.items()}), {"x.md": "x"})
+        same.ar = w.ar
+        out = same.out()
+        check(out["orphans"] == [] and out["over"] == [] and [i["prior"] for i in out["items"]] == [None] * len(out["items"]), "nor does another team that uses the same key: %r %r %r" % (out["orphans"], out["over"], [i["prior"] for i in out["items"]]))
+        i = next(i for i in same.out()["items"] if i["kind"] == "review")
+        same.record([ent(i, "refused", note="no")])
+        got = {r: [x.get("outcome") for x in cli("--arch", w.ar, "--arch-ref", "main", "--reviews", os.path.join(r, ARD_AT))[1]["reviews"]] for r in (same.sp,)}
+        commit(w.sp, {ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Kafka not listed"))})
+        got[w.sp] = [x.get("outcome") for x in cli("--arch", w.ar, "--arch-ref", "main", "--reviews", os.path.join(w.sp, ARD_AT))[1]["reviews"]]
+        check(got == {same.sp: ["refused"], w.sp: [None]} and "review" in [x["kind"] for x in w.out()["items"]], "another team's answer to the same words is not this one's: %r" % got)
+        near = World(tmp, "near", {"specifications/PRD-SHOP-3-y/ard.md": doc(DEC, ("Contracts", "- Three."), key="SHOP-3")}, {"x.md": "x"})
+        near.ar = w.ar
+        for url in ("git@h.example:shop/team-a-s.git", "https://u:tok@h.example/shop/team-a-s", None, os.path.join(tmp, "team-a-s"), "file:///srv/team-a-s.git"):
+            git(near.sp, "config", *(["remote.origin.url", url] if url else ["--unset", "remote.origin.url"]))
+            out = near.out()
+            check(out["orphans"] == [] and out["over"] == [], "one whose repository is called the same under another owner, or has no origin: %r" % url)
+            near.record([ent(i, "not-needed", note="n") for i in out["items"] if i["kind"] == "statement"], land=False)
+            got = [e.get("specs") for e in parse_ledger(text(os.path.join(w.ar, LEDGER)))[0] if e["source"].startswith("SHOP-3")]
+            check(got == ["shop/team-a-s" if url and "h.example" in url else None], "what it is called: %r: %r" % (url, got))
+            git(w.ar, "checkout", "-q", "--", ".")
+        for url in ("https://H.example/acme/Team-A-S/", "ssh://git@h.example:22/acme/team-a-s.git?x=y", "https://h.example/scm/acme/team-a-s.git", "https://h.example/acme/_git/team-a-s", "git@ssh.h.example:v3/acme/team-a-s"):
+            git(w.sp, "config", "remote.origin.url", url)
+            check([i["kind"] for i in w.out()["items"] if i["kind"] == "statement"] == [], "one repository, however its clone names it: %s" % url)
+        entry = parse_ledger(text(os.path.join(w.ar, LEDGER)))[0][0]
+        check(entry.get("specs") == "acme/team-a-s" and parse_ledger(render_ledger([entry, dict(entry, specs="other")])) == ([entry, dict(entry, specs="other")], []), "an entry says whose it is: %r" % entry)
         commit(w.sp, {p: None for p in KB})
         check([o["source"] for o in w.out()["orphans"]] == [], "a knowledge base that is not there says nothing of its records: %r" % w.out()["orphans"])
-        # an ARD given another name, and one whose name is no ARD's
-        commit(w.sp, {ARD_AT: None, ARD_AT.replace("ard.md", "ard-billing.md"): doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"))})
-        out = w.out()
-        check(out["orphans"] == [] and out["over"] == [] and [i["kind"] for i in out["items"]] == ["adr"], "an ARD given an area's name keeps what is settled: %r" % out["items"])
-        commit(w.sp, {ARD_AT.replace("ard.md", "ard-billing.md"): None, ARD_AT.replace("ard.md", "ARD.md"): doc(DEC, ("Contracts", "- One."))})
+        # one whose name is no ARD's
+        commit(w.sp, {ARD_AT: None})
+        commit(w.sp, {ARD_AT.replace("ard.md", "ARD.md"): doc(DEC, ("Contracts", "- One."))})
         out = w.out()
         check(out["orphans"] == [] and [p["kind"] for p in out["problems"]] == ["unparseable"], "ARD.md is said, and orphans nothing: %r" % out["problems"])
-        # a claim the harvest refuses replaces nothing, and a decision taken out of its ARD is said
-        carrier = "### [AD#1]: E1\n\n**Rule:** two.\n\n**Supersedes:** [ACME-17-AD1 T1](x) — for all\n"
-        w = two(bare)
-        commit(w.sp, {"specifications/PRD-ACME-17-x/EPIC-ACME-17-01-e/ard.md": doc(("Architecture decisions", carrier), key="ACME-17-01")})
-        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
-        check(seen(w) == (["ACME-17-01-AD1", "ACME-17-AD1"], [], []), "claimed from within its own PRD: %r" % (seen(w),))
-        w = two(bare)
-        commit(w.sp, {"specifications/PRD-ACME-%d-y/ard.md" % n: doc(("Architecture decisions", carrier), key="ACME-%d" % n) for n in (18, 19)})
-        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
-        check(seen(w) == (["ACME-17-AD1", "ACME-18-AD1", "ACME-19-AD1"], [], []), "claimed by two: %r" % (seen(w),))
-        w = two(bare)
-        commit(w.sp, {ARD_AT: doc(("Architecture decisions", bare.replace("AD#1", "AD#2")))})
-        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a decision taken out of its ARD is said: %r" % w.out()["problems"])
+    @part
+    def part_31(tmp):
+        # what an ARD that cannot be read whole may still hold is nobody's earlier form, and is counted
+        w = World(tmp, "hidden", {ARD_AT: doc(DEC, ("Contracts", "- Lists use a cursor of 50."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
+        w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["kind"] == "statement"])
+        commit(w.sp, {ARD_AT: doc(DEC, ("Contract", "- Lists use a cursor of 50."), ("Stack & invariants", "- Exports use a cursor of 50."))})
+        out = w.out()
+        check([i["prior"] for i in out["items"] if i["kind"] == "statement"] == [None] and [(u["source"], u["why"]) for u in out["unknown"]] == [("ACME-17 ARD § Contracts", "an ARD could not be read whole")], "a heading misspelt: %r %r" % (out["items"], out["unknown"]))
+        commit(w.sp, {ARD_AT: None, "specifications/PRD-ACME-99-x/ard.md": doc(DEC, ("Rollout", "- x"), key="ACME-99")})
+        check([u["source"] for u in w.out()["unknown"]] == ["ACME-17 ARD § Contracts"], "an ARD deleted while another cannot be read whole: %r" % w.out()["unknown"])
+        # a record under another key is listed again with its earlier answer
+        w = World(tmp, "record", dict({ARD_AT: doc(DEC)}, **KB), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
+        w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["kind"] == "record"])
+        old = [k for k in KB if k.endswith("-AD1.md")]
+        commit(w.sp, dict({ARD_AT: None, "specifications/PRD-NOVA-5-x/ard.md": doc(DEC, key="NOVA-5")}, **dict({k: None for k in KB if "ACME-17" in k}, **{k.replace("ACME-17", "NOVA-5"): KB[k].replace("ACME-17", "NOVA-5") for k in old})))
+        out = w.out()
+        check([((i["prior"] or {}).get("source")) for i in out["items"] if i["source"] == "NOVA-5-AD1"] == ["ACME-17-AD1"] and "ACME-17-AD1" not in [o["source"] for o in out["orphans"]], "a record given another key: %r %r" % (out["items"], out["orphans"]))
+    @part
+    def part_30(tmp):
+        # two teams, one key, the same words: each has its own entry, and touches no other
+        files = {ARD_AT: doc(DEC, ("Contracts", "- One."), ("Open questions", "- [ ] radar: Redis not listed"))}
+        a, b = World(tmp, "a", files, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")}), World(tmp, "b", files, {"x.md": "x"})
+        b.ar = a.ar
+        i, r = ([x for x in a.out()["items"] if x["kind"] == k][0] for k in ("statement", "review"))
+        held = lambda: [(e["source"].split()[-1], e.get("specs"), e["outcome"]) for e in parse_ledger(text(os.path.join(a.ar, LEDGER)))[0]]
+        a.record([ent(i, "not-needed", note="a"), ent(r, "needs-adr", adr="ADR-0001")]), b.record([ent(i, "applied", chapters=["ADR-0001"])])
+        check(held() == [("Contracts", "acme/a-s", "not-needed"), ("review", "acme/a-s", "needs-adr"), ("Contracts", "acme/b-s", "applied")], "beside each other: %r" % held())
+        commit(b.sp, {ARD_AT: files[ARD_AT].replace("- [ ]", "- [x]")})
+        check(b.out()["over"] == [] and [u["source"] for u in b.out()["unknown"]] == ["ACME-17 ARD § Contracts", "ACME-17 ARD review"], "another team's request is not over with ours: %r" % b.out()["over"])
+        for change in (dict(entries=[ent(i, "not-needed", note="other")]), dict(entries=[], drop=[{"source": i["source"], "digest": i["digest"]}])):
+            git(a.ar, "switch", "-q", "-c", "docs/run")
+            a.record(**change), git(a.ar, "switch", "-q", "main")
+            check(a.out()["pending"] == ["docs/run"] and ("Contracts", "acme/b-s", "applied") in held(), "a run on a branch is seen: %r" % change)
+            git(a.ar, "branch", "-q", "-D", "docs/run")
+        # one an earlier release wrote says nothing of whose it is; ours takes its place, wherever it stands
+        named, bare = dict(ent(i, "not-needed", note="a"), specs="acme/a-s"), ent(i, "refused", note="b")
+        for old in ([named, bare], [bare, named], [bare]):
+            commit(a.ar, {LEDGER: render_ledger(old)})
+            code, err = a.record([ent(i, "not-needed", note="c")])
+            check(code == 0 and held() == [("Contracts", "acme/a-s", "not-needed")], "one entry is left: %s %r" % (err, held()))
+            commit(a.ar, {LEDGER: render_ledger(old + [dict(named, specs="acme/b-s")])})
+            code, err = a.record([], drop=[{"source": i["source"], "digest": i["digest"]}])
+            check(code == 0 and held() == [("Contracts", "acme/b-s", "not-needed")], "dropped, and another team's kept: %s %r" % (err, held()))
+        with open(a.sp + ".json", "w", encoding="utf-8") as fh:
+            json.dump({"entries": [ent(i, "not-needed", note="c")]}, fh)
+        code, _, err = cli("--arch", a.ar, "--record", a.sp + ".json")
+        check(code == 2 and "--specs" in err, "an entry of an ARD needs its specs repository named: %r" % err)
+    @part
+    def part_18(tmp):
         # moved and edited at once
         w = World(tmp, "both", {ARD_AT: doc(DEC, ("Contracts", "- The api owns every total."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["kind"] == "statement"])
@@ -1699,6 +1945,8 @@ def selftest():
         out = w.out()
         check([(i["prior"] or {}).get("text") for i in out["items"] if i["kind"] == "statement"] == ["The api owns every total."] and out["orphans"] == [], "moved and edited: %r" % out["orphans"])
 
+    @part
+    def part_19(tmp):
         # a slip in a heading takes nothing out of the chapters
         w = World(tmp, "slip", {ARD_AT: doc(DEC, ("Stack & invariants", "- One."), ("Contracts", "- Two."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
         w.record([ent(i, "applied", chapters=["GLOSSARY"]) for i in w.out()["items"] if i["kind"] == "statement"])
@@ -1728,6 +1976,8 @@ def selftest():
         commit(w.ar, {"decisions/ADR-0002-b.md": None})
         check([i["waited_for"] for i in w.out()["items"] if i["kind"] == "statement"] == [{"adr": "ADR-0002", "status": "gone", "successor": None, "rejected": []}], "an ADR waited for that is gone")
 
+    @part
+    def part_20(tmp):
         # headings as people write them, a section given twice, and one no ARD has
         w = World(tmp, "heads", {ARD_AT: doc(("Stack & Invariants", "- One."), ("Contracts (PRD level)", "- Two."), ("Cross-repo/component approach", "- Three."),
                                              ("6. Edge cases and risks", "- Four."), ("**Contracts**", "- Five."), ("Risk and edges", "- Six."),
@@ -1740,6 +1990,8 @@ def selftest():
         check(len([i for i in out["items"] if i["kind"] == "review"]) == 2, "an open review under a ticked entry is one")
         check([(p["kind"], "Risk and edges" in p["detail"]) for p in out["problems"] if p["kind"] == "section"] == [("section", True)], "a section nobody knows is said: %r" % out["problems"])
 
+    @part
+    def part_21(tmp):
         # a decision the ARD withdrew, replaced or reworded since the harvest is not offered as live
         ads = ("### [AD#1]: T1\n\n**Rule:** rule 1.\n\n**Withdrawn:** gone\n\n### [AD#2]: T2\n\n**Rule:** rule 2.\n\n**Superseded by:** [AD#3]\n\n"
                "### [AD#3]: T3\n\n**Rule:** rule 3, and more.\n\n### [AD#4]: T4\n\n**Rule:** rule\n4.\n")
@@ -1749,6 +2001,8 @@ def selftest():
         check([i["source"] for i in out["items"]] == ["ADR-0001", "ACME-17-AD4"] and [(u["ids"], [c["id"] for c in u["changed"]]) for u in out["unharvested"]]
               == [([], ["ACME-17-AD1", "ACME-17-AD2", "ACME-17-AD3"])], "changed since the harvest: %r %r" % ([i["source"] for i in out["items"]], out["unharvested"]))
 
+    @part
+    def part_22(tmp):
         # what a review asks for reaches whoever drafts the ADR
         q1 = "[`ADR-0001` Every interface is versioned by a header](https://h/o/r/blob/%s/decisions/ADR-0001-a.md)" % ("a" * 40)
         long = "the partner export cannot send a version header, " + "and says so at length " * 20 + "END"
@@ -1774,6 +2028,8 @@ def selftest():
         commit(w.sp, {ARD_AT: doc(("Open questions", "- [ ] %s: %s, still\n" % (q1, long.replace("cannot", "can not"))))})
         check([(i["prior"] or {}).get("outcome") for i in w.out()["items"] if i["kind"] == "review"] == ["refused"], "a refused review reworded is the same one")
 
+    @part
+    def part_23(tmp):
         # dead decisions, however a chapter names them
         w = World(tmp, "dead", dict({ARD_AT: doc(("Architecture decisions", "### [AD#1]: T1\n\n**Rule:** rule 1.\n\n**Withdrawn:** x\n\n### [AD#2]: T2\n\n**Rule:** rule 2.\n"))},
                                     **{"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD1.md": rid(1, "withdrawn"),
@@ -1792,6 +2048,8 @@ def selftest():
         code, err = w.record([ent(c, "applied", chapters=["standards/a.md"])])
         check(code == 0 and len(w.out()["stale_citations"]) == 5, "a citation moved and written again is stale again: %s" % err)
 
+    @part
+    def part_24(tmp):
         # what a chapter was given and nothing decides any more, cited or not
         w = World(tmp, "gone", dict({ARD_AT: doc(DEC, ("Contracts", "- Stmt.\n- Moves."))}, **KB), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
         w.record([ent(i, "applied", chapters=["GLOSSARY"]) for i in w.out()["items"]])
@@ -1808,6 +2066,8 @@ def selftest():
         check("ADR-0001" not in [o["source"] for o in out["orphans"]] and [c["entries"] for c in out["stale_citations"]] == [[{"source": "ADR-0001", "digest": next(
               e["digest"] for e in parse_ledger(text(os.path.join(w.ar, LEDGER)))[0] if e["source"] == "ADR-0001")}]], "one cited is a stale citation alone, naming its entry: %r" % out["stale_citations"])
 
+    @part
+    def part_25(tmp):
         # an earlier run, whatever it changed
         w = World(tmp, "pend", {ARD_AT: doc(("Contracts", "- Stmt.\n- Two."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         its = w.out()["items"]
@@ -1859,6 +2119,8 @@ def selftest():
                        ("- a\n\n  para of a\n  1. of a\n", [(1, "a para of a 1. of a")])):
         check(statements(body) == want, "governance and indented lists: %r: %r" % (body, statements(body)))
 
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(6, os.cpu_count() or 2))) as pool:
+        list(pool.map(run_part, parts))
     if failures:
         print("architecture-apply selftest: FAIL")
         for f in failures:
@@ -1894,7 +2156,7 @@ def main():
         return 2
     try:
         if a.record:
-            out = record(a.arch, a.record, a.check)
+            out = record(a.arch, a.record, a.check, a.specs)
         elif not a.arch_ref:
             raise Abort("--%s needs --arch-ref" % modes[0].replace("_", "-"))
         elif a.reviews:
