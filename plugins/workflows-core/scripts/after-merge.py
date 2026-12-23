@@ -1663,6 +1663,38 @@ def group_record(tmp):
     check(_record_texts() == before, "a refused record writes nothing")
 
 
+def group_skill(tmp):
+    """The skill opened-pr: its one Bash call, run as it is written, in each shell that is here."""
+    op, root = _op(), os.path.dirname(HERE)
+    with open(os.path.join(root, "skills", "opened-pr", "SKILL.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    block = re.search(r"^```bash\n(.*?)^```", text, re.M | re.S).group(1)
+    repo = _repo(tmp, "it's $(touch pwned)", "git@github.com:acme/api.git")
+    flags = "--repo '%s' --branch 'feat/x' --kind code --command '/dev-workflows:fix' --base 'main'" \
+        % repo.replace("'", "'\\''")
+    warned = "\u26a0 the pull request was not recorded for /workflows-core:after-merge (%s)\n"
+    check(text.count(warned.partition("%s")[0]) == 4, "each line it prints opens in the same words")
+
+    def run(shell, given, script=block):
+        r = subprocess.run([shell, "-c", script.replace("<flags>", given)], capture_output=True, text=True, cwd=tmp,
+                           env=dict(_env(tmp), CLAUDE_PLUGIN_ROOT=root), timeout=60)
+        return r.returncode, r.stdout, r.stderr
+
+    for shell in [name for name in ("bash", "zsh") if shutil.which(name)]:
+        _no_records()
+        got = run(shell, flags + " --pr 7 --url 'https://github.com/acme/api/pull/7' --key 'A-1'")
+        good = op.read_all()[0]
+        check(got == (0, "", "") and [(r["repo_path"], r["branch"], r["base"], r["pr"], r["key"]) for r in good]
+              == [(os.path.realpath(repo), "feat/x", "main", 7, "A-1")] and "pwned" not in "".join(_files(tmp))
+              .replace(os.path.basename(repo), ""), shell + ": a record made prints nothing, and no value runs")
+        check(run(shell, flags.replace("feat/x", "+x")) == (0, warned % "branch is not a safe branch name", ""),
+              shell + ": the script's reason is the line's")
+        check(run(shell, flags + " --nope 'x'") == (0, warned % "the script exited 2", ""),
+              shell + ": its usage text is never printed")
+        check(run(shell, flags, block.replace("after-merge.py", "gone.py"))[:2] == (0, warned % "the script exited 2"),
+              shell + ": nor is another program's")
+
+
 # The fake gh answers from $HOME/gh.json: {"prs": [a pull request with its "head" branch], "fail": bool, "raw": text,
 # "hang": the -R value it never answers for, "refuse": whether pr create fails}. It opens pull request 77.
 FAKE_GH = """
@@ -3339,8 +3371,8 @@ def group_next_merges(tmp):
     check(t.said(specs=specs) == ("unknown", "unknown"), "and so does an implementation.md, both")
 
 
-GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback,
-          group_settle, group_fetches, group_settle_trouble, group_settle_specs,
+GROUPS = (group_records, group_record, group_skill, group_check, group_check_trouble, group_check_records,
+          group_check_fallback, group_settle, group_fetches, group_settle_trouble, group_settle_specs,
           group_pointers, group_prune, group_next, group_next_merges)
 
 

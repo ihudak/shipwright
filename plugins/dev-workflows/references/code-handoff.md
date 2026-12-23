@@ -188,6 +188,8 @@ The `sed` expressions strip, in order: a scheme (`ssh://`, `https://`), a `user@
 
 `gh` wraps the API rather than calling it over HTTPS, which is what the zero-direct-API rule permits.
 
+**Record the branch left to merge.** Wherever §2.5's push landed, whichever of §2.4's two push answers sent it, and once the call has settled its §3.1 line, record `<branch>` for `/workflows-core:after-merge`, the command the user types once the pull request is merged: `Skill(skill: "workflows-core:opened-pr", args: "--repo '<repo>' --branch '<branch>' --kind code --command '<command>' --base '<base>' --pr <num> --url '<url>' --key '<key>'")`, each `'` in `<repo>` written `'\''`, `<command>` the running command with its plugin, as in `/dev-workflows:implement`, and `<key>` §2.11's. `--pr` and `--url` are left out where this call opened no pull request and found none open, or `gh` gave no usable number or URL; `--base` where §2.8 resolved none; `--key` where `key` is `null`. The skill prints nothing, or one line opening `⚠ the pull request was not recorded`, which the run prints as it stands: a record that could not be made never stops, repeats or changes anything of this call. Each full call records its own branch, so `/vuln` records one per CVE; a §2.12 unit-level call pushes nothing and records nothing.
+
 ### 2.7 The title and the body file
 
 Title: the commit subject of §2.3 — on a §2.12 terminal call, which makes no commit of its own, the caller's `title`, written the way §2.3 writes a subject.
@@ -332,6 +334,8 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 A *run blocked* existing-PR line carries one draft append and one banner append, each the one that says what §2.6's command did, after either push answer (§2.5).
 
 The `push FAILED` line states the surviving commit explicitly. A user reading "FAILED" needs to know in the same sentence that their work is not gone.
+
+**The line that follows a push.** On every row that says the branch was pushed — with a pull request opened, found open, not opened or not requested — one line more follows, on a line of its own after the §3.1 line and any §3.2 text: `After you merge, run /workflows-core:after-merge.` A run that finishes several branches, `/vuln`'s one per CVE or a branch in the specs repository beside this one, prints it once, after the last of their outcome lines. It is no `Code repo:` line, so the count above is unchanged.
 
 **The `--no-commit` row is the caller's own.** It is emitted without calling §2, so no append reaches it unless the caller adds it, and the caller adds *A stash is outstanding* wherever it recorded a `stash_ref`: under `--no-commit` that line is the run's last word on the repository, and a stash pushed at branch time is still the user's work.
 
@@ -561,6 +565,7 @@ The caller guards each call of §2 it makes — §2.12's unit-level call and the
 - §2.4's choice is asked only as §2.4 asks it, from the answer the fact below holds.
 - §2.5's push of a branch already pushed moves nothing, and is never forced.
 - §2.6's probe finds the pull request an earlier attempt opened, and the call reports it as §2.6 reports one already open; only a blocked run's DO-NOT-MERGE comment may be posted on it a second time.
+- §2.6's record of the branch replaces the one an earlier attempt made.
 
 **§2.4's answer is a fact.** It is recorded as soon as it is given, with the `clean_finish` it was given under, `fact <folder> handoff-choice --set '<true or false> <the answer>'`, and a resumed run takes `code_handoff_choice` and its flag from that fact where it holds none of its own — so the choice stays asked once per run and re-asked only on §2.4's triggers, save where a session ended between the answer and the fact, which asks it once more. §2.2's secret-scan question is acted on at once, by the commit it decides, so it is not recorded: a commit that did not land asks it again.
 

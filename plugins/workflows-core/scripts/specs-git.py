@@ -186,9 +186,8 @@ handoff prepare's does, where the run's start could not fetch; handoff prepare a
 record, and prepare ends the protections its moving question's answer names; handoff act writes the run's record,
 ends the protections its moving question's answer names, makes §2.2's switch or cut of the specs checkout, then
 §2.3's stage, §2.4's commit, §2.5's push of the branch to origin, and, where nothing is to commit on a branch it cut,
-the switch back and branch -d (§2.3). Output
-is one JSON object
-on stdout. Exit 0: it ran, whatever it found.
+the switch back and branch -d (§2.3); and handoff pr opens §2.6's pull request and writes, outside every repository, the
+record of its branch (opened_prs.py). Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
 and the run continues. start exits 2 only before its first write: the first of the writes start's docstring
@@ -6300,6 +6299,27 @@ def _tail_host():
                                  session_cost=lambda: _load_module("session-cost"))
 
 
+def _record_opened(repo, origin, command, **fields):
+    """The record of a branch the handoff of /<name> <command> left to merge or to open (opened_prs.py, which says where
+    and in what shape), for /workflows-core:after-merge: <repo>'s top level, <origin> as owner_repo_of gives it, the
+    command as command-namespaces.json qualifies it, and <fields>: branch, base, pr, url and key. None, or, whatever
+    stopped it, the reason on one line: a handoff never fails on its record."""
+    try:
+        opened, state = _load_module("opened_prs"), _load_module("specs_git_state")
+        with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
+            plugin = next((p for p, names in json.load(fh).items() if command[1:] in names), None)
+        if not origin.get("slug"):
+            raise ValueError("origin names no repository")
+        opened.write(dict(fields, repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
+                          host=origin["host"], slug=origin["slug"], owner_repo=origin["owner_repo"],
+                          url=redact_url(fields["url"]) if fields["url"] else None,
+                          command="/%s:%s" % (plugin, command[1:]) if plugin else command, session=state.session_id(),
+                          at=time.strftime(state.STAMP, time.gmtime())))
+    except Exception as e:
+        return " ".join(redact_text(str(e)).split()) or type(e).__name__
+    return None
+
+
 def _handoff_host():
     """What specs_git_handoff.py's functions take as host, as _tail_host() is the tail's, so that the module imports
     nothing from this script and a test can pass a fake: the state and lines modules; open_runs_of, end_protection and
@@ -6314,7 +6334,8 @@ def _handoff_host():
     (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
     which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
     subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
-    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; handoff_diff, phase-handoff §2.2's
+    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; record_opened (_record_opened), the
+    record of a branch left to merge, which phase-handoff §2.6 writes; handoff_diff, phase-handoff §2.2's
     three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
     handoff_commit, §2.3's stage and §2.4's commit, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
     is one no command may name; and not_run (NotRun)."""
@@ -6329,8 +6350,8 @@ def _handoff_host():
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
-                                 key_re=KEY_RE, handoff_diff=handoff_diff, handoff_stage=handoff_stage,
-                                 handoff_commit=handoff_commit,
+                                 key_re=KEY_RE, record_opened=_record_opened, handoff_diff=handoff_diff,
+                                 handoff_stage=handoff_stage, handoff_commit=handoff_commit,
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 

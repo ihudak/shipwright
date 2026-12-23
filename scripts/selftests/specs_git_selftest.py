@@ -2724,7 +2724,8 @@ def selftest(groups=None):
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
-                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded")]
+                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "pr.after-merge",
+                                          "pr.not-recorded")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -23728,7 +23729,7 @@ exec '%s' "$@"
         the could-not-be-checked clause and no §4.2 text (reused), PR not opened and §4.2's text (earlier); no gh target,
         gh missing, a gh that fails, a GitHub Enterprise origin; the <downstream-clause> by the consent step's class;
         act's next, run as it stands, and its line; PASTE-QUOTING on the copy clause act recorded; the usage errors, R-C
-        and misrooted. Every expected line is read out of phase-handoff.md, never rendered by the code under test."""
+        and misrooted; the record of the branch left to merge, and the hint after it. Every expected line is read out of phase-handoff.md, never rendered by the code under test."""
         state, lines = _flow()
         D = "specifications/PRD-ACME-1-x"
         OWN = "prd/ACME-1-x"
@@ -23818,6 +23819,8 @@ exec '%s' "$@"
                 "unread": span("Nothing downstream reads it, so no command waits on this.")}
         NO_GH = block42()
         CLASS_OF = {"gated-stopping": "gated", "gated-fallback": "gated", "advisory": "advisory", "unread": "unread"}
+        HINT = span("After you merge, run /workflows-core:after-merge.")
+        NOT_RECORDED = span("⚠ the pull request was not recorded for /workflows-core:after-merge")
         MORE = "…and <n> more" if "`…and <n> more`" in ph else "<no …and <n> more in PH>"
 
         def nothing_line(branch, cut, place):
@@ -24038,7 +24041,7 @@ exit 3
                 "committed path beneath it; next's line null",
                 (got.get("row") == "pushed" and (got.get("next") or {}).get("line", "absent") is None and shape(out)
                  and out.get("row") == "pr-opened" and out.get("pr") == 12 and out.get("url") == GH_URL + "/pull/12"
-                 and out.get("print") == [opened(12)] + beneath([NEW])
+                 and out.get("print") == [opened(12)] + beneath([NEW]) + [HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr((got.get("next"), out,
                                                                                           logged(env2)))))
 
@@ -24052,7 +24055,7 @@ exit 3
             say("hpr_open_exists: --mode new, one open: PR already existed naming it, the path beneath; neither gh auth "
                 "status nor gh pr create called",
                 (shape(got) and got.get("row") == "pr-existed" and got.get("pr") == 7
-                 and got.get("print") == [existed(7)] + beneath([NEW]) and logged(env2) == [probe_line()], repr(got)))
+                 and got.get("print") == [existed(7)] + beneath([NEW]) + [HINT] and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_open_exists", open_exists)
 
@@ -24073,7 +24076,7 @@ exit 3
             say("hpr_nopr_reused: act's --mode reused, its next's line the Nothing to commit line; none for origin's "
                 "tip: gh auth status and gh pr create, PR opened, no path beneath it (Review Focus 1)",
                 (got.get("row") == "nothing" and got.get("print") == [] and (got.get("next") or {}).get("line") == line
-                 and shape(out) and out.get("row") == "pr-opened" and out.get("print") == [opened(12)]
+                 and shape(out) and out.get("row") == "pr-opened" and out.get("print") == [opened(12), HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr((got, out, logged(env2)))))
 
         case("hpr_nopr_reused", nopr_reused)
@@ -24089,7 +24092,7 @@ exit 3
             say("hpr_nopr_open_reused: --mode reused, #6 open: act's Nothing to commit line unchanged, the clause act "
                 "recorded inside it, row nothing naming #6; neither gh auth status nor gh pr create called",
                 (cl.startswith("; ") and shape(got) and got.get("row") == "nothing" and got.get("pr") == 6
-                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [cl])]
+                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [cl]), HINT]
                  and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_nopr_open_reused", open_reused)
@@ -24119,7 +24122,7 @@ exit 3
             got = pr(env2, s, "reused")
             say("hpr_nopr_other_head_named: none open, #3 merged for another commit: never taken as this push's -- one "
                 "opened, #3 named on the line after act's clauses",
-                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12, clauses=[other(3, 1)])]
+                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12, clauses=[other(3, 1)]), HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
 
         case("hpr_nopr_other_head_named", other_head)
@@ -24133,7 +24136,7 @@ exit 3
             say("hpr_nopr_probe_fails: --mode reused, gh pr list fails: act's Nothing to commit line with the "
                 "could-not-be-checked clause naming gh's first error line, one line and no §4.2 text, no create",
                 (shape(got) and got.get("row") == "nothing" and got.get("pr") is None
-                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(reason)])]
+                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(reason)]), HINT]
                  and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_nopr_probe_fails", probe_fails)
@@ -24144,7 +24147,7 @@ exit 3
             env2 = dict(env, **gh(listed=[pull(8, "OPEN", at)]))
             got = pr(env2, s, "earlier")
             say("hpr_earlier_session_push: --mode earlier, one open: PR already existed, no path beneath, no create",
-                (shape(got) and got.get("row") == "pr-existed" and got.get("print") == [existed(8)]
+                (shape(got) and got.get("row") == "pr-existed" and got.get("print") == [existed(8), HINT]
                  and logged(env2) == [probe_line()], repr(got)))
             r, env, s, at = pr_world("earlier-same", "earlier")
             env2 = dict(env, **gh(listed=[pull(4, "CLOSED", at), pull(2, "MERGED", "1" * 40)]))
@@ -24158,7 +24161,7 @@ exit 3
             env2 = dict(env, **gh(listed=[]))
             got = pr(env2, s, "earlier")
             say("hpr_earlier_session_push: --mode earlier, none: one opened, PR opened, no path beneath",
-                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12)]
+                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12), HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
             r, env, s, at = pr_world("earlier-fails", "earlier")
             reason = "error connecting to api.github.com"
@@ -24167,7 +24170,7 @@ exit 3
             say("hpr_earlier_probe_fails: --mode earlier, the probe fails: PR not opened, its reason gh's first error "
                 "line, then §4.2's text; no create, no path beneath",
                 (shape(got) and got.get("row") == "pr-not-opened"
-                 and got.get("print") == [not_opened(reason, r.path)] + nogh(reason, r.path)
+                 and got.get("print") == [not_opened(reason, r.path)] + nogh(reason, r.path) + [HINT]
                  and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_earlier", earlier)
@@ -24181,14 +24184,14 @@ exit 3
             say("hpr_no_slug: --mode new, origin a local path, no gh target: PR not opened, its reason PH's, the path "
                 "beneath, §4.2's text; no gh call",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("print") == [
-                    not_opened(NO_TARGET, r.path)] + beneath([NEW]) + nogh(NO_TARGET, r.path) and logged(env2) == [],
+                    not_opened(NO_TARGET, r.path)] + beneath([NEW]) + nogh(NO_TARGET, r.path) + [HINT] and logged(env2) == [],
                  repr(got)))
             r, env, s, at = pr_world("no-slug-reused", "reused", url="https://git.example.com/scm/proj/specs.git")
             env2 = dict(env, **gh())
             got = pr(env2, s, "reused")
             say("hpr_no_slug: --mode reused, a slug that is not OWNER/REPO: act's line with the could-not-be-checked "
                 "clause, no §4.2 text; no gh call",
-                (shape(got) and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(NO_TARGET)])]
+                (shape(got) and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(NO_TARGET)]), HINT]
                  and logged(env2) == [], repr(got)))
 
         case("hpr_no_slug", no_slug)
@@ -24207,7 +24210,7 @@ exit 3
             say("hpr_gh_missing: no gh installed: PR not opened, its reason the call's first error line, bounded.py's, "
                 "and §4.2's text",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("print") == [
-                    not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path), repr(got)))
+                    not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path) + [HINT], repr(got)))
 
         case("hpr_gh_missing", gh_missing)
 
@@ -24219,7 +24222,7 @@ exit 3
             got = pr(env2, s, "new")
             say("hpr_gh_fails: gh auth status fails: PR not opened naming its first line, §4.2's text, no create",
                 (shape(got) and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
-                 and logged(env2) == [probe_line(), "1 auth status"], repr(got)))
+                 + [HINT] and logged(env2) == [probe_line(), "1 auth status"], repr(got)))
             r, env, s, at = pr_world("create-fails", "new")
             reason = "pull request create failed: GraphQL: No commits between main and prd/ACME-1-x (createPullRequest)"
             env2 = dict(env, **gh(create_rc=1, create_err=reason))
@@ -24228,7 +24231,7 @@ exit 3
                 "§4.2's text",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("pr") is None
                  and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
-                 and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
+                 + [HINT] and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
 
         case("hpr_gh_fails", gh_fails)
 
@@ -24251,7 +24254,7 @@ exit 3
             say("hpr_no_default: origin held no <default> at the consent step: PR not opened in its no-<default> form, "
                 "§4.2's text with its no-<default> line, each push a shell's words",
                 (shape(got) and p == [not_opened(reason, r.path, nd=True)] + beneath([NEW]) + nogh(reason, r.path, True)
-                 and words(p[0], "Where it still holds none, run ", " — and, where") == want
+                 + [HINT] and words(p[0], "Where it still holds none, run ", " — and, where") == want
                  and words(p[3], "where it still holds none, run ", " first.") == want, repr(got)))
 
         case("hpr_no_default", no_default)
@@ -24266,7 +24269,7 @@ exit 3
             say("hpr_not_github: a GitHub Enterprise origin: -R ghe.example.com/acme/specs on every call; gh pr create's "
                 "URL on that host and repository: PR opened, #9",
                 (shape(got) and got.get("row") == "pr-opened" and got.get("pr") == 9
-                 and got.get("print") == [opened(9, url=ghe)] + beneath([NEW])
+                 and got.get("print") == [opened(9, url=ghe)] + beneath([NEW]) + [HINT]
                  and logged(env2) == [probe_line("ghe.example.com/acme/specs"), "1 auth status",
                                       create_line("ghe.example.com/acme/specs")], repr(got)))
             r, env, s, at = pr_world("ghe-other", "new", url=ghe)
@@ -24275,7 +24278,7 @@ exit 3
             say("hpr_not_github: gh pr create prints a URL on github.com for a GitHub Enterprise origin: not this "
                 "call's pull request -- PR not opened, PH's reason, §4.2's text",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("print") == [
-                    not_opened(NO_URL, r.path)] + beneath([NEW]) + nogh(NO_URL, r.path), repr(got)))
+                    not_opened(NO_URL, r.path)] + beneath([NEW]) + nogh(NO_URL, r.path) + [HINT], repr(got)))
 
         case("hpr_not_github", not_github)
 
@@ -24304,13 +24307,13 @@ exit 3
                 r, env, s, at = pr_world("down-" + cls, "new", cls=cls)
                 env2 = dict(env, **gh())
                 got = pr(env2, s, "new")
-                ok = shape(got) and got.get("print") == [opened(12, CLASS_OF[cls])] + beneath([NEW])
+                ok = shape(got) and got.get("print") == [opened(12, CLASS_OF[cls])] + beneath([NEW]) + [HINT]
                 r, env, s, at = pr_world("down-not-" + cls, "new", cls=cls)
                 reason = "HTTP 401: Bad credentials"
                 env2 = dict(env, **gh(create_rc=1, create_err=reason))
                 got2 = pr(env2, s, "new")
                 ok = ok and got2.get("print") == [not_opened(reason, r.path, cls=CLASS_OF[cls])] + beneath([NEW]) + nogh(
-                    reason, r.path, cls=CLASS_OF[cls])
+                    reason, r.path, cls=CLASS_OF[cls]) + [HINT]
                 say("hpr_downstream_clause_%s: the consent step's class %s gives PR opened, and PR not opened with "
                     "§4.2's text, §4.1's clause for it" % (cls.replace("-", "_"), cls), (ok, repr((got, got2))))
 
@@ -24324,7 +24327,7 @@ exit 3
             got = pr(dict(env, **gh()), s, "new", label="the PRD")
             want = opened(12)
             say("hpr_labelled: --label set: PR opened, its line naming the handoff in PH §4.1's prefix, the path beneath",
-                (shape(got) and got.get("print") == [lead + want[len("Phase handoff: "):]] + beneath([NEW]), repr(got)))
+                (shape(got) and got.get("print") == [lead + want[len("Phase handoff: "):]] + beneath([NEW]) + [HINT], repr(got)))
 
         case("hpr_labelled", pr_labelled)
 
@@ -24362,7 +24365,7 @@ exit 3
                 "copy's rm one word as a shell splits it (B78's form), the path beneath, then §4.2's text, nothing run",
                 (got.get("clauses") == [stacked, copy] and shape(out) and out.get("row") == "pr-not-opened"
                  and p == [not_opened(reason, r.path, nd=True, clauses=[stacked, copy])] + beneath([NEW])
-                 + nogh(reason, r.path, True) and rm == ["rm", "--", r.path + "/" + hostile]
+                 + nogh(reason, r.path, True) + [HINT] and rm == ["rm", "--", r.path + "/" + hostile]
                  and ran_nothing(r.path, os.getcwd(), tmp) == [], repr((got.get("clauses"), out, rm))))
 
         case("hpr_paste_quoting", paste_quoting)
@@ -24430,10 +24433,116 @@ exit 3
                 "beneath, §4.2's text; no create",
                 (shape(got) and got.get("row") == "pr-not-opened"
                  and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
-                 and logged(env2) == [probe_line()], repr(got)))
+                 + [HINT] and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_misrooted_reused", misrooted_reused)
         case("hpr_probe_not_json", probe_not_json)
+
+        # hpr_record, hpr_record_none, hpr_record_key, hpr_record_refused: the record of the branch each outcome leaves
+        # to merge or to open (opened_prs.py), the hint PH §4.1 gives after it, and neither where nothing is left
+        def records(env):
+            folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
+            out = []
+            for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                    out.append(json.load(fh))
+            return out
+
+        def recorded(env, r, **kw):
+            """Whether the one record under <env>'s HOME is this run's, <kw> its fields that differ."""
+            got = records(env)
+            want = {"repo_path": os.path.realpath(r.path), "host": "github.com", "slug": "acme/specs",
+                    "owner_repo": "acme/specs", "branch": OWN, "base": "main", "pr": None, "url": None, "kind": "specs",
+                    "command": "/product-workflows:create-prd", "key": "ACME-1", "session": env["CLAUDE_CODE_SESSION_ID"]}
+            return (len(got) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got[0].pop("at", "")) is not None
+                    and got[0] == dict(want, **kw))
+
+        def record_left():
+            for mode, listed, kw, row_, pr_, url_ in (
+                    ("new", "", {}, "pr-opened", 12, GH_URL + "/pull/12"),
+                    ("new", "OPEN", {}, "pr-existed", 7, GH_URL + "/pull/7"),
+                    ("new", "", dict(create_rc=1, create_err="no"), "pr-not-opened", None, None),
+                    ("new", "", dict(list_rc=1, list_err="no"), "pr-not-opened", None, None),
+                    ("earlier", "OPEN", {}, "pr-existed", 7, GH_URL + "/pull/7"),
+                    ("earlier", "", dict(list_rc=1, list_err="no"), "pr-not-opened", None, None),
+                    ("reused", "OPEN", {}, "nothing", 7, GH_URL + "/pull/7"),
+                    ("reused", "", {}, "pr-opened", 12, GH_URL + "/pull/12"),
+                    ("reused", "", dict(list_rc=1, list_err="no"), "nothing", None, None)):
+                r, env, s, at = pr_world("rec-%d" % counter[0], mode)
+                got = pr(dict(env, **gh(listed=[pull(7, listed, at)] if listed else [], **kw)), s, mode)
+                p = got.get("print") or [""]
+                say("hpr_record: --mode %s, row %s, pull request %s: one record, the hint its print's last line" % (
+                    mode, row_, pr_), (shape(got) and got.get("row") == row_ and recorded(env, r, pr=pr_, url=url_)
+                                       and p[-1] == HINT and p.count(HINT) == 1, repr((got, records(env)))))
+            r, env, s, at = pr_world("rec-no-target", "new", url="https://git.example.com/scm/proj/specs.git")
+            pr(dict(env, **gh()), s, "new")
+            say("hpr_record: an origin gh cannot address is recorded by its host and slug",
+                (recorded(env, r, host="git.example.com", slug="scm/proj/specs", owner_repo=None), repr(records(env))))
+
+        def record_none():
+            for mode, st in (("earlier", "CLOSED"), ("reused", "CLOSED"), ("reused", "MERGED")):
+                r, env, s, at = pr_world("rec-none-%d" % counter[0], mode)
+                got = pr(dict(env, **gh(listed=[pull(5, st, at)])), s, mode)
+                say("hpr_record_none: --mode %s, #5 %s for origin's tip: no record, no hint" % (mode, st.lower()),
+                    (shape(got) and got.get("pr") == 5 and records(env) == [] and HINT not in got.get("print"),
+                     repr((got, records(env)))))
+            for mode in ("new", "reused"):
+                r, env, s, at = pr_world("rec-misrooted-" + mode, mode)
+                got = pr(dict(env, **gh()), s, mode, "--misrooted-stdin", stdin=b"SPECS_PATH is misplaced\n")
+                say("hpr_record_none: --mode %s under misrooted: no record, no hint" % mode,
+                    (shape(got) and records(env) == [] and HINT not in got.get("print"), repr((got, records(env)))))
+
+        def record_key():
+            for what, label, fields, want in (
+                    ("the branch's own key of the run key set, not the longer one's", "",
+                     dict(keys=["ACME-1", "ACME-1-2"], commit_key="ACME-1-2"), "ACME-1"),
+                    ("a label that is the unit's key", "ACME-1", dict(keys=["ACME"]), "ACME-1"),
+                    ("else the run's commit key", "the PRD", dict(keys=[], commit_key="B-2"), "B-2"),
+                    ("null on a keyless run", "", dict(keys=[]), None)):
+                r, env, s, at = pr_world("rec-key-%d" % counter[0], "new", label=label)
+                with in_env(env):
+                    p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                    rec.update(fields)
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                pr(dict(env, **gh()), s, "new", label=label or None)
+                say("hpr_record_key: %s" % what, (recorded(env, r, pr=12, url=GH_URL + "/pull/12", key=want),
+                                                  repr(records(env))))
+
+        def record_refused():
+            r, env, s, at = pr_world("rec-refused", "new")
+            folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
+            os.makedirs(os.path.dirname(folder), exist_ok=True)
+            with open(folder, "w", encoding="utf-8") as fh:
+                fh.write("no folder\n")
+            got = pr(dict(env, **gh()), s, "new")
+            p = got.get("print") or [""]
+            start = NOT_RECORDED.partition("<reason>")[0]
+            say("hpr_record_refused: the records folder cannot be written: the row, its line and the path as ever, then "
+                "one warning line, then the hint",
+                (shape(got) and got.get("row") == "pr-opened" and got.get("pr") == 12 and len(p) == 4
+                 and p[:2] == [opened(12)] + beneath([NEW]) and p[2].startswith(start) and p[2].endswith(")")
+                 and len(p[2]) > len(start) + 1 and p[3] == HINT, repr(got)))
+            r, env, s, at = pr_world("rec-raises", "new")
+            host = _handoff_host()
+
+            def fails(*a, **k):
+                raise RuntimeError("two\nlines https://user:TOKEN@github.com/x")
+            real = globals()["_load_module"]
+            globals()["_load_module"] = lambda name: types.SimpleNamespace(write=fails) if name == "opened_prs" else real(name)
+            try:
+                with in_env(dict(env, **gh())):
+                    got = real("specs_git_handoff").handoff_pr(host, r.path, "/create-prd", s, OWN, "new", TITLE, BODY)
+            finally:
+                globals()["_load_module"] = real
+            p = got.get("print") or [""]
+            say("hpr_record_refused: whatever the write raises is one warning line, no credential in it",
+                (got.get("row") == "pr-opened" and len(p) == 4 and p[2].startswith(start) and "\n" not in p[2]
+                 and "TOKEN" not in p[2] and p[3] == HINT, repr(got)))
+
+        case("hpr_record", record_left)
+        case("hpr_record_none", record_none)
+        case("hpr_record_key", record_key)
+        case("hpr_record_refused", record_refused)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before

@@ -2611,8 +2611,8 @@
     "id": "hpr_hpr_no_slug",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return cannot(lines.PH_T[\"hand.pr.no-target\"])",
-    "new": "        return cannot(lines.PH_T[\"hand.pr.unread\"])",
+    "old": "        return left(cannot(lines.PH_T[\"hand.pr.no-target\"]))",
+    "new": "        return left(cannot(lines.PH_T[\"hand.pr.unread\"]))",
     "fails": "hpr_no_slug:"
   },
   {
@@ -2643,9 +2643,33 @@
     "id": "hpr_hpr_nopr_open_reused",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded])",
-    "new": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})])",
+    "old": "            return left(_hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded]))",
+    "new": "            return left(_hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})]))",
     "fails": "hpr_nopr_open_reused:"
+  },
+  {
+    "id": "hpr_hpr_record_not_opened",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return left(not_opened(why, more))",
+    "new": "        return not_opened(why, more)",
+    "fails": "hpr_record: --mode new, row pr-not-opened"
+  },
+  {
+    "id": "hpr_hpr_record_none",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first}))",
+    "new": "        return left(cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first})))",
+    "fails": "hpr_record_none:"
+  },
+  {
+    "id": "hpr_hpr_record_key",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                                 key=host.branch_key(branch, keys)[\"key\"] or rec.get(\"commit_key\"))",
+    "new": "                                 key=rec.get(\"commit_key\") or host.branch_key(branch, keys)[\"key\"])",
+    "fails": "hpr_record_key: the branch's own key"
   },
   {
     "id": "end_end_not_acted_line",

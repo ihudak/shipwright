@@ -16,8 +16,9 @@ again*); and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, 
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
-next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
-line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
+next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, §4.1's
+line of the row it reaches, and the record of the branch it leaves to merge. specs-git.py loads it only for
+require-on-main, branch-check, ignored, locate and handoff, and
 where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
 copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
 specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
@@ -3295,8 +3296,11 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     gated's not-opened form on PR not opened); on new, the paths act's commit carried beneath it; PR not opened in its
     no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). Every line
     it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
-    It moves and commits nothing and writes nothing in the record; its one write is gh pr create's. Returns _hr_out's
-    fields."""
+    Where the row leaves a pull request to merge or to open -- every one but a closed or merged one left as it is, and
+    none under misrooted -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
+    could not be written being one line, hand.pr.not-recorded, and never a change to the row, and hand.pr.after-merge is
+    the last line printed. It moves and commits nothing and writes nothing in the run's record; its writes are gh pr
+    create's and that record. Returns _hr_out's fields."""
     return _ha_labelled(host.lines, _hr_pr(host, root, command, started, branch, mode, title, body_file, label,
                                            misrooted_notice), label)
 
@@ -3352,6 +3356,15 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                  downstream(True)]
         return _hr_out(row="pr-not-opened", print=notes + [line] + _ha_beneath(lines, paths) + text)
 
+    def left(out):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to open
+        keys = [k for k in [label] + list(rec.get("keys") or []) if k and host.key_re.fullmatch(k)]
+        why = host.record_opened(root, forge, command, branch=branch, base=ctx.default, pr=out["pr"], url=out["url"],
+                                 key=host.branch_key(branch, keys)["key"] or rec.get("commit_key"))
+        if why is not None:
+            out["print"].append(lines.fill("hand.pr.not-recorded", {"<reason>": _hr_printable(lines, why)}))
+        out["print"].append(lines.PH_T["hand.pr.after-merge"])
+        return out
+
     def cannot(reason):  # the probe cannot answer
         if mode != "reused":
             return not_opened(reason)
@@ -3368,17 +3381,17 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
     except host.not_run:
         forge = {}
     if not forge.get("owner_repo"):
-        return cannot(lines.PH_T["hand.pr.no-target"])
+        return left(cannot(lines.PH_T["hand.pr.no-target"]))
     listed, why = _hr_probe(ctx, forge["owner_repo"], branch)
     if listed is None:
-        return cannot(why)
+        return left(cannot(why))
     opened = [p for p in listed if p["state"] == "OPEN"]
     if opened:
         n, url = opened[0]["number"], _hr_printable(lines, opened[0]["url"])
         if mode == "reused":
-            return _hr_out(row="nothing", pr=n, url=str(url), print=[recorded])
-        return _hr_out(row="pr-existed", pr=n, url=str(url),
-                       print=[row("hand.pr.existed", {"<n>": n, "<url>": url})] + _ha_beneath(lines, paths))
+            return left(_hr_out(row="nothing", pr=n, url=str(url), print=[recorded]))
+        return left(_hr_out(row="pr-existed", pr=n, url=str(url),
+                            print=[row("hand.pr.existed", {"<n>": n, "<url>": url})] + _ha_beneath(lines, paths)))
     more = []
     if mode != "new":
         with _no_lazy_fetch():
@@ -3394,7 +3407,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                            print=[_ha_with(recorded, [clause] + more)])
     n, url, why = _hr_create(ctx, forge, branch)
     if n is None:
-        return not_opened(why, more)
+        return left(not_opened(why, more))
     url = _hr_printable(lines, url)
-    return _hr_out(row="pr-opened", pr=n, url=str(url),
-                   print=[row("hand.pr.opened", {"<n>": n, "<url>": url}, more)] + _ha_beneath(lines, paths))
+    return left(_hr_out(row="pr-opened", pr=n, url=str(url),
+                        print=[row("hand.pr.opened", {"<n>": n, "<url>": url}, more)] + _ha_beneath(lines, paths)))
