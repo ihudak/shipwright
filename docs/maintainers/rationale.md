@@ -800,7 +800,7 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 
 ### docs-backlog-move
 
-**A unit moves only in the commit that finishes it.** So a page that never reached its commit step carries no unit id, and `/docs-workflows:docs-audit --refresh`, which matches a page to its unit by that id, never finds it.
+**A unit moves only in the commit that finishes it.** So a drafted page that never reached its commit step carries no unit id, and `/docs-workflows:docs-audit --refresh`, which matches a page to its unit by that id, never finds it.
 
 ### docs-backlog-specs
 
@@ -826,7 +826,7 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 
 **What `/docs-drift` says of a page is `drift-compare.py`'s.** The report is worth reading only if a page it could not compare never passes for an unchanged one. The rules keep that so, and keep a comparison from asking anybody for a password.
 
-**Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape; a second reader would sooner or later take a file the backlog runs refuse, or pass over a unit they find.
+**Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape and of the release notes' outline; a second reader would sooner or later take a file the backlog runs refuse, pass over a unit they find, or call a page changed that `/docs-write` would assemble the same.
 
 **Never a fetch.** The command fetches each clone once, under a time limit, before the comparison starts. In a partial clone git fetches what it lacks at a mere read, so any call of a comparison could reach a remote and ask for a password there, as a test once did in a window on the maintainer's desktop; and what git prints of a fetch that fails can hold the credential in `origin`'s URL. So the program's git can reach no remote, its messages are discarded, and the program words every cause itself.
 
