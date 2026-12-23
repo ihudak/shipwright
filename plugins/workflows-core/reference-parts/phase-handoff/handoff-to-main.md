@@ -2,7 +2,7 @@
 
 # Phase handoff — Shared Reference — entry point handoff-to-main
 
-This file holds entry point `handoff-to-main` of `phase-handoff`: §1, §2, §4.1, §4.2 and §4.3, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 464 lines long.
+This file holds entry point `handoff-to-main` of `phase-handoff`: §1, §2, §4.1, §4.2 and §4.3, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 466 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -131,6 +131,8 @@ Message `<KEY> <summary>`, matching the specs repo's own `<KEY|NOISSUE> <summary
 ### 2.6 Open the pull request
 
 Not reached where §2.1 set `remote: none` or `remote: unreachable` — §2.5 pushed nothing, and `gh` has no head branch to open a pull request from — nor where §2.5 did not run for want of a commit to push (§2.5): this run pushed nothing, and a reused branch already on `origin` keeps the pull request it has (§2.3) — save the two cases *An earlier session's push* and *A reused branch with no pull request*, below, name.
+
+**Every path through this section, one that skips to §4.2 included, ends at *Record the branch left to merge***, below.
 
 **First, derive `$OWNER_REPO`**, by §2.6.1's `owner-repo`; where it finds the remote no `gh` target, skip to §4.2 without calling `gh` — save in *A reused branch with no pull request*, whose last bullet words that case with no §4.2 instruction.
 

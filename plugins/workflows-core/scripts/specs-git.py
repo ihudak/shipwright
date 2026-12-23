@@ -6299,18 +6299,30 @@ def _tail_host():
                                  session_cost=lambda: _load_module("session-cost"))
 
 
-def _record_opened(repo, origin, command, **fields):
+def _record_opened(repo, origin, command, run, label=None, keep=False, **fields):
     """The record of a branch the handoff of /<name> <command> left to merge or to open (opened_prs.py, which says where
     and in what shape), for /workflows-core:after-merge: <repo>'s top level, <origin> as owner_repo_of gives it, the
-    command as command-namespaces.json qualifies it, and <fields>: branch, base, pr, url and key. None, or, whatever
-    stopped it, the reason on one line: a handoff never fails on its record."""
+    command as command-namespaces.json qualifies it, <fields> -- branch, base, pr and url -- and the key the branch is
+    named for: of <label>, which is an Epic's key where a run hands off one Epic after another, and the keys of <run>,
+    the run's record; else that record's commit key; else null, a value there that is no key being passed over. With
+    <keep>, a null pr takes the pr and url of the record already held for that branch. None, or, whatever stopped it, the
+    reason on one line: a handoff never fails on its record."""
+    def is_key(value):
+        return isinstance(value, str) and KEY_RE.fullmatch(value) is not None
+
     try:
         opened, state = _load_module("opened_prs"), _load_module("specs_git_state")
         with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
             plugin = next((p for p, names in json.load(fh).items() if command[1:] in names), None)
         if not origin.get("slug"):
             raise ValueError("origin names no repository")
-        opened.write(dict(fields, repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
+        keys, last = run.get("keys"), run.get("commit_key")
+        named = [k for k in [label] + (keys if isinstance(keys, list) else []) if is_key(k)]
+        old = opened.held(origin["host"], origin["slug"], fields["branch"]) if keep and fields["pr"] is None else None
+        if old:
+            fields.update(pr=old["pr"], url=old["url"])
+        opened.write(dict(fields, key=branch_key(fields["branch"], named)["key"] or (last if is_key(last) else None),
+                          repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
                           host=origin["host"], slug=origin["slug"], owner_repo=origin["owner_repo"],
                           url=redact_url(fields["url"]) if fields["url"] else None,
                           command="/%s:%s" % (plugin, command[1:]) if plugin else command, session=state.session_id(),

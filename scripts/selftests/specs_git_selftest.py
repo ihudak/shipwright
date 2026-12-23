@@ -24498,15 +24498,48 @@ exit 3
                      dict(keys=["ACME-1", "ACME-1-2"], commit_key="ACME-1-2"), "ACME-1"),
                     ("a label that is the unit's key", "ACME-1", dict(keys=["ACME"]), "ACME-1"),
                     ("else the run's commit key", "the PRD", dict(keys=[], commit_key="B-2"), "B-2"),
-                    ("null on a keyless run", "", dict(keys=[]), None)):
+                    ("null on a keyless run", "", dict(keys=[]), None),
+                    ("a damaged key set: null, the record and the pull request's line standing", "", dict(keys=7), None),
+                    ("a damaged key in the set is passed over", "", dict(keys=[5, None, "ACME-1"]), "ACME-1"),
+                    ("a damaged commit key: null", "", dict(keys=[], commit_key=["x"]), None)):
                 r, env, s, at = pr_world("rec-key-%d" % counter[0], "new", label=label)
                 with in_env(env):
                     p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
                     rec.update(fields)
                     state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
-                pr(dict(env, **gh()), s, "new", label=label or None)
-                say("hpr_record_key: %s" % what, (recorded(env, r, pr=12, url=GH_URL + "/pull/12", key=want),
-                                                  repr(records(env))))
+                got = pr(dict(env, **gh()), s, "new", label=label or None)
+                say("hpr_record_key: %s" % what, (shape(got) and got.get("row") == "pr-opened" and got["print"][-1] == HINT
+                                                  and recorded(env, r, pr=12, url=GH_URL + "/pull/12", key=want),
+                                                  repr((got, records(env)))))
+
+        def record_kept():
+            fails, old = dict(list_rc=1, list_err="no"), dict(pr=5, url=GH_URL + "/pull/5")
+            slug = "https://git.example.com/scm/proj/specs.git"
+            for what, mode, url, said, held, want in (
+                    ("--mode reused, the probe failing, keeps the number and url held", "reused", GH_URL, fails, old, old),
+                    ("--mode reused, no gh target, keeps them too", "reused", slug, {}, old, old),
+                    ("--mode reused, one open, records that one", "reused", GH_URL, "OPEN", old,
+                     dict(pr=7, url=GH_URL + "/pull/7")),
+                    ("--mode reused, none open and none created, keeps none: the probe answered", "reused", GH_URL,
+                     dict(create_rc=1, create_err="no"), old, {}),
+                    ("--mode new keeps none, since it can be a merged one's", "new", GH_URL, fails, old, {}),
+                    ("nor does --mode earlier", "earlier", GH_URL, fails, old, {}),
+                    ("an old record of another branch gives none", "reused", GH_URL, fails, dict(old, branch="prd/B-2-y"), {}),
+                    ("an old record that cannot be read is no failure", "reused", GH_URL, fails, None, {})):
+                r, env, s, at = pr_world("rec-kept-%d" % counter[0], mode, url=url)
+                there = (dict(host="git.example.com", slug="scm/proj/specs", owner_repo=None) if url == slug else {})
+                whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "owner_repo": "acme/specs",
+                              "branch": OWN, "base": "main", "kind": "specs", "command": "/x", "key": None,
+                              "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
+                with in_env(env):
+                    at_path = _load_module("opened_prs").write(dict(whole, **dict(old, branch=OWN)))
+                    with open(at_path, "w", encoding="utf-8") as fh:
+                        fh.write("{" if held is None else json.dumps(dict(whole, **held)))
+                listed = [pull(7, said, at)] if isinstance(said, str) else []
+                got = pr(dict(env, **gh(listed=listed, **(said if isinstance(said, dict) else {}))), s, mode)
+                say("hpr_record_kept: %s" % what,
+                    (shape(got) and got["print"][-1] == HINT and not [x for x in got["print"] if x.startswith("\u26a0")]
+                     and recorded(env, r, **dict(there, **want)), repr((got, records(env)))))
 
         def record_refused():
             r, env, s, at = pr_world("rec-refused", "new")
@@ -24542,6 +24575,7 @@ exit 3
         case("hpr_record", record_left)
         case("hpr_record_none", record_none)
         case("hpr_record_key", record_key)
+        case("hpr_record_kept", record_kept)
         case("hpr_record_refused", record_refused)
 
     def scenarios_tail(tmp):

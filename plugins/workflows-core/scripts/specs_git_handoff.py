@@ -3298,7 +3298,8 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
     Where the row leaves a pull request to merge or to open -- every one but a closed or merged one left as it is, and
     none under misrooted -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
-    could not be written being one line, hand.pr.not-recorded, and never a change to the row, and hand.pr.after-merge is
+    could not be written being one line, hand.pr.not-recorded, and never a change to the row; in reused, which pushed
+    nothing, a probe that cannot answer keeps the number a record of the branch already held. And hand.pr.after-merge is
     the last line printed. It moves and commits nothing and writes nothing in the run's record; its writes are gh pr
     create's and that record. Returns _hr_out's fields."""
     return _ha_labelled(host.lines, _hr_pr(host, root, command, started, branch, mode, title, body_file, label,
@@ -3356,10 +3357,9 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                  downstream(True)]
         return _hr_out(row="pr-not-opened", print=notes + [line] + _ha_beneath(lines, paths) + text)
 
-    def left(out):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to open
-        keys = [k for k in [label] + list(rec.get("keys") or []) if k and host.key_re.fullmatch(k)]
-        why = host.record_opened(root, forge, command, branch=branch, base=ctx.default, pr=out["pr"], url=out["url"],
-                                 key=host.branch_key(branch, keys)["key"] or rec.get("commit_key"))
+    def left(out, keep=False):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to open
+        why = host.record_opened(root, forge, command, rec, label, keep, branch=branch, base=ctx.default, pr=out["pr"],
+                                 url=out["url"])
         if why is not None:
             out["print"].append(lines.fill("hand.pr.not-recorded", {"<reason>": _hr_printable(lines, why)}))
         out["print"].append(lines.PH_T["hand.pr.after-merge"])
@@ -3381,10 +3381,10 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
     except host.not_run:
         forge = {}
     if not forge.get("owner_repo"):
-        return left(cannot(lines.PH_T["hand.pr.no-target"]))
+        return left(cannot(lines.PH_T["hand.pr.no-target"]), mode == "reused")
     listed, why = _hr_probe(ctx, forge["owner_repo"], branch)
     if listed is None:
-        return left(cannot(why))
+        return left(cannot(why), mode == "reused")
     opened = [p for p in listed if p["state"] == "OPEN"]
     if opened:
         n, url = opened[0]["number"], _hr_printable(lines, opened[0]["url"])

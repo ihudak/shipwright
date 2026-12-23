@@ -68,15 +68,20 @@ def _validated(rec):
     return {field: rec[field] for field in FIELDS}
 
 
+def _path_of(host, slug, branch):
+    """Where the record of <branch> of the origin <host>, <slug> stands."""
+    identity = "\n".join((host, slug, branch))
+    return os.path.join(folder(), hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24] + ".json")
+
+
 def write(rec):
     """Write <rec> over any record of its host, slug and branch, whole or not at all; the file's path. ValueError
     says why where it was not written."""
     rec = _validated(rec)
-    identity = "\n".join((rec["host"], rec["slug"], rec["branch"]))
     data = (json.dumps(rec, indent=2) + "\n").encode("utf-8")
     if len(data) > READ_CAP:
         raise ValueError("too large to be a record")
-    path = os.path.join(folder(), hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24] + ".json")
+    path = _path_of(rec["host"], rec["slug"], rec["branch"])
     try:
         os.makedirs(folder(), exist_ok=True)
         fd, temp = tempfile.mkstemp(dir=folder(), suffix=".tmp")
@@ -105,6 +110,15 @@ def _read(path):
     except (ValueError, RecursionError):
         raise ValueError("not JSON")
     return _validated(rec)
+
+
+def held(host, slug, branch):
+    """The record of <branch> of the origin <host>, <slug>, or None where there is none that can be read."""
+    try:
+        rec = _read(_path_of(host, slug, branch))
+    except (OSError, ValueError, TypeError):
+        return None
+    return rec if (rec["host"], rec["slug"], rec["branch"]) == (host, slug, branch) else None
 
 
 def read_all():

@@ -170,6 +170,8 @@ Message `<KEY> <summary>`, matching the specs repo's own `<KEY|NOISSUE> <summary
 
 Not reached where §2.1 set `remote: none` or `remote: unreachable` — §2.5 pushed nothing, and `gh` has no head branch to open a pull request from — nor where §2.5 did not run for want of a commit to push (§2.5): this run pushed nothing, and a reused branch already on `origin` keeps the pull request it has (§2.3) — save the two cases *An earlier session's push* and *A reused branch with no pull request*, below, name.
 
+**Every path through this section, one that skips to §4.2 included, ends at *Record the branch left to merge***, below.
+
 **First, derive `$OWNER_REPO`**, by §2.6.1's `owner-repo`; where it finds the remote no `gh` target, skip to §4.2 without calling `gh` — save in *A reused branch with no pull request*, whose last bullet words that case with no §4.2 instruction.
 
 **Then probe for an existing pull request** — this entry point's §2.2 rule 3 deliberately *reuses* an in-progress branch, and §2.2 says in as many words that collision is normal rather than exceptional, so a branch that already carries a pull request is the ordinary case here:

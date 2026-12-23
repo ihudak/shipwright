@@ -1556,6 +1556,9 @@ def group_records(tmp):
     want = hashlib.sha256(b"github.com\nacme/api\nfeat/A-1-x").hexdigest()[:24] + ".json"
     check(p1 == os.path.join(op.folder(), want), "the file name comes from host, slug and branch")
     check(op.read_all()[0][0] == dict(_rec(pr=7), path=p1), "a record reads back whole, with its path")
+    check(op.held("github.com", "acme/api", "feat/A-1-x") == _rec(pr=7), "the record of one branch is found")
+    check([op.held(*key) for key in (("github.com", "acme/api", "feat/other"), ("ghe.example", "acme/api", "feat/A-1-x"),
+                                     (None, None, None))] == [None] * 3, "and another's is not")
     check(op.write(op.read_all()[0][0]) == p1 and "path" not in json.loads(_record_texts()),
           "a record read back can be written, and its path is not stored")
     for name, kw in (("an unsafe branch", {"branch": "--upload-pack=x"}), ("an unsafe base", {"base": "a;b"}),

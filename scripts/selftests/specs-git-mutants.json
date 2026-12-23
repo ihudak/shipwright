@@ -2611,8 +2611,8 @@
     "id": "hpr_hpr_no_slug",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return left(cannot(lines.PH_T[\"hand.pr.no-target\"]))",
-    "new": "        return left(cannot(lines.PH_T[\"hand.pr.unread\"]))",
+    "old": "        return left(cannot(lines.PH_T[\"hand.pr.no-target\"]), mode == \"reused\")",
+    "new": "        return left(cannot(lines.PH_T[\"hand.pr.unread\"]), mode == \"reused\")",
     "fails": "hpr_no_slug:"
   },
   {
@@ -2666,10 +2666,18 @@
   {
     "id": "hpr_hpr_record_key",
     "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                                 key=host.branch_key(branch, keys)[\"key\"] or rec.get(\"commit_key\"))",
-    "new": "                                 key=rec.get(\"commit_key\") or host.branch_key(branch, keys)[\"key\"])",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        opened.write(dict(fields, key=branch_key(fields[\"branch\"], named)[\"key\"] or (last if is_key(last) else None),",
+    "new": "        opened.write(dict(fields, key=(last if is_key(last) else None) or branch_key(fields[\"branch\"], named)[\"key\"],",
     "fails": "hpr_record_key: the branch's own key"
+  },
+  {
+    "id": "hpr_hpr_record_kept",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return left(cannot(why), mode == \"reused\")",
+    "new": "        return left(cannot(why), True)",
+    "fails": "hpr_record_kept: --mode new keeps none"
   },
   {
     "id": "end_end_not_acted_line",
