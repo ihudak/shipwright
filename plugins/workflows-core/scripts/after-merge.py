@@ -2786,7 +2786,7 @@ def group_check(tmp):
     check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
                        merged_head=OID, later=0, merged_into="main", default="main", default_ref="origin/main",
                        above=False, offline=False, host_answer="answered", merge_commit="b" * 40, on_origin=True,
-                       merged_at="2026-12-22T12:00:00Z", loose=False, dropped=False, replaced=False,
+                       merged_at="2026-12-22T12:00:00Z", loose=False, dropped=False, replaced=False, lacks=None,
                        folder=None, unit_folder=None),
           "an item holds the whole record, the pull request found and its state")
     check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
