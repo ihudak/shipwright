@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.7] — 2026-12-23
+
+With `workflows-core` 1.122.0.
+
+### Changed
+
+- **`/document` and `/release-notes`** list a stale link that concerns only other Epics as a note, apart from the ones to act on.
+
 ## [1.56.6] — 2026-12-22
 
 Pages only; no command changes (`workflows-core` 1.118.1).
