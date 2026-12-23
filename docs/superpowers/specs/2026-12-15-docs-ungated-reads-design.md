@@ -1,6 +1,29 @@
 # The small docs-workflows batch — DOCS-UNGATED-READS, NO-REF-WORDING, the profile's untracked copy — design
 
-Date: 2026-12-15. Status: **draft, revision 4** — for the maintainer's approval (a hard gate: nothing is built before it). Every `file:line` is at `origin/main` `26616f10c` (`docs-workflows` 1.55.0, `workflows-core` 1.114.4, `product-workflows` 3.99.10, `dev-workflows` 4.73.3), re-found by phrase.
+Date: 2026-12-15. Status: **approved by the maintainer 2026-12-23, all fourteen recommendations; narrowed the same day by revision 5**, which says what is left to build. Below revision 5, the text is revision 4 as approved, and every `file:line` there is at `origin/main` `26616f10c` (`docs-workflows` 1.55.0, `workflows-core` 1.114.4, `product-workflows` 3.99.10, `dev-workflows` 4.73.3), re-found by phrase.
+
+**Revision 5 — what is left (2026-12-23, measured at `origin/main` `2e848a580`: `docs-workflows` 1.56.6, `workflows-core` 1.121.0, `product-workflows` 3.101.0, `dev-workflows` 4.73.12).** While revision 4 waited for approval, the docs-workflows to-fix release (`docs-workflows` 1.56.0, merged 2026-12-18 to 2026-12-19) closed DOCS-UNGATED-READS and NO-REF-WORDING, and GIT-G1 Part 3 batch 2b shipped the suffixed own branch. **Only the items in the second table are built. Where revision 4 and what shipped differ, what shipped stands**: it shipped under the maintainer's own answers of 2026-12-15.
+
+| Already on main | How it shipped |
+|---|---|
+| D1.1 and D1.2's reads, D1.3's default-branch read, D1.4, D1.5, D1.6, D2 | `docs-workflows` 1.56.0. `in its folder and on no ref` counts 0 outside the CHANGELOGs |
+| Q1, Q1b, Q2, Q3, Q5, Q12 | the same release with `workflows-core` 1.114.6. Q3 covers `prd.md` alone, on a branch `branch-key` resolves to the PRD |
+| Q4 | as the sentence, revision 4's stated alternative, in `/create-prd`, `/update-prd` and `next-phase-offer`. Not reopened |
+| Q11 | `/document` and `/release-notes` read each file where it stands, and `/docs-audit` skips |
+| Q13, and the SUFFIX-CHAIN lead's rule-3 half | GIT-G1 Part 3 batch 2b (`phase-handoff` §6.1 and §2.2 rule 4) |
+| A `prd.md` in the folder that has not landed | a `Landed copy:` line and a report line, never a stop. So `DOCUMENT_PRD_NOT_LANDED`, `RELEASE_NOTES_PRD_NOT_LANDED` and Q3's landing are **not built** |
+
+| # | Left to build | The answer it follows | Measured |
+|---|---|---|---|
+| L1 | The docs profile's *A pull the redaction stops* step 1 reads an untracked copy by its blob, and step 4 says an untracked profile blocks the pull whatever its bytes | D3, Q8 | the schema's step 1 still runs `diff --quiet` alone, and step 4 still hedges |
+| L2 | `document-lineage` §6 step 6's checkout test: dropped for `/document`; kept for `/release-notes` only for the `prd.md` it reads from its own branch, comparing `<default-ref>` with HEAD | Q7 | the text still says "the caller writes from the checkout's copies", which is false since 1.56.0, so `current` is withheld over a copy no run read |
+| L3 | `/conformance`'s offers of `/document` and `/release-notes` carry `<merge-clause>` where its handoff carried a document they read at the default branch | Q9 | its Phase 7 still says "the two documentation commands gate none", and so gives no clause |
+| L4 | `/release-notes`' `run_phase` reads the presence of `specification.md` and `design.md` in the copy Phase 3 reads | Q6 | still a working-tree glob |
+| L5 | The commit scan's `workitem_key` tokens are read from the copy the run reads, in both commands, and `phase-handoff` §5 rule 2 names the read | Q10, Q1 | both still say "read off a folder this run resolved or listed" |
+| L6 | On a read-only specs mount, `/docs-write`, `/docs-verify` and `/docs-audit` resolve `<default-ref>` by `specs-repo-git` §3.2 with no fetch | Q14, D1.3 | in a scratch repository with `.git` unwritable, `start` returns `gate: read-only` and `default_ref: null` while `origin/main` resolves. `/docs-audit` now skips its whole specs inventory there, which it read before 1.56.0 |
+| L7 | `DOCUMENT_NO_PRD` and `RELEASE_NOTES_NO_PRD` look on the refs before they name `/create-prd`: a `prd.md` on the default branch or on a plugin branch gets that copy's landing or switch, never a second PRD | D1.1's *it never names `/create-prd`* | both test the file's presence in the working tree alone |
+
+**Release, revised:** patch releases of `docs-workflows` (L1, L4 to L7), `workflows-core` (L2, L5) and `dev-workflows` (L3); `product-workflows` is not touched. The versions are taken at build time above `origin/main`. **GIT-G1 edits left:** L5's one clause in `phase-handoff` §5 rule 2, approved by name as Q1. Section 9's tests 1, 6 (the offer), 7, 10 (the read-only mount), 10a and 11 still apply, and so does the lineage half of Q7.
 
 **Revision 2** answers the Fable review of revision 1 (`f04482b9c`; `.superpowers/sdd/2026-12-15-docs-ungated-reads/design-review.md`, verdict *Revise*) under the controller's rulings (`design-rev2-brief.md`, same directory):
 - **C1.** Q3's exception is now defined by what the handoff carries: HEAD's committed copy on any unmerged `prd/` branch of the PRD folder, suffix included, with those paths in `inputs_read`. Row B is dropped as its precedent. The suffix state is added to the measured states and the tests.
