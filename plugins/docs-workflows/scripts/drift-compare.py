@@ -40,10 +40,11 @@ file, or stands behind a link, exits 2; no page ends a run.
 code and specs_paths are what docs-workflows' backlog-run reference tests in section 5, steps 2 and 5, for a run whose
 $SPECS_PATH is unset or empty; a run that has one tests a clone against it, and neither of these decides anything
 there. code is true where a surface of kind role, task, concept, reference or service names that repo in its evidence
-and no decision or release surface does: what such a surface names is the specs repository's. specs_paths holds, over
+and no decision or release surface does: what such a surface names is the specs repository's; where it is false, a run
+with no $SPECS_PATH does not admit the repository. specs_paths holds, over
 the whole backlog, the path of each sources[] entry a decision or release surface's evidence names, each path once,
-and null after them where one could not be read: a caller with no specs path of its own then admits no clone. It is
-null where the surfaces, or the kind of one, cannot be read, or that kind is none of the seven; where the evidence of
+and null after them where one could not be read: a caller with no specs path of its own then admits no clone. The
+null stands there where the surfaces, or the kind of one, cannot be read, or that kind is none of the seven; where the evidence of
 a decision or release surface cannot be read; where an entry one names has no path; and where one names a repo no
 entry holds while an entry of sources[] has no repo, being out of form or lacking the key.
 
@@ -208,7 +209,7 @@ def _bare(text):
 
 def _said(lines):
     """`lines` less each that is blank or a comment."""
-    return [line for line in lines if line.strip(" \t") and line.lstrip(" \t")[0] != "#"]
+    return [line for line in lines if line.strip(" \t") and (line.lstrip(" \t")[0] != "#" or "\r" in line)]
 
 
 def _items(lines):
@@ -535,6 +536,7 @@ def _page_bytes(top, rel):
             below = os.open(seg, BL._DIR_FLAGS, dir_fd=fd)
             os.close(fd)
             fd = below
+        os.stat(segs[-1], dir_fd=fd, follow_symlinks=False)  # a folder that can be listed and not entered: no "missing"
         return BL._read_file_at(fd, segs[-1], sys.maxsize - 1, "page-missing", "page-unreadable")[0]
     except OSError as e:
         gone = e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG)
@@ -1075,6 +1077,7 @@ def case_front_out_of_form(tmp):
                        ("spread-tab-inside", _spread(FLOW_CODE).replace("a b", "a\tb")),
                        ("two-commas", FLOW_CODE.replace(" }", ",, }")), ("comma-first", "{ , kind: code }")):
         rows["entry-" + name] = ("%s\n  - %s\n  - %s" % (good, item, FLOW_ARD), [CODE, bad, ARD])
+    rows["comment-with-cr"] = ("%s\n  # note\r  - %s" % (good, FLOW_ARD), [bad])
     rows["stray-line"] = ("\n- %s\nstray\n- %s" % (FLOW_CODE, FLOW_ARD), [bad, ARD])
     rows["entry-column-0-tab"] = ("\n- %s\n-\t%s\n- %s" % (FLOW_CODE, FLOW_CODE, FLOW_ARD), [CODE, bad, ARD])
     got = _paged(tmp, {name: _page(text) for name, (text, _) in rows.items()})
@@ -1142,15 +1145,15 @@ def case_page_states(tmp):
     _fx(top, "add", "docs/null.md")
     _fx(top, "commit", "-qm", "null")
     _eq(why("docs/null.md", "null"), None, "an id is compared as it is written")
-    for rel, mode in (("good.md", 0o644), ("shut", 0o755)):
+    for rel, mode, shut in (("good.md", 0o644, 0), ("shut", 0o755, 0), ("shut", 0o755, 0o444)):
         path = os.path.join(docs, rel)
-        os.chmod(path, 0)
+        os.chmod(path, shut)
         try:
-            if os.access(path, os.R_OK):
-                print("     page_states: this user reads what has mode 0, so docs/%s is not tested as unreadable" % rel)
+            if os.access(path, os.X_OK if shut else os.R_OK):
+                print("     page_states: this user passes mode %o, so docs/%s is not tested as unreadable" % (shut, rel))
             else:
                 _eq(why("docs/good.md" if rel == "good.md" else "docs/shut/page.md"), "page-unreadable",
-                    "docs/%s, mode 0" % rel)
+                    "docs/%s, mode %o" % (rel, shut))
         finally:
             os.chmod(path, mode)
     # A clean filter git must run and cannot, over a page whose time of its last write is not the index's.
