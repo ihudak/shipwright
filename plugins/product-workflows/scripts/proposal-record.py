@@ -31,7 +31,8 @@ path -- "no-record" where it holds none -- and with --working-copy too the worki
 a run wrote and has not handed off. With --ref and no --working-copy, where the commit holds the
 proposal, "working_copy" is "same" where its working copy is the commit's, "current" where it differs
 and its own record reads current at the commit (a re-priced proposal not yet landed), "unread" where a
-filter covers it, so that whether it differs cannot be told, else "other". A
+filter covers it, so that whether it differs cannot be told, and its record shows no re-pricing, else
+"other". A
 record line whose path names no file under the folder on every system is never opened: it is no
 input's, so it reads "removed".
 land: writes each input the ref holds to <into>, at its path relative to the folder -- an umbrella's
@@ -57,8 +58,8 @@ the inputs are those on disk now. On a specs root that is no git work tree there
 --ref is ignored there, and land writes and names nothing. A ref naming no commit cannot run.
 
 The input sets and the record's grammar are the plugin's proposal-format reference, section 15. The
-ids are git blob ids -- `git hash-object` ids for a working-tree file -- so one content checked out
-with CRLF or with LF hashes alike inside a repository. Python standard library only.
+ids are git blob ids -- `git hash-object` ids for a working-tree file no filter driver covers
+("Filters", below) -- so one content checked out with CRLF or with LF hashes alike inside a repository. Python standard library only.
 
 Git is read through git-read.py, the copy beside this file, which runs no program the repository's
 configuration names and fetches nothing: where a partial clone lacks what a read needs, the script
@@ -1468,7 +1469,8 @@ def case_git_runs_nothing_the_configuration_names(tmp):
 
 def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
     # plain git, which runs the filter, says what each id is, and whether each working copy differs
-    states = ("as committed", "touched", "edited", "staged", "written back", "not tracked", "assumed unchanged", "deleted", "a link")
+    states = ("as committed", "touched", "edited", "staged", "written back", "not tracked", "assumed unchanged", "deleted", "a link",
+              "a link, as committed")
     for n, (below, name, state) in enumerate((b, f, s) for b in ("", "below") for f in ("specifications/PRD-1/prd.md", PROFILE_REL) for s in states):
         top = os.path.join(tmp, str(n))
         specs = os.path.join(top, below) if below else top
@@ -1479,6 +1481,9 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
         _git(top, "init", "-q")
         _git(top, "config", "filter.up.clean", "tr a-z A-Z")
         _put(os.path.join(top, ".gitattributes"), "prd.md filter=up\n*.yml filter=up\n")
+        if state == "a link, as committed":  # the index holds the id of where it points, never the content's
+            os.rename(path, path + ".real")
+            os.symlink(os.path.basename(path) + ".real", path)
         head = _commit(top)
         if state in ("edited", "staged", "written back", "assumed unchanged"):
             text = _read(path)
@@ -1506,13 +1511,34 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
             assert "cannot identify " + name in str(e) and state not in ("as committed", "staged", "deleted"), (below, name, state, str(e))
         else:
             assert got.get(key) == real and got["decisions.md"] == _blob(b"abc\n") and state in ("as committed", "staged", "deleted"), (below, name, state, got, real)
-        if name != PROFILE_REL:
+        if name != PROFILE_REL and state != "a link, as committed":
             out = land(specs, folder, None, [], head, os.path.join(tmp, "into"))
             differs = [] if state in ("as committed", "touched", "written back", "not tracked") else [name]
             unread = [name] if state in ("touched", "edited", "written back", "not tracked") else []
             if state == "assumed unchanged":  # git is told not to look, and says what the index holds
                 differs = []
             assert out["unread"] == unread and out["differs"] == [p for p in differs if p not in unread], (below, state, out)
+
+
+def case_a_covered_proposal_priced_again_is_told_by_its_record(tmp):
+    specs, folder = _slice(tmp)
+    _git(specs, "config", "filter.up.clean", "sed s/Text/TEXT/")
+    _put(os.path.join(specs, ".gitattributes"), "proposal.md filter=up\n")
+    prop, rec = _stamped(tmp, specs, folder)
+    head = _commit(specs)
+    says = lambda ref: check(specs, prop, None, ref=ref)["working_copy"]
+    assert says(head) == "same", says(head)
+    os.utime(prop, (1, 1))
+    assert says(head) == "unread", "its record is the commit's, and says nothing"
+    _put(os.path.join(folder, "decisions.md"), "# Decided since\n")
+    _git(specs, "add", "--", os.path.relpath(os.path.join(folder, "decisions.md"), specs))
+    _git(specs, "commit", "-q", "-m", "decided")
+    head = _git(specs, "rev-parse", "HEAD").strip()
+    os.utime(prop, (2, 2))  # the commit had git look at it again
+    assert says(head) == "unread" and check(specs, prop, None, ref=head)["current"] is False, check(specs, prop, None, ref=head)
+    _put(rec, record(specs, folder, None, [], ref=head))
+    stamp(prop, rec)
+    assert says(head) == "current", "priced again, and not landed"
 
 
 def case_what_a_partial_clone_lacks_is_never_read_as_not_there(tmp):
@@ -1523,7 +1549,8 @@ def case_what_a_partial_clone_lacks_is_never_read_as_not_there(tmp):
     _put(os.path.join(folder, "decisions.md"), "# Decided since\n")
     _put(os.path.join(folder, "proposal.md"), _read(os.path.join(folder, "proposal.md")).replace("Text", "Texts"))
     last, want = _commit(specs), None
-    for name, clone in _load("architecture-harvest").lab_partial(specs, tmp):
+    clones, fetched = _load("architecture-harvest").lab_partial(specs, tmp)
+    for name, clone in clones:
         there = os.path.join(clone, os.path.relpath(folder, specs))
         os.makedirs(there)
         got = _asked_of(clone, there, os.path.join(tmp, "into"), first, last)
@@ -1534,6 +1561,7 @@ def case_what_a_partial_clone_lacks_is_never_read_as_not_there(tmp):
             assert a == b or ":" in name and (isinstance(a, str) and "partial clone" in a or n % 4 == 3), (name, n, a)
         if ":" in name:
             assert any(a != b for a, b in zip(got, want)), "this clone lacks nothing the calls read"
+    assert not fetched(), "a read fetched"
 
 
 def case_a_repository_git_does_not_read_is_not_taken_for_none(tmp):
@@ -1559,8 +1587,20 @@ def case_a_repository_git_does_not_read_is_not_taken_for_none(tmp):
         del os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"]
     os.rename(os.path.join(specs, ".git"), other)
     _put(os.path.join(specs, ".git"), "gitdir: %s\n" % os.path.join(tmp, "nowhere"))
-    refused("git")
+    refused("read")
     os.remove(os.path.join(specs, ".git"))
+    os.rename(other, os.path.join(specs, ".git"))
+    for part in ("HEAD", "objects", "refs"):
+        os.rename(os.path.join(specs, ".git", part), other)
+        if part == "HEAD":
+            for held in ("", "garbage"):
+                _put(os.path.join(specs, ".git", part), held)
+                refused("does not read")
+            os.remove(os.path.join(specs, ".git", part))
+        refused("does not read")
+        os.rename(other, os.path.join(specs, ".git", part))
+    shutil.rmtree(os.path.join(specs, ".git"))
+    os.mkdir(os.path.join(specs, ".git"))  # empty, which git passes over
     _open.cache_clear()
     # in no repository, with a filter the operator's own configuration defines, as git-lfs's is
     _put(os.path.join(specs, ".gitattributes"), "*.md filter=up\n")
@@ -1898,11 +1938,22 @@ def _commit_at(specs, ref):
 
 def _in_repository(specs):
     """Whether the specs root is in a git work tree. A repository git does not read -- another user's, or one whose
-    configuration or .git file is broken -- is not taken for none: the script cannot run."""
+    configuration, .git file or .git folder is broken -- is not taken for none: the script cannot run."""
     run = _git_run(specs, "rev-parse", "--is-inside-work-tree", env={"LC_ALL": "C"})
-    if run.returncode != 0 and b"not a git repository (or any" not in run.stderr:
-        raise Unrunnable("git does not read %s: %s" % (specs, _quoted(run.stderr.decode("utf-8", "replace"))))
+    if run.returncode != 0 and (b"not a git repository (or any" not in run.stderr or _dot_git(specs)):
+        raise Unrunnable("git does not read %s: %s" % (_dot_git(specs) or specs, _quoted(run.stderr.decode("utf-8", "replace"))))
     return run.stdout.strip() == b"true"
+
+
+def _dot_git(folder):
+    """The nearest .git at the folder or above it that holds anything, or None."""
+    while True:
+        at = os.path.join(folder, ".git")
+        if os.path.isfile(at) or os.path.isdir(at) and os.listdir(at):
+            return at
+        if os.path.dirname(folder) == folder:
+            return None
+        folder = os.path.dirname(folder)
 
 
 class RefTree:
@@ -2358,22 +2409,26 @@ def _blob_at(specs, commit, rel):
     return None
 
 
-def _working_copy(specs, proposal, rel, oid, brd_key, commit):
+def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
     """The proposal's working copy against the commit's, by phase-handoff section 3.2's worktree test:
     "same" where it is the commit's; "current" where it differs and its own record reads current at the
     commit -- a re-priced proposal not yet landed, which landing makes the commit's; "unread" where a filter
-    covers it, so that whether it differs cannot be told; "other" otherwise."""
+    covers it, so that whether it differs cannot be told, unless its record differs from the one in the commit's
+    text; "other" otherwise."""
     differs, unread = _differs(specs, commit, {rel: oid})
-    if not differs:
-        return "unread" if unread else "same"
+    if not differs and not unread:
+        return "same"
+    rest = "unread" if unread else "other"
     if _plain_file(proposal):
         try:
-            own = _check_text(specs, os.path.dirname(proposal), _read(proposal), brd_key, commit)
+            mine = _read(proposal)
+            own = _check_text(specs, os.path.dirname(proposal), mine, brd_key, commit)
         except UnicodeError:
-            return "other"
-        if own["basis"] == "content" and own["current"]:
+            return rest
+        if own["basis"] == "content" and own["current"] and (
+                differs or parse(mine, brd_key is not None) != parse(text, brd_key is not None)):
             return "current"
-    return "other"
+    return rest
 
 
 def check(specs, proposal, brd_key, ref=None, working_copy=False):
@@ -2395,7 +2450,7 @@ def check(specs, proposal, brd_key, ref=None, working_copy=False):
     except UnicodeDecodeError:
         raise Unrunnable("%s at %s is not UTF-8 text" % (rel, commit))
     out = _check_text(specs, folder, text, brd_key, commit)
-    out["working_copy"] = _working_copy(specs, proposal, rel, held[0], brd_key, commit)
+    out["working_copy"] = _working_copy(specs, proposal, rel, held[0], text, brd_key, commit)
     return out
 
 

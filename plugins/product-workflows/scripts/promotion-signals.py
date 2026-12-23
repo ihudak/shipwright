@@ -709,15 +709,15 @@ def selftest():
         asked = [("--signals", "--layout", "prd"), ("--reconcile", "--arch", None, "--arch-ref", "main")]
         with tempfile.TemporaryDirectory() as lab:
             ran = H.lab_hostile(tmp, lab)
-            want, clones = {}, [("hostile", tmp)] + list(H.lab_partial(tmp, lab))
-            for name, folder in clones[1:] + clones[:1]:
+            want, (clones, fetched) = {}, H.lab_partial(tmp, lab)
+            for name, folder in clones + [("hostile", tmp)]:
                 for a in asked:
                     r = cli("--specs", folder, "--ref", "main", *(x or folder for x in a))
                     if name == "full":
                         want[a] = r.stdout
                     check(r.returncode == 0 and r.stdout and r.stdout == want[a] or ":" in name and r.returncode == 2 and b"partial clone" in r.stderr and not r.stdout,
                           "a %s clone answers %s as a full one does, or says what it lacks: %r" % (name, a[0], (r.returncode, r.stdout[:200], r.stderr)))
-            check(ran() == [], "no program run")
+            check(ran() == [] and not fetched(), "no program run, and nothing fetched")
 
     # ---- an exit 2 prints one line, however many lines git's error spans: callers quote that line
     real, argv = globals()["signals"], sys.argv

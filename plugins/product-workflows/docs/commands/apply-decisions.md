@@ -49,7 +49,7 @@ flowchart TD
 - **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Its checkout must be clean, on its default branch and level with origin. A completed run returns it to that branch.
 - **`$SPECS_PATH`**, read on its default branch. With no team knowledge base there, the run works from the ADRs and from the ARDs' statements and reviews, and names the ARD decisions it leaves out.
 - **`python3`** — what is waiting is found by the bundled script `scripts/architecture-apply.py`. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
-- **A full clone** of both repositories. In a partial one, made with `--filter`, the run stops where a file or folder it needs was never fetched, and says so: it fetches nothing for a read, and runs no program the repository's own git configuration names.
+- **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it. The run's other git calls are plain ones.
 - **`$REPOS_PATH`** (optional): code clones, to tell what is built from what is not.
 - **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself.
 

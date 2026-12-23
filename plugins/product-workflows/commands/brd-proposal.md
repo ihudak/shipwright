@@ -346,7 +346,7 @@ slice's working copy of `proposal.md` stands against that copy, by the worktree 
 `differs` applies (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.3): `same`; `current` — it differs, and its own record reads current at
 `<default-ref>`: a re-priced proposal not yet landed, which landing would make the one rolled up;
 `unread` — git-lfs or another filter covers it and no filter is run here, so whether it differs could
-not be told, which the walk's picture says; or `other`. A proposal that reconciled
+not be told, and its record shows no re-pricing, which the walk's picture says; or `other`. A proposal that reconciled
 against a baseline this machine cannot compare — outside the specs repository, or not on this
 machine — also returns it under `unverifiable`: say so in the walk's picture, since that
 reconciliation is not checked. **What landed counts, and a working copy no merge carried does

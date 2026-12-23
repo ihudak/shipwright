@@ -114,6 +114,7 @@ def _lacks(root):
     return "; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter" if partial(root) else ""
 
 
+@functools.cache
 def partial(root):
     """Whether the clone may lack objects it knows of. Listed whole and matched here: git matches a pattern of keys in the
     caller's locale, and misses a name that is not in it."""
@@ -128,7 +129,7 @@ def git_bytes(root, *args, settings=(), none=None):
     if none is not None and r.returncode == none:
         return None
     if r.returncode:
-        raise Abort("git %s: %s%s" % (" ".join(args), quoted(r.stderr.decode("utf-8", "replace")) or "exit %d" % r.returncode, _lacks(root)))
+        raise Abort("%s: git %s: %s%s" % (root, " ".join(args), quoted(r.stderr.decode("utf-8", "replace")) or "exit %d" % r.returncode, _lacks(root)))
     return r.stdout
 
 
@@ -145,10 +146,29 @@ def changes(root, precompose=None):
         raise Abort("%s: its status could not be read: %s%s" % (root, quoted(str(e)), _lacks(root)))
 
 
+def refs(root, *args):
+    """The refs `for-each-ref <args>` lists. git leaves out one whose content it cannot read, with a word on stderr and exit
+    0; that stops the run. One that names a branch which is not there, as a pruning fetch leaves origin/HEAD, holds nothing."""
+    r = subprocess.run(GR.argv(inert(root), "for-each-ref", "--format=%(refname)", *args), env={**inert(root).env, "LC_ALL": "C"},
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    said = r.stderr.decode("utf-8", "replace")
+    lost = re.findall(r"ignoring broken ref (\S+)", said)
+    if r.returncode or lost:
+        raise Abort("%s: git cannot read %s" % (root, "the ref " + lost[0] if lost else "its refs: " + quoted(said)))
+    return r.stdout.decode("utf-8", "replace").split()
+
+
 def commit_of(root, ref):
-    """The full sha of the commit <ref> names, or None where it names none."""
+    """The full sha of the commit <ref> names, or None where there is no such ref. A ref that names a commit this clone does
+    not hold, or that git cannot read, stops the run: git's exit code is the same for all three."""
     out = git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}", none=1)
-    return out.strip() if out else None
+    if out:
+        return out.strip()
+    if git(root, "rev-parse", "--verify", "--quiet", ref, none=1):
+        raise Abort("%s: %s names no commit this clone holds" % (root, ref))
+    full = (git(root, "symbolic-ref", "--quiet", ref, none=1) or "").strip() if ref == "HEAD" else ref
+    refs(root, *(at + full for at in ("", "refs/heads/", "refs/remotes/", "refs/tags/")))
+    return None
 
 
 def check_top(root):
@@ -743,14 +763,12 @@ def harvest(root, ref, layout="vi", write=False):
 
 
 def unmerged(root, sha, *patterns):
-    """The refs under <patterns> that <sha> does not contain. git leaves out of the list, with exit 0, one whose commit this
-    clone does not hold; that stops the run."""
-    def refs(*which):
-        return git(root, "for-each-ref", "--format=%(refname)", *which, *patterns).split()
-    out = refs("--no-merged", sha)
-    lost = sorted(set(refs()) - set(out) - set(refs("--merged", sha)))
+    """The refs under <patterns> that <sha> does not contain. git leaves out of both lists, with exit 0, one whose commit
+    this clone does not hold; that stops the run."""
+    out = refs(root, "--no-merged", sha, *patterns)
+    lost = sorted(set(refs(root, *patterns)) - set(out) - set(refs(root, "--merged", sha, *patterns)))
     if lost:
-        raise Abort("%s names a commit this clone does not hold" % lost[0])
+        raise Abort("%s: %s names no commit this clone holds" % (root, lost[0]))
     return out
 
 
@@ -827,18 +845,26 @@ def lab_hostile(repo, tmp, clean="cat"):
 
 
 def lab_partial(source, tmp):
-    """Yields (name, folder) for three clones of <source> with nothing checked out: a full one, whose answers are the ones to
-    compare with, and two that leave content out. Each one's remote names a program to be served by; fails where a read
-    ran it."""
+    """([(name, folder)] of three clones of <source> with nothing checked out: a full one, whose answers are the ones to
+    compare with, and two that leave content out; fetched(), whether a read since ran the program each one's remote names to
+    be served by)."""
     _plain(source, "config", "uploadpack.allowFilter", "true")
+    clones, left = [], os.path.join(tmp, "fetched")
     for name in ("full", "blob:none", "tree:0"):
-        folder, left = os.path.join(tmp, "clone-" + name.replace(":", "-")), os.path.join(tmp, "fetched")
+        folder = os.path.join(tmp, "clone-" + name.replace(":", "-"))
         _plain(tmp, "clone", "-q", "--no-checkout", *(["--filter=" + name] if ":" in name else []), "file://" + os.path.realpath(source), folder, check=True)
         _plain(folder, "config", "remote.origin.uploadpack", "echo x >> '%s'; false" % left)
         _plain(folder, "config", "protocol.file.allow", "always")
-        yield name, folder
-        if os.path.exists(left):
-            raise AssertionError("a read in a %s clone ran the remote's program" % name)
+        clones.append((name, folder))
+    return clones, lambda: os.path.exists(left)
+
+
+def lab_fetch(folder, *args):
+    """A plain git call in a clone of lab_partial's that may fetch."""
+    server = _plain(folder, "config", "remote.origin.uploadpack").stdout.decode().rstrip("\n")
+    _plain(folder, "config", "--unset", "remote.origin.uploadpack")  # git goes by the first one it is given
+    _plain(folder, *args, check=True)
+    _plain(folder, "config", "remote.origin.uploadpack", server)
 
 
 def selftest():
@@ -1281,7 +1307,8 @@ def selftest():
         asked = (("--pending-kb",), ("--dry-run",))
         want = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
         check(json.loads(want[0])["pending"] == ["kb/harvest-b"], "one kb/ branch waits: %r" % want[0])
-        for name, folder in lab_partial(repo, tmp):
+        clones, fetched = lab_partial(repo, tmp)
+        for name, folder in clones:
             for branch in ("kb/harvest-a", "kb/harvest-b"):
                 git(folder, "branch", "-q", branch, "origin/" + branch)
             git(folder, "update-ref", "-d", "refs/remotes/origin/kb/harvest-a"), git(folder, "update-ref", "-d", "refs/remotes/origin/kb/harvest-b")
@@ -1289,17 +1316,57 @@ def selftest():
                 r = cli("--specs", folder, "--ref", "main", *a)
                 check(r.returncode == 0 and r.stdout == w or r.returncode == 2 and b"partial clone" in r.stderr and not r.stdout,
                       "a %s clone answers %s as a full one does, or says what it lacks: %r" % (name, a[0], (r.returncode, r.stdout[:200], r.stderr)))
+        # a squash-merged branch whose own tree the clone lacks: its architecture/ cannot be told from main's
+        repo2 = os.path.join(tmp, "two")
+        os.makedirs(repo2)
+        init(repo2)
+        commit(repo2, {KB + "/a.md": "a\n", "only-there.md": "x\n"}, "a")
+        git(repo2, "branch", "kb/a")
+        git(repo2, "checkout", "-q", "--orphan", "main")
+        git(repo2, "rm", "-q", "-f", "only-there.md")
+        commit(repo2, {}, "squash of a")
+        os.makedirs(os.path.join(tmp, "lab2"))
+        for name, folder in lab_partial(repo2, os.path.join(tmp, "lab2"))[0]:
+            lab_fetch(folder, "reset", "-q", "--hard")  # what main holds is here
+            r = cli("--specs", folder, "--ref", "main", "--pending-kb")
+            check(r.stdout and json.loads(r.stdout) == {"pending": []} if name != "tree:0" else r.returncode == 2 and b"partial clone" in r.stderr,
+                  "a branch the %s clone holds no tree of: %r" % (name, (r.returncode, r.stdout, r.stderr)))
         was, ran = commit_of(repo, "main"), lab_hostile(repo, lab)
         want = [w.replace(was.encode(), commit_of(repo, "main").encode()) for w in want]  # the lab signed it
         got = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
         names = ran()
         check(got == want and names == [], "the same answers, and no program run: %r %r" % (got, names))
-        git(repo, "config", "log.follow", "true")
-        check(cli("--specs", repo, "--ref", "main", "--pending-kb").stdout == want[0], "log.follow changes nothing")
-        with open(os.path.join(repo, ".git", "refs", "heads", "kb", "gone"), "w", encoding="utf-8") as fh:
-            fh.write("1" * 40 + "\n")
-        r = cli("--specs", repo, "--ref", "main", "--pending-kb")
-        check(r.returncode == 2 and b"kb/gone names a commit" in r.stderr, "a kb/ branch whose commit is lost is said: %r" % ((r.returncode, r.stdout, r.stderr),))
+        for where in ("refs/heads/kb/gone", "refs/remotes/origin/kb/gone", "refs/heads/lost"):
+            for held in ("1" * 40, "0" * 40, "", "garbage"):
+                path = os.path.join(repo, ".git", where)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(held + "\n" * bool(held))
+                r = cli("--specs", repo, "--ref", "main", "--pending-kb")
+                check(r.returncode == 2 and where.encode() in r.stderr if "kb" in where else r.stdout == want[0],
+                      "a kb/ branch git cannot read is said, any other is none of this: %s %r: %r" % (where, held, (r.returncode, r.stdout, r.stderr)))
+                r = cli("--specs", repo, "--ref", where, "--pending-kb")
+                check(r.returncode == 2 and b"unknown ref" not in r.stderr, "%s holding %r is a ref: %r" % (where, held, r.stderr))
+                os.remove(path)
+        check(b"unknown ref nosuch" in cli("--specs", repo, "--ref", "nosuch", "--pending-kb").stderr, "a ref that is not there")
+        # what main holds came in by a merge, and kb/m holds the same: log.follow leaves the merge out
+        repo3 = os.path.join(tmp, "three")
+        os.makedirs(repo3)
+        init(repo3)
+        git(repo3, "checkout", "-q", "-b", "side")
+        commit(repo3, {"README.md": "x\n"}, "base")
+        git(repo3, "branch", "main"), git(repo3, "checkout", "-q", "-b", "kb/m")
+        commit(repo3, {KB + "/a.md": "a\n", KB + "/b.md": "b\n"}, "both")
+        git(repo3, "checkout", "-q", "side")
+        commit(repo3, {KB + "/a.md": "a\n"}, "a")
+        git(repo3, "checkout", "-q", "main")
+        commit(repo3, {KB + "/b.md": "b\n"}, "b")
+        git(repo3, "merge", "-q", "--no-ff", "-m", "both", "side")
+        commit(repo3, {KB + "/c.md": "c\n"}, "later")
+        git(repo3, "config", "log.follow", "true")
+        r = cli("--specs", repo3, "--ref", "main", "--pending-kb")
+        check(json.loads(r.stdout) == {"pending": []}, "log.follow changes nothing: %r" % ((r.stdout, r.stderr),))
+        check(not fetched(), "nothing is fetched")
     for said, want in (("fatal: unable to access 'https://u:p w@h.example/o/r.git/': 403", "fatal: unable to access <an address> 403"),
                        ("fatal: u:tok@h.example:o/r not found", "fatal: <an address> not found"), ("a\nb https://h/r?token=x c", "a b <an address> c"),
                        ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):

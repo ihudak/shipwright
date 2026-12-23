@@ -193,7 +193,7 @@ def _has(root, ref):
 
 
 def _branches(root, at):
-    return [r[len(at):] for r in H.git(root, "for-each-ref", "--format=%(refname)", at).split() if r != "refs/remotes/origin/HEAD"]
+    return [r[len(at):] for r in H.refs(root, at) if r != "refs/remotes/origin/HEAD"]
 
 
 def _set_up(root, ref):
@@ -238,7 +238,7 @@ def _dirty(root):
     one of the two changed: a name is only where both do."""
     def read(precompose=None):
         records, doubt = H.changes(root, precompose)
-        return [p for _, paths in records for p in paths], {paths[0] for xy, paths in records if xy[0] == " "} & doubt
+        return list(dict.fromkeys(p for _, paths in records for p in paths)), {paths[0] for xy, paths in records if xy[0] == " "} & doubt
     one = lambda p: unicodedata.normalize("NFC", p)
     dirty, doubt = read()
     if not all(p.isascii() for p in dirty):
@@ -658,12 +658,22 @@ def inventory(clones):
         out["repos"].append(dict({"name": name, "commit": commit, "date": date, "branch": default}, **_guessed(clone, default)))
         files, catalogs = sorted(H.list_files(clone, sha)), None
         held, vendors = set(files), _own_vendors(files)
-        named, maybe, dim = set(), set(), []
+        named, dim = set(), []
         try:  # a Compose file can have any name: one with services at its top, and an image or a build under them
             hits = H.git(clone, "grep", "--no-color", "-lzE", "^[^a-zA-Z0-9#[:space:]-]{0,4}services[\"']?[[:space:]]*:", sha, "--", "*.yml", "*.yaml", none=1)
             named = {p.split(":", 1)[1] for p in (hits or "").split("\0") if ":" in p}
         except Abort:  # it ends at the first file a partial clone lacks, so each is looked at by itself
-            maybe = {p for p in files if p.endswith((".yml", ".yaml"))}
+            for p in files:
+                folders = p.split("/")[:-1]
+                if not p.endswith((".yml", ".yaml")) or _reader(p)[0] or any(d.startswith(".") for d in folders) and not _vendored(folders, held, vendors)[0]:
+                    continue
+                try:
+                    if re.search(r"(?m)^[^a-zA-Z0-9#\s-]{0,4}services[\"']?[^\S\n]*:", _show(clone, sha, p)):
+                        named.add(p)
+                except _Unread:
+                    dim.append(p)
+                except ValueError:
+                    pass
 
         def lost(kind, path, line, why):
             out["problems"].append(dict(H.problem(kind, path, line, why), repo=name))
@@ -685,13 +695,11 @@ def inventory(clones):
                 if not known and (eco or path in named or UNREAD_RE.search(path)):
                     unread(fetched, fetched)
                 continue
-            if not eco and (path in named or path in maybe) and not any(d.startswith(".") for d in folders):
+            if not eco and path in named and not any(d.startswith(".") for d in folders):
                 try:
                     said = _show(clone, sha, path)
-                    if (path in named or re.search(r"(?m)^[^a-zA-Z0-9#\s-]{0,4}services[\"']?[^\S\n]*:", said)) and re.search(r"(?m)(^\s+|[{,]\s*)[\"']?(image|build)[\"']?\s*:", said):
+                    if re.search(r"(?m)(^\s+|[{,]\s*)[\"']?(image|build)[\"']?\s*:", said):
                         eco, reader = "container", _compose
-                except _Unread:
-                    dim.append(path)
                 except ValueError:
                     pass
             if not eco or any(d.startswith(".") for d in folders):  # a hidden folder's container is a tool's more often than the product's
@@ -1342,10 +1350,12 @@ def selftest():
         check({k: v[0] for k, v in said(out).items()} == {"o": "runtime", "both": "runtime"}, "inv_optional_and_promoted: %r" % said(out))
 
         # git runs nothing the configuration names, and what a clone lacks is said, never read as not there
-        r, want = scan({"package.json": '{"dependencies": {"vue": "1"}}', "svc.yml": "services:\n  a:\n    image: redis:7\n", "x/a.yml": "a: 1\n", "x/b.yaml": "b: 1\n", "README.md": "x"})
-        check(sorted(said(want)) == ["redis", "vue"] and want["problems"] == [], "inv_plain: %r" % want)
+        r, want = scan({"package.json": '{"dependencies": {"vue": "1"}}', "svc.yml": "services:\n  a:\n    image: redis:7\n", "x/a.yml": "a: 1\n", "x/b.yaml": "b: 1\n", "x/pod.yml": "spec:\n  image: nginx:1\n",
+                         "lib/vendor/z/odd.yml": "services:\n  a:\n    image: x\n", ".github/w.yml": "a: 1\n", "README.md": "x"})
+        check(sorted(said(want)) == ["redis", "vue"] and want["problems"] == [] and [u["path"] for u in want["unread"]] == ["lib/vendor/"], "inv_plain: %r" % want)
         put(tmp, {"lab/x": "", "labs/x": "", "sub/f": "x"})
-        for name, clone in H.lab_partial(r, os.path.join(tmp, "labs")):
+        clones, fetched = H.lab_partial(r, os.path.join(tmp, "labs"))
+        for name, clone in clones:
             code, state_, err = cli("--state", "--root", clone)
             if name == "full":
                 full = state_
@@ -1356,13 +1366,23 @@ def selftest():
             elif name == "tree:0":
                 check(code == 2 and "partial clone" in err, "inv_treeless: %r %s" % (out, err))
             else:
-                bad = [(p["kind"], p["file"], "and 2 more YAML files" in p["detail"]) for p in out.get("problems", [])]
-                check(code == 0 and out["technologies"] == [] and bad == [("unreadable", "package.json", False), ("unreadable", "svc.yml", True)], "inv_blobless: %r %s" % (out, err))
-                H._plain(clone, "config", "--unset", "remote.origin.uploadpack")  # git goes by the first one it is given
-                H._plain(clone, "cat-file", "blob", "HEAD:svc.yml", check=True)
+                bad = [(p["kind"], p["file"], "and 4 more YAML files" in p["detail"]) for p in out.get("problems", [])]
+                check(code == 0 and out["technologies"] == [] and bad == [("unreadable", "package.json", False), ("unreadable", "lib/vendor/z/odd.yml", True)], "inv_blobless: %r %s" % (out, err))
+                check(not fetched(), "inv_fetches_nothing")
+                for p in ("svc.yml", "x/pod.yml"):
+                    H.lab_fetch(clone, "cat-file", "blob", "HEAD:" + p)
                 _, out, _ = cli("--inventory", clone)
-                bad = [(p["kind"], p["file"], "and 1 more YAML files" in p["detail"]) for p in out.get("problems", [])]
-                check(sorted(said(out)) == ["redis"] and bad == [("unreadable", "package.json", False), ("unreadable", "x/a.yml", True)], "inv_blobless_with_one_fetched: %r" % out)
+                bad = [(p["kind"], p["file"], "and 2 more YAML files" in p["detail"]) for p in out.get("problems", [])]
+                check(sorted(said(out)) == ["redis"] and bad == [("unreadable", "package.json", False), ("unreadable", "lib/vendor/z/odd.yml", True)], "inv_blobless_with_two_fetched: %r" % out)
+                H.lab_fetch(clone, "cat-file", "blob", "HEAD:lib/vendor/z/odd.yml")
+                check([u["path"] for u in cli("--inventory", clone)[1]["unread"]] == ["lib/vendor/"], "inv_blobless_vendor")
+                # origin's default branch names a commit that is lost, or nothing git can read: never another branch instead
+                git(clone, "update-ref", "refs/remotes/origin/develop", "HEAD")
+                git(clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop")
+                for held in ("1" * 40, "0" * 40, "garbage", ""):
+                    put(clone, {".git/refs/remotes/origin/develop": held + "\n" * bool(held)})
+                    code, out, err = cli("--inventory", clone)
+                    check(code == 2 and "refs/remotes/origin/" in err, "inv_a_default_branch_git_cannot_read: %r: %r %s" % (held, out.get("repos"), err))
         ran = H.lab_hostile(r, os.path.join(tmp, "lab"), "tr x y")
         init(os.path.join(tmp, "sub"))
         commit(os.path.join(tmp, "sub"), {})
@@ -1370,7 +1390,7 @@ def selftest():
         os.utime(os.path.join(r, "README.md"), (1, 1))
         commit(r, {})  # as the filter gives it
         now = time.time_ns() // 10**9 * 10**9 - 10**12 + 123
-        for touched, inside, new in ((t, i, n) for t in (False, True) for i in (False, True) for n in (None, "n.txt", "n\u00e9.txt")):
+        for touched, inside, new in ((t, i, n) for t in (False, True) for i in (False, True) for n in (None, "new/n.txt", "n\u00e9.txt")):
             os.utime(os.path.join(r, "README.md"), ns=(now, now))
             H._plain(r, "add", "-A"), H._plain(r, "reset", "-q")
             if touched:
@@ -1386,6 +1406,18 @@ def selftest():
             if new:
                 os.remove(os.path.join(r, new))
         put(r, {"sub/f": "x"})
+        H._plain(r, "mv", "README.md", "READ.md", check=True)
+        os.utime(os.path.join(r, "READ.md"), ns=(now + 10**11, now + 10**11))
+        code, got, err = cli("--state", "--root", r)
+        check(code == 0 and sorted(got["dirty"]) == ["READ.md", "README.md"] and got["unsure"] == [], "state_a_staged_change_is_certain: %r %s" % (got, err))
+        H._plain(r, "mv", "READ.md", "README.md", check=True)
+        git(r, "config", "status.renames", "copies")
+        put(r, {"x/a.yml": "a: 1\nb: 2\n", "x/copy.yml": "a: 1\n"})
+        H._plain(r, "add", "-A")
+        code, got, err = cli("--state", "--root", r)
+        check(code == 0 and sorted(got["dirty"]) == ["x/a.yml", "x/copy.yml"], "state_names_a_path_once: %r %s" % (got, err))
+        H._plain(r, "reset", "-q", "--hard")
+        ran()
         code, got, err = cli("--inventory", r)
         check(code == 0 and sorted(said(got)) == ["redis", "vue"] and ran() == [], "inv_runs_no_program: %r %s" % (got, err))
         # a remote named by its URL, as `git fetch --filter=blob:none <URL>` leaves one

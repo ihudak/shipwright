@@ -641,11 +641,11 @@ That one is an umbrella's; a slice's has the same shape over its own set, and ne
 input present when the run recorded: the path as §15.1 writes it, one space, and the file's git
 blob id — the one the default branch's commit holds it under, or, for the profile, the baseline and
 every input on a specs tree that is no git repository, the one `git hash-object` gives the file's
-content — 40 lowercase hexadecimal characters, or 64 in a
+content, and, where a filter driver covers the file, the one git's index holds (§15.3) — 40 lowercase hexadecimal characters, or 64 in a
 repository using SHA-256 objects — sorted by path in byte order. **In an umbrella's record an excluded
 slice's `brd-link.md` line ends ` excluded`**, which is how a later reader knows which slices the
 umbrella included; that word appears on no other line. The id is git's because inside a repository
-`hash-object` applies the clean filters a commit would — a CRLF and an LF checkout of one file hash
+`hash-object` converts line endings as a commit would — a CRLF and an LF checkout of one file hash
 alike — and outside one it still runs. **A record an earlier release took from the working tree
 therefore reads current against an unchanged default branch**, with two exceptions, each read as
 `changed` until the proposal is re-priced once: a file whose committed blob holds CRLF line endings,
@@ -695,7 +695,7 @@ proposal's working copy against the commit's by that same worktree test: `same`;
 differs and its own record reads current at the commit — a re-priced proposal not yet landed, which
 `commands/brd-proposal.md` Phases 3 and 12 and `commands/prd-proposal.md` Phase 11 name to land
 rather than to price again; `unread` where a filter driver covers it, so that whether it differs
-cannot be told; or `other`. **Exit 0 whenever it ran**: a stale or
+cannot be told, and its record is the commit's or does not read current there; or `other`. **Exit 0 whenever it ran**: a stale or
 recordless proposal is a result, not a failure. **With `--ref`, the record read is the one the
 commit holds at the proposal's path** — `reason: no-record` where it holds none — since that is the
 copy a reader rolls up or a sibling's offer weighs; `--working-copy` reads the proposal a run wrote

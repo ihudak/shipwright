@@ -53,7 +53,7 @@ in the folder-name class on a [DG#n], or a [DG#n] in a manifest naming no absolu
 finding's commit, or none pinning it names a clone git can read and that holds it -- the why telling a path that
 is not absolute, a directory that is no work tree, one git refuses as another user's, one whose configuration git
 cannot read or whose programs it cannot switch off, and one that lacks the commit apart; git cannot run, does not
-answer in time -- GIT_TIMEOUT, 30 seconds a call -- or has stopped answering in time on that clone earlier in the
+answer in time -- GIT_TIMEOUT, 30 seconds a call, the few that open a clone sharing one call's time -- or has stopped answering in time on that clone earlier in the
 part, or fails to list or read the path; the part has run past RUN_BUDGET, 480 seconds, before it reached the
 entry; the path is a symbolic link or a submodule at the commit, or lies inside or beyond one; its lines are cited
 and the file is a Git LFS pointer, or passes through a filter at checkout, at the commit, or whether it does is not
@@ -280,11 +280,11 @@ def _limit():
 def _open(clone):
     """The inert read of the clone, under the environment the script was given less every GIT_ variable -- so a stray
     GIT_DIR or GIT_WORK_TREE never points git away from the clone -- with git's messages held to one locale; Unchecked
-    where none can be made."""
+    where none can be made. The module makes four calls at most, of a quarter of one call's time each."""
     limit, budget = _limit()
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
-        return GR.inert(clone, dict(env, LC_ALL="C"), timeout=limit)
+        return GR.inert(clone, dict(env, LC_ALL="C"), timeout=limit / 4)
     except GR.NotRun as e:
         if "did not answer within" in str(e):
             raise Unchecked(WHY_BUDGET if budget else WHY_GIT_SLOW)
@@ -1142,6 +1142,10 @@ def case_a_clone_that_stops_answering_is_asked_no_more(tmp):
     assert u[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
     assert all(u[("[CG#1]", i)]["why"] == WHY_CLONE_STALLED for i in range(2, 7)), got
     assert u[("[CG#2]", 1)]["why"] == WHY_CLONE_STALLED and got["misses"] == [], got
+    hang = _fake_git(tmp, "hang-config", 'for a; do case "$a" in config) exec sleep 30;; esac; done\nexec "$GIT" "$@"\n')
+    with hang, _swapped(GIT_TIMEOUT=1):
+        got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
+    assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_GIT_SLOW, got
     # a second clone pinned at the commit answers for the entries the stalled one cannot
     fork = os.path.join(tmp, "fork")
     _run_git(tmp, "clone", "-q", path, fork)
@@ -1285,6 +1289,17 @@ def case_git_runs_nothing_the_configuration_names(tmp):
     assert ran() == [], "a program ran"
 
 
+def case_a_repository_the_environment_names_is_not_the_clone(tmp):
+    path, sha = _repo(tmp, {"src/a.py": _lines_text(3)})
+    other, _ = _repo(tmp, {"b": "x"}, name="other")
+    os.environ.update(GIT_DIR=os.path.join(other, ".git"), GIT_WORK_TREE=other)
+    try:
+        got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [3]))]))
+    finally:
+        del os.environ["GIT_DIR"], os.environ["GIT_WORK_TREE"]
+    assert got["checked"] == 1 and got["misses"] == got["unchecked"] == [], got
+
+
 def case_what_a_partial_clone_lacks_is_unchecked(tmp):
     path, sha = _repo(tmp, {"a.py": _lines_text(3), "src/deep/b.py": _lines_text(3), "enc/c.py": _lines_text(3), "enc/.gitattributes": "* filter=x\n", "sub/d.py": _lines_text(3),
                             "sub/.gitattributes": "*.txt filter=x\n"})
@@ -1293,7 +1308,9 @@ def case_what_a_partial_clone_lacks_is_unchecked(tmp):
     _run_git(path, "commit", "-qam", "two")
     entries = [_e(p, n) for p in ("a.py", "src/deep/b.py", "enc/c.py", "sub/d.py") for n in (None, [3], [9])] + [_e("none/x.py", [1]), _e("src", [1])]
     want = None
-    for name, clone in _load("architecture-harvest").lab_partial(path, tmp):
+    lab = _load("architecture-harvest")
+    clones, fetched = lab.lab_partial(path, tmp)
+    for name, clone in clones:
         def one():
             got = check(_manifest(repos=[(clone, sha)], findings=[_cg("[CG#1]", sha, *entries)]))
             missed, unsure = _misses(got), _unchecked(got)
@@ -1305,11 +1322,11 @@ def case_what_a_partial_clone_lacks_is_unchecked(tmp):
         if name != "blob:none":
             continue
         # the file itself is here and an attributes file above it is not: git 2.56 says no filter applies, with exit 0
-        _run_git(clone, "config", "--unset", "remote.origin.uploadpack")
-        _run_git(clone, "cat-file", "blob", sha + ":enc/c.py"), _run_git(clone, "cat-file", "blob", sha + ":a.py")
-        _run_git(clone, "config", "remote.origin.uploadpack", "false")
+        for rel in ("enc/c.py", "a.py"):
+            lab.lab_fetch(clone, "cat-file", "blob", sha + ":" + rel)
         got = one()
         assert got[:3] == want[:3] and got[7]["why"] == got[8]["why"] == WHY_ATTRIBUTES, got
+    assert not fetched(), "a read fetched"
 
 
 def selftest():
