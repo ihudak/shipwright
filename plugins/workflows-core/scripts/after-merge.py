@@ -27,13 +27,13 @@ the pull request found, null where the hosting service has none, and:
   state         merged (into the default branch, or into another while the default branch holds the work too),
                 merged-elsewhere, open, closed, or none: nothing shows it merged. closed with a null pr is a recorded
                 branch with no pull request that stands neither here nor on origin, by a fetch that succeeded:
-                nothing is left to merge
+                nothing is left to check, and nothing shows whether it was merged
   evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
                 did, on the local branch or else origin's. git answers merged or none alone. It is git too, with
-                host_answer answered, where there is no pull request and a recorded branch was merged by hand: here
-                and on origin alike a merge commit brought its tip to the default branch, or the default branch holds
-                its content. A tip on that branch's own first-parent line shows nothing: a branch just cut there, with
-                no commit of its own, stands so too
+                host_answer answered, where there is no pull request and a recorded branch was merged by hand: its tip
+                here and on origin alike is on the default branch, or the default branch holds its content. A tip on
+                that branch's own first-parent line, where a fast-forward leaves it and a branch just cut there, with
+                no commit of its own, stands too, counts only where its commit is no later than the record's at
   host_answer   answered; or why the hosting service's word is missing: no-answer (no gh, a failed call, or an origin
                 on no hosting service), capped (a call for this repository reached its time cap, after which it is
                 not asked again), malformed (not what was asked for) or unsafe-base (it did answer, but the pull
@@ -386,14 +386,15 @@ def _reached(sg, root, item):
         return False
 
 
-def _by_hand(sg, root, ref, onto):
-    """Whether <ref>, a branch with no pull request, was merged into <onto> by hand: a merge commit brought its tip, or
-    _holds_work. A tip on <onto>'s own first-parent line shows nothing: a fast-forward leaves it there, and so does a
-    branch cut from <onto> with no commit of its own."""
-    if sg.sb.is_ancestor(root, ref, onto):
-        line = sg.sb.text(sg.sb.git(root, "rev-list", "--first-parent", onto)).split()
-        return sg.sb.rev(root, ref) not in line
-    return bool(_holds_work(sg, root, onto, ref))
+def _by_hand(sg, root, tip, onto, at):
+    """Whether <tip>, the commit of a branch that was recorded at <at> and has no pull request, was merged into <onto>
+    by hand: <onto> holds it, or its work (_holds_work). On <onto>'s own first-parent line a fast-forward leaves it, and
+    a branch cut again from <onto>, with no commit of its own, stands too. A pushed branch's tip is older than its
+    record, and that of one cut again since <onto> moved is not."""
+    if not sg.sb.is_ancestor(root, tip, onto):
+        return bool(_holds_work(sg, root, onto, tip))
+    line = sg.sb.text(sg.sb.git(root, "rev-list", "--first-parent", onto)).split()
+    return tip not in line or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(_date(sg, root, tip))) <= at
 
 
 def _item(sg, rec, at, offline, ask):
@@ -420,10 +421,11 @@ def _item(sg, rec, at, offline, ask):
                 item["merge_commit"] = pr["mergeCommit"]["oid"]
     elif said == "answered":
         item.update(pr=None, url=None)
-        refs = [ref for ref in ("refs/heads/" + branch, "refs/remotes/origin/" + branch) if sg.sb.rev(root, ref)]
-        if refs and rec["path"] and all(_by_hand(sg, root, ref, _full(at["default_ref"])) for ref in refs):
+        tips = {sg.sb.rev(root, place + branch) for place in ("refs/heads/", "refs/remotes/origin/")} - {None}
+        onto = _full(at["default_ref"])
+        if tips and rec["path"] and all(_by_hand(sg, root, tip, onto, rec["at"]) for tip in tips):
             item.update(state="merged", evidence="git", merged_into=at["default"])
-        elif not refs and not offline:  # nothing is left to merge
+        elif not tips and not offline:  # nothing is left to check
             item["state"] = "closed"
     else:
         test = _git_test(sg, root, branch, _full(at["default_ref"]))
@@ -1382,9 +1384,9 @@ def _date(sg, root, commit):
 def _adds_nothing(sg, root, onto, base, work):
     """Whether merging the change from <base> to <work> into <onto> leaves <onto> as it is; None where git could not
     merge. A conflict is a change. git merges by what the files hold alone, since an attribute can name a driver that
-    keeps one side: --attr-source passes the files' own attributes over, and the merge runs in an empty repository that
-    borrows <root>'s objects, where neither info/attributes nor a driver of any configuration is known. The objects it
-    writes stay there too."""
+    keeps one side: --attr-source passes the files' own attributes over, neither the user's attributes file nor the
+    system's is read, and the merge runs in an empty repository that borrows <root>'s objects, where neither
+    info/attributes nor a driver of any configuration is known. The objects it writes stay there too."""
     ids = [sg.sb.rev(root, commit) for commit in (base, onto, work)]
     if None in ids:
         return None
@@ -1396,9 +1398,9 @@ def _adds_nothing(sg, root, onto, base, work):
         sg.sb.git(root, "init", "-q", "--bare", "--template=", "--object-format=" + form, bare, env=env)
         # Quoted, since git splits the list at each colon.
         own = '"%s"' % own.replace("\\", "\\\\").replace('"', '\\"')
-        env.update(GIT_DIR=bare, GIT_ALTERNATE_OBJECT_DIRECTORIES=own)
-        r = sg.sb.git(root, "--attr-source=" + empty, "merge-tree", "--write-tree", "--merge-base=" + ids[0], *ids[1:],
-                      check=False, env=env)
+        env.update(GIT_DIR=bare, GIT_ALTERNATE_OBJECT_DIRECTORIES=own, GIT_ATTR_NOSYSTEM="1")
+        r = sg.sb.git(root, "-c", "core.attributesFile=" + os.devnull, "--attr-source=" + empty, "merge-tree",
+                      "--write-tree", "--merge-base=" + ids[0], *ids[1:], check=False, env=env)
     tree = (sg.sb.text(r).splitlines() or [""])[0]
     if r.returncode not in (0, 1) or not _OID.match(tree):
         return None
@@ -2525,12 +2527,15 @@ def group_check_no_pull_request(tmp):
     op, repo = _op(), _clone(tmp, "api")
     bare = os.path.join(tmp, "remote", "acme", "api.git")
 
-    def of(branch, **say):
-        """check's item for <branch>, recorded, for which gh lists no pull request."""
+    def of(branch, at=None, patch=None, **say):
+        """check's item for <branch>, recorded (<at> seconds after its commit, or before the commits of this test),
+        for which gh lists no pull request."""
         _no_records()
-        op.write(_rec(repo_path=repo, branch=branch, pr=None, url=None))
+        when = {} if at is None else {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(
+            int(_out(tmp, repo, "log", "-1", "--format=%ct", branch)) + at))}
+        op.write(_rec(repo_path=repo, branch=branch, pr=None, url=None, **when))
         _gh_says(tmp, **say)
-        return _check(tmp)["items"][0]
+        return _check(tmp, patch=patch)["items"][0]
 
     def said(item):
         return tuple(item[f] for f in ("state", "evidence", "host_answer", "merged_into", "head", "pr"))
@@ -2565,14 +2570,46 @@ def group_check_no_pull_request(tmp):
     _git(tmp, repo, "push", "-q", "origin", "feat/squash")
     _git(tmp, repo, "branch", "-qf", "feat/squash", "feat/squash~1")
     check(said(of("feat/squash")) == none, "nor one with a later commit on origin")
+    counted = """
+real = m._holds_work
+def held(*args):
+    with open(m.os.environ["HOME"] + "/compared", "a") as fh:
+        fh.write("once\\n")
+    return real(*args)
+m._holds_work = held
+"""
+    _branch(tmp, repo, "feat/twice")
+    land("feat/twice", "--squash")
+    check((said(of("feat/twice", patch=counted)), len(_lines(tmp, "compared"))) == (by_hand, 1),
+          "a commit that both branches stand on is compared once")
     for name, at in (("feat/cut", "main"), ("feat/older", "main~1"), ("feat/first", "main~2")):
         _git(tmp, repo, "branch", name, at)
         _git(tmp, repo, "push", "-q", "origin", name)
-        check(said(of(name)) == none, "a branch cut from main, with no commit of its own, is not merged: " + at)
+        check(said(of(name)) == none, "a branch cut again from main, with no commit of its own, is not merged: " + at)
+    for name, later in (("feat/forward", False), ("feat/passed", True)):
+        _branch(tmp, repo, name)
+        _git(tmp, repo, "merge", "-q", "--ff-only", name)
+        if later:
+            _commit(tmp, repo, "after-" + name.replace("/", "-"))
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        check(said(of(name, at=-1)) == none, "a tip on main's own line that is later than its record shows nothing")
+        item = of(name, at=0)
+        check(said(item) == by_hand and settled(item) == (True, False, False, "removed", False),
+              "but one no later was merged by hand with a fast-forward, and is settled")
     _git(tmp, repo, "checkout", "-qb", "feat/empty")
     _git(tmp, repo, "commit", "-q", "--allow-empty", "-m", "nothing")
     _git(tmp, repo, "checkout", "-q", "main")
     check(said(of("feat/empty")) == none, "nor one whose commit changes nothing")
+    _commit(tmp, repo, "list.md", "one\ntwo\nthree\n")
+    _git(tmp, repo, "checkout", "-qb", "feat/line")
+    _commit(tmp, repo, "list.md", "one\nthree\n")
+    _git(tmp, repo, "push", "-q", "origin", "feat/line")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _commit(tmp, repo, "list.md", "one\n2\nthree\n")
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    _write(os.path.join(tmp, "git", "attributes"), "*.md merge=union\n")  # tmp is XDG_CONFIG_HOME
+    check(said(of("feat/line")) == none, "nor one whose deleted line main holds, a union in the user's own attributes")
+    os.unlink(os.path.join(tmp, "git", "attributes"))
     _branch(tmp, repo, "feat/silent")
     land("feat/silent", "--no-ff", "--no-commit")
     check(said(of("feat/silent", raw="["))[:3] == ("merged", "git", "malformed"),
@@ -2586,7 +2623,7 @@ def group_check_no_pull_request(tmp):
     check(said(of("feat/open")) == none, "and so does one that stands here alone")
     _git(tmp, repo, "branch", "-qD", "feat/open")
     item = of("feat/open")
-    check(said(item) == gone, "one that stands nowhere has nothing left to merge")
+    check(said(item) == gone, "one that stands nowhere has nothing left to check")
     _git(tmp, repo, "branch", "feat/open", "main")
     check(settled(item) == (False, True, False, "kept", True), "but where it stands here again, its record stays")
     _git(tmp, repo, "branch", "-qD", "feat/open")

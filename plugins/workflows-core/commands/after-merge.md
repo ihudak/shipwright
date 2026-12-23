@@ -10,7 +10,7 @@ Finish up after a merge: $ARGUMENTS
 
 Usage: `/workflows-core:after-merge [<KEY>]`
 
-Every command that pushes a branch for review records it on this machine, outside every repository. This command checks each recorded pull request, brings the repositories back, and says what comes next. `${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py` does all the checking and all the git work and prints JSON. You ask the questions and write the report.
+Every command that pushes a branch for review records it on this machine, outside every repository. `${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py` does all the checking and all the git work and prints JSON. You ask the questions and write the report.
 
 **These rules hold from the first call to the last line:**
 
@@ -19,7 +19,7 @@ Every command that pushes a branch for review records it on this machine, outsid
 - **Report only what the JSON says.** Where a field is null or a call failed, say that, never what the conversation holds.
 - **Make no git or `gh` call but those written here**, and the reads in the specs repository that Phase 6's routing has you make. Never make a call twice to get another answer. Merge, rebase, reset, stash, push and delete nothing yourself: a command the JSON offers is printed for the user.
 - Give every Bash call here a timeout of 600000 ms. Where one is stopped at it, say which one did not finish, that what it had done by then is not known, and go on as for exit 2.
-- **Exit 2** comes with one line opening `after-merge: not run (`. Print that line in the report. What the run does then is said beside each call.
+- **Exit 2** comes with one line opening `after-merge: not run (`. Print that line in the report, and do what stands beside the call.
 
 **It takes neither of the family's two specs-repository steps**, at a run's start and at its end, on purpose: they could commit leftover session files, move the checkout on git's evidence alone and leave a record of an open run, in the repository this command has just left clean. It writes no cost entry, feedback or resume pointer either: each is a file there.
 
@@ -31,7 +31,7 @@ Every command that pushes a branch for review records it on this machine, outsid
 
 **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
-**The key.** What is left is nothing, or one key. A key is capital letters, digits and `_`, opening with a letter, then one or more groups of a hyphen and digits: `PRD-12`, `ACME-90-01`. Where anything else is left, or more than one word, stop, having read nothing:
+**The key.** What is left is nothing, or one key. A key is capital letters, digits and `_`, opening with a letter, then one or more groups of a hyphen and digits: `PRD-12`, `ACME-90-01`. Where anything else is left, stop:
 
 `AFTER_MERGE_BAD_KEY: '<what is left>' is not one key — run /workflows-core:after-merge with no key for every unit, or with a unit's key, such as PRD-12-3: the key alone, not its folder's name.`
 
@@ -55,13 +55,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" check <key> <specs> > "$p
 command cat -- "$plan"; printf 'plan: %s\nexit: %s\n' "$plan" "$code"
 ```
 
-`<plan>` below is the path it printed. The file holds `check`'s JSON as printed, which Phase 4 reads: never write it yourself. Where the tool shows the output shortened, Read the file. Wherever a step below removes `<plan>`, that is `command rm -f -- '<plan>'`.
+`<plan>` below is the path it printed. The file holds `check`'s JSON, which Phase 4 reads: never write it yourself. Where the tool shows the output shortened, Read the file. Wherever a step below removes `<plan>`, that is `command rm -f -- '<plan>'`.
 
 On an exit other than 0, print its line, remove `<plan>`, and stop: nothing was checked and nothing was changed.
 
 **Where `items` holds at least one item whose `above` is false**, go to Phase 3.
 
-**Where it holds none**, keep the `skipped` entries and the items with `above: true` for the report. Remove `<plan>`, and make the call above once more with ` --fallback` after `check`. Its `<plan>` replaces the first. It prints merged branches the work could have used:
+**Where it holds none**, keep the `skipped` entries and the items with `above: true` for the report. Remove `<plan>`, and make the call above once more with ` --fallback` after `check`. Its `<plan>` replaces the first:
 
 - **Where it prints at least one item**, ask before anything is changed. The question's own text opens with `No recorded pull request could be checked. These branches have merged, and nothing proves that a workflow command made them:` and lists each item on one line, `<branch> in <repo_path> — <its state in Phase 7's words>`. Then `Clean up means, where nothing stands in the way: leave each for its repository's default branch, brought up to date, and delete it here.`
 
@@ -106,7 +106,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" settle --plan '<plan>' <s
 command rm -f -- '<plan>'; printf 'exit: %s\n' "$code"
 ```
 
-It takes the merged and the closed items from the file and leaves every other one alone; its JSON says what it did in each repository. On an exit other than 0, the report carries its line and names nothing as cleaned up, and the run goes on.
+It takes the merged and the closed items from the file and leaves every other one alone. On an exit other than 0, the report carries its line and names nothing as cleaned up, and the run goes on.
 
 **Where no item is `merged`**, go to Phase 7.
 
@@ -150,7 +150,7 @@ Print one report, in this order, leaving out a part with nothing to say, but nev
 
 1. **The title** — `After merge — ` and `<KEY>`, or `every unit` without one, with `, from merged branches no record names` after it where the items are the `--fallback` call's.
 2. **One line for each item**, `above` ones included: its `kind`, `#<pr>` (`—` where null), its state in the words of the table below, and then: for an item that needs something, ` — ` and what it needs; for a merged or closed one, what `settle` did, from the list after the table, or `left as it is` after a *Stop*. Under them, once, `To stop hearing of one of these, delete its record: <branch> — <path>`, a pair for each item that is `none` or `merged-elsewhere`, or whose `record` is `kept` while `stopped` is false.
-3. **What was left alone** — each `skipped` entry of `check`, of its `--fallback` call and of `settle`: `skipped: <reason>`, and ` (<path>)` where it has one. One whose checkout is not here is most often another machine's or container's, which cleans up its own. And, once for each entry of `check`'s `elsewhere`: `left for another specs repository, <specs>: <branch> (<path>)`, each of its records joined by `, `, then ` — run /workflows-core:after-merge where $SPECS_PATH is the checkout of <specs>; where that has been renamed since, first set its origin back to that name, which the host redirects; where it is gone, delete those files`.
+3. **What was left alone** — each `skipped` entry of `check`, its `--fallback` call and `settle`: `skipped: <reason>`, and ` (<path>)` where it has one, followed, where the reason ends `no checkout there` or `origin is another repository`, by `: most often another machine's or container's, which cleans up its own; where that clone is gone for good, delete that file`. And, once for each entry of `check`'s `elsewhere`: `left for another specs repository, <specs>: <branch> (<path>)`, each of its records joined by `, `, then ` — run /workflows-core:after-merge where $SPECS_PATH is the checkout of <specs>; where that has been renamed since, first set its origin back to that name, which the host redirects; where it is gone, delete those files`.
 4. **What was not looked at** (Phase 3), one line for each key and reason: `<key>: <what was not looked at, joined by " and "> not looked at — <its reason>`. And, where `specs_offline` is true, once: `The specs repository could not be fetched: what is said here of checks and resume pointers is as last fetched.`
 5. **The resume-pointer lines** of Phase 5, and, where `session_pr` is not null, `Resume pointers reach the specs repository's default branch only once <session_pr> merges.`
 6. **The missed checks** of Phase 6, then **`Next:`**, then the lines *After the merge* puts under it, `Context:` last.
@@ -168,7 +168,7 @@ Print one report, in this order, leaving out a part with nothing to say, but nev
 | `none`, any other `host_answer` | `git does not show it merged` | `look at the pull request of <branch> yourself: <why>` |
 | `merged-elsewhere`, `offline: true` | `merged into <merged_into>, which git does not show on <default>` | `run /workflows-core:after-merge again once <repo_path> can be fetched: <merged_into> may have reached <default> since` |
 | `merged-elsewhere` | `merged into <merged_into>, which git does not show on <default>` | `<url>: bring <merged_into> into <default>, and /workflows-core:after-merge cleans up once git shows the work there` |
-| `closed`, `pr` null | `no pull request, and <branch> stands neither here nor on origin: nothing is left to merge` | |
+| `closed`, `pr` null | `no pull request for <branch>, and no branch of that name here or on origin: nothing to check` | |
 | `closed` | `closed without merging` | `reopen <url>, or open a new pull request, if its work is still wanted` |
 
 What a `none` item needs ends with `, or delete <branch> here and on origin where its work is not wanted`. Add `, on refs as last fetched` to the words where `offline` is true and git gave the answer: `evidence` is `git`, or `merged_into` names a branch other than `default`. Where a `host_answer` is `no-answer`, say once, under the items: `Where gh serves the host, it answers once logged in: gh auth status`.
@@ -182,7 +182,7 @@ What a `none` item needs ends with `, or delete <branch> here and on origin wher
 - `ahead` above 0, on an item whose `evidence` is `host`: `<ahead> commit(s) on <branch> are in no merged pull request. They need a pull request of their own: push <branch> and open one.` Add `Its record is gone, so a later run may not mention them.` where `record` is `removed`.
 - A closed item whose `record` is `removed`: `its record is removed, so it is not reported again`.
 - Each entry of `notes`, once for the repository.
-- `stopped` true, once for the repository: `nothing was deleted in <repo_path>: once that is settled, run /workflows-core:after-merge again`. For uncommitted changes, that is once they are committed or put aside.
+- `stopped` true, once for the repository: `nothing was deleted in <repo_path>: once that is settled (uncommitted changes: committed or put aside), run /workflows-core:after-merge again`.
 
 **`Next:`** is the first row's that holds:
 
@@ -193,6 +193,7 @@ What a `none` item needs ends with `, or delete <branch> here and on origin wher
 | no merged item has a `key`, and an item needs something | what the first of them needs, in the state table's order |
 | no item, and a `skipped` entry whose reason asks for something | what it asks for, and where, then `, then run /workflows-core:after-merge again` |
 | no item, and `elsewhere` is not empty | what the first `left for another specs repository` line says to do |
+| no merged item has a `key`, and a `closed` one with a null `pr` has | `the next command for <key> cannot be told — nothing shows whether <branch> was merged`, for the first such |
 | no merged item has a `key` | `nothing follows in the pipeline` |
 | `<specs>` is nothing | `set $SPECS_PATH to the specs repository's top level — without it the next command cannot be told` |
 | no merged item has a `folder` | `the next command for <key> cannot be told — <its reason>` |
