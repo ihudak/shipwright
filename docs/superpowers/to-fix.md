@@ -360,6 +360,8 @@ Found by the follow-ups' review of their seventh merge of `origin/main`, `35d16b
 
 ## From the macOS self-tests — any machine
 
+- **HARVEST-SELFTEST-MAIN — `architecture-harvest.py --selftest` ends in a traceback on a Mac with Apple's git.** Owner: `product-workflows`: `scripts/architecture-harvest.py`, the self-test's squash-merged branch in a clone that lacks its tree. The case makes a repository with a plain `git init` and then runs `git checkout --orphan main`. Apple's git ships `init.defaultBranch=main` in its own configuration, so `main` is there already, and git stops with 128. Measured on 2026-12-23 with git 2.54.0 (Apple Git-157), on `main` at `72465a5e3`; with `init.defaultBranch` set to `master` it passes, as it does on GitHub's runners. For whom: whoever runs the self-test on such a Mac. What would fix it: `git init -b <another name>` for that repository, as for every one whose branches a self-test names.
+
 - **MKTEMP-TMPDIR — on macOS, `TMPDIR=<dir> mktemp -t <template>` does not write to `<dir>`.** Owner: `workflows-core`: `references/run-flags.md` §7, and every recipe that follows it. The system's own `mktemp` takes the user's temporary directory for `-t`, whatever `TMPDIR` says, so a run's temporary files land outside the session's scratchpad there, where the harness may ask before it reads them; nothing breaks. Found by the first live trial of `/workflows-core:after-merge`, whose script makes its own file and honours `TMPDIR`. What would fix it: a template path under the directory in place of `-t`, `mktemp "<dir>/<template>"`, in §7 and in each recipe.
 
 ## From `/workflows-core:after-merge`'s final review (2026-12-23) — any machine
