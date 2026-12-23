@@ -4,7 +4,9 @@ Written last, on 2026-12-23. Plan: `docs/superpowers/plans/2026-12-23-git-read-c
 
 ## 1. The final run
 
-`RESULT ok: 51 run (51 steps in the workflow, 0 left out, 0 added), 2542 s` — every `run:` step of `validate-catalog.yml`, none left out, in a detached worktree of that head, five side by side, on git 2.56.1. `specs-git.py --selftest`: `PASS (3204 checks)`. The branch then gained this record alone.
+`RESULT ok: 51 run (51 steps in the workflow, 0 left out, 0 added), 2542 s` — every `run:` step of `validate-catalog.yml`, none left out, in a detached worktree of that head, five side by side, on git 2.56.1. `specs-git.py --selftest`: `PASS (3204 checks)`.
+
+The branch then gained this record and `main` at `8bbe02e19` (batch B3b, `product-workflows` 3.106.1), whose one clash was `to-fix.md`'s GIT-READ-CONFIG entry. It changed nothing under `plugins/workflows-core/` and no copied script, so by the maintainer's lighter rule no full run was made on the merged head: the quick gates and the self-tests of the six scripts B3b changed run there, on this record too, and their output is not copied here. The entry's counts were taken again on the merged tree by its own recipes: 3 scripts left, 38 files by the recipe, 465 prose lines in 86 files, 16 and 23.
 
 Before it, `RESULT ok: 51 run (51 steps in the workflow, 0 left out, 0 added)` on `c2e0e9a12`; `main` then moved, with changes to `forge.py`, `specs_git_handoff.py` and the self-test, so everything ran again.
 
