@@ -62,7 +62,7 @@ It has one line for each repository, saying what was done with the checkout, and
 | `merged into <branch>, and its work is on <default>` | It merged into another branch, whose work the default branch has by now. The run cleans up. |
 | `merged, as git shows it` | The hosting service did not answer, or has no pull request for the branch, and git finds the work on the default branch. The run cleans up. |
 | `OPEN` | Not merged yet. The run leaves it, and gives you the link. |
-| `closed without merging` | Its branch stays, and the run does not name it again. The line says what to do if its work is still wanted. Where the hosting service did not say whether another pull request replaced it, the line says so, and a later run asks again. |
+| `closed without merging` | Its branch stays, and the run names it once, saying what to do if its work is still wanted. Where nobody could say whether another pull request replaced it, a later run asks again. |
 | `merged into <branch>, but its work is not on <default> yet` | The run leaves it until the work arrives there. |
 | `no pull request` | Nobody opened one, and git does not find the work. Open one, or delete the branch here and on origin. |
 | `no pull request, and no commit that <default> lacks` | Git cannot tell whether the work was merged or given up. Delete the branch here and on origin: no commit is lost. |
