@@ -5,6 +5,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.57.0] — 2026-12-23
+
+With `workflows-core` 1.130.1. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a capture record this one wrote, and its refresh still makes the first mistake under *Fixed*.
+
+### Added
+
+- **`/docs-drift` lists the finished pages whose sources have changed**, so that you know which to look at again. It compares the files each `verified` or `published` page records as its evidence with what their repositories' default branches hold today. An agent then reads the changed pages, at most 20 a run, and the report shows the sentences a change may have made wrong, each beside that change, and says what could not be compared, and why. It is a list to look at, not a verdict: it records nothing and changes no page or unit, so every run reads the same changed pages again, and pays for it again, until you set the evidence entry's `ref` as the report's last lines say. A release version's *What's new* page is not compared yet, and how often the agent is right on real documentation has not been measured. Step 8 of the documentation route says what to do with each page it lists.
+
+### Fixed
+
+- **A `/docs-audit --refresh` that could not read the specs repository marked every decision and release page's unit `[surface-removed]`.** Where `$SPECS_PATH` is unset, or the repository's default branch cannot be resolved, it now keeps what the backlog holds of both kinds, as last read, marks none of their units, and says so in its report. **A unit marked by mistake before stays marked**, and `/docs-write` and `/docs-verify` do not take it. To clear it, run `/docs-audit --refresh` with `$SPECS_PATH` set, check that the surface the unit names is back in the backlog, and take `surface-removed` out of the unit's `blocked_by`. Where the surface came back under another id, first name that id in the unit, and remove the unit that was made for it in this one's place.
+- **Prettier no longer makes the backlog, a walkthrough or a capture's record unreadable.** Run by a commit hook, it spread their longer lines, and `/docs-capture`, `/docs-write` and `/docs-verify` then stopped on the file; for a record, the stop said to remove it, and your answers with it. The plugin now writes all three under `# prettier-ignore` comments: leave them where they are. A backlog from an older version gets them with the first unit a run changes in it, so that commit shows a few added lines.
+- **For a file Prettier has reformatted already**: run `/docs-audit --refresh` for the backlog; for a walkthrough or a record, run the one command the stop gives, which changes no answer and no other value. Commit the result. A formatter other than Prettier does not read those comments: first set it to leave `.dev-workflows/` alone.
+- **On a machine with an older version, `/docs-capture` refuses a capture record this version wrote and tells you to remove it. Do not remove it**: it holds your answers. Update the plugin on that machine, and run the command again.
+- **`/docs-capture`'s stop on a record it refuses says how to keep the answers**, by what is wrong with the record, and names removing it as the way to start over.
+- **`/docs-audit` records the specs repository's absolute path.** It recorded `$SPECS_PATH` as you had written it, and a relative one made `/docs-write`, `/docs-verify` and `/docs-capture` refuse pages that rest on code in a session without `$SPECS_PATH`. One refresh with `$SPECS_PATH` set replaces it.
+- **The audit's review no longer calls a unit marked `[surface-removed]` a blocker** on every refresh. It names each one, and asks you to act only where the unit's surface stands in the backlog after all, under its own id or another.
+- **A refresh keeps the comments you wrote in the backlog**, and where the file does not read as YAML it names the line to mend.
+
+### Changed
+
+- **The documentation route's step 8 runs `/docs-drift`** and says in what order to act on a page it lists: a `verified` page that is wrong is published before you change it. The backlog and coverage pages now say that a page's own evidence, not its surface, tells whether its sources have changed.
+
+### Known limits
+
+- **Under Prettier's `proseWrap: always`**, the note that opens a drafted page is broken over two lines, and `/docs-verify` then refuses the page. Prettier's default leaves it.
+- **Where Prettier spreads a long `{ … }` over lines in an `mkdocs.yml` that holds your `nav:`**, `/docs-write` can add no page to it, and the unit ends uncommitted. Write that value in block form, one key to a line.
+- `/docs-drift`'s own limits are on its page.
+
 ## [1.56.11] — 2026-12-23
 
 ### Fixed
