@@ -11,9 +11,9 @@ Write the body of one proposed organisation ADR from the team decisions it promo
 - `adr_path` — absolute path of the scaffolded ADR: the only file you may change.
 - `kind` — `promotion` or `superseding`.
 - `records` — absolute paths of the team records. A promotion has the records it promotes (one, or a cluster); a superseding proposal has the conflicting records, and any records a merged pick added.
-- `sources` — absolute paths of each record's source ARD, read for context only.
+- `sources` — absolute paths of each record's source ARD, and of the ARD or record a request for this ADR stands in, read for context only.
 - `supersedes` — `{ id, title, path, rule }` of the accepted ADR a superseding draft would replace, or `none`.
-- `evidence` — `file:line` entries of the departures from that ADR, and, where an architecture review asked for this ADR, that review as `<source>: <text>`; or `none`.
+- `evidence` — `file:line` entries of the departures from that ADR, and, where the architect asked for this ADR when decisions were applied, the review or decision that needs it as `<source>: <text>`; or `none`.
 - `specs_name` — the specs repository's name, for the Origin line.
 - `signals` — one line per record: how many designs apply it, how many other folders cite it, and how often it was departed from elsewhere.
 
@@ -38,7 +38,7 @@ Write the body of one proposed organisation ADR from the team decisions it promo
 3. **Decision.**
    - One record: its **Rule**, as written.
    - A cluster: the rule the records share, stated once, never stronger than any record's own.
-   - `superseding`: the replacement rule the conflicting records share; with no records, the replacement the departures share, as their evidence states it — never one they do not state.
+   - `superseding`: the replacement rule the conflicting records share; with no records, the replacement the departures share, as their evidence states it — never one they do not state. Where they say what they cannot follow and not what should hold instead, write the narrowest rule that allows them and keeps the rest of the old one, and end it with `[NEEDS CLARIFICATION: <what the architect has to decide>]`.
 4. **Consequences.** Positive and negative, from **Prevents** and **Alternatives**, then the follow-ups:
    - for `superseding`: `<supersedes.id>` becomes superseded only when this ADR is accepted, and is not edited before then;
    - for a promotion: the team records stay as they are, and `/product-workflows:promote-decisions` records the outcome on them.

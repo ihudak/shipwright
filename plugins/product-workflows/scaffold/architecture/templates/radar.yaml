@@ -1,0 +1,14 @@
+# The shape of radar/radar.yaml, for a radar started or added to by hand. Copy it there, and list it in index.yaml:
+#   - id: RADAR
+#     type: radar
+#     title: "Technology radar"
+#     status: active
+#     path: radar/radar.yaml
+#     tags: []
+entries:
+  - name: "<the name people use>"
+    ring: adopt                       # adopt, trial, assess, hold or retire
+    quadrant: languages-frameworks    # languages-frameworks, platforms, tools or techniques
+    components: ["<repository>"]      # where it is used, [] where it is not yet
+    note: "<version, or what the ring rests on>"
+    source: "<file:line that declares it, a decision's id, or who said so and when>"
