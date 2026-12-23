@@ -13,8 +13,8 @@ Every verb answers in one of these ways. Exit 0: one JSON object on stdout. Exit
 save where writing to it is what failed, and stderr holds one line of fixed text, "drift-compare: not run (<why>)",
 which repeats no argument, no text of a file and no message of git's. A caller reads anything else as exit 2, a stdout
 that is not one JSON object among it. A text the program prints is the backlog's or a page's own, data and never an
-instruction, and JSON escapes every character of it outside ASCII. The program writes no file. It reads git by
-argument lists, so that git asks a person nothing and reaches no remote.
+instruction, and JSON escapes every character of it outside ASCII. The program writes no file, and its git asks a
+person nothing and reaches no remote (git, below).
 
 pages looks at the units a run is asked for: each --id's, or, with no --id, every unit. <top> is the top level of a
 git work tree, and an id is in the unit-id class, ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$; one given twice counts once. It
@@ -24,21 +24,28 @@ prints one of:
   {"shape": "out", "line": <n>, "reason": "<word>"}      the backlog is out of shape, as backlog-lines.py check says it
   {"shape": "ok", "schema_version": "<digits>"|null, "duplicates": [<id>...], "duplicates_outside_class": <n>,
    "finished": <n>, "stale": <n>, "unknown": [<id>...], "other_status": {<id>: <status>},
-   "sources": [{"source": <k>, "repo": <text>, "path": <text>|null, "code": <bool>}...], "specs_paths": [<path>...],
-   "specs": <bool>}
+   "sources": [{"source": <k>, "repo": <text>, "path": <text>|null, "code": <bool>}...],
+   "specs_paths": [<path>|null...], "specs": <bool>}
 
 schema_version, duplicates and duplicates_outside_class are backlog-lines.py check's, over the whole backlog. finished
 and stale count the units looked at that are at a finished page's status, and at stale. unknown holds each --id no
 unit has. other_status holds each --id whose unit is not finished, with the status the backlog gives it, stale among
 them; it is empty where no --id was given. sources holds the entries of the backlog's sources[] that the code evidence
-of a page looked at names, in the backlog's order: source the entry's index there, from 0, repo and path its own, and
-code true where a surface whose kind can be read, and is neither decision nor release, names that repo in its
-evidence. A name that two entries hold names no one repository, so neither is listed, and neither is a name no entry
-holds. specs_paths holds, over the whole backlog, the path of each sources[] entry a decision or release surface's
-evidence names, each path once. A surface whose evidence cannot be read names nothing here. specs is true where a page
-looked at rests on an ard.md. A page the program does not take (below) adds nothing to sources or specs, and stays in
-finished. A backlog that is no regular file, or stands behind a link, exits 2, and so does a page that stands and
-cannot be read, or that git does not answer for.
+of a page looked at names, in the backlog's order: source the entry's index there, from 0, every entry counted, one
+out of form too; and repo and path its own. A name that two entries hold names no one repository, so neither is
+listed, and neither is a name no entry holds. specs is true where a page looked at rests on an ard.md. A page the
+program does not take (below) adds nothing to sources or specs, and stays in finished. A backlog that is no regular
+file, or stands behind a link, exits 2; no page ends a run.
+
+code and specs_paths are what docs-workflows' backlog-run reference tests in section 5, steps 2 and 5, for a run whose
+$SPECS_PATH is unset or empty; a run that has one tests a clone against it, and neither of these decides anything
+there. code is true where a surface of kind role, task, concept, reference or service names that repo in its evidence
+and no decision or release surface does: what such a surface names is the specs repository's. specs_paths holds, over
+the whole backlog, the path of each sources[] entry a decision or release surface's evidence names, each path once,
+and null after them where one could not be read: a caller with no specs path of its own then admits no clone. It is
+null where the surfaces, or the kind of one, cannot be read, or that kind is none of the seven; where the evidence of
+a decision or release surface cannot be read; where an entry one names has no path; and where one names a repo no
+entry holds while an entry of sources[] has no repo, being out of form or lacking the key.
 
 What the program reads, by function, for the verbs that build on it:
 
@@ -53,9 +60,12 @@ key that is absent, null, empty, or no scalar.
               None where it is in another form, or an entry of it is. surfaces itself is None where the list, or an
               item of it, is in a form this program does not read, or surfaces: is given twice.
   a source    repo and path, each a text or None. An entry in another form, or with no repo, keeps its place in the list
-              and its repo is None. The list is empty where sources: is given twice.
-An entry of sources[] or of an evidence list is in form where it is a flow mapping on its line or a block mapping of
-scalars, no key twice.
+              and its repo is None. The list is empty where sources: is given twice, or is a flow list on its line.
+An entry of sources[] or of an evidence list is in form where it is a flow mapping of scalars, a comma after its last
+pair allowed, or a block mapping of scalars, no key twice and no tab or control character in it. In the backlog a flow
+mapping stands on its line, or the backlog is out of shape. On a page it may be spread over lines, as Prettier writes
+one: its lines are joined with one space, and it is out of form where a blank line, a comment or a line ending in a
+backslash stands in it, where its last line does not close it, or where anything but a comment follows the brace.
 
 chosen(units, ids) gives a dictionary: finished, the units at verified or published, of those ids names or, where ids
 is empty, of all; stale, unknown and other_status, as pages prints them. finished is in the order a run takes the
@@ -65,8 +75,10 @@ page(top, unit) gives {"why": <word>} for a page the program does not take, by t
 words' sentences being SAYS's:
   page-missing       the unit has no page_path, or one outside the page-path class; or no regular file stands there,
                      or a link does, there or on its path
+  page-unreadable    what stands there, or a folder on its path, cannot be read, or git does not answer for the page: a
+                     clean filter git must run and cannot is one cause
   page-uncommitted   git does not track the page, or git status --porcelain prints a line for it
-  page-id            its frontmatter holds no unit: line, or two, or one that is not this unit's id, as text
+  page-id            its frontmatter holds no line unit: at column 0, or two, or one that is not this unit's id, as text
 Otherwise it gives {"why": None, "data", "blob", "evidence", "review_by", "images"}: data the page's bytes; blob the
 object id git gives those bytes, no filter applied; review_by the text of that key, the first where it is given twice,
 None where it is absent, null or empty; images the number of Markdown images, ![...](...) or ![...][...], and <img
@@ -74,7 +86,10 @@ tags the page's body holds outside fenced blocks; and evidence a list of {entry,
 order, entry the entry's position from 1 and the others texts or None. A walkthrough entry is passed over, and counts
 in the positions. An entry out of form, or whose kind is none of code, artifact and walkthrough, has kind None and
 nothing else; no other test is made of an entry here. An evidence: that is given twice, or that holds anything but []
-on its own line, a flow list among them, is one such entry, at position 1.
+on its own line, a flow list among them, is one such entry, at position 1; and so is a frontmatter with no evidence:
+key this program knows, where a line at column 0 opens with ?, &, !, *, << or a double-quoted key with a backslash in
+it, or any line holds a CR that does not end it, since the key may be there in that spelling. evidence and review_by
+are read in quotes too, a blank before the colon allowed.
 
 A page's frontmatter runs from a first line --- to the next line --- or ..., blanks after either allowed, a byte order
 mark before the first set aside and a CR before a line feed no part of the line. Its evidence: block runs to the next
@@ -87,9 +102,13 @@ is_ard(entry) is whether an evidence entry is an artifact whose file's name is a
 git(where, *args, data=None) gives (git's exit code, its stdout), or None where git cannot be started or does not
 finish in 30 seconds; its stderr is discarded. where is the documentation or the specs repository's path, or
 Clone(path) for a source repository's clone, and data the bytes of its stdin, for the first two alone. Every git call
-goes through it. Two things in backlog-lines.py, which this program loads as BL, would undo its settings:
-BL._hash_blob takes two of them out of BL._ENV as it ends, so a blob is hashed as page() hashes one; and BL's git
-drops every GIT_ variable of the environment, so --selftest puts its own in BL._ENV.
+goes through it, and runs with GIT_TERMINAL_PROMPT=0, GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never,
+GIT_NO_LAZY_FETCH=1, GIT_OPTIONAL_LOCKS=0, GIT_ALLOW_PROTOCOL=none, credential.interactive=false and
+core.fsmonitor=false, and with no other GIT_ variable of the environment; so git asks nothing and reaches no remote,
+runs no file-system monitor of the repository's, and an object a partial clone lacks is a failed call. Those settings
+are BL.GIT_SET, BL._ENV and git()'s own two, BL being backlog-lines.py, which this program loads. Two things in BL
+would undo them: BL._hash_blob takes two out of BL._ENV as it ends, so a blob is hashed as page() hashes one; and BL's
+git drops every GIT_ variable of the environment, so --selftest puts its own in BL._ENV.
 
 SAYS is the one table from a word to its sentence.
 """
@@ -140,7 +159,7 @@ import tempfile
 
 # ---- git ----
 
-# With BL's own settings, those under which git asks a person nothing and reaches no remote, on a git too old to know
+# With BL.GIT_SET, the settings under which git asks a person nothing and reaches no remote, on a git too old to know
 # GIT_NO_LAZY_FETCH among them. Nothing here may take one out again (git(), in the docstring).
 BL._ENV.update(BL.NO_ASK, GIT_ALLOW_PROTOCOL="none")
 
@@ -153,13 +172,11 @@ def git(where, *args, data=None):
     """(git's exit code, its stdout) for git's `args` in `where`, a Clone or the path of the documentation or the specs
     repository; None where git cannot be started or does not finish."""
     run, more = BL._xgit if isinstance(where, Clone) else BL._git, {} if data is None else {"data": data}
-    return run(where, "-c", "credential.interactive=false", *args, **more)
+    return run(where, "-c", "credential.interactive=false", "-c", "core.fsmonitor=false", *args, **more)
 
 
 # ---- the backlog ----
 
-WHY_PAGE_READ = "a finished page stands at its page_path and could not be read"
-WHY_PAGE_GIT = "git did not answer for a finished page in --repo"
 FINISHED = ("verified", "published")  # the statuses of a finished page
 
 
@@ -195,30 +212,59 @@ def _said(lines):
 
 
 def _items(lines):
-    """The items of the block list `lines` hold, each its lines: one opens at each - at the first line's indent, and any
-    other line belongs to the item before it."""
-    out, at = [], _indent(lines[0]) if lines else 0
+    """The items of the block list `lines` hold, each its lines, the blank ones and the comments after it among them:
+    one opens at each - at the first item's indent, and any other line belongs to the item before it."""
+    said = _said(lines)
+    out, at = [], _indent(said[0]) if said else 0
     for line in lines:
-        if out and not (_indent(line) == at and _dash(line, at)):
-            out[-1].append(line)
-        else:
+        if _said([line]) and (not out or (_indent(line) == at and _dash(line, at))):
             out.append([line])
+        elif out:
+            out[-1].append(line)
     return out
 
 
-def _mapping(lines):
-    """{key: its text, or None where it is empty or null} of one item of a block list, `lines`: a flow mapping on its
-    line, or a block mapping of scalars. None where the item is in another form, a key given twice among them."""
-    at = _indent(lines[0])
-    if not _dash(lines[0], at):
+def _joined(lines, said):
+    """One line for the flow mapping an item spreads over the lines `said`, `lines` less its blank ones and comments:
+    those joined with one space, as YAML folds a line's end. None where it closes before its last line; or where a blank
+    line, a comment or a line's end after a backslash stands in it, which YAML may read as text, or as none."""
+    parts = [said[0].rstrip(" ")] + [line.strip(" ") for line in said[1:]]
+    if lines[:len(said)] != said or any(part.endswith("\\") for part in parts[:-1]):
         return None
     try:
-        got = BL._seq(0, lines[0], at)
+        BL._seq(0, " ".join(parts[:-1]), _indent(said[0]))
+    except BL.Out:  # not closed yet: its last line closes it, or nothing does, and then BL says so
+        return " ".join(parts)
+    return None
+
+
+def _flow_mapping(text):
+    """BL._flow_pairs of a flow mapping, the comma YAML allows after its last pair, and Prettier writes, left out."""
+    inner = text[:-1].rstrip(" ")
+    return BL._flow_pairs(inner[:-1] + "}" if inner.endswith(",") else text)
+
+
+def _mapping(lines):
+    """{key: its text, or None where it is empty or null} of one item of a block list, `lines`: a flow mapping, on its
+    line or spread over lines, or a block mapping of scalars. None where the item is in another form, a key given twice
+    among them."""
+    said = _said(lines)
+    at = _indent(said[0])
+    if not _dash(said[0], at):
+        return None
+    if len(said) > 1 and said[0][at + 1:].lstrip(" ").startswith("{"):
+        said = [_joined(lines, said)]
+        if said[0] is None:
+            return None
+    try:
+        for line in said:
+            BL._chars(0, line)
+        got = BL._seq(0, said[0], at)
         if got[0] == "map":
-            rest = [BL._mapping(0, line, got[3]) if _indent(line) == got[3] else None for line in lines[1:]]
+            rest = [BL._mapping(0, line, got[3]) if _indent(line) == got[3] else None for line in said[1:]]
             pairs = None if None in rest else [got[1:3]] + rest
         else:
-            pairs = BL._flow_pairs(got[1].text) if got[1].kind == "flow" and len(lines) == 1 else None
+            pairs = _flow_mapping(got[1].text) if got[1].kind == "flow" and len(said) == 1 else None
     except BL.Out:
         return None
     if pairs is None or len(dict(pairs)) < len(pairs) or not all(_readable(v) for _, v in pairs):
@@ -388,8 +434,14 @@ def chosen(units, ids):
 # ---- a page ----
 
 KINDS = ("code", "artifact", "walkthrough")  # evidence-contract.md section 2's kinds of an entry
-# The evidence: key at column 0, as written or in quotes, a blank before its colon allowed.
+# A key at column 0: unit: as written, the one spelling the commands find a page by, and the two others in quotes too, a
+# blank before the colon allowed.
+UNIT_RE = re.compile(r"unit:(?=[ \t]|\Z)")
+REVIEW_BY_RE = re.compile(r"""(["']?)review_by\1[ \t]*:(?=[ \t]|\Z)""")
 EVIDENCE_RE = re.compile(r"""(["']?)evidence\1[ \t]*:(?=[ \t]|\Z)""")
+# A line at column 0 that can hold a key this program does not read: a ? key, an anchor, a tag, an alias, a merge, or a
+# double-quoted key with an escape in it.
+OTHER_KEY_RE = re.compile(r'[?&!*]|<<|"[^"]*\\')
 COLON_RE = re.compile(r":(?=[ \t]|\Z)")  # what makes a line at column 0 a key
 # A Markdown image, inline or by reference, its alt text holding one level of brackets, and an <img tag.
 IMAGE_RE = re.compile(r"(?<!\\)!\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\][(\[]|<img(?=[\s/>]|\Z)", re.IGNORECASE)
@@ -423,15 +475,15 @@ def _evidence_block(front, k):
 
 
 def _evidence(front):
-    """A page's evidence entries, less its walkthroughs, each at its position from 1."""
+    """A page's evidence entries, less its walkthroughs, each at its position from 1. One entry out of form stands for
+    an evidence: this program cannot read, and for one that may be there in a spelling it does not know."""
     at = [k for k, line in enumerate(front) if EVIDENCE_RE.match(line)]
     if not at:
-        return []
-    end, value = _evidence_block(front, at[0])
-    if len(at) > 1 or value is None or not BL._empty_seq(value):
-        entries = [None]
+        entries = [None] if any(OTHER_KEY_RE.match(line) or "\r" in line for line in front) else []
     else:
-        entries = [_mapping(item) for item in _items(_said(front[at[0] + 1:end]))]
+        end, value = _evidence_block(front, at[0])
+        whole = len(at) == 1 and value is not None and BL._empty_seq(value)
+        entries = [_mapping(item) for item in _items(front[at[0] + 1:end])] if whole else [None]
     out = []
     for n, entry in enumerate(entries, 1):
         entry = entry if entry is not None and entry.get("kind") in KINDS else {}
@@ -440,18 +492,18 @@ def _evidence(front):
     return out
 
 
-def _front_values(front, key):
-    """Each value the frontmatter gives a column-0 `key:`, as text: a scalar's own, null and all; what the line holds
-    where it is no scalar."""
+def _front_values(front, key_re):
+    """Each value the frontmatter gives the key `key_re` finds, as text: a scalar's own, null and all; what the line
+    holds where it is no scalar."""
     out = []
-    for line in front:
-        if line.startswith(key + ":") and line[len(key) + 1:len(key) + 2] in ("", " ", "\t"):
+    for line, m in ((line, key_re.match(line)) for line in front):
+        if m:
             try:
-                value = BL._value(0, line, len(key) + 1)
+                value = BL._value(0, line, m.end())
                 out.append(BL._yaml_text(value.kind, value.text) if _readable(value) and value.kind != "empty"
                            else value.text)
             except BL.Out:
-                out.append(line[len(key) + 1:].strip())
+                out.append(line[m.end():].strip())
     return out
 
 
@@ -473,9 +525,9 @@ def _images(body):
 
 
 def _page_bytes(top, rel):
-    """The bytes of the regular file at <top>/<rel>; None where none stands there, or a link stands there or on its
-    path. Each folder is opened from the one above it, and no link is followed. NotRun where one stands that cannot be
-    read."""
+    """The bytes of the regular file at <top>/<rel>, each folder opened from the one above it and no link followed.
+    NotRun, whose reason is the page's word, where none stands there, or a link stands there or on its path
+    (page-missing), and where what stands there cannot be read (page-unreadable)."""
     fd, segs = None, rel.split("/")
     try:
         fd = os.open(top, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
@@ -483,25 +535,20 @@ def _page_bytes(top, rel):
             below = os.open(seg, BL._DIR_FLAGS, dir_fd=fd)
             os.close(fd)
             fd = below
-        return BL._read_file_at(fd, segs[-1], sys.maxsize - 1, None, WHY_PAGE_READ)[0]
+        return BL._read_file_at(fd, segs[-1], sys.maxsize - 1, "page-missing", "page-unreadable")[0]
     except OSError as e:
-        if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG):
-            return None
-        raise BL.NotRun(WHY_PAGE_READ)
-    except BL.NotRun as e:
-        if e.args[0] is None:  # no regular file
-            return None
-        raise
+        gone = e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG)
+        raise BL.NotRun("page-missing" if gone else "page-unreadable")
     finally:
         if fd is not None:
             os.close(fd)
 
 
-def _printed(top, *args):
-    """What git prints for `args` in the documentation repository; NotRun where it does not exit 0."""
-    r = git(top, *args)
+def _printed(top, *args, data=None):
+    """What git prints for `args` in the documentation repository; NotRun(page-unreadable) where it does not exit 0."""
+    r = git(top, *args, data=data)
     if r is None or r[0] != 0:
-        raise BL.NotRun(WHY_PAGE_GIT)
+        raise BL.NotRun("page-unreadable")
     return r[1]
 
 
@@ -509,19 +556,23 @@ def page(top, unit):
     """A finished page as the working tree holds it: {"why": <a word of SAYS>} for one the program does not take, by the
     first that applies; else why None, data, blob, evidence, review_by and images."""
     rel = unit["page_path"]
-    data = _page_bytes(top, rel) if rel is not None and BL._page_path(rel) else None
-    if data is None:
+    if rel is None or not BL._page_path(rel):
         return {"why": "page-missing"}
-    if (not _printed(top, "ls-files", "-z", "--", ":(literal)" + rel)
-            or _printed(top, "status", "--porcelain", "-z", "--", ":(literal)" + rel)):
+    try:
+        data = _page_bytes(top, rel)
+        tracked = _printed(top, "ls-files", "-z", "--", ":(literal)" + rel)
+        changed = _printed(top, "status", "--porcelain", "-z", "--", ":(literal)" + rel)
+        blob = BL._oid((0, _printed(top, "hash-object", "--no-filters", "--stdin", data=data)))
+    except BL.NotRun as e:  # this page's own state, never the run's end
+        return {"why": e.args[0]}
+    if blob is None:
+        return {"why": "page-unreadable"}
+    if not tracked or changed:
         return {"why": "page-uncommitted"}
     front, body = _front(data) or ([], [])
-    if _front_values(front, "unit") != [unit["id"]]:
+    if _front_values(front, UNIT_RE) != [unit["id"]]:
         return {"why": "page-id"}
-    blob = BL._oid(git(top, "hash-object", "--no-filters", "--stdin", data=data))
-    if blob is None:
-        raise BL.NotRun(WHY_PAGE_GIT)
-    dates = [None if d in ("",) + BL.NULL_WORDS else d for d in _front_values(front, "review_by")]
+    dates = [None if d in ("",) + BL.NULL_WORDS else d for d in _front_values(front, REVIEW_BY_RE)]
     return {"why": None, "data": data, "blob": blob, "evidence": _evidence(front),
             "review_by": dates[0] if dates else None, "images": _images(body)}
 
@@ -535,15 +586,28 @@ def _require_top(top):
         raise BL.NotRun(BL.WHY_NOT_TOP)
 
 
-SPECS_KINDS = ("decision", "release")  # the kinds of a surface whose evidence is read in the specs repository
+# The kinds of a surface: those the audit derives from a code repository, and those it reads in the specs repository
+# (backlog-run.md section 5, step 5).
+CODE_KINDS = ("role", "task", "concept", "reference", "service")
+SPECS_KINDS = ("decision", "release")
 
 
-def _named(surfaces, specs):
-    """The repositories the evidence of surfaces[] names: of its decision and release surfaces where `specs`, else of
-    every other surface whose kind can be read. None is named where the surfaces, or a surface's evidence, are not
-    read."""
-    return {e["repo"] for s in surfaces or () if s["kind"] is not None and (s["kind"] in SPECS_KINDS) == specs
-            for e in s["evidence"] or ()} - {None}
+def _named(surfaces, kinds):
+    """The repositories the evidence of the surfaces[] of `kinds` names, as far as it can be read."""
+    return {e["repo"] for s in surfaces or () if s["kind"] in kinds for e in s["evidence"] or ()} - {None}
+
+
+def _specs_paths(held):
+    """The path of each sources[] entry a decision or release surface names, each once; and None after them where one
+    could not be told: the surfaces, or a surface's kind, or such a surface's evidence, cannot be read; an entry named
+    has no path; or a name is no entry's while an entry has no repo, and so may be the one it means."""
+    surfaces, sources, named = held["surfaces"], held["sources"], _named(held["surfaces"], SPECS_KINDS)
+    paths = [s["path"] for s in sources if s["repo"] in named]
+    repos = {s["repo"] for s in sources}
+    untold = (surfaces is None or any(s["kind"] not in CODE_KINDS + SPECS_KINDS for s in surfaces)
+              or any(s["kind"] in SPECS_KINDS and s["evidence"] is None for s in surfaces)
+              or None in paths or (None in repos and not named <= repos))
+    return list(dict.fromkeys(p for p in paths if p is not None)) + [None] * untold
 
 
 def is_ard(entry):
@@ -565,7 +629,7 @@ def cmd_pages(top, ids):
     evidence = [e for unit in got["finished"] for e in page(top, unit).get("evidence", ())]
     wanted = {e["repo"] for e in evidence if e["kind"] == "code"} - {None}
     holds = collections.Counter(s["repo"] for s in held["sources"])
-    code, specs = _named(held["surfaces"], False), _named(held["surfaces"], True)
+    code = _named(held["surfaces"], CODE_KINDS) - _named(held["surfaces"], SPECS_KINDS)
     return 0, {"shape": "ok", "schema_version": held["schema_version"],
                "duplicates": [i for i in twice if BL._unit_id(i)],
                "duplicates_outside_class": sum(1 for i in twice if not BL._unit_id(i)),
@@ -573,9 +637,7 @@ def cmd_pages(top, ids):
                "other_status": got["other_status"],
                "sources": [{"source": k, "repo": s["repo"], "path": s["path"], "code": s["repo"] in code}
                            for k, s in enumerate(held["sources"]) if s["repo"] in wanted and holds[s["repo"]] == 1],
-               "specs_paths": list(dict.fromkeys(s["path"] for s in held["sources"]
-                                                 if s["repo"] in specs and s["path"] is not None)),
-               "specs": any(map(is_ard, evidence))}
+               "specs_paths": _specs_paths(held), "specs": any(map(is_ard, evidence))}
 
 
 def _args(argv):
@@ -626,6 +688,7 @@ def main(argv):
 # The one table from a word this program prints to the sentence it means.
 SAYS = {
     "page-missing": "no file stands at its page_path",
+    "page-unreadable": "the page could not be read, or git did not answer for it",
     "page-uncommitted": "the page is not committed as it stands",
     "page-id": "the page does not carry this unit's id",
 }
@@ -692,7 +755,7 @@ def _call(*argv):
 def _pages(top, *ids):
     """The object `pages` prints, its exit 0 and its silent stderr held."""
     code, out, err = _call("pages", "--repo", top, *(w for i in ids for w in ("--id", i)))
-    _eq((code, err), (0, ""), "pages' exit and stderr")
+    _eq((code, err, out.isascii()), (0, "", True), "pages' exit, its stderr, and stdout in ASCII")
     return json.loads(out)
 
 
@@ -701,15 +764,6 @@ def _ok(**keys):
     return dict({"shape": "ok", "schema_version": "1", "duplicates": [], "duplicates_outside_class": 0, "finished": 0,
                  "stale": 0, "unknown": [], "other_status": {}, "sources": [], "specs_paths": [], "specs": False},
                 **keys)
-
-
-def _raises(why, call):
-    """`call` raises BL.NotRun(why)."""
-    try:
-        got = call()
-    except BL.NotRun as e:
-        got = e.args[0]
-    _eq(got, why, "not run")
 
 
 def case_pages_finished_only(tmp):
@@ -737,6 +791,7 @@ def case_pages_named(tmp):
     _eq(_pages(top, "U-3", "U-3"), _ok(finished=1), "one, named twice")
     _eq(_pages(top, "U-9", "U-5", "10", "U-2", "U-1"), _ok(
         finished=1, unknown=["U-9", "10"], other_status={"U-5": "retired", "U-2": "drafted"}), "a mixture")
+    _eq(_pages(top, "U-9", "U-9"), _ok(unknown=["U-9"]), "an unknown one alone, named twice, looks at no page")
     _eq([u["id"] for u in chosen(backlog(top)["units"], ["010", "U-1"])["finished"]], ["U-1", "010"], "file order")
 
 
@@ -779,8 +834,11 @@ def case_pages_shape_and_schema(tmp):
         _eq(_call("pages", "--repo", top), (2, "", "drift-compare: not run (%s)\n" % BL.WHY_FILE), "no regular file")
         undo()
     os.rmdir(os.path.dirname(path))
-    os.symlink("nowhere", os.path.dirname(path))
-    _eq(_call("pages", "--repo", top), (2, "", "drift-compare: not run (%s)\n" % BL.WHY_DIR), "a link in its place")
+    os.mkdir(os.path.join(top, "empty"))
+    for target in ("nowhere", "empty"):
+        os.symlink(target, os.path.dirname(path))
+        _eq(_call("pages", "--repo", top), (2, "", "drift-compare: not run (%s)\n" % BL.WHY_DIR), "a link to " + target)
+        os.remove(os.path.dirname(path))
 
 
 def case_backlog_blocks(tmp):
@@ -899,6 +957,11 @@ def _page(evidence=" []", unit="U-1", start="---", close="---", eol="\n", body="
     return text.replace("\n", eol)
 
 
+def _spread(entry, comma=","):
+    """A flow mapping spread over lines as Prettier writes one past its line width, in an item at column 2."""
+    return "{\n      " + entry[2:-2].replace(", ", ",\n      ") + comma + "\n    }"
+
+
 # {name: a page} -- each holds CODE, then ARD, in one of the forms a page's evidence takes.
 FRONT_FORMS = {
     "flow": _page("\n  - %s\n  - %s" % (FLOW_CODE, FLOW_ARD)),
@@ -910,6 +973,13 @@ FRONT_FORMS = {
                     "\n  - kind: 'artifact'\n    path: \"specifications/PRD-1/ard.md\"\n    ref: '%s'  # read"
                     % (OID_A, OID_B)),
     "comment-and-blank": _page("\n  # the form\n  - %s\n\n  # its decision\n\n  - %s\n" % (FLOW_CODE, FLOW_ARD)),
+    "tab-comment": _page("\n  - %s\n\t# its decision: accepted\n  - %s" % (FLOW_CODE, FLOW_ARD)),
+    "prettier": _page("\n  - %s\n  # its decision: accepted\n  - %s # read" % (_spread(FLOW_CODE), _spread(FLOW_ARD))),
+    "prettier-crlf": _page("\n  - %s\n  - %s" % (_spread(FLOW_CODE), _spread(FLOW_ARD)), eol="\r\n"),
+    "prettier-no-comma": _page("\n  - %s\n  - %s" % (_spread(FLOW_CODE, ""), _spread(FLOW_ARD, ""))),
+    "spread-by-hand": _page("\n- { kind: code, repo:\n    example-webapp, path: src/a\n  b.tsx,\n    ref: %s }\n"
+                            "- {\n  %s" % (OID_A, FLOW_ARD[1:])),
+    "last-comma": _page("\n  - %s\n  - %s" % (FLOW_CODE.replace(" }", ", }"), FLOW_ARD.replace(" }", ",}"))),
     "column-0-comment": _page("\n- %s\n# its decision: accepted\n- %s" % (FLOW_CODE, FLOW_ARD)),
     "crlf": _page("\n  - %s\n\n  - %s" % (BLOCK_CODE, FLOW_ARD), eol="\r\n"),
     "byte-order-mark": "\ufeff" + _page("\n  - %s\n  - %s" % (FLOW_CODE, FLOW_ARD)),
@@ -948,14 +1018,21 @@ def case_front_forms(tmp):
             "images": (_page(body=images), []), "fence-open": (_page(body="![a](a.png)\n```\n![no](b.png)\n"), []),
             "other-tags": (_page("\n  - " + FLOW_CODE + "\ntags:\n- { kind: code }"), _entries(CODE)),
             "extra-key": (_page("\n  - " + FLOW_CODE.replace(" }", ", note: x }")), _entries(CODE)),
+            "after-prettier": (_page("\n  - " + _spread(walk) + "\n  - " + FLOW_CODE), [
+                e for e in _entries({}, CODE) if e["kind"]]),
+            "not-utf8": (_page("\n  - " + FLOW_CODE).encode() + b"\xff\n", _entries(CODE)),
             "nulls": (_page("\n  - { kind: code, repo: null, path: ~, ref: \"\" }"), _entries({"kind": "code"}))}
     got = _paged(tmp + "/more", {name: text for name, (text, _) in rows.items()})
     _eq({name: got[name]["evidence"] for name in rows}, {name: want for name, (_, want) in rows.items()}, "entries")
     _eq({name: got[name]["images"] for name in rows if got[name]["images"]}, {"images": 7, "fence-open": 1}, "images")
-    dates = {"quoted": '"2027-01-31"  # soon', "word": "soon", "list": "[2027-01-31]", "none": "null", "empty": ""}
+    dates = {"quoted": '"2027-01-31"  # soon', "word": "soon", "list": "[2027-01-31]", "none": "null", "empty": "",
+             "two": "2027-01-31\nreview_by: 2020-01-01"}
     got = _paged(tmp + "/dates", {k: _page().replace("2027-01-31", v) for k, v in dates.items()})
     _eq({k: got[k]["review_by"] for k in dates}, {"quoted": "2027-01-31", "word": "soon", "list": "[2027-01-31]",
-                                                  "none": None, "empty": None}, "review_by")
+                                                  "none": None, "empty": None, "two": "2027-01-31"}, "review_by")
+    got = _paged(tmp + "/keys", {"key-%d" % k: _page().replace("review_by:", key) for k, key in enumerate(
+        ('"review_by":', "'review_by' :", "x:"))})
+    _eq([g["review_by"] for g in got.values()], ["2027-01-31"] * 2 + [None], "the review_by key spelled another way")
 
 
 def case_front_out_of_form(tmp):
@@ -973,7 +1050,6 @@ def case_front_out_of_form(tmp):
                        ("other-kind", "{ kind: screenshot, path: x }"),
                        ("kind-in-capitals", FLOW_CODE.replace("code", "Code")), ("empty", "{}"), ("text", "src/a.tsx"),
                        ("nothing", ""), ("nested-value", FLOW_CODE.replace("src/a b.tsx", "[src/a.tsx]")),
-                       ("two-lines", FLOW_CODE.replace("path:", "\n      path:")),
                        ("key-twice", FLOW_CODE.replace(" }", ", path: src/b.tsx }")),
                        ("bad-escape", FLOW_CODE.replace("src/a b.tsx", '"src/\\q"')),
                        ("more-below", FLOW_CODE + "\n    note: x"), ("tabbed", FLOW_CODE + "\t# read"),
@@ -982,27 +1058,52 @@ def case_front_out_of_form(tmp):
                        ("shallower-key", BLOCK_CODE.replace("    ref", "   ref")),
                        ("block-value", BLOCK_CODE.replace("path: src/a b.tsx", "path:\n      - src/a.tsx")),
                        ("block-scalar", BLOCK_CODE.replace("path: src/a b.tsx", "path: >\n      src/a.tsx")),
-                       ("block-key-twice", BLOCK_CODE + "\n    kind: code")):
+                       ("block-key-twice", BLOCK_CODE + "\n    kind: code"),
+                       ("spread-comment", _spread(FLOW_CODE).replace("code,", "code, # why")),
+                       ("spread-comment-line", _spread(FLOW_CODE).replace("code,", "code,\n      # why")),
+                       ("spread-comment-in-text", _spread(FLOW_CODE.replace("src/a b", '"src/a\n      # b"'))),
+                       ("spread-blank", _spread(FLOW_CODE).replace("src/a b.tsx", '"src/a\n\n      b.tsx"')),
+                       ("spread-never-closed", _spread(FLOW_CODE)[:-6]),
+                       ("spread-text-after", _spread(FLOW_CODE) + " more"),
+                       ("spread-line-after", _spread(FLOW_CODE) + " # read\n    more"),
+                       ("spread-line-after-one", FLOW_CODE + " # read\n    more"),
+                       ("spread-two", _spread(FLOW_CODE) + "\n    " + FLOW_CODE),
+                       ("spread-escape", _spread(FLOW_CODE).replace("src/a b.tsx", '"src/a\\\n      b.tsx"')),
+                       ("spread-list", _spread(FLOW_CODE).replace("src/a b.tsx", "[src/a.tsx]")),
+                       ("cr-inside", FLOW_CODE.replace("a b", "a\rb")),
+                       ("tab-inside", BLOCK_CODE.replace("a b", "a\tb")),
+                       ("spread-tab-inside", _spread(FLOW_CODE).replace("a b", "a\tb")),
+                       ("two-commas", FLOW_CODE.replace(" }", ",, }")), ("comma-first", "{ , kind: code }")):
         rows["entry-" + name] = ("%s\n  - %s\n  - %s" % (good, item, FLOW_ARD), [CODE, bad, ARD])
     rows["stray-line"] = ("\n- %s\nstray\n- %s" % (FLOW_CODE, FLOW_ARD), [bad, ARD])
     rows["entry-column-0-tab"] = ("\n- %s\n-\t%s\n- %s" % (FLOW_CODE, FLOW_CODE, FLOW_ARD), [CODE, bad, ARD])
     got = _paged(tmp, {name: _page(text) for name, (text, _) in rows.items()})
     for name, (_, want) in rows.items():
         _eq(got[name].get("evidence"), _entries(*want), name)
-    got = _paged(tmp + "/keys", {"spaced": _page().replace("evidence: []", "evidence : [x]"),
-                                 "in-quotes": _page().replace("evidence: []", '"evidence": [x]')})
-    _eq([g.get("evidence") for g in got.values()], [_entries(bad)] * 2, "the key spelled another way")
+    keys = ("evidence :", '"evidence":', "'evidence':", "? evidence\n:", "&a evidence:", "!!str evidence:",
+            '"evid\\u0065nce":', "<<: *base\nmore:", "*evidence :", "title: x\revidence:")
+    got = _paged(tmp + "/keys", {"key-%d" % k: _page().replace("evidence: []", key + " [x]")
+                                 for k, key in enumerate(keys)})
+    _eq({key: g.get("evidence") for key, g in zip(keys, got.values())}, {key: _entries(bad) for key in keys},
+        "the key spelled another way, or perhaps there in a spelling this program does not read")
+    others = ("evidenced:", '"tags":', "'note':", "x-evidence:")
+    got = _paged(tmp + "/others", {"key-%d" % k: _page().replace("evidence: []", key + ' "a\\\\b"')
+                                   for k, key in enumerate(others)})
+    _eq([g.get("evidence") for g in got.values()], [[]] * 4, "another key")
 
 
 def case_page_states(tmp):
-    """Each page the program does not take, by the first word that applies, and the word's sentence. One git cannot
-    answer for, or that stands and cannot be read, is not run: no word would be true of it."""
+    """Each page the program does not take, by the first word that applies, and the word's sentence. One that cannot be
+    read, or git does not answer for, is that page's own state: the run goes on, and the pages beside it are read."""
     _eq(SAYS, {"page-missing": "no file stands at its page_path",
+               "page-unreadable": "the page could not be read, or git did not answer for it",
                "page-uncommitted": "the page is not committed as it stands",
                "page-id": "the page does not carry this unit's id"}, "SAYS")
     top = _docs(tmp, dict({"docs/%s.md" % name: _page() for name in (
-        "good", "changed", "staged", "unlisted", "gone", "in/folder", "sub/page")}, **{
-        ".gitignore": "docs/ignored.md\n", "docs/folder.md/x": "", "docs/.hidden/a.md": _page(), "docs/a.txt": _page(),
+        "good", "changed", "staged", "unlisted", "gone", "in/folder", "shut/page", "filtered")}, **{
+        ".gitignore": "docs/ignored.md\n", ".gitattributes": "docs/filtered.md filter=tool\n",
+        "docs/folder.md/x": "", "docs/.hidden/a.md": _page(), "docs/a.txt": _page(),
+        "docs/quoted-key.md": _page().replace("unit:", '"unit":'),
         "docs/plain.md": "# No frontmatter\n\nunit: U-1\n", "docs/open.md": "---\nunit: U-1\n",
         "docs/no-unit.md": _page().replace("unit: U-1\n", ""), "docs/other.md": _page(unit="U-10"),
         "docs/twice.md": _page(unit="U-1\nunit: U-1"), "docs/below.md": _page(unit="U-2\nmore:\n  unit: U-1"),
@@ -1032,7 +1133,7 @@ def case_page_states(tmp):
             ("page-uncommitted", ("docs/changed.md", "docs/staged.md", "docs/staged-new.md", "docs/unlisted.md",
                                   "docs/untracked.md", "docs/ignored.md", "docs/other.md")),
             ("page-id", ("docs/plain.md", "docs/open.md", "docs/no-unit.md", "docs/other-gone.md", "docs/twice.md",
-                         "docs/below.md", "docs/case.md", "docs/list.md")),
+                         "docs/below.md", "docs/case.md", "docs/list.md", "docs/quoted-key.md")),
             (None, ("docs/good.md", "docs/in/folder.md", "docs/double.md", "docs/single.md"))):
         for rel in rels:
             _eq(why(rel), word, "%s" % rel)
@@ -1041,37 +1142,59 @@ def case_page_states(tmp):
     _fx(top, "add", "docs/null.md")
     _fx(top, "commit", "-qm", "null")
     _eq(why("docs/null.md", "null"), None, "an id is compared as it is written")
-    os.chmod(os.path.join(docs, "good.md"), 0)
-    if os.access(os.path.join(docs, "good.md"), os.R_OK):
-        print("     page_states: this user reads a file of mode 0, so the page that cannot be read is skipped")
-    else:
-        _raises(WHY_PAGE_READ, lambda: why("docs/good.md"))
-    os.chmod(os.path.join(docs, "good.md"), 0o644)
+    for rel, mode in (("good.md", 0o644), ("shut", 0o755)):
+        path = os.path.join(docs, rel)
+        os.chmod(path, 0)
+        try:
+            if os.access(path, os.R_OK):
+                print("     page_states: this user reads what has mode 0, so docs/%s is not tested as unreadable" % rel)
+            else:
+                _eq(why("docs/good.md" if rel == "good.md" else "docs/shut/page.md"), "page-unreadable",
+                    "docs/%s, mode 0" % rel)
+        finally:
+            os.chmod(path, mode)
+    # A clean filter git must run and cannot, over a page whose time of its last write is not the index's.
+    _fx(top, "config", "filter.tool.clean", os.path.join(tmp, "no-such-tool"))
+    _fx(top, "config", "filter.tool.required", "true")
+    os.utime(os.path.join(docs, "filtered.md"), (1, 1))
+    _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-0", page="docs/filtered.md"), _unit("U-1", page="docs/good.md"),
+                                        sources="  - { repo: example-webapp, path: /w/a }"))
+    _eq(why("docs/filtered.md"), "page-unreadable", "a page whose filter git cannot run")
+    _eq(why("docs/good.md"), None, "the page beside it")
+    _eq(_pages(top), _ok(finished=2), "a run over both")
     _put(top, ".git/index", "no index")
-    _raises(WHY_PAGE_GIT, lambda: why("docs/good.md"))
+    _eq((why("docs/good.md"), why("docs/gone.md"), why("docs/other.md")),
+        ("page-unreadable", "page-missing", "page-unreadable"), "where git answers for no page")
+    _eq(_pages(top), _ok(finished=2), "a run where git answers for no page")
 
 
 def case_pages_needs(tmp):
     """What a run needs of the source repositories and the specs repository: the sources[] entries a chosen page's code
-    evidence names, each by its index, with whether a surface of a kind but decision and release names it; the path of
-    each entry a decision or release surface names; and whether a chosen page rests on an ard.md. A page not taken, or
-    not chosen, needs nothing, and neither does a name that two entries hold, or none."""
+    evidence names, each by its index in the whole list, with whether its repository is a code one; the path of each
+    entry a decision or release surface names; and whether a chosen page rests on an ard.md. A page not taken, or not
+    chosen, needs nothing, and neither does a name that two entries hold, or none."""
     def ev(repo, path="x.py"):
         return "\n  - { kind: code, repo: %s, path: %s, ref: %s }" % (repo, path, OID_A)
     doc = "\n  - { kind: artifact, path: specifications/PRD-1/%s, ref: " + OID_B + " }"
-    sources = "".join("  - { repo: %s, path: %s }\n" % row for row in (
+
+    def rows(*pairs):
+        return "".join("  - { repo: %s, path: %s }\n" % pair for pair in pairs)
+    sources = "  - out of form\n" + rows(
         ("web", "/w/web"), ("api", "/w/api"), ("twice", "/w/t1"), ("specs", "/w/specs"), ("twice", "/w/t2"),
-        ("unused", "/w/unused"), ("only-decision", "/w/od"), ("odd", "null")))
+        ("unused", "/w/unused"), ("only-decision", "/w/od"), ("no-path", "null"), ("specs-too", "/w/specs"),
+        ("caf\u00e9", "/w/caf\u00e9"))
 
     def surface(uid, kind, *repos):
         return "  - id: %s\n%s    evidence:%s\n" % (uid, "    kind: %s\n" % kind if kind else "", "".join(
             "\n      - { repo: %s, path: x }" % r for r in repos) or " []")
-    surfaces = (surface("s1", "task", "web", "unused") + surface("s2", "decision", "specs", "api", "only-decision")
-                + surface("s3", "release", "specs", "odd", "nowhere") + surface("s4", None, "only-decision")
-                + "  - id: s5\n    kind: concept\n    evidence: api\n")
+    surfaces = (surface("s1", "task", "web", "unused", "api")
+                + surface("s2", "decision", "specs", "api", "only-decision")
+                + surface("s3", "release", "specs", "specs-too")
+                + "  - id: s4\n    kind: concept\n    evidence: no-path\n" + surface("s5", "service", "caf\u00e9"))
     pages = {"both": ev("web") + ev("api") + ev("web", "y.py"), "ard": doc % "ard.md",
              "notes": doc % "release-notes.md",
-             "names": ev("twice") + ev("nowhere") + ev("null") + ev("only-decision") + ev("odd"),
+             "names": ev("twice") + ev("nowhere") + ev("null") + ev("only-decision") + ev("no-path"),
+             "accent": ev("caf\u00e9"), "dashboard": doc % "dashboard.md", "code-ard": ev("web", "x/ard.md"),
              "not-taken": ev("unused") + doc % "ard.md", "drafted": ev("unused") + doc % "ard.md", "none": " []",
              "bad": "\n  - { kind: artifact, repo: unused, path: x/ard.md, path: y }\n  - " + FLOW_CODE.replace(
                  "example-webapp", "web").replace(OID_A, "main")}
@@ -1079,11 +1202,15 @@ def case_pages_needs(tmp):
     units = [_unit(k, "drafted" if k == "drafted" else "published", "docs/%s.md" % k) for k in pages]
     top = _docs(tmp, dict(files, **{BL.BACKLOG_PATH: _backlog(*units, sources=sources, surfaces=surfaces)}))
     specs = ["/w/api", "/w/specs", "/w/od"]
-    web, api = ({"source": 0, "repo": "web", "path": "/w/web", "code": True},
-                {"source": 1, "repo": "api", "path": "/w/api", "code": False})
-    odd = [{"source": 6, "repo": "only-decision", "path": "/w/od", "code": False},
-           {"source": 7, "repo": "odd", "path": None, "code": False}]
-    for ids, want in (([], _ok(finished=7, sources=[web, api] + odd, specs_paths=specs, specs=True)),
+    web, api = ({"source": 1, "repo": "web", "path": "/w/web", "code": True},
+                {"source": 2, "repo": "api", "path": "/w/api", "code": False})
+    odd = [{"source": 7, "repo": "only-decision", "path": "/w/od", "code": False},
+           {"source": 8, "repo": "no-path", "path": None, "code": False}]
+    accent = {"source": 10, "repo": "caf\u00e9", "path": "/w/caf\u00e9", "code": True}
+    for ids, want in (([], _ok(finished=10, sources=[web, api] + odd + [accent], specs_paths=specs, specs=True)),
+                      (["accent"], _ok(finished=1, sources=[accent], specs_paths=specs)),
+                      (["dashboard"], _ok(finished=1, specs_paths=specs)),
+                      (["code-ard"], _ok(finished=1, sources=[web], specs_paths=specs)),
                       (["both"], _ok(finished=1, sources=[web, api], specs_paths=specs)),
                       (["ard"], _ok(finished=1, specs_paths=specs, specs=True)),
                       (["notes", "none", "not-taken"], _ok(finished=3, specs_paths=specs)),
@@ -1091,8 +1218,56 @@ def case_pages_needs(tmp):
                       (["bad"], _ok(finished=1, sources=[web], specs_paths=specs)),
                       (["drafted"], _ok(specs_paths=specs, other_status={"drafted": "drafted"}))):
         _eq(_pages(top, *ids), want, "pages of %s" % (ids or "every unit"))
-    _put(top, BL.BACKLOG_PATH, _backlog(*units, sources=sources, surfaces=surfaces + "  - s6\n"))
-    _eq(_pages(top, "both"), _ok(finished=1, sources=[dict(web, code=False), api]), "surfaces that cannot be read")
+
+
+def case_pages_specs_untold(tmp):
+    """specs_paths holds null, once and last, wherever the path of the specs repository's entry could not be told, so
+    that a caller with no specs path of its own admits no clone; and code is true for a repository the five code kinds
+    name and no decision or release surface does (backlog-run.md section 5, steps 2 and 5)."""
+    text = _page("".join("\n  - { kind: code, repo: %s, path: x, ref: %s }" % (r, OID_A) for r in ("web", "api")))
+    top = _docs(tmp, {"docs/a.md": text})
+    task = "  - id: t\n    kind: task\n    evidence:\n      - { repo: web, path: x }\n"
+    base = "  - { repo: web, path: /w/web }\n  - { repo: api, path: /w/api }\n  - { repo: specs, path: /w/specs }\n"
+
+    def told(sources, *surfaces):
+        _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-1", page="docs/a.md"), sources=sources,
+                                            surfaces="".join(surfaces)))
+        got = _pages(top)
+        return got["specs_paths"], [s["repo"] for s in got["sources"] if s["code"]]
+
+    def surface(kind, evidence="\n      - { repo: specs, path: x }"):
+        return "  - id: d\n%s    evidence:%s\n" % (kind and "    kind: %s\n" % kind, evidence)
+    nowhere = "\n      - { repo: nowhere, path: x }"
+    for what, got, want in (
+            ("nothing amiss", told(base, task, surface("decision")), (["/w/specs"], ["web"])),
+            ("no specs surface", told(base, task), ([], ["web"])),
+            ("a named entry with no path", told(base.replace(", path: /w/specs", ""), task, surface("release")),
+             ([None], ["web"])),
+            ("one path told and one not", told(base.replace("/w/api", "null"), surface(
+                "decision", "\n      - { repo: api, path: x }\n      - { repo: specs, path: x }")),
+             (["/w/specs", None], [])),
+            ("evidence in another form", told(base, task, surface("decision", " [{ repo: specs, path: x }]")),
+             ([None], ["web"])),
+            ("an entry of it in another form", told(base, task, surface(
+                "release", "\n      - { repo: specs, path: x }\n      - x")), ([None], ["web"])),
+            ("a task's evidence in another form", told(base, task, surface("task", " specs")), ([], ["web"])),
+            ("no kind", told(base, task, surface("")), ([None], ["web"])),
+            ("a kind twice", told(base, task, surface("decision\n    kind: decision")), ([None], ["web"])),
+            ("no kind there is", told(base, task, surface("Decision")), ([None], ["web"])),
+            ("a name no entry holds", told(base, task, surface("decision", nowhere)), ([], ["web"])),
+            ("the same, an entry out of form", told(base + "  - x\n", task, surface("decision", nowhere)),
+             ([None], ["web"])),
+            ("the same, an entry with no repo", told(base + "  - { path: /w/x }\n", task, surface("decision", nowhere)),
+             ([None], ["web"])),
+            ("an entry out of form, each name held", told(base + "  - x\n", task, surface("decision")),
+             (["/w/specs"], ["web"])),
+            ("surfaces that cannot be read", told(base, task, "  - s\n"), ([None], [])),
+            ("a repository of both", told(base, task, surface("decision", "\n      - { repo: web, path: x }")),
+             (["/w/web"], [])),
+            ("a kind of no code", told(base, task.replace("task", "tutorial")), ([None], []))):
+        _eq(got, want, what)
+    for kind in ("role", "task", "concept", "reference", "service"):
+        _eq(told(base, task.replace("task", kind)), ([], ["web"]), kind)
 
 
 def case_bad_args(tmp):
@@ -1199,7 +1374,13 @@ def case_git_asks_nothing(tmp):
     nothing and reaches no remote: a git of the case's own, first on PATH, records each call's and hands it on."""
     top = _docs(tmp, {"docs/a.md": _page("\n  - " + FLOW_CODE), BL.BACKLOG_PATH: _backlog(_unit(
         "U-1", page="docs/a.md"))})
-    names = ("GIT_TERMINAL_PROMPT", "GIT_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL")
+    names = ("GIT_TERMINAL_PROMPT", "GIT_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_NO_LAZY_FETCH", "GIT_OPTIONAL_LOCKS",
+             "GIT_ALLOW_PROTOCOL")
+    _put(tmp, "watch", "#!/bin/sh\n: >'%s'\n" % os.path.join(tmp, "watched"))
+    os.chmod(os.path.join(tmp, "watch"), 0o755)
+    _fx(top, "config", "core.fsmonitor", os.path.join(tmp, "watch"))
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(os.path.join(tmp, "watched"))
     log, path = os.path.join(tmp, "log"), os.environ["PATH"]
     _put(tmp, "bin/git", "#!/bin/sh\n{ printf '%%s|' %s; printf '%%s ' \"$@\"; echo; } >>'%s'\nexec '%s' \"$@\"\n" % (
         " ".join('"${%s-unset}"' % n for n in names), log, shutil.which("git")))
@@ -1212,16 +1393,46 @@ def case_git_asks_nothing(tmp):
         os.environ["PATH"] = path
     with open(log, encoding="utf-8") as fh:
         calls = fh.read().splitlines()
-    _true(len(calls) > 4 and all(c.startswith("0||never|1|none|") for c in calls), "each call's settings: %r" % calls)
-    asks = [c.split("|")[-1] for c in calls if " -c credential.interactive=false " not in c]
-    _eq(asks, [], "calls without credential.interactive=false")
+    _true(len(calls) > 4 and all(c.startswith("0||never|1|0|none|") for c in calls), "each call's settings: %r" % calls)
+    asks = [c.split("|")[-1] for c in calls if " -c credential.interactive=false -c core.fsmonitor=false " not in c]
+    _eq(asks, [], "calls without credential.interactive=false and core.fsmonitor=false")
+    _true(not os.path.exists(os.path.join(tmp, "watched")), "the repository's own core.fsmonitor program did not run")
     _eq([c.split("|")[-1] for c in calls if "safe.bareRepository=explicit" in c],
-        ["-c safe.bareRepository=explicit -C %s -c credential.interactive=false rev-parse HEAD " % top], "a clone's")
+        ["-c safe.bareRepository=explicit -C %s -c credential.interactive=false -c core.fsmonitor=false rev-parse HEAD "
+         % top], "a clone's")
+
+
+def case_started_in_utf8(tmp):
+    """Run as a command runs it, under a locale whose codec is not UTF-8, the program starts itself again in Python's
+    UTF-8 mode: a copy of backlog-lines.py that says the mode it is loaded in is loaded in both, and last in that one.
+    Under the C locale, and the first single-byte locale this machine has; a leg is skipped, and said so, where
+    Python's own file names are UTF-8 there already."""
+    for name in ("drift-compare.py", "backlog-lines.py"):
+        shutil.copyfile(os.path.join(HERE, name), os.path.join(tmp, name))
+    with open(os.path.join(tmp, "backlog-lines.py"), "a", encoding="utf-8") as fh:
+        fh.write("\nos.write(2, b'%d ' % sys.flags.utf8_mode)\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}
+    env.update(PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+    single = BL._single_byte_locale(env)
+    if single is None:
+        print("     started_in_utf8: this machine has no single-byte locale, so the leg under one is skipped")
+    for name in ["C"] + [n for n in (single,) if n]:
+        leg = dict(env, LC_ALL=name, LANG=name)
+        mode, codec = subprocess.run([sys.executable, "-c", BL.UTF8_PROBE], env=leg, stdin=subprocess.DEVNULL,
+                                     capture_output=True, timeout=60).stdout.split()
+        ran = subprocess.run([sys.executable, os.path.join(tmp, "drift-compare.py"), "pages"], cwd=tmp, env=leg,
+                             stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+        if mode != b"0" or codec.lower().replace(b"-", b"") == b"utf8":
+            print("     started_in_utf8: under %s Python reads file names as UTF-8, so that leg is skipped" % name)
+            continue
+        _eq((ran.returncode, ran.stdout, ran.stderr[:4]), (2, b"", b"0 1 "), "started under %s" % name)
 
 
 CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, case_pages_order, case_pages_needs,
-         case_pages_shape_and_schema, case_backlog_blocks, case_front_forms, case_front_out_of_form,
-         case_front_same_as_verify, case_page_states, case_bad_args, case_writes_nothing, case_git_asks_nothing)
+         case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks, case_front_forms,
+         case_front_out_of_form,
+         case_front_same_as_verify, case_page_states, case_bad_args, case_writes_nothing, case_git_asks_nothing,
+         case_started_in_utf8)
 
 
 def selftest():
