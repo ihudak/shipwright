@@ -12,7 +12,7 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder. A PRD-level
 
 - `fetched` — whether that fetch ran; `null` where the repository has no `origin`;
 - `documents` — each sibling's `design.md` and `specification.md`: `key`, `name`, `state` (`merged`, as the default branch holds it; `branch`, as an unmerged `design/`, `spec/` or `epics/` branch does, named by `branch`), `local`, true where only this clone holds the branch in that state, its `blob`, a design's `repos` line, and `copy`, a file holding its text;
-- `found` and `files` — how many entries the three lists hold, and where each stands, every entry naming its document's `key`, `state` and `branch`: `names.json`, the passages naming this Epic, by its key or its folder, or standing under a heading that does; `shared.json`, the files this Epic's design and a sibling's both say they change, with the places in each; `threats.json`, the live entries of siblings' threat reviews that take a threat of a threat model, each with its `where`;
+- `found` and `files` — how many entries the three lists hold, and where each stands, every entry naming its document's `key`, `state` and `branch`: `names.json`, the passages naming this Epic, by its key or its folder, or standing under a heading that does; `shared.json`, the files this Epic's design and a sibling's both say they change, with the places in each; `threats.json`, the live entries of siblings' threat reviews that take a threat of a threat model, each with its `where` and `local`;
 - `left_out`, how many of each its limit left out, and `unread`, the documents it could not read — one with no `key` is a whole branch.
 
 **What it cannot see**: a sibling's document nobody has committed; a file a design names in words, or by a bare name of an unusual kind; and one thing two designs settle in two different files. The agent, which reads the documents, may find the last two.
@@ -41,7 +41,7 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder. A PRD-level
 
 Run by `/design` once `design.md` holds the whole design, before the overlap read that precedes the next gate; and again in its Phase 7, before the handoff is offered, for what siblings merged or pushed meanwhile.
 
-1. Call the skill with `--draft` naming the design as written. **`--since` is for the second read alone, and only where this session's first ended in an answer**: its call printed an index, and its agent, where one was dispatched, returned `status: OK`. That index, and never Phase 4's, which held no design to compare, is what `--since` names. Everywhere else — the first failed, or ran in an earlier session — leave `--since` out, and everything is compared again.
+1. Call the skill with `--draft` naming the design as written. **`--since` is for the second read alone, and only where this Epic's first, made in this session, ended in an answer**: its call printed an index, and its agent, where one was dispatched, returned `status: OK`. That index, and never Phase 4's, which held no design to compare, is what `--since` names. Everywhere else — the first failed, or ran in an earlier session — leave `--since` out, and everything is compared again. A read made again after the second — the design went back to its review — names the latest index in the same way.
 2. Where `documents` is empty, go to the line. Otherwise dispatch as in §3, with `mode: draft`, and `own` naming `design.md` first.
 3. Ask about each finding: §5. **On the first read**, an answer that changes the design is one of the changes the overlap read after it takes and the gate plays back. **On the second**, no gate and no overlap read follows: it is an edit after the last review, read first against what it overlaps as `workflows-core:escalation-rules` *An inline fix is read against what it overlaps* says, and named beside the verdict as every such edit is.
 
@@ -70,6 +70,7 @@ Each answer is recorded where the run records its decisions, with the sibling's 
 
 - `Sibling Epics: not compared — <the skill's line, or the agent's error>`
 - `Sibling Epics: nothing new since the last comparison` — `documents` empty, on a call that passed `--since`
+- `Sibling Epics: no document of another Epic could be read` — `documents` empty, `unread` not
 - `Sibling Epics: no other Epic has a specification or a design` — `documents` empty
 - `Sibling Epics: <n> documents of <m> Epics read, <k> not merged — <a> given to this Epic, <c> claims, <x> clashes`
 

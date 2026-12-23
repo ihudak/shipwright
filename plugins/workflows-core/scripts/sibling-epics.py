@@ -26,7 +26,7 @@ Writes into <dir> a copy of each document, names.json, shared.json, threats.json
   `mine` and `theirs` list the places, as above. A path one folder longer is the same file, that folder being a repository's
   name, save where one of the two designs names both.
 - threats.json: each live entry of a sibling's `## Threat review` that takes a threat model's threat, answers it or sends it
-  back: {key, state, branch, entry, answers, where, disposition}. One that says the threat is not that design's is left out: it answers nothing.
+  back: {key, state, branch, local, entry, answers, where, disposition}. One that says the threat is not that design's is left out: it answers nothing.
 --since names the index.json of an earlier run: what is found then is what stands in documents neither it nor the ones before
 it read.
 
@@ -41,6 +41,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -93,7 +94,7 @@ def git(root, *args, raw=False):
 
 
 def blobs(root, ids):
-    """{id: text} of blobs no larger than LARGEST, read in one call; one it cannot read is left out."""
+    """{id: text} of blobs, read in one call; one it cannot read is left out."""
     ids = sorted(set(ids))
     if not ids:
         return {}
@@ -123,13 +124,13 @@ def carrier(texts):
     return None
 
 
-def entries(root, ref, parent, depth):
+def entries(root, ref, parent, own):
     """{(key, name): (blob, path)} of the design and the specification of each EPIC- folder right under <parent>, as <ref> holds
     them, or None where git could not list it. A folder's key is the one its carrier says; only where none does is it read
-    off the folder's name, taking as many numbers as this Epic's own key has, <depth>."""
+    off the folder's name, taking as many numbers as <own>, this Epic's key, has -- or all there are, where that reads as <own>."""
     listed = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", parent + "/")
     if listed is None:
-        return None if git(root, "rev-parse", "--verify", "--quiet", ref + "^{tree}") is None or git(root, "ls-tree", ref) is None else {}
+        return None
     folders = {}
     for row in listed.split("\0"):
         head, _, path = row.partition("\t")
@@ -140,7 +141,11 @@ def entries(root, ref, parent, depth):
     out = {}
     for folder, held in sorted(folders.items()):
         if set(held) & set(DOCUMENTS):
-            key = carrier({n: texts[b] for n, b in held.items() if b in texts}) or re.match(r"EPIC-([A-Z][A-Z0-9_]*(?:-\d+){1,%d})" % depth, folder.rpartition("/")[2]).group(1)
+            key = carrier({n: texts[b] for n, b in held.items() if b in texts})
+            if not key:
+                read = FOLDER_RE.match(folder).group(1)
+                short = "-".join(read.split("-")[:own.count("-") + 1])
+                key = read if short == own else short
             for name in DOCUMENTS:
                 if name in held:
                     out.setdefault((key, name), (held[name], folder + "/" + name))
@@ -150,8 +155,8 @@ def entries(root, ref, parent, depth):
 def documents(root, sha, parent, own):
     """(each document of a sibling: (key, name, state, branch, blob, local), merged ones first; the refs git could not list).
     local: only this clone holds the branch in that state."""
-    depth, unlisted = own.count("-"), []
-    held = entries(root, sha, parent, depth)
+    unlisted = []
+    held = entries(root, sha, parent, own)
     if held is None:
         raise Stop("git could not list --specs at --ref")
     found = [(k, n, "merged", None, blob, False) for (k, n), (blob, _) in held.items() if k != own]
@@ -163,12 +168,12 @@ def documents(root, sha, parent, own):
         mine, theirs = ref.startswith("refs/heads/"), "refs/remotes/origin/" + short
         if mine and git(root, "merge-base", "--is-ancestor", ref, theirs) is not None:
             continue  # origin's branch of that name holds all of it
-        now = entries(root, ref, parent, depth)
+        now = entries(root, ref, parent, own)
         if now is None:
             unlisted.append(ref[len("refs/heads/"):] if mine else ref[len("refs/remotes/"):])
             continue
         base = (git(root, "merge-base", sha, ref) or "").split()
-        before = (entries(root, base[0], parent, depth) if base else {}) or {}
+        before = (entries(root, base[0], parent, own) if base else {}) or {}
         for (k, n), (blob, path) in now.items():
             if k == own or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
@@ -240,14 +245,14 @@ def cut(text, at, most=TEXT):
 def words(text):
     """[(a path a text names, where)]: each word shaped like one, what surrounds it taken off, no address of the web."""
     out = []
-    for m in re.finditer(r"[^\s`'\"<>|,;]+", text.replace("](", "  ")):
+    for m in re.finditer(r"[^\s`'\"<>|,;\u2013\u2014\u2192]+", text.replace("](", "  ")):
         w, at = m.group(0), m.start()
         if "/" not in w or len(w) > WORD or "://" in w:
             continue
         while w[:1] in "*_[" or w[:1] == "(" and (w.count("(") > w.count(")") or w.endswith(")")):
             closed = w[0] == "(" and w.count("(") <= w.count(")")
             w, at = (w[1:-1] if closed else w[1:]), at + 1
-        w = w.rstrip("*_.:!?")
+        w = re.sub(r"(\.\w+)(?:#\S*|@\w+)$", r"\1", w.rstrip("*_.:!?"))
         while w.endswith((")", "]")) and w.count("(") + w.count("[") < w.count(")") + w.count("]"):
             w = w[:-1].rstrip("*_.:")
         p = PATH_RE.fullmatch(w)
@@ -298,18 +303,34 @@ def answered(text):
     return out
 
 
-def fetched(specs):
-    """Whether origin's design/, spec/ and epics/ branches were fetched now: best-effort and capped; None with no origin."""
+def fetched(specs, cap=FETCH):
+    """Whether origin's design/, spec/ and epics/ branches were fetched now, one deleted there removed here: best-effort and
+    capped; None with no origin. The clone's own ssh settings hold; in a session of its own, nothing it starts can prompt, and
+    at the cap all of it ends."""
     if not (git(specs, "config", "--get", "remote.origin.url") or "").strip():
         return None
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith("GIT_SSH")}, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-    env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(("GIT_SSH", "GIT_ASKPASS"))}, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     try:
-        r = subprocess.run(["git", "-C", specs, "fetch", "--quiet", "--no-tags", "origin", *(FOUND_IN % (p, p) for p in ("design", "spec", "epics"))],
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, timeout=FETCH)
-    except (OSError, subprocess.TimeoutExpired):
+        p = subprocess.Popen(["git", "-C", specs, "fetch", "--quiet", "--prune", "--no-tags", "origin", *(FOUND_IN % (k, k) for k in ("design", "spec", "epics"))],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+    except OSError:
         return False
-    return r.returncode == 0
+    for sent, wait in ((None, cap), (signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        try:
+            if sent:
+                os.killpg(p.pid, sent)
+            p.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            continue
+        except OSError:
+            pass
+        break
+    if p.returncode != 0:
+        try:  # what git started may outlive it
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return p.returncode == 0
 
 
 def collect(specs, ref, key, folder, out, draft, since):
@@ -382,7 +403,7 @@ def collect(specs, ref, key, folder, out, draft, since):
                 if p:
                     at = shared.setdefault(p, {"mine": {s[0]: s for s in mine[p]}, "theirs": []})
                     at["theirs"] += [dict(where, heading=h, line=n, text=t) for n, h, t in spots[:PLACES] if state == "merged" or t not in old]
-            res["threats"] += [dict({x: where[x] for x in ("key", "state", "branch")}, entry=e, answers=a, where=w, disposition=d) for e, a, w, d in answered(text)]
+            res["threats"] += [dict({x: where[x] for x in ("key", "state", "branch")}, local=local, entry=e, answers=a, where=w, disposition=d) for e, a, w, d in answered(text)]
         if state == "merged":
             old |= {r[2] for r in rows} | {t for spots in files_named(rows).values() for _, _, t in spots}
     for path in sorted(shared):
@@ -501,7 +522,7 @@ def selftest():
         # named in plain words, with a repository's name before it, and beside another file whose path ends alike
         for mine, theirs, want in (("changes proxy/nginx/a.conf:3-9 and nginx/a.conf", "in nginx/a.conf:1 alone", ["nginx/a.conf"]), ("changes shop-api/nginx/a.conf.", "(nginx/a.conf:1, 2)", ["shop-api/nginx/a.conf"]),
                                    ("changes nginx/a.conf", "changes proxy/nginx/a.conf, not nginx/a.conf", ["nginx/a.conf"]), ("changes a/b/nginx/a.conf", "nginx/a.conf", []), ("[x](https://h.example/o/r/blob/1/src/a.ts)", "src/a.ts", []),
-                                   ("changes src/pages/[...path].tsx", "`src/pages/[...path].tsx:4`", ["src/pages/[...path].tsx"]), ("app/(shop)/page.tsx", "(app/(shop)/page.tsx)", ["app/(shop)/page.tsx"]), ("- **src/a/B.tsx** — drops it", "*src/a/B.tsx* and __src/a/B.tsx__", ["src/a/B.tsx"]), ("adds `docker/Dockerfile`", "changes `docker/Dockerfile`", ["docker/Dockerfile"]), ("`shop-api/docker-compose.yml`", "`docker-compose.yml`", ["shop-api/docker-compose.yml"]), ("`go.mod` and Jenkinsfile", "`go.mod`", ["go.mod"]), ("/etc/nginx/nginx.conf", "`/etc/nginx/nginx.conf`", ["/etc/nginx/nginx.conf"]), ("x\n\n```\nsrc/in/fence.ts\n```", "src/in/fence.ts", ["src/in/fence.ts"]), ("`GET /api/v1/x` and `/api/v1`", "`GET /api/v1/x` and `/api/v1`", []), ("either/or and 1/2.5 and EPIC-1/design.md", "either/or and 1/2.5 and EPIC-1/design.md", [])):
+                                   ("changes src/pages/[...path].tsx", "`src/pages/[...path].tsx:4`", ["src/pages/[...path].tsx"]), ("app/(shop)/page.tsx", "(app/(shop)/page.tsx)", ["app/(shop)/page.tsx"]), ("- **src/a/B.tsx** — drops it", "*src/a/B.tsx* and __src/a/B.tsx__", ["src/a/B.tsx"]), ("adds `docker/Dockerfile`", "changes `docker/Dockerfile`", ["docker/Dockerfile"]), ("`shop-api/docker-compose.yml`", "`docker-compose.yml`", ["shop-api/docker-compose.yml"]), ("`go.mod` and Jenkinsfile", "`go.mod`", ["go.mod"]), ("/etc/nginx/nginx.conf", "`/etc/nginx/nginx.conf`", ["/etc/nginx/nginx.conf"]), ("x\n\n```\nsrc/in/fence.ts\n```", "src/in/fence.ts", ["src/in/fence.ts"]), ("`GET /api/v1/x` and `/api/v1`", "`GET /api/v1/x` and `/api/v1`", []), ("src/a.ts@main and src/b.ts#L10", "src/a.ts, src/b.ts", ["src/a.ts", "src/b.ts"]), ("src/c.ts—moved, src/d.ts→src/e.ts", "src/c.ts src/d.ts src/e.ts", ["src/c.ts", "src/d.ts", "src/e.ts"]), ("either/or and 1/2.5 and EPIC-1/design.md", "either/or and 1/2.5 and EPIC-1/design.md", [])):
             v = World(tmp, "p%d" % len(os.listdir(tmp)), {folder("01") + "/design.md": design("## Data flow\n\n" + theirs), folder("02") + "/epic.md": "x"})
             with open(draft + "2", "w", encoding="utf-8") as fh:
                 fh.write(design("## Data flow\n\n" + mine))
@@ -599,7 +620,52 @@ def selftest():
         x.git("remote", "set-url", "origin", os.path.join(tmp, "nowhere"))
         o = x.run()
         check(o["fetched"] is False and len(o["names"]) == 1, "an origin out of reach: what was fetched before: %r" % o)
+        check(o["threats"] == [] and all("local" in d for d in o["documents"]), "local is said: %r" % o["documents"])
         check(World(tmp, "no-origin", ME).run()["fetched"] is None, "no origin: nothing to fetch")
+        # a branch of origin's merged by squash and deleted there leaves nothing behind here
+        x.git("remote", "set-url", "origin", far)
+        subprocess.run(["git", "-C", y, "push", "-q", "origin", "HEAD:epics/ACME-1-06-x"], check=True)
+        x.run()
+        check(x.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/epics") != "", "epics/ is fetched")
+        subprocess.run(["git", "-C", y, "push", "-q", "origin", ":epics/ACME-1-06-x", ":design/ACME-1-05-x"], check=True)
+        check(x.run()["documents"] == [], "a branch deleted at origin is gone here: %r" % x.run()["documents"])
+        # the clone's own ssh settings, and a transport that hangs
+        shim, said = os.path.join(tmp, "own-ssh"), os.path.join(tmp, "own-ssh.log")
+        with open(shim, "w") as fh:
+            fh.write("#!/bin/sh\necho used >> '%s'\necho $$ > '%s.pid'\nexec sleep 300\n" % (said, said))
+        os.chmod(shim, 0o755)
+        x.git("remote", "set-url", "origin", "git@git.example.com:acme/specs.git"), x.git("config", "core.sshCommand", shim)
+        t0 = time.monotonic()
+        got = fetched(x.root, 2)
+        check(got is False and os.path.exists(said) and time.monotonic() - t0 < 20, "core.sshCommand is used, and capped: %r" % got)
+        with open(said + ".pid") as fh:
+            pid = int(fh.read())
+        time.sleep(0.5)
+        try:
+            os.kill(pid, 0)
+            left = True
+            os.kill(pid, 9)
+        except OSError:
+            left = False
+        check(not left, "the transport ends with the fetch")
+        # the carrier says the key, whatever the folder's name reads as, and a deeper name is no copy of this Epic
+        x = World(tmp, "says", dict({PRD + "EPIC-ACME-1-07-x/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 seven.\n", PRD + "EPIC-ACME-1-07-x/epic.md": "---\nkey: ACME-1-77\nkind: epic\n---\n", PRD + "EPIC-ACME-1-02-01-sub/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 sub.\n", PRD + "EPIC-ACME-1-02-01-sub/epic.md": "no carrier\n"}, **ME))
+        check([(e["key"], e["text"]) for e in x.run()["names"]] == [("ACME-1-02-01", "ACME-1-02 sub."), ("ACME-1-77", "ACME-1-02 seven.")], "the carrier's key: %r" % x.run()["names"])
+        # what one index read, the next one's reader passes on
+        x.run()
+        x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 eight.")})
+        b = x.run("--since", x.index)
+        x.commit({folder("09") + "/design.md": design("## Data flow\n\nACME-1-02 nine.")})
+        c = x.run("--since", x.index)
+        check([e["text"] for e in b["names"]] == ["ACME-1-02 eight."] and [e["text"] for e in c["names"]] == ["ACME-1-02 nine."], "read once, never shown again: %r %r" % (b["names"], c["names"]))
+        # a branch git cannot list is named
+        x.git("switch", "-q", "-c", "design/broken")
+        x.commit({folder("10") + "/design.md": design("## Data flow\n\nACME-1-02 ten.")})
+        t = x.git("rev-parse", "HEAD:" + PRD.rstrip("/")).strip()
+        x.git("switch", "-q", "main")
+        os.remove(os.path.join(x.root, ".git", "objects", t[:2], t[2:]))
+        o = x.run()
+        check([(u["key"], u["branch"]) for u in o["unread"]] == [(None, "design/broken")], "a branch that cannot be listed: %r" % o["unread"])
         # one long unbroken run costs no time
         x = World(tmp, "run", dict({folder("01") + "/design.md": design("## Data flow\n\n" + "_" * 60000 + "a/" * 20000 + " " + "a." * 20000)}, **ME))
         t0 = time.monotonic()
