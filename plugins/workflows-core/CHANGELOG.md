@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.132.1] — 2026-12-23
+
+With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothing breaks where one side lags.
+
+### Changed
+
+- **The family map** says how a finished documentation page that has gone wrong comes back: you mark its unit `stale`, and `/docs-verify` checks the page again, or `/docs-write` puts a *What's new* page together again from its drafts.
+- **The handoff's list of what reads a `release-notes.md` on the default branch alone** gains `/docs-drift`, which compares a version's *What's new* page with its drafts there, and says that `/docs-write` reads every file there that holds the version, whether the backlog names it or not. So a draft you declined to hand off is on no such page, and no drift report names it.
+- The page on code grounding, and the `code-scanner` agent's own text, say that `/docs-verify` reads the code for a page marked `stale` too.
+
 ## [1.132.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.76.1. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
