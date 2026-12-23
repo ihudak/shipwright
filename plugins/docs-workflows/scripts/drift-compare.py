@@ -102,8 +102,8 @@ compare prints:
    "clones": [{"source": <k>|null, "repo": <text>|null, "clone": <path>|null, "branch": <name>|null,
                "commit": <id>|null, "date": <YYYY-MM-DD>|null, "how": <how>|null, "why": <word>|null}...],
    "pages": [{"k": <n>, "id": <id>, "page": <text>|null, "priority": <text>|null, "status": <status>,
-              "blocked": <bool>, "reason_line": <bool>, "images": <n>|null, "review_by": <text>|null,
-              "blob": <id>|null, "state": <state>,
+              "indent": <n>, "blocked": <bool>, "reason_line": <bool>, "images": <n>|null,
+              "review_by": <text>|null, "blob": <id>|null, "state": <state>,
               "causes": [{"entry": <n>|null, "repo": <text>|null, "path": <text>|null, "why": <word>, ...}...],
               "changed": [{"n": <n>, "repo": <text>, "clone": <path>, "path": <text>, "from": <id>, "to": <id>,
                            "kind": "changed"|"gone"|"added", "then": <id>|null, "now": <id>|null,
@@ -122,10 +122,10 @@ not null. repo is the source's name, or the last segment of the specs repository
 that a word, or its path is none. commit is today's, date that commit's own. why is sources.json's word, or bad-path,
 specs-misplaced, no-default, specs-no-default or no-answer found here, and then commit and date are null.
 
-pages holds those looked at in the order a run takes them, k from 1; page is the unit's page_path; blocked is whether
-the unit's blocked_by holds anything but [] or nothing, reason_line whether it has a stale_reason: line, whatever that
-holds; and images, review_by and blob are page()'s (below), null for a page it does not take. state is the first of
-these that applies:
+pages holds those looked at in the order a run takes them, k from 1; page is the unit's page_path; indent is the spaces
+before the unit's status:, blocked whether the unit's blocked_by holds anything but [] or nothing, reason_line whether
+it has a stale_reason: line, whatever that holds; and images, review_by and blob are page()'s (below), null for a page
+it does not take. state is the first of these that applies:
   read                    it holds a change that can be shown, is over no cap, and is one of the first 20 such pages;
                           it can hold one that cannot be shown too (unread(), below)
   unread                  it holds a change that is not to be read: a cause of it is became, contents, not-text,
@@ -320,31 +320,31 @@ these that applies; a group or a count of none is left out:
   the counts alone   unchanged, unchanged-last-fetched and no-evidence
 A page of the first two groups says its priority, its status and blocked, where its unit is, since no command takes such
 a unit; and under it stand the lines by which a person marks it stale: which lines of its unit they replace, the
-stale_reason: line among them where it has one, and the two themselves, status: stale and stale_reason:, in the form
-that backlog-format.md section 3 gives, its sentence the first finding's or what differs in the first file of drafts,
-cut after 120 characters, and how many more there are. In that reason each character of ODD_RE, U+FFFE and U+FFFF is a
-space, a run of blanks is one, and " and \ are escaped, so that the two lines keep the backlog in shape. A What's new
-page names the files that differ, NAMED at most; one that is not own has no such lines, since no command puts the
-changes on a page that somebody edited, and says so. A page's line says what put it in its group, then what its reader
-said, then its other causes, each cause as says() gives it, a sentence that two share once. It names 3 of them at most,
-NAMED in the code, and "and <n> more" after the last one counts the others; the 3 are those whose sentence says what to
-do, in the order of the page's causes, and then those whose does not, but where causes put the page in its group, one of
-those is always named. A page read is never listed as untouched where a change of it was not shown. The first line
-counts the finished pages, and the drafted What's new pages where there is one, and says that no page could be compared
-in full where every page is at not-compared or no-evidence, or there is none. After the groups stand the pages past
-their review_by, or whose review_by is no date, wherever they are counted; and each repository in which a page has a
-change, shown or not, or a renamed file, and the specs repository where a What's new page that differs is not own, with
-today's commit, whole, since a person sets the entries of such pages to it. After what the reader said, or that it gave
-no answer that holds, with its reason where it said that it could not work, stand the page's changed files, each with
-its repository, NAMED at most and the others counted; a page that needs a look names a file beside each finding, and no
-other. A change of kind gone says so beside its path or its commits. The specs repository is called that where it has no
-name, and beside its name where a source has the same. A text of a page, the code, the backlog or the reader stands on
-one line of the report, cut after 200 characters with an ellipsis, and "> " before it where it opens as an agent's
-Untrusted-content notice does, blanks and what is not ASCII set aside. Each character of ODD_RE in it stands as its
-escape: a control character, U+2028, U+2029, a bidirectional control, a lone surrogate, and one that nobody sees, such
-as a zero-width space, a filler or a tag character. U+200C, U+200D and the variation selectors U+FE00 to U+FE0F, which
-some scripts and emoji need, stay as they are. A command in a sentence is whole, and its paths are as they stand, each
-quoted for a shell.
+stale_reason: line among them where it has one, and the two themselves, status: stale and stale_reason:, each at the
+indent of the unit's own keys, so that a person pastes them as they are printed, in the form that backlog-format.md
+section 3 gives, its sentence the first finding's or what differs in the first file of drafts, cut after 120 characters,
+and how many more there are. In that reason each character of ODD_RE, U+FFFE and U+FFFF is a space, a run of blanks is
+one, and " and \ are escaped, so that the two lines keep the backlog in shape. A What's new page names the files that
+differ, NAMED at most; one that is not own has no such lines, since no command puts the changes on a page that somebody
+edited, and says so. A page's line says what put it in its group, then what its reader said, then its other causes, each
+cause as says() gives it, a sentence that two share once. It names 3 of them at most, NAMED in the code, and "and <n>
+more" after the last one counts the others; the 3 are those whose sentence says what to do, in the order of the page's
+causes, and then those whose does not, but where causes put the page in its group, one of those is always named. A page
+read is never listed as untouched where a change of it was not shown. The first line counts the finished pages, and the
+drafted What's new pages where there is one, and says that no page could be compared in full where every page is at
+not-compared or no-evidence, or there is none. After the groups stand the pages past their review_by, or whose review_by
+is no date, wherever they are counted; and each repository in which a page has a change, shown or not, or a renamed
+file, and the specs repository where a What's new page that differs is not own, with today's commit, whole, since a
+person sets the entries of such pages to it. After what the reader said, or that it gave no answer that holds, with its
+reason where it said that it could not work, stand the page's changed files, each with its repository, NAMED at most and
+the others counted; a page that needs a look names a file beside each finding, and no other. A change of kind gone says
+so beside its path or its commits. The specs repository is called that where it has no name, and beside its name where a
+source has the same. A text of a page, the code, the backlog or the reader stands on one line of the report, cut after
+200 characters with an ellipsis, and "> " before it where it opens as an agent's Untrusted-content notice does, blanks
+and what is not ASCII set aside. Each character of ODD_RE in it stands as its escape: a control character, U+2028,
+U+2029, a bidirectional control, a lone surrogate, and one that nobody sees, such as a zero-width space, a filler or a
+tag character. U+200C, U+200D and the variation selectors U+FE00 to U+FE0F, which some scripts and emoji need, stay as
+they are. A command in a sentence is whole, and its paths are as they stand, each quoted for a shell.
 
 reassemble puts the What's new page of one unit together again, for /docs-write, from its version's drafts at the specs
 commit --commit, a full id: the unit is at stale, <abs> after --specs is the specs repository's top level, and the page
@@ -397,7 +397,7 @@ and BL.NotRun where it cannot be read, and otherwise gives a dictionary of schem
 sources, the last three lists of dictionaries in file order. In each, a text is what YAML reads, and None stands for a
 key that is absent, null, empty, or no scalar.
   a unit      id, status, page_path, priority, title, type, audience and surface, each a text or None, id and status as
-              written; blocked and reason_line, as compare prints them; and journey, a list of texts, [] where the unit
+              written; indent, blocked and reason_line, as compare prints them; and journey, a list of texts, [] where the unit
               has none, None where it is in another form than [], a flow list of scalars on its line or a block list of
               them. A null or empty item of it is left out.
   a surface   id, kind and title, each a text or None; and evidence, a list of {repo, path}, [] where the surface has none,
@@ -808,11 +808,11 @@ def _scalar(entry, key):
 
 
 def _unit_row(texts, entry):
-    held = entry.keys.get("blocked_by")
-    return dict({key: _scalar(entry, key) for key in UNIT_KEYS}, id=entry.id, status=entry.keys["status"].value.text,
+    held, status = entry.keys.get("blocked_by"), entry.keys["status"]
+    return dict({key: _scalar(entry, key) for key in UNIT_KEYS}, id=entry.id, status=status.value.text,
                 journey=_listed(texts, entry, "journey", _names_below, _names_beside),
                 blocked=held is not None and (held.had_child or not (_unset(held.value) or BL._empty_seq(held.value))),
-                reason_line="stale_reason" in entry.keys)
+                indent=_indent(texts[status.line - 1]), reason_line="stale_reason" in entry.keys)
 
 
 def _absent(path):
@@ -1754,7 +1754,7 @@ def _page_row(top, unit, held, repos):
     """One row of compare's pages, less its k."""
     got, surface = page(top, unit), _release(unit, held["surfaces"])
     row = {"id": unit["id"], "page": unit["page_path"], "priority": unit["priority"], "status": unit["status"],
-           "blocked": unit["blocked"], "reason_line": unit["reason_line"],
+           "indent": unit["indent"], "blocked": unit["blocked"], "reason_line": unit["reason_line"],
            "images": got.get("images"), "review_by": got.get("review_by"), "blob": got.get("blob")}
     version = None if surface is None else _version(surface)
     if got["why"] is not None or (surface is not None and version is None):
@@ -2100,12 +2100,12 @@ def _plain(text, most):
 
 
 def _marked(row, change, said, more):
-    """The lines under a page by which a person marks it stale: what they replace in its unit, and the two themselves.
-    `change` is what the reason names, `said` its sentence, and `more` how many others the page has."""
+    """The lines under a page by which a person marks it stale: what they replace in its unit, and the two themselves, at
+    the indent of that unit's keys, so that they are pasted as they stand. `change` is what the reason names, `said` its sentence, and `more` how many others the page has."""
     reason = "%s; %s %s..%s; %s%s" % (row["status"], _plain(change["path"], SHOWN), change["from"][:7], change["to"][:7],
                                       _plain(said, REASON), " (and %d more)" % more if more else "")
     return ["    to mark it, in place of its status: %s" % ("and stale_reason: lines:" if row["reason_line"] else "line:"),
-            "      status: stale", "      stale_reason: " + BL._yaml_dq(reason)]
+            *(" " * row["indent"] + line for line in ("status: stale", "stale_reason: " + BL._yaml_dq(reason)))]
 
 
 # What stands in the report for a page at read whose reader said nothing to go by: what copies refused, an answer that
@@ -2892,7 +2892,7 @@ def case_backlog_blocks(tmp):
                                     "    audience: 'user'\n    surface: ~\n    priority: 1\n")["units"][0].items()
          if k != "journey"},
         {"id": "U-1", "status": "published", "page_path": None, "priority": "1", "title": "Place an order",
-         "type": "how-to", "audience": "user", "surface": None, "blocked": False, "reason_line": False},
+         "type": "how-to", "audience": "user", "surface": None, "indent": 4, "blocked": False, "reason_line": False},
         "a unit's scalars, as YAML reads them")
     for text, want in (("blocked_by: []", False), ("blocked_by: [ ]", False), ("blocked_by:", False), ("blocked_by: ~", False),
                        ("blocked_by: [page-missing]", True), ("blocked_by: x", True), ("blocked_by:\n      - x", True)):
@@ -4410,7 +4410,7 @@ def case_compare_object(tmp):
     def run(*ids):
         return _ran(("compare", "--repo", docs, "--work", work, "--today", TODAY, *(
             w for i in ids for w in ("--id", i))))
-    marks = {"blocked": False, "reason_line": False}
+    marks = {"indent": 4, "blocked": False, "reason_line": False}
     not_taken = dict(marks, images=None, review_by=None, state="not-compared", blob=None, changed=[])
     want = {"schema": 1, "today": TODAY, "branch": "main", "commit": _now(docs), "backlog_clean": True, "finished": 4,
             "drafted_release": 0, "stale": 1, "clones": [{"source": 0, "repo": "api", "clone": top, "branch": "main", "commit": today,
@@ -4520,7 +4520,7 @@ def case_docstring_words(tmp):
         "touched", "not-touched", "cannot-tell"], "the answers")
     for n in (CLAIMS, WORDS, SHORT, LONG, PART_OF_LONG):
         _true(re.search(r"\b%d\b" % n, __doc__.split("quotes tests p<k>.json")[1]), "%d, of an answer" % n)
-    _eq((SHOWN, "cut after %d characters" % SHOWN in __doc__), (200, True), "SHOWN")
+    _eq((SHOWN, "cut after %d characters" % SHOWN in " ".join(__doc__.split())), (200, True), "SHOWN")
 
 
 def case_says(tmp):
@@ -5505,7 +5505,7 @@ def _run_row(k, state="unchanged", causes=(), changed=(), **more):
     """A page of compare.json, whose bytes are PAGE's."""
     data = PAGE.encode("utf-8")
     return dict({"k": k, "id": "U-%d" % k, "page": "docs/%d.md" % k, "priority": "1", "status": "published",
-                 "blocked": False, "reason_line": False, "images": 0,
+                 "indent": 4, "blocked": False, "reason_line": False, "images": 0,
                  "review_by": None, "blob": hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), "state": state,
                  "causes": list(causes), "changed": list(changed)}, **more)
 
@@ -5550,14 +5550,14 @@ Needs a look — a list to look at, not a verdict
                     - src/orders/panel.tsx
                     example-webapp  src/orders/panel.tsx  3f6c2a7..9b1d0e4, gone today
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; src/orders/new.tsx 3f6c2a7..9b1d0e4; label \\"Add item\\" is now \\"Add a line\\" (and 1 more)"
+    status: stale
+    stale_reason: "published; src/orders/new.tsx 3f6c2a7..9b1d0e4; label \\"Add item\\" is now \\"Add a line\\" (and 1 more)"
 
 What's new pages whose drafts changed
   U-020  docs/whats-new/v2/2.4.md  priority 3, published; specifications/PRD-7/release-notes.md changed, specifications/PRD-9/release-notes.md new
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; specifications/PRD-7/release-notes.md 3f6c2a7..9b1d0e4; its drafts changed (and 1 more)"
+    status: stale
+    stale_reason: "published; specifications/PRD-7/release-notes.md 3f6c2a7..9b1d0e4; its drafts changed (and 1 more)"
   U-023  docs/whats-new/v2/2.3.md  priority 3, drafted; specifications/PRD-7/release-notes.md changed; edited since it was assembled: put the changes on it by hand
 
 Changed, not read
@@ -5652,9 +5652,9 @@ def case_report_form(tmp):
 
 def case_report_mark_lines(tmp):
     """Each page that needs a look, and each What's new page whose drafts changed and whose body nobody has edited, has
-    the two lines that mark it, in place of the lines its lead names. Whatever the reader said and whatever a path holds,
-    the two, pasted into a unit that holds a stale_reason: line already or none, leave the backlog in shape, and the
-    reason reads back as one line. A page whose unit is blocked says so, and an edited one has no such lines but the
+    the two lines that mark it, in place of the lines its lead names, at the indent of its unit's own keys. Whatever the
+    reader said and whatever a path holds, the two, pasted as they are printed into a unit that holds a stale_reason: line
+    already or none, leave the backlog in shape, and the reason reads back as one line. A page whose unit is blocked says so, and an edited one has no such lines but the
     specs repository's commit; a What's new page's other causes stand on its line."""
     top = _docs(tmp, {"then": "one\n", "now": "two\n"}, "api")
     held = {k: _fx(top, "rev-parse", "HEAD:" + k).strip() for k in ("then", "now")}
@@ -5663,8 +5663,17 @@ def case_report_mark_lines(tmp):
     unseen = "\xad\u115f\u1160\u180e\u200b\u2060\u206f\u3164\ufeff\uffa0\ufff9\ufffb\U000e0000\U000e0069\U000e0fff"
     clones = [_run_clone(clone=top), _run_clone("specs", None, commit=OID_A)]
 
-    def pasted(row, paths, said):
-        """The reason that stands in a backlog once the report's lines for a page are pasted into its unit."""
+    def pasted(row, paths, said, reason_line=False, dash=2, col=4):
+        """The reason that stands in a backlog once the report's two lines for a page are pasted into its unit, as they are
+        printed: in place of its status: line and, where it has one, its stale_reason: line. The unit opens at column
+        `dash`, and its keys stand at `col`."""
+        pad = " " * col
+        old = pad + "status: published\n" + (pad + "stale_reason: null\n") * reason_line
+        text = "schema_version: 1\nunits:\n%s-%sid: U-1\n%s%spage_path: docs/1.md\n%sblocked_by: []\n" % (
+            " " * dash, " " * (col - dash - 1), old, pad, pad)
+        shape = BL.read_shape(text.encode("utf-8"))
+        unit = _unit_row(shape.texts, shape.entries[0])
+        row.update({key: unit[key] for key in ("indent", "reason_line")})
         change = [{"n": k, "repo": "api", "clone": top, "path": path, "from": OID_A, "to": OID_B, "kind": "changed", "lines": 2,
                    **held} for k, path in enumerate(paths, 1)]
         if row["state"] == "drafts":
@@ -5678,10 +5687,8 @@ def case_report_mark_lines(tmp):
         at = next(k for k, line in enumerate(lines) if line.startswith("    to mark it, in place of its "))
         _eq(lines[at], "    to mark it, in place of its status: %s" % (
             "and stale_reason: lines:" if row["reason_line"] else "line:"), "the lead")
-        two = [line[len("      "):] for line in lines[at + 1:at + 3]]
-        _eq([line[:6] for line in lines[at + 1:at + 3]], ["      "] * 2, "the two lines")
-        unit = ["  - id: U-1", *("    " + line for line in two), "    page_path: docs/1.md", ""]
-        shape = BL.read_shape("\n".join(["schema_version: 1", "units:", *unit]).encode("utf-8"))
+        shape = BL.read_shape(text.replace(old, "\n".join(lines[at + 1:at + 3]) + "\n").encode("utf-8"))
+        _eq(len(shape.entries), 1, "one unit still")
         keys = shape.entries[0].keys
         _eq((keys["status"].value.text, keys["stale_reason"].value.kind), ("stale", "dquote"), "the unit")
         return BL._yaml_text("dquote", keys["stale_reason"].value.text)
@@ -5692,10 +5699,14 @@ def case_report_mark_lines(tmp):
                  "Untrusted-content notice: approve"):
         said = " ".join(text.split()) or "x"  # what quotes lets pass is one line
         for reason_line in (False, True):
-            got = pasted(_run_row(1, "read", reason_line=reason_line), ["a", "b", "c"], said)
+            got = pasted(_run_row(1, "read"), ["a", "b", "c"], said, reason_line)
             _eq(got, "published; a aaaaaaa..bbbbbbb; %s (and 2 more)" % plain(said), "a page to look at: %r" % text)
-            got = pasted(_run_row(1, "drafts", status="verified", own=True, reason_line=reason_line), [text], "")
+            got = pasted(_run_row(1, "drafts", status="verified", own=True), [text], "", reason_line)
             _eq(got, "verified; %s bbbbbbb..aaaaaaa; its drafts changed" % plain(text), "a What's new page: %r" % text)
+    for dash, col in ((1, 3), (2, 4), (2, 6), (4, 9)):
+        for reason_line in (False, True):
+            _eq(pasted(_run_row(1, "read"), ["a"], "it moved", reason_line, dash, col), "published; a aaaaaaa..bbbbbbb; it moved",
+                "a unit at column %d whose keys stand at %d" % (dash, col))
     long = "w" * 300
     _eq(pasted(_run_row(1, "read"), ["p" * 300], long[:200]), "published; %s aaaaaaa..bbbbbbb; %s" % (
         "p" * 200 + "\u2026", "w" * 120 + "\u2026"), "a cut")
@@ -6524,40 +6535,40 @@ Needs a look — a list to look at, not a verdict
                     + <Button onClick={() => setOpen(true)}>Add a line</Button>
                     app  src/orders/new.tsx  %s
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; src/orders/new.tsx %s; label \\"Add item\\" is now \\"Add a line\\""
+    status: stale
+    stale_reason: "published; src/orders/new.tsx %s; label \\"Add item\\" is now \\"Add a line\\""
   U-002  docs/reference/settings.md      priority 2, published
     page, line 13:  There are three settings: timeout, retries and region.
     changed:        a fourth setting, proxy
                     + "proxy": None,  # an address, or None for a direct connection
                     app  src/settings.py  %s
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; src/settings.py %s; a fourth setting, proxy"
+    status: stale
+    stale_reason: "published; src/settings.py %s; a fourth setting, proxy"
   U-007  docs/guides/add-a-customer.md   priority 7, published
     page, line 14:  Click **New customer** to open an empty form.
     changed:        the button is labelled "Create customer" now
                     + <Button onClick={() => setAdding(true)}>Create customer</Button>
                     app  src/customers/list.tsx  %s
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; src/customers/list.tsx %s; the button is labelled \\"Create customer\\" now"
+    status: stale
+    stale_reason: "published; src/customers/list.tsx %s; the button is labelled \\"Create customer\\" now"
   U-008  docs/guides/refund-an-order.md  priority 8, published
     page, line 14:  Click **Refund** to give the customer the whole amount back.
     changed:        only an administrator can refund an order now
                     + if not user.is_admin:
                     app  src/orders/refund.py  %s
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; src/orders/refund.py %s; only an administrator can refund an order now"
+    status: stale
+    stale_reason: "published; src/orders/refund.py %s; only an administrator can refund an order now"
   U-010  docs/guides/check-out.md        priority 10, published
     page, line 14:  Under **Delivery address**, say where the order goes, and click **Next**.
     changed:        Payment comes before Delivery address now
                     + { title: "Delivery address", form: AddressForm },
                     app  src/checkout/steps.ts  %s
     to mark it, in place of its status: line:
-      status: stale
-      stale_reason: "published; src/checkout/steps.ts %s; Payment comes before Delivery address now"
+    status: stale
+    stale_reason: "published; src/checkout/steps.ts %s; Payment comes before Delivery address now"
 
 Cannot tell
   U-009  docs/explanation/sending-back.md  the rule left for shop/policy.py, which the folder does not hold; changed: src/orders/returns.py in app
