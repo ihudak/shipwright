@@ -362,13 +362,6 @@ Found by the follow-ups' review of their seventh merge of `origin/main`, `35d16b
 
 - **PRECOMPOSE-DOCS — two scripts of `docs-workflows` hand a path to `git ls-tree` with macOS's composing left on.** Owner: `docs-workflows`: `scripts/backlog-lines.py` and `scripts/drift-compare.py`. git on macOS composes a path given to `ls-tree` and `cat-file`, not one given to `rev-parse`, and then finds nothing at a path the tree holds decomposed. `register.py`, `evidence-check.py`, `proposal-record.py` and the git call `session-branch.py` shares with `specs-git.py` were measured and fixed on 2026-12-23; these two are read from the text, not measured. What would fix it: ask with `-c core.precomposeunicode=false` first, and where that finds nothing with the clone's own setting, as those scripts do: the reverse case, a name decomposed on disk and composed in the tree, is the one the setting is there for. For whom: nobody known. Of 36 repositories on one Mac, holding 33,763 files and 397 names outside ASCII, none holds a decomposed name.
 
-
-## From the feedback of a live specs repository (2026-12-15 to 2026-12-22) — any machine
-
-Found by the feedback entries of a multi-Epic PRD taken through `/specify`, `/update-spec`, `/design` and `/implement` by several parallel sessions; `workflows-core` 1.119.0 fixed the others.
-
-- **GLAB-UNTRIED — `forge.py`'s reading of `glab` was never tried against a GitLab it was logged in to.** Owner: `workflows-core`: `scripts/forge.py`, `_glab`. The call, its options and its exit were tried with the real `glab` 1.141.0 without a login, and the answer's fields are GitLab's documented ones, which the self-test's stand-in returns. What would close it: one `find` and one `search` on a self-managed GitLab where `glab auth login` was made, each compared with the request's page.
-
 ## From the small docs-workflows batch, the ungated reads — any machine
 
 Found while `docs-workflows` 1.56.9, `workflows-core` 1.124.1 and `dev-workflows` 4.73.15 were built (`docs/superpowers/plans/2026-12-23-docs-ungated-reads.md`), and left there: each lies outside its scope, most of them in files GIT-G1 owns. "Measured" is on 2026-12-23, git 2.56.1, in scratch repositories; a partial clone is one made with `--filter=blob:none` or `--filter=tree:0`.
