@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.75.5] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.57.0.
+
+### Changed
+
+- The pages on the workflow, roles, session cost, model routing and environment variables name `/docs-workflows:docs-drift`, which lists the finished documentation pages whose sources have changed.
+
 ## [4.75.4] — 2026-12-23
 
 ### Changed
