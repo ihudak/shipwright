@@ -2688,6 +2688,22 @@
     "fails": "hpr_record_kept: an old record of another commit gives none"
   },
   {
+    "id": "hpr_hgl_record_opened",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return left(_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
+    "new": "            return (_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
+    "fails": "hgl_opened: one record"
+  },
+  {
+    "id": "hpr_hgl_record_held",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                        held={\"number\": held[\"number\"], \"url\": str(url)})",
+    "new": "                        held=None)",
+    "fails": "hgl_answers: one whose state git cannot tell"
+  },
+  {
     "id": "end_end_not_acted_line",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",

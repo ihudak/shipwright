@@ -24193,6 +24193,20 @@ exit 3
                 cli("--specs", env["SPECS_PATH"], "handoff", "answer", "--command", "/create-prd", "--started", s, "--option", "1", "--path=" + DECL, "--path=" + NEW, env=env)
                 return r, env, s, got
 
+            def once(env, out, r, **kw):
+                """Whether <out> ends on the hint, which it holds once, and the branch has one record, of <kw>'s fields."""
+                folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
+                kept = []
+                for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                    with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                        kept.append(json.load(fh))
+                # origin's address stands for a path here, as git gives it, and so in every script that reads it
+                want = dict({"branch": OWN, "host": "", "slug": re.sub(r"\.git$", "", r.bare), "key": "ACME-1",
+                             "head": r.git("rev-parse", "refs/remotes/origin/" + OWN)}, **kw)
+                printed = out.get("print") or [""]
+                return (printed[-1] == HINT and printed.count(HINT) == 1 and len(kept) == 1
+                        and {k: kept[0].get(k) for k in want} == want)
+
             def gl_act(env, s, *more):
                 return cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
                            "--path=" + DECL, "--path=" + NEW, "--message-file=" + MSG, *more, env=env)
@@ -24203,7 +24217,28 @@ exit 3
             out = run_next(got, env)
             say("hgl_opened: act pushes with the merge request asked for, pr prints PR opened from its record, no gh called",
                 (got.get("row") == "pushed" and out.get("row") == "pr-opened" and out.get("pr") == 1 and out.get("url") == MR + "1"
-                 and out.get("print") == [sub(OPENED, {"<branch>": OWN, "<n>": 1, "<url>": MR + "1", "<downstream-clause>": DOWN["gated"]})] + beneath([NEW]) and logged(env) == [], repr((got.get("row"), out, logged(env)))))
+                 and out.get("print") == [sub(OPENED, {"<branch>": OWN, "<n>": 1, "<url>": MR + "1", "<downstream-clause>": DOWN["gated"]})] + beneath([NEW]) + [HINT] and logged(env) == [], repr((got.get("row"), out, logged(env)))))
+            say("hgl_opened: one record, of the request and the commit that was pushed", (once(env, out, r, pr=1, url=MR + "1"), repr(out)))
+            # every other answer act can have recorded, off the same push: the row main gave it, one record, one hint
+            with in_env(env):
+                p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+            asked = rec["handoff_branches"][0]["asked"]
+            for what, answer, row_, pr_ in (
+                    ("one there already", dict(asked, request=dict(asked["request"], existed=True), note="a note"), "pr-existed", 1),
+                    ("one whose state git cannot tell", dict(asked, request=dict(asked["request"], existed=True, open=None)),
+                     "pr-not-opened", 1),
+                    ("none, with the page that opens one", dict(asked, request=None, new=MR + "new?x"), "pr-not-opened", None),
+                    ("none, for a call that was ended", dict(asked, request=None, note="ended"), "pr-not-opened", None)):
+                shutil.rmtree(os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs"), ignore_errors=True)
+                rec["handoff_branches"][0]["asked"] = answer
+                if answer["request"] is None:  # nor does origin hold one for the commit
+                    subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/merge-requests/1/head"], check=True)
+                with in_env(env):
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                out = run_next(got, env)
+                say("hgl_answers: %s: row %s, one record, the hint last" % (what, row_), (
+                    out.get("row") == row_ and once(env, out, r, pr=pr_, url=MR + "1" if pr_ else None)
+                    and (row_ != "pr-existed" or out["print"][-2] == "Merge request: a note.") and logged(env) == [], repr(out)))
             held = open(os.path.join(r.bare, "requests", "1"), encoding="utf-8").read().split("\n", 3)
             say("hgl_opened: into <default>, the message's first line its title, the body file its text",
                 (held[1:3] == ["main", "ACME-1 Update the PRD"] and held[3] == open(BODY, encoding="utf-8").read().rstrip("\n").replace("\\n", "\\\u2060n"), repr(held)))
@@ -24238,11 +24273,13 @@ exit 3
             got = pr(env, s, "reused")
             text = "\n".join(got.get("print") or [])  # the URL stands for a local path here, which gh cannot be asked about
             say("hgl_sign: an https host that only holds such refs: the reused branch goes gh's way", (got.get("_rc") == 0 and "no gh target for origin" in text and "merge request" not in text, repr(got)))
+            say("hgl_sign: and it is recorded once", (once(env, got, r), repr(got)))
             r, env, s, _ = gl_world("gl-plain")
             got = gl_act(env, s)
             out = run_next(got, env)
             say("hgl_no_body: act given no body file pushes plainly, and pr says how to open one, with the page that does",
-                (out.get("row") == "pr-not-opened" and "new?merge_request" in "\n".join(out.get("print") or []) and logged(env) == [], repr(out)))
+                (out.get("row") == "pr-not-opened" and "new?merge_request" in "\n".join(out.get("print") or [])
+                 and once(env, out, r, pr=None, url=None) and logged(env) == [], repr(out)))
             r, env, s, asked = gl_world("gl-github", GH_URL, "pushInsteadOf")
             say("hgl_github: a github.com origin is github, with no probe over ssh", (asked.get("forge") == "github", repr(asked)))
             for mode in ("reused", "earlier"):
@@ -24255,8 +24292,11 @@ exit 3
                     rec["handoff_consent"][""]["forge"] = "gitlab"
                     state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
                 none = pr(env, s, mode)
+                first = once(env, none, r, pr=None, url=None)
                 subprocess.run(["git", "-C", r.bare, "update-ref", "refs/merge-requests/7/head", at], check=True)
                 one = pr(env, s, mode)
+                say("hgl_%s: each recorded once, the second with the request's number and address" % mode,
+                    (first and once(env, one, r, pr=7, url=MR + "7"), repr((none, one))))
                 a, b = "\n".join(none.get("print") or []), "\n".join(one.get("print") or [])
                 say("hgl_%s: nothing pushed: no merge request for the commit, and one, whose state git cannot tell; no gh called" % mode,
                     ("new?merge_request" in a and MR + "7" in b and "!7" in b and logged(env) == [] and none.get("_rc") == one.get("_rc") == 0, repr((none, one))))

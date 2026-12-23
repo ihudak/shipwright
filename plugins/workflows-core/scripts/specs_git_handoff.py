@@ -3326,7 +3326,8 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). Every line
     it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
     Where the row leaves a pull request to merge or to open -- every one but a closed or merged one left as it is, and
-    none under misrooted -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
+    none under misrooted; on a GitLab origin (§2.6.2) every one, with the number and address of a merge request git shows
+    and not the state of -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
     could not be written being one line, hand.pr.not-recorded, and never a change to the row; in reused, which pushed
     nothing, a probe that cannot answer keeps the number a record of the same commit already held. The record's head is the
     commit act's entry names, on new, else the one refs/remotes/origin/<branch> does. And hand.pr.after-merge is
@@ -3394,9 +3395,11 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         except (host.not_run, OSError):
             return None
 
-    def left(out, keep=False):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to open
-        why = host.record_opened(root, forge, command, rec, label, keep, branch=branch, pr=out["pr"], url=out["url"],
-                                 head=head())
+    def left(out, keep=False, held=None):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to
+        # open, or <held>, a merge request git shows and not the state of (§2.6.2)
+        of = held or out
+        why = host.record_opened(root, forge, command, rec, label, keep, branch=branch, pr=of.get("number", of.get("pr")),
+                                 url=of["url"], head=head())
         if why is not None:
             out["print"].append(lines.fill("hand.pr.not-recorded", {"<reason>": _hr_printable(lines, why)}))
         out["print"].append(lines.PH_T["hand.pr.after-merge"])
@@ -3413,15 +3416,19 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         notes = list(misrooted)
         first = next((x.strip() for x in misrooted if x.strip()), "specs_git: misrooted")
         return cannot(lines.fill("hand.pr.misrooted", {"<that notice's first line>": first}))
+    try:
+        forge = host.owner_repo_of(root)
+    except host.not_run:
+        forge = {}
     asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
     if consent.get("forge") == "gitlab" and (asked.get("forge") == "gitlab" or not asked and _forge_sure(host, root)):  # §2.6.2
         got = asked.get("request")
         if isinstance(got, dict) and got.get("open"):
             url = _hr_printable(lines, str(got["url"]))
-            return _hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
-                           print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
-                           + _ha_beneath(lines, paths)
-                           + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else []))
+            return left(_hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
+                                print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
+                                + _ha_beneath(lines, paths)
+                                + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else [])))
         mod = host.forge()
         try:
             held = got if isinstance(got, dict) else mod.find(root, branch)
@@ -3429,13 +3436,13 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         except (mod.Stop, KeyError):
             held, new = {}, None
         if held.get("number"):
-            return cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": _hr_printable(lines, str(held["url"]))}))
+            url = _hr_printable(lines, str(held["url"]))
+            return left(cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": url})),
+                        held={"number": held["number"], "url": str(url)})
         why = _hr_printable(lines, asked["note"]) if asked.get("note") else lines.PH_T["hand.mr.not-asked"]
-        return cannot(lines.fill("hand.mr.none", {"<reason>": why, "<url>": _hr_printable(lines, new)}) if new else why)
-    try:
-        forge = host.owner_repo_of(root)
-    except host.not_run:
-        forge = {}
+        # an earlier record of the commit keeps its number where origin's requests could not be read
+        return left(cannot(lines.fill("hand.mr.none", {"<reason>": why, "<url>": _hr_printable(lines, new)}) if new else why),
+                    mode == "reused" and not held)
     if not forge.get("owner_repo"):
         return left(cannot(lines.PH_T["hand.pr.no-target"]), mode == "reused")
     listed, why = _hr_probe(ctx, forge["owner_repo"], branch)
