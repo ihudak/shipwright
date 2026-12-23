@@ -3403,6 +3403,26 @@ def test_session_command_line():
         got = body(r.root, r.prd, lambda: _edit(r, r.prd, "within one minute", "within two minutes"))
         _check("changed", [(c["path"], c["changed"]) for c in got] == [(r.prd, ["[AC#4]"])], json.dumps(got))
     _with_repo(repo)
+
+    def files(r):
+        """A run that keeps one input in a capture file of its own, as /design keeps a threat model, gets each file back on its own."""
+        r.chain()
+        doc, a, b, x, y = (os.path.join(r.root, n) for n in ("_design-session.md", "a.json", "b.json", "x.json", "y.json"))
+        _write(doc, SESSION)
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        base = ("--specs", r.root, "--ref", "main")
+        for path, out in ((r.spec, a), (r.prd, b)):
+            _cli("capture", *base, "--from-disk", path, "--out", out)
+        _check("both kept", _cli("keep", "--session", doc, "--capture", a, "--capture", b).returncode == 0 and [e["path"] for e in kept(doc)] == [r.spec, r.prd])
+        r.write(r.prd, old)  # a checkout behind the kept copy
+        _cli("capture", *base, "--from-disk", r.prd, "--out", b)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--out", x, "--capture", b, "--out", y)
+        _check("one file back for each given", p.returncode == 0 and json.loads(p.stdout)["behind"] == [r.prd] and _load_json(x) == _load_json(a)
+               and [(e["path"], e["blob"], e.get("taken")) for e in _load_json(y)] == [(r.prd, r.run("rev-parse", f"main:{r.prd}"), True)], p.stderr + p.stdout)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--capture", b, "--out", x)
+        _check("one --out for two captures", p.returncode == 1 and "one --out for each --capture" in p.stderr, p.stderr)
+    _with_repo(files)
     with tempfile.TemporaryDirectory() as tmp:
         _write(os.path.join(tmp, "prd.md"), PRD)
         got = body(tmp, "prd.md", lambda: _write(os.path.join(tmp, "prd.md"), PRD.replace("one minute", "two minutes")))
@@ -4085,7 +4105,7 @@ def main(argv):
     g.add_argument("--session", required=True)
     g.add_argument("--capture", required=True, action="append")
     g.add_argument("--doc")
-    g.add_argument("--out", required=True)
+    g.add_argument("--out", required=True, action="append")
     a = sub.add_parser("accept")
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
@@ -4109,9 +4129,13 @@ def main(argv):
         elif args.cmd == "keep":
             result = keep(args.session, _captures(args.capture))
         elif args.cmd == "resume":
+            if len(args.out) != len(args.capture):
+                raise LineageError("one --out for each --capture, in the same order")
             result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc)
-            with open(args.out, "w", encoding="utf-8") as fh:
-                json.dump(out, fh, indent=2)
+            now, files = {e["path"]: e for e in out}, [[e["path"] for e in _load_json(f)] for f in args.capture]
+            for name, paths in zip(args.out, files):
+                with open(name, "w", encoding="utf-8") as fh:
+                    json.dump([now[p] for p in paths], fh, indent=2)
         elif args.cmd == "check":
             result = check(args.specs, args.ref, args.docs, output=args.output,
                            accepted_from=args.accepted_from)
