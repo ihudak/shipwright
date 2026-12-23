@@ -2558,6 +2558,7 @@ def selftest(groups=None):
             os.makedirs(lone)
             shutil.copy(me, os.path.join(lone, "specs-git.py"))
             shutil.copy(os.path.join(HERE, "session-branch.py"), os.path.join(lone, "session-branch.py"))
+            shutil.copy(os.path.join(HERE, "git-read.py"), os.path.join(lone, "git-read.py"))
             got = cli("--specs", r.path, "status", script=os.path.join(lone, "specs-git.py"), env=clean_env("s1"))
             check(got["_rc"] == 0 and "artifact" in got, "s_lazy_import: status runs without the new modules (%r)" % got)
             got = cli("declined", "--command", "/idea", "--path", "a.md", script=os.path.join(lone, "specs-git.py"),
@@ -5181,6 +5182,7 @@ def selftest(groups=None):
         os.makedirs(lone)
         shutil.copy(me, os.path.join(lone, "specs-git.py"))
         shutil.copy(os.path.join(HERE, "session-branch.py"), os.path.join(lone, "session-branch.py"))
+        shutil.copy(os.path.join(HERE, "git-read.py"), os.path.join(lone, "git-read.py"))
         got = cli("--specs", r.path, "end", "--command", "/create-ard", env=env, stdin=b"",
                   script=os.path.join(lone, "specs-git.py"))
         check(one_not_run_line(got) and "specs_git_state" in got["_err"] and snapshot() == before,
@@ -15852,7 +15854,7 @@ def selftest(groups=None):
         def lazy():
             lone = os.path.join(tmp, "ask-lazy")
             os.makedirs(lone)
-            for name in ("specs-git.py", "session-branch.py", "specs_git_state.py", "specs_git_lines.py"):
+            for name in ("specs-git.py", "session-branch.py", "git-read.py", "specs_git_state.py", "specs_git_lines.py"):
                 shutil.copy(os.path.join(HERE, name), os.path.join(lone, name))
             r, env = aworld("ask-lazy-w")
             script = os.path.join(lone, "specs-git.py")
@@ -30321,6 +30323,421 @@ exit 3
         case("te_error_path", error_path)
         case("te_pinned", pinned)
 
+    def clean_env_inert(session=None):
+        e = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_SESSION_ID"}
+        if session:
+            e["CLAUDE_CODE_SESSION_ID"] = session
+        return e
+
+    def scenarios_inert(tmp):
+        # GIT-READ-CONFIG: what the repository's configuration names runs on no read of the family's; a file a filter
+        # driver applies to is answered from the index's record of it or not at all; a partial clone answers nothing it
+        # lacks as absent. Each hostile program is first seen to run under plain git, so a missing marker means
+        # something.
+        base = os.path.join(tmp, "inert")
+        os.makedirs(base)
+        marks = os.path.join(base, "marks")
+        os.makedirs(marks)
+        mark = os.path.join(base, "mark.sh")
+        with open(mark, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\ntouch %s/$1\ncase $1 in filter) cat ;; merge) exit 1 ;; esac\nexit 0\n" % marks)
+        gpg = os.path.join(base, "gpg.sh")
+        with open(gpg, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\ncase \"$*\" in\n*-bsau*) cat >/dev/null\n"
+                     "printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nx\\n-----END PGP SIGNATURE-----\\n'\n"
+                     "printf '\\n[GNUPG:] SIG_CREATED \\n' >&2 ;;\n"
+                     "*) touch %s/gpg; cat >/dev/null; echo '[GNUPG:] GOODSIG 0 x' ;;\nesac\n" % marks)
+        os.chmod(mark, 0o755)
+        os.chmod(gpg, 0o755)
+
+        def marked():
+            got = sorted(os.listdir(marks))
+            for name in got:
+                os.unlink(os.path.join(marks, name))
+            return got
+
+        def touch(r, rel, step=[0]):
+            # an mtime no index entry holds, so git reads the file again
+            step[0] += 1
+            os.utime(os.path.join(r.path, rel), ns=(10 ** 18 + step[0] * 10 ** 9, 10 ** 18 + step[0] * 10 ** 9))
+
+        def raised(call):
+            try:
+                call()
+            except NotRun as e:
+                return str(e)
+            return None
+
+        # --- the router ---
+        r = new_repo(base, "router")
+        for args in (("fsck",), ("reflog", "expire"), ("-c", "x=y", "status")):
+            check(raised(lambda: sb.git(r.path, *args, check=False)) is not None,
+                  "i_router_unlisted: git %s is run" % " ".join(args))
+        check(sb.git(r.path, "reflog", "show", "-n", "1", "HEAD", check=False).returncode == 0,
+              "i_router_reflog: reflog show is not read")
+        hook = os.path.join(r.path, ".git", "hooks", "post-index-change")
+        with open(hook, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\n%s hook\n" % mark)
+        os.chmod(hook, 0o755)
+        env = {"GIT_INDEX_FILE": os.path.join(base, "scratch-index")}
+        r.git("read-tree", "HEAD", env=env)
+        check(marked() == ["hook"], "i_scratch_fixture: a plain read-tree runs no post-index-change")
+        os.unlink(env["GIT_INDEX_FILE"])
+        sb.git(r.path, "read-tree", "HEAD", env=env)
+        sb.git(r.path, "write-tree", env=env)
+        check(marked() == [], "i_scratch_index: a call on a scratch index ran a hook")
+        r.git("config", "diff.external", mark + " diffext")
+        with open(os.path.join(r.path, "README.md"), "a", encoding="utf-8") as fh:
+            fh.write("more\n")
+        r.git("diff")
+        check("diffext" in marked(), "i_env_fixture: plain diff runs no external diff")
+        sb.git(r.path, "diff", "HEAD", env={"GIT_EXTERNAL_DIFF": mark + " diffext"})
+        check(marked() == [], "i_env_fixed: the caller's env reaches past the inert read")
+
+        # --- what is kept of the configuration ends where this process may have changed it ---
+        def evil_repo(name, how):
+            r = new_repo(base, name)
+            r.write(".gitattributes", "*.md filter=evil\n")
+            r.write("a.md", "a\n")
+            r.write("cfg", "")
+            r.commit_all("c")
+            evil = "[filter \"evil\"]\n\tclean = %s filter\n\tsmudge = cat\n[remote \"o\"]\n\tpromisor = true\n" % mark
+            if how == "onbranch":
+                inc = os.path.join(base, name + ".inc")
+                with open(inc, "w", encoding="utf-8") as fh:
+                    fh.write(evil)
+                r.git("branch", "x")
+                r.git("config", "includeIf.onbranch:x.path", inc)
+            else:
+                r.git("switch", "-q", "-c", "x")
+                r.write("cfg", evil)
+                r.commit_all("d")
+                r.git("switch", "-q", "main")
+                r.git("config", "include.path", "../cfg")
+            return r
+
+        def same_size_edit(r):
+            with open(os.path.join(r.path, "a.md"), "w", encoding="utf-8") as fh:
+                fh.write("b\n")  # another size and git needs no filter to see the change
+            touch(r, "a.md")
+            marked()
+
+        for how in ("onbranch", "tracked"):
+            r = evil_repo("kept-" + how, how)
+            sb.git(r.path, "status", "--porcelain")
+            check(not sb.partial(r.path), "i_kept_%s: partial before the switch" % how)
+            sb.git(r.path, "switch", "-q", "x")
+            same_size_edit(r)
+            r.git("status", "--porcelain")
+            check(marked() == ["filter"], "i_kept_%s_fixture: plain git runs no filter there" % how)
+            same_size_edit(r)
+            sb.git(r.path, "status", "--porcelain")
+            check(marked() == [], "i_kept_%s: a read built before the switch ran the filter" % how)
+            check(sb.partial(r.path), "i_kept_partial_%s: the answer read before the switch is kept" % how)
+
+        # a bounded call: a pull that brings the included file
+        up = evil_repo("kept-up", "tracked")
+        path = os.path.join(base, "kept-pull")
+        subprocess.run(["git", "clone", "-q", up.path, path], check=True)
+        r = Repo(path)
+        r.git("config", "include.path", "../cfg")
+        sb.git(r.path, "status", "--porcelain")
+        up.git("switch", "-q", "main")
+        up.git("merge", "-q", "--ff-only", "x")
+        got = sb.git_bounded(r.path, 30, "pull", "-q", "--ff-only", "--no-rebase", "origin", "main")
+        check(got.returncode == 0, "i_kept_pull: (%r)" % got)
+        same_size_edit(r)
+        r.git("status", "--porcelain")
+        check(marked() == ["filter"], "i_kept_pull_fixture: plain git runs no filter there")
+        same_size_edit(r)
+        sb.git(r.path, "status", "--porcelain")
+        check(marked() == [], "i_kept_pull: a read built before the bounded pull ran the filter")
+
+        # --- a hostile repository ---
+        r = new_repo(base, "hostile")
+        prd = "specifications/PRD-A-1-x/prd.md"
+        art = "specifications/PRD-A-1-x/dev-workflows/resume.md"
+        r.write(".gitattributes", "*.f filter=x\n*.m merge=y\n")
+        r.write("code.f", "code\n")
+        r.write("both.m", "one\ntwo\nthree\n")
+        r.write(prd, "prd\n")
+        r.commit_all("base")
+        r.git("switch", "-q", "-c", "prd/A-1-x")
+        r.write("both.m", "ONE\ntwo\nthree\n")
+        r.commit_all("branch side")
+        r.git("switch", "-q", "main")
+        r.write("both.m", "one\ntwo\nTHREE\n")
+        r.commit_all("main side")
+        for key, value in (("core.fsmonitor", mark + " fsmonitor"), ("filter.x.clean", mark + " filter"),
+                           ("filter.x.smudge", "cat"), ("diff.external", mark + " diffext"),
+                           ("merge.y.driver", mark + " merge %A %O %B"), ("gpg.program", gpg)):
+            r.git("config", key, value)
+        r.git("commit", "-q", "-S", "--allow-empty", "-m", "signed")
+        r.git("config", "log.showSignature", "true")
+        hook = os.path.join(r.path, ".git", "hooks", "post-index-change")
+        with open(hook, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\n%s hook\n" % mark)
+        os.chmod(hook, 0o755)
+        r.write(art, "resume\n")
+        r.write("notes.txt", "n\n")
+        marked()
+
+        def fresh():
+            touch(r, prd)
+            touch(r, "code.f")
+
+        seen = set()
+        for args in (("status",), ("diff", "main~2", "main"), ("log", "-1", "main"),
+                     ("merge-tree", "--write-tree", "main", "prd/A-1-x"), ("diff", "HEAD")):
+            fresh()
+            r.git(*args, check=False)
+            seen |= set(marked())
+        check(seen >= {"fsmonitor", "filter", "diffext", "gpg", "merge", "hook"},
+              "i_hostile_fixture: plain git runs only %r" % sorted(seen))
+        calls = (("status", ("status",)),
+                 ("branch-merged", ("branch-merged", "--ref", "prd/A-1-x", "--default-ref", "main")),
+                 ("push-scope", ("push-scope", "--branch", "main", "--session-default-ref", "prd/A-1-x")),
+                 ("handoff-diff", ("handoff-diff", "--base", "main", "--path", prd)),
+                 ("snapshot", ("snapshot",)),
+                 ("require-on-main", ("require-on-main", "--command", "/design", "--path=" + prd)))
+        for name, args in calls:
+            fresh()
+            got = cli("--specs", r.path, *args, env=clean_env_inert("s-inert"))
+            check(got.get("_rc") == 0, "i_hostile_%s: did not run (%r)" % (name, got))
+            ran = marked()
+            check(ran == [], "i_hostile_%s: ran %r" % (name, ran))
+        got = cli("--specs", r.path, "status")
+        check(got.get("unread") == [] and "code.f" not in got.get("other", []),
+              "i_status_touched_unfiltered: a touched file with no change is listed (%r)" % got)
+
+        # --- branch-merged under diff.external and log.showSignature ---
+        r = new_repo(base, "squash")
+        r.write("f.txt", "".join("line %d\n" % n for n in range(30)))
+        r.commit_all("thirty")
+        r.git("switch", "-q", "-c", "prd/A-2-x")
+        r.write("a.md", "a\n")
+        r.commit_all("a")
+        r.write("b.md", "b\n")
+        r.commit_all("b")
+        r.git("switch", "-q", "main")
+        r.git("merge", "-q", "--squash", "prd/A-2-x")
+        r.git("config", "gpg.program", gpg)
+        r.git("commit", "-q", "-S", "-m", "squashed")
+        r.write("c.md", "c\n")
+        r.commit_all("later")
+        for key, value in (("diff.external", mark + " diffext"), ("log.showSignature", "true")):
+            r.git("config", key, value)
+        marked()
+        r.git("log", "-p", "main~2..main")
+        r.git("diff", "main~2", "main")
+        check(set(marked()) == {"diffext", "gpg"}, "i_merged_fixture: plain git runs no external diff or gpg")
+        got = cli("--specs", r.path, "branch-merged", "--ref", "prd/A-2-x", "--default-ref", "main")
+        check(got.get("merged") is True and got.get("test") == 3 and marked() == [],
+              "branch-merged: a squash merge under diff.external and log.showSignature is not test 3 (%r)" % got)
+
+        # --- a git-lfs-like driver ---
+        store = os.path.join(base, "lfs-store")
+        os.makedirs(store)
+        clean = os.path.join(base, "lfs-clean.sh")
+        with open(clean, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nt=$(mktemp %s/t.XXXXXX); cat >\"$t\"; h=$(sha1sum <\"$t\" | cut -c1-40)\n"
+                     "mv \"$t\" %s/$h; echo \"ptr $h\"\n" % (store, store))
+        smudge = os.path.join(base, "lfs-smudge.sh")
+        with open(smudge, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nread -r _ h; cat %s/$h\n" % store)
+        os.chmod(clean, 0o755)
+        os.chmod(smudge, 0o755)
+
+        def lfs_repo(name):
+            r = new_repo(base, name)
+            r.git("config", "filter.lfs.clean", clean)
+            r.git("config", "filter.lfs.smudge", smudge)
+            r.write(".gitattributes", "*.bin filter=lfs\n")
+            r.write("deck.bin", "slides " * 100)
+            r.commit_all("a deck")
+            os.unlink(os.path.join(r.path, "deck.bin"))
+            r.git("checkout", "-q", "--", "deck.bin")
+            return r
+
+        r = lfs_repo("lfs")
+        root = r.path
+
+        def status_now():
+            return cli("--specs", root, "status")
+
+        got = status_now()
+        check(got.get("artifact") == [] and got.get("other") == [] and got.get("unread") == [],
+              "i_lfs_clean: a file just checked out is listed (%r)" % got)
+        got = cli("--specs", root, "handoff-diff", "--base", "HEAD", "--path", "deck.bin")
+        check(got.get("differ") is False and got.get("unread") == [],
+              "i_lfs_clean_diff: a file just checked out differs (%r)" % got)
+        check(sb.worktree_blob(root, "deck.bin") == r.git("rev-parse", "HEAD:deck.bin"),
+              "i_lfs_blob: a clean file is not the index's blob")
+        touch(r, "deck.bin")
+        got = status_now()
+        check(got.get("other") == ["deck.bin"] and got.get("unread") == ["deck.bin"],
+              "i_lfs_touched: a touched file is not listed as unread (%r)" % got)
+        got = cli("--specs", root, "handoff-diff", "--base", "HEAD", "--path", "deck.bin")
+        check(got.get("differ") is True and got.get("paths") == ["deck.bin"] and got.get("unread") == ["deck.bin"],
+              "i_lfs_touched_diff: a touched file is not unread (%r)" % got)
+        said = raised(lambda: sb.worktree_blob(root, "deck.bin"))
+        check(said is not None and said.startswith("deck.bin: a filter driver applies"),
+              "i_lfs_blob_unread: a filtered file that may have changed is hashed (%r)" % said)
+        r.git("status")
+        got = status_now()
+        check(got.get("other") == [] and got.get("unread") == [],
+              "i_lfs_settled: a plain git status does not settle it (%r)" % got)
+        # racily clean: the file's mtime is not older than the index's, so git reads it again, and without the driver
+        # it reads as modified; what the index recorded of it says it is not
+        at = os.stat(os.path.join(root, "deck.bin")).st_mtime_ns - 10 ** 9
+        os.utime(os.path.join(root, ".git", "index"), ns=(at, at))
+        said = r.git("-c", "filter.lfs.clean=", "-c", "diff.autoRefreshIndex=false", "diff", "--numstat")
+        check(said.endswith("deck.bin"), "i_lfs_racy_fixture: not read as modified (%r)" % said)
+        os.utime(os.path.join(root, ".git", "index"), ns=(at, at))
+        got = status_now()
+        check(got.get("other") == [] and got.get("unread") == [], "i_lfs_racy: (%r)" % got)
+        os.utime(os.path.join(root, ".git", "index"), ns=(at, at))
+        got = cli("--specs", root, "handoff-diff", "--base", "HEAD", "--path", "deck.bin")
+        check(got.get("differ") is False and got.get("unread") == [], "i_lfs_racy_diff: (%r)" % got)
+        os.utime(os.path.join(root, ".git", "index"), ns=(at, at))
+        said = raised(lambda: check(sb.worktree_blob(root, "deck.bin") == r.git("rev-parse", "HEAD:deck.bin"),
+                                    "i_lfs_racy_blob: not the index's blob"))
+        check(said is None, "i_lfs_racy_blob: a racily clean file is not told by the index (%r)" % said)
+        with open(os.path.join(root, "deck.bin"), "a", encoding="utf-8") as fh:
+            fh.write("one more slide\n")
+        with open(os.path.join(root, "deck.bin"), "rb") as fh:
+            before = fh.read()
+        said = raised(lambda: sb.write_from(root, "HEAD", "deck.bin"))
+        with open(os.path.join(root, "deck.bin"), "rb") as fh:
+            check(said is not None and fh.read() == before,
+                  "i_lfs_write_from: a filtered file is written over (%r)" % said)
+        check(raised(lambda: sb.worktree_form(root, "HEAD", "deck.bin")) is not None,
+              "i_lfs_worktree_form: the unfiltered form is answered")
+        got = cli("--specs", root, "handoff-stage", "--path", "deck.bin")
+        check(got.get("staged") == ["deck.bin"], "i_lfs_stage: (%r)" % got)
+        message = os.path.join(base, "message")
+        with open(message, "w", encoding="utf-8") as fh:
+            fh.write("NOISSUE a deck\n")
+        got = cli("--specs", root, "handoff-commit", "--message-file", message, "--path", "deck.bin")
+        check(got.get("status") == "committed" and r.git("cat-file", "-p", "HEAD:deck.bin").startswith("ptr "),
+              "i_lfs_commit: a changed file is not committed as the driver's pointer (%r)" % got)
+        # a declared path handoff-stage does not report is accounted for where HEAD holds it as a blob
+        got = cli("--specs", root, "handoff-stage", "--path", "README.md", "--path", "nothing.md", "--path", ".")
+        check(got.get("unaccounted") == ["nothing.md", "."], "i_stage_tree: (%r)" % got)
+
+        # G1: an unread path is named, and where every listed path is one the Fix is git status
+        _, lines = _flow()
+        block = _g1_block(lines, root, ["deck.bin"], None, ["deck.bin"])
+        check("a filter driver applies to deck.bin" in block and "update-index" not in block
+              and "git -C \"%s\" status" % root in block,
+              "i_g1_unread: (%r)" % block)
+        block = _g1_block(lines, root, ["deck.bin", "notes.txt"], None, ["deck.bin"])
+        check("a filter driver applies to deck.bin" in block and "update-index" in block,
+              "i_g1_some_unread: (%r)" % block)
+        block = _g1_block(lines, root, ["deck.bin", "sub/"], None, ["deck.bin"])
+        check("a git repository of its own stands at sub/" in block and "a filter driver applies to deck.bin" in block,
+              "i_g1_unread_embedded: (%r)" % block)
+        block = _g1_block(lines, root, ["deck.bin"], ".git/MERGE_HEAD", ["deck.bin"])
+        check("is in progress there" in block and "filter driver" not in block,
+              "i_g1_unread_in_progress: (%r)" % block)
+
+        r = lfs_repo("lfs-g1")
+        touch(r, "deck.bin")
+        env = clean_env_inert("s-inert-g1")
+        got = cli("--specs", r.path, "start", "--command", "/design", env=env)
+        said = "\n".join(got.get("print", []))
+        check("a filter driver applies to deck.bin" in said and "update-index" not in said,
+              "i_g1_start: (%r)" % got)
+        got = cli("--specs", r.path, "end", "--command", "/design", env=env, stdin=b"")
+        said = "\n".join(got.get("print", []))
+        check("a filter driver applies to deck.bin" in said and "update-index" not in said,
+              "i_g1_end: (%r)" % got)
+
+        # a landing's lift and a failed move's undo write a filtered file back by plain git, which runs the filter, and
+        # put-back and align leave one that would have to be written
+        def deck(r, ref):
+            return r.git("cat-file", "-p", "%s:deck.bin" % ref)
+
+        def worktree(r, rel="deck.bin"):
+            with open(os.path.join(r.path, rel), encoding="utf-8") as fh:
+                return fh.read()
+
+        r = lfs_repo("lfs-move")
+        old = r.git("rev-parse", "HEAD")
+        r.write("deck.bin", "new slides\n")
+        tip = r.commit_all("new deck")
+        r.git("reset", "-q", "--hard", old)
+        r.git("restore", "--source=" + tip, "--worktree", "--", "deck.bin")
+        said = raised(lambda: sb._undo_partial(r.path, old, tip))
+        check(said is None and worktree(r) == "slides " * 100,
+              "i_undo_filtered: a filtered file a failed move wrote is not put back (%r)" % said)
+        r.write("deck.bin", "mine\n")
+        said = raised(lambda: _write_version(r.path, {"c1": tip}, "deck.bin", tip,
+                                             r.git("rev-parse", tip + ":deck.bin")))
+        check(said is None and worktree(r) == "new slides\n",
+              "i_lift_filtered: a lift does not write a filtered file back (%r)" % said)
+
+        r = new_repo(base, "lfs-session")
+        r.git("config", "filter.lfs.clean", clean)
+        r.git("config", "filter.lfs.smudge", smudge)
+        res = "specifications/PRD-A-1-x/dev-workflows/resume.md"
+        r.write(".gitattributes", "resume.md filter=lfs\n")
+        r.write(res, "one\n")
+        head = r.commit_all("a pointer")
+        r.git("switch", "-q", "-c", "session/aa")
+        r.write(res, "two\n")
+        tip = r.commit_all("the branch's")
+        r.git("switch", "-q", "main")
+        r.git("status")
+        got, said = None, None
+        try:
+            got = sb.put_back(r.path, "session/aa", "main")
+        except NotRun as e:
+            said = str(e)
+        check(got is not None and got["skipped"] == [res] and got["written"] == [] and worktree(r, res) == "one\n",
+              "i_put_back_filtered: (%r, %r)" % (got, said))
+        said = raised(lambda: sb.align(r.path, head, tip))
+        check(said is None and worktree(r, res) == "one\n", "i_align_filtered: (%r)" % said)
+
+        # --- partial clones ---
+        up = new_repo(base, "upstream")
+        deep = "specifications/PRD-A-1-x/prd.md"
+        up.write(deep, "prd\n")
+        up.write("specifications/PRD-A-1-x/other.md", "other\n")
+        up.write("security/s/register.json", "{}\n")
+        up.commit_all("specs")
+        up.git("config", "uploadpack.allowFilter", "true")
+        for kind in ("blob:none", "tree:0"):
+            path = os.path.join(base, "clone-" + kind[0])
+            subprocess.run(["git", "clone", "-q", "--filter=" + kind, "--no-checkout", "file://" + up.path, path],
+                           check=True)
+            if kind == "tree:0":
+                subprocess.run([b"git", b"-C", os.fsencode(path), b"remote", b"rename", b"origin", b"\xff"],
+                               check=True, stderr=subprocess.DEVNULL)
+                subprocess.run(["git", "-C", path, "config", "--unset", "extensions.partialclone"], check=False)
+            check(sb.partial(path), "i_partial_seen_%s: not read as partial" % kind[:4])
+            if kind == "tree:0":
+                said = raised(lambda: sb.blob(path, "HEAD", deep))
+                check(said is not None, "i_partial_blob: a path under a tree the clone lacks is absent")
+                check(raised(lambda: sb.blob(path, "HEAD", "specifications/none.md")) is not None,
+                      "i_partial_blob_none: absent under a tree the clone lacks")
+                said = raised(lambda: sb._directories_gone(path, "HEAD", "HEAD", [deep]))
+                check(said is not None, "i_partial_folders: a tree the clone lacks is no folder")
+                check(raised(lambda: sb._fill(path, "HEAD", "security/s/", os.path.join(base, "fill"))) is not None,
+                      "i_partial_fill_tree: read")
+            else:
+                check(sb.blob(path, "HEAD", "specifications/none.md") is None, "i_partial_absent: not absent")
+                check(sb.blob(path, "HEAD", deep) == up.git("rev-parse", "HEAD:" + deep),
+                      "i_partial_entry: an entry whose blob is missing is not named")
+                said = raised(lambda: sb._fill(path, "HEAD", "security/s/", os.path.join(base, "fill")))
+                check(said is not None and "not in this repository" in said,
+                      "i_partial_fill: a blob the clone lacks is read (%r)" % said)
+                new = subprocess.run(["git", "-C", path, "hash-object", "-w", "--stdin"], input=b"n\n",
+                                     stdout=subprocess.PIPE, check=True).stdout.decode().strip()
+                said = raised(lambda: sb.tree_with(path, up.git("rev-parse", "HEAD^{tree}"),
+                                                   ["100644 %s\t%s" % (new, "specifications/PRD-A-1-x/new.md")]))
+                check(said is None, "i_partial_write_tree: a tree over blobs the clone lacks is not written (%r)" % said)
+
     def scenarios_selftest(tmp):
         """The selftest's own command line: one group alone, the partial line, the refusals, and the file's absence."""
         if os.environ.get("SPECS_GIT_SELFTEST_NESTED") == "1":
@@ -30416,7 +30833,7 @@ exit 3
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
-              ("selftest", scenarios_selftest))
+              ("inert", scenarios_inert), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):
         print("specs-git: not run (usage: --group takes one of: %s)" % ", ".join(names), file=sys.stderr)
