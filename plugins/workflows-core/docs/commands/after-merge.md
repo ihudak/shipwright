@@ -5,7 +5,7 @@ You merged the pull requests a workflow command opened. This command tidies up a
 ## What it never does
 
 - **It never merges a pull request**, and never rebases, resets, stashes or force-pushes. All it does to your default branch is move it forward to origin's.
-- **It never deletes work that is not merged.** A branch with a commit the merge did not take stays, and the report counts those commits.
+- **It never deletes work that is not merged.** A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch, and the report counts those commits.
 - **It never deletes a branch on the hosting service.** Only branches on your machine go.
 - **It never moves a checkout away from unfinished work**: uncommitted changes to tracked files, a branch that is not merged, or a merge or a rebase half done.
 - **It never takes your word for it.** The hosting service says whether a pull request merged. Where it does not answer, or has no pull request for the branch, git's own tests decide, and the report says so.
@@ -80,11 +80,13 @@ flowchart TD
 
 1. The default branch is fetched and moved forward. A default branch of yours that has grown apart from origin's is reported and left alone.
 2. The checkout switches to it, where it stood on one of the merged branches.
-3. Each merged branch is deleted, where all of it is in what was merged.
+3. Each merged branch is deleted, where all of it is in the merged pull request or on origin's default branch. Where that branch could not be fetched, one with more on it than its pull request stays for a later run.
 
-Where the checkout stands on another branch, or on a merged one with commits of its own since, it stays there and your default branch is left as it is. The merged branches beside it still go. Where something is in the way — uncommitted changes, git refusing the switch, or, in the specs repository, another run of this session still open — nothing is deleted in that repository, and the report says what to settle before you run the command again.
+Where the checkout stands on another branch, or on a merged one that stays, it stays there too, and your default branch is left as it is. The merged branches beside it still go. Where something is in the way — uncommitted changes, git refusing the switch, or, in the specs repository, another run of this session still open — nothing is deleted in that repository, and the report says what to settle before you run the command again. Session files in the specs repository, such as cost entries and feedback, do not count as uncommitted changes: they stay in your checkout across the switch.
 
 A branch that git shows merged but will not delete is left to you: the report prints the command.
+
+**One question can come first.** Where a unit's checks or resume pointers could not be looked at, the run asks: *Stop and keep everything as it is*, which it recommends, or *Clean up anyway*. That is so where `$SPECS_PATH` is not usable, the record does not say which specs repository its key belongs to, the unit's folder is not found on the default branch, or the look itself failed. Cleaning up anyway can remove the record and the branch by which a later run would find a missed check or an open pointer. Stopping changes nothing, and the report says what to put right.
 
 ## Where there is no record
 
@@ -125,13 +127,12 @@ The last part of the report names the next command, with its role. It runs none 
 
 ## Limits, and the way out of each
 
-- **A question before the clean-up.** Where a unit's checks or resume pointers could not be looked at, the run asks: *Stop and keep everything as it is*, which it recommends, or *Clean up anyway*. That is so where `$SPECS_PATH` is not usable, the record does not say which specs repository its key belongs to, the unit's folder is not found on the default branch, or the look itself failed. Cleaning up anyway can remove the record and the branch by which a later run would find a missed check or an open pointer. Stopping changes nothing, and the report says what to put right.
 - **One specs repository at a time.** The run takes the one `$SPECS_PATH` names. Pull requests of another are named as `left for another specs repository`. Run the command again where `$SPECS_PATH` is that one.
 - **A specs repository renamed on its host.** Its older records still have the old name, so they count as another repository's. In that clone, set origin back to the old name with `git remote set-url origin <old address>`, which the host redirects. Run the command, then set the new name again.
 - **A default branch renamed on the host, while the old one still exists.** Your clone goes on believing the old name, so a merge into the new one reads as `merged into <new>, which git does not show on <old>`, and one into the old one reads as `merged`. Run `git remote set-head origin -a` in that clone, then the command again.
 - **A branch you amended after the push, then merged by hand with a fast-forward.** Git cannot tell it from a branch that was just cut, so the report says `no pull request found, and <branch> holds no commit <default> lacks`. Delete the branch here and on origin: the next run mentions it once and is done with it.
 - **A checkout several containers share is one checkout.** Switching it to the default branch switches it for all of them. In the specs repository the run sees another open run of its own session, and then moves nothing. It never sees another session's, and in a code or documentation repository it sees none. Run it when nobody works in that checkout, or give each container a clone of its own.
-- **Session files in the specs repository** — cost entries, feedback, follow-ups — do not count as uncommitted changes. They stay in your checkout across the switch. In [session-branch mode](../reference/environment.md#specs_path) the command commits those your session branch lacks to it before it moves the checkout, on your machine alone.
+- **A merged branch that stays though its work is on the default branch.** A second pull request squashed your later commits, or you merged the default branch into the branch: git then holds the same work under other commits. The branch's line in the report ends `though <default> holds their content`. Delete it yourself, with `git branch -D <branch>`.
 - **Something the report goes on naming.** Under such lines the report gives the record's file. Delete that file, and the run stops mentioning it.
 
 ## Example
@@ -163,4 +164,4 @@ Context: staying Dev → /compact; handing to the Security Engineer or the PE �
 
 - [Family map](../family-map.md) — every command of the family, and what each hands the next.
 - [Skills](../reference/references.md#skills) — `opened-pr`, which records a pushed branch for this command.
-- [Session branch](../reference/environment.md#specs_path) — where your specs repository takes no push to its default branch, your resume pointers reach it only through your session branch's pull request. This command never deletes that branch or switches to it, and names its open pull request.
+- [Session-branch mode](../reference/environment.md#specs_path) — where your specs repository takes no push to its default branch. This command never deletes your session branch or switches to it. Before it moves the checkout, it commits to that branch the session files it lacks, on your machine alone. The report names the branch's open pull request, since your resume pointers reach the default branch only through it.
