@@ -33,6 +33,48 @@ GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.
 - **A fetch, pull or push is not covered** (GIT-FETCH-CONFIG).
 - **When this release was cut, the self-test had been run on Linux alone**, not on macOS: it passed with git 2.56.1, 2.43.0 and 2.39.5. It does not pass with git 2.30.9: a git before 2.31 reads no `GIT_CONFIG_COUNT`, so there the script refuses, with exit 125, every read in a repository whose configuration names a filter, a merge driver or a hook.
 
+## [1.124.1] — 2026-12-23
+
+With `docs-workflows` 1.56.9 and `dev-workflows` 4.73.15.
+
+### Fixed
+
+- **`document-lineage` §6 step 6**, for `/document` and `/release-notes`: a document changed in the checkout no longer withholds `current` where neither the check nor the run read that copy. Two notes take its place: acceptances read from the checkout's copy, and a release note drafted from the PRD's own branch. The PRD is checked wherever no other check reached it; a failed check never ends in `current`; and with no default branch to check against, a read-only mount among the causes, the line says so. §7 words the count.
+- **`next-phase-offer`**: `/conformance`'s offers of `/document` and `/release-notes` say what has to merge first, where the run annotated a document the offered command takes its content from. Its rule and its list of adopters name the two.
+- **`phase-handoff`** says what the two commands read: §4.4, that their stops on a slice with no `prd.md` look for the PRD on every branch before they read the slice's ledger; §5 rule 2, that each `workitem_key` they search for comes from the copy they read.
+- **`addressing`** §3 no longer lists `/release-notes` among the commands that resolve a key after their expensive work, and §7 says that its call there gives it two stops and no stage.
+
+### Changed
+
+- The references page says what the lineage check of the two commands takes and notes, and the grounding page when `/release-notes` recommends the diffs.
+
+## [1.124.0] — 2026-12-23
+
+With `product-workflows` 3.103.0, `dev-workflows` 4.73.14, `docs-workflows` 1.56.8, `guideline-reviewers` 1.2.15 and `prose-style` 0.8.8.
+
+### Fixed
+
+- **The status line follows updates from any copy nobody edited**, one installed before 1.89.0 included: the refresh hook knows every script shipped before. It needed `/workflows-core:statusline` run once more in each home.
+- **A session older than an update no longer puts the older status line back**: its hook, from this version on, leaves alone what a newer version of the same edition wrote.
+- **A reset a day or more away is shown in days**, `4d2h`; it was 48 hours before.
+- **A model newer than the price table is reported as unpriced**, not priced as the older model its name begins with: `claude-opus-5-7` cost what Opus 5 does. An id ending in `-fast` is priced in fast mode.
+- **`architecture-chapters` §10, `chapter-planner` and `chapter-reviewer`**: a long document has a dispatch of its own, an unreadable one costs itself alone, one row can account for several headings, and what the architect left out is no finding.
+- **The agents that search find what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
+
+## [1.123.0] — 2026-12-23
+
+For `/product-workflows:apply-decisions` (`product-workflows` 3.102.0).
+
+### Changed
+
+- **`architecture-chapters`**: a decision that waits for an ADR comes back when the wait is over; the architect sees what an edit takes out; a moved citation is recorded; a clone behind origin stops the run; and what to do after a stop once the branch is cut.
+- **`chapter-planner`** takes out no more than its new text replaces, names a bare anchor in one edit alone, and looks for the words of a decision that is gone in the chapters `applied.yaml` names. **`chapter-reviewer`** checks that a removed rule no longer holds, and reads what is recorded as one team's own.
+- **`architecture-promotion` §5, `promotion-scout` and `adr-drafter`**: a superseding request carries its whole text, from a review or any other decision, and the drafter reads the file it stands in. Where a request says only what it cannot follow, the draft marks what the architect has to decide, and the pull request names it.
+
+### Fixed
+
+- `specs-repo-git` §4 excepts three keyless commands from its recipe, not two.
+
 ## [1.122.0] — 2026-12-23
 
 Corrects 1.119.0's advice on a stale link and what a run does with an input that changes while it works. With `dev-workflows` 4.73.13, `product-workflows` 3.101.1 and `docs-workflows` 1.56.7.

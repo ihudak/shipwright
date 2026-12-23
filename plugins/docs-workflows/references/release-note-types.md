@@ -48,7 +48,8 @@ read: billing-api 1c2d3e4f5a6b
 The first line names `<KEY>` — the PRD folder's key on a run addressed to the PRD and the Epic's on
 one addressed to an Epic — and the date the run appended the draft. **The second line, `stage: pm`
 or `stage: dev`, names the stage the run drafted at** — its `run_phase`, which `/release-notes`
-Phase 0 infers from whether a specification or a design exists for the PRD — written alone on its
+Phase 0 infers from whether a specification or a design stands under the PRD's folder on the specs
+repository's default branch, or in the folder itself where there is no other copy — written alone on its
 line, one space after the colon. **The line after `stage:`, `at: <instant>`, is the instant the
 run started**, in UTC, exactly `^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`, written alone on its line, one
 space after the colon and nothing after the instant: `/release-notes` takes it right after
@@ -229,10 +230,12 @@ Fixed an issue where the **GET account audits** endpoint of the Account Manageme
   clause or a later sentence.
 - **Link to documentation only on a dev-phase run.** `/release-notes` runs twice in a PRD's life, and
   the two runs have different link realities:
-  - **PM phase** — no `specification.md` and no `design.md` under the PRD's specs dir. The feature is
+  - **PM phase** — no `specification.md` and no `design.md` under the PRD's specs dir, as the specs
+    repository's default branch holds it (the folder itself where there is no other copy), its reserved
+    subdirectories, such as `attachments/`, aside. The feature is
     not built and the documentation does not exist yet. **Omit the link entirely**; do not ask for one.
-  - **Dev phase** — either file is present (the same signal
-    `workflows-core:cost-emission` §7 uses to infer `phase`/`role`). The author
+  - **Dev phase** — either file is present there (the signal
+    `workflows-core:cost-emission` §7 uses to infer `phase`/`role`, which it reads in the working tree). The author
     can supply a redirect short link that will later point at the page `/document` publishes.
   **Never invent a URL** at either phase.
 - Editorial hierarchy — lead with the new or recommended path; demote a deprecated, legacy, or

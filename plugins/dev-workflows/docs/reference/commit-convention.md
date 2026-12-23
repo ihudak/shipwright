@@ -63,7 +63,8 @@ The plugin never mints, validates, or looks that identifier up — it records it
 the folder's frontmatter if you put it there, preserves it across every rewrite, and includes it in
 the commit scan. The trailer takes the value from the `epic.md` or `prd.md` the specs repo's default
 branch holds, never an edit to it that has not landed, since a commit keeps it for good; a
-`Landed copy:` line names a working copy that differs or has not landed. `/fix --ticket <ID>` is
+`Landed copy:` line names a working copy that differs or has not landed. The scan never searches for
+an uncommitted value either, so merge a new `workitem_key` before you document the work. `/fix --ticket <ID>` is
 different, because you ask for it: it reads that item's summary and description as the bug to fix,
 and writes a `Work-Item: <ID>` trailer unless the folder's value is the same identifier. Your own tracker integration can do whatever it likes with the trailer.
 

@@ -31,9 +31,9 @@ Usage: `/product-workflows:apply-decisions [--list] [--skip-feedback] [--enforce
 2. `command -v python3` fails → stop: `/product-workflows:apply-decisions needs python3 — what is waiting is found by a bundled script.`
 3. Run `apply-guards` (§3). Its step 2 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run, and its step 3 collects (§1). Under `list_only`, its two questions — the unharvested decisions and the first run — are not asked: their facts are printed.
 
-Show: `architecture repository: <root> (the session's repository | $ARCHITECTURE_REPO_PATH; <branch> @ <short-sha>[, N behind origin])`; `decisions read at: <SPECS_PATH> (<default-ref> @ <short-sha>)`, with ` — no team knowledge base there: ADRs and ARDs only` where `team` is false; and `waiting: <a> ADRs, <r> team decisions, <s> ARD statements, <v> open reviews, <c> dead citations; <done> already settled in applied.yaml`.
+Show: `architecture repository: <root> (the session's repository | $ARCHITECTURE_REPO_PATH; <branch> @ <short-sha>)`; `decisions read at: <SPECS_PATH> (<default-ref> @ <short-sha>)`, with ` — no team knowledge base there: ADRs, and ARDs' statements and reviews, but none of their decisions` where `team` is false; and `waiting: <a> ADRs, <r> team decisions, <s> ARD statements, <v> open reviews, <c> dead citations, <m> moved, <o> entries whose decision is gone; <done> already settled in applied.yaml`, what the first-run answer has just settled among the last; and each of `problems`, one line each.
 
-**Under `list_only`**, print each item as `<n>. <source> — <its text, at most 200 characters>[ — cited in <chapter>, …]`, then the dead citations, the records waiting for their ADR, the unharvested ids and the problems, and end here.
+**Under `list_only`**, print each item as `<n>. <source> — <its text, at most 200 characters>[ — cited in <chapter>, …]`, then the dead citations, the moved statements, the orphans with their `why`, the `over` and `unbacked` entries, how many are `unknown`, the records waiting for their ADR, and the unharvested ids, each changed one with its `why`, and end here.
 
 ## Phase 1 — Classify + model gate
 
@@ -75,7 +75,7 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 ## Phase 5 — Write and check
 
 1. Cut the branch, make the edits, and write the ledger (§7).
-2. The repository's tests, then `dispatch-chapter-reviewer` (§8). A run that changed the ledger alone runs the tests and dispatches no reviewer.
+2. The repository's tests, then `dispatch-chapter-reviewer` (§8). A run that changed the ledger alone runs the tests, and dispatches the reviewer only where it records an item `not-needed`: nothing else ever reads whether that rule binds others.
 
 ## Phase 6 — Hand off
 
@@ -106,13 +106,14 @@ Report:
 - the guard lines from Phase 0;
 - each item settled: its source, its outcome, the chapters it changed, and the reason where it changed none; the team-only row as one count with its file; the items a first run recorded as applied, with `their text was not compared`;
 - each exception, with when it ends;
-- each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine; `refused` — the ARD has to change, by the same run; `needs-adr` — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`;
+- each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine; `refused` — the ARD has to change, by the same run; `needs-adr`, a review's or another item's — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`, and the item comes back here once that is done or turned down;
 - each decision refused though it is live in its ARD, which its ARD still has to settle;
 - what the code search found built, not built, or left unknown;
+- each entry dropped as `over`, with its `why`; each `unbacked` exception, with what was answered; and `<n> entries of another specs repository, or of decisions this one does not know, left as they are` where `unknown` is not empty;
 - the rows left out, which come back next run; the items *not planned*; the records waiting for their ADR; the suggestions;
 - the test line, the review's verdict and every finding left open, and that no secret scan ran;
 - the pull request's URL, or `committed locally on <branch>`, and that the clone is back on its default branch — pull it once the pull request merges;
-- every problem the script reported;
+- every problem the script reported, with who settles it: a `section` in the ARD, by `/product-workflows:create-ard`; for a `not-updated` ADR, `status: superseded` and `superseded_by: <id>` in its file, by a person, since no command edits an accepted ADR;
 - the model routing (and any gate override, or `Model routing: bypassed — enforced <id> (flag|env)`);
 - the `Run flags:` line when Phase 0 printed one;
 - the feedback path, or the `Session feedback:` line;

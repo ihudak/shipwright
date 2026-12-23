@@ -59,8 +59,8 @@ Then record its fingerprint: write the SHA-256 of the installed script
 `~/.claude/dev-workflows/statusline-command.sh.sha256`. The plugin's
 `statusline-refresh` hook replaces the installed script after a plugin update — at
 session start, or, where the session did not restart, when the status line itself
-runs the new version's hook at its next render — only while it still matches this fingerprint — so a copy the user
-later edits by hand is never overwritten. Where neither tool is present, skip the
+runs the new version's hook at its next render — only while it still matches this fingerprint, or, with none recorded, is, byte for byte, a script an earlier version
+shipped — so a copy the user later edits by hand is never overwritten. Where neither tool is present, skip the
 record and say in Phase 5 that the status line will not follow plugin updates.
 
 Then write the status line's identity record by running the plugin's `statusline-refresh` hook once: `CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" bash "${CLAUDE_PLUGIN_ROOT}/hooks/statusline-refresh.sh"`. It prints nothing and always exits 0. It writes `~/.claude/dev-workflows/statusline-identity`, from which the status line's first line reads the edition and version. Where it writes nothing, the next session start writes it.

@@ -151,7 +151,7 @@ recorded as `(no spec)`.
 ### 3.1 Settings schema JSON (highest signal)
 
 ```bash
-find <repo_path> -name "*.schema.json" 2>/dev/null \
+find -H <repo_path> -name "*.schema.json" 2>/dev/null \
   | xargs grep -l "<schema-id-or-keyword>" 2>/dev/null
 ```
 
@@ -180,7 +180,7 @@ grep -rn "public static final String <NAME>\|const <NAME> =" <repo_path>
 ### 3.4 OpenAPI specs
 
 ```bash
-find <repo_path> -name "openapi*.yaml" -o -name "openapi*.json" 2>/dev/null
+find -H <repo_path> -name "openapi*.yaml" -o -name "openapi*.json" 2>/dev/null
 ```
 
 For REST endpoint documentation, the OpenAPI spec is authoritative for
@@ -210,7 +210,7 @@ customer-facing defect with no recovery. Verify every command the docs introduce
 
 ```bash
 # the artifact's own definition
-find <repo_path> \( -name Chart.yaml -o -name values.yaml \) 2>/dev/null
+find -H <repo_path> \( -name Chart.yaml -o -name values.yaml \) 2>/dev/null
 
 # the published name/path, as the release pipeline writes it
 grep -rn "<chart-or-image-name>" <repo_path>/.github/workflows <repo_path>/.ci 2>/dev/null

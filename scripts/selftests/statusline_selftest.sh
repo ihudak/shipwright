@@ -123,6 +123,14 @@ check "the weekly window is drawn"                         'has "(^|[^-])7d [^ ]
 check "a limit listed only in limits is drawn as 7d-fable" 'has "7d-fable [^ ]+ 25%"'
 check "its reset is drawn"                                 'has "7d-fable [^|]*resets"'
 
+# a reset a day or more away is drawn in days, a nearer one in hours; five minutes spare for a slow run
+resets_in() { jq -cn --argjson e "$(( $(date +%s) + $1 * 3600 + 300 ))" '{session_id: "selftest", model: {display_name: "Opus"},
+  workspace: {current_dir: "/nonexistent"}, rate_limits: {seven_day: {used_percentage: 35, resets_at: $e}}}'; }
+for want in "98 4d2h" "30 1d6h" "24 1d0h" "23 23h[0-5]m"; do
+  render "$work/account.json" "$(resets_in "${want% *}")"
+  check "a reset ${want% *} hours away reads ${want#* }"    'has "resets ${want#* }"'
+done
+
 render "$work/account.json" "$WITH7D"
 check "a 7d window Claude Code passed is not drawn twice"  '[ "$(count "$BARE7D")" = 1 ]'
 check "7d-fable is drawn beside it"                        'has "7d-fable"'
