@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.132.1] — 2026-12-23
+
+With `product-workflows` 3.106.2, `dev-workflows` 4.76.2 and `security-workflows` 0.13.27; nothing breaks where one side lags.
+
+### Changed
+
+- **`escalation-rules` lets `/design` offer its unspent re-review for a change taken in from an input after the review**, though such a change answers no finding (`dev-workflows` 4.76.2).
+
+### Fixed
+
+- **On a GitLab at a port of its own, `glab` is asked for a merge request's state at all.** It was given the host with the port, which it refuses, so the state stayed unknown. Log it in with `glab auth login --hostname <host> --api-host <host>:<port>`.
+- **`/init-architecture` no longer hands any number of short documents to one agent**: they go together up to 150 KB a dispatch, a further one takes the rest, and the check of the standards is divided the same way.
+- **On a Mac, the specs scripts find a file whose accented name the history holds in the decomposed spelling**, where they look it up in a commit. On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
+
 ## [1.132.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.76.1. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.

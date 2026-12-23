@@ -431,11 +431,17 @@ def _fetch_command(root):
 
 def git(root, *args, env=None, data=None, check=True, settings=()):
     """git <args> at <root> as _command builds it, git's own options <settings> ahead of the subcommand; its
-    CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`."""
-    argv, full = _command(root, args, env, settings)
+    CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`. On macOS git
+    composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
+    such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it."""
+    twice = args[:1] in (("ls-tree",), ("cat-file",)) and not all(a.isascii() for a in args)
     try:
-        r = subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=full)
-        _act_on_signal()  # one replay recorded while git ran is raised now that it has returned
+        for spelled in (("-c", "core.precomposeunicode=false"), ()) if twice else ((),):
+            argv, full = _command(root, args, env, (*spelled, *settings))
+            r = subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=full)
+            _act_on_signal()  # one replay recorded while git ran is raised now that it has returned
+            if r.returncode == 0 and (r.stdout or args[0] != "ls-tree"):
+                break
     finally:
         if _may_change(args, env):
             forget()
@@ -3127,6 +3133,20 @@ def selftest():
         m.git("push", "-q", "origin", "main", env={"ALLOW_MAIN": "1"})
 
     def scenarios():
+        # ---- an accented name, which git on macOS composes where a read of trees is given it: held decomposed, or on disk so
+        with tempfile.TemporaryDirectory() as tmp:
+            r, rel = Repo(tmp), "specifications/PRD-A-1-a\u0304da\u030ci/prd.md"
+            r.git("init", "-q", "-b", "main"), r.configure(), r.git("config", "core.precomposeunicode", "true")
+            r.write("x.txt", "x\n"), r.commit_all("one")
+            r.git("-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (r.git("rev-parse", "HEAD:x.txt"), rel)), r.git("commit", "-q", "-m", "two")
+            check([x.split("\t")[1] for x in nul_list(git(tmp, "ls-tree", "-z", "HEAD", "--", rel))] == [rel], "decomposed: ls-tree finds it")
+            check(git(tmp, "cat-file", "blob", "HEAD:" + rel, check=False).stdout == b"x\n" and git(tmp, "cat-file", "-t", "HEAD:" + rel, check=False).returncode == 0, "decomposed: cat-file reads it")
+            composed, asked = "docs/\u00e9.md", "docs/e\u0301.md"
+            r.git("-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (r.git("rev-parse", "HEAD:x.txt"), composed)), r.git("commit", "-q", "-m", "three")
+            if r.git("ls-tree", "HEAD", "--", asked):  # a git that composes, as macOS's does
+                check(len(nul_list(git(tmp, "ls-tree", "-z", "HEAD", "--", asked))) == 1 and git(tmp, "cat-file", "blob", "HEAD:" + asked, check=False).stdout == b"x\n", "composed in the tree, decomposed on disk: found as before")
+            check(nul_list(git(tmp, "ls-tree", "-z", "HEAD", "--", "docs/o\u0308.md")) == [] and git(tmp, "cat-file", "-t", "HEAD:docs/o\u0308.md", check=False).returncode != 0, "neither spelling there: nothing")
+
         # ---- the classifier, and its parity with specs-repo-git §2.1 --------------------------
         CLASSIFIED = [
             ("specifications/PRD-A-1-x/dev-workflows/A-1-feedback.md", True),
