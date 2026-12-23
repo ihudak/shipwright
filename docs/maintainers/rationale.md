@@ -816,7 +816,7 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 
 **Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape; a second reader would sooner or later take a file the backlog runs refuse, or pass over a unit they find.
 
-**Never a fetch.** The command fetches each clone once, under a time limit, before the program starts. In a partial clone git fetches what it lacks at a mere read, so any call of a comparison could reach a remote and ask for a password there, as a test once did in a window on the maintainer's desktop; and what git prints of a fetch that fails can hold the credential in `origin`'s URL. So the program's git can reach no remote, its messages are discarded, and the program words every cause itself.
+**Never a fetch.** The command fetches each clone once, under a time limit, before the comparison starts. In a partial clone git fetches what it lacks at a mere read, so any call of a comparison could reach a remote and ask for a password there, as a test once did in a window on the maintainer's desktop; and what git prints of a fetch that fails can hold the credential in `origin`'s URL. So the program's git can reach no remote, its messages are discarded, and the program words every cause itself.
 
 **Three answers.** In a clone made without its folders git gives nothing for a path at the recorded commit and nothing at today's, and a test of two answers reads the two nothings as equal: the page would be listed as unchanged, unread (`docs/superpowers/specs/2026-12-23-docs-drift-design.md`, *What can be compared*).
 
