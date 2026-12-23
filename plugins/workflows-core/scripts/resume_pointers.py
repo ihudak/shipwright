@@ -58,22 +58,29 @@ def _instant(stamp):
     return when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def about(text, commands, keys):
+def _items(text):
+    """How many open items a pointer's Carry-forward decisions hold: its bullets, and the words above them where those
+    are an item too, or, without a bullet, its lines."""
+    lines = [line for line in _block(text, "Carry-forward decisions") if line.strip(" .`*").lower() != "none"]
+    bullets = [line for line in lines if re.match(r"(?:[-*+]|[0-9]+[.)])\s", line)]
+    return len(bullets) + (lines[0] not in bullets and not lines[0].endswith(":")) if bullets else len(lines)
+
+
+def about(text, commands):
     """What a report says of the pointer <text>: {title, key: the last its title names, role: the lane it ends on, at: its Last completed instant,
     None where that cannot be read, day: that line's date as it reads, or "", next: its Next step line, commands: [each
-    of <commands>, a set of full names, that this line names, the key after it or None], items: {each of <keys> that its
-    Carry-forward decisions name: how many of those lines do}}."""
+    of <commands>, a set of full names, that this line names, the key after it or None], items: how many open items it
+    carries}."""
     title = re.match(r"# Resume \u2014 (.+)", text)
     title = title.group(1).strip() if title else ""
     named, ahead = _WHOSE.findall(title.partition("(")[0]), " ".join(_block(text, "Next step"))
     stamp = _datetime(text) or ""
     ran = [("/" + m.group(1), _WHOSE.match(ahead, m.end())) for m in re.finditer(r"/([a-z0-9-]+:[a-z0-9-]+)[ \t`']*", ahead)]
-    items = [_WHOSE.findall(line) for line in _block(text, "Carry-forward decisions")]
     return {"title": title or "no title", "key": named[-1] if named else None, "at": _instant(stamp),
             "role": title.rpartition("(")[2].rstrip(")") if title.endswith(")") else None,
             "day": stamp[:10] if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp) else "", "next": ahead,
             "commands": [(name, key.group(0) if key else None) for name, key in ran if name in commands],
-            "items": {key: n for key in sorted(keys) for n in [sum(key in found for found in items)] if n}}
+            "items": _items(text)}
 
 
 def classify(files, legacy, legacy_age_days):

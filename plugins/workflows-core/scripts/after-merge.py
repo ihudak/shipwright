@@ -104,8 +104,8 @@ cut again under the name of a merged pull request is among them too, since no re
 it for its commits. at is null, and so is command save in the code set. specs is the specs repository's own name.
 
 looked holds what the merged units left open, read before anything is cleaned up, since settle uses up the records by
-which a later run would find them: their folders' open resume pointers, the Epics of those folders, and which checks have
-not run on a unit's work in one repository. It writes nothing and fetches nothing, so an object a partial clone lacks can
+which a later run would find them: their folders' open resume pointers, and which checks have not run on a unit's work in
+one repository. With nothing merged it is about the unit --key names. It writes nothing and fetches nothing, so an object a partial clone lacks can
 make an answer unknown. The records are read where a run can have left them: at the specs repository's default branch, at
 the local branch of that name, at every branch with a plugin prefix and, where session-branch mode is set, at the session
 branch, each here and on origin where origin still has it. They are the unit's implementation.md; the _conformance.md
@@ -1981,34 +1981,17 @@ def _open_pointers(sg, root, default, session, folder):
     return ([("resume.md", legacy)] if got["legacy"] == "open" else []) + [(name, files[name]) for name in got["open"]]
 
 
-def _folder(sg, specs, commits, session, folder, items, asked):
+def _folder(sg, specs, commits, session, folder):
     """What the PRD or BRD folder <folder> says at <commits> and <session> (_branches): {failed, pointers: its open ones,
-    in resume_pointers.py's words (about), with the items of theirs that name a unit of <items> or the key <asked>, built:
-    whether a specification.md or a design.md stands under it, ready: the units there that have both on the default
-    branch, epics: each Epic folder directly in it, {key, implemented, ready, merged: whether <items> show every code
-    branch it recorded merged}}."""
+    in resume_pointers.py's words (about), built: whether a specification.md or a design.md stands under it, key: its
+    own}."""
     with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
         commands = {"/%s:%s" % (plugin, name) for plugin, names in json.load(fh).items() for name in names}
-    keys = {i["key"] for i in items if i["folder"] == folder} | ({asked} if asked else set())
-    pointers = [dict(_rp().about(text, commands, keys), name=name if name == "resume.md" else "resume/" + name)
+    pointers = [dict(_rp().about(text, commands), name=name if name == "resume.md" else "resume/" + name)
                 for name, text in _open_pointers(sg, specs, commits[0], session, folder)]
     files = sg.sb.nul_list(sg.sb.git(specs, "ls-tree", "-r", "-z", "--name-only", commits[0], "--", folder + "/"))
-    written = {posixpath.dirname(f) for f in files if f.endswith("/implementation.md")}
-    specified, designed = ({posixpath.dirname(f) for f in files if f.endswith("/" + name)}
-                           for name in ("specification.md", "design.md"))
-    epics, depth = [], folder.count("/") + 2
-    for unit in sorted({"/".join(f.split("/")[:depth]) for f in files if f.count("/") >= depth}):
-        name = posixpath.basename(unit)
-        carrier = None if name.startswith(".") or sg.RESERVED.match(name) else _carrier_at(sg, specs, commits[0], unit)
-        if carrier and carrier[0] == "epic":
-            repos, own = _repos_of(sg, specs, commits, unit), [i for i in items if i["key"] == carrier[1]
-                                                               and i["kind"] == "code" and i["state"] != "closed"]
-            epics.append({"key": carrier[1], "implemented": bool(repos) or unit in written,
-                          "ready": unit in specified & designed,
-                          "merged": bool(repos) and all(i["state"] == "merged" for i in own)
-                          and set(repos) <= {i["slug"].rpartition("/")[2] for i in own}})
-    return {"failed": None, "pointers": pointers, "built": bool(specified | designed),
-            "ready": sorted(specified & designed), "epics": epics}
+    return {"failed": None, "pointers": pointers, "key": (_carrier_at(sg, specs, commits[0], folder) or (None, None))[1],
+            "built": any(posixpath.basename(f) in ("specification.md", "design.md") for f in files)}
 
 
 def _repos_of(sg, specs, commits, unit):
@@ -2025,8 +2008,8 @@ def _looked(sg, specs, at, heads, items, asked, own):
     its newest code item there}, failed: {the same: why there are none}}. It writes nothing and fetches nothing, so an
     object a partial clone lacks can leave an answer unknown."""
     out = {"checks": {}, "failed": {}, "repos": {}, "folders": {}}
-    units = {i["key"]: i for i in items if i["state"] == "merged" and i["folder"]} or ({None: own} if own else {})
-    blank = {"pointers": [], "built": False, "ready": [], "epics": []}
+    units = {i["key"]: i for i in items if i["state"] == "merged" and i["folder"]} or ({asked: own} if own else {})
+    blank = {"pointers": [], "built": False, "key": None}
     with _environment(OFFLINE):
         try:
             commits, session, lost = _branches(sg, specs, at, heads)
@@ -2034,12 +2017,12 @@ def _looked(sg, specs, at, heads, items, asked, own):
             commits, trouble = [], _reason(e)
         for folder in dict.fromkeys(unit["folder"] for unit in units.values()):
             try:
-                out["folders"][folder] = _folder(sg, specs, commits, session, folder, items, asked) if commits \
+                out["folders"][folder] = _folder(sg, specs, commits, session, folder) if commits \
                     else dict(blank, failed=trouble)
             except Exception as e:  # one folder's trouble is its own
                 out["folders"][folder] = dict(blank, failed=_reason(e))
         for key, unit in units.items():
-            for item in _ar().newest_code(items, key) if key and commits else []:
+            for item in _ar().newest_code(items, key) if commits else []:
                 name, merged = "%s %s" % (key, item["slug"]), item["state"] == "merged" and item["merge_commit"]
                 try:
                     said = _checks(sg, specs, unit["unit_folder"], item["slug"].rpartition("/")[2], commits, lost,
@@ -2048,7 +2031,7 @@ def _looked(sg, specs, at, heads, items, asked, own):
                 except Exception as e:  # as above
                     out["failed"][name] = _reason(e)
             with contextlib.suppress(Exception):
-                out["repos"][key] = _repos_of(sg, specs, commits, unit["unit_folder"]) if key else []
+                out["repos"][key] = _repos_of(sg, specs, commits, unit["unit_folder"])
     return out
 
 
@@ -4556,6 +4539,13 @@ def group_pointers(tmp):
     check((c["open"], c["removable"]) == (["2.md"], ["1.md"]),
           "a name in backticks or before a CRLF is read, and a pointer that lists itself stays")
 
+    held = "# Resume \u2014 PRD-1 (pe)\n\n- **Next step:** x\n- **Carry-forward decisions:** %s\n- **Read:** none\n"
+    for items, want in (("none", 0), ("`none`.", 0), ("", 0), ("hold the release note back", 1),
+                        ("one decision\nanother one", 2), ("\n  - a\n    and more of it\n  - b", 2), ("two:\n  1. a\n  2) b", 2),
+                        ("a decision above\n  - a\n  - b", 3)):
+        got = _rp().about(held % items, set())["items"]
+        check(got == want, "%r holds %d open item(s)" % (items, want) + ("" if got == want else ", not %d" % got))
+
     dated, old = "resume.md (2026-12-01T10:00:00Z)", _pointer(at="2026-12-01T10:00:00Z")
     # A pointer a counted line lists is never opened, so nobody finds it unreadable and its own Read lines count.
     chain = {"1.md": _pointer(), "2.md": _pointer("1.md", "Next step"), "3.md": _pointer("2.md")}
@@ -5161,7 +5151,7 @@ def _worded_item(state="merged", **kw):
 
 def _worded_plan(*items, repo=None, branch=None, **kw):
     """check's plan of <items>; with <repo> or <branch>, settled: what they say differs from a clean one."""
-    folders = {PRD: {"failed": None, "pointers": [], "built": True, "ready": [UNIT], "epics": []}}
+    folders = {PRD: {"failed": None, "pointers": [], "built": True, "key": "PRD-12"}}
     plan = json.loads(json.dumps(dict(EMPTY, key="PRD-12-3", recorded=True, items=items, specs={
         "path": "/specs", "why": None, "default": "main", "ref": "origin/main"})))
     plan["looked"]["folders"] = folders
@@ -5325,8 +5315,10 @@ def group_report_rest(tmp):
         "Skipped: key is not a unit's key (~/r/2.json)\nLeft for another project, github.com/acme/theirs: 2 recorded "
         "branches \u2014 run /workflows-core:after-merge where $SPECS_PATH is its specs repository."],
           "what was left alone, one line for each project")
-    check(blocks(_worded_plan(i(), fallback=True, key=None))[0] == "After merge \u2014 every unit, from merged branches no "
-          "record names", "the title says where the items come from")
+    check(blocks(_worded_plan(i(), fallback=True, key=None))[0] == "After merge \u2014 merged branches found without a "
+          "record", "the title says where the items come from")
+    check(blocks(_worded_plan(i(), fallback=True))[0] == "After merge \u2014 PRD-12-3, merged branches found without a record",
+          "with a key too")
 
     again = "Run /workflows-core:after-merge again once "
     done, away = {"repo": {}}, dict(repo_path=home + "/web")
@@ -5361,7 +5353,7 @@ def group_report_rest(tmp):
         "To stop hearing of one, delete its record:\n  feat/x \u2014 ~/r/97.json", "a worktree's among it")
 
     # What could not be looked at, and the question about it.
-    looked = lambda **kw: dict(EMPTY["looked"], folders={PRD: {"failed": None, "pointers": [], "built": False, "ready": [], "epics": []}}, **kw)
+    looked = lambda **kw: dict(EMPTY["looked"], folders={PRD: {"failed": None, "pointers": [], "built": False, "key": None}}, **kw)
     unset = {"path": None, "why": "$SPECS_PATH is not set", "default": None, "ref": None}
     nowhere = dict(folder=None, unit_folder=None)
     blind = _worded_plan(i(**nowhere), specs=unset, looked=EMPTY["looked"])
@@ -5393,6 +5385,10 @@ def group_report_rest(tmp):
     found = _worded_plan(i(kind="specs", pr=27, branch="design/a", command=None), i(
         kind="specs", pr=None, evidence="git", branch="spec/b", command=None), i(kind="docs", key=None, command=None, **away),
         fallback=True, key=None)
+    none = dict(found, recorded=False)
+    check([_ar().asked(p)[0]["text"].split(" These")[0] for p in (none, dict(none, key="PRD-12"))] == [
+        "No pull request is recorded on this machine.", "No pull request is recorded on this machine for PRD-12."],
+          "the question says so where nothing is recorded")
     check(_ar().asked(found)[0]["text"] == "No recorded pull request could be checked. These branches have merged, and nothing "
           "proves that a workflow command made them:\n  ~/api: #27 design/a, spec/b\n  ~/web: #97 feat/x\nCleaning up brings "
           "each repository to its up-to-date default branch and deletes these branches here."
@@ -5404,21 +5400,22 @@ def group_report_rest(tmp):
         return _worded_plan(i(), repo={}, cleanup=dict({"failed": None, "due": {PRD: 22}, "pending": None,
                                                         "host_answer": "answered", "opened": None}, **kw))
 
-    has(cleaned(), "Resume pointers: 22 superseded ones in %s left for now" % PRD, "a clean-up not taken")
-    check(_ar().asked(cleaned())[0]["ask"] == "pointers" and "\n  %s: 22\n" % PRD in _ar().asked(cleaned())[0]["text"],
+    orders = "PRD-PRD-12-orders"  # a folder is named by its last component
+    has(cleaned(), "Resume pointers: 22 superseded ones in %s left for now" % orders, "a clean-up not taken")
+    check(_ar().asked(cleaned())[0]["ask"] == "pointers" and "\n  %s: 22\n" % orders in _ar().asked(cleaned())[0]["text"],
           "which is asked about")
     has(cleaned(opened={"url": "U", "error": None, "branch": "b", "folders": [{"folder": PRD, "count": 22}]}),
-        "Resume pointers: U deletes 22 superseded ones in %s \u2014 merge it when you like, nothing waits for it" % PRD, "taken")
+        "Resume pointers: U deletes 22 superseded ones in %s \u2014 merge it when you like, nothing waits for it" % orders, "taken")
     has(cleaned(opened={"url": None, "error": "no access", "branch": "b", "folders": []}),
         "Resume pointers: not cleaned up: no access (b was pushed)", "failed")
     has(cleaned(pending="U"), "Resume pointers: a cleanup pull request is open already \u2014 U", "open already")
-    has(cleaned(host_answer="gitlab"), "Resume pointers: 22 superseded ones in %s left for now" % PRD, "on a GitLab too")
+    has(cleaned(host_answer="gitlab"), "Resume pointers: 22 superseded ones in %s left for now" % orders, "on a GitLab too")
     check(_ar().asked(cleaned(host_answer="gitlab"))[0]["ask"] == "pointers", "where it is asked about as well")
     has(cleaned(host_answer="gitlab", pending="cleanup/resume-pointers-2026-12-01 (U)"), "Resume pointers: an earlier cleanup "
         "branch stands on origin, cleanup/resume-pointers-2026-12-01 (U): merge it, or delete it there, before another is "
         "offered", "an earlier branch there, whose request git cannot tell to be open")
     has(cleaned(host_answer="capped"), "Resume pointers: 22 superseded ones in %s could be deleted; none is offered, since "
-        "whether a cleanup pull request is open already could not be told" % PRD, "not known to be open")
+        "whether a cleanup pull request is open already could not be told" % orders, "not known to be open")
     check(not any("Resume pointers" in b for b in blocks(cleaned(due={}))) and _ar().asked(cleaned(due={})) == []
           and _ar().asked(cleaned(pending="U")) == [], "fewer than are worth it: no line and no question")
 
@@ -5433,11 +5430,11 @@ def group_report_next(tmp):
                 name="resume/2.md"):
         text = "# Resume \u2014 %s\n\n- **Last completed:** /x \u2014 command complete (%sT10:00:00Z)\n- **Next step:** %s\n" \
             "- **Carry-forward decisions:** %s\n- **Read:** none\n" % (title, at, ahead, items)
-        return dict(_rp().about(text, commands, {"PRD-12-3", "PRD-12"}), name=name)
+        return dict(_rp().about(text, commands), name=name)
 
-    def plan(*items, pointers=(), said=("run", "run"), epics=(), repo=None, **kw):
+    def plan(*items, pointers=(), said=("run", "run"), repo=None, **kw):
         got = _worded_plan(*items, **dict({"repo": repo or {}}, **kw))
-        got["looked"]["folders"][PRD].update(pointers=list(pointers), epics=list(epics))
+        got["looked"]["folders"][PRD].update(pointers=list(pointers))
         got["looked"]["checks"] = {"%s %s" % (x["key"], x["slug"]): dict(zip(("conformance", "scan"), said))
                                    for x in items if x["kind"] == "code"}
         return got
@@ -5447,7 +5444,8 @@ def group_report_next(tmp):
         text = "\n".join(ar.report(p)).split("\n\n")
         return [b for b in text[2:] if not b.startswith(("Run /", "To stop", "The hosting"))]
 
-    where = "Open resume pointers in %s/dev-workflows:\n" % PRD
+    where = "Open resume pointers in PRD-PRD-12-orders/dev-workflows:\n"
+    above = "Next: the resume pointers above say where the work stands"
     step = "/dev-workflows:implement PRD-12-4 (Dev)"
     _same(end(plan(i(), pointers=[pointer()])), [
         where + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: its next step stands below",
@@ -5456,13 +5454,14 @@ def group_report_next(tmp):
     long = "decide, " * 40
     got = end(plan(i(), pointers=[
         pointer(at="2026-12-18", ahead="/dev-workflows:design PRD-12-9", name="resume/1.md"), pointer(
-            items="\n  - merge the ARD (PRD-12-3)\n  - PRD-12-3 waits on it\n  - nothing on PRD-12-33"),
-        pointer("PRD-12 (pm)", "/docs-workflows:release-notes PRD-12", "2026-12-19", "for PRD-12-3 alone", "resume.md"),
+            items="\n  - merge the ARD (PRD-12-3)\n  - a release note now would describe what has not shipped,\n    so hold "
+                  "it back\n  - ask the architect"),
+        pointer("PRD-12 (pm)", "/docs-workflows:release-notes PRD-12", "2026-12-19", "the refund window", "resume.md"),
         pointer("PRD-12 / PRD-12-4 (dev)", long, "2026-12-21", name="resume/3.md")]))
     _same(got[0], where + "  resume/3.md \u2014 PRD-12 / PRD-12-4 (dev), 2026-12-21: next step: %s\u2026\n" % long[:159].rstrip()
-          + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: its next step stands below; 2 open items name PRD-12-3: "
-          "read them there first\n  resume.md \u2014 PRD-12 (pm), 2026-12-19: next step: /docs-workflows:release-notes PRD-12; "
-          "1 open item names PRD-12-3: read it there first\n"
+          + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: its next step stands below; 3 open items: read them "
+          "before you act on it\n  resume.md \u2014 PRD-12 (pm), 2026-12-19: next step: /docs-workflows:release-notes PRD-12; "
+          "1 open item: read it before you act on it\n"
           "  resume/1.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-18: next step: /dev-workflows:design PRD-12-9",
           "each open pointer is named, the PRD's too, the newest first, and its items counted and never copied")
     _same(end(plan(i("open", kind="specs", pr=51), i(), pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")]))[-1],
@@ -5473,12 +5472,16 @@ def group_report_next(tmp):
           "one a key above it waits for, after it")
     since = [i(), i("open", command="/dev-workflows:design", kind="specs", pr=98, at="2026-12-21T10:00:00Z")]
     p = plan(*since, pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])
-    check(ar.next_step(p)["units"][0]["step"] is None and "its next step has run since" in end(p)[0] and len(end(p)) == 1,
-          "a command that has run since is no step: the routing graph decides, and the report ends before it")
+    check(ar.next_step(p) is None and "its next step has run since" in end(p)[0] and end(p)[-1] == above,
+          "a command that has run since is no step, and the open pointers say where the work stands")
     check(ar.next_step(plan(i(), i("closed", command="/dev-workflows:design", kind="specs", at="2026-12-21T10:00:00Z"),
                             pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])) is None, "a closed one has not")
-    check(ar.next_step(plan(i(), pointers=[pointer(ahead="merge, then /workflows-core:after-merge")]))["units"][0]["step"]
-          is None, "nor is this command a step")
+    _same(end(plan(i(), pointers=[pointer(ahead="merge, then /workflows-core:after-merge")]))[-1], above,
+          "nor is this command a step")
+    for kw in ({}, dict(command=None, kind="specs")):
+        theirs = plan(i(**kw), pointers=[pointer("PRD-12 (pm)", "/docs-workflows:release-notes PRD-12")])
+        check((end(theirs)[-1], ar.next_step(theirs)) == (above, None), "a unit with no pointer of its own takes no other's "
+              "step, and none from the routing graph beside one that is open: %r" % kw)
     free = "decide the retry limit, then build"
     _same(end(plan(i(), pointers=[pointer(ahead=free)]))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20" % free,
           "a line that names no command is printed as it is written")
@@ -5496,9 +5499,15 @@ def group_report_next(tmp):
     head = "Not run on PRD-12-3's latest recorded work:\n  "
     p = plan(i(), pointers=[pointer(ahead="/dev-workflows:conformance PRD-12-3, then merge")], **neither)
     _same(end(p), [head + conform + "\n  " + scan + home + "/api (Security Engineer)", where + "  resume/2.md \u2014 PRD-12 / "
-                   "PRD-12-3 (dev), 2026-12-20: its next step is a check, named above"], "merged work: its checks, and the "
-          "graph says what comes after")
-    check(ar.next_step(p)["units"][0]["step"] is None, "and that is left to the routing graph")
+                   "PRD-12-3 (dev), 2026-12-20: its next step is a check, named above", "Next: " + conform + "\nContext: "
+                   "staying Dev \u2192 /compact; handing to the Security Engineer \u2192 /clear"],
+          "merged work whose own pointer names a check: the first that has not run, in the form that still works")
+    _same(end(plan(i("open", kind="specs", pr=51), i(), pointers=[pointer(ahead="/dev-workflows:conformance PRD-12-3")],
+                   **neither))[-1].split("\n")[0], "Next: merge #51, then " + conform, "after the merge it waits for")
+    _same(end(plan(i(), pointers=[pointer(ahead="/security-workflows:scan PRD-12-3")], said=("run", "not-run")))[-1], "Next: "
+          + scan + home + "/api (Security Engineer)\nContext: handing to the Security Engineer \u2192 /clear", "a scan by its key "
+          "refuses merged work")
+    _same(end(plan(i(), pointers=[pointer(ahead="/dev-workflows:conformance PRD-12-3")]))[-1], above, "one that has run since")
     _same(end(plan(i(), pointers=[pointer()], **neither))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20\nContext: "
           "staying Dev \u2192 /compact; handing to the Security Engineer \u2192 /clear" % step, "each role gets its context line")
     unsure = plan(i(), pointers=[pointer()], said=("unknown", "run"), specs_offline=True)
@@ -5528,7 +5537,11 @@ def group_report_next(tmp):
           + scan + "PRD-12 (Dev), from ~/api, before you merge #97", "whose conformance run traces merged work alone")
     p = plan(i(kind="specs", command="/dev-workflows:design"), pointers=[pointer()])
     p["looked"]["repos"] = {"PRD-12-3": ["api", "web"]}
-    _same(end(p)[0], "No code pull request of PRD-12-3 was looked at here, though it has code in api and web.", "no code item")
+    code = "The code of PRD-12-3 is in api and web: no pull request of it is recorded here, so its checks were not looked at."
+    look = " Run /workflows-core:after-merge in that repository's checkout to look for its branches."
+    _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of each"), "no code item, and what to do")
+    p["looked"]["repos"], p["items"][0]["state"] = {"PRD-12-3": ["api"]}, "open"
+    _same(end(p)[0], code.replace("api and web", "api"), "where a record still stands, that would not look: with nothing merged")
 
     # Several units, no key, and a key with nothing merged.
     other = dict(key="PRD-12-2", unit_folder=PRD + "/EPIC-PRD-12-2-e", pr=96, slug="acme/web", repo_path=home + "/web")
@@ -5543,7 +5556,7 @@ def group_report_next(tmp):
           "from the resume pointer of 2026-12-19", "another step gets one line")
     _same(end(_worded_plan(i(key=None, folder=None, command="/dev-workflows:upgrade"), repo={})), [
         "Next: nothing follows in the pipeline"], "code with no key")
-    for kw in (dict(key=None, folder=None), {}):
+    for kw in (dict(key=None, folder=None), {}):  # and no pointer
         _same(end(plan(i(kind="specs", command=None, **kw)))[-1], "Next: cannot be told: no record names the command this work "
               "came from", "no command recorded: %r" % kw)
     facts = ar.next_step(_worded_plan(i(key=None, folder=None, kind="docs", command="/docs-workflows:docs-write"), i(
@@ -5551,13 +5564,11 @@ def group_report_next(tmp):
     _same((facts["units"], facts["keyless"], facts["first"]), ([], [
         {"command": "/docs-workflows:docs-write", "role": "Dev", "repo_path": home + "/api", "adr_here": False}],
         {"/product-workflows:promote-decisions": "merge #3"}), "work with no key goes to the table of its commands")
-    left = {"key": "PRD-12-1", "implemented": True, "ready": True, "merged": False}
-    facts = ar.next_step(plan(i(), i("open", kind="specs", key="PRD-12-4", pr=50), epics=[left, dict(left, key="PRD-12-3")]))
-    _same(facts, {"units": [{"key": "PRD-12-3", "step": None, "command": "/dev-workflows:implement", "lane": "dev",
-                             "role": "Dev", "folder": PRD, "ready": True, "code_merged": True, "ran": [],
-                             "epics": [left]}],
+    facts = ar.next_step(plan(i(kind="specs", command="/dev-workflows:design"), i("open", kind="specs", key="PRD-12-4", pr=50)))
+    _same(facts, {"units": [{"key": "PRD-12-3", "step": None, "command": "/dev-workflows:design", "lane": "dev",
+                             "role": "Dev", "folder": PRD, "code_merged": None, "ran": []}],
                   "first": {"PRD-12-4": "merge #50"}, "specs": "/specs", "default_ref": "origin/main", "keyless": []},
-          "the facts the routing graph is read by")
+          "the facts the routing graph is read by, where no pointer is open")
     ran = ar.next_step(plan(i(kind="specs", command="/dev-workflows:design"), i(), i(
         "open", kind="docs", command="/docs-workflows:document")))["units"][0]["ran"]
     _same(ran, ["/docs-workflows:document"], "what ran since the recorded command, and nothing before it")

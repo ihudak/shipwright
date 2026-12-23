@@ -118,10 +118,12 @@ Where a folder of the work you merged holds 20 or more of them, the run asks: *O
 The last part of the report names the next command, with its role. It runs none of them.
 
 - **Checks that did not run.** For each unit, the run says whether `/dev-workflows:conformance` and `/security-workflows:scan` have run on its latest recorded work. Where a code pull request of it is still open, those checks belong before its merge, and the unit's next step is the first of them, or the merge.
-- **The open resume pointers**, one line each: whose it is, its date, and the next step it names. An item one of them carries for your unit is counted, not copied: read it in the pointer, where it stands beside the others.
-- **`Next:`** is the next step your unit's own newest pointer names, as it is written there. Where that has been run since, or there is no such pointer, it is what the pipeline puts after the command that made the pull request. Where another pull request has to merge first, the line says so.
+- **The open resume pointers**, one line each: whose it is, its date, the next step it names, and how many open items it carries. The items are not copied, since they lean on each other: read them in the pointer before you act on it.
+- **`Next:`** is the next step your unit's own newest pointer names, as it is written there, or the check that has not run, where it names one. Where that step has been run since, or only other pointers are open in the folder, the line sends you to them. Where none is open there at all, it is what the pipeline puts after the command that made the pull request. Where another pull request has to merge first, the line says so.
 - **Work with no key** — an architecture repository's, a decision harvest, or a documentation portal's — gets the step that follows the command that made it. After `/product-workflows:init-architecture`, for one, that is setting `ARCHITECTURE_REPO_PATH`.
 - **`Context:`** says whether to `/compact`, for the same role, or to `/clear`, for another one.
+
+A unit whose code is in a repository no pull request is recorded for gets a line that says so, since its checks were not looked at there.
 
 With nothing newly merged, no next step is made up. Given a key, the run then still names that folder's open pointers.
 
@@ -168,9 +170,9 @@ Run /workflows-core:after-merge again once #22 has merged.
 Not run on PRD-12-3's latest recorded work:
   /security-workflows:scan /home/ana/api (Security Engineer)
 
-Open resume pointers in specifications/PRD-PRD-12-orders/dev-workflows:
+Open resume pointers in PRD-PRD-12-orders/dev-workflows:
   resume/20261222T154210Z-3f9c21d0.md — PRD-12 / PRD-12-3 (dev), 2026-12-22: its next step stands below
-  resume/20261221T091500Z-77b0e4aa.md — PRD-12 (pm), 2026-12-21: next step: /docs-workflows:release-notes PRD-12 (PM); 1 open item names PRD-12-3: read it there first
+  resume/20261221T091500Z-77b0e4aa.md — PRD-12 (pm), 2026-12-21: next step: /docs-workflows:release-notes PRD-12 (PM); 1 open item: read it before you act on it
 
 Next: /dev-workflows:implement PRD-12-4 (Dev), next in the landing order — from the resume pointer of 2026-12-22
 Context: staying Dev → /compact; handing to the Security Engineer → /clear
