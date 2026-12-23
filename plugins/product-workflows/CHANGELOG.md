@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.106.3] — 2026-12-23
+## [3.106.3] — 2026-12-24
 
 With `workflows-core` 1.133.0; nothing breaks where one side lags.
 
