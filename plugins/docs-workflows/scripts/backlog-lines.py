@@ -50,12 +50,18 @@ reads in a walkthrough's shape less three keys, then holds to the form section 4
 reasons and example --selftest reads from the reference too.
 
 check tests the shape. It prints {"shape": "ok", "schema_version": "<digits>"|null, "units": <n>, "duplicates":
-[<id>...], "duplicates_outside_class": <n>, "ids_outside_class": <n>}: schema_version the top-level key's plain
-digits where it is given once, else null; units the number of entries; duplicates each id two or more entries hold,
-in file order, printed only where it is in the unit-id class, ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, and otherwise
-counted, once per id, in duplicates_outside_class; ids_outside_class the number of entries whose id is outside that
-class. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}: <n> the first line out of shape, 1-based (0 for
-too-large, whose reason is the whole file), and <word> the paragraph's reason for it.
+[<id>...], "duplicates_outside_class": <n>, "ids_outside_class": <n>, "unprotected": [<key>...]}: schema_version the
+top-level key's plain digits where it is given once, else null; units the number of entries; duplicates each id two or
+more entries hold, in file order, printed only where it is in the unit-id class, ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, and
+otherwise counted, once per id, in duplicates_outside_class; ids_outside_class the number of entries whose id is outside
+that class; and unprotected each top-level key but schema_version, generated_at and generated_by, in file order, whose
+line does not stand directly under a line `# prettier-ignore`, the comment by which Prettier leaves a key as it stands
+(the reference's section 1) -- a key named there puts nothing out of shape. Or it prints {"shape": "out", "line": <n>,
+"reason": "<word>", "formatter": <bool>}: <n> the first line out of shape, 1-based (0 for too-large, whose reason is the
+whole file); <word> the paragraph's reason for it; and formatter true where that line is in one of the two forms
+Prettier leaves one in -- unclosed-flow, on a line that ends at the bracket a flow collection opens with, and
+continuation, on a value standing on the line below its key -- so that a caller can say a formatter has probably
+rewritten the file. No other line sets it, though a hand can write either form too.
 
 moved tells which of the --id units the base, or a branch not merged into it, has moved. It resolves the base as
 refs/remotes/origin/<base>, else refs/heads/<base>, and reads HEAD's branch itself. The base moves a unit where it
@@ -1473,6 +1479,10 @@ X_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 REASONS = ("block-scalar", "anchor", "alias", "tag", "tab", "control", "encoding", "unclosed-quote",
            "unclosed-flow", "trailing", "key", "continuation", "units-twice", "units-not-block", "entry-opener",
            "duplicate-key", "indent", "status", "too-large")
+# The comment by which Prettier leaves the key below it as it stands, and the top-level keys that stand without it, whose
+# short plain values Prettier leaves on their lines: --selftest holds both to backlog-format section 1's paragraph on it.
+IGNORE_LINE = "# prettier-ignore"
+PLAIN_TOP = ("schema_version", "generated_at", "generated_by")
 # A walkthrough's reasons, evidence-contract section 4's paragraph's: --selftest holds this tuple to it. The backlog's
 # line reasons -- REASONS less units-twice, units-not-block, entry-opener and status, which are its structure's --
 # then the walkthrough's structure's own.
@@ -1650,12 +1660,14 @@ class _UndoFailed(NotRun):
 
 
 class Out(Exception):
-    """A line out of shape: (line, reason), the reason one of REASONS."""
+    """A line out of shape: (line, reason), the reason one of REASONS; formatter is True where the line is in one of the
+    two forms Prettier leaves one in, which check prints."""
+    formatter = False
 
-    def __init__(self, line, reason):
+    def __init__(self, line, reason, formatter=False):
         assert reason in REASONS, reason
         super().__init__(line, reason)
-        self.line, self.reason = line, reason
+        self.line, self.reason, self.formatter = line, reason, formatter
 
 
 class WalkOut(Out):
@@ -1706,14 +1718,15 @@ class _Entry:
 
 
 class _Shape:
-    """The backlog read: its schema_version, its unit entries and its lines' texts; and surfaces, release-page's
+    """The backlog read: its schema_version, its unit entries and its lines' texts; surfaces, release-page's
     read of the surfaces table -- an _Entry for each block-mapping item directly under the one top-level surfaces:,
     its keys at the item's key column, each given twice held as None, its id left None -- or None where surfaces: is
-    a top-level key more than once."""
-    __slots__ = ("schema_version", "entries", "texts", "surfaces")
+    a top-level key more than once; and tops, (line, key) for each top-level key."""
+    __slots__ = ("schema_version", "entries", "texts", "surfaces", "tops")
 
-    def __init__(self, schema_version, entries, texts, surfaces=()):
+    def __init__(self, schema_version, entries, texts, surfaces=(), tops=()):
         self.schema_version, self.entries, self.texts, self.surfaces = schema_version, entries, texts, surfaces
+        self.tops = tops
 
 
 KEY_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]*):(?= |\Z)", re.ASCII)
@@ -1817,7 +1830,8 @@ def _flow(n, line, j):
             i += 1
             continue
         i, plain = i + 1, True
-    raise Out(n, "unclosed-flow")
+    # Prettier spreads a collection by ending the line at the bracket that opens it, and writes no comment after one.
+    raise Out(n, "unclosed-flow", formatter=i == len(line) and line.rstrip(" ")[-1] in "[{")
 
 
 def _value(n, line, pos):
@@ -1894,12 +1908,13 @@ def _seq(n, line, col):
 
 class _Reader:
     """The structure of one backlog, a line at a time: a stack of open blocks, the units key, the entries; and,
-    bookkeeping alone that puts no line out of shape, each top-level surfaces: key and the surfaces under it."""
+    bookkeeping alone that puts no line out of shape, each top-level key's line, each top-level surfaces: key and the
+    surfaces under it."""
 
     def __init__(self):
         self.stack = [_Frame(0, "map", "root")]
         self.entries, self.schema, self.units_item = [], [], None
-        self.surfaces_items, self.surfaces = [], []
+        self.surfaces_items, self.surfaces, self.tops = [], [], []
 
     def line(self, n, line, i, seq):
         """Place one line that is neither blank nor a comment, at indent i; Out where it is out of shape. Every entry
@@ -1945,10 +1960,12 @@ class _Reader:
             if seq:  # a block sequence at its key's own indent, or a dash among a mapping's keys
                 raise Out(n, "indent")
             got = _mapping(n, line, i)
-            if got is None:
-                raise Out(n, "continuation")
+            if got is None:  # under a key with no value on its line, the block's first line is that key's value
+                raise Out(n, "continuation", formatter=top.last is None and top.role != "root")
             key, value = got
             item = _Item(n, key, value)
+            if top.role == "root":
+                self.tops.append((n, key))
             if top.role == "root" and key == "units":
                 if self.units_item is not None:
                     raise Out(n, "units-twice")
@@ -2001,7 +2018,7 @@ def read_shape(data):
     sv = None
     if len(reader.schema) == 1 and reader.schema[0].kind == "plain" and DIGITS_RE.fullmatch(reader.schema[0].text):
         sv = reader.schema[0].text
-    return _Shape(sv, reader.entries, texts, reader.surfaces if len(reader.surfaces_items) < 2 else None)
+    return _Shape(sv, reader.entries, texts, reader.surfaces if len(reader.surfaces_items) < 2 else None, reader.tops)
 
 
 def _read_lines(data, cap, reader):
@@ -2236,19 +2253,33 @@ def _hash_blob(top, data):
 
 # ---- check ----
 
-def cmd_check(top):
+def _unprotected(shape):
+    """The top-level keys, less PLAIN_TOP's, whose line does not stand directly under an IGNORE_LINE, in file order."""
+    return [key for n, key in shape.tops
+            if key not in PLAIN_TOP and (n == 1 or shape.texts[n - 2].rstrip("\r") != IGNORE_LINE)]
+
+
+def cmd_check(top, forms=False):
+    """check's answer. forms adds its two keys on formatters, `formatter` or `unprotected`, and check always asks for
+    them; drift-compare.py, whose pages verb prints neither, compares its own answer with this one without them."""
     data, _ = _read_backlog(top)
     try:
         shape = read_shape(data)
     except Out as o:
-        return 0, {"shape": "out", "line": o.line, "reason": o.reason}
+        answer = {"shape": "out", "line": o.line, "reason": o.reason}
+        if forms:
+            answer["formatter"] = o.formatter
+        return 0, answer
     counts = {}
     for e in shape.entries:
         counts[e.id] = counts.get(e.id, 0) + 1
-    return 0, {"shape": "ok", "schema_version": shape.schema_version, "units": len(shape.entries),
-               "duplicates": [i for i, c in counts.items() if c > 1 and _unit_id(i)],
-               "duplicates_outside_class": sum(1 for i, c in counts.items() if c > 1 and not _unit_id(i)),
-               "ids_outside_class": sum(1 for e in shape.entries if not _unit_id(e.id))}
+    answer = {"shape": "ok", "schema_version": shape.schema_version, "units": len(shape.entries),
+              "duplicates": [i for i, c in counts.items() if c > 1 and _unit_id(i)],
+              "duplicates_outside_class": sum(1 for i, c in counts.items() if c > 1 and not _unit_id(i)),
+              "ids_outside_class": sum(1 for e in shape.entries if not _unit_id(e.id))}
+    if forms:
+        answer["unprotected"] = _unprotected(shape)
+    return 0, answer
 
 
 # ---- moved ----
@@ -8793,7 +8824,7 @@ def _args(argv):
     if not os.path.isdir(a.repo):
         raise NotRun(WHY_REPO)
     if a.verb == "check":
-        return cmd_check, (a.repo,)
+        return cmd_check, (a.repo, True)
     if a.verb == "moved":
         return cmd_moved, (a.repo, a.base, list(dict.fromkeys(a.id)), a.own_moves, a.records)
     if a.verb == "edit":
@@ -9033,6 +9064,7 @@ VIS_PATH = os.path.join(HERE, os.pardir, "references", "docs-workflow", "visibil
 DW_PATH = os.path.join(HERE, os.pardir, "commands", "docs-write.md")
 DV_PATH = os.path.join(HERE, os.pardir, "commands", "docs-verify.md")
 DC_PATH = os.path.join(HERE, os.pardir, "commands", "docs-capture.md")
+DA_PATH = os.path.join(HERE, os.pardir, "commands", "docs-audit.md")
 BR_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "backlog-run.md")
 # ARGV-LOCALE: the lead of every inline program in docs-workflows' commands, references, agents, skills and hooks --
 # python3 in isolated mode and in UTF-8 mode, so a program decodes its arguments as UTF-8 whatever the locale, as it
@@ -9171,13 +9203,13 @@ def _shape(tmp, data, name="top"):
     return _check(top)
 
 
-def _out(tmp, data, line, reason, name="top"):
-    _eq(_shape(tmp, data, name), {"shape": "out", "line": line, "reason": reason}, name)
+def _out(tmp, data, line, reason, name="top", formatter=False):
+    _eq(_shape(tmp, data, name), {"shape": "out", "line": line, "reason": reason, "formatter": formatter}, name)
 
 
-def _ok(units=1, schema="1", duplicates=(), dup_out=0, ids_out=0):
+def _ok(units=1, schema="1", duplicates=(), dup_out=0, ids_out=0, unprotected=("units", "threshold")):
     return {"shape": "ok", "schema_version": schema, "units": units, "duplicates": list(duplicates),
-            "duplicates_outside_class": dup_out, "ids_outside_class": ids_out}
+            "duplicates_outside_class": dup_out, "ids_outside_class": ids_out, "unprotected": list(unprotected)}
 
 
 def _moved(top, *ids, base="main", own_moves=False, records=False):
@@ -9224,11 +9256,88 @@ def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=No
 
 def case_bf_sample_in_shape(tmp):
     """BF section 1's own schema, read from the reference itself, is in shape: one unit, schema_version 1."""
-    _eq(_shape(tmp, _bf_sample()), _ok(units=1, schema="1"))
+    _eq(_shape(tmp, _bf_sample()), _ok(units=1, schema="1", unprotected=()))
 
 
 def case_crlf_ok(tmp):
-    _eq(_shape(tmp, _bf_sample().replace("\n", "\r\n")), _ok(units=1, schema="1"))
+    _eq(_shape(tmp, _bf_sample().replace("\n", "\r\n")), _ok(units=1, schema="1", unprotected=()))
+
+
+def case_unprotected_named(tmp):
+    """check names each top-level key but the three plain ones that has no # prettier-ignore on the line directly above
+    it, in file order, and puts no file out of shape for one: Prettier obeys the comment line nearest the key alone,
+    whole, so another comment between, or a word more on it, protects nothing."""
+    data = _bf_sample()
+    keys = ["sources", "surfaces", "units", "tutorial_candidates", "coverage", "threshold"]
+    _eq(data.count("\n%s\n" % IGNORE_LINE), len(keys), "the sample's comments")
+    for key in keys:
+        pair = "\n%s\n%s:" % (IGNORE_LINE, key)
+        _eq(data.count(pair), 1, key + "'s comment, directly above it")
+        for name, above in (("none", ""), ("another", IGNORE_LINE + "\n# a note\n"), ("more", IGNORE_LINE + " here\n"),
+                            ("indented", "  " + IGNORE_LINE + "\n"), ("blank", IGNORE_LINE + "\n\n")):
+            _eq(_shape(tmp, data.replace(pair, "\n%s%s:" % (above, key)), key + "-" + name),
+                _ok(unprotected=[key]), key + ", " + name)
+        _eq(_shape(tmp, data.replace(pair, "\n# a note" + pair), key + "-above"), _ok(unprotected=()),
+            key + ", a comment above the comment")
+    _eq(_shape(tmp, data.replace(IGNORE_LINE + "\n", ""), "bare"), _ok(unprotected=keys), "none protected")
+    _eq(_shape(tmp, "units: []\nnotes: x\n", "first-line"), _ok(units=0, schema=None, unprotected=["units", "notes"]),
+        "a key on line 1, and a key the schema does not have")
+    _eq(_shape(tmp, "units: []\n" + IGNORE_LINE, "last-line"), _ok(units=0, schema=None, unprotected=["units"]),
+        "a comment on the last line protects no key on the first")
+    _eq(_shape(tmp, IGNORE_LINE + "\nunits: []\n", "line-2"), _ok(units=0, schema=None, unprotected=()), "on line 2")
+
+
+def case_formatter_form_told(tmp):
+    """The two forms in which Prettier leaves a line of the backlog that puts it out of shape are told from a line out
+    of shape for the same reason in no such form. Each spread text is what Prettier 2.8.8 and 3.10.3 both wrote for the
+    one-line item, at a line width it passes: quoted-below and quoted-folded under proseWrap always, the others under
+    its default."""
+    src, title, roles = "schema_version: 1\nsources:\n%s" + MINI.split("\n", 1)[1], "    title: \"Place an order\"\n", \
+        "    roles: [customer]\n"
+    for name, data, line, reason in (
+            ("flow-item", src % "  - {\n      repo: a,\n      path: /w/a,\n    }\n", 3, "unclosed-flow"),
+            ("flow-item-crlf", (src % "  - {\n      repo: a,\n    }\n").replace("\n", "\r\n"), 3, "unclosed-flow"),
+            ("flow-below", MINI.replace("threshold: 2\n", "coverage:\n  user:\n    { tutorial: \"0/2\" }\n"), 11,
+             "continuation"),
+            ("flow-below-spread", MINI.replace(roles, "    roles:\n      [\n        customer,\n      ]\n"), 6,
+             "continuation"),
+            ("quoted-below", MINI.replace(title, "    title:\n      \"Place an order\"\n"), 5, "continuation"),
+            ("quoted-folded", MINI.replace(title, "    title:\n      \"Place an\n      order\"\n"), 5, "continuation"),
+            ("plain-below", MINI.replace(STATUS6, "    type:\n      how-to # user: a\n      # engineering: b\n"
+                                         + STATUS6), 7, "continuation"),
+            ("top-below", MINI.replace("threshold: 2\n", "threshold:\n  2 # x\n  # y\n"), 10, "continuation")):
+        _out(tmp, data, line, reason, name, formatter=True)
+    for name, data, line, reason in (
+            ("flow-by-hand", MINI.replace(roles, "    roles: [customer,\n      admin]\n"), 5, "unclosed-flow"),
+            ("flow-crossed", MINI.replace(roles, "    roles: [customer}\n"), 5, "unclosed-flow"),
+            ("flow-crossed-open", MINI.replace(roles, "    roles: [a}[\n"), 5, "unclosed-flow"),
+            ("flow-comment", MINI.replace(roles, "    roles: [ # see [\n"), 5, "unclosed-flow"),
+            ("mapping-in-value", MINI.replace(title, "    title: Orders: placing one\n"), 4, "continuation"),
+            ("wrapped", MINI.replace(title, "    title: Place an\n      order\n"), 5, "continuation"),
+            ("level", MINI.replace(title, "    title:\n    order\n"), 5, "continuation"),
+            ("under-dash", MINI.replace(roles, "    roles:\n      - a\n        b\n"), 7, "continuation"),
+            ("second", MINI.replace(roles, "    roles:\n      a: b\n      c\n"), 7, "continuation"),
+            ("line-1", "backlog\n", 1, "continuation")):
+        _out(tmp, data, line, reason, name)
+
+
+def case_formatter_stops_pinned(tmp):
+    """The three commands whose Phase 0 step 9 reads check give its out-of-shape answer one line, the same but for its
+    name, which turns on formatter; and /docs-audit, whose write their line sends the operator to, tests that write by
+    check, its shape and its unprotected keys."""
+    got = []
+    for path, name in ((DW_PATH, "DOCS_WRITE"), (DV_PATH, "DOCS_VERIFY"), (DC_PATH, "DOCS_CAPTURE")):
+        with open(path, encoding="utf-8") as fh:
+            lines = [ln for ln in fh.read().split("\n") if name + "_BACKLOG_SHAPE" in ln]
+        _eq(len(lines), 1, name + "'s stop, once")
+        _true('`"formatter": true`' in lines[0], name + "'s stop turns on formatter")
+        got.append(lines[0].replace(name, "<RUN>"))
+    _eq(got[1:], got[:1] * 2, "the three stops")
+    with open(DA_PATH, encoding="utf-8") as fh:
+        phase = fh.read().split("\n## Phase 5 ", 1)[1].split("\n## Phase 5.5 ", 1)[0]
+    _eq(phase.count("backlog-lines.py\" check --repo '<top>'"), 1, "/docs-audit's Phase 5 runs check, once")
+    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE):
+        _true(word in phase, "/docs-audit's Phase 5 names " + word)
 
 
 def case_quoted_scalars_in(tmp):
@@ -9407,7 +9516,7 @@ def case_units_flow_out(tmp):
 
 
 def case_units_empty_ok(tmp):
-    _eq(_shape(tmp, "schema_version: 1\nunits: []\n"), _ok(units=0))
+    _eq(_shape(tmp, "schema_version: 1\nunits: []\n"), _ok(units=0, unprotected=["units"]))
 
 
 def case_under_indent_out(tmp):
@@ -13193,6 +13302,13 @@ def case_shape_paragraph_pinned(tmp):
     words = [w for group in re.findall(r"\((`[a-z][a-z-]*`(?:, `[a-z][a-z-]*`)*)\)", bullet)
              for w in re.findall(r"`([a-z][a-z-]*)`", group)]
     _eq(sorted(words), sorted(REASONS), "the paragraph's reasons")
+    # The paragraph on the comment that keeps Prettier off a key names the comment and the keys that stand without it.
+    lead = "**A comment keeps Prettier off each block.**"
+    _eq(text.count(lead), 1, "the comment's paragraph, once")
+    para = text[text.index(lead):].split("\n", 1)[0]
+    _true("`%s`" % IGNORE_LINE in para, "the paragraph gives the comment")
+    named = para[:para.index(" stands directly under")]
+    _eq(re.findall(r"`([a-z_]+)`", named), list(PLAIN_TOP), "the keys without it")
 
 
 # ---- the record ----
@@ -21408,7 +21524,8 @@ def case_utf8_restart(tmp):
                 _true(not right, "under %s, given -X utf8=0, docs/café is not read as UTF-8" % loc)
 
 
-CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_block_scalar_out,
+CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_formatter_form_told,
+         case_formatter_stops_pinned, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
          case_anchor_alias_tag_tab_out, case_control_out, case_encoding_out, case_key_out, case_second_id_out,

@@ -66,7 +66,7 @@ flowchart TD
 | 3 — Enumerate surfaces | `docs-auditor` turns those answers into the `surfaces[]` table, with `volatility` measured from commit density at the scanned ref. |
 | 4 — Type and prioritise | `ia-planner` crosses each surface with the page types it actually earns, ranks the units on four signals with a written reason, and proposes tutorial candidates. |
 | 4.5 — Tutorial mint | On a refresh, a candidate you marked `picked: true` becomes a unit — once, with its id recorded on the candidate so no later run mints it again. |
-| 5 — Reconcile and write | Merge against what the file already holds, match existing pages to units, compute coverage, and write `.dev-workflows/docs-backlog.yml`. |
+| 5 — Reconcile and write | Merge with what the file holds, match existing pages to units, compute coverage, write `.dev-workflows/docs-backlog.yml` so that Prettier leaves it alone, and test that the next commands can read it. |
 | 5.5 — Review gate | Dispatch `docs-audit-reviewer` at Opus over the written file, triage its findings, and apply the survivors in the orchestrator. |
 | 6 — Report | The coverage grid, the top twenty units with their reasons, and the consolidated report. |
 | 7–9 — Emitter tail | Session maintenance and feedback, follow-ups, then cost, the resume pointer, and the terminal bookkeeping commit. |

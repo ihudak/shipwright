@@ -12,6 +12,18 @@ The backlog sits at **the git top level of your docs repository**, in `.dev-work
 
 **Editing it by hand is normal.** It is one of the five ways a page gets into the backlog, and the intended way for anything the code does not imply — a migration guide, a policy page, a comparison, the question a customer actually asked. Because the file is reviewed like code, a hand-added page is a proposal somebody can disagree with rather than a private note.
 
+## If your repository formats YAML
+
+Three commands — `/docs-capture`, `/docs-write` and `/docs-verify` — read this file line by line, one whole item to a line. A formatter such as Prettier, run by a commit hook or by hand, spreads a long item over several lines, and those commands then stop on the file.
+
+**The audit writes the backlog so that Prettier leaves it alone.** Each block, and the threshold, stands directly under a comment line, `# prettier-ignore`. Keep each comment where it is, with nothing between it and the key below it, and Prettier changes nothing in that block but, at most, its line endings, whatever its settings.
+
+**A backlog without those comments** — one an older release wrote, or one that lost them in an edit — is reformatted at the next commit that takes it through Prettier. The commands' stop then says that a formatter has probably rewritten the file. Run `/docs-audit --refresh` once and commit what it writes: it reads the reformatted file, keeps everything you own in it, and writes it back in shape with the comments. Mending the one line the stop names is not enough: a formatter leaves many such lines, and does it again at the next commit.
+
+**Another formatter does not read that comment.** Set it to leave `.dev-workflows/docs-backlog.yml` alone, in its own settings, before you run the refresh.
+
+**A walkthrough or a capture's record carries no such comment**, and Prettier can put either out of the shape the commands read. Where your repository runs Prettier over `.dev-workflows/`, add a line `.dev-workflows/` to its `.prettierignore`, which covers the backlog too.
+
 ## What is in it
 
 | Block | Holds | Written by |
