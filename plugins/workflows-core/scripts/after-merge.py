@@ -39,9 +39,9 @@ asked about again by the branch's name, by the same tests, since an open or a me
 is the record's own push's: where the record of a later push could not be written, the earlier one stands and speaks for
 its own push alone, and settle keeps the branch for the commits that are on no default branch yet.
   state         merged (into the default branch, or into another while the default branch holds the work too),
-                merged-elsewhere, open, closed, or none: nothing shows it merged. closed with a null pr is a recorded
-                branch with no pull request that stands neither here nor on origin, as origin itself says: nothing is
-                left to check, and nothing shows that it was merged
+                merged-elsewhere, open, closed, or none: nothing shows it merged. closed with a null pr, or on a GitLab,
+                is a recorded branch that stands neither here nor on origin, as origin itself says, with no pull request
+                or none that git can tell of: nothing is left to check, and nothing shows that it was merged
   evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
                 did, on the local branch or else origin's, or, where neither is here, the record's head did. git
                 answers merged or none alone. It is git too, with host_answer answered, where there is no pull request
@@ -65,6 +65,12 @@ its own push alone, and settle keeps the branch for the commits that are on no d
   merge_commit  the commit the merge made on the default branch, as the hosting service names it: the squash, the merge
                 commit, or the last commit of a rebase. Null where it does not say, where the pull request merged into
                 another branch, and in any state but merged
+  loose         true on a GitLab where a commit's own name or exact content does not show it merged, and branch_merged
+                on that commit does: the default branch's history has the change, and its lines are other ones by now, as
+                after a later merge that touched them, or a revert. settle keeps such a branch whatever stands on it, and
+                its tracking ref
+  dropped       true on a GitLab where origin answered and no longer has the ref of the request pr names, as from 14 days
+                after it merged or closed
   default, default_ref   the checkout's default branch, and the ref that stands for it
   above         true for the record of a folder above --key's
   on_origin     whether origin has the branch, as origin itself says: a tracking ref here can outlive it. Null where
@@ -76,11 +82,12 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 unit's folder could not be placed on that branch: no folder asserts the key, or several do, or the one
                 that does has a name no command may hold, or is an Epic's under no other folder, or git failed there
 On a GitLab git alone answers, by the exact tests of a branch with no pull request, and one thing more: a server keeps a
-merge request's last commit at refs/merge-requests/<n>/head once its branch is gone, so that commit is read there beside
-the recorded one, and shows a merge by the same tests, a tip on the default branch's own line aside. pr is the number the
-record names, or else of the newest request on the recorded commit or on a tip of the branch, and url its address. What
-is not shown merged is none, never open or closed, since git has no word for either. Where a ref alone says that a host
-is a GitLab, over https, gh is asked first.
+merge request's last commit at refs/merge-requests/<n>/head once its branch is gone, until 14 days after the merge (read
+off a real one on 2026-12-23, over about 5,000 requests), so within that time it is read there beside the recorded one, and shows a merge by the same tests, a tip on the default branch's own line aside. Where neither does,
+the looser tests of a silent service are made of those two commits: loose. pr is the number the record names, or else of
+the newest request on the recorded commit or on a tip of the branch, and url its address. What is not shown merged is
+none, never open or closed, since git has no word for either, save where nothing of the branch is left. Where a ref alone
+says that a host is a GitLab, over https, gh is asked first.
 Beside the items: a record of another specs repository is none, and nothing is asked or fetched for it; it stays, and
 elsewhere names it, by specs, that repository's host/slug, or its path where it has no hosted origin, with its records,
 {"branch", "path"}; with --key, that unit's and those under it alone. Two names that differ in case alone are one
@@ -163,8 +170,8 @@ A delete that rests on the default branch, as every one does that git alone answ
 settle itself, made once for the repository: where that fails, or shows that origin rewrote the branch since it was
 judged, the branch stays. The branch's own tip is read last, so that only a commit made as git starts can go with it.
 Where git alone answered, one goes only by git branch -d, and only where the default branch holds its lines as they
-stand on it: a patch id, by which git can call it merged, skips blanks. A closed item with a null pr keeps its record
-where the branch stands here again.
+stand on it: a patch id, by which git can call it merged, skips blanks. A closed item with a null pr, or on a GitLab,
+keeps its record where the branch stands here again.
 A merged branch's record goes once the branch is deleted, is not here, or is kept for commits neither of the two holds.
 With a branch that is deleted or not here goes its tracking ref, where origin had no such branch when check asked and the
 merged head or origin's default branch holds the ref's commit.
@@ -537,7 +544,8 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
     item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said,
                 merged_head=None, later=0, merged_into=None, default=at["default"], default_ref=at["default_ref"],
                 above=False, offline=offline, merge_commit=None,
-                on_origin=None if heads is None else branch in heads, merged_at=None)
+                on_origin=None if heads is None else branch in heads, merged_at=None, loose=False,
+                dropped=False)
     if pr:
         item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"])
         if pr["state"] == "MERGED":
@@ -555,20 +563,24 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
         item.update(pr=None, url=None)
     elif said == "gitlab":
         n, asked = _request(sg, root, rec, tips, requests or {}, offline)
-        item.update(pr=n, url=rec["url"] or link(n) if n else None)
+        item.update(pr=n, url=rec["url"] or link(n) if n else None, dropped=bool(n) and requests is not None and n not in requests)
         # No record says what was pushed, but its request does; not on the default branch's own line, where a fast-forward
         # leaves it and a branch just cut stands too.
         head = head or (asked if asked in tips and not _on_line(sg, root, asked, onto) else None)
     if said == "answered" or said == "gitlab" and (rec["path"] or head):
         landed = next((c for c in (head, asked) if _landed(sg, root, c, onto)
                        and (c == head or not _on_line(sg, root, c, onto))), None)
+        if not landed and said == "gitlab":
+            # No service can ever say it there, so the family's own tests may, as they do for one that is silent.
+            landed = next((c for c in (head, asked) if _git_test(sg, root, c, onto) and not _on_line(sg, root, c, onto)), None)
+            item["loose"] = landed is not None
         if landed:
             item.update(state="merged", evidence="git", merged_into=at["default"],
                         later=_later(sg, root, tips, onto, landed))
         elif rec["path"] and tips and all(tip != head and _holds_work(sg, root, onto, tip)
                                           and not _on_line(sg, root, tip, onto) for tip in tips):
             item.update(state="merged", evidence="git", merged_into=at["default"])
-        elif said == "answered" and not tips and not offline:  # nothing is left to check
+        elif not tips and not offline:  # nothing is left to check
             item["state"] = "closed"
         else:
             item["later"] = _later(sg, root, tips, onto)
@@ -588,7 +600,7 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
 def _request(sg, root, rec, tips, requests, offline):
     """(the number of <rec>'s GitLab merge request, its last commit where that can be read here), Nones where there is
     none: the one the record names, else the newest of <requests> on the recorded commit or on one of <tips>. A server
-    keeps that commit once the branch is gone."""
+    keeps that commit once the branch is gone, and drops it 14 days after the merge."""
     n = rec["pr"] or max((n for n, commit in requests.items() if commit in {rec["head"], *tips}), default=None)
     commit = requests.get(n)
     if commit and not offline:
@@ -1120,6 +1132,8 @@ def _judge(sg, root, item, specs=False):
                     else:
                         words += ", though together they change nothing that %s lacks" % default
                 kept = words if n else None
+        elif tip and item.get("loose"):
+            kept = "%s does not have its lines as they were pushed" % item["default"]
         elif tip and not sg.branch_merged(root, tip, _full(item["default_ref"]))["test"]:
             ahead = _count(sg, root, [tip], _full(item["default_ref"]))
             kept = "commits on it that %s lacks: %d" % (item["default"], ahead)
@@ -1335,7 +1349,7 @@ def _untrack(sg, root, item):
     """Delete the tracking ref of <item>'s branch, which settle is done with, where origin had no such branch when check
     asked, and the merged head or origin's default branch holds its commit, so that nothing loses its last name."""
     ref = "refs/remotes/origin/" + item["branch"]
-    tip = sg.sb.rev(root, ref) if item.get("on_origin") is False else None
+    tip = sg.sb.rev(root, ref) if item.get("on_origin") is False and not item.get("loose") else None
     if tip and any(sg.sb.is_ancestor(root, tip, held) for held in (item["merged_head"], _full(item["default_ref"]))
                    if held and sg.sb.rev(root, held)):
         sg.sb.git(root, "update-ref", "-d", ref, tip, check=False)
@@ -1370,7 +1384,7 @@ def _settle_repo(sg, op, root, specs, items):
             if item["state"] == "closed":
                 here, done = sg.sb.rev(root, "refs/heads/" + item["branch"]), True
                 if here:
-                    done = item["pr"] is not None  # else check found the branch nowhere
+                    done = item["pr"] is not None and item["host_answer"] != "gitlab"  # else check found the branch nowhere
                     got["kept"] = "its pull request was closed without merging" if done else "it stands here again"
             else:
                 judged = judgements[id(item)]
@@ -3401,10 +3415,11 @@ def group_gitlab(tmp):
     _tools(tmp)
     op, home = _op(), "https://git.example.com/acme/%s/-/merge_requests/%d"
 
-    def world(name, how=None, gone=True, number=True, review=False, into="main"):
+    def world(name, how=None, gone=True, number=True, review=False, into="main", then=None, old=False):
         """(the item check gives a branch pushed with a merge request, its checkout, the plan) of a new repository, the
         request merged into <into> by <how>, its source branch deleted there where <gone>; the record names the request
-        where <number>; with <review>, a reviewer rewrote the work in the request first."""
+        where <number>; with <review>, a reviewer rewrote the work in the request first; <then> is what came after the
+        merge: edit, a commit on the same lines, or revert; <old>, that it is over 14 days ago."""
         repo, bare = _on_gitlab(tmp, name)
         _git(tmp, repo, "branch", "develop")
         _git(tmp, repo, "push", "-q", "origin", "develop")
@@ -3426,9 +3441,15 @@ def group_gitlab(tmp):
         elif how:
             _git(tmp, there, "merge", "-q", how, *(["-m", "merge"] if how == "--no-ff" else []), FEAT)
             _git(tmp, there, "commit", "-q", "--allow-empty", "-m", "take it") if how == "--squash" else None
+        if then == "edit":
+            _commit(tmp, there, "a.txt", "one\nand more\n")
+        elif then:
+            _git(tmp, there, "revert", "--no-edit", *(["-m", "1"] if how == "--no-ff" else []), "HEAD")
         _git(tmp, there, "push", "-q", "origin", into)
         if gone:
             _git(tmp, bare, "branch", "-D", FEAT)
+        if old:
+            _fo().forget(bare, 1)
         _no_records()
         op.write(_rec(repo_path=repo, host="git.example.com", slug="acme/" + name, branch=FEAT, head=head,
                       pr=1 if number else None, url=None))
@@ -3461,6 +3482,33 @@ def group_gitlab(tmp):
         check(said(item) == ("none", "git", "gitlab", 1, home % (name, 1)) and os.path.exists(item["path"])
               and not any(word in " ".join(lines) for word in ("OPEN", "closed without")),
               "one that is not on main is not shown merged, and never open or closed on git's word: " + name)
+    # What main holds no longer as it was pushed: the merge is seen in its history, and the branch stays.
+    for then, review in (("edit", False), ("revert", False), ("edit", True)):
+        name = then + "ed" * review
+        item, repo, _ = world(name, "--squash", then=then, review=review)
+        check(said(item)[:4] + (item["loose"], item["later"]) == ("merged", "git", "gitlab", 1, True, 0),
+              "a squash whose lines main has since changed (%s) is merged all the same" % name)
+        lines, heads = [], _out(tmp, repo, "for-each-ref")
+        b = _settle(tmp, item, said=lines)["repos"][0]["branches"][0]
+        check((b["deleted"], b["command"], b["record"], _out(tmp, repo, "rev-parse", FEAT)) == (False, None, "kept", item["head"])
+              and "refs/remotes/origin/" + FEAT in heads and "refs/remotes/origin/" + FEAT in _out(tmp, repo, "for-each-ref"),
+              "but nothing of it is deleted, and no command is offered: " + name)
+        want = "  !1  merged, as git shows it \u2014 kept %s: main does not have its lines as they were pushed. Where %s shows " \
+            "it merged, delete %s here yourself" % (FEAT, home % (name, 1), FEAT)
+        check(want in lines and not any("To stop" in line for line in lines), "the user is told what to look at: " + name
+              + ("" if want in lines else "\n" + "\n".join(lines)))
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "branch", "-qf", FEAT, "main")  # cut again where main stands: nothing on it is unmerged
+    b = _settle(tmp, _check(tmp)["items"][0])["repos"][0]["branches"][0]
+    check((b["deleted"], bool(b["kept"])) == (False, True), "nor where the branch was cut again since")
+    _git(tmp, repo, "branch", "-qD", FEAT)
+    b = _settle(tmp, _check(tmp)["items"][0])["repos"][0]["branches"][0]
+    check((b["record"], "refs/remotes/origin/" + FEAT in _out(tmp, repo, "for-each-ref")) == ("removed", True),
+          "once the user has deleted it the record goes, and no ref with it")
+    item, repo, _ = world("undone", "--no-ff", then="revert")
+    check(said(item)[:4] + (item["loose"],) == ("merged", "git", "gitlab", 1, False)
+          and _settle(tmp, item)["repos"][0]["branches"][0]["deleted"], "a merge commit that was reverted: main holds each "
+          "commit by name, so the branch goes")
     item = world("found", "--squash", number=False)[0]
     check(said(item)[:4] == ("merged", "git", "gitlab", 1), "a record with no number finds the request by its commit")
     item = world("review", "--squash", review=True)[0]
@@ -3471,6 +3519,26 @@ def group_gitlab(tmp):
     got = _check(tmp, DOCS_PATH=repo)
     check((got["fallback"], [said(i)[:4] for i in got["items"]]) == (True, [("merged", "git", "gitlab", 1)]),
           "a branch no record names is known by its request")
+    # 14 days after the merge the server drops the request's ref, and the pushed commit is all there is to go by.
+    for how, review, state in (("--squash", False, "merged"), ("--no-ff", False, "merged"), ("--squash", True, "none")):
+        for gone in (True, False):
+            name = "old%s%d%d" % (how.strip("-"), review, gone)
+            item, repo, _ = world(name, how, gone, review=review, old=True)
+            _same(said(item) + (item["dropped"],), (state, "git", "gitlab", 1, home % (name, 1), True),
+                  "its ref gone, read off the pushed commit alone: " + name)
+            text, lines, was = _read(item["path"]), [], set(_out(tmp, repo, "rev-list", "--all").split())
+            _no_records()
+            got = _check(tmp, DOCS_PATH=repo)
+            _same(([(i["state"], i["pr"]) for i in got["items"]], len(got["skipped"])), (
+                [("merged", None)] if (how, review) == ("--squash", False) else [], int(how == "--no-ff")),
+                "with no record either, what git shows of the branch itself: " + name)
+            _write(item["path"], text)
+            _settle(tmp, item, said=lines)
+            check(not was - set(_out(tmp, repo, "rev-list", "--all").split()), "and no commit is lost: " + name)
+            want = "  !1  git does not show its work on main; most likely it was closed or merged over two weeks ago \u2014 look " \
+                "at %s: merge it, or, where it has merged already or was closed, delete %s here and on origin" % (
+                    home % (name, 1), FEAT)
+            check((want in lines) == (state == "none"), "what that most likely means is said\n" + "\n".join(lines))
     # A fast-forward leaves the request's own commit at the tip of main, where a branch just cut stands too.
     repo = world("justcut", "--ff-only")[1]
     _no_records()
@@ -3488,9 +3556,15 @@ def group_gitlab(tmp):
     item, repo, _ = world("givenup", None)
     _git(tmp, repo, "checkout", "-q", "main")
     _git(tmp, repo, "branch", "-qD", FEAT)
-    item = _check(tmp)["items"][0]
-    check(said(item) == ("none", "git", "gitlab", 1, home % ("givenup", 1)) and os.path.exists(item["path"]),
-          "one whose branch stands nowhere is no proof of a close: its request may have merged where git cannot show it")
+    plan = _check(tmp)
+    item = plan["items"][0]
+    check(said(item) == ("closed", "git", "gitlab", 1, home % ("givenup", 1)),
+          "one whose branch stands nowhere is left to nobody: done with, and not said to be closed")
+    lines = []
+    b = _settle(tmp, item, said=lines)["repos"][0]["branches"][0]
+    check(b["record"] == "removed" and "  !1  git does not show its work on main, and %s stands neither here nor on origin: nothing "
+          "is left to do (not named again). %s says whether it merged" % (FEAT, home % ("givenup", 1)) in lines
+          and not any("closed" in line for line in lines if "merge request is open" not in line), "it is named once\n" + "\n".join(lines))
     unsure = """
 at = dict(m._fo()._which(%r), sure=False)
 m._fo()._which = lambda root: at
@@ -5201,7 +5275,8 @@ def _worded_item(state="merged", **kw):
     item = dict(_rec(repo_path=home + "/api", branch="feat/x", pr=97, url=URL % ("api", 97), key="PRD-12-3"),
                 path=home + "/r/97.json", state=state, evidence="host", host_answer="answered", merged_head=None, later=0,
                 merged_into="main" if state == "merged" else None, merge_commit=None, merged_at=None, on_origin=True,
-                default="main", default_ref="origin/main", above=False, offline=False, folder=PRD, unit_folder=UNIT)
+                default="main", default_ref="origin/main", above=False, offline=False, loose=False,
+                dropped=False, folder=PRD, unit_folder=UNIT)
     item.update(kw)
     if not item["pr"] and "url" not in kw:
         item["url"] = None
@@ -5296,14 +5371,15 @@ def group_report_items(tmp):
         i("none", host_answer="unsafe-base", evidence="git"), "a base no command may name")
     lab = dict(evidence="git", host_answer="gitlab")
     one("!97  merged, as git shows it \u2014 deleted feat/x", i(**lab), "merged on a GitLab")
-    one("!97  git does not show its work on main, and cannot tell whether it is open or closed \u2014 look at %s: merge it, "
-        "or, where it was closed, delete feat/x here and on origin" % (URL % ("api", 97)), i("none", **lab),
-        "not on main there: what git cannot tell is said, with the link")
-    one("!97  git does not show its work on main, on refs as last fetched, and cannot tell whether it is open or closed \u2014 "
-        "look at %s: merge it, or, where it was closed, delete feat/x here and on origin" % (URL % ("api", 97)),
-        i("none", offline=True, **lab), "with what its refs are worth")
-    one("feat/x  git does not show its work on main, and shows no merge request for it \u2014 open one and merge it, or delete "
-        "the branch here and on origin where its work is not wanted", i("none", pr=None, **lab), "with no request to show")
+    one("!97  git does not show its work on main \u2014 look at %s: merge it, or, where it has merged already or was closed, "
+        "delete feat/x here and on origin" % (URL % ("api", 97)), i("none", **lab), "not on main there: the link, and each "
+        "case that git cannot tell from the others")
+    one("!97  git does not show its work on main, on refs as last fetched \u2014 look at %s: merge it, or, where it has merged "
+        "already or was closed, delete feat/x here and on origin" % (URL % ("api", 97)), i("none", offline=True, **lab),
+        "with what its refs are worth")
+    one("feat/x  git does not show its work on main, and shows no merge request for it \u2014 open one and merge it, or, where "
+        "it has merged already or its work is not wanted, delete the branch here and on origin", i("none", pr=None, **lab),
+        "with no request to show")
     one("feat/x  git does not show its work on main, on refs as last fetched", i("none", pr=None, offline=True, **lab),
         "and where origin did not say")
     adr = said(_worded_plan(i("closed", kind="architecture", command="/product-workflows:promote-decisions"), branch={}))[1]
@@ -5447,8 +5523,11 @@ def group_report_rest(tmp):
     lab = dict(evidence="git", host_answer="gitlab")
     has(_worded_plan(i(**lab), i("none", **lab), **done), "On GitLab git alone is asked: it shows what has reached the default "
         "branch, not whether a merge request is open or closed.", "what a GitLab's lines rest on, once")
-    _same(blocks(_worded_plan(i("none", **lab)))[-1], "Next: merge !97, if it is still open, then run "
-          "/workflows-core:after-merge PRD-12-3 again", "with nothing merged there, Next goes no further than git")
+    _same(blocks(_worded_plan(i("none", **lab)))[-1], "Next: merge !97, or, where it has merged already or was closed, delete "
+          "feat/x here and on origin, then run /workflows-core:after-merge PRD-12-3 again", "with nothing merged there, Next "
+          "goes no further than git")
+    _same(blocks(_worded_plan(i("closed", **lab)))[-1], "Next: cannot be told for PRD-12-3: nothing shows that feat/x was "
+          "merged", "nor where the branch is gone everywhere")
     has(_worded_plan(i(), i("none", pr=None, branch="feat/y", **away), i(branch="feat/z", pr=98), **done),
         "To stop hearing of one, delete its record:\n  feat/y \u2014 ~/r/97.json", "the way out, for what no run may finish")
     stuck = {"stopped": True, "stayed": "x", "way": None, "finish": ["cd"]}

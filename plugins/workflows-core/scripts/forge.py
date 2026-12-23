@@ -343,6 +343,13 @@ for line in sys.stdin:
         say("To create a merge request for %s, visit:" % b, "  " + base + "new?merge_request%5Bsource_branch%5D=" + b.replace("/", "%2F"))
 """
 
+
+def forget(bare, number):
+    """The stand-in's side of time: 14 days after a merge request merged or closed a GitLab drops its ref, as read off a real
+    one on 2026-12-23. Its page stands."""
+    subprocess.run(["git", "-C", bare, "update-ref", "-d", "refs/merge-requests/%d/head" % number], check=True)
+
+
 SSH = """#!/bin/sh
 echo "$*" >> "$SSH_LOG"
 case "$*" in *git.example.com*) echo "Welcome to GitLab, @ann!"; exit 0 ;; *slow*) sleep 60 ;; *github*) echo "Hi ann! You've successfully authenticated, but GitHub does not provide shell access."; exit 1 ;; esac
@@ -450,6 +457,11 @@ def selftest():
         check(run("find", "--repo", w, "--branch", "design/ACME-1-x") == {"number": 1, "url": url}, "found by its commit: %r" % run("find", "--repo", w, "--branch", "design/ACME-1-x"))
         got = push("design/ACME-1-x")
         check(got.get("pushed") is True and got.get("request") == {"number": 1, "url": url, "existed": True, "open": None} and "still open" in got.get("note", ""), "nothing new to push: what is there is found: %r" % got)
+        # one whose ref the server has dropped is not found by its commit
+        head = sh(bare, "rev-parse", "refs/merge-requests/1/head", env=env)
+        forget(bare, 1)
+        check(run("find", "--repo", w, "--branch", "design/ACME-1-x") == {"number": None, "url": None}, "no ref, no number")
+        sh(bare, "update-ref", "refs/merge-requests/1/head", head, env=env)
         # one that was closed stays closed, and the next push opens another
         with open(os.path.join(bare, "requests", "1"), "r+", encoding="utf-8") as fh:
             old = fh.read()

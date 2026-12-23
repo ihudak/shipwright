@@ -127,6 +127,9 @@ def _state(item):
         return ("merged into %s; whether its work is on %s by now is not known, since origin did not answer \u2014 %s"
                 if item["offline"] else "merged into %s, but its work is not on %s yet \u2014 %s") % (
                     item["merged_into"], default, url)
+    if state == "closed" and item["host_answer"] == "gitlab":
+        return ("git does not show its work on %s, and %s stands neither here nor on origin: nothing is left to do (not named "
+                "again)%s" % (default, branch, ". %s says whether it merged" % url if url else ""))
     if state == "closed" and not item["pr"]:
         return "stands neither here nor on origin, and has no pull request: nothing is left to check (not named again)"
     if state == "closed":
@@ -138,10 +141,11 @@ def _state(item):
                      "unmarks its team records")
         return said
     if item["host_answer"] == "gitlab" and not (item["offline"] and not url):
-        return "git does not show its work on %s%s, and %s" % (default, late, (
-            "cannot tell whether it is open or closed \u2014 look at %s: merge it, or, where it was closed, delete %s here and "
-            "on origin" % (url, branch) if url else "shows no merge request for it \u2014 open one and merge it, or delete the "
-            "branch here and on origin where its work is not wanted"))
+        return "git does not show its work on %s%s%s" % (default, late, (
+            "%s \u2014 look at %s: merge it, or, where it has merged already or was closed, delete %s here and on origin" % (
+                "; most likely it was closed or merged over two weeks ago" if item["dropped"] else "", url, branch) if url else
+            ", and shows no merge request for it \u2014 open one and merge it, or, where it has merged already or its work is "
+            "not wanted, delete the branch here and on origin"))
     look = " \u2014 look at " + url if url else ""
     if item["host_answer"] == "unsafe-base":
         return "its pull request goes into a branch whose name this command does not handle" + look
@@ -178,7 +182,8 @@ def _done(item, got):
         root = word(item["repo_path"])
         away = "git -C %s switch %s && " % (root, item["default"]) if got["at"] else ""
         return "kept %s: %s \u2014 to delete it: %sgit -C %s branch -D %s" % (it, why, away, root, branch)
-    return "kept %s: %s" % (it, _tilde(got["kept"]))
+    return "kept %s: %s%s" % (it, _tilde(got["kept"]), ". Where %s shows it merged, delete %s here yourself" % (
+        item["url"], branch) if item["loose"] and item["url"] else "")
 
 
 # ---- the repositories ----
@@ -261,11 +266,17 @@ def _wants(item):
         return "see that origin can be reached from " + short(item["repo_path"]) if item["offline"] \
             else "bring %s into %s" % (item["merged_into"], item["default"])
     if item["host_answer"] == "gitlab" and item["pr"]:
-        return "merge %s, if it is still open" % _name(item)
+        return "merge %s, or, where it has merged already or was closed, delete %s here and on origin" % (
+            _name(item), item["branch"])
     if item["host_answer"] not in ("answered", "gitlab"):
         return "look at " + (_name(item) if item["pr"] else "the pull request of " + item["branch"])
     return ("delete %s here and on origin" if _nothing_left(item) else "open a pull request for %s and merge it") \
         % item["branch"]
+
+
+def _waits(item):
+    """What has to come before a command that needs <item> merged, as an imperative."""
+    return "merge %s, if it is still open" % _name(item) if item["host_answer"] == "gitlab" and item["pr"] else _wants(item)
 
 
 def _nothing_left(item):
@@ -303,7 +314,7 @@ def _records(plan):
     for item in plan["items"]:
         entry, got = _entry(plan, item)
         stuck = item["state"] in ("none", "merged-elsewhere") or got is not None and got["record"] == "kept" and (
-            bool(entry["finish"]) if entry["stopped"] else not got["command"] and not got["at"])
+            bool(entry["finish"]) if entry["stopped"] else not (got["command"] or got["at"] or item["loose"] and item["url"]))
         if stuck and item["path"]:
             out.append("  %s \u2014 %s" % (item["branch"], short(item["path"])))
     return ["To stop hearing of one, delete its record:"] + out if out else []
@@ -355,7 +366,7 @@ def _epic(plan, key):
 
 
 def _before(item):
-    return ", before you " + _wants(item)
+    return ", before you " + _waits(item)
 
 
 def _scan_of(plan, item):
@@ -529,7 +540,7 @@ def _first(plan):
         elif not item["key"] and item["command"] in ("/product-workflows:apply-decisions",
                                                      "/product-workflows:promote-decisions"):
             names = [item["command"]]
-        out.update({name: _wants(item) for name in names if name not in out})
+        out.update({name: _waits(item) for name in names if name not in out})
     return out
 
 
@@ -670,7 +681,8 @@ def _nothing_merged(plan):
     needs = _needs(plan)
     if needs:
         return "%s, then run %s again" % (needs[0], _command(plan))
-    given_up = next((i for i in plan["items"] if i["state"] == "closed" and not i["pr"] and i["key"]), None)
+    given_up = next((i for i in plan["items"] if i["state"] == "closed" and i["key"]
+                     and (not i["pr"] or i["host_answer"] == "gitlab")), None)
     if given_up:
         return "cannot be told for %s: nothing shows that %s was merged" % (given_up["key"], given_up["branch"])
     fix = next((s["fix"] for s in plan["skipped"] if s.get("fix")), None)
