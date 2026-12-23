@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.122.1] — 2026-12-23
+
+With `docs-workflows` 1.56.8 and `dev-workflows` 4.73.14.
+
+### Fixed
+
+- **`document-lineage` §6 step 6**, for `/document` and `/release-notes`: a document changed in the checkout no longer withholds `current` where neither the check nor the run read that copy. Two notes take its place: acceptances read from the checkout's copy, and a release note drafted from the PRD's own branch. The PRD is checked wherever no other check reached it; a failed check never ends in `current`; and with no default branch to check against, a read-only mount among the causes, the line says so. §7 words the count.
+- **`next-phase-offer`**: `/conformance`'s offers of `/document` and `/release-notes` say what has to merge first, where the run annotated a document the offered command takes its content from. Its rule and its list of adopters name the two.
+- **`phase-handoff`** says what the two commands read: §4.4, that their stops on a slice with no `prd.md` look for the PRD on every branch before they read the slice's ledger; §5 rule 2, that each `workitem_key` they search for comes from the copy they read.
+- **`addressing`** §3 no longer lists `/release-notes` among the commands that resolve a key after their expensive work, and §7 says that its call there gives it two stops and no stage.
+
+### Changed
+
+- The references page says what the lineage check of the two commands takes and notes, and the grounding page when `/release-notes` recommends the diffs.
 ## [1.122.0] — 2026-12-23
 
 Corrects 1.119.0's advice on a stale link and what a run does with an input that changes while it works. With `dev-workflows` 4.73.13, `product-workflows` 3.101.1 and `docs-workflows` 1.56.7.

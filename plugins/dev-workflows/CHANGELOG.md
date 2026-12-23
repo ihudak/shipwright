@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.14] — 2026-12-23
+
+With `workflows-core` 1.122.1 and `docs-workflows` 1.56.8.
+
+### Fixed
+
+- **`/conformance`'s offers of `/document` and `/release-notes`** say what has to merge first, where the run noted an amendment on a document the offered command works from: `prd.md` for both, a `specification.md` or an `epic.md` for `/document`. Neither command stops on it, but until the merge it reads the copy without the note.
+
+### Changed
+
+- The `/ready` page and the commit-convention page say that a dev-stage release note, and the commit scan, go by what has merged.
 ## [4.73.13] — 2026-12-23
 
 With `workflows-core` 1.122.0.
