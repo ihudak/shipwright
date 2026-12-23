@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.103.1] — 2026-12-23
+
+### Fixed
+
+- **`/update-spec` asks whether an item's meaning changed once every new text stands**, with the old text and the new one together, the case they decide differently and the documents that cite the ID. It asked first, before there was a new text to compare, or inside the question about the list, so an added exception or a list closed to its named members was recorded as wording and came back from the review as a blocker. Items that are plainly wording take one question together.
+- **An item a change reaches with its own text untouched is found**: one a new criterion narrows, and one that cites a changed or withdrawn ID or uses a redefined term. Every edit up to the handoff is held to the same test, against the merged text and not the last draft.
+- `specification-format` gives the test, which `spec-reviewer` applies as well: it is wording only where both texts decide every case alike. `ard-format` says the same of a Rule.
+
 ## [3.103.0] — 2026-12-23
 
 Corrects 3.101.0's `/init-architecture`. With `workflows-core` 1.124.0.
