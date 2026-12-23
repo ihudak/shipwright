@@ -1,6 +1,6 @@
 # /docs-drift
 
-Lists the finished documentation pages whose recorded sources have changed since each page was read against them, and shows each sentence a change may have made wrong beside that change.
+Lists the finished documentation pages whose recorded sources have changed since each page was read against them, and shows the sentences a change may have made wrong, each beside that change.
 
 ## Who runs it
 
@@ -31,7 +31,7 @@ All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phas
 - **A clone of each code repository those pages name.** The run looks at the path the backlog records, and where nothing stands there, for a clone under `$REPOS_PATH` whose `origin` is the one the docs profile records. A clone it cannot find is a line in the report, never a question.
 - **`$SPECS_PATH`**, for a page that rests on an architecture decision record, which is read as the specs repository's default branch holds it. Without `$SPECS_PATH` the run leaves such a record uncompared, and a code repository it cannot then tell from the specs repository; it still compares the rest of each page's evidence, and says so on that page's line of the report. The run also files its cost and feedback there.
 
-**Each clone is fetched once, and nothing in it moves.** The run asks the clone's `origin` whether it still has the default branch the clone recorded, and takes the one `origin` names now where it has not, or where the clone recorded none. Then it fetches, each of the two for a minute at most, and reads committed files alone: no branch is switched, no file changes, and your uncommitted work is neither read nor touched. A clone it cannot fetch, or may not write to, is compared as it was last fetched, and the report gives the date of the newest commit it holds there. A clone with no `origin` is compared at its local `main`, or `master`.
+**Each clone is fetched once, and nothing in it moves.** The run asks the clone's `origin` whether it still has the default branch the clone recorded, and takes the one `origin` names now where it has not, or where the clone recorded none. Then it fetches, each of the two for a minute at most, and reads committed files alone: no branch is switched, no file changes, and your uncommitted work is neither read nor touched. The fetch brings the branch it compares at, that branch's remote-tracking ref among what it writes, also where the clone's own refspecs leave it out. A clone it cannot fetch, or may not write to, is compared as it was last fetched, and the report gives the date of the newest commit it holds there. A clone with no `origin` is compared at its local `main`, or `master`.
 
 **One question about the clones, at most.** Where a clone lies outside `$REPOS_PATH`, the run names it and asks whether to read it, leave it out or cancel. What rests on a clone left out is not compared, and the line of each page that names one says so.
 
@@ -65,7 +65,7 @@ flowchart TD
 
 **What counts as a change.** Two versions with the same content are equal, whatever happened between them, so a squash merge or a revert raises nothing. A file that differs only in line endings, trailing spaces or blank lines has not changed. One whose indentation differs has, since in some languages that changes its meaning.
 
-**What the reader says.** It gives one of three answers: the change **touches** the page, quoting each sentence the change makes false or incomplete, with its changed line; it does **not touch** the page, with a reason; or it **cannot tell**. Something new in the code touches a page only where a sentence lists or bounds it, such as "there are three settings".
+**What the reader says.** It gives one of three answers: the change **touches** the page, quoting the sentences the change makes false or incomplete, each with its changed line; it does **not touch** the page, with a reason; or it **cannot tell**. Something new in the code touches a page only where a sentence lists or bounds it, such as "there are three settings". A sentence that only follows from one it quotes is not quoted, and of more than twenty it gives the first twenty, naming the next line.
 
 ## Gates
 
@@ -93,16 +93,16 @@ Needs a look — a list to look at, not a verdict
                     example-webapp  src/orders/new.tsx  3f6c2a7..9b1d0e4
 
 Read, the change does not touch the page
-  U-008  docs/reference/orders-api.md  validation moved to a helper; same rules and messages
+  U-008  docs/reference/orders-api.md  validation moved to a helper; same rules and messages; changed: src/api/orders.ts in example-webapp
 
 Not compared — this does not mean unchanged
   U-021  docs/reference/refunds-api.md  example-api: the recorded commit is not in this clone
 
-Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where the path it names is gone, or it comes back on every run
+Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run; where its path is gone, point it at the path that holds that code now, and take it out only where nothing took its place
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
 ```
 
-Each page is counted once, and a group with no page is left out. The groups the sample does not show:
+Each page is counted once, and a group with no page is left out. A page the reader cleared, or could not tell of, names its changed files, three at most. The last lines give today's full commit of each repository in which a listed page has a change, read or not. The groups the sample does not show:
 
 - **Changed, not read** — a change is known and was not shown to the reader: it is too large, it is not text, this clone lacks the file's contents, or the page is past the twenty a run reads.
 - **Cannot tell** — the reader could not say, or gave no answer that held.
@@ -115,7 +115,7 @@ Each page is counted once, and a group with no page is left out. The groups the 
 
 Read the sentence and the change side by side.
 
-- **The page is still right.** Set the `ref` of the evidence entry behind the change to the full commit the report ends with, or take the entry out where the path it names is gone, and commit the page.
+- **The page is still right.** Set the `ref` of each evidence entry behind the change to the full commit the report's last lines give for its repository — of every entry in it, where the report does not name each changed file, as on a page too large to read. Where the path it names is gone, point the entry at the path that holds that code now, with that `ref`, and take it out only where nothing took its place. Then commit the page.
 - **The page is wrong.** Read step 8 of [the documentation route](../docs-workflow.md) before you edit: what comes first depends on the unit's `status`, and a `verified` page has to be published before you change it. Then correct the page, and set that `ref` too.
 
 Either way the page stops coming back for that change. Until you set the `ref`, every run reads the page again, and pays for the reading again.
@@ -130,7 +130,7 @@ For a page that was not compared, or not read, the report says why. Where you ca
 - **Images are not looked at.** A page's alt texts are read as sentences, and the page's line says how many images it holds.
 - **A run reads at most 20 pages**, in the backlog's priority order, the same ones first each time. Name unit ids to read others.
 - **A page is not read** where its change passes 10 files, 400 lines or 60,000 characters, where more than 200 files would have to be opened to tell, or where one file is above 1 MiB.
-- **Where a repository took another default branch and kept the old one, a clone made before that is compared at the old one.** The report names the branch each clone was compared at. `git remote set-head origin --auto`, run in that clone, brings its record up to date.
+- **Where a repository took another default branch and kept the old one, a clone made before that is compared at the old one.** Where `origin` answers, the report says so under *Target*, with the command that brings the clone's record up to date.
 
 ## Outputs
 

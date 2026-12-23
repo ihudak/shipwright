@@ -822,6 +822,8 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 
 **One commit for the form.** The program tests the reader's answer: each quote must stand where the reader says it does. An agent file that states another form gives answers that all fail that test, and every changed page is then listed as *cannot tell*, after two calls of the reader each.
 
+**No program of a repository's.** A plain `git status` can run a filter that the repository's own configuration names, in a documentation repository somebody else wrote; `git-read.py` asks the same question and runs none.
+
 ## threat-model
 
 The evidence behind `.claude/rules/threat-model.md`, moved here on 2026-11-28 (THREE-FORMS and KEPT-PUT-AGAIN, step 4) to keep that file under its 20,000-character warning while it took the accepted rest and `## Answered when sent back`. Each rule stays in the rules file or in `.claude/rules/threat-model-2.md`, which has continued it since 2026-12-13; only its evidence moved, each under a heading of its own that the rule's `why` link names, save three that stand in this introduction, which the link ending the rules file's opening paragraph reaches: the designs its invariants name, the plan behind its authority paragraph's sentence on `design-reviewer`, and why the format's paragraph is kept there rather than in `.claude/rules/workflows-core.md` — that file's 20,000-character budget leaves the paragraph no room to grow as the model gains readers.
