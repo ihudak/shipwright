@@ -37,19 +37,21 @@ Exit codes: git's own where the read is made; 125 where nothing is read, with a 
   git-read: unreadable (a filter driver applies): <path, as a JSON string>
 
 What an inert read answers otherwise than a plain one, most of it without an error:
-  - An object a partial clone has not fetched stays unfetched, and a read can then answer as it does for one that does
-    not exist: cat-file -e fails; cat-file --batch, --batch-check and --batch-command print `missing` and exit 0;
-    ls-tree -l prints BAD for its size and exits 0; rev-parse --verify <rev>:<path> fails where a tree is missing; and
-    an error can say that the path does not exist. So in a partial clone a failed test of existence does not show that
-    something is absent from the repository.
+  - An object a partial clone has not fetched stays unfetched. A read that needs its content fails (show, log -p, grep
+    <rev>, blame), and a read can answer as it does for an object that does not exist: cat-file -e fails; cat-file
+    --batch, --batch-check and --batch-command print `missing` and exit 0; ls-tree -l prints BAD for its size and exits
+    0; rev-parse --verify <rev>:<path> fails where a tree is missing; and an error can say that the path does not exist.
+    So in a partial clone a failed test of existence does not show that something is absent from the repository.
   - A work-tree file is read without its filter driver; end-of-line and ident conversions still apply. Where the driver
     changes content, as git-lfs does, an unchanged file can read as changed (status, diff, diff-files, diff-index,
     ls-files -m, blame), and hash-object and cat-file --filters answer without the driver's part. filtered() says which
     paths a driver covers.
   - No textconv and no external diff is used: diff, log, show and blame work on the content itself.
-  - A path that a configured merge driver would have merged is a conflict, in merge-tree and under --remerge-diff.
-  - A submodule at another commit shows as changed even where the configuration ignores it, and changes inside one never
-    show. The caller's own --ignore-submodules=all hides both.
+  - A path that a configured merge driver would have merged is a conflict under merge-tree --write-tree and
+    --remerge-diff. merge-tree's older three-argument form prints no merged content for it.
+  - In status, diff, diff-files and diff-index, a submodule at another commit shows as changed even where the
+    configuration ignores it, and changes inside one do not show. The caller's own --ignore-submodules=all still hides
+    the submodule.
   - No signature is verified: what %G? and its like answer for a signed commit means nothing here.
   - log and show use the medium format, and a submodule's diff the short one, unless the caller asks for another.
   - rev-parse --git-path hooks names /dev/null, never the hooks directory, and under run() `git config` answers with the
