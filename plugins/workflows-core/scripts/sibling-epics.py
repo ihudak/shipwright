@@ -93,7 +93,7 @@ def _reads():
     return sys.modules[name]
 
 
-_INERT = {}  # {root: its inert read}
+_INERT = {}  # {root: its inert read}, for as long as nothing here can have changed the configuration it was built from
 
 
 def _git(root, *args, **kw):
@@ -336,6 +336,8 @@ def fetched(specs, cap=FETCH):
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
     except OSError:
         return False
+    finally:
+        _INERT.clear()  # no read is made until this returns, and a hook the fetch runs can change the configuration
     for sent, wait in ((None, cap), (signal.SIGTERM, 5), (signal.SIGKILL, 5)):
         try:
             if sent:
