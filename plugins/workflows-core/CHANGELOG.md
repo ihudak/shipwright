@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.127.0] — 2026-12-23
+## [1.128.0] — 2026-12-23
 
 For `dev-workflows` 4.75.0 and `product-workflows` 3.104.1.
 
@@ -18,6 +18,34 @@ For `dev-workflows` 4.75.0 and `product-workflows` 3.104.1.
 
 - **What a person wrote on an open merge request stays**: a later push of the branch adds its commits and sends no title, text or target, nor does a push made where the open requests could not be read.
 - **`/promote-decisions` asks on GitLab which waiting merge requests were closed**, since git does not show it, and a record whose request was closed can be proposed again.
+
+## [1.127.0] — 2026-12-23
+
+GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.md`): a git read that runs no program the repository's own configuration names. A plain `git status`, `diff`, `log` or `blame` runs those programs — a file-system monitor, a filter, an external diff, a textconv, a hook or gpg among them — so a `.git/config` you did not write, an unpacked archive's or a shared folder's, has its programs run by a read. **What changes for you: nothing yet.** This release ships the script and states the rule; no command, agent, hook or other script reads through it, so every run reads as before. No other plugin changes.
+
+### Added
+
+- **`scripts/git-read.py`, the inert read**, a module other scripts can load and a command: `python3 git-read.py -C <repo> <subcommand> [<argument>…]`. The command makes only the git reads it lists, switches off each program the configuration names for them, fetches nothing a partial clone lacks, and then becomes git, so the output and the exit code are git's own. Exit 125 means nothing was read, with the reason on standard error, such as a subcommand it does not serve, an argument that would switch a program back on, a configuration git cannot list or override, or a `hash-object` of a path a filter driver applies to. The inert read does not cover a fetch, pull or push made on purpose, or a write, and it is not for a bare repository. A script that loads the module passes the git options its read needs, such as `-c core.quotePath=false`, as `settings`. Standard library only, Python 3.11 or newer. Its self-test builds repositories with hostile configurations and checks that each program runs under plain git and not under the inert read: 123 cases.
+- **`read-only-repos` §9, *The inert read***: the call, what exit 125 means, where a setting a read needs goes (the call takes no git option before the subcommand), and which differences a caller has to act on. It binds a read only where that read's own text makes the call.
+- **An inert read can answer differently from plain git, mostly without an error**: a submodule's uncommitted edits do not show in it, an unchanged file under a filter such as git-lfs's can read as changed, and in a partial clone something never fetched can look as if it did not exist. The script's docstring lists every case.
+
+### Changed
+
+- **`read-only-repos`**: its opening says it is also the authority for the inert read, and names §9's own recipe for the files that make the call.
+- **`docs/reference/references.md`**: the `read-only-repos.md` bullet describes the inert read and its differences, and says a command, or a script it runs, reads this way only where its own text calls that script.
+
+### Changed — the repository's instruction files (not shipped in any plugin)
+
+- **`.github/workflows/validate-catalog.yml`** runs `git-read.py --selftest`, and its copied-scripts step covers `git-read.py` and, for each copied script, also requires a copy where a plugin's `scripts/` or `hooks/` names it, beside the commands, agents and references it already read; `.claude/rules/workflows-core-bounded-run.md` states the rule and loads with `git-read.py`.
+- **`.claude/rules/workflows-core-read-only.md`** names §9 as the authority for the inert read and the script for what it sets; `.claude/rules/workflows-core.md` lists the script, and `CLAUDE.md` the script and the inert read.
+- **`docs/superpowers/to-fix.md`** narrows GIT-READ-CONFIG to the reads that have not moved, records two defects in what ships (below), and files GIT-FETCH-CONFIG: a fetch the family makes on purpose runs the transport program the repository's configuration names. The design and the maintainer's answers are in `docs/superpowers/specs/2026-12-23-git-read-config-design.md` and `-questions.md` beside it.
+
+### Known limits
+
+- **No read in the family goes through the script yet**, so the family's reads still run the programs a repository's configuration names. The reads move in later batches; `to-fix.md`'s GIT-READ-CONFIG lists them. Until then, read a repository's `.git/config` before you open one that came with its `.git` folder.
+- **Two reads that already switch some of these programs off still run others**, both defects, filed under GIT-READ-CONFIG. The status line (`/workflows-core:statusline`) and `docs-workflows`' `backlog-lines.py` run a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale. The status line also writes the index of a folder it only shows, and runs a `post-index-change` hook the configuration defines there (`hook.<name>.command`).
+- **A fetch, pull or push is not covered** (GIT-FETCH-CONFIG).
+- **When this release was cut, the self-test had been run on Linux alone**, not on macOS: it passed with git 2.56.1, 2.43.0 and 2.39.5. It does not pass with git 2.30.9: a git before 2.31 reads no `GIT_CONFIG_COUNT`, so there the script refuses, with exit 125, every read in a repository whose configuration names a filter, a merge driver or a hook.
 
 ## [1.126.0] — 2026-12-23
 
