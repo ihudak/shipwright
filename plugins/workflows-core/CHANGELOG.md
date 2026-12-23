@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.130.0] — 2026-12-23
+
+GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.75.4. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
+
+### Changed
+
+- **A file git-lfs covers that something wrote again, and may not have changed, is said to be so.** The preflight still ends at its notice of files that are not the plugin's, as for a changed one, and the notice now says which paths it could not tell; one `git status` of your own settles an unchanged one. A file just checked out or cloned is never named. `specs-git.py status` and `handoff-diff` list such paths under `unread`. A changed file is committed as before, as git-lfs's pointer.
+- **A document a gate checks that a filter covers, once written, stops at the gate**, with the `git status` that tells whether it changed.
+- **Where a filter covers the session files themselves**, as an encrypting filter over the whole repository does, landing them on the default branch from another branch, and the session branch's commit, stop and name the file, which stays in your working tree. The usual commit on the default branch still takes it.
+- **In a partial clone nothing is fetched unasked.** Where a teammate changed a session file you changed too, landing it, replaying it after a rejected push and merging it into the session branch stop, and so does the question whether a branch was squash-merged. The line prints the command that fetches what is missing, `lineage.py fetch`; run it, and the command again. The gates and the search for a key's folder print that command too, in place of a `git log -p` that ran programs the configuration names and missed what only a merge commit holds.
+
+### Fixed
+
+- **SECURITY: no line of these scripts carries a credential out of a git message.** In a partial clone whose origin's URL holds a token, `branch-merged` printed git's error whole, the token with it, while origin refused or could not be reached. Every message that quotes git now has each credential stripped before it is cut to length.
+- **A squash-merged branch is recognised under your own `diff.external`**, which made `branch-merged` answer that it was not merged.
+- **On GitLab, a push with nothing new no longer fails at random.** git died of a broken pipe writing the merge request's text to a server that does not read it then: about 4 times in 100 with a short text, always with one above 64 KB. No text is sent then, and a push that a signal ended is judged by what origin holds.
+- **A partial clone whose remote has a name that is not UTF-8 is known for one**, so a gate no longer reads a folder it lacks as absent.
+
+### Known limits
+
+- **With a git before 2.31, where your configuration defines a filter or merge driver**, these reads cannot be made, as since 1.129.0: update git.
+
 ## [1.129.1] — 2026-12-23
 
 With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.
