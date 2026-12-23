@@ -24225,6 +24225,17 @@ exit 3
             got = gl_act(env, s, "--body-file=" + BODY)
             run_next(got, env)
             say("hgl_not: an answer that is no GitLab's leaves the pull request to gh", (got.get("row") == "pushed" and got["asked"]["forge"] == "other", repr(got.get("asked"))))
+            # over https a ref carried over from a GitLab is a sign alone: where nothing was pushed, gh is asked as ever
+            r, env, s, at = pr_world("gl-sign", "reused", url="https://github.corp.example/acme/specs.git", near=True)
+            subprocess.run(["git", "-C", r.bare, "update-ref", "refs/merge-requests/7/head", at], check=True)
+            env = dict(env, **gh([pull(9, "OPEN", at)]))
+            with in_env(env):
+                p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                rec["handoff_consent"][""]["forge"] = "gitlab"
+                state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+            got = pr(env, s, "reused")
+            text = "\n".join(got.get("print") or [])  # the URL stands for a local path here, which gh cannot be asked about
+            say("hgl_sign: an https host that only holds such refs: the reused branch goes gh's way", (got.get("_rc") == 0 and "no gh target for origin" in text and "merge" not in text.replace("unmerged", ""), repr(got)))
             r, env, s, _ = gl_world("gl-plain")
             got = gl_act(env, s)
             out = run_next(got, env)

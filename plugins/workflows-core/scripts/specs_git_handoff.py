@@ -2349,6 +2349,15 @@ def _forge_of(host, root):
         return "other"
 
 
+def _forge_sure(host, root):
+    """Whether origin is a GitLab by its server's own word, no push having been answered (§2.6.2)."""
+    try:
+        at = host.forge().which(root)
+    except Exception:
+        return False
+    return at["forge"] == "gitlab" and at["sure"]
+
+
 def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge=None):
     """The end of handoff_prepare: the handoff's handoff_consent entry under <label> written afresh in the record
     <started> names -- the choice asked again, so the decline an earlier answer for the label recorded is taken off
@@ -2760,8 +2769,8 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>", or "git fetch …") -- so the call goes
     on to its JSON past its first write (§2.5's *Where the script runs the push*). <options>, §2.6.2's push options: where
     git says, in the words <none_taken>, that origin takes none, the push is made once more without them. ctx.push_said:
-    what a push that landed printed, redacted, "" where a signal ended it."""
-    ctx.push_said = ""
+    what a push that landed printed, as git printed it, never shown so; None where a signal ended it."""
+    ctx.push_said = None
     host, sb, lines = ctx.host, ctx.sb, ctx.lines
     with _as_called(ctx):
         try:
@@ -2776,7 +2785,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
                 ours = sb.rev(ctx.root, "refs/heads/" + branch)
             return ("pushed", None) if landed and landed == ours else ("failed", _ha_first(str(e)) or "git push")
     if p.returncode == 0:
-        ctx.push_said = host.redact_text(b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace"))
+        ctx.push_said = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
         return "pushed", None
     if p.returncode == 124:
         return "failed", lines.T["text.push-capped"]
@@ -2802,9 +2811,17 @@ def _ha_push_asking(ctx, branch):
             plan = forge.plan(ctx.root, branch, ctx.default, title, forge.read(ctx.given["body_file"]))
     except (forge.Stop, OSError, ValueError):
         return _ha_push(ctx, branch) + (None,)
-    outcome, reason = _ha_push(ctx, branch, [x for o in plan["options"] for x in ("-o", o)], forge.NO_OPTIONS)
+    was = {k: os.environ.get(k) for k in ("LC_ALL", "LANGUAGE")}
+    os.environ.update(LC_ALL="C", LANGUAGE="")  # git's own words are read: NO_OPTIONS, and that nothing was new
+    try:
+        outcome, reason = _ha_push(ctx, branch, [x for o in plan["options"] for x in ("-o", o)], forge.NO_OPTIONS)
+    finally:
+        for k, v in was.items():
+            os.environ.pop(k, None) if v is None else os.environ.update({k: v})
     if outcome != "pushed":
         return outcome, reason, None
+    if ctx.push_said is None:
+        return "pushed", None, {"forge": "gitlab", "request": None, "new": None, "note": "the push was ended before the server's answer was read"}
     got = forge.answer(ctx.root, plan, ctx.push_said)
     return "pushed", None, {k: got[k] for k in ("forge", "request", "note", "new")}
 
@@ -3376,7 +3393,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         first = next((x.strip() for x in misrooted if x.strip()), "specs_git: misrooted")
         return cannot(lines.fill("hand.pr.misrooted", {"<that notice's first line>": first}))
     asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
-    if consent.get("forge") == "gitlab" and asked.get("forge") != "other":  # §2.6.2: gh has nothing to say there
+    if consent.get("forge") == "gitlab" and (asked.get("forge") == "gitlab" or not asked and _forge_sure(host, root)):  # §2.6.2
         got = asked.get("request")
         if isinstance(got, dict) and got.get("open"):
             url = _hr_printable(lines, str(got["url"]))
