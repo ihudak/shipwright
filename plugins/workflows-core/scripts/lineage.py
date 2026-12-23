@@ -585,13 +585,14 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         acc += [(about, a["path"], a["blob"]) for a in _accepted_of_text(rel, text) if a.get("path") and a.get("blob")]
 
     def accepted(downstream, path, blob, recorded=None):
-        """The copy of path accepted for downstream: blob where it is one, else the newest in ref's history of those that first
-        stood there after recorded, the copy downstream was built from -- an older one was accepted for an earlier text of
-        downstream, and says nothing of this one -- or None."""
+        """The copy of path accepted for downstream: blob where it is one, else the newest of those that first stood on ref after
+        recorded, the copy downstream was built from -- an older one was accepted for an earlier text of downstream, and says
+        nothing of this one -- or None. The order is ref's own line of commits, its first parents: a pull request's copy stands
+        where it was merged, by a merge commit, a squash or a rebase, not where its commits were written."""
         blobs = {b for about, p, b in acc if p == path and (about is None or downstream in about)}
         if not blobs or blob in blobs:
             return blob if blobs else None
-        held = _held(specs, ref, path)
+        held = _held(specs, ref, path, "--first-parent")
         since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
         return next((b for b in held if b in blobs and recorded in since and since[b] > since[recorded]), None)
 
@@ -1198,12 +1199,12 @@ def _at_ref(entry):
     return entry.get("at_ref", entry["blob"])
 
 
-def _held(specs, ref, path):
+def _held(specs, ref, path, *flags):
     """The blobs ref's history holds at <path>, newest first, one put back standing at each of its places, on whichever side of a
     merge: git leaves out by default the side a merge did not take, and what a merge commit alone wrote. -m shows the second
     and, on git 2.54, the first too, so no test fails there without --full-history; it stays because it is the flag git
     documents for the first, and an older git was not tried."""
-    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "-m", "--full-history", "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
+    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
     lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
     return [blob for line in lines for blob in (line[3], line[2])]
 
@@ -2896,6 +2897,71 @@ def test_the_newest_of_several_acceptances():
         link = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, other)])["stale"][0]
         _check("not built on it", link["accepted_copy"] is None and "[AC#4]" in link["changed"], json.dumps(link))
     _with_repo(body)
+
+
+def test_the_order_in_which_copies_stood_on_the_default_branch():
+    """Two pull requests change one criterion; the one written first merges last, as a merge commit, a squash or a rebase. The
+    order that counts is the one the default branch took them in, never the one their commits were written in: a copy
+    accepted before the Epic was revised at the other is spent, and one accepted after it counts."""
+    ONE, TWO, THREE = "within one minute", "within two minutes", "within three minutes"
+    ways = {"merge": [("merge", "-q", "--no-ff", "-X", "theirs", "-m", "B", "B")],
+            "squash": [("merge", "-q", "--squash", "-X", "theirs", "B"), ("commit", "-q", "-m", "B")],
+            "rebase": [("cherry-pick", "-X", "theirs", "B")]}
+
+    def world(way, accepted_first):
+        out = {}
+
+        def body(r):
+            def at(day):
+                os.environ["GIT_COMMITTER_DATE"] = os.environ["GIT_AUTHOR_DATE"] = f"2026-01-{day:02d}T00:00:00Z"
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            epic, own = f"{folder}/epic.md", f"{folder}/specification.md"
+            here = {doc: os.path.join(r.root, doc) for doc in (epic, own)}
+            os.makedirs(os.path.join(r.root, folder))
+
+            def revised():
+                stamp(r.root, "main", here[epic], capture(r.root, "main", [r.prd], []))
+                r.commit()
+
+            def accepted():
+                accept(here[own], check(r.root, "main", [epic], accepted_from=[here[own]]))
+                r.commit()
+            at(1)
+            r.write(r.prd, PRD2)
+            r.commit()
+            r.write(epic, _epic2("- [US#2], [AC#3], [AC#4]"))
+            revised()
+            r.write(own, SPEC)
+            stamp(r.root, "main", here[own], capture(r.root, "main", [epic], []))
+            r.commit()
+            for day, name, text in ((5, "B", THREE), (10, "A", TWO)):
+                at(day)
+                r.run("switch", "-q", "-c", name, "main")
+                _edit(r, r.prd, ONE, text)
+                r.run("switch", "-q", "main")
+            at(12)
+            r.run("merge", "-q", "--no-ff", "-m", "A", "A")
+            (accepted if accepted_first else revised)()
+            at(20)
+            for step in ways[way]:
+                r.run(*step)
+            (revised if accepted_first else accepted)()
+            at(25)
+            if accepted_first:  # the Epic holds B's text: put back to A's, once accepted, it is behind again
+                _edit(r, r.prd, THREE, TWO)
+            _edit(r, r.prd, "charged once", "charged twice")
+            res = check(r.root, "main", [epic], accepted_from=[here[own]])
+            out.update(res["stale"][0], recommend=res["recommend"])
+        was = {k: os.environ.get(k) for k in ("GIT_COMMITTER_DATE", "GIT_AUTHOR_DATE")}
+        try:
+            _with_repo(body)
+        finally:
+            for k, v in was.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+        return out["changed"], out["recommend"], bool(out["accepted_copy"])
+    for way in ways:
+        _check(f"{way}: accepted, then outrun", world(way, True) == (["[AC#1]", "[AC#3]"], "stop", False), str(world(way, True)))
+        _check(f"{way}: accepted after the Epic was revised", world(way, False) == (["[AC#1]"], "proceed", True), str(world(way, False)))
 
 
 def test_specification_behind_a_decision():
