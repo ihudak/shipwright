@@ -8,7 +8,7 @@ Lists the finished documentation pages whose recorded sources have changed since
 
 **It is a list to look at, not a verdict.** The command never says that a page is right. It changes no page and moves no unit, so a page it lists comes back on every run until you bring its evidence up to date, or mark its unit `stale` ([below](#what-to-do-with-a-page-that-needs-a-look)).
 
-It does not look for what the product gained since the backlog was written, which is [`/docs-audit --refresh`](docs-audit.md)'s to find. It looks at no other `drafted` page either, since [`/docs-verify`](docs-verify.md) checks that one against today's product anyway, and it only counts the pages already marked `stale`.
+It does not look for what the product gained since the backlog was written, which is [`/docs-audit --refresh`](docs-audit.md)'s to find. It looks at no other `drafted` page either, since [`/docs-verify`](docs-verify.md) checks that one against today's product anyway, and it only names the pages already marked `stale`, and reads none of them.
 
 It classifies as **MODERATE**: each changed page is read once, on Opus unless `--enforce-model` names another model, and a program tests what the reader quotes.
 
@@ -113,7 +113,7 @@ Once a page is right, set the entry's ref to the commit it was read against, or 
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
 ```
 
-Each page is counted once, and a group with no page is left out. The last count is of the pages somebody has marked `stale` and no command has corrected yet, and names ten of them at most: run `/docs-workflows:docs-verify <unit-id>` for each, or `/docs-workflows:docs-write <unit-id>` where *(What's new)* follows the id. Under each page that needs a look, and each *What's new* page nobody has edited, stand the two lines that mark it, for you to paste into the backlog as they are. A page the reader cleared, or could not tell of, names its changed files, three at most. The last lines give today's full commit of each code repository in which a listed page has a change, read or not, or a file that moved, and of the specs repository where such a change is in an architecture decision record, or in the drafts of a *What's new* page somebody has edited. The groups the sample does not show:
+Each page is counted once, and a group with no page is left out. The last count is of the pages somebody has marked `stale` and no command has corrected yet, and names ten of them at most: run `/docs-workflows:docs-verify <unit-id>` for each, or `/docs-workflows:docs-write <unit-id>` where *(What's new)* follows the id. Where a page is blocked, that command says what to settle first. Under each page that needs a look, and each *What's new* page nobody has edited, stand the two lines that mark it, for you to paste into the backlog as they are. A page the reader cleared, or could not tell of, names its changed files, three at most. The last lines give today's full commit of each code repository in which a listed page has a change, read or not, or a file that moved, and of the specs repository where such a change is in an architecture decision record, or in the drafts of a *What's new* page somebody has edited. The groups the sample does not show:
 
 - **Changed, not read** — a change is known and was not shown to the reader: it is too large, it is not text, this clone lacks the file's contents, or the page is past the twenty a run reads.
 - **Cannot tell** — the reader could not say, or gave no answer that held.
