@@ -112,7 +112,7 @@ notes: |
   <what a reader of the run's report needs and the blocks above do not carry: an evidence path
   that did not resolve and was dropped, a `partial` scan's gap_summary, an id disambiguated
   against another, the fact that a null-ref `specs_inventory`'s surfaces were read from the
-  filesystem rather than at a ref (so drift has nothing to diff them against), the fact that no
+  filesystem rather than at a ref (so nothing recorded says what those files held), the fact that no
   `role` surface was enumerated while the role theme reached `unresolved[]`, so every `roles[]`
   here is empty for want of an axis rather than for want of a role, a kind whose every surface
   was dropped for evidence that did not resolve, and — where `existing_surfaces` was not

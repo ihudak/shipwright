@@ -3,7 +3,7 @@
 | I want to… | Go to |
 |---|---|
 | install this and set it up | [Getting started](getting-started.md) |
-| see how the ten commands fit together | [Workflow overview](workflow.md) |
+| see how the eleven commands fit together | [Workflow overview](workflow.md) |
 | know which role runs each command, and what each cost phase means | [Roles and phases](roles-and-phases.md) |
 | go from no documentation at all to a populated portal | [The documentation route](docs-workflow.md) |
 | start documenting a project that has no docs | [`/docs-init`](commands/docs-init.md) |
@@ -13,6 +13,7 @@
 | draft the page for a backlog unit, and commit it with the unit's move | [`/docs-write`](commands/docs-write.md) |
 | verify a drafted page's claims — walk a user page, or read an engineering page's in the code — and commit it with the unit's move | [`/docs-verify`](commands/docs-verify.md) |
 | prepare a user page's walk for somebody to take outside the session, then take their answers | [`/docs-verify`](commands/docs-verify.md) — `--prepare`, then without it |
+| find which finished pages a change in the code may have made wrong | [`/docs-drift`](commands/docs-drift.md) |
 | document a feature from its PRD and its shipped diffs | [`/document`](commands/document.md) |
 | make a one-off prose edit in a docs repo | [`/document`](commands/document.md) — direct mode |
 | teach this plugin what a docs repository looks like | [`/docs-profile`](commands/docs-profile.md) |
@@ -25,11 +26,11 @@
 | pick a run back up in a new session | [Resume and checkpoints](reference/resume-and-checkpoints.md) |
 | know which model a step runs on, or pin one with `--enforce-model` | [Model routing](reference/model-routing.md) |
 
-Four pages orient you before you touch a command: [Getting started](getting-started.md) installs the plugin and sets the environment variables it reads, [Workflow overview](workflow.md) shows the ten commands as one diagram, including the two modes of `/document`, [The documentation route](docs-workflow.md) is the ordered procedure from an empty repository to a populated portal — the steps that run a command and, written out in full, the ones you do by hand — and [Roles and phases](roles-and-phases.md) says which role runs each command and what each cost phase means. Every other page below documents one command, one shared subsystem, or one whole inventory.
+Four pages orient you before you touch a command: [Getting started](getting-started.md) installs the plugin and sets the environment variables it reads, [Workflow overview](workflow.md) shows the eleven commands as one diagram, including the two modes of `/document`, [The documentation route](docs-workflow.md) is the ordered procedure from an empty repository to a populated portal — the command each step runs and, written out in full, what it leaves for you to do by hand — and [Roles and phases](roles-and-phases.md) says which role runs each command and what each cost phase means. Every other page below documents one command, one shared subsystem, or one whole inventory.
 
 ## Commands
 
-- [`/docs-init`](commands/docs-init.md) — scaffold a documentation repository for a project that has none: a product-shaped page skeleton with a stub in every section, two builds over one content root, Vale, a CI workflow with the visibility gates, and the profile `/document`, `/docs-serve`, `/docs-brand`, `/docs-audit`, `/docs-write`, `/docs-capture` and `/docs-verify` read.
+- [`/docs-init`](commands/docs-init.md) — scaffold a documentation repository for a project that has none: a product-shaped page skeleton with a stub in every section, two builds over one content root, Vale, a CI workflow with the visibility gates, and the profile `/document`, `/docs-serve`, `/docs-brand`, `/docs-audit`, `/docs-write`, `/docs-capture`, `/docs-verify` and `/docs-drift` read.
 - [`/docs-profile`](commands/docs-profile.md) — scan a documentation repository and write or refresh the machine-readable profile `/document` consumes, as a reviewable pull request.
 - [`/docs-brand`](commands/docs-brand.md) — extract a logo and a rough primary/accent colour pair from a product's own code and apply them to the docs site, standalone or `--inline` from `/docs-init`.
 - [`/docs-serve`](commands/docs-serve.md) — start, stop, or check a profiled repo's dev server, and report a URL that actually opens from the host.
@@ -37,12 +38,13 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/docs-write`](commands/docs-write.md) — draft one page per backlog unit from that unit's evidence, then build it, review it — save a release version's *What's new* page, which a program writes from its drafts and no review reads — and commit it with its navigation and the unit's move to `drafted`, on a branch, offering one push.
 - [`/docs-capture`](commands/docs-capture.md) — capture a missing how-to or tutorial unit as you perform it — in the session, one question per step derived from the code, each answer kept in the unit's record and the capture resumable after a stop, or from a folder of screenshots, with a `capture.md` of numbered steps, or numbered in order with a `notes.md` you write or approve from a draft — and commit its walkthrough, its images kept in the repository and the unit's move to `captured`, on a branch, offering one push.
 - [`/docs-verify`](commands/docs-verify.md) — walk a drafted user page with you, step by step, from a walkthrough it composes or extends — or, with `--prepare`, commit that walkthrough with a checklist for a walk outside the session, whose answers a later run takes — or read a drafted engineering page's claims in the code at today's commit; apply your answers or the readings you take, then build it, review it and commit it with the unit's move to `verified`, on a branch, offering one push.
+- [`/docs-drift`](commands/docs-drift.md) — list the finished pages whose recorded sources have changed since each was read against them, with each sentence a change may have made wrong beside that change, and every page it could not compare, and why; it changes no page and moves no unit.
 - [`/document`](commands/document.md) — write or update product documentation: a one-shot direct edit, or the full keyed feature-documentation workflow.
 - [`/release-notes`](commands/release-notes.md) — draft a release-notes Summary for a resolved PRD, shaped by the destination it resolves to.
 
 ## Reference
 
-- [Agents](reference/agents.md) — the subagent inventory: what each of the fifteen agents does and which command dispatches it.
+- [Agents](reference/agents.md) — the subagent inventory: what each of the sixteen agents does and which command dispatches it.
 - [References](reference/references.md) — the reference-doc inventory under `references/`, grouped by concern.
 - [Skills](reference/references.md#skills) — the one bundled skills entry, `docs-frontmatter`: what it is for, and whether it is user-invocable.
 - [Environment](reference/environment.md) — every environment variable the plugin reads, and what it configures.
@@ -69,4 +71,4 @@ Neither pipeline plugin is a dependency in either direction; this plugin install
 
 ## Status
 
-This plugin ships 10 slash commands, 15 agents, 26 reference files and 2 hooks — and it ships one bundled skills entry, `docs-frontmatter`. `prose-style` is a declared dependency, so no style check here skips or degrades for want of it. `dev-workflows` and `product-workflows` each ship a `preload-context` hook of their own, covering their own commands; [Hooks](reference/hooks.md) says how the three plugins' hooks share a prompt.
+This plugin ships 11 slash commands, 16 agents, 26 reference files and 2 hooks — and it ships one bundled skills entry, `docs-frontmatter`. `prose-style` is a declared dependency, so no style check here skips or degrades for want of it. `dev-workflows` and `product-workflows` each ship a `preload-context` hook of their own, covering their own commands; [Hooks](reference/hooks.md) says how the three plugins' hooks share a prompt.

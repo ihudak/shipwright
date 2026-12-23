@@ -786,7 +786,7 @@ print(total)
 
 ## docs-backlog
 
-The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening.
+The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening. A fifth, on `/docs-drift`'s program, whose bullet is in `.claude/rules/docs-workflows-backlog-2.md` too, was written here from the start (2026-12-23).
 
 ### docs-backlog-shapes
 
@@ -809,6 +809,18 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 ### docs-backlog-verify
 
 **`/docs-verify` moves a unit in the one commit that holds its resolved page.** Its marker program removes the page-level marker at Phase 6, before any gate, so every gate reads the page as it will be committed. Neither writing agent removes it, so a writing agent's failed return never strips it. `--from` ends the unit on an entry another writer moved meanwhile, since a reading or a walk takes time and the script's own read is all `edit` re-checks.
+
+### docs-backlog-drift
+
+**What `/docs-drift` says of a page is `drift-compare.py`'s.** The report is worth reading only if a page it could not compare never passes for an unchanged one. The rules keep that so, and keep a comparison from asking anybody for a password.
+
+**Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape; a second reader would sooner or later take a file the backlog runs refuse, or pass over a unit they find.
+
+**Never a fetch.** The command fetches each clone once, under a time limit, before the comparison starts. In a partial clone git fetches what it lacks at a mere read, so any call of a comparison could reach a remote and ask for a password there, as a test once did in a window on the maintainer's desktop; and what git prints of a fetch that fails can hold the credential in `origin`'s URL. So the program's git can reach no remote, its messages are discarded, and the program words every cause itself.
+
+**Three answers.** In a clone made without its folders git gives nothing for a path at the recorded commit and nothing at today's, and a test of two answers reads the two nothings as equal: the page would be listed as unchanged, unread (`docs/superpowers/specs/2026-12-23-docs-drift-design.md`, *What can be compared*).
+
+**One commit for the form.** The program tests the reader's answer: each quote must stand where the reader says it does. An agent file that states another form gives answers that all fail that test, and every changed page is then listed as *cannot tell*, after two calls of the reader each.
 
 ## threat-model
 

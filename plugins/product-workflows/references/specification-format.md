@@ -146,12 +146,30 @@ person scanning the spec:
 unique+contiguous within each AC. After `Published: yes`, IDs are contracts — never silently
 change/remove; changes are traced via the specs repo's change-management (human-run). **Once the
 specification has merged, an ID is never renumbered or reused either**: `/dev-workflows:design` may
-already cite it, and `/update-spec` revises by the three rules below, never by renumbering.
+already cite it, and `/update-spec` revises by the rules below, never by renumbering.
 
 **Changing an item of a merged specification** — the rule `workflows-core:prd-format` § Changing a
 requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` and `[TCxx]`:
 
-- **A wording fix that keeps the meaning keeps the ID**, its text rewritten in place.
+- **A wording fix that keeps the meaning keeps the ID**, its text rewritten in place. **The test is by
+  cases, the old text beside the new**: it is wording only where every case either text decides, the
+  other decides the same way, so that a test written for one passes and fails on the same
+  implementations as a test written for the other. A condition, exception, actor, value, limit or
+  outcome added, dropped or changed is a change of meaning, however close the words — an exception for
+  a case that "cannot happen", a limit that "was always meant" and an open list ("among them") closed
+  to the members it names included.
+- **A change elsewhere can change an item's meaning with its own text untouched**: another item that
+  overrides, narrows or widens it, or makes an exception to it or takes one away; an ID it cites that
+  changed or was withdrawn; a term it uses. The test is the same, one of its cases decided otherwise.
+  Saying which of two items wins settles the conflict between them, but the item narrowed does not
+  keep its ID for it: it is superseded by one that states its exception itself.
+- **An item's own cases.** An item that fires on another's outcome decides only what follows once that
+  occurs: a change to when it occurs is the other item's, and naming the new ID is wording. One that
+  takes over another's set, condition or value ("each returning customer", as that one defines them)
+  changes with it. **A story** changes its meaning only where its own role, capability or benefit has to read
+  differently, never because a criterion under it changed or a term was redefined. An item nested
+  under one that takes a new ID or is withdrawn goes with it. One that fires only on the outcome of an
+  item now withdrawn can never fire again, and is withdrawn too.
 - **A change of meaning gets a new ID**: the new item takes the next free number in its scope — after
   every number already used there, superseded and withdrawn ones included — and the old item stays
   where it is, its text unchanged, its heading marked superseded.

@@ -111,7 +111,12 @@ _dsp_clean repo_name "$repo_name"
 # The working folder is any folder the session opened, and its .git/config may not be
 # the operator's: an unpacked archive or a shared folder can carry one. So no git call
 # here runs a program that config names:
-# - core.fsmonitor, which a refresh of the index runs, and the hooks are switched off;
+# - core.fsmonitor, which a refresh of the index runs, is switched off;
+# - the diff writes no index: git diff writes a refreshed one where a file was touched and not
+#   changed, whatever GIT_OPTIONAL_LOCKS says, unless diff.autoRefreshIndex is false. This folder
+#   is only shown, and a written index runs the post-index-change hooks;
+# - the hooks are off as well: core.hooksPath for the hooks folder, and hook.<name>.enabled=false
+#   for each hook the config itself defines (hook.<name>.command), which core.hooksPath leaves on;
 # - every call runs with GIT_ALLOW_PROTOCOL=none, which allows no transport whatever the
 #   config says (git 2.6.1 and later), and GIT_NO_LAZY_FETCH=1 (git 2.45.0, and the April
 #   2024 maintenance releases back to 2.39.4): a partial clone's diff fetches the blobs it
@@ -121,16 +126,25 @@ _dsp_clean repo_name "$repo_name"
 #   submodule's diff runs a git of its own under the submodule's config;
 # - a worktree read runs a filter driver's clean command whatever fsmonitor says, so every
 #   filter driver's clean, process and required key the config names, in any scope, is set to
-#   nothing, required to false, for the diff, as backlog-lines.py's _filter_overrides sets
-#   them. That includes the operator's own drivers: git-lfs, which `git lfs install` puts in
-#   global config, runs commands the repository's own config names (its lfs.extension.*), so
-#   a driver the operator trusts is no safer to run here than one the repository names. The
-#   keys go through GIT_CONFIG_COUNT, which carries a key whole where -c cannot (a driver's
-#   name holding `=` or a space), numbered after any entries the caller already set. A git
-#   before 2.31 reads no GIT_CONFIG_COUNT, so where a key is overridden the run first asks git
-#   for it under the override, and makes no diff unless git answers with nothing.
+#   nothing, required to false, for the diff. That includes the operator's own drivers:
+#   git-lfs, which `git lfs install` puts in global config, runs commands the repository's own
+#   config names (its lfs.extension.*), so a driver the operator trusts is no safer to run here
+#   than one the repository names.
+# The filter and hook keys are listed under LC_ALL=C: git matches the pattern in the caller's
+# locale, and under a UTF-8 one a name holding a byte that is not UTF-8 matches no `.` and would
+# go unlisted. Two of the caller's variables are dropped: GIT_CONFIG, which moves `git config`
+# alone to another file, so the keys listed are those the diff reads; and GIT_CONFIG_PARAMETERS,
+# the settings of a `git -c` this runs under, which would win over the overrides. The overrides
+# go through GIT_CONFIG_COUNT, which carries a key whole where -c cannot (a name holding `=`),
+# numbered after any entries the caller already set. A git before 2.31 reads no GIT_CONFIG_COUNT,
+# so where a filter is overridden the run sets a random value beside the overrides, asks git for
+# it, and makes no diff unless git answers with it: an answer for a driver's own key would not do,
+# since the config can give any key any value.
+# A git that old takes no hook from the config.
 # Where the keys cannot be read, no diff is made either, and no diff draws no velocity.
-# Optional locks are skipped, so nothing here writes the index.
+# git-read.py is the family's inert read in full; this script carries what its own calls need,
+# since starting Python on every render costs too much.
+unset GIT_CONFIG GIT_CONFIG_PARAMETERS
 _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
 
 # ── git branch (live) ─────────────────────────────────────────────────────────
@@ -152,32 +166,37 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   _git_n=${GIT_CONFIG_COUNT:-0}
   case $_git_n in ''|*[!0-9]*) _git_n=0 ;; esac
   _git_n=$((10#$_git_n))  # a leading zero would read as octal
-  # each filter driver's clean, process and required key, one a line; git config exits 1
-  # where none is set
-  _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" \
-                config -z --name-only --get-regexp '^filter\..*\.(clean|process|required)$' \
-                2>/dev/null | tr '\0' '\n'; exit "${PIPESTATUS[0]}")
+  # each filter driver's clean, process and required key and each hook's command key, one a line
+  # (no key holds a line feed); git config exits 1 where none is set
+  _git_keys=$(LC_ALL=C GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" \
+                config --name-only --get-regexp '^(filter\..*\.(clean|process|required)|hook\..*\.command)$' 2>/dev/null)
   case $? in 0|1) ;; *) _git_ok=0 ;; esac
-  # split by parameter expansion: a here-document is a temporary file on bash before 5.1
-  _git_rest=$_git_keys
-  while [ -n "$_git_rest" ]; do
-    _git_k=${_git_rest%%$'\n'*}
-    if [ "$_git_k" = "$_git_rest" ]; then _git_rest=""; else _git_rest=${_git_rest#*$'\n'}; fi
-    [ -z "$_git_k" ] && continue
-    case "$_git_k" in filter.*.required) _git_v=false ;; filter.*) _git_v=""; _git_check=$_git_k ;; *) _git_ok=0; break ;; esac
+  # split by the shell's own word splitting: taking the first line off the rest, key by key, takes
+  # seconds over a thousand keys, and a here-document is a temporary file on bash before 5.1
+  set -f; IFS=$'\n'  # -f: a driver can be named *
+  for _git_k in $_git_keys; do
+    case "$_git_k" in
+      filter.*.required) _git_v=false ;;
+      filter.*) _git_v=""; _git_check="$RANDOM$RANDOM$$" ;;
+      hook.*.command) _git_k=${_git_k%command}enabled; _git_v=false ;;
+      *) _git_ok=0; break ;;
+    esac
     _git_env+=( "GIT_CONFIG_KEY_${_git_n}=${_git_k}" "GIT_CONFIG_VALUE_${_git_n}=${_git_v}" )
     _git_n=$((_git_n + 1))
   done
-  # a git before 2.31 reads no GIT_CONFIG_COUNT, and still answers with the repository's command
+  set +f; IFS=$' \t\n'
+  # a git before 2.31 reads no GIT_CONFIG_COUNT, so it does not know the random value
   if [ "$_git_ok" = 1 ] && [ -n "$_git_check" ]; then
+    _git_env+=( "GIT_CONFIG_KEY_${_git_n}=statusline.probe" "GIT_CONFIG_VALUE_${_git_n}=${_git_check}" )
+    _git_n=$((_git_n + 1))
     _git_got=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none \
-                 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config --get "$_git_check" 2>/dev/null)
-    [ -z "$_git_got" ] || _git_ok=0
+                 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config --get statusline.probe 2>/dev/null)
+    [ "$_git_got" = "$_git_check" ] || _git_ok=0
   fi
   diff_stat=""
   [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 \
-    git -C "$cwd" "${_git_ro[@]}" diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
-  unset _git_env _git_n _git_ok _git_k _git_v _git_keys _git_rest _git_check _git_got
+    git -C "$cwd" "${_git_ro[@]}" -c diff.autoRefreshIndex=false diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
+  unset _git_env _git_n _git_ok _git_k _git_v _git_keys _git_check _git_got
   if [ -n "$diff_stat" ]; then
     ins=$(echo "$diff_stat" | grep -oE '[0-9]+ insertion' | grep -oE '[0-9]+')
     del=$(echo "$diff_stat" | grep -oE '[0-9]+ deletion'  | grep -oE '[0-9]+')

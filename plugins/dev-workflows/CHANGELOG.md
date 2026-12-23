@@ -5,6 +5,67 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.75.3] — 2026-12-23
+
+### Fixed
+
+- **SECURITY: `scripts/git-read.py`, the same fix as `workflows-core` 1.129.1's**: `tree-snapshot.py` and `run-folder.py` no longer run a filter driver where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver; nor where a repository's configuration makes its own `.git` folder its work tree and names the driver in a file it includes only there. In 4.75.2 alone.
+
+## [4.75.2] — 2026-12-23
+
+With `workflows-core` 1.129.0. No release breaks beside an older one of the other.
+
+### Changed
+
+- **The snapshots `/implement`, `/fix`, `/upgrade`, `/vuln`, `/conformance` and `/ready` take of your working tree run no program the repository's `.git/config` names.** This plugin's own copies of `tree-snapshot.py` and `run-folder.py` take them, through `git-read.py`, new here. The commands' other git calls, a plain `git status` among them, still run what the configuration names, so a repository you do not trust is no safer to work in yet. In an ordinary clone nothing looks different.
+- **A file git-lfs covers can be listed as changed though it holds what it held**, where something wrote it again: the commands say so beside it.
+- **`/design`, `/implement` and `/conformance` stop in a partial clone where the lineage check needs a document the clone never fetched**, naming the command that fetches it, and `/design` stops on an input a filter driver covers: `workflows-core` 1.129.0 has the details. `/ready` reports the check as not made.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), these reads cannot be made. `/design`, `/conformance`, `/implement`, `/fix`, `/upgrade` and `/vuln` then stop, naming the setting; update git.
+
+### Fixed
+
+- **`/implement` no longer offers to delete a submodule that a check changed inside**, which it took for a file the check had created.
+
+## [4.75.1] — 2026-12-23
+
+With `workflows-core` 1.128.2.
+
+### Changed
+
+- The `/design` page says that the comparison with the PRD's other Epics also reads the `epic.md` of an Epic nobody has specified yet.
+
+## [4.75.0] — 2026-12-23
+
+With `workflows-core` 1.128.0.
+
+### Added
+
+- **On GitLab the push opens the merge request** for `/implement`, `/fix`, `/vuln` and `/upgrade`, with its title and text and no `gh` or token; a blocked run's is a draft. A push cannot post a comment, so on a request that was open already the outcome line says to post the DO-NOT-MERGE line by hand.
+
+## [4.74.0] — 2026-12-23
+
+With `workflows-core` 1.126.0.
+
+### Added
+
+- **`/design` reads what the PRD's other Epics say**, on a per-Epic design. It asks about work they hand to this Epic, anything this one rests on that they do not hold, and one thing two designs both take, such as a default server on the same port in one nginx file: two designs that did passed their reviews apart and could not have been deployed together. It looks again before the handoff, for what others merged or pushed meanwhile. Nothing stops the run.
+- **The threat review offers another design's answer** to a deferred threat that design has taken, in place of proposing to return it to the architect.
+
+## [4.73.16] — 2026-12-23
+
+Needs `workflows-core` 1.125.0: beside an older one `/design` stops.
+
+### Fixed
+
+- **`/fix` keeps a fix that touches a sanctioned ARD deviation.** A departure from an ARD Rule that the Epic, the specification or the design records came back from the review as a `BLOCKER`, and the fix was handed to `/implement`. It is now noted for the architect. One that no document records is handed over as before.
+- **`/design`, resumed where its run folder is not** — on another machine, or in a container whose home was not kept — says which of its documents changed since the settled stages were built on them, and goes back over what rests on them.
+- **A change `/design` takes in while it works is recorded only once it is built in.** A session that ended between your answer and the edit left the change recorded as done, and nothing asked about it again.
+- **`/design` on an Epic names the first ARD or threat model that lands in the PRD folder** while it works.
+
+### Changed
+
+- The pages of `/design`, `/implement` and `/conformance` say in which cases revising first is always recommended, and that only what changed after an accepted change counts.
+
 ## [4.73.15] — 2026-12-23
 
 With `workflows-core` 1.124.1 and `docs-workflows` 1.56.9.
