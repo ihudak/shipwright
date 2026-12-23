@@ -5101,11 +5101,14 @@ def group_report_rest(tmp):
     check([(q["ask"], q["text"]) for q in asked] == [("unseen", "Not looked at, and a clean-up can remove the record and the "
           "branch by which a later run would find it:\n  PRD-12-3 (feat/x): missed checks in api and resume pointers \u2014 "
           "$SPECS_PATH is not set")] and asked[0]["stop"][-1] == "Next: set $SPECS_PATH to the top level of "
-          "github.com/acme/specs, then run /workflows-core:after-merge again \u2014 nothing was changed"
+          "your clone of github.com/acme/specs, then run /workflows-core:after-merge again \u2014 nothing was changed"
           and "  #97  merged" in asked[0]["stop"], "no specs repository: stop, and the way on")
     got = blocks(dict(blind, settled=_worded_plan(i(), repo={})["settled"]))
     check(got[2:] == ["PRD-12-3: missed checks in api and resume pointers not looked at \u2014 $SPECS_PATH is not set",
                       "Next: cannot be told: $SPECS_PATH is not set"], "cleaned up anyway: said once, and no advice that fails")
+    own = _ar().asked(_worded_plan(i(specs=home + "/notes", **nowhere), specs=unset, looked=EMPTY["looked"]))
+    _same(own[0]["stop"][-1], "Next: set $SPECS_PATH to ~/notes, then run /workflows-core:after-merge again \u2014 nothing was "
+          "changed", "one with no host is named by its path")
     asked = _ar().asked(_worded_plan(i(specs=None, **nowhere)))
     check((asked[0]["ask"], asked[0]["text"].split("\n")[1:]) == ("unseen-for-good", [
         "  PRD-12-3 (feat/x): missed checks in api and resume pointers \u2014 its record does not say which specs repository "
@@ -5206,6 +5209,8 @@ def group_report_next(tmp):
     free = "decide the retry limit, then build"
     _same(end(plan(i(), pointers=[pointer(ahead=free)]))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20" % free,
           "a line that names no command is printed as it is written")
+    _same(end(plan(i(), pointers=[pointer(ahead="a\x1b[31m\u202eb\u200bc")]))[-1].split(" \u2014")[0], "Next: a [31m b c",
+          "with no character that a terminal obeys")
     _same(end(plan(i(), pointers=[pointer(ahead="PRD fully processed")]))[-1], "Next: nothing follows in the pipeline",
           "the pipeline is done")
     waits = "once every Epic has merged: /dev-workflows:conformance PRD-12 (PE)"

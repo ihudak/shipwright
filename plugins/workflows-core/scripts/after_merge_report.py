@@ -41,7 +41,8 @@ SHOWN = 160  # characters of another pointer's next step
 UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status",
               "capped": "The hosting service did not answer in time, so git alone was asked.",
               "malformed": "The hosting service's answer could not be read, so git alone was asked."}
-_UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]+")
+# What a terminal obeys rather than shows: control characters, the marks that turn or join text, and lone surrogates.
+_UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]+")
 
 
 def short(path):
@@ -376,8 +377,9 @@ def _unlooked(plan):
                                "look at the %s of %s yourself" % (_and(what), key), False)
         elif specs["why"]:
             why, later = specs["why"], True
-            way = "set $SPECS_PATH to the top level of " + (short(item["specs"]) if item["specs"] else
-                                                            "the specs repository that holds " + key)
+            whose = item["specs"] or ""
+            way = "set $SPECS_PATH to " + (short(whose) if whose.startswith("/") else "the top level of " + (
+                "your clone of " + whose if whose else "the specs repository that holds " + key))
         elif not item["folder"]:
             why, later = "no one folder on the specs repository's default branch carries " + key, True
             way = "see to it that one folder there carries " + key
