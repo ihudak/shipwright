@@ -5711,6 +5711,51 @@ def group_report_next(tmp):
           "Next: /dev-workflows:implement a [31m b c", "with no character that a terminal obeys")
     _same(end(plan(i(), pointers=[pointer(ahead="PRD fully processed")]))[-1], "Next: nothing follows in the pipeline",
           "the pipeline is done")
+    # What a command writes behind its step while its pull request is open: next-phase-offer's merge clause.
+    table = _read(HERE, os.pardir, "references", "next-phase-offer.md").split("| `<merge-clause>` resolves to |\n|---|---|\n")[1]
+    rows = table.split("\n\n", 1)[0].split("\n")
+    said = [row.group(1) for row in (re.fullmatch(r"\|[^|]+\| `(\(.+\))` \|", row) for row in rows) if row]
+    _same(set(ar.CLAUSES), set(said), "each value that next-phase-offer gives the merge clause is known here, and no other")
+    check(len(said) == len(rows) > 9, "and each row of its table was read")
+    build, day = "/dev-workflows:implement PRD-12-3 (Dev)", " \u2014 from the resume pointer of 2026-12-20"
+    handed = dict(kind="specs", command="/dev-workflows:design", branch="design/PRD-12-3-x")
+    done, clause = i(pr=481, merged_at="2026-12-21T09:00:00Z", **handed), "(once the pull request above is merged)"
+    behind, named = "written before #481 merged", "(once you open the pull request for %s and it is merged)"
+
+    def after(ahead, *items, **kw):
+        return end(plan(*items or (done,), pointers=[pointer(ahead=ahead, **kw)]))[-1].split("\n")[0]
+
+    _same(after("`%s` %s" % (build, clause)), "Next: " + build + day, "a clause that waits for the pull request this run "
+          "found merged is left out")
+    _same(after("%s %s" % (build, clause), dict(done, merged_at=None, evidence="git", host_answer="gitlab")), "Next: " + build
+          + day, "on git's word too")
+    _same(after("%s %s" % (build, named % "design/PRD-12-3-x")), "Next: " + build + day, "one that names the branch, by it")
+    _same(after("%s %s" % (build, named % "spec/PRD-12-3-x")), "Next: %s %s%s, %s" % (
+        build, named % "spec/PRD-12-3-x", day, behind), "but not another branch's")
+    _same(after(build + " (once PR #14 is merged)"), "Next: %s (once PR #14 is merged)%s, %s" % (build, day, behind),
+          "any other condition stays, with when it was written")
+    _same(after(build + " (once PR #14 is merged)", dict(done, merged_at=None)), "Next: %s (once PR #14 is merged)%s" % (
+        build, day), "which is said only where the time of the merge is known")
+    _same(after(build + " (once PR #14 is merged)", at="2026-12-22"), "Next: %s (once PR #14 is merged) \u2014 from the resume "
+          "pointer of 2026-12-22" % build, "and only of one that is older")
+    _same(after("/dev-workflows:design PRD-12-4, or /product-workflows:epics PRD-12 %s" % clause),
+          "Next: /dev-workflows:design PRD-12-4, or /product-workflows:epics PRD-12" + day, "behind the second of two steps")
+    code = i(at="2026-12-19T10:00:00Z", merged_at="2026-12-21T10:00:00Z")
+    still = dict(done, state="open", merged_at=None)
+    _same(after("%s %s" % (build, clause), still, code), "Next: merge #481, then " + build + day, "one whose pull request is "
+          "still to merge: that stands in front")
+    _same(after("/dev-workflows:design PRD-12-4 " + clause, still, code), "Next: /dev-workflows:design PRD-12-4 %s%s, written "
+          "before #97 merged" % (clause, day), "and where it does not, the clause stays")
+    _same(after("%s %s" % (build, clause), code), "Next: %s %s%s, written before #97 merged" % (build, clause, day),
+          "as it does where the run holds no such pull request")
+    _same(after("%s %s" % (build, clause), dict(done, pr=29, branch="spec/PRD-12-3-x"), dict(done, state="closed", merged_at=None)),
+          "Next: %s %s%s, written before #29 merged" % (build, clause, day), "or where the newest one was closed, whatever "
+          "merged before it")
+    away = "(once this run's artifacts reach the default branch \u2014 they are written but not there)"
+    _same(after("%s %s" % (build, away)), "Next: %s %s%s, %s" % (build, away, day, behind), "one that waits for more than a "
+          "pull request stays")
+    check("next step: %s %s" % (build, clause) in end(plan(i("open", kind="docs"), pointers=[pointer(ahead=build + " " + clause)]))[0],
+          "the pointer's own line shows it whole")
     waits = "/dev-workflows:conformance PRD-12 (PE), once every Epic has merged"
     _same(end(plan(i(), pointers=[pointer(ahead=waits)]))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20\n"
           "Context: handing to the PE \u2192 /clear" % waits, "a condition stands with its command")

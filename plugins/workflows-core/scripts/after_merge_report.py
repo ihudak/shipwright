@@ -16,10 +16,11 @@ is the first of these there is:
     belongs before that merge, or else what that pull request needs. Not where the unit's own pointer, below, opens with
     other work on its key, such as the fix a conformance run asked for: that code is not ready to merge;
   - its own newest open resume pointer's, the one whose title ends on its key. A Next step line that opens with a command
-    is the step, as it is written there. Where that command is a check of work that has merged, the first that has not run
-    stands for it, in the form that still works. Not where it has run since, a check or by a branch this run holds for it
-    on that key and later than the pointer; nor where it is this command. Any other line can ask for the very merge this
-    run found, so it stands in the pointer's own line, and the step sends there;
+    is the step, as it is written there, without a clause of CLAUSES that this run settles. Where that command is a check
+    of work that has merged, the first that has not run stands for it, in the form that still works. Not where it has run
+    since, a check or by a branch this run holds for it on that key and later than the pointer; nor where it is this
+    command. Any other line can ask for the very merge this run found, so it stands in the pointer's own line, and the
+    step sends there;
   - _above, where the folder holds any open pointer: another's step is not this unit's;
   - what next-phase-offer's routing graph gives, which a run reads and this module does not: None here.
 """
@@ -51,6 +52,28 @@ UNBLOCK = {"put them aside, or commit them on another branch":
            "let it finish, or, where it is over, run this in a new session":
            "let the other run in %s finish, or, where it is over, start a new session"}
 LOOK = "put right what the line on %s names"
+# What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
+# word, and whether the merge of the pull request it means is all that it waits for.
+CLAUSES = {
+    "(once the pull request above is merged)": True,
+    "(once you open the pull request for <branch> and it is merged)": True,
+    "(once <default> is pushed to origin, the pull request for <branch> opened into it, and merged)": True,
+    "(once <branch> is pushed, its pull request opened, and merged)": True,
+    "(once <branch> is pushed \u2014 this identity may not push to origin \u2014 its pull request opened, and merged)": True,
+    "(once <branch> is merged into the default branch \u2014 this specs repo has no remote, so no pull request will do it)": True,
+    "(once origin can be reached and <branch> is pushed, its pull request opened, and merged)": True,
+    "(once the deliverable staged on <branch> is committed, pushed and its pull request merged)": True,
+    "(its inputs sit on <current>, unmerged \u2014 it waits until <current> reaches the default branch)": True,
+    "(the default branch changed its inputs after <current> was cut \u2014 merge the default branch into <current>, or run it "
+    "from the default branch)": True,
+    "(the default branch changed its inputs since your local copy of it \u2014 pull <default>, then run it)": False,
+    "(its inputs are already on the default branch \u2014 you can run it now)": False,
+    "(once this run's artifacts reach the default branch \u2014 they are written but not there)": False,
+    "(once this run's artifacts reach the default branch \u2014 the handoff did not finish)": False,
+    "(once <branch>'s pull request, opened where it has none, is merged, or it is closed and <branch> deleted, and this run's "
+    "artifacts reach the default branch)": False,
+    "(once this phase's artifacts are on the default branch)": False}
+_WAITS = re.compile(r"\b(?:once|until|after|when|if|before|merged?)\b")  # a word by which a step can hang on something
 UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status",
               "capped": "The hosting service did not answer in time, so git alone was asked.",
               "malformed": "The hosting service's answer could not be read, so git alone was asked.",
@@ -572,6 +595,42 @@ def _already(plan, key, text):
     return list(dict.fromkeys(out))
 
 
+def _clause(value):
+    """<value> of CLAUSES as a pattern, with what stands before it; each placeholder is one word, the same one each time."""
+    out, seen = r"\s*", set()
+    for part in re.split(r"(<[a-z]+>)", value):
+        name = part[1:-1]
+        out += re.escape(part) if part[:1] != "<" else "(?P=%s)" % name if name in seen else r"(?P<%s>\S+)" % name
+        seen.add(name)
+    return out
+
+
+def _stands(plan, key, pointer, lead):
+    """The step of <pointer>, the unit <key>'s, which opens with <lead>, as it stands now: without a merge clause that waits
+    for a pull request which has merged, or which _with_merge puts in front. That is the unit's newest in the specs
+    repository, whose run wrote the pointer, or the one whose branch the clause names."""
+    own = [i for i in plan["items"] if i["kind"] == "specs" and i["key"] == key]
+    front = next((i for i in own if i["state"] not in ("merged", "closed") and not _nothing_left(i)), None)
+    done = [i for i in own if i["state"] == "merged" or i is front and lead[1] == key]
+
+    def told(match):
+        branch = next(filter(None, map(match.groupdict().get, ("branch", "current"))), None)
+        return "" if any(i["branch"] == branch if branch else i is own[-1] for i in done) else match.group(0)
+
+    text = pointer["next"].replace("`", "")
+    for value in [value for value, alone in CLAUSES.items() if alone]:
+        text = re.sub(_clause(value), told, text)
+    return _shown(text)
+
+
+def _source(plan, key, pointer, text):
+    """Where <text>, a step, is from; with a condition in it, also which merges of the unit it was written before."""
+    said = "from the resume pointer of " + pointer["day"] if pointer["day"] else "from its resume pointer"
+    since = [_name(i) for i in _merged(plan) if i["key"] == key and i["merged_at"] and pointer["at"]
+             and i["merged_at"] > pointer["at"]]
+    return " \u2014 %s%s" % (said, ", written before %s merged" % _and(since) if since and _WAITS.search(text) else "")
+
+
 def _role(plan, command, key):
     """Who runs <command> on <key>, None where that is not known."""
     if command == CONFORM and key:
@@ -629,9 +688,9 @@ def _steps(plan):
                 got["pointer"] = None
             else:
                 got["why"], got["commands"] = "its next step stands below", [tuple(c) for c in pointer["commands"]]
-                got["text"] = _with_merge(waiting, lead, _shown(pointer["next"]))
-                got["step"] = got["text"] + (" \u2014 from the resume pointer of " + pointer["day"] if pointer["day"] else
-                                             " \u2014 from its resume pointer")
+                text = _stands(plan, key, pointer, lead)
+                got["text"] = _with_merge(waiting, lead, text)
+                got["step"] = got["text"] + _source(plan, key, pointer, text)
         if got["step"] is None and plan["looked"]["folders"][got["folder"]]["pointers"]:
             got["step"] = got["text"] = _above(plan)
         elif got["step"] is None and command is None:
