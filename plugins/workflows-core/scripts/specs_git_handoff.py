@@ -86,6 +86,10 @@ class _Unread(Exception):
     (phase-handoff §3.6, *A partial clone*). Its text is git's first line, redacted."""
 
 
+class _Filtered(_Unread):
+    """A copy the gate did not read because a filter driver applies to it: row G, in that form of its Fix."""
+
+
 @contextlib.contextmanager
 def _no_lazy_fetch():
     """GIT_NO_LAZY_FETCH=1 in the environment every git call inherits, for the gate's reads: a partial clone fetches
@@ -231,12 +235,12 @@ def _matches(host, root, ref, path):
         if os.path.islink(os.path.join(root, path)):
             return False, True
         if host.sb.filtered_paths(root, [path]):
-            raise _Unread(host.redact_text(host.sb.UNREAD % path))
+            raise _Filtered(host.redact_text(host.sb.UNREAD % path))
         return _oid(host, root, "hash-object", "--", path) == _oid(host, root, "rev-parse", "--verify", "--quiet",
                                                                     _obj(ref, path)), True
     changed, unread = _changed(host, root, ref, [_spec(path)])
     if unread:
-        raise _Unread(host.redact_text(host.sb.UNREAD % path))
+        raise _Filtered(host.redact_text(host.sb.UNREAD % path))
     return not changed, False
 
 
@@ -459,7 +463,7 @@ def _require_on_main(ctx):
         if _holds(host, ctx.root, ctx.ref, ctx.path, partial):
             return _on_ref(ctx)
         carrier = _carrier(host, ctx.root, ctx.path, partial)
-    except _Unread as e:  # G: a read failed in a partial clone -- a copy compared, or a tree on the way (§3.6)
+    except _Unread as e:  # G: a read failed in a partial clone, or a filter driver applies to the copy (§3.6)
         return _unread(ctx, e)
     if carrier is None:  # F
         return done("F", on_main="absent")
@@ -476,9 +480,11 @@ def _require_on_main(ctx):
 
 
 def _unread(ctx, e):
-    """Row G on a read that failed in a partial clone (§3.6), its finding naming git's line."""
+    """Row G on a read that failed in a partial clone (§3.6), its finding naming git's line, or on a copy a filter
+    driver applies to, its finding naming that."""
     finding = ctx.lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": str(e)}))
-    return ctx.done("G", finding, [ctx.path], form=lambda: _form_g(ctx, unread=True))
+    unread = "filtered" if isinstance(e, _Filtered) else "partial"
+    return ctx.done("G", finding, [ctx.path], form=lambda: _form_g(ctx, unread=unread))
 
 
 def _on_ref(ctx):
@@ -1035,12 +1041,15 @@ def _form_i(ctx):
     return fix
 
 
-def _form_g(ctx, unread=False):
-    """§4.4's G: on a read that failed in a partial clone, the read that fetches what it lacks, over every ref the gate
+def _form_g(ctx, unread=None):
+    """§4.4's G: on a copy a filter driver applies to (<unread> "filtered"), the status that runs it; on a read that
+    failed in a partial clone ("partial"), the read that fetches what it lacks, over every ref the gate
     reads -- every branch, local and origin's, and HEAD -- since the read that failed may be the plugin-branch scan's;
     else, where <default-ref> does not exist, the first cause that holds -- <default> with no commit here (an empty
     commit, --only, so it takes nothing the index holds); origin never fetched, or the start's fetch failed;
     origin/HEAD unset and <default> neither main nor master; origin not holding <default>."""
+    if unread == "filtered":
+        return [_say(ctx, "rom.stop.g.filter.say"), _cmd(ctx, "rom.stop.g.filter")]
     if unread:
         return [_say(ctx, "rom.stop.g.read.say"), _cmd(ctx, "rom.stop.g.read")]
     sb, root, origin = ctx.sb, ctx.root, ctx.remote == "origin"
@@ -2771,7 +2780,9 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     pulled, merged or pushed again (PH §1 rule 4). A signal that ends either (git_bounded raising, the harness
     stopping the call) is read from refs/remotes/origin/<branch>: (pushed, None) where it names refs/heads/<branch>'s
     commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>", or "git fetch …") -- so the call goes
-    on to its JSON past its first write (§2.5's *Where the script runs the push*). <options>, §2.6.2's push options: where
+    on to its JSON past its first write (§2.5's *Where the script runs the push*). A push git ended by a signal of its
+    own, as SIGPIPE ends one, is judged by what origin holds (_ha_origin_holds, else refs/remotes/origin/<branch>):
+    (pushed, None) where that is our commit, else (failed, "git push ended by signal <n>"). <options>, §2.6.2's push options: where
     git says, in the words <none_taken>, that origin takes none, the push is made once more without them. ctx.push_said:
     what a push that landed printed, as git printed it, never shown so; None where a signal ended it."""
     ctx.push_said = None
@@ -2788,6 +2799,13 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
                 landed = sb.rev(ctx.root, "refs/remotes/origin/" + branch)
                 ours = sb.rev(ctx.root, "refs/heads/" + branch)
             return ("pushed", None) if landed and landed == ours else ("failed", _ha_first(str(e)) or "git push")
+    if p.returncode < 0:  # git ended by a signal of its own: the exit says nothing about what origin took
+        with _as_called(ctx):
+            seen = _ha_origin_holds(ctx, branch)
+            if seen is None:
+                seen = sb.rev(ctx.root, "refs/remotes/origin/" + branch) or ""
+            ours = sb.rev(ctx.root, "refs/heads/" + branch)
+        return ("pushed", None) if ours and seen == ours else ("failed", "git push ended by signal %d" % -p.returncode)
     if p.returncode == 0:
         ctx.push_said = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
         return "pushed", None
@@ -2800,6 +2818,20 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         return "refused", access
     why = next((x for x in said if x.startswith("!") or x.lower().startswith(("error:", "fatal:"))), None)
     return "failed", why or (said[0] if said else "git exited %d" % p.returncode)
+
+
+def _ha_origin_holds(ctx, branch):
+    """The commit origin's <branch> names now, asked of origin (ls-remote, capped at LS_REMOTE_CAP): "" where origin has
+    no such branch, None where that could not be read."""
+    ref = "refs/heads/" + branch
+    try:
+        r = ctx.sb.git_bounded(ctx.root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", ref)
+    except ctx.host.not_run:
+        return None
+    if r.returncode == 2:
+        return ""
+    found = [x.split("\t")[0] for x in r.stdout.decode("utf-8", "replace").splitlines() if x.split("\t")[1:] == [ref]]
+    return found[0] if r.returncode == 0 and found else None
 
 
 def _ha_push_asking(ctx, branch):

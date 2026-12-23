@@ -17022,6 +17022,27 @@ def selftest(groups=None):
                     "lets the gate read on" % flt,
                     (ok and (got.get("finding") or "").startswith("git could not read %s here (" % PRD) and fixed
                      and after.get("row") == "C", why or repr((fixed, after.get("row"), after.get("finding")))))
+            r, env = rworld("g-filter")
+            with open(os.path.join(r.path, ".git", "info", "attributes"), "a", encoding="utf-8") as fh:
+                fh.write("*.md filter=x\n")
+            r.git("config", "filter.x.clean", "sed s/^/~/")  # stored in another form, as git-lfs stores a pointer
+            r.git("config", "filter.x.smudge", "sed s/^~//")
+            r.git("add", "--renormalize", PRD)
+            r.git("commit", "-q", "-m", "ACME-1 the PRD as the driver stores it")
+            r.git("push", "-q", "origin", "main")
+            os.utime(os.path.join(r.path, PRD), ns=(10 ** 18, 10 ** 18))  # unchanged, and no longer as recorded
+            got = rom(env, "--prefix", "spec")
+            v = V(r)
+            ok, why = stop_ok(got, "G", got.get("finding") or "",
+                              [S("rom.stop.g.filter.say"), C("rom.stop.g.filter")], v)
+            seen = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], cwd=tmp, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, env=dict(os.environ, **env))
+            after = rom(env, "--prefix", "spec")
+            say("rom_stop_g_filtered: a copy a filter driver applies to and no read can tell: row G's filter form, "
+                "whose status lists nothing for an unchanged copy, and the re-run passes",
+                (ok and "a filter driver applies to it" in (got.get("finding") or "") and seen.returncode == 0
+                 and seen.stdout == b"" and after.get("row") == "A",
+                 why or repr((seen.stdout, seen.stderr, after.get("row"), after.get("finding")))))
             r, env = rworld("g-carrier")
             r.git("switch", "-q", "-c", SPEC)
             r.write(EPIC, "# Spec\n")
@@ -23813,6 +23834,31 @@ exec '%s' "$@"
                  and "ha-no-such-inputs" not in got["_err"] and entry(env).get("acted") is False
                  and standing(r) == before, repr(got)))
 
+        # hact_push_pipe_landed, hact_push_pipe_lost: a push git ended by a signal of its own, as SIGPIPE ends one: what
+        # origin holds settles it, asked of origin, since the remote-tracking ref can be left behind
+        def push_pipe():
+            real = os.path.join(guard, "git")
+            for name, run, landed in (("pipe-landed", "'%s' \"$@\" >/dev/null 2>&1; '%s' -C \"$SPECS_PATH\" update-ref -d "
+                                       "refs/remotes/origin/%s; " % (real, real, OWN), True),
+                                      ("pipe-lost", "", False)):
+                r, env, s = ha_world(name)
+                d = os.path.join(tmp, "ha-wrap-" + name)
+                os.makedirs(d)
+                hook(os.path.join(d, "git"), 'case " $* " in *" push -u origin "*) %skill -PIPE $$ ;; esac\n'
+                     "exec '%s' \"$@\"\n" % (run, real))
+                got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s)
+                if landed:
+                    say("hact_push_pipe_landed: the push landed and git was then ended by SIGPIPE, its tracking ref gone: "
+                        "pushed, read from origin",
+                        (moved(got, OWN, "create", "head") and on_origin(r, OWN) == tip(r), repr(got)))
+                    continue
+                line = filled(PUSH_FAILED, r, tip(r)).replace("<reason>", "git push ended by signal %d" % signal.SIGPIPE)
+                say("hact_push_pipe_lost: git ended by SIGPIPE before it pushed: Push failed, its reason the signal",
+                    (moved(got, OWN, "create", "head", row="push-failed") and got.get("print") == [line] + beneath([NEW])
+                     and on_origin(r, OWN) is None, repr(got)))
+
+        case("hact_push_pipe", push_pipe)
+
         # hact_push_fetches_first, hact_push_fetch_failed: §2.5's fetch of <default> before the push. origin's main, moved
         # from another clone since the run's last fetch, holds a commit this clone lacks, so git would find no commit in
         # common and send the whole history; fetched first, the push sends the branch's own commits. A fetch that fails
@@ -24243,6 +24289,21 @@ exit 3
             out = run_next(got, env)
             say("hgl_no_body: act given no body file pushes plainly, and pr says how to open one, with the page that does",
                 (out.get("row") == "pr-not-opened" and "new?merge_request" in "\n".join(out.get("print") or []) and logged(env) == [], repr(out)))
+            # origin already holds the branch at the commit (a hook pushed it): no option is sent, and the answer is read
+            for name, made, request in (("gl-held", "", None), ("gl-held-mr", "git -C '%s' update-ref "
+                                        "refs/merge-requests/3/head refs/heads/" + OWN + "\n", 3)):
+                r, env, s, _ = gl_world(name)
+                hook(os.path.join(r.path, ".git", "hooks", "post-commit"),
+                     "git push -q origin HEAD >/dev/null 2>&1\n" + (made % r.bare if made else ""))
+                got = gl_act(env, s, "--body-file=" + BODY)
+                asked = got.get("asked") or {}
+                say("hgl_%s: nothing new to push: a plain push, the note naming that no request was asked for, or the "
+                    "request already there" % name[3:].replace("-", "_"),
+                    (got.get("row") == "pushed" and ((asked.get("request") or {}).get("number") == request
+                          and asked.get("note") == "nothing new was pushed, so GitLab did not say whether it is still open"
+                          if request else asked.get("request") is None
+                          and asked.get("note") == "nothing new was pushed, so no merge request was asked for"),
+                     repr(got)))
             r, env, s, asked = gl_world("gl-github", GH_URL, "pushInsteadOf")
             say("hgl_github: a github.com origin is github, with no probe over ssh", (asked.get("forge") == "github", repr(asked)))
             for mode in ("reused", "earlier"):
@@ -30323,10 +30384,12 @@ exit 3
         case("te_error_path", error_path)
         case("te_pinned", pinned)
 
-    def clean_env_inert(session=None):
+    def clean_env_inert(session=None, home=None):
         e = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_SESSION_ID"}
         if session:
             e["CLAUDE_CODE_SESSION_ID"] = session
+        if home:  # a run's state is kept under HOME, which two runs of this selftest must not share
+            e["HOME"] = home
         return e
 
     def scenarios_inert(tmp):
@@ -30502,7 +30565,7 @@ exit 3
                  ("require-on-main", ("require-on-main", "--command", "/design", "--path=" + prd)))
         for name, args in calls:
             fresh()
-            got = cli("--specs", r.path, *args, env=clean_env_inert("s-inert"))
+            got = cli("--specs", r.path, *args, env=clean_env_inert("s-inert", os.path.join(base, "home")))
             check(got.get("_rc") == 0, "i_hostile_%s: did not run (%r)" % (name, got))
             ran = marked()
             check(ran == [], "i_hostile_%s: ran %r" % (name, ran))
@@ -30643,7 +30706,7 @@ exit 3
 
         r = lfs_repo("lfs-g1")
         touch(r, "deck.bin")
-        env = clean_env_inert("s-inert-g1")
+        env = clean_env_inert("s-inert-g1", os.path.join(base, "home-g1"))
         got = cli("--specs", r.path, "start", "--command", "/design", env=env)
         said = "\n".join(got.get("print", []))
         check("a filter driver applies to deck.bin" in said and "update-index" not in said,
@@ -30737,6 +30800,65 @@ exit 3
                 said = raised(lambda: sb.tree_with(path, up.git("rev-parse", "HEAD^{tree}"),
                                                    ["100644 %s\t%s" % (new, "specifications/PRD-A-1-x/new.md")]))
                 check(said is None, "i_partial_write_tree: a tree over blobs the clone lacks is not written (%r)" % said)
+
+        # --- what these scripts quote of git carries no credential: a stand-in prints one, since no read here fetches ---
+        fake = os.path.join(base, "quote-bin")
+        os.makedirs(fake)
+        said, porcelain = os.path.join(base, "quote-said"), os.path.join(base, "quote-porcelain")
+        with open(os.path.join(fake, "git"), "w", encoding="utf-8") as fh:
+            fh.write("#!%s\nimport os, sys\na, i = sys.argv[1:], 0\n"
+                     "while i < len(a) and a[i].startswith('-'):\n    i += 2 if a[i] in ('-C', '-c') else 1\n"
+                     "want = os.environ.get('FAKE_GIT', '').split()\n"
+                     "if want and a[i:i + 1] == want[:1] and all(w in ' '.join(a[i:]) for w in want[1:]):\n"
+                     "    if want[0] == 'push':\n        sys.stdout.write(open(%r).read())\n"
+                     "    sys.stderr.write(open(%r).read())\n    sys.exit(1 if want[0] in ('push', 'branch') else 128)\n"
+                     "os.execv(%r, ['git', *a])\n" % (sys.executable, porcelain, said, shutil.which("git")))
+        os.chmod(os.path.join(fake, "git"), 0o755)
+        q = new_repo(base, "quoted")
+        origin = os.path.join(base, "quoted.git")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", origin], check=True)
+        q.git("remote", "add", "origin", origin)
+        q.git("push", "-q", "origin", "main")
+        q.git("fetch", "-q", "origin")
+        q.git("switch", "-q", "-c", "prd/A-1-x")
+        q.write("specifications/PRD-A-1-x/follow-ups.md", "prd\n")
+        q.commit_all("A-1 prd")
+        q.git("push", "-q", "origin", "prd/A-1-x")
+        q.write("specifications/PRD-A-1-x/follow-ups.md", "prd more\n")
+        q.commit_all("A-1 more")
+        path = fake + os.pathsep + os.environ.get("PATH", "")
+        forms = (("plain", "'https://user:SEKRET1@example.invalid/r.git/'"),
+                 ("long", "'https://user:SEKRET2%s@example.invalid/r.git/'" % ("x" * 400)),
+                 ("spaced", "'https://user:SEK RET3@example.invalid/r.git/'"))
+
+        def clean(label, text):
+            check("example.invalid" in text and not any(s in text for s in ("SEK", "RET3", "xxxxxxxx")),
+                  "%s: %r" % (label, text[:400]))
+
+        for form, url in forms:
+            with open(said, "w", encoding="utf-8") as fh:
+                fh.write("fatal: unable to access %s\n" % url)
+            for label, sub, args, script in (
+                    ("branch_merged", "diff", ("branch-merged", "--ref", "prd/A-1-x", "--default-ref", "main"), me),
+                    ("status", "status", ("status",), me),
+                    ("session_branch", "rev-parse", ("mode", "--default", "main"), os.path.join(HERE, "session-branch.py"))):
+                got = cli("--specs", q.path, *args, script=script, env={"PATH": path, "FAKE_GIT": sub})
+                clean("i_quote_%s_%s" % (label, form), got["_err"] + got.get("_stdout", ""))
+            with open(porcelain, "w", encoding="utf-8") as fh:
+                fh.write("To origin\n!\tx:refs/heads/prd/A-1-x\t[remote rejected] (hook said %s)\nDone\n" % url)
+            with in_env({"PATH": path, "FAKE_GIT": "push"}):
+                got = sb.replay(q.path, "prd/A-1-x", None, False)
+            clean("i_quote_replay_push_%s" % form, got["porcelain"] or "")
+            check((got["porcelain"] or "").startswith("!\tx:refs/heads/prd/A-1-x\t[remote rejected] (hook said "),
+                  "i_quote_replay_line_%s: the status line is not kept (%r)" % (form, got["porcelain"]))
+        for form, url in forms:
+            with open(said, "w", encoding="utf-8") as fh:
+                fh.write("error: could not set upstream of %s\n" % url)
+            q.write("specifications/PRD-A-1-x/follow-ups.md", "prd %s\n" % form)
+            q.commit_all("A-1 %s" % form)
+            with in_env({"PATH": path, "FAKE_GIT": "branch --set-upstream-to"}):
+                got = sb.replay(q.path, "prd/A-1-x", None, True)
+            clean("i_quote_upstream_%s" % form, got["upstream_error"] or repr(got))
 
     def scenarios_selftest(tmp):
         """The selftest's own command line: one group alone, the partial line, the refusals, and the file's absence."""

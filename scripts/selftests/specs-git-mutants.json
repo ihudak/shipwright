@@ -746,7 +746,7 @@
   {
     "id": "redact_text_next_url",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            horizon = runs[of_run[nxt[k]]][0] if nxt[k] < len(occ) else len(text)",
     "new": "            horizon = len(text)",
     "fails": "redact-url: --text redacts every URL of its stdin"
@@ -754,7 +754,7 @@
   {
     "id": "redact_text_own_run",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            horizon = runs[of_run[nxt[k]]][0] if nxt[k] < len(occ) else len(text)",
     "new": "            horizon = runs[of_run[k]][0] + len(runs[of_run[k]][1])",
     "fails": "redact-text: the re-check's \"fatal: unable to access 'https://alice:SEK/R IT@"
@@ -762,7 +762,7 @@
   {
     "id": "redact_text_unclean_prefix",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            begin = i + 3 if scheme_word.match(text, s0, i) else s0",
     "new": "            begin = i + 3",
     "fails": "redact-text: the re-check's 'fatal: \\'SEKUSER:)://"
@@ -770,7 +770,7 @@
   {
     "id": "redact_text_ssh_login",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                if (more >= 0 and (at_next < 0 or more < at_next)) or (at_next < 0 and more < 0 and not cut):",
     "new": "                if False:",
     "fails": "redact-text: 'specs_origin: recorded ssh://alice@"
@@ -778,7 +778,7 @@
   {
     "id": "redact_text_ssh_one_at",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                if (more >= 0 and (at_next < 0 or more < at_next)) or (at_next < 0 and more < 0 and not cut):",
     "new": "                if more >= 0 or not cut:",
     "fails": "redact-text: the re-check's 'ssh://alice@host/x alice:SEKRIT@y:z'"
@@ -786,7 +786,7 @@
   {
     "id": "redact_text_cap",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    cut = len(text) > cap",
     "new": "    cut = False",
     "fails": "redact-text: ://, 1600000 characters"
@@ -794,7 +794,7 @@
   {
     "id": "redact_text_cut_url",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                keep_end = begin",
     "new": "                keep_end = len(text)",
     "fails": "redact-text: text past the cut, 'RRRR"
@@ -802,7 +802,7 @@
   {
     "id": "redact_text_cut_scp",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                keep_end = runs[-1][0] if back is None else min(back, runs[-1][0])",
     "new": "                keep_end = len(text)",
     "fails": "redact-text: text past the cut, 'wwww"
@@ -810,7 +810,7 @@
   {
     "id": "redact_text_scp_password",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            if not plain.match(seg[ld:at]):",
     "new": "            if False:",
     "fails": "redact-text: \"fatal: 'usr7:FAKE0000@git.example.com:org/repo.git' does not appear to be a git repository\" gives"
@@ -818,7 +818,7 @@
   {
     "id": "redact_text_scp_login_kept",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            if not plain.match(seg[ld:at]):",
     "new": "            if True:",
     "fails": "redact-text: 'To git@github.com:o/r.git' holds no credential and is kept"
@@ -826,7 +826,7 @@
   {
     "id": "redact_text_scp_space",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            back = reach(k)",
     "new": "            back = None",
     "fails": "redact-text: the re-check's \"fatal: 'alice:SEK RIT@"
@@ -834,7 +834,7 @@
   {
     "id": "redact_text_further_runs",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                    j, first_step = j - 1, False",
     "new": "                    return None",
     "fails": "redact-text: the re-check's 'alice:S E K@host:x'"
@@ -842,7 +842,7 @@
   {
     "id": "redact_text_label_colon",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                colon = \":\" in pt if first_step else \":\" in pt[:-1]",
     "new": "                colon = \":\" in pt",
     "fails": "redact-text: 'error: failed to push some refs to git@github.com:o/r.git' holds"
@@ -850,7 +850,7 @@
   {
     "id": "redact_text_extension",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                while not lead(runs[j][1]) and j and plain.match(runs[j - 1][1][lead(runs[j - 1][1]):]):",
     "new": "                while False:",
     "fails": "redact-text: the re-check's 'To al ice:S EK@host:x'"
@@ -858,7 +858,7 @@
   {
     "id": "redact_text_later_runs",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "            if start >= end_p and \"://\" not in run:",
     "new": "            if start >= end_p:",
     "fails": "redact-text: the re-check's 'https://x/y alice:S EK@ssh://g@h/z'"
@@ -866,7 +866,7 @@
   {
     "id": "redact_text_fixed_point",
     "group": "owner_repo",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        again = once(out, False)",
     "new": "        again = out",
     "fails": "redact-text: \"://\\nq/r b:@x:y@h:z a@('SSH://b@\" redacted again is unchanged"
@@ -3694,5 +3694,45 @@
     "old": "        if _may_change(args, None):  # however the call ended: a pull the cap cut off may have written",
     "new": "        if False:",
     "fails": "i_kept_pull: a read"
+  },
+  {
+    "id": "quote_git_unredacted",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        e = NotRun(\"git %s: %s\" % (\" \".join(args[:2]), quoted(r.stderr)))",
+    "new": "        e = NotRun(\"git %s: %s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300]))",
+    "fails": "i_quote_branch_merged_plain:"
+  },
+  {
+    "id": "quote_cut_first",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return redact_text(said).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(said.strip()[:QUOTE_CAP])",
+    "fails": "i_quote_branch_merged_long:"
+  },
+  {
+    "id": "quote_porcelain_raw",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            return \"\\t\".join(fields[:2] + [quoted(\"\\t\".join(fields[2:]))])",
+    "new": "            return line",
+    "fails": "i_quote_replay_push_plain:"
+  },
+  {
+    "id": "hact_pipe_stale_ref",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            seen = _ha_origin_holds(ctx, branch)",
+    "new": "            seen = None",
+    "fails": "hact_push_pipe_landed:"
+  },
+  {
+    "id": "rom_g_filter_form",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    unread = \"filtered\" if isinstance(e, _Filtered) else \"partial\"",
+    "new": "    unread = \"partial\"",
+    "fails": "rom_stop_g_filtered:"
   }
 ]

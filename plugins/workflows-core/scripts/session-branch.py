@@ -113,6 +113,179 @@ ATTRIBUTES = [
 ZERO = "0" * 40
 
 
+def redact_text(text):
+    """<text> -- git's output, which an older git, a transport helper or git's own message about a URL it cannot
+    parse can print with origin's URL whole, or a notice handed on -- with every credential a URL in it can carry
+    stripped, failing closed wherever its text cannot tell where a userinfo ends, since one can hold a quote, a
+    bracket, a /, whitespace, a control character, a line break or a :// of its own. A run, below, is a stretch of
+    characters other than a space: control characters and line breaks belong to it. Linear in the text's length.
+
+    A URL is found by its ://, whatever comes before it: a scheme of letters, digits, +, . and -, or none. Each ://,
+    from the first, loses everything after it through the last @ before the next run holding a :// -- or the text's
+    end -- whatever lies between, line breaks included; where the run's text before the :// is no such scheme, from
+    its first character that is no quote or opening bracket. An ssh:// URL (ASCII case aside) whose user is a plain
+    login name -- letters, digits, ., _ and - -- with no @ after it before the next ://, or the text's end, keeps it,
+    as redact_url does. So a line naming an https URL and then an scp-like one loses the text between, and a
+    userinfo holding a space and, after it, a run holding a :// keeps what lies before that run -- the costs of
+    reading each URL apart from the next.
+
+    Before the first :// that rule acts on, and in the text before the :// of every run holding one, each @ is a
+    user part's: everything from its run's first character that is no quote or opening bracket through the run's
+    last @ goes, unless what lies between is a plain login name, an scp-like URL's SSH login name, which authenticates
+    nothing and which redact_url keeps. A plain login name is kept unless the run before it holds a :, a / or an @,
+    or -- past runs that are plain words alone -- a run holding a / or an @, or a : before its last character, comes
+    before any other run: then everything from that run's first character that is no quote or opening bracket, and
+    from the plain words alone just before it, through the @ goes. So a password that opens with a space and holds
+    another, or that holds a space and, after it, a run of other characters holding none of :, / and @, keeps what
+    lies before its last space -- the cost of keeping an SSH login name readable, since git prints an scp-like URL
+    only as transport_anonymize_url gives it, stripped through its first @, and such a text reaches here only from a
+    remote helper or a notice.
+
+    A text above 65536 characters is read up to the length that leaves room for a fixed note, which stands for the
+    rest and quotes none of it; where that head holds a :// the rule acts on, it ends with the last one -- or before
+    its run, where the rule strips from the run's start -- and otherwise before the run its last run would be
+    stripped back to were an @ to follow, so no text past the cut decides what of the head is kept.
+
+    The rules are applied again to what they return until that changes nothing, at most four times in all, and
+    where it still would, everything through the last @ goes, so what this returns, redacted again, is unchanged."""
+    cap, note = 65536, "\n[the rest of this output, past 65536 characters, is not shown]\n"
+    cut = len(text) > cap
+    if cut:
+        text = text[:cap - len(note)]
+    plain = re.compile(r"[A-Za-z0-9._-]+\Z")
+    login = re.compile(r"[A-Za-z0-9._-]+@")
+    scheme_word = re.compile(r"[A-Za-z0-9+.-]*\Z")
+
+    def lead(t):
+        return len(t) - len(t.lstrip("'\"`<([{"))
+
+    def once(text, cut):
+        def scheme(i, name):
+            s = i - len(name)
+            return s >= 0 and text[s:i].lower() == name and (
+                s == 0 or not (text[s - 1].isascii() and (text[s - 1].isalnum() or text[s - 1] in "+.-")))
+
+        runs, s = [], 0
+        while s < len(text):
+            e = text.find(" ", s)
+            e = len(text) if e < 0 else e
+            if e > s:
+                runs.append((s, text[s:e]))
+            s = e + 1
+        occ, of_run, r = [], [], 0
+        i = text.find("://")
+        while i >= 0:
+            while runs[r][0] + len(runs[r][1]) <= i:
+                r += 1
+            occ.append(i)
+            of_run.append(r)
+            i = text.find("://", i + 3)
+        nxt = [len(occ)] * len(occ)
+        for k in range(len(occ) - 2, -1, -1):
+            nxt[k] = nxt[k + 1] if of_run[k + 1] == of_run[k] else k + 1
+        strips, first, keep_end, done = [], None, None, 0
+        at_from, at_next = -1, -1
+        k = 0
+        while k < len(occ):
+            i = occ[k]
+            if i < done:
+                k += 1
+                continue
+            m = login.match(text, i + 3) if scheme(i, "ssh") else None
+            if m:
+                if at_from < 0 or at_from > m.end() or 0 <= at_next < m.end():
+                    at_from, at_next = m.end(), text.find("@", m.end())
+                more = text.find("://", m.end())
+                if (more >= 0 and (at_next < 0 or more < at_next)) or (at_next < 0 and more < 0 and not cut):
+                    k += 1
+                    continue
+            if first is None:
+                first = i
+            start, run = runs[of_run[k]]
+            s0 = start + lead(run[:i - start])
+            begin = i + 3 if scheme_word.match(text, s0, i) else s0
+            if cut and nxt[k] >= len(occ):
+                keep_end = begin
+                break
+            horizon = runs[of_run[nxt[k]]][0] if nxt[k] < len(occ) else len(text)
+            last = text.rfind("@", begin, horizon)
+            if last >= 0:
+                strips.append((begin, last + 1))
+                done = last + 1
+            k = nxt[k]
+
+        def reach(k):
+            """Where the strip of a plain login name in run <k> starts, or None where it is kept."""
+            j, first_step = k - 1, True
+            while j >= 0:
+                pt = runs[j][1]
+                if plain.match(pt):
+                    j, first_step = j - 1, False
+                    continue
+                colon = ":" in pt if first_step else ":" in pt[:-1]
+                if not (colon or "/" in pt or "@" in pt):
+                    return None
+                while not lead(runs[j][1]) and j and plain.match(runs[j - 1][1][lead(runs[j - 1][1]):]):
+                    j -= 1
+                return runs[j][0] + lead(runs[j][1])
+            return None
+
+        end_p = len(text) if first is None else first
+        for k, (start, run) in enumerate(runs):
+            if start >= end_p and "://" not in run:
+                continue
+            seg = run.split("://", 1)[0]
+            at = seg.rfind("@")
+            if at < 0:
+                continue
+            ld = lead(seg[:at])
+            if not plain.match(seg[ld:at]):
+                strips.append((start + ld, start + at + 1))
+                continue
+            back = reach(k)
+            if back is not None:
+                strips.append((back, start + at + 1))
+
+        if cut and first is None:
+            if text.endswith(" ") or not runs:
+                keep_end = len(text)
+            else:
+                back = reach(len(runs) - 1)
+                keep_end = runs[-1][0] if back is None else min(back, runs[-1][0])
+        out, pos = [], 0
+        for a, b in sorted(strips):
+            if keep_end is not None and a >= keep_end:
+                break
+            if a > pos:
+                out.append(text[pos:a])
+            pos = max(pos, b)
+        stop = len(text) if keep_end is None else keep_end
+        if pos < stop:
+            out.append(text[pos:stop])
+        return "".join(out)
+
+    out = once(text, cut)
+    for _ in range(3):
+        again = once(out, False)
+        if again == out:
+            break
+        out = again
+    else:
+        out = out[out.rfind("@") + 1:]
+    return out + (note if cut else "")
+
+
+QUOTE_CAP = 300  # characters of a git message a message of this script quotes
+
+
+def quoted(said):
+    """<said>, what git printed (bytes or text) or git-read's reason, as a message of this script quotes it: the whole
+    text redacted (redact_text) and only then cut to QUOTE_CAP, so no cut takes away the @ a credential is found by."""
+    if isinstance(said, bytes):
+        said = said.decode("utf-8", "replace")
+    return redact_text(said).strip()[:QUOTE_CAP]
+
+
 class NotRun(Exception):
     """Something this script cannot do here; main() reports it and exits 2."""
 
@@ -209,7 +382,7 @@ def _inert(root):
         try:
             _INERT[key] = git_read.inert(root)
         except git_read.NotRun as e:
-            raise NotRun(str(e)) from None
+            raise NotRun(quoted(str(e))) from None
     return _INERT[key]
 
 
@@ -242,7 +415,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
         if _may_change(args, env):
             forget()
     if check and r.returncode != 0:
-        e = NotRun("git %s: %s" % (" ".join(args[:2]), r.stderr.decode("utf-8", "replace").strip()[:300]))
+        e = NotRun("git %s: %s" % (" ".join(args[:2]), quoted(r.stderr)))
         e.result = r
         raise e
     return r
@@ -529,7 +702,7 @@ def filtered_paths(root, paths):
             for i in range(0, len(paths), 500):
                 out += git_read.filtered(read, paths[i:i + 500])
         except git_read.NotRun as e:
-            raise NotRun(str(e)) from None
+            raise NotRun(quoted(str(e))) from None
     return out
 
 
@@ -1004,7 +1177,7 @@ def union_lines(root, path, base, ours, theirs):
                 fh.write(data)
         r = git(root, "merge-file", "-p", "--union", *names, check=False)
         if r.returncode < 0 or r.returncode > 127:
-            raise NotRun("merge-file %s: %s" % (path, r.stderr.decode("utf-8", "replace").strip()[:300]))
+            raise NotRun("merge-file %s: %s" % (path, quoted(r.stderr)))
         return r.stdout
 
 
@@ -1248,7 +1421,7 @@ def sync(root, branch, default_ref):
                 check=False)
         out = nul_list(r)
         if r.returncode not in (0, 1) or not out:
-            raise NotRun("merge-tree: %s" % r.stderr.decode("utf-8", "replace").strip()[:300])
+            raise NotRun("merge-tree: %s" % quoted(r.stderr))
         tree, refused = settle_merge(root, out[0], tip, c, out[1:] if r.returncode == 1 else [])
         if refused:  # no merge commit for this source; the next run tries again
             result["conflict"] = sorted(set(result["conflict"]) | set(refused))
@@ -1664,7 +1837,7 @@ def replay_commits(root, onto, commits, register_rebuild):
                     tip, c, check=False, settings=("-c", "core.attributesFile=" + block))
             out = nul_list(r)
             if r.returncode not in (0, 1) or not out:
-                raise NotRun("merge-tree: %s" % r.stderr.decode("utf-8", "replace").strip()[:300])
+                raise NotRun("merge-tree: %s" % quoted(r.stderr))
             tree, conflicted = out[0], set(out[1:]) if r.returncode == 1 else set()
             ours, theirs = changed(p, tip), changed(p, c)
             both = sorted(ours & theirs)
@@ -2335,11 +2508,12 @@ def _in_progress(root):
 
 
 def _porcelain_line(out, ref):
-    """The status line push --porcelain printed for <ref> -- "<flag>\\t<from>:<to>\\t<summary>" -- or None."""
+    """The status line push --porcelain printed for <ref> -- "<flag>\\t<from>:<to>\\t<summary>", the summary, which can
+    hold a server's own text, as quoted() gives it -- or None."""
     for line in out.decode("utf-8", "surrogateescape").split("\n"):
         fields = line.split("\t")
         if len(fields) >= 3 and fields[1].rpartition(":")[2] == ref:
-            return line
+            return "\t".join(fields[:2] + [quoted("\t".join(fields[2:]))])
     return None
 
 
@@ -2481,7 +2655,7 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                 with _signals_held():  # a configuration write: a git killed midway leaves config.lock
                     r = git(root, "branch", "--set-upstream-to=origin/" + branch, branch, check=False)
                     if r.returncode != 0:
-                        lines = r.stderr.decode("utf-8", "replace").strip().splitlines()
+                        lines = quoted(r.stderr).splitlines()
                         result["upstream_error"] = lines[0] if lines else "git branch exited %d" % r.returncode
             result["moves"] = _moves(recorded)
         except Exception as e:

@@ -126,8 +126,8 @@ T = {
     # g1.unread.found replaces the text after "Found:    " in G1, on its one line, and g1.unread.clause follows
     # g1.embedded.found's after "; " where both are so; the in-progress form's Found takes precedence. <path> is each
     # unread path; where every listed path is one, the Fix line is g1.by-hand.fix.
-    "g1.unread.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
-    "g1.unread.clause": "a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
+    "g1.unread.found": "<N> path(s) outside the plugin's artifact area that changed, or may have: <path list>; a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
+    "g1.unread.clause": "a filter driver applies to <path>[, …] (git-lfs, say), so it is counted above whether or not it changed: a read that runs nothing could not tell, and git -C \"<SPECS_PATH>\" status once settles it",
     # §5: where a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress in the checkout
     # (session-branch.py's _in_progress, its path <path>): each replaces the text after its label ("Found:    ",
     # "Fix:      ") in G1, whatever form G1 takes, save that the mid-run form's empty Fix stands; <path list> is the Found
@@ -628,6 +628,9 @@ PH_T = {
     # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
     "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on every branch, local and origin's, and on HEAD, so git fetches what it lacks:",
     "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./<path>'",
+    # row G's other unread form: a filter driver applies to the path, so the gate compared nothing
+    "rom.stop.g.filter.say": "A filter driver applies to <path> (git-lfs, say), and the gate runs none; the command below runs it: where it lists <path>, the copy is changed or untracked, so commit it, restore it or move it out of the way first; where it lists nothing, the copy is unchanged and the re-run reads it:",
+    "rom.stop.g.filter": "git -C \"$SPECS_PATH\" status --short --untracked-files=all --ignored -- ':(literal)./<path>'",
     "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty --only -m 'Start the specs repository'",
     "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
     "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
