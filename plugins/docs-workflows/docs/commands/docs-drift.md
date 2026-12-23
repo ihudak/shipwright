@@ -98,7 +98,7 @@ Read, the change does not touch the page
 Not compared — this does not mean unchanged
   U-021  docs/reference/refunds-api.md  example-api: the recorded commit is not in this clone
 
-Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run; where its path is gone, point it at the path that holds that code now, and take it out only where nothing took its place
+Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run; where its path is gone, correct path and ref together, to the path that holds that code now and its commit, and take the entry out only where nothing took its place
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
 ```
 
