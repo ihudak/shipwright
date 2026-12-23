@@ -166,8 +166,9 @@ out. drafts holds what differs in that version alone, so another version reworde
 whose drafts of it are others, one that held none then among them; gone, one that holds none any more; and new, one the
 evidence does not name. from is the commit its entry records, of a new file that of the page's first entry, and to today's.
 A folder outside ASCII can be spelled in two ways, decomposed or composed, by the page and by each commit: it is one folder
-all the same, and a path of drafts, or of a cause below, is spelled as today's commit has it, or, where that holds no such
-file, as the recorded one has it.
+all the same, save where one commit holds a folder under each spelling: those are two, and neither is taken for the other.
+A path of drafts, or of a cause below, is spelled as today's commit has it, or, where that holds no such file, as the
+recorded one has it.
 own is whether the page's body is, byte for byte, what its recorded commits assemble, so that nobody has edited it: the
 body is what follows its frontmatter less, in this order, blank lines, the line <!-- docs-visibility: internal -->, blank
 lines, the unchecked line that evidence-contract.md section 3 gives, where it stands, and blank lines. A page that
@@ -253,10 +254,12 @@ to do about them. The names in it are the page's, the backlog's or the repositor
 shallow clone whose how is not no-origin, unreadable's, contents' and, where they have a clone, drafts-unread's and
 drafts-outside's hold a command that cures the state where the clone's remote answers, each path in it quoted for a
 shell: for one path, git diff --stat with --find-copies-harder, since without it git reads, and so fetches, no folder the
-two commits share; and for the last two git archive, which fetches every file of the commit at once, the ones of its
-other causes too. Where unreadable has a listing, the next run can say contents, whose command fetches the rest. cause is
-a whole one, as compare prints it: compared() and difference(), below, give one without its entry, repo and path.
-says(cause, shown) puts each of those texts through shown first, the command's own aside.
+two commits share, and, for a path outside ASCII, with core.precomposeunicode=false and the path composed too, since git
+on macOS composes what it is given and then finds no decomposed name; and for the last two git archive, which fetches
+every file of the commit at once, the ones of its other causes too. Where unreadable has a listing, the next run can say
+contents, whose command fetches the rest. cause is a whole one, as compare prints it: compared() and difference(), below,
+give one without its entry, repo and path. says(cause, shown) puts each of those texts through shown first, the command's
+own aside.
 
 unread(cause) is whether a cause is a change that is known and not shown. A page at read can have one too, beside the
 changes that are.
@@ -1176,8 +1179,10 @@ def _command(cause):
     elif cause.get("listing"):
         text = " && ".join(clone + "ls-tree -r -t %s >/dev/null" % _quoted(c) for c in cause["listing"])
     else:  # without --find-copies-harder git reads, and so fetches, no folder that the two commits share
-        text = clone + "diff --stat --find-copies-harder %s %s -- %s" % tuple(map(_quoted, (
-            cause["from"], cause["to"], ":(literal)" + cause["path"])))
+        path = cause["path"]  # outside ASCII, asked for as spelled and composed: git on macOS composes what it is given
+        text = clone + "%sdiff --stat --find-copies-harder %s %s -- %s" % (
+            "" if path.isascii() else " ".join(BL.AS_SPELLED) + " ", _quoted(cause["from"]), _quoted(cause["to"]), " ".join(
+                _quoted(":(literal)" + one) for one in dict.fromkeys((path, unicodedata.normalize("NFC", path)))))
     return ("where this repository can be written, " if cause["how"] == "read-only" else "") + text
 
 
@@ -1260,20 +1265,26 @@ class Repo:
         return path, ABSENT
 
     def spelled(self, commit, path):
-        """found(), of a drafts file, whose folder two texts can spell in two ways while there is one file: also where
-        git finds it by neither of the two that found() asks for (BL._tree_path)."""
-        name, what = self.found(commit, path)
-        if what != ABSENT or path.isascii():
-            return name, what
+        """found(), of a drafts file, whose folder two texts can spell in two ways while there is one file: `path` as the
+        tree's own listing has it (BL._tree_path), whatever git makes of it, so that the commit's spelling is known also
+        where the clone lacks the file."""
+        if path.isascii():
+            return self.found(commit, path)
         lacking = []
 
-        def names(folder):
-            got = _listing(self.ask(*BL.AS_SPELLED, "ls-tree", "-z", commit, *(("--", ":(literal)" + folder) if folder else ())))
+        def listed(at):
+            got = _listing(self.ask(*BL.AS_SPELLED, "ls-tree", "-z", commit, *(("--", ":(literal)" + at) if at else ())))
             if got is None:
-                lacking.append(folder)
-            return [one.rpartition(b"/")[2].decode("utf-8", "surrogateescape") for one in got or ()]
-        name = BL._tree_path(path, names)
-        return (path, None) if lacking else (path, ABSENT) if name == path else self.found(commit, name)
+                lacking.append(at)
+            return got or {}
+
+        def names(folder):
+            return [one.rpartition(b"/")[2].decode("utf-8", "surrogateescape") for one in listed(folder)]
+        name, got = path, listed(path)
+        if not got and not lacking:
+            name = BL._tree_path(path, names)
+            got = {} if lacking or name == path else listed(name)
+        return name, None if lacking else got.get(name.encode("utf-8", "surrogateescape"), ABSENT)
 
     def tree(self, commit, folder=None):
         """The _listing of the whole of `commit`, its folders among it, or of its `folder` alone, which a clone can hold
@@ -1476,8 +1487,13 @@ def drafts_of(repo, version, entries, commit, whole=False):
 
     def at(where, path):
         return repo.spelled(where, path)[1]
-    named = {(repo.spelled(commit, cause["path"])[0] if BL._rel_path(cause["path"]) else cause["path"]).encode(
-        "utf-8", "backslashreplace") for cause, _ in entries}
+
+    def known(cause, ref):
+        """An entry's path as the commit it records spells it, by which today's file is looked for."""
+        path = cause["path"]
+        return path if ref is None or path.isascii() else repo.spelled(ref, path)[0]
+    paths = [known(cause, ref) for cause, ref in entries]
+    named = {path if path.isascii() or not BL._rel_path(path) else repo.spelled(commit, path)[0] for path in paths}
 
     def lost(side, cause, why):
         if all(one != dict(cause, **why) for _, one in out["causes"]):  # both ends of one file can lack one thing
@@ -1498,7 +1514,8 @@ def drafts_of(repo, version, entries, commit, whole=False):
             return None
         return cause["path"], got, told[0]
     for cause, ref in (one for one in entries if one[1] is not None):
-        ends = _ends(repo, cause["path"], ref, commit, at)
+        path = known(cause, ref)
+        ends = _ends(repo, path, ref, commit, at)
         if not isinstance(ends, dict) and ends[1][0] != "file":
             ends = {"why": "no-file"}
         if isinstance(ends, dict):  # a link, or a submodule, can stand at either end
@@ -1509,8 +1526,13 @@ def drafts_of(repo, version, entries, commit, whole=False):
             lost("now" if then is not None and then[0] == "file" else "then", cause, ends)
             continue
         # The path as each of the two commits spells it, which are one file's; where today's holds none, the other's.
-        names = {side: repo.spelled(c, cause["path"])[0] for side, c in (("then", ends[0]), ("now", commit))}
+        names = {side: repo.spelled(c, path)[0] for side, c in (("then", ends[0]), ("now", commit))}
         now = ends[2][1] if ends[2][0] == "file" else None
+        if names["now"] != names["then"]:
+            name, what = repo.spelled(ends[0], names["now"])
+            if name == names["now"] and what not in (None, ABSENT):  # that commit held both, two files: this one is gone
+                named -= {name} - set(paths)
+                now = None
         names["now"] = names["then"] if now is None else names["now"]
         if all((names["then"], ends[0]) != (row["names"]["then"], row["from"]) for row in rows):
             rows.append({"cause": cause, "from": ends[0], "then": ends[1][1], "now": now, "names": names})
@@ -1522,11 +1544,12 @@ def drafts_of(repo, version, entries, commit, whole=False):
             lost("now", dict(row["cause"], path=row["names"]["now"]), {
                 "why": "drafts-form", "reason": "too-large-total", "at": commit})
             break
+    raw = {path.encode("utf-8", "backslashreplace") for path in named}
     tree = repo.tree(commit, "specifications")
     if tree is None:
         lost(None, _why(None, repo=repo.row["repo"], path="specifications"), _unread(repo, commit, [commit], to=commit))
     candidates, beyond = BL._rd_candidates([(path, oid if kind == "file" else None) for path, (kind, oid) in (
-        tree or {}).items() if kind in ("file", "link") and path not in named], ())
+        tree or {}).items() if kind in ("file", "link") and path not in raw], ())
     found, doubtful = BL._rd_holding(candidates, repo.blob, version, BL.DRAFTS_TOTAL_CAP - total, repo.parsed)
     out["outside"] = BL._rd_outside(beyond, repo.blob, version)
     out["outside_unread"] = any(oid is not None and repo.blob(oid) == "not-read" for oid in beyond)
@@ -3713,12 +3736,14 @@ def _printed_command(page):
     return m.group(1)
 
 
-def _run_printed(page):
+def _run_printed(page, composed=False):
     """Run that command as a person would, in a shell, in an environment that asks nothing and reaches a path on this
-    machine alone."""
+    machine alone; `composed`, as git on macOS takes it, which composes what it is given save under BL.AS_SPELLED."""
     env = dict(_fx_env(), GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_1="credential.interactive", GIT_CONFIG_VALUE_1="false")
-    ran = subprocess.run(["sh", "-c", _printed_command(page)], env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                         timeout=60)
+    command = _printed_command(page)
+    if composed and BL.AS_SPELLED[1] not in command:
+        command = unicodedata.normalize("NFC", command)
+    ran = subprocess.run(["sh", "-c", command], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
     _eq(ran.returncode, 0, "the exit of the printed command")
 
 
@@ -4375,10 +4400,41 @@ def case_release_accented_folder(tmp):
                 raise _Fail("the page %a, then %a, now %a, %s: %s" % (asked, then, now, how, e))
 
 
+def case_release_accented_twins(tmp):
+    """A folder under each spelling in one commit is two folders, and neither is taken for the other: where today's holds
+    one of the two, or their files' drafts no more, the other's file is gone, though the drafts of both were the same
+    and the page holds them twice; where the page names one alone, the one left is new. And a folder that today's
+    commit has under the page's spelling, and that holds no drafts, takes no file's place."""
+    at, forms = "specifications/PRD-Schl%sssel/release-notes.md", ("u\u0308", "\u00fc")
+
+    def row(name, before, after, named, asked=None, want=()):
+        """`before` and `after`, two commits' files; the page rests on `named` at the first, spelled as in `asked`."""
+        top = _docs(tmp, {"x": "x\n"}, name)
+        then = BL._held_spelled(top, before)
+        _fx(top, "rm", "-rq", "--cached", ".")
+        now, page = BL._held_spelled(top, after), _news(top, then, *named)
+        for path, other in zip(named, asked or ()):
+            page = page.replace(path.encode(), other.encode())
+        for how, run in (("this machine's git", lambda thunk: thunk()), ("a Mac's", BL._on_a_mac)):
+            got = run(lambda: _ran(_whats_new(tmp, top, {"U-1": page}, ref=now)))["pages"][0]
+            _eq((got["state"], got["causes"], got["own"], [(d["what"], d["path"]) for d in got["drafts"]]), (
+                "drafts" if want else "unchanged", [], True if want else None, list(want)), "%s, %s" % (name, how))
+    one, two = (at % form for form in forms)
+    other = NOTES.replace("Fixed a.", "Fixed b.")
+    row("both", {one: NOTES, two: NOTES}, {one: NOTES, two: NOTES}, (one, two))
+    for gone, left in ((one, two), (two, one)):
+        k = str(forms.index(gone == one and forms[0] or forms[1]))
+        row("same" + k, {one: NOTES, two: NOTES}, {left: NOTES}, (one, two), want=[("gone", gone)])
+        row("others" + k, {gone: NOTES, left: other}, {left: other}, (one, two), want=[("gone", gone)])
+        row("alone" + k, {one: NOTES, two: NOTES}, {left: NOTES}, (gone,), want=[("gone", gone), ("new", left)])
+        row("beside" + k, {left: NOTES}, {left: NOTES, gone.replace("release-notes", "prd"): "x\n"}, (left,), (gone,))
+        row("added" + k, {left: NOTES}, {left: NOTES, gone: other}, (left,), (gone,), [("new", gone)])
+
+
 def case_release_accented_lacking(tmp):
     """In a clone made without folders below specifications, whose page spells the drafts' folder as no commit does, or one of the
     two does, each command that is printed names it as the commit does, so that running them in turn ends in a page that
-    is compared."""
+    is compared, on macOS too, whose git composes the names in a command that does not tell it otherwise."""
     at, forms = "specifications/PRD-Schl%sssel/release-notes.md", ("u\u0308", "\u00fc")
     for k, (asked, then, now) in enumerate(((0, 1, 1), (1, 0, 0), (0, 0, 1), (1, 0, 1))):
         folder = os.path.join(tmp, "r%d" % k)
@@ -4389,6 +4445,9 @@ def case_release_accented_lacking(tmp):
             ids.append(BL._held_spelled(top, {at % forms[form]: text}))
         page = _news(top, ids[0], at % forms[then]).replace((at % forms[then]).encode(), (at % forms[asked]).encode())
         clone = _cloned(top, "clone", "--no-checkout", "--filter=tree:2")
+        for run in (lambda thunk: thunk(), BL._on_a_mac):
+            _eq(run(lambda: _opened(_handed(clone, ref=ids[1])).spelled(ids[0], at % forms[asked])), (at % forms[then], None),
+                "the commit's spelling, where the clone lacks the folder itself")
         while len(seen) < 5:
             os.rename(top, top + "-away")
             got = _ran(_whats_new(tmp, clone, {"U-1": page}, ref=ids[1]))["pages"][0]
@@ -4396,7 +4455,7 @@ def case_release_accented_lacking(tmp):
             seen.append(got["state"])
             if not got["causes"]:
                 break
-            _run_printed(got)
+            _run_printed(got, True)
         _eq((seen[0], seen[-1], [(d["what"], d["path"]) for d in got["drafts"]]), (
             "not-compared", "drafts", [("changed", at % forms[now])]), "the page %a, then %a, now %a: %s" % (
                 forms[asked], forms[then], forms[now], seen))
@@ -5182,6 +5241,25 @@ def case_accented_names(tmp):
         else:
             _true(p["state"] != "unchanged", "moved: %r" % p["state"])
     _eq(len(got["pages"]), len(pages), "every page")
+
+
+def case_accented_command(tmp):
+    """The command printed for a source file outside ASCII whose contents the clone lacks asks git for the path as the page
+    spells it, and composed, under the setting that leaves both as they are: so it brings the file where the page spells it
+    as the commit does, and, on macOS, where git finds a composed one by the page's decomposed name, there too."""
+    dot = "e\u0301"
+    for k, (asked, held, on_a_mac) in enumerate(((dot, dot, False), (dot, dot, True), (dot, "\u00e9", True))):
+        folder = os.path.join(tmp, "r%d" % k)
+        os.mkdir(folder)
+        (top, _), run = _served(folder, "api", {"f": "f\n"}), BL._on_a_mac if on_a_mac else lambda thunk: thunk()
+        then, now = (BL._held_spelled(top, {held + "/x": text}) for text in ("one\n", "two\n"))
+        clone, seen = _cloned(top, "clone", "--no-checkout", "--filter=blob:none"), []
+        for _ in range(2):
+            got = run(lambda: _compare(folder, {"U-1": _ev("api", asked + "/x", then)}, {"api": _handed(clone, ref=now)}))["pages"][0]
+            seen.append((got["state"], [c["why"] for c in got["causes"]]))
+            if got["causes"]:
+                _run_printed(got, on_a_mac)
+        _eq(seen, [("unread", ["contents"]), ("read", [])], "the page %a, the commit %a, a Mac's git: %s" % (asked, held, on_a_mac))
 
 
 def case_not_text(tmp):
@@ -7481,12 +7559,12 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_treeless_tree2, case_default_older, case_replaced, case_no_answer, case_no_file, case_link,
          case_became, case_renamed, case_specs_states, case_release_compared, case_release_own, case_release_states,
          case_release_named_heading, case_release_outside_unread, case_release_one_folder, case_release_in_all,
-         case_release_accented_folder, case_release_accented_lacking, case_release_parsed_once,
+         case_release_accented_folder, case_release_accented_twins, case_release_accented_lacking, case_release_parsed_once,
          case_pages_drafted_release, case_reassemble_says, case_reassemble_writes,
          case_reassemble_refused, case_reassemble_writes_nothing_else, case_reassemble_words,
          case_compare_object, case_docstring_words, case_says, case_sources_form, case_gone_is_read, case_unfetched_equal,
          case_ref_on_default, case_line_endings_none, case_indentation_counts, case_diff_config_ignored,
-         case_gone_empty, case_folder, case_accented_names, case_not_text, case_blobless, case_caps, case_twenty_first,
+         case_gone_empty, case_folder, case_accented_names, case_accented_command, case_not_text, case_blobless, case_caps, case_twenty_first,
          case_squash_merged, case_force_pushed_seen, case_odd_paths,
          case_two_repositories, case_source_once_per_commit, case_unanswered,
          case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,

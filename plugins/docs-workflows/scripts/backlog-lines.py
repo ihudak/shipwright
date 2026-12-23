@@ -12412,15 +12412,15 @@ def _held_spelled(top, held):
 
 
 def _on_a_mac(thunk):
-    """thunk() with the script's git composing each argument it is given, as git on macOS does save under AS_SPELLED; on
-    macOS itself that changes nothing."""
-    real = _git
-
-    def git(top, *args, **more):
-        if AS_SPELLED[1] not in args:
-            args = [unicodedata.normalize("NFC", os.fsdecode(a)) for a in args]
-        return real(top, *args, **more)
-    return _with("_git", git, thunk)
+    """thunk() with the script's git composing each argument it is given, as git on macOS does save under AS_SPELLED, in a
+    source repository too; on macOS itself that changes nothing."""
+    def composing(real):
+        def git(top, *args, **more):
+            if AS_SPELLED[1] not in args:
+                args = [unicodedata.normalize("NFC", os.fsdecode(a)) for a in args]
+            return real(top, *args, **more)
+        return git
+    return _with("_git", composing(_git), lambda: _with("_xgit", composing(_xgit), thunk))
 
 
 def _composes(top, commit, path):
