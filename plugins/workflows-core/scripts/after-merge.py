@@ -180,7 +180,10 @@ gets the branch: no checkout, index or local branch is touched. The commit is th
 is on. cleanup's opened is then {"branch", "pr", "url", "folders": [{"folder", "count"}], "error"}: branch names what was
 pushed, null where nothing was; folders, how many files that branch deletes in each folder it deletes any in; error, null
 where the pull request is open, says why it is not. It pushes nothing where the default branch cannot be fetched, where
-nothing can go, where a cleanup pull request is open, or where the hosting service does not say.
+nothing can go, where a cleanup pull request is open, or where the hosting service does not say. On a GitLab the push
+itself asks for the merge request, as forge.py asks for one, and since git cannot tell whether an earlier one is open,
+host_answer is gitlab and pending the CLEANUP branch that stands on origin with work the default branch lacks: nothing is
+offered or pushed beside it.
 
 record exits 0 where the record is written, printing nothing, and the others where they printed their JSON. Each exits
 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
@@ -1483,8 +1486,26 @@ def _removable(sg, root, tip, folder):
         [base + "resume.md"] if got["legacy"] == "removable" else [])
 
 
-def _pending(sg, origin):
-    """(host_answer, the url of an open pull request from a CLEANUP branch of origin's own, or None)."""
+def _pending(sg, root, origin, at):
+    """(host_answer, the url of an open pull request from a CLEANUP branch of origin's own, or None). On a GitLab, where
+    git cannot tell a request to be open: such a branch that stands on origin and whose work <at>, the _default, lacks."""
+    gitlab = _gitlab(sg, root, origin)
+    if not gitlab or not gitlab["sure"]:
+        said, url = _pending_by_gh(sg, origin)
+        if not gitlab or said == "answered":
+            return said, url
+    _, heads, requests = _heads(sg, root, True)
+    if heads is None:
+        return "no-answer", None
+    for name, commit in heads.items():
+        if name.startswith(CLEANUP) and not _landed(sg, root, commit, _full(at["default_ref"])):
+            n = max((n for n, last in requests.items() if last == commit), default=None)
+            return "gitlab", name + (" (%s)" % _fo()._page(gitlab, n) if n else "")
+    return "gitlab", None
+
+
+def _pending_by_gh(sg, origin):
+    """_pending where gh can say."""
     said, got = _gh_json(sg, origin, ["list"], "--state", "open", "--limit", str(PR_LIMIT), "--json",
                          PR_FIELDS + ",headRefName")
     if said != "answered":
@@ -1509,7 +1530,7 @@ def _cleanup(sg, plan):
         got["due"] = {folder: len(paths) for folder, paths in _found(sg, root, at, folders)[1].items()
                       if len(paths) >= DUE}
         if got["due"]:
-            got["host_answer"], got["pending"] = _pending(sg, origin)
+            got["host_answer"], got["pending"] = _pending(sg, root, origin, at)
     except Exception as e:
         got["failed"] = _reason(e)
     return got
@@ -1538,15 +1559,17 @@ def _cleanup_branches(sg, root):
     return {ref[len("refs/heads/"):]: oid for oid, ref in lines}
 
 
-def _push_new(sg, root, sha):
-    """Push <sha> to origin as a new branch and return its name: today's, or the first -2, -3 after it that neither
-    origin nor this repository has. The lease says the branch must not exist, so one made meanwhile is never moved."""
+def _push_new(sg, root, sha, options=()):
+    """Push <sha> to origin as a new branch, with the push options <options>: (its name, what git and the server printed).
+    The name is today's, or the first -2, -3 after it that neither origin nor this repository has. The lease says the
+    branch must not exist, so one made meanwhile is never moved."""
     today = CLEANUP + time.strftime("%Y-%m-%d", time.gmtime(_now()))
     held = _cleanup_branches(sg, root)
     for name in [today] + ["%s-%d" % (today, n) for n in range(2, 100)]:
         if name in held or sg.sb.rev(root, "refs/heads/" + name):
             continue
-        r = sg._run_capped(sg.CAP, ["git", "-C", root, "push", "--no-follow-tags", "--recurse-submodules=no",
+        r = sg._run_capped(sg.CAP, ["git", "-C", root, "push", *[x for option in options for x in ("-o", option)],
+                                    "--no-follow-tags", "--recurse-submodules=no",
                                     "--force-with-lease=refs/heads/%s:" % name, "origin",
                                     "%s:refs/heads/%s" % (sha, name)], {})
         if r.returncode != 0:  # the lease lost, or a push cut off after it landed: origin says which
@@ -1560,7 +1583,7 @@ def _push_new(sg, root, sha):
                 continue
         if sg.sb.rev(root, "refs/heads/" + name):  # git's record of the push, where a mirror's mapping puts it there
             sg.sb.git(root, "update-ref", "-d", "refs/heads/" + name, sha)
-        return name
+        return name, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace")
     raise ValueError("no name is free for the branch")
 
 
@@ -1575,6 +1598,18 @@ def _open(sg, origin, base, branch, title, body):
     if pr and pr["state"] == "OPEN":
         return pr["number"], pr["url"]
     raise ValueError("%s was pushed, but its pull request was not opened: %s" % (branch, _said(sg, r)))
+
+
+def _open_by_push(sg, root, gitlab, base, sha, title, body):
+    """(branch, number, url, why there is no merge request) of <sha> pushed as _push_new does, a merge request into <base>
+    asked for in that push, as forge.py asks for one."""
+    asked = _fo().plan(root, CLEANUP + "new", base, title, body)
+    branch, said = _push_new(sg, root, sha, asked["options"])
+    got = _fo().answer(root, dict(asked, branch=branch), said, gitlab)
+    request = got["request"] or {"number": None, "url": None}
+    why = None if got["request"] else "; ".join(x for x in (got["note"] or "GitLab did not say that it opened a merge request",
+                                                            got["new"] and got["new"] + " opens one") if x)
+    return branch, request["number"], request["url"], why
 
 
 def cmd_prune(args):
@@ -1595,17 +1630,24 @@ def cmd_prune(args):
         paths = [path for some in found.values() for path in some]
         if not paths:
             raise ValueError("no resume pointer there can be deleted")
-        said, url = _pending(sg, origin)
-        if said != "answered":
+        said, url = _pending(sg, root, origin, at)
+        if said not in _ar().ASKABLE:
             raise ValueError("whether a cleanup pull request is open cannot be told: %s" % said)
         if url:
-            raise ValueError("a cleanup pull request is open already: %s" % url)
+            raise ValueError(("an earlier cleanup branch stands on origin: %s" if said == "gitlab" else
+                              "a cleanup pull request is open already: %s") % url)
         title = "chore: remove %d superseded resume pointers" % len(paths)
         body = "Each file was read by a later resume pointer of its folder, which carries what was still open.\n\n"
         body += "".join("- `%s`: %d\n" % (folder, len(some)) for folder, some in found.items() if some)
-        got["branch"] = _push_new(sg, root, _deleting(sg, root, tip, paths, title))
+        sha = _deleting(sg, root, tip, paths, title)
+        if said == "gitlab":
+            got["branch"], got["pr"], got["url"], got["error"] = _open_by_push(
+                sg, root, _gitlab(sg, root, origin), at["default"], sha, title, body)
+        else:
+            got["branch"] = _push_new(sg, root, sha)[0]
         got["folders"] = [{"folder": folder, "count": len(some)} for folder, some in found.items() if some]
-        got["pr"], got["url"] = _open(sg, origin, at["default"], got["branch"], title, body)
+        if said != "gitlab":
+            got["pr"], got["url"] = _open(sg, origin, at["default"], got["branch"], title, body)
     except Exception as e:
         got["error"] = _reason(e)
     plan["cleanup"]["opened"] = got
@@ -3427,8 +3469,13 @@ def group_gitlab(tmp):
     item, repo, _ = world("never", None, number=False)
     _git(tmp, os.path.join(tmp, "remote", "acme", "never.git"), "update-ref", "-d", "refs/merge-requests/1/head")
     check(said(_check(tmp)["items"][0]) == ("none", "git", "gitlab", None, None), "one with no request at all is none")
+    item, repo, _ = world("givenup", None)
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "branch", "-qD", FEAT)
+    item = _check(tmp)["items"][0]
+    check(said(item) == ("none", "git", "gitlab", 1, home % ("givenup", 1)) and os.path.exists(item["path"]),
+          "one whose branch stands nowhere is no proof of a close: its request may have merged where git cannot show it")
     unsure = """
-import copy
 at = dict(m._fo()._which(%r), sure=False)
 m._fo()._which = lambda root: at
 """ % world("sign", "--squash")[1]
@@ -3438,6 +3485,47 @@ m._fo()._which = lambda root: at
           "where only a ref says that the host is a GitLab, gh is asked first")
     _gh_says(tmp, fail=True)
     check(said(_check(tmp, patch=unsure)["items"][0])[:3] == ("merged", "git", "gitlab"), "and git where gh does not answer")
+
+    # A specs repository there: the push that brings the cleanup branch opens its merge request.
+    specs, bare = _on_gitlab(tmp, "specs")
+    names = ["%02d.md" % n for n in range(21)]
+    for n, name in enumerate(names):
+        _write(os.path.join(specs, RESUME, name), _pointer(names[n - 1] if n else "none"))
+    _commit(tmp, specs, "notes")
+    _git(tmp, specs, "push", "-q", "origin", "main")
+    plan = os.path.join(tmp, "plan.json")
+
+    def cleanup():
+        """What settle finds of the superseded pointers, off a plan with one merged unit of that folder."""
+        _write(plan, json.dumps({"items": [], "specs": dict(EMPTY["specs"], path=specs), "settled": {
+            "repos": [], "skipped": []}, "cleanup": _call(tmp, "m._cleanup(sg, plan)", """
+plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": m.PRD}]}""" % specs)}))
+        got = json.loads(_read(plan))["cleanup"]
+        return got["due"], got["host_answer"], got["pending"]
+
+    check(cleanup() == ({PRD: 20}, "gitlab", None), "a cleanup can be offered there")
+    before = _out(tmp, specs, "for-each-ref", "refs/heads"), _out(tmp, specs, "config", "--local", "--list")
+    report = _json(tmp, "prune", "--plan", plan)["report"]
+    got = json.loads(_read(plan))["cleanup"]["opened"]
+    day = CLEANUP + time.strftime("%Y-%m-%d", time.gmtime())
+    check((got["branch"], got["pr"], got["url"], got["error"]) == (day, 1, home % ("specs", 1), None)
+          and any(got["url"] in line for line in report), "the push opens it")
+    said_ = _read(bare, "requests", "1").split("\n")
+    check(said_[:3] == [day + " open", "main", "chore: remove 20 superseded resume pointers"]
+          and (_out(tmp, specs, "for-each-ref", "refs/heads"), _out(tmp, specs, "config", "--local", "--list")) == before
+          and _out(tmp, bare, "diff", "--name-status", "main", day).count("D\t") == 20,
+          "into the default branch, with its title, and nothing of the checkout is touched")
+    check(cleanup()[1:] == ("gitlab", "%s (%s)" % (day, home % ("specs", 1))), "while that branch stands none is offered")
+    _json(tmp, "prune", "--plan", plan)
+    check("stands on origin" in json.loads(_read(plan))["cleanup"]["opened"]["error"] and not
+          os.path.exists(os.path.join(bare, "requests", "2")), "nor opened")
+    _git(tmp, bare, "update-ref", "refs/heads/main", day)
+    _git(tmp, specs, "pull", "-q", "--ff-only", "origin", "main")
+    for n in range(20):
+        _write(os.path.join(specs, RESUME, "1%02d.md" % n), _pointer("1%02d.md" % (n - 1) if n else names[-1]))
+    _commit(tmp, specs, "more")
+    _git(tmp, specs, "push", "-q", "origin", "main")
+    check(cleanup() == ({PRD: 20}, "gitlab", None), "one whose branch still stands once it has merged stops no other")
 
 
 def group_check_fallback(tmp):
