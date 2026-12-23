@@ -670,9 +670,9 @@ def _skip_set(specs, ref, up):
     return frozenset(f"[{m}]" for m in rx.findall(text))
 
 
-def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset()):
+def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=None):
     kind = kind_of(up)
-    cur_text = _cat_blob(specs, cur) or ""
+    cur_text = _cat_blob(specs, cur) or "" if cur_text is None else cur_text
     old_text = _cat_blob(specs, entry["blob"])
     link = {"downstream": doc, "upstream": up,
             "recorded": {"blob": entry["blob"], "version": entry.get("version")},
@@ -1260,6 +1260,76 @@ def recapture(specs, captured, shown, paths):
             raise LineageError(f"{path}: this clone does not hold the copy that was listed")
     return [dict(e, blob=now[e["path"]]["blob"], version=now[e["path"]].get("version"), at_ref=now[e["path"]]["blob"], taken=True)
             if e["path"] in paths else e for e in captured]
+
+
+# the block keep writes and kept reads: its heading, a sentence, and the capture's entries in a fence
+_KEPT = re.compile(r"^## Inputs read[ \t]*\r?\n(?:(?!#|```).*\n)*?```json\r?\n(?P<json>(?s:.*?))\r?\n```[ \t]*\r?$", re.M)
+_KEPT_NOTE = "The version of each input this session's settled stages were built on. Written by lineage.py, never by hand."
+
+
+def kept(session):
+    """The capture entries a session file keeps (keep), or None where it keeps none. They are committed data: an entry whose
+    path or blob is outside its class (document-lineage §1) is an error, and only the fields a capture has are read."""
+    m = _KEPT.search(_read(session))
+    if m is None:
+        return None
+    try:
+        entries = json.loads(m.group("json"))
+    except ValueError:
+        entries = None
+    ids = ("blob", "at_ref", "ref_commit")
+    if not isinstance(entries, list) or not all(
+            isinstance(e, dict) and _path_in_class(e.get("path")) and isinstance(e.get("blob"), str)
+            and all(e.get(k) is None or isinstance(e[k], str) and _BLOB.match(e[k]) for k in ids) for e in entries):
+        raise LineageError(f"{session}: its Inputs read section holds no capture")
+    return [{k: e[k] for k in ("path", "blob", "version", "at_ref", "ref_commit", "taken") if k in e} for e in entries]
+
+
+def keep(session, captured):
+    """Write a capture into a session file, over the one it keeps, else at its end; every other byte is kept."""
+    text = _read(session)
+    eol = _eol_of(text)
+    block = ["## Inputs read", "", _KEPT_NOTE, "", "```json", "[", *("  " + json.dumps(e) + "," * (n < len(captured)) for n, e in enumerate(captured, 1)), "]", "```"]
+    m = _KEPT.search(text)
+    if m:
+        end = m.end() - (m.group(0)[-1:] == "\r")
+        text = text[:m.start()] + eol.join(block) + text[end:]
+    else:
+        text += ("" if text.endswith("\n") or not text else eol) + eol + eol.join(block) + eol
+    _write(session, text)
+    return {"kept": session, "inputs": len(captured)}
+
+
+def resume(specs, ref, session, captured, doc=None):
+    """What differs between the inputs a session file keeps and captured, those the session that goes on from it reads, and the
+    capture that session goes on with (document-lineage §9). changed: each input read in another copy than the kept one, with
+    the items that differ, by the altitude of doc's kind; new and gone: each only captured, or only the file, names; behind:
+    each this checkout holds in an older copy of ref's than the kept one, whose kept entry stands, `taken`, to be read by its
+    blob. recorded is false where the file keeps none."""
+    was = kept(session)
+    res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": []}
+    if was is None:
+        return res, captured
+    was, out = {e["path"]: e for e in was}, []
+    altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
+    for e in captured:
+        path, old = e["path"], was.pop(e["path"], None)
+        out.append(e)
+        if old is None:
+            res["new"].append(path)
+        elif old["blob"] != e["blob"]:
+            held = _held(specs, ref, path)
+            if e["blob"] in held and old["blob"] in held[:held.index(e["blob"])]:
+                res["behind"].append(path)
+                out[-1] = dict(old, taken=True)
+                continue
+            text = _cat_blob(specs, e["blob"])
+            link = _link(specs, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
+                         _read_input(specs, path).decode("utf-8", "replace") if text is None else text)
+            if link is not None:
+                res["changed"].append(dict({k: link[k] for k in ("current", "added", "changed", "withdrawn", "unavailable")}, path=path, read=link["recorded"]))
+    res["gone"] = list(was)
+    return res, out
 
 
 # --------------------------------------------------------------------------- selftest
@@ -3051,6 +3121,128 @@ def test_moved_and_recapture_command_line():
     _with_repo(body)
 
 
+SESSION = "# Session\n\n## Run environment\n\n- specs_path: /specs\n\n## Decisions\n\n- Stage 1 settled.\n"
+
+
+def test_a_session_file_keeps_the_versions_it_was_built_on():
+    """keep writes the capture into the session file, in place where it stands already, and every other byte is kept: what is
+    appended after it, a CRLF file's line ends, and a heading of the same name that holds no such block."""
+    def body(r):
+        r.chain()
+        name = f"{r.dir}/_session.md"
+        doc, one = os.path.join(r.root, name), capture(r.root, "main", [r.spec], [r.prd])
+        for text in (SESSION, SESSION.replace("\n", "\r\n"), SESSION.rstrip("\n"), "## Inputs read\n\nBy hand.\n"):
+            _write_bytes(r, name, text.encode())
+            _check("nothing kept", kept(doc) is None)
+            keep(doc, one)
+            held = _read(doc)
+            _check("the capture, whole", kept(doc) == one, held)
+            _check("the rest as it was", held.startswith(text) and (("\r\n" in text) == ("\n" not in held.replace("\r\n", ""))), repr(held))
+            _write(doc, held + "- Stage 2 settled.\n")
+            two = [dict(one[0], blob="b" * 40, taken=True)]
+            keep(doc, two)
+            _check("written over in place", kept(doc) == two and _read(doc).startswith(text) and _read(doc).endswith("```" + _eol_of(text) + "- Stage 2 settled.\n")
+                   and _read(doc).count("```json") == 1, _read(doc))
+        for bad in ("not json", "{}", '[{"path": "../x", "blob": "%s"}]' % ("a" * 40), '[{"path": "a/prd.md", "blob": "main:x"}]', '[{"path": "a/prd.md", "blob": "%s", "at_ref": "--all"}]' % ("a" * 40)):
+            _write(doc, SESSION)
+            keep(doc, one)
+            _write(doc, re.sub(r"(```json\n).*?(\n```)", lambda m: m.group(1) + bad + m.group(2), _read(doc), flags=re.S))
+            try:
+                kept(doc)
+            except LineageError:
+                continue
+            raise AssertionError(f"an unreadable record was read: {bad}")
+    _with_repo(body)
+
+
+def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on():
+    """resume names each input this session reads in another copy than the kept one, with its items, whoever changed it; each
+    it reads and the kept capture lacks, each the other way round; and keeps to the kept copy where this checkout is behind it."""
+    def body(r):
+        r.chain()
+        ard, name = f"{r.dir}/ard.md", f"{r.dir}/_session.md"
+        r.write(ard, ARD)
+        r.commit()
+        r.write(name, SESSION)
+        doc, first = os.path.join(r.root, name), capture(r.root, "main", [], [r.prd, ard])
+
+        def again(*paths):
+            now = capture(r.root, "main", [], list(paths))
+            got, out = resume(r.root, "main", doc, now, "specification.md")
+            return now, got, out
+        now, got, out = again(r.prd, ard)
+        _check("an older session file", got == {"recorded": False, "changed": [], "new": [], "gone": [], "behind": []} and out == now, json.dumps(got))
+        keep(doc, first)
+        now, got, out = again(r.prd, ard)
+        _check("nothing changed", got == {"recorded": True, "changed": [], "new": [], "gone": [], "behind": []} and out == now, json.dumps(got))
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        now, got, out = again(r.prd, ard)
+        _check("changed on the default branch, and pulled", [(c["path"], c["changed"], c["unavailable"]) for c in got["changed"]] == [(r.prd, ["[AC#4]"], False)]
+               and out == now and got["behind"] == [], json.dumps(got))
+        _check("the inputs-check that follows has nothing to add", moved(r.root, "main", out)["moved"] == [])
+        r.write(r.prd, r.read(r.prd).replace("Pay by invoice", "Pay later"))
+        now, got, out = again(r.prd, ard)
+        _check("and an edit no commit holds", [c["changed"] for c in got["changed"]] == [["[AC#4]", "[US#2]"]] and out == now, json.dumps(got))
+        keep(doc, capture(r.root, "main", [r.prd], [ard]))
+        r.write(r.prd, old)
+        now, got, out = again(r.prd, ard)
+        _check("a checkout behind the kept copy", got["behind"] == [r.prd] and got["changed"] == [] and out[0]["blob"] == r.run("rev-parse", f"main:{r.prd}")
+               and out[0]["taken"] is True and out[1] == now[1], json.dumps([got, out]))
+        r.run("checkout", "-q", "--", r.prd)
+        now, got, out = again(r.prd, r.spec)
+        _check("one new, one gone", (got["new"], got["gone"], got["changed"]) == ([r.spec], [ard], []) and [e["path"] for e in out] == [r.prd, r.spec], json.dumps(got))
+        _edit(r, r.prd, "## Acceptance Criteria\n", "## Acceptance Criteria\n\n## Engineering review\n\n- [ ] a note\n\n## Acceptance criteria\n")
+        r.write(r.prd, r.read(r.prd).replace("\n\n## Acceptance criteria\n", ""))
+        kept_now = [dict(e, blob="d" * 40) if e["path"] == ard else e for e in first]
+        keep(doc, kept_now)
+        now, got, out = again(r.prd, ard)
+        _check("a kept copy the clone lacks", [(c["path"], c["unavailable"]) for c in got["changed"] if c["path"] == ard] == [(ard, True)] and out == now, json.dumps(got))
+    _with_repo(body)
+
+    def note(r):
+        r.chain()
+        doc = os.path.join(r.root, r.dir, "_session.md")
+        _write(doc, SESSION)
+        keep(doc, capture(r.root, "main", [], [r.spec]))
+        _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
+        _check("a note is no change", resume(r.root, "main", doc, capture(r.root, "main", [], [r.spec]), None)[0]["changed"] == [])
+    _with_repo(note)
+
+
+def test_session_command_line():
+    """Both as a command calls them, on a specs folder that is no git repository too, where a changed input's items cannot be listed."""
+    import tempfile
+
+    def body(root, rel, edit):
+        doc, a, b = (os.path.join(root, n) for n in ("_session.md", "a.json", "b.json"))
+        _write(doc, SESSION)
+        base = ("--specs", root, "--ref", "HEAD")
+        p = _cli("capture", *base, "--from-disk", rel, "--out", a)
+        _check("capture", p.returncode == 0, p.stderr)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--out", b)
+        _check("nothing recorded", p.returncode == 0 and json.loads(p.stdout)["recorded"] is False and _load_json(b) == _load_json(a), p.stderr)
+        p = _cli("keep", "--session", doc, "--capture", a)
+        _check("keep", p.returncode == 0 and kept(doc) == _load_json(a), p.stderr)
+        edit()
+        _cli("capture", *base, "--from-disk", rel, "--out", a)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--doc", os.path.join(root, "specification.md"), "--out", b)
+        _write(doc, _read(doc).replace("```json", "```json\nx"))
+        bad = _cli("resume", *base, "--session", doc, "--capture", a, "--out", b)
+        _check("an unreadable record fails", bad.returncode == 1 and bad.stderr.startswith("lineage.py resume: "), bad.stderr)
+        return json.loads(p.stdout)["changed"]
+
+    def repo(r):
+        r.chain()
+        got = body(r.root, r.prd, lambda: _edit(r, r.prd, "within one minute", "within two minutes"))
+        _check("changed", [(c["path"], c["changed"]) for c in got] == [(r.prd, ["[AC#4]"])], json.dumps(got))
+    _with_repo(repo)
+    with tempfile.TemporaryDirectory() as tmp:
+        _write(os.path.join(tmp, "prd.md"), PRD)
+        got = body(tmp, "prd.md", lambda: _write(os.path.join(tmp, "prd.md"), PRD.replace("one minute", "two minutes")))
+        _check("no repository", [(c["path"], c["unavailable"]) for c in got] == [("prd.md", True)], json.dumps(got))
+
+
 def test_flow_empty_spaced_and_commented():
     for form in ("upstreams: [ ]", "upstreams: []  # no idea in the specs repository"):
         _check(f"empty form read: {form}", read_record(f"---\nkind: prd\n{form}\n---\n# P\n")[1] is True)
@@ -3718,6 +3910,16 @@ def main(argv):
     n.add_argument("--moved", required=True)
     n.add_argument("--path", required=True, action="append")
     n.add_argument("--out", required=True)
+    w = sub.add_parser("keep")
+    w.add_argument("--session", required=True)
+    w.add_argument("--capture", required=True, action="append")
+    g = sub.add_parser("resume")
+    g.add_argument("--specs", required=True)
+    g.add_argument("--ref", required=True)
+    g.add_argument("--session", required=True)
+    g.add_argument("--capture", required=True, action="append")
+    g.add_argument("--doc")
+    g.add_argument("--out", required=True)
     a = sub.add_parser("accept")
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
@@ -3738,6 +3940,12 @@ def main(argv):
             result = recapture(args.specs, _load_json(args.capture), _load_json(args.moved), args.path)
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(result, fh, indent=2)
+        elif args.cmd == "keep":
+            result = keep(args.session, _captures(args.capture))
+        elif args.cmd == "resume":
+            result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc)
+            with open(args.out, "w", encoding="utf-8") as fh:
+                json.dump(out, fh, indent=2)
         elif args.cmd == "check":
             result = check(args.specs, args.ref, args.docs, output=args.output,
                            accepted_from=args.accepted_from)
