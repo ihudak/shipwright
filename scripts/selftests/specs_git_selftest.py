@@ -30910,7 +30910,8 @@ exit 3
             subprocess.run(["git", "clone", "-q", "--filter=" + kind, "--no-checkout", "file://" + up.path, path],
                            check=True)
             if kind == "tree:0":
-                subprocess.run([b"git", b"-C", os.fsencode(path), b"remote", b"rename", b"origin", b"\xff"],
+                # in the configuration alone: `git remote rename` makes a folder of that name too, which macOS refuses
+                subprocess.run([b"git", b"-C", os.fsencode(path), b"config", b"--rename-section", b"remote.origin", b"remote.\xff"],
                                check=True, stderr=subprocess.DEVNULL)
                 subprocess.run(["git", "-C", path, "config", "--unset", "extensions.partialclone"], check=False)
             check(sb.partial(path), "i_partial_seen_%s: not read as partial" % kind[:4])

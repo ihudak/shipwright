@@ -15,6 +15,7 @@ With `product-workflows` 3.106.2, `dev-workflows` 4.76.2 and `security-workflows
 
 ### Fixed
 
+- **On a GitLab at a port of its own, `glab` is asked for a merge request's state at all.** It was given the host with the port, which it refuses, so the state stayed unknown. Log it in with `glab auth login --hostname <host> --api-host <host>:<port>`.
 - **`/init-architecture` no longer hands any number of short documents to one agent**: they go together up to 150 KB a dispatch, a further one takes the rest, and the check of the standards is divided the same way.
 - **On a Mac, the specs scripts find a file whose accented name the history holds in the decomposed spelling**, where they look it up in a commit. On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
 
