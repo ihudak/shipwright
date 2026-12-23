@@ -1,6 +1,6 @@
 # `/docs-workflows:docs-drift` — which finished pages to look at again
 
-Date: 2026-12-23, revision 3. Status: design, awaiting approval. Nothing is built.
+Date: 2026-12-23, revision 3. Status: **approved by the maintainer 2026-12-23, all seven recommendations**, the edits to other tracks' files in question 7 by name. Batches 1, 2 and 3 are built now; batch 4 is decided after the demo.
 
 ## In short
 
