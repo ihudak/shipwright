@@ -44,38 +44,40 @@ UNKNOWN = "cannot be told: no record names the command this work came from"
 TITLED = {"pm": "PM", "pa": "PA", "pe": "PE", "dev": "Dev"}  # the lane a pointer's title ends on, as a role
 ASKABLE = ("answered", "gitlab")  # the host_answers by which a cleanup pull request can be offered
 SHOWN = 600  # characters of a pointer's next step
-# The way on that settle gives for a stopped checkout, %s, in words that need no line before them; any other has them.
+# The way on that settle gives for a stopped checkout, %s, in words that need no line before them; LOOK for any other.
 UNBLOCK = {"put them aside, or commit them on another branch":
            "put the uncommitted changes in %s aside, or commit them on another branch",
            "finish it or abort it": "finish or abort the git operation in progress in %s",
            "wait until it has finished": "wait until the other git command in %s has finished",
            "let it finish, or, where it is over, run this in a new session":
-           "let the other run in %s finish, or, where it is over, start a new session",
-           "put right what that names": "put right what the line on %s names"}
-LOOK = UNBLOCK["put right what that names"]
+           "let the other run in %s finish, or, where it is over, start a new session"}
+LOOK = "put right what the line on %s names"
 # Where a merge request that git does not show allows the delete of its branch: one that merged can have dropped a commit.
 SAFE = "merged with all your commits, or was closed and you no longer need them"
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
-# word, and whether the merge of the pull request it means is all that it waits for.
+# word, and what shows that all it waits for has happened: OWN, the merge of the request its own run opened; BROUGHT, only that
+# the default branch has the pointer with work, since a run that wrote this one pushed nothing, so that a request of that branch
+# is an earlier push's; None where nothing here does.
+OWN, BROUGHT = "own", "brought"
 CLAUSES = {
-    "(once the pull request above is merged)": True,
-    "(once you open the pull request for <branch> and it is merged)": True,
-    "(once <default> is pushed to origin, the pull request for <branch> opened into it, and merged)": True,
-    "(once <branch> is pushed, its pull request opened, and merged)": True,
-    "(once <branch> is pushed \u2014 this identity may not push to origin \u2014 its pull request opened, and merged)": True,
-    "(once <branch> is merged into the default branch \u2014 this specs repo has no remote, so no pull request will do it)": True,
-    "(once origin can be reached and <branch> is pushed, its pull request opened, and merged)": True,
-    "(once the deliverable staged on <branch> is committed, pushed and its pull request merged)": False,
-    "(its inputs sit on <current>, unmerged \u2014 it waits until <current> reaches the default branch)": True,
+    "(once the pull request above is merged)": OWN,
+    "(once you open the pull request for <branch> and it is merged)": OWN,
+    "(once <default> is pushed to origin, the pull request for <branch> opened into it, and merged)": OWN,
+    "(once <branch> is pushed, its pull request opened, and merged)": BROUGHT,
+    "(once <branch> is pushed \u2014 this identity may not push to origin \u2014 its pull request opened, and merged)": BROUGHT,
+    "(once <branch> is merged into the default branch \u2014 this specs repo has no remote, so no pull request will do it)": BROUGHT,
+    "(once origin can be reached and <branch> is pushed, its pull request opened, and merged)": BROUGHT,
+    "(once the deliverable staged on <branch> is committed, pushed and its pull request merged)": None,
+    "(its inputs sit on <current>, unmerged \u2014 it waits until <current> reaches the default branch)": BROUGHT,
     "(the default branch changed its inputs after <current> was cut \u2014 merge the default branch into <current>, or run it "
-    "from the default branch)": True,
-    "(the default branch changed its inputs since your local copy of it \u2014 pull <default>, then run it)": False,
-    "(its inputs are already on the default branch \u2014 you can run it now)": False,
-    "(once this run's artifacts reach the default branch \u2014 they are written but not there)": False,
-    "(once this run's artifacts reach the default branch \u2014 the handoff did not finish)": False,
+    "from the default branch)": BROUGHT,
+    "(the default branch changed its inputs since your local copy of it \u2014 pull <default>, then run it)": None,
+    "(its inputs are already on the default branch \u2014 you can run it now)": None,
+    "(once this run's artifacts reach the default branch \u2014 they are written but not there)": None,
+    "(once this run's artifacts reach the default branch \u2014 the handoff did not finish)": None,
     "(once <branch>'s pull request, opened where it has none, is merged, or it is closed and <branch> deleted, and this run's "
-    "artifacts reach the default branch)": False,
-    "(once this phase's artifacts are on the default branch)": False}
+    "artifacts reach the default branch)": None,
+    "(once this phase's artifacts are on the default branch)": None}
 _WAITS = re.compile(r"\b(?:once|until|after|when|if|before|merged?)\b")  # a word by which a step can hang on something
 UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status",
               "capped": "The hosting service did not answer in time, so git alone was asked.",
@@ -199,7 +201,8 @@ def _delete(item, got):
     if not got["command"] or got["at"] not in (None, item["repo_path"]):
         return None
     root = word(item["repo_path"])
-    away = "git -C %s switch %s && " % (root, item["default"]) if got["at"] else ""
+    away = "git -C %s switch %s%s && " % (
+        root, "--no-recurse-submodules " if got["alone"] else "", item["default"]) if got["at"] else ""
     return "%sgit -C %s branch -D %s" % (away, root, item["branch"])
 
 
@@ -366,7 +369,7 @@ def _held(plan):
     way, there = entries[0]["way"], entries[0]["default_at"]
     return "%s, then run %s again" % (
         way.replace("that worktree", "the worktree " + short(there)) if there else
-        UNBLOCK[way] % short(entries[0]["repo_path"]) if way in UNBLOCK else way, _command(plan))
+        UNBLOCK.get(way, LOOK) % short(entries[0]["repo_path"]), _command(plan))
 
 
 def _records(plan):
@@ -659,13 +662,15 @@ def _stands(plan, key, pointer, lead):
     text, request = pointer["next"].replace("`", ""), pointer.get("request")
     if not request or not request["merged"] and not (front and front["branch"] == request["branch"] and lead[1] == key):
         return _shown(text)
+    # With no branch named, the default branch has the pointer with work.
     branches = [request["branch"]] if request["branch"] else [i["branch"] for i in own if i["state"] == "merged"]
+    shown = (OWN,) if request["branch"] else (OWN, BROUGHT)
 
     def told(match):
         branch = next(filter(None, map(match.groupdict().get, ("branch", "current"))), None)
         return "" if not branch or branch in branches else match.group(0)
 
-    for pattern in [_clause(value) for value, alone in CLAUSES.items() if alone]:
+    for pattern in [_clause(value) for value, by in CLAUSES.items() if by in shown]:
         text = re.sub(pattern, told, text) if len(re.findall(pattern, text)) == 1 else text
     return _shown(text)
 

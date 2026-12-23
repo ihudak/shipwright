@@ -156,13 +156,15 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
   default_at, finish   the other worktree the default branch is checked out in, where that stopped the switch, and the
                 commands that finish from there, where git would take them: no later run can. They remove a linked
                 worktree, never the main one, and way says what to do first where a file or a lock is in the way
-  submodules    whether that worktree holds submodules, so that git removes it by force alone, with what they hold
+  submodules    whether that worktree holds submodules, so that git removes it by force alone, with what they hold: finish is
+                empty while one holds an uncommitted file or a stash
   pulled, pull_error   whether the fetch succeeded and the local default branch holds what it brought, whatever became
                 of the switch; and why not. Both are null where nothing was to be pulled
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
-                record or configuration left behind, a session file's trouble
-  branches      {"branch", "deleted", "kept", "ahead", "session", "replaced", "command", "at", "record"} each: kept says why the
-                branch is still here, null where it was deleted or was not here at all; ahead counts the commits that
+                record or configuration left behind, a session file's trouble, a submodule that submodule.recurse would
+                have moved, since no call here lets git write into one
+  branches      {"branch", "deleted", "kept", "ahead", "session", "replaced", "command", "at", "alone", "record"} each:
+                kept says why the branch is still here, null where it was deleted or was not here at all; ahead counts the commits that
                 keep it: those neither the merged head nor the default branch holds, or that the default branch lacks
                 where git alone answered. It is 0 where those together change nothing that branch lacks, as after a
                 squash or for a merge commit of no work, and where check could not fetch that branch: kept says which.
@@ -170,8 +172,8 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
                 what was pushed, and its request got other commits before it merged: ahead then counts its commits where
                 the default branch lacks any of their work as it was pushed. command is the git branch -D to offer
                 for a branch that is replaced, that stays in the first of these two, or that git shows merged and branch -d
-                refused; at is the
-                worktree it is checked out in; record is removed or kept, or null where there was none
+                refused; at is the worktree it is checked out in; alone is true where git would write into a submodule on the
+                way off it (ALONE); record is removed or kept, or null where there was none
 A branch is force-deleted only where the hosting service named the merged head, and each commit of the branch is in that
 head or on the default branch. So none is lost: the hosting service keeps the head of a pull request, and origin has the
 default branch. The local default branch counts for nothing, since it can hold work nobody pushed, and content for
@@ -289,6 +291,12 @@ def _full(default_ref):
 # commits and all. Tags and submodules, which such a refspec does not bound, are left alone. Nothing is pruned, whatever
 # the user configured: the tracking ref of a branch origin deleted can be the last name of a commit.
 FETCH = ("fetch", "--refmap=", "--no-prune", "--no-tags", "--no-recurse-submodules")
+
+
+# How a git call opens here that writes files of a checkout: with submodule.recurse git would write into the submodules too,
+# over an uncommitted edit that the new commit does not touch, and off a commit that nothing else names. So none of them is
+# touched, whatever stands in it, and _left_behind says which one that leaves behind.
+ALONE = ("-c", "submodule.recurse=false")
 
 
 # ---- record ----
@@ -1241,8 +1249,12 @@ def _by_hand(sg, root, other, default, merged):
     if not own:  # moved by hand
         return {"way": "run git -C %s worktree repair" % words.word(root)}
     here, at, left = words.short(root), "git -C %s worktree " % words.word(other), _changes(sg, root, "normal", "dirty")
-    first = ["commit what stands uncommitted in the submodule %s of %s (%s), or put it aside" % (name, here, _some(files))
-             for name, files in _in_submodules(sg, root)]
+    first = ["commit and push what stands uncommitted in the submodule %s of %s (%s), or copy it to a place outside %s" % (
+        name, here, _some(files), here) for name, files in _in_submodules(sg, root)]
+    for name in [name for name in _submodules(sg, root) if name in left]:
+        del left[name]
+        first.append("push the commit that the submodule %s of %s stands at, and take the submodule back (git -C %s submodule "
+                     "update -- %s)" % (name, here, words.word(root), shlex.quote(name)))
     if left:
         first.append("put the %s files of %s (%s) aside, or commit them on another branch" % (
             "untracked" if set(left.values()) == {"??"} else "uncommitted", here, _some(left)))
@@ -1269,31 +1281,61 @@ def _changes(sg, root, untracked, submodules=None):
     return dict(sorted(out.items()))
 
 
-def _submodules(sg, root, above=""):
-    """(its path, its folder, the commit that the index of the repository around it names) for each submodule checked out at
-    <root>, at any depth."""
-    for entry in sg.sb.nul_list(sg.sb.git(root, "ls-files", "-s", "-z")):
-        about, path = entry.split("\t", 1)
+def _submodules(sg, root):
+    """{path: the commit it names} of the submodules in the index at <root> that are checked out there."""
+    held = (entry.split("\t", 1) for entry in sg.sb.nul_list(sg.sb.git(root, "ls-files", "-s", "-z")))
+    return {path: about.split(" ")[1] for about, path in held
+            if about.startswith("160000 ") and os.path.lexists(os.path.join(root, path, ".git"))}
+
+
+def _in_submodules(sg, root, above=""):
+    """[(path, its uncommitted files, a stash as one of them)] for each submodule checked out at <root>, at any depth, that
+    holds any, whatever its repository's settings show of them."""
+    out = []
+    for path in _submodules(sg, root):
         inside = os.path.join(root, path)
-        if about.startswith("160000 ") and os.path.lexists(os.path.join(inside, ".git")):
-            yield above + path, inside, about.split(" ")[1]
-            yield from _submodules(sg, inside, above + path + "/")
+        files = _changes(sg, inside, "normal", "dirty")
+        if sg.sb.rev(inside, "refs/stash"):
+            files["a stash"] = "??"
+        out += [(above + path, files)] * bool(files) + _in_submodules(sg, inside, above + path + "/")
+    return out
 
 
-def _in_submodules(sg, root):
-    """[(path, its uncommitted files)] for each of _submodules that holds any, whatever its repository's settings show."""
-    held = [(path, _changes(sg, inside, "normal", "dirty")) for path, inside, _ in _submodules(sg, root)]
-    return [(path, files) for path, files in held if files]
+def _recurses(sg, root):
+    """Whether the user has git write into submodules along with the checkout at <root>."""
+    return sg.sb.config(root, "submodule.recurse", as_bool=True) == "true"
 
 
-def _unnamed(sg, root):
-    """(path, commit) of each of _submodules that stands on a commit which neither the repository around it nor a ref of its
-    own names."""
-    for path, inside, named in _submodules(sg, root):
-        commit = sg.sb.rev(inside, "HEAD")
-        if commit not in (None, named) and not sg.sb.text(sg.sb.git(
-                inside, "for-each-ref", "--count=1", "--contains=" + commit)):
-            yield path, commit
+def _movable(sg, root):
+    """Whether git submodule update takes nothing from the submodule at <root>: a branch or a tag holds its commit, and the
+    submodules within it, which a setting of the user's can have git move along, hold nothing of their own. An uncommitted
+    file of its own git keeps, or it refuses."""
+    named = sg.sb.git(root, "for-each-ref", "--count=1", "--contains=" + sg.sb.rev(root, "HEAD"), "refs/heads",
+                      "refs/remotes", "refs/tags")
+    return bool(sg.sb.text(named)) and not _in_submodules(sg, root) and all(
+        _movable(sg, os.path.join(root, path)) for path in _submodules(sg, root))
+
+
+def _left_behind(sg, root, default):
+    """What to say of the submodules at <root> that stand at another commit than <default>, checked out there, names, for a
+    user whose submodule.recurse has git move them (ALONE): with the command that does it, where it takes nothing."""
+    if not _recurses(sg, root):
+        return []
+    out = {True: [], False: []}
+    for path, named in _submodules(sg, root).items():
+        commit = sg.sb.rev(os.path.join(root, path), "HEAD")
+        if commit and commit != named:
+            out[_movable(sg, os.path.join(root, path))].append(path)
+    lines = []
+    for paths, tail in ((out[True], ": git -C %s submodule update -- %s"),
+                        (out[False], ". What stands there alone could be lost by moving %s, so save that first")):
+        many = len(paths) > 1
+        said = "%s, %s, still stand%s where %s stood, and %s names %s" % (
+            _ar()._and(paths), *(("submodules", "", "they") if many else ("a submodule", "s", "it")), default,
+            "other commits" if many else "another commit")
+        lines += [said + tail % ((_ar().word(root), " ".join(map(shlex.quote, paths))) if paths is out[True] else
+                                 ("them" if many else "it"))] if paths else []
+    return lines
 
 
 def _some(paths):
@@ -1318,7 +1360,7 @@ def _pull(sg, root, at, on):
         return None, "%s has diverged from origin's" % default
     if on:
         # Emptied, since a strategy named in either makes git merge drop --ff-only, and no option takes it back.
-        r = sg.sb.git(root, "-c", "branch.%s.mergeOptions=" % default, "-c", "pull.twohead=ort", "merge", "--ff-only",
+        r = sg.sb.git(root, *ALONE, "-c", "branch.%s.mergeOptions=" % default, "-c", "pull.twohead=ort", "merge", "--ff-only",
                       "--no-squash", "--no-autostash", "--no-overwrite-ignore", new, check=False)
     else:
         r = sg.sb.git(root, *FETCH, "--no-write-fetch-head", "--no-auto-maintenance", ".",
@@ -1341,7 +1383,7 @@ def _move(sg, root, at, switch, unfetched, entry):
     entry["pull_error"] = "; ".join(x for x in (unfetched, why) if x) or None
     entry["pulled"] = entry["pull_error"] is None
     if switch:
-        r = sg.sb.git(root, "switch", "--no-guess", "--no-overwrite-ignore", default, check=False)
+        r = sg.sb.git(root, *ALONE, "switch", "--no-guess", "--no-overwrite-ignore", default, check=False)
         if _head(sg, root) == default:
             entry["switched"] = True
         else:
@@ -1364,7 +1406,7 @@ def _fetch(sg, root, at):
 def _bring_back(sg, root, at, specs, merged, entry, fetch):
     """Move the checkout at <root> as settle does, <merged> holding (item, its _judge) pairs and <fetch>() being _fetch,
     made once. Whether its merged branches may be deleted: False where something stopped the move."""
-    head = _head(sg, root)
+    head, was = _head(sg, root), sg.sb.rev(root, "HEAD")
     entry["stayed"], entry["way"] = _stopped(sg, root, head)
     if entry["stayed"]:
         return False
@@ -1375,15 +1417,6 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             entry["stayed"] = ("left as it is: HEAD is on no branch this command can name" if head is None
                                else "left on %s, which is %s" % (head, "not a merged branch" if own is None else "kept"))
             return True
-        # A switch leaves a submodule alone, save with submodule.recurse: that moves it, and leaves a commit there unnamed.
-        path, commit = next(_unnamed(sg, root), (None, None)) if sg.sb.config(
-            root, "submodule.recurse", as_bool=True) == "true" else (None, None)
-        if path:
-            entry["stayed"] = "the switch would move the submodule %s (submodule.recurse) off a commit that no branch holds" % path
-            there = os.path.join(root, path)
-            entry["way"] = "give the commit in %s a branch (git -C %s branch kept-%s)" % (
-                _ar().short(there), _ar().word(there), commit[:7])
-            return False
         # In the specs repository a session file is none.
         dirty = [path for path in _changes(sg, root, "no") if not (specs and sg.sb.classify(path))]
         if dirty:
@@ -1411,6 +1444,8 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
     if other:  # no later run can switch there either
         entry["stayed"] = "%s is checked out in another worktree, %s" % (at["default"], other)
         entry.update(_by_hand(sg, root, other, at["default"], merged), default_at=other)
+    if entry["stayed"] is None and sg.sb.rev(root, "HEAD") != was:
+        entry["notes"] += _left_behind(sg, root, at["default"])
     return entry["stayed"] is None
 
 
@@ -1474,7 +1509,7 @@ def _settle_repo(sg, op, root, specs, items):
     judgements = {id(item): judged for item, judged in merged}
     for item in items:
         got = {"branch": item["branch"], "deleted": False, "kept": None, "ahead": 0, "command": None, "record": None,
-               "session": False, "at": None, "replaced": False}
+               "session": False, "at": None, "replaced": False, "alone": False}
         entry["branches"].append(got)
         try:
             if item["state"] == "closed":
@@ -1504,6 +1539,7 @@ def _settle_repo(sg, op, root, specs, items):
                 op.remove(item["path"])
                 got["record"] = "removed"
             got["at"] = next(iter(sg.sb.checked_out_at(root, item["branch"])), None) if got["kept"] else None
+            got["alone"] = bool(got["at"] and _recurses(sg, root) and _submodules(sg, root))
         except Exception as e:
             entry["notes"].append("the record of %s was not removed: %s" % (item["branch"], _reason(e)))
     return entry
@@ -2178,7 +2214,9 @@ def _request_of(sg, specs, onto, folder, pointer, items, known):
                   key=lambda r: r["at"])
     held = {i["path"]: i for i in items if i["path"]}
     left = [r for r in mine if held.get(r["path"], {"state": None})["state"] != "merged"]
-    if not left and _brought(sg, specs, onto, "%s/dev-workflows/%s" % (folder, pointer["name"])):
+    # Not the one file that every run once wrote over: the branch at hand can hold a later text than <onto> does.
+    if not left and pointer["name"] != "resume.md" and _brought(sg, specs, onto, "%s/dev-workflows/%s" % (
+            folder, pointer["name"])):
         return {"branch": None, "merged": True}
     if not end or not mine or left not in ([], mine[-1:]):
         return None
@@ -4077,6 +4115,122 @@ def _worded(entry):
                 branches=[dict(b, kept=b["kept"] or "") for b in entry["branches"]])
 
 
+def _submodules_kept(tmp, settle):
+    """group_settle's states of a submodule under submodule.recurse, by which git switch would write into one: whatever
+    stands there, each file and each commit of it is there after the run."""
+    allow, made = ("-c", "protocol.file.allow=always"), [0]
+
+    def there(root):
+        """What stands in the submodule out of <root> and in the one within it: each file, and HEAD's commit."""
+        held = {}
+        for at in (os.path.join(root, "out"), os.path.join(root, "out", "in")):
+            held[at] = _out(tmp, at, "rev-parse", "HEAD")
+            for folder, _, names in os.walk(at):
+                held.update({os.path.join(folder, name): _read(folder, name) for name in names if name != ".git"})
+        return held
+
+    def run(change, ignore=None, recurse="true", on=FEAT, moved=True):
+        """(where the checkout stands after settle, why it stayed, its notes, whether all that stood in the submodules does)
+        for a merged branch, main having moved the submodule on since where <moved>, and <change>(out, out/in) made there."""
+        made[0] += 1
+        name = "sub%d" % made[0]
+        inner, outer = (_repo(tmp, name + part) for part in ("-inner", "-outer"))
+        for repo in (inner, outer):
+            _git(tmp, repo, "checkout", "-qb", "main")
+            _write(os.path.join(repo, "kept.txt"), "as it was\n")
+        _commit(tmp, inner, "l.txt", "one\n")
+        _git(tmp, outer, *allow, "submodule", "add", "-q", inner, "in")
+        _commit(tmp, outer, "l.txt", "one\n")
+        first = _out(tmp, outer, "rev-parse", "HEAD")
+        for repo in (inner, outer):  # the next commit of each leaves kept.txt alone
+            _commit(tmp, repo, "l.txt", "two\n")
+        _git(tmp, outer, "update-index", "--cacheinfo", "160000,%s,in" % _out(tmp, inner, "rev-parse", "HEAD"))
+        _git(tmp, outer, "commit", "-qm", "in moved on")
+        second = _out(tmp, outer, "rev-parse", "HEAD")
+        repo = _clone(tmp, name)
+        _git(tmp, repo, *allow, "submodule", "add", "-q", outer, "out")
+        if ignore:
+            _git(tmp, repo, "config", "-f", ".gitmodules", "submodule.out.ignore", ignore)
+            _git(tmp, repo, "add", ".gitmodules")
+
+        def pin(commit):
+            _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,out" % commit)
+            _git(tmp, repo, "commit", "-q", "--allow-empty", "-m", "out")
+            return _out(tmp, repo, "rev-parse", "HEAD")
+
+        pin(first)
+        _git(tmp, repo, *allow, "submodule", "update", "--init", "--recursive", "-q")
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-qb", FEAT)
+        _commit(tmp, repo, "a.txt")
+        head = _out(tmp, repo, "rev-parse", "HEAD")
+        _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
+        _git(tmp, repo, "push", "-q", "origin", "%s:main" % (pin(second) if moved else head))
+        _git(tmp, repo, "update-ref", "refs/heads/" + FEAT, head)
+        _git(tmp, repo, "reset", "-q")
+        names = [_out(tmp, repo, "rev-parse", ref + ":out") for ref in ("origin/main", FEAT)] + [
+            _out(tmp, repo, "ls-files", "-s", "out").split()[1], _out(tmp, os.path.join(repo, "out"), "rev-parse", "HEAD")]
+        if names != [second if moved else first, first, first, first]:
+            raise AssertionError("the world is not the one meant: %r" % names)
+        if on != FEAT:
+            _git(tmp, repo, "checkout", "-q", on)
+        change(os.path.join(repo, "out"), os.path.join(repo, "out", "in"))
+        _git(tmp, repo, "config", "submodule.recurse", recurse)
+        was = there(repo)
+        s, _, now, _, _ = settle(repo, head)
+        return now, s["stayed"], s["notes"], there(repo) == was
+
+    def edit(outer, inner):
+        _write(os.path.join(outer, "kept.txt"), "hours of work\n")
+
+    def deep(outer, inner):
+        _write(os.path.join(inner, "kept.txt"), "hours of work\n")
+
+    def new(outer, inner):
+        _write(os.path.join(outer, "new.txt"), "hours of work\n")
+
+    def commit(outer, inner):
+        _git(tmp, outer, "checkout", "-q", "--detach")
+        _commit(tmp, outer, "own.txt")
+
+    def deepest(outer, inner):
+        _git(tmp, inner, "checkout", "-q", "--detach")
+        _commit(tmp, inner, "own.txt")
+
+    def none(outer, inner):
+        pass
+
+    kept = "with submodule.recurse on every file and commit of a submodule is as it was: "
+    behind = "out, a submodule, still stands where it stood, and main names another commit"
+    update = behind + ": git -C ~/%s submodule update -- out"
+    look = behind + ". What stands there alone could be lost by moving it, so save that first"
+    for change, want in ((none, update), (new, update), (edit, update), (commit, look), (deep, look), (deepest, look)):
+        now, stayed, notes, same = run(change, "all")
+        name = "sub%d" % made[0]
+        check(same, kept + change.__name__)
+        _same((now, stayed, notes), ("main", "", [want % name if want is update else want]), "what that leaves behind is "
+              "named, with the command where it takes nothing: " + change.__name__)
+        if want is update:
+            out = os.path.join(tmp, name, "out")
+            subprocess.run(["sh", "-ec", notes[0].split(": ")[1]], check=True, capture_output=True, env=_env(tmp))
+            check(_read(out, "l.txt") == "two\n" and _read(out, "new.txt" if change is new else "kept.txt") == (
+                "as it was\n" if change is none else "hours of work\n"), "which moves it, and takes nothing: " + change.__name__)
+    for change, ignore in ((edit, "dirty"), (new, None)):
+        now, _, notes, same = run(change, ignore)
+        check((now, len(notes), same) == ("main", 1, True), kept + "%s, ignore = %s" % (change.__name__, ignore))
+    now, stayed, _, same = run(edit)
+    _same((now, stayed, same), (FEAT, "uncommitted changes on %s: out" % FEAT, True), "and what the repository's own setting "
+          "shows stops the switch as ever")
+    now, _, notes, same = run(edit, "all", on="main")
+    check((now, len(notes), same) == ("main", 1, True), kept + "main itself moved on")
+    _same(run(none, "all", moved=False)[2] + run(none, "all", recurse="false")[2], [], "nothing is said where main names the "
+          "same commit, or where the user never asked git to move one")
+    repo = os.path.join(tmp, "sub%d" % (made[0] - 1))
+    got = [_call(tmp, "m._recurses(sg, %r) and list(m._submodules(sg, %r))" % (at, at)) for at in (repo, os.path.join(
+        tmp, "sub%d" % made[0]))]
+    _same(got, [["out"], False], "a command that leaves the branch says --no-recurse-submodules in the first alone")
+
+
 def group_settle(tmp):
     """after-merge.py settle: the switch, the pull and the delete."""
     _tools(tmp)
@@ -4103,7 +4257,7 @@ def group_settle(tmp):
                 "default_at": None, "finish": [], "submodules": False, "pulled": True, "pull_error": "", "notes": [],
                 "branches": [
                     {"branch": FEAT, "deleted": True, "kept": "", "ahead": 0, "command": None, "record": "removed",
-                     "session": False, "at": None, "replaced": False}]},
+                     "session": False, "at": None, "replaced": False, "alone": False}]},
           "a repo's entry has its shape")
     check(len(_lines(tmp, "ssh.log")) == calls + 1, "a repository is pulled once, and nothing else is asked of it")
     s, b, on, tip, rec = settle(repo, head)
@@ -4246,95 +4400,25 @@ def group_settle(tmp):
     _write(os.path.join(tree, "lib", "l.txt"), "mine\n")
     _write(os.path.join(tree, "lib", "new.txt"), "mine\n")
     s = settle(tree, head, **kw)[0]
-    _same((s["finish"], s["way"]), ([], "commit what stands uncommitted in the submodule lib of ~/holder-e3 (l.txt, new.txt), "
-                                        "or put it aside"),
+    aside = "commit and push what stands uncommitted in the submodule lib of ~/holder-e3 (%s), or copy it to a place outside " \
+        "~/holder-e3"
+    _same((s["finish"], s["way"]), ([], aside % "l.txt, new.txt"),
           "work in it that the repository's own setting hides from git status is named, and no removal is given")
+    _git(tmp, os.path.join(tree, "lib"), "stash", "push", "-qu")
+    s = settle(tree, head, **kw)[0]
+    _same((s["finish"], s["way"]), ([], aside % "a stash"), "nor with a stash there, which would go with the worktree")
+    _git(tmp, os.path.join(tree, "lib"), "stash", "pop", "-q")
     _git(tmp, os.path.join(tree, "lib"), "add", "-A")
     _git(tmp, os.path.join(tree, "lib"), "commit", "-qm", "mine")
     s = settle(tree, head, **kw)[0]
-    _same((s["finish"], s["way"]), ([], "put the uncommitted files of ~/holder-e3 (lib) aside, or commit them on another branch"),
-          "nor with a commit of its own that this repository does not hold yet")
+    back = "git -C ~/holder-e3 submodule update -- lib"
+    _same((s["finish"], s["way"]), ([], "push the commit that the submodule lib of ~/holder-e3 stands at, and take the submodule "
+                                        "back (%s)" % back), "nor with a commit of its own that this repository does not name")
+    subprocess.run(["sh", "-ec", back], check=True, capture_output=True, env=_env(tmp))
+    check(len(settle(tree, head, **kw)[0]["finish"]) == 2, "which done, the commands are given")
     _git(tmp, tree, "worktree", "remove", "--force", tree)
 
-    # The ordinary clean-up obeys that setting, save where git would move the submodule along.
-    _git(tmp, repo, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q")
-    first = _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")
-    _commit(tmp, lib, "l2.txt")
-    _git(tmp, repo, "checkout", "-q", FEAT)
-    _git(tmp, os.path.join(repo, "lib"), "-c", "protocol.file.allow=always", "pull", "-q", lib, "main")
-    _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,lib" % _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD"))
-    _git(tmp, repo, "commit", "-qm", "lib moved")
-    head = _out(tmp, repo, "rev-parse", "HEAD")
-    _git(tmp, repo, "push", "-q", "origin", FEAT, "+HEAD:refs/pull/7/head", "HEAD:main")
-    _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,lib" % first)
-    _git(tmp, repo, "commit", "-qm", "lib back")
-    _git(tmp, repo, "push", "-q", "origin", "HEAD:main")
-    _git(tmp, repo, "update-ref", "refs/heads/" + FEAT, head)
-    _git(tmp, repo, "reset", "-q")
-    _git(tmp, os.path.join(repo, "lib"), "checkout", "-q", "--detach")
-    _commit(tmp, os.path.join(repo, "lib"), "own.txt")
-    own = _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")
-    _git(tmp, repo, "config", "submodule.recurse", "true")
-    s, b, on, tip, rec = settle(repo, head, **kw)
-    alone = "the switch would move the submodule %s (submodule.recurse) off a commit that no branch holds"
-    _same((on, s["stayed"], s["way"], _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")), (
-        FEAT, alone % "lib", "give the commit in ~/holder/lib a branch (git -C ~/holder/lib branch kept-%s)" % own[:7], own),
-          "with submodule.recurse on, a commit that stands in a submodule alone stops the switch, which would take its last name")
-    _git(tmp, repo, "config", "submodule.recurse", "false")
-    s, b, on, tip, rec = settle(repo, head, **kw)
-    check((on, _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == ("main", own), "without it the switch leaves the "
-          "submodule alone, and the setting is obeyed")
-
-    # The same of a submodule within one, whichever of the two repositories shows or hides it.
-    def nested(name, ignore=None, recurse="true", branch=False):
-        """(where settle leaves the checkout, why, whether the commit that stands in the inner submodule alone, or with
-        <branch> on a branch of it, still has a name) for a merged branch that moved both, as main has moved them back."""
-        allow, pins = ("-c", "protocol.file.allow=always"), []
-        inner, outer = (_repo(tmp, name + part) for part in ("-inner", "-outer"))
-        for repo in (inner, outer):
-            _git(tmp, repo, "checkout", "-qb", "main")
-        for text in ("one\n", "two\n"):
-            _commit(tmp, inner, "l.txt", text)
-            if not pins:
-                _git(tmp, outer, *allow, "submodule", "add", "-q", inner, "in")
-            _git(tmp, outer, "update-index", "--cacheinfo", "160000,%s,in" % _out(tmp, inner, "rev-parse", "HEAD"))
-            _git(tmp, outer, "commit", "-qm", text)
-            pins.append(_out(tmp, outer, "rev-parse", "HEAD"))
-        repo = _clone(tmp, name)
-
-        def pin(commit):
-            _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,out" % commit)
-            _git(tmp, repo, "commit", "-qm", "out")
-            return _out(tmp, repo, "rev-parse", "HEAD")
-
-        _git(tmp, repo, *allow, "submodule", "add", "-q", outer, "out")
-        if ignore:
-            _git(tmp, repo, "config", "-f", ".gitmodules", "submodule.out.ignore", ignore)
-            _git(tmp, repo, "add", ".gitmodules")
-        pin(pins[0])
-        _git(tmp, repo, "push", "-q", "origin", "main")
-        _git(tmp, repo, "checkout", "-qb", FEAT)
-        head = pin(pins[1])
-        _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
-        pin(pins[0])
-        _git(tmp, repo, "push", "-q", "origin", "HEAD:main")
-        _git(tmp, repo, "update-ref", "refs/heads/" + FEAT, head)
-        _git(tmp, repo, "reset", "-q")
-        _git(tmp, repo, *allow, "submodule", "update", "--init", "--recursive", "-q")
-        there = os.path.join(repo, "out", "in")
-        if branch:
-            _git(tmp, there, "checkout", "-qb", "mine")
-        _commit(tmp, there, "own.txt")
-        own = _out(tmp, there, "rev-parse", "HEAD")
-        _git(tmp, repo, "config", "submodule.recurse", recurse)
-        s, _, on, _, _ = settle(repo, head)
-        return on, s["stayed"], own == _out(tmp, there, "rev-parse", "HEAD") or bool(
-            _out(tmp, there, "for-each-ref", "--contains", own))
-
-    _same([nested("deep"), nested("deephid", "all")], [(FEAT, alone % "out/in", True)] * 2,
-          "a commit that stands in a submodule of a submodule alone stops it as well, shown by git status or not")
-    _same([nested("deepnamed", "all", branch=True), nested("deepalone", "all", "false")], [("main", "", True)] * 2,
-          "one that a branch holds does not, nor any without submodule.recurse")
+    _submodules_kept(tmp, settle)
     repo, head = _merged(tmp, "mainaway")
     _git(tmp, repo, "worktree", "add", "-q", os.path.join(tmp, "mainaway-main"), "main")
     s = settle(repo, head)[0]
@@ -5562,7 +5646,7 @@ def group_waits(tmp):
             _env(tmp), GIT_COMMITTER_DATE=date, GIT_AUTHOR_DATE=date))
 
     def request(gitlab=False, how="--squash", session=False, merged="2026-12-21T09:00:00Z", record=True, landed=True,
-                also=None, **kw):
+                also=None, path=path, **kw):
         """The request check names for the pointer: a design handed off at 09:50 on its branch, its run's pointer written at
         <when> behind it, or with <session> on the session branch; merged by <how> at <merged>. <kw> goes into the record;
         <also> is a second record; not <landed>, the session branch's own request has merged and the design's has not."""
@@ -5620,6 +5704,9 @@ def group_waits(tmp):
                   "(%s, %s)" % ("GitLab" if gitlab else "GitHub", how))
         check(request(gitlab, record=False) == byway, "with no record as well")
     check(request(how="--ff-only") == own, "commit by commit it is not to be seen there: the record and the times say it")
+    old = PRD + "/dev-workflows/resume.md"
+    check((request(path=old), request(path=old, record=False)) == (own, None), "nor is it said by the one file every run once "
+          "wrote over, whose text can be a later one")
     check(request(True, "--ff-only") is None, "and on a GitLab nothing does")
     check(request(session=True) == request(True, session=True) == own, "a pointer of the session branch: the record, and the "
           "merge that came after it")
@@ -5787,7 +5874,8 @@ def _worded_plan(*items, repo=None, branch=None, **kw):
                 "default_at": None, "finish": [], "submodules": False, "pulled": True, "pull_error": None, "notes": [],
                 "branches": [
                     dict({"branch": i["branch"], "deleted": i["state"] == "merged", "kept": None, "ahead": 0,
-                          "command": None, "record": "removed", "session": False, "at": None, "replaced": False},
+                          "command": None, "record": "removed", "session": False, "at": None, "replaced": False,
+                          "alone": False},
                          **(branch or {}))
                     for i in items if i["repo_path"] == path]}, **(repo or {})))
     plan.update(kw)
@@ -5844,6 +5932,9 @@ def group_report_items(tmp):
             "as you pushed it. Look at it: %s \u2014 and if nothing of it is missing on main, delete feat/x here yourself%s" % (
                 look, tail), i(), "with no command where another worktree has it, or none is offered", replaced=True, ahead=1,
             record="kept", **dict(kept, **kw))
+    one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks \u2014 to delete it: git -C ~/api "
+        "switch --no-recurse-submodules main && " + delete, i(), "and into no submodule, where git would write into one",
+        command="y", at=home + "/api", alone=True, **kept)
     one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks; it is checked out at ~/b", i(),
         "and is none where another worktree does", command="y", at=home + "/b", **kept)
     one("#97  merged \u2014 kept feat/x: it is checked out at ~/b", i(), "any other reason as settle gives it", deleted=False,
@@ -5996,6 +6087,7 @@ def group_report_rest(tmp):
         return got
 
     dirty = dict(stayed="uncommitted changes on feat/x: a.txt", way="put them aside, or commit them on another branch")
+    alone = "commit and push what stands uncommitted in the submodule lib of ~/api (a.txt), or copy it to a place outside ~/api"
     for kw, want in (
             (dirty, "put the uncommitted changes in ~/api aside, or commit them on another branch"),
             (dict(stayed="a", way="finish it or abort it"), "finish or abort the git operation in progress in ~/api"),
@@ -6007,8 +6099,7 @@ def group_report_rest(tmp):
              "take main off the worktree ~/m, or remove it"),
             (dict(stayed="a", way="unlock ~/api (git -C ~/m worktree unlock ~/api)", default_at=home + "/m"),
              "unlock ~/api (git -C ~/m worktree unlock ~/api)"),
-            (dict(stayed="a", way="give the commit in ~/api/lib a branch (git -C ~/api/lib branch kept-1)"),
-             "give the commit in ~/api/lib a branch (git -C ~/api/lib branch kept-1)")):
+            (dict(stayed="a", way=alone, default_at=home + "/m"), alone)):
         p = held(i(), i("open", pr=98, **away), **kw)
         _same((blocks(p)[1:], _ar().next_step(p)), ([
             "code  ~/api \u2014 nothing cleaned up: %s; %s\n  #97  merged\ncode  ~/web\n  #98  OPEN \u2014 %s" % (
@@ -6287,6 +6378,15 @@ def group_report_next(tmp):
     code = i(at="2026-12-19T10:00:00Z", merged_at="2026-12-21T10:00:00Z")
     still = dict(done, state="open", merged_at=None)
     waiting = dict(own, merged=False)
+    for value in ("(once %s is pushed, its pull request opened, and merged)", "(once origin can be reached and %s is pushed, its "
+                  "pull request opened, and merged)", "(once %s is pushed \u2014 this identity may not push to origin \u2014 its pull "
+                  "request opened, and merged)", "(its inputs sit on %s, unmerged \u2014 it waits until %s reaches the default "
+                  "branch)", "(once %s is merged into the default branch \u2014 this specs repo has no remote, so no pull request "
+                  "will do it)"):
+        text = "%s %s" % (build, value.replace("%s", "design/PRD-12-3-x"))
+        got = [after(text, request=own), after(text, still, code, request=waiting), after(text, request=byway)]
+        _same([("design/PRD-12-3-x" in x) for x in got], [True, True, False], "a run that pushed nothing opened no request, so "
+              "another's of that branch is not the one it waits for: " + value)
     _same(after("%s %s" % (build, clause), still, code, request=waiting), "Next: merge #481, then " + build + day, "one whose pull "
           "request is still to merge: that stands in front")
     _same(after("%s %s" % (build, clause), still, code, request=None), "Next: merge #481, then %s %s%s, written before #97 "
