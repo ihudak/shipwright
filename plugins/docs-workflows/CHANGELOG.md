@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.8] — 2026-12-23
+
+### Fixed
+
+- **The agents that search find what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
+
 ## [1.56.7] — 2026-12-23
 
 With `workflows-core` 1.122.0.

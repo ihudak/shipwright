@@ -81,6 +81,7 @@ def main():
             ("a status outside its list", lambda r: (swap(r, STD, "status: active", "status: approved"), swap(r, "index.yaml", "type: standard\n    title: \"Lists: every one pages\"\n    status: active", "type: standard\n    title: \"Lists: every one pages\"\n    status: approved"))),
             ("a standard with no rule", lambda r: swap(r, STD, "**Rule:** ", "")),
             ("a citation of an id nothing holds", lambda r: write(r, "GLOSSARY.md", "\nSee STD-X-999.\n", "a")),
+            ("the second of two ids beside one slash", lambda r: write(r, "GLOSSARY.md", "\nSee ADR-0001/ADR-0099.\n", "a")),
             ("a ring that is none", lambda r: swap(r, "radar/radar.yaml", "ring: hold", "ring: keep")),
             ("two radar names that differ in case", lambda r: swap(r, "radar/radar.yaml", '"PHP"', '"LARAVEL"')),
             ("a radar the catalog does not list", lambda r: swap(r, "index.yaml", "  - id: RADAR\n    type: radar\n    title: \"Technology radar\"\n    status: active\n    path: radar/radar.yaml\n    tags: []\n", "")),

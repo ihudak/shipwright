@@ -214,7 +214,9 @@ Model lookup is exact-first, then longest-prefix: an undated base key (e.g.
 `claude-sonnet-5-20250930`) when no exact key matches. A key counts as a prefix only
 where the id does not continue with a digit right after it, so a key ending in a
 version digit (`claude-fable-5-2`) never takes a dated id of a shorter key
-(`claude-fable-5-20260115`, Fable 5's).
+(`claude-fable-5-20260115`, Fable 5's). Nor does it take the id of a newer version of its own
+model: `claude-opus-5-7`, with no key of its own, is `unpriced-model`, never priced as Opus 5.
+An id that names `-fast` is priced in fast mode.
 
 The `models:` wrapper is **required** — `price_model()` reads
 `prices.get("models")`, so model ids placed at the top level (as siblings of
@@ -798,11 +800,9 @@ both used to carry:
    `cache_write_1h`, USD per million tokens, **permanent/standard rate only**
    — §4) keyed by the same undated model id, and update the chain-summary
    comment above the relevant block (e.g. "Opus 5 and Opus 4.6-4.8 all bill at
-   $5 / $25"). **A new id that extends an existing key** (`claude-opus-5-6`
-   extends `claude-opus-5`) is priced at the shorter key's rates by the prefix
-   fallback until it has its own entry, silently and with no `unpriced-model`
-   note, so for such an id step 2 is still required: without it the chain
-   comment no longer lists every model the key bills.
+   $5 / $25"). Until it has one, every turn on the new id is reported as
+   `unpriced-model`, one that extends an existing key (`claude-opus-5-7`
+   extends `claude-opus-5`) included.
 3. **Every site that names the old head.** A new chain head replaces the old one
    wherever a file names a family's newest row — `run-flags` §2's family-only
    reachability rule, `classification.md`'s §4 example, the chain statement in

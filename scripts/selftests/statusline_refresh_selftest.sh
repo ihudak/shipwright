@@ -34,7 +34,7 @@ check() {
 # plugin <root> <version> <changelog-heading-line|-> <edition-line|-|none>
 plugin() {
   local root=$1 ver=$2 head=$3 ed=$4
-  mkdir -p "$root/scripts" "$root/.claude-plugin"
+  mkdir -p "$root/scripts" "$root/.claude-plugin" "$root/hooks"
   printf '#!/usr/bin/env bash\necho shipped\n' > "$root/scripts/statusline-command.sh"
   printf '{\n  "name": "workflows-core",\n  "version": "%s",\n  "description": "x"\n}\n' "$ver" > "$root/.claude-plugin/plugin.json"
   { printf '# Changelog\n\n'; [ "$head" = - ] || printf '%s\n\nnotes\n\n' "$head"; printf '## [0.0.1] — 2020-01-01\n'; } > "$root/CHANGELOG.md"
@@ -59,6 +59,8 @@ home() {
       else "$work/bin/sha256sum" "$d/statusline-command.sh" 2>/dev/null; fi | cut -d' ' -f1 > "$d/statusline-command.sh.sha256" ;;
   esac
 }
+
+hash() { if [ -e "$work/bin/shasum" ]; then "$work/bin/shasum" -a 256 "$1"; else "$work/bin/sha256sum" "$1"; fi 2>/dev/null | cut -d' ' -f1; }
 
 ALL_OUT=''
 ALL_RC=0
@@ -139,6 +141,42 @@ else
   chmod a-w "$h/.claude/dev-workflows"; run; chmod u+w "$h/.claude/dev-workflows"
   check "h15 a write that fails leaves the earlier record" '[ "$SIDE" = "$seed" ]'
 fi
+
+# a copy installed before fingerprints were recorded: known by the list of every script ever shipped
+fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" none
+inst="$h/.claude/dev-workflows/statusline-command.sh"
+printf 'shipped long ago\n' > "$inst"; { echo '# comment'; hash "$inst"; } > "$root/hooks/statusline-shipped.sha256"; run
+check "h18 an unedited copy with no fingerprint is brought up to date, and recorded" \
+  'cmp -s "$root/scripts/statusline-command.sh" "$inst" && [ "$(cat "$inst.sha256")" = "$(hash "$inst")" ] && [ "$SIDE" = "$cur" ]'
+fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" none
+inst="$h/.claude/dev-workflows/statusline-command.sh"
+printf 'shipped long ago\n' > "$inst"; hash "$inst" > "$root/hooks/statusline-shipped.sha256"; printf 'and edited\n' >> "$inst"; was=$(cat "$inst"); run
+check "h19 an edited one is left alone" '[ "$(cat "$inst")" = "$was" ] && [ ! -e "$inst.sha256" ]'
+fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" same; run
+inst="$h/.claude/dev-workflows/statusline-command.sh"
+printf 'shipped long ago\n' > "$inst"; hash "$inst" > "$root/hooks/statusline-shipped.sha256"; was=$(cat "$inst"); run
+check "h26 an older script a person put back stays: the fingerprint says another was installed" '[ "$(cat "$inst")" = "$was" ]'
+list="$here/../../plugins/workflows-core/hooks/statusline-shipped.sha256"
+check "h20 the list this plugin ships holds hashes alone" '[ "$(grep -v "^#" "$list" | grep -cvE "^[0-9a-f]{64}$")" = 0 ] && [ "$(grep -v "^#" "$list" | sort -u | wc -l | tr -d " ")" = "$(grep -cv "^#" "$list")" ] && [ "$(grep -cv "^#" "$list")" -ge 20 ]'
+
+# a session that has run since before an update holds the older version's hook: it puts nothing back
+fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" same; run; new=$SIDE; newroot=$PROOT; inst="$h/.claude/dev-workflows/statusline-command.sh"
+root="$work/c$n/old"; plugin "$root" 9.8.6 "## [9.8.6] — 2026-01-01" Shipwright; printf 'older script\n' > "$root/scripts/statusline-command.sh"
+mkdir -p "$h/.claude/plugins"; printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$newroot" > "$h/.claude/plugins/installed_plugins.json"
+run
+check "h21 an older session's hook leaves the newer script and record" '[ "$SIDE" = "$new" ] && [ "$PROOT" = "$newroot" ] && ! cmp -s "$root/scripts/statusline-command.sh" "$inst"'
+printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$root" > "$h/.claude/plugins/installed_plugins.json"; run
+check "h22 the version installed now is followed, an older one too" 'cmp -s "$root/scripts/statusline-command.sh" "$inst" && grep -qx "plugin_version=9.8.6" <<<"$SIDE" && [ "$PROOT" = "$root" ]'
+printf '%s\n' "$new" "plugin_root=$newroot" > "$h/.claude/dev-workflows/statusline-identity"; printf '{}\n' > "$h/.claude/plugins/installed_plugins.json"
+root="$work/c$n/cfg/plugins/cache/m/workflows-core/9.8.5"; plugin "$root" 9.8.5 "## [9.8.5] — 2025-12-30" Shipwright; printf 'oldest script\n' > "$root/scripts/statusline-command.sh"
+printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$root" > "$work/c$n/cfg/plugins/installed_plugins.json"; run
+check "h25 the registry is the one beside the cache the plugin runs from" 'cmp -s "$root/scripts/statusline-command.sh" "$inst" && [ "$PROOT" = "$root" ]'
+root="$work/c$n/fork"; plugin "$root" 1.2.3 "## [1.2.3] — 2026-01-05" Shipwright-ACME; printf 'fork script\n' > "$root/scripts/statusline-command.sh"
+printf '{}\n' > "$h/.claude/plugins/installed_plugins.json"; run
+check "h24 another edition's version numbers are never compared" 'cmp -s "$root/scripts/statusline-command.sh" "$inst" && grep -qx "edition=Shipwright-ACME" <<<"$SIDE"'
+fresh; plugin "$root" "9.10.0" "## [9.10.0] — 2026-01-03" Shipwright; home "$root" "$h" stale-recorded
+printf '%s\n' "$seed" | sed 's/1\.0\.0/9.9.0/' > "$h/.claude/dev-workflows/statusline-identity"; run
+check "h23 versions are compared as numbers" 'grep -qx "installed_version=9.10.0" <<<"$SIDE"'
 
 # last, so that it covers every run above, h15's included
 check "h2 the hook printed nothing and exited 0 on every run" '[ -z "$ALL_OUT" ] && [ "$ALL_RC" = 0 ]'

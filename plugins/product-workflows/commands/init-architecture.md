@@ -22,11 +22,11 @@ Usage: `/product-workflows:init-architecture [--skip-feedback] [--enforce-model=
 
 **Ending early.** Every stop in this run — the usage line, each Phase 0 stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2 save where a step says what to correct, Phase 3's **Cancel**, and every stop after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once; with `$SPECS_PATH` unset it does nothing and prints none. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message, and the `Specs repo:` line where there is one, end the run; the final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none.
 
-**A stop after the branch is cut** leaves the clone on `<branch>`, holding a commit for each part that was finished. Its message names the branch, those parts and every path not committed, and the two ways on:
+**A stop after the branch is cut** leaves the clone on `<branch>`, holding a commit for each part that was finished. Its message names the branch, those parts, every path **this run wrote** that is not committed, and, apart from them, any other path `git status` shows, which is somebody's own; and the two ways on:
 - **finish by hand:** commit what is left, push the branch and open its pull request;
-- **or drop it all:** `git -C <root> reset -q -- <every path not committed>`, `git -C <root> restore -- <those the branch's last commit holds>`, `rm -f` the others, check that `git -C <root> status --porcelain` prints nothing, then `git -C <root> switch <default>` and `git -C <root> branch -D <branch>`.
+- **or drop it all:** `git -C <root> reset -q -- <the paths this run wrote>`, `git -C <root> restore -- <those of them the branch's last commit holds>`, `rm -f` the rest of them and no other file, check that `git -C <root> status --porcelain` prints none of them, then `git -C <root> switch <default>` and `git -C <root> branch -D <branch>`.
 
-Until one of the two is done, the next run stops: with `INIT_RUN_PENDING` where a part was committed, else with `INIT_NOT_CLEAN`.
+Until one of the two is done, the next run stops: with `INIT_RUN_PENDING` where a part was committed, with `INIT_NOT_CLEAN` where files were written and none committed, and with `INIT_WRONG_BRANCH` where the branch was cut and nothing written.
 
 ## Phase 0 — Guards
 
@@ -42,15 +42,17 @@ Until one of the two is done, the next run stops: with `INIT_RUN_PENDING` where 
    - `git -C <root> fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*' >/dev/null 2>&1`, which brings every branch into a single-branch clone too, then `git -C <root> remote set-head origin --auto >/dev/null 2>&1`, which records the branch origin calls its default. Both are best-effort and never fatal, its output discarded, since git can print a credential origin's URL carries.
    - `python3 "<scripts>/architecture-init.py" --state --root "<root>"`. Exit 2 → stop with its stderr line. Keep `default` as `<default>`: `sources`, `other` and `pending` are read against it, whatever branch is checked out.
 5. The first of these that holds stops the run, writing nothing:
+   - `commit` is null and `origin` is `ok` → `INIT_PULL_FIRST: origin holds <default>, and this clone has no commit yet. Run git pull origin <default>, and run this again.`
    - `commit` is null → `INIT_NEEDS_REPOSITORY: <root> has no commit yet. Run git commit --allow-empty -m "Initial commit", push it if you have a remote, and run this again.`
    - `origin` is `none` and `remotes` is not empty → `INIT_NEEDS_ORIGIN: this repository's remote is called <names>, and this command reads and pushes origin. Run git remote rename <name> origin, and run this again.`
    - `behind` is above 0 → `INIT_PULL_FIRST: origin/<default> holds <behind> commit(s) this clone lacks. Run git switch <default> && git pull --ff-only origin <default>, and run this again.` A set-up that has just been merged is found this way. With `ahead` above 0 as well, the two have grown apart and neither a pull nor a push joins them: say so, and advise a fresh clone of origin.
    - `sources` is not empty → `INIT_ALREADY_SET_UP: <root> is an architecture repository already: it holds <the first three sources>. /product-workflows:apply-decisions carries decisions into it.`
+   - `adrs` is not empty → `INIT_HAS_DECISIONS: <root> keeps decisions of its own, <the first three adrs>, and neither a catalog nor a radar. If it is a code repository, start this in a new, empty one: an organisation's rules want a home of theirs. If these are the organisation's decisions, list them in an index.yaml by hand, and /product-workflows:apply-decisions goes on from there.`
    - `pending` is not empty → `INIT_RUN_PENDING: <branch>[, …] holds an earlier run's architecture repository, not merged into <default>. Merge it and pull, or switch to <default> and delete that branch to start over, and run this again.` A branch whose name is outside `workflows-core:read-only-repos` §3's *Branch names* class is named as that rule says.
    - `dirty` is not empty → `INIT_NOT_CLEAN: <the first ten paths> are not committed. Commit them or put them aside, and run this again.`
-   - `branch` differs from `default` → `INIT_WRONG_BRANCH: <root> stands on <branch, or a detached HEAD>. Switch to <default>, and run this again.`
+   - `default` is empty, or `branch` differs from it → `INIT_WRONG_BRANCH: <root> stands on <branch, or a detached HEAD>. Switch to <default, or "its main branch" where that is empty>, and run this again.`
    - `origin` is `empty`, or `ahead` is above 0 → `INIT_PUSH_FIRST: origin does not hold <default> as it stands here. Run git push -u origin <default> first: the first branch a new remote receives becomes its default, and that must not be this run's.`
-6. `other_count` above 0 → say how many files there are and name the first ten, and ask: `choices: ["Stop — I'll start it in a new repository (Recommended)", "Set it up here"]`. A code repository keeps ADRs of its own; an organisation's rules want a home of theirs.
+6. `other_count` above 0 → say how many files there are and name the first ten, and ask: `choices: ["Stop — I'll start it in a new repository (Recommended)", "Set it up here"]`.
 
 Show: `setting up: <root> (<default> @ <commit>; origin: <host, or "yes", or "none — the result stays a local branch">)`.
 
@@ -87,7 +89,7 @@ Ask all three in one message, in prose, and wait for the answer:
 2. **Which of these code clones belong to it?** List the git repositories directly under each entry of `${REPOS_PATH:-/workspace}`, a colon-separated list, by number, name and the date of their last commit, leaving out `<root>` and `$SPECS_PATH`; other paths may be typed. *None* is an answer: the radar is then left out.
 3. **Which documents state its rules?** A contract, a technical specification, a security or accessibility policy, by path. *None* is an answer: no standard is then written. Say with it: `The standards will quote these documents, so name only ones that everybody who can read this repository may see.`
 
-Then check the answers, and ask again for whichever does not hold: each clone is a repository's top level with at least one commit (`git -C <clone> rev-parse --verify --quiet HEAD`), and no two answer to one name; each document is a readable file. Markdown, plain text and PDF are read as they are; for any other format, ask for a PDF export of it.
+Then check the answers, and ask again for whichever does not hold: each clone is a repository's top level with at least one commit (`git -C <clone> rev-parse --verify --quiet HEAD`), and no two answer to one name; each document is a readable file, and one that stands inside `<root>` is committed there: ask for one that is not to be moved out of the repository, since a file this run did not write would stop its first commit. Markdown, plain text and PDF are read as they are; for any other format, ask for a PDF export of it.
 
 ## Phase 3 — Foundation
 
@@ -102,9 +104,9 @@ Then check the answers, and ask again for whichever does not hold: each clone is
 
 Skip it where no clone was named, and say so.
 
-1. In each clone that is writable, `git -C <clone> fetch --quiet origin >/dev/null 2>&1`, best-effort. Then `python3 "<scripts>/architecture-init.py" --inventory <clone>…`, its output in a temporary file: it reads each clone's default branch as last fetched, and no working tree. **No technology at all** — a project in a language whose package files it does not read — leaves the radar out: name each entry of `unread`, say that the radar can be started by hand, and go on to Phase 5.
+1. In each clone that is writable, `git -C <clone> fetch --quiet origin >/dev/null 2>&1`, best-effort. Then `python3 "<scripts>/architecture-init.py" --inventory <clone>…`, its output in a temporary file: it reads each clone's default branch as last fetched, and no working tree. **No technology at all** — a project in a language whose package files it does not read — leaves the radar out: name each entry of `unread`, say that the radar can be started by hand from `templates/radar.yaml`, and go on to Phase 5.
 2. **Choose what to list.** The radar holds what a design chooses between: languages, frameworks, data stores, platforms, and the libraries that do a job a second one could do. Leave out **supporting packages** — type packages, plugins and add-ons of a listed entry, build and lint helpers, polyfills, a framework's own parts — and what is marked `own`, which a clone names like a package of its own; write all of those, with the reason for each group, to a temporary file. Give each entry the name people use for it, `Laravel` for `laravel/framework`, one entry for a technology that several packages or places name, and its quadrant: `languages-frameworks`, `platforms`, `tools` or `techniques`. A `note` is written only for what the architect says.
-3. **Show it,** numbered and grouped by quadrant: `<n>. <name> — <version> — <repository, …>`. Put two that do the same job side by side, and say so in one line: that is where a ring matters. Above the list: each clone with its commit and date, saying so where that is more than 14 days ago; how many packages were left out, and the file that names them; each entry of `unread`, a package file of a kind this command does not read; and each of `problems`.
+3. **Show it,** numbered and grouped by quadrant: `<n>. <name> — <version> — <repository, …>`. Put two that do the same job side by side, and say so in one line: that is where a ring matters. Above the list: each clone with its commit and date, saying so where that is more than 14 days ago, and, with `guessed`, that it was read at <its `branch`>, the one checked out, since nothing says which is its default; how many packages were left out, and the file that names them; each entry of `unread`, a package file of a kind this command does not read, or a `vendor/` folder of packages somebody else wrote, with `and <more> like it` where it has `more`; and each of `problems`. A version left empty says that the file gives none, or a variable.
 4. **Ask,** in prose: `Every one goes in as adopt: in use, the default choice. Reply by number to change that: hold <n,…>; retire <n,…>; trial <n,…>; assess <n,…>; drop <n,…>; rename <n> — <name>; note <n> — <text>; add <package from the file of those left out>; new <name> — <what it is used for, and by which repository>, for what no file declares, such as a managed database. "all adopt" takes the list as it is.` Show the entries the answer changed, and ask `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave the radar out"]`. An answer that drops every entry leaves the radar out.
 5. Write the plan, `{"entries": [{"pick": [<n of the inventory>, …], "name", "quadrant", "ring", "note"}]}`, a `new` one with `"components": [<repository>, …]` and `"source": "named by the architect, <date>"` in place of `pick`, to a temporary file and run `python3 "<scripts>/architecture-init.py" --radar <plan> --from <inventory> --root <root>`, once with `--check` and then without. Exit 2 names the entry it cannot take: correct the plan and run it again, asking only where the correction is the architect's to make. Run the tests, and commit this part: `docs(radar): list the technologies in use`.
 
@@ -117,7 +119,7 @@ Skip it where no clone was named, and say so.
 `finish-architecture-branch` steps 6 and 7 (`workflows-core:architecture-promotion` §11.1), with:
 - `parts`: those committed above;
 - `subject`: `docs(architecture): set up the architecture repository`;
-- `body`: what each part holds; the technologies not in `adopt`; each standard with its status and sources; every document section `not-read` or left out; the test line and the review's verdict;
+- `body`: what each part holds; the technologies not in `adopt`; each standard with its status and sources; each one left out, with the sections it came from; every document section `not-read` or left out; the test line and the review's verdict;
 - `marks`: `none`.
 
 A review that still says `BLOCK` asks `workflows-core:architecture-chapters` §9's question in place of step 6's, save where there is no `origin`: step 6 then asks nothing, and the report opens with the findings left. The run ends back on `<default>`.
@@ -147,7 +149,7 @@ Report:
 - the guard line from Phase 0;
 - the foundation: files written, replaced and kept, and the pipeline file or its absence;
 - the radar, or why there is none: how many technologies, those not in `adopt`, those the architect named, those doing the same job, the package files not read, and the file of those left out;
-- the standards: each with its status and sources; the rules left out over a conflict; every section `not-read`, by name; how many sections were `not-a-rule`, and the file that lists them;
+- the standards: each with its status and sources; **each one left out, by title, with the sections whose rules are therefore in no standard**; the rules left out over a conflict; every document or section `not-read`, by name, with why; how many sections were `not-a-rule`, and the file that lists them;
 - **the suggestions:** each pattern and principle with its evidence. None was written; the architect writes one from `templates/`, or leaves it;
 - the test line, the review's verdict and every finding left open, and that no secret scan ran;
 - the pull request's URL, or `committed locally on <branch>` with the commands §11.1 gives, and that the clone is back on `<default>`;
