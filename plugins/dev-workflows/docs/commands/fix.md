@@ -124,7 +124,7 @@ Only once the review gate has cleared: the repro is re-run; then, per regression
 
 ### Phase 8 — Commit
 
-Skipped under `--no-commit`. Otherwise `finish-code-branch` commits **prompt-free** (save the secret scan's stop on a possible secret) and puts the push and the pull request behind its single consent choice. A keyed run's subject ends `[<key>]`, and the commit carries a `Work-Item:` trailer for the unit folder's `workitem_key` and for the `--ticket` ID, each where present. Every item fixed lands in this one commit. A run that did not end clean opens a draft pull request carrying the DO-NOT-MERGE line. After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged branch and names the next command.
+Skipped under `--no-commit`. Otherwise `finish-code-branch` commits **prompt-free** (save the secret scan's stop on a possible secret) and puts the push and the pull request behind its single consent choice. A keyed run's subject ends `[<key>]`, and the commit carries a `Work-Item:` trailer for the unit folder's `workitem_key` and for the `--ticket` ID, each where present. Every item fixed lands in this one commit. A run that did not end clean opens a draft pull request carrying the DO-NOT-MERGE line. After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged branch and, on a keyed run, names the next command.
 
 ### Phase 9 — Record
 

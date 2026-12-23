@@ -21,7 +21,7 @@ Every command that pushes a branch for review records it on this machine, outsid
 - Give every Bash call here a timeout of 600000 ms. Where one is stopped at it, say which one did not finish, that what it had done by then is not known, and go on as for exit 2.
 - **Exit 2** comes with one line opening `after-merge: not run (`. Print that line in the report, and do what stands beside the call.
 
-**It takes neither of the family's two specs-repository steps**, at a run's start and at its end, on purpose: they could commit leftover session files, move the checkout on git's evidence alone and leave a record of an open run, in the repository this command has just left clean. It writes no cost entry, feedback or resume pointer either: each is a file there.
+**It takes neither of the family's two specs-repository steps**, at a run's start and at its end, on purpose: they act before the hosting service is asked, commit and push session files, and leave a record of an open run. It writes no cost entry, feedback or resume pointer either: each is a file in the repository it has just left clean.
 
 ---
 

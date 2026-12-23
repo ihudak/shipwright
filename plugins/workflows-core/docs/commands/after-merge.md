@@ -47,9 +47,9 @@ flowchart TD
     state -->|"merged"| look["Read what the merged work left open: checks that did not run, resume pointers"]
     state -->|"closed without merging"| closed["Keep the branch, stop tracking the pull request"]
     state -->|"open, merged into another branch, or nothing shows a merge"| left["Leave it alone, and say what it needs"]
-    look --> seen{"Could everything be read?"}
-    seen -->|"no, and you choose to stop"| report
-    seen -->|"yes, or you choose to go on"| settle["In each repository: bring the default branch up to date, switch to it, delete the merged branches"]
+    look --> seen{"Could everything be read? If not: stop, or clean up anyway?"}
+    seen -->|"you choose to stop"| report
+    seen -->|"yes, or you choose to clean up anyway"| settle["In each repository: bring the default branch up to date, switch to it, delete the merged branches"]
     settle --> pointers{"20 or more superseded resume pointers in one folder?"}
     pointers -->|"yes, and you agree"| prune["Open one pull request that deletes them"]
     pointers -->|"no, or not now"| next
@@ -70,6 +70,7 @@ flowchart TD
 | `closed without merging` | Somebody closed it. | Keeps the branch, and does not mention it again. Reopen it, or open a new one, if its work is still wanted. |
 | `merged into <branch>, which git does not show on <default>` | Its work is on another branch and not yet on the default one. | Leaves it until the work arrives there. |
 | `no pull request found` | Nobody opened one, and git does not find the work on the default branch. | Leaves it. Open one, or delete the branch here and on origin. |
+| `no pull request found, and <branch> holds no commit <default> lacks` | Git cannot tell whether the work was merged or given up. | Leaves it. Delete the branch here and on origin: no commit is lost. |
 | `no pull request for <branch>, and no branch of that name here or on origin` | The branch was given up. | Says so once, and does not mention it again. |
 | `git does not show it merged` | The hosting service did not answer, and git finds no merge. | Leaves it. Look at the pull request yourself, or run the command again. |
 
@@ -81,7 +82,7 @@ flowchart TD
 2. The checkout switches to it, where it stood on one of the merged branches.
 3. Each merged branch is deleted, where all of it is in what was merged.
 
-Where the checkout stands on another branch, or on a merged one with commits of its own since, it stays there and your default branch is left as it is. The merged branches beside it still go. Where something is in the way — uncommitted changes, another run of this session still open there, git refusing the switch — nothing is deleted in that repository, and the report says what to settle before you run the command again.
+Where the checkout stands on another branch, or on a merged one with commits of its own since, it stays there and your default branch is left as it is. The merged branches beside it still go. Where something is in the way — uncommitted changes, git refusing the switch, or, in the specs repository, another run of this session still open — nothing is deleted in that repository, and the report says what to settle before you run the command again.
 
 A branch that git shows merged but will not delete is left to you: the report prints the command.
 
@@ -93,9 +94,11 @@ Where the run finds no record it can check, it looks for merged branches in the 
 
 - **the specs repository** — your local branches with one of the plugin's own prefixes, such as `design/` or `prd/`;
 - **the repository you are standing in** — your local branches that an implementation record names for it;
-- **the documentation and the architecture repository** — the branch checked out in `$DOCS_PATH` and in `$ARCHITECTURE_REPO_PATH`.
+- **the documentation and the architecture repository** — the branch checked out in `$DOCS_PATH` (`/workspace/docs` where that is unset), in `$ARCHITECTURE_REPO_PATH`, and in the repository you are standing in, where that one holds a docs profile.
 
-It lists those that have merged and asks once: *Clean these up*, or *Stop*. Nothing proves that a workflow command made them, so nothing happens before you answer.
+It lists those that have merged and asks once: *Clean these up*, or *Stop*. Nothing proves that a workflow command made them, so nothing happens before you answer. Where none has merged, the report says `Nothing to clean up`: if you expected a code branch, run the command again from that repository's directory.
+
+It looks for such branches only where no recorded pull request could be checked, so one record is enough to hide the older ones. Give it the older work's key then: only that unit's records count.
 
 ## Resume pointers
 
@@ -115,18 +118,20 @@ The last part of the report names the next command, with its role. It runs none 
 
 ## What it needs
 
-- **`$SPECS_PATH`**, the top level of your specs repository. Without it the run still checks and cleans up, and it then takes the records of every specs repository. It cannot read a unit's checks and resume pointers, or tell the next command. So it asks before it cleans up work with a key: a later run could not find what was missed.
-- **`gh`, logged in to the host** *(recommended)*. Without it git decides alone. The report then says why, and git may leave more branches for you to delete.
+- **`$SPECS_PATH`**, the top level of your specs repository. Without it the run still checks and cleans up, and it then takes the records of every specs repository. It cannot read a unit's checks and resume pointers, or tell the next command.
+- **`gh`, logged in to the host** *(recommended)*. Without it, and always on a host it does not serve, git decides alone, and the report says why. An open, a closed and a never-opened pull request then all read `git does not show it merged`, git may leave more branches for you to delete, and no clean-up of resume pointers is offered.
 - **`git` 2.41 or newer**, to recognise work that was squashed or rebased where the hosting service cannot say that it merged. With an older one such a branch stays, and the report says so.
 - **The checkout the branch was pushed from.** A record whose checkout is not here, or whose origin is another repository by now, is skipped and named.
 
 ## Limits, and the way out of each
 
+- **A question before the clean-up.** Where a unit's checks or resume pointers could not be looked at, the run asks: *Stop and keep everything as it is*, which it recommends, or *Clean up anyway*. That is so where `$SPECS_PATH` is not usable, the record does not say which specs repository its key belongs to, the unit's folder is not found on the default branch, or the look itself failed. Cleaning up anyway can remove the record and the branch by which a later run would find a missed check or an open pointer. Stopping changes nothing, and the report says what to put right.
 - **One specs repository at a time.** The run takes the one `$SPECS_PATH` names. Pull requests of another are named as `left for another specs repository`. Run the command again where `$SPECS_PATH` is that one.
 - **A specs repository renamed on its host.** Its older records still have the old name, so they count as another repository's. In that clone, set origin back to the old name with `git remote set-url origin <old address>`, which the host redirects. Run the command, then set the new name again.
 - **A default branch renamed on the host, while the old one still exists.** Your clone goes on believing the old name, so a merge into the new one reads as `merged into <new>, which git does not show on <old>`, and one into the old one reads as `merged`. Run `git remote set-head origin -a` in that clone, then the command again.
-- **A branch you amended after the push, then merged by hand with a fast-forward.** Git cannot tell it from a branch that was just cut, so the report says `no pull request found`. Delete the branch here and on origin: the next run mentions it once and is done with it.
-- **A checkout several containers share is one checkout.** Switching it to the default branch switches it for all of them. The run sees another run of its own session there and then moves nothing, but it does not see another session's. Run it when nobody works in that checkout, or give each container a clone of its own.
+- **A branch you amended after the push, then merged by hand with a fast-forward.** Git cannot tell it from a branch that was just cut, so the report says `no pull request found, and <branch> holds no commit <default> lacks`. Delete the branch here and on origin: the next run mentions it once and is done with it.
+- **A checkout several containers share is one checkout.** Switching it to the default branch switches it for all of them. In the specs repository the run sees another open run of its own session, and then moves nothing. It never sees another session's, and in a code or documentation repository it sees none. Run it when nobody works in that checkout, or give each container a clone of its own.
+- **Session files in the specs repository** — cost entries, feedback, follow-ups — do not count as uncommitted changes. They stay in your checkout across the switch. In [session-branch mode](../reference/environment.md#specs_path) the command commits those your session branch lacks to it before it moves the checkout, on your machine alone.
 - **Something the report goes on naming.** Under such lines the report gives the record's file. Delete that file, and the run stops mentioning it.
 
 ## Example
@@ -148,7 +153,7 @@ Resume pointers: 7 removable in specifications/PRD-PRD-12-orders, below 20 — n
 
 Not run on PRD-12-3's latest recorded work in api:
   conformance  → /dev-workflows:conformance PRD-12-3 (Dev)
-  security     → /security-workflows:scan <repo_path> (Security Engineer)
+  security     → /security-workflows:scan /workspace/api (Security Engineer)
 Next: /dev-workflows:implement PRD-12-4 (Dev) — no implementation record; next in the ARD's landing order
   once every Epic has merged: /dev-workflows:conformance PRD-12 (PE), then /docs-workflows:document PRD-12 (Dev), then /docs-workflows:release-notes PRD-12 (Dev)
 Context: staying Dev → /compact; handing to the Security Engineer or the PE → /clear
