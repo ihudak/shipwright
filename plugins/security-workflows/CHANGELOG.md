@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.24] — 2026-12-23
+
+No command changes (`workflows-core` 1.129.0).
+
+### Changed
+
+- **`run-folder.py` takes the snapshots a command may ask of it without running a program the repository's `.git/config` names**, and this plugin ships the script it reads git through, `git-read.py`. `/security-workflows:scan` asks for none, so its runs are as before.
+
 ## [0.13.23] — 2026-12-22
 
 Pages only; no command changes (`workflows-core` 1.118.1).

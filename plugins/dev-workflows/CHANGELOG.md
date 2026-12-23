@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.75.1] — 2026-12-23
+
+With `workflows-core` 1.129.0. No release breaks beside an older one of the other.
+
+### Changed
+
+- **`/implement`, `/fix`, `/upgrade`, `/vuln`, `/conformance` and `/ready` read your working tree without running a program its `.git/config` names** where they take its state, to tell your changes and an agent's from their own, through this plugin's own copies of `tree-snapshot.py` and `run-folder.py` and, new here, `git-read.py`. In an ordinary clone nothing looks different.
+- **A file git-lfs covers can be listed as changed though it holds what it held**, where a check wrote it again: `/implement` says so beside it.
+- **With a git before 2.31, where your configuration names a filter driver** (`git lfs install` does), these reads cannot be made. `/implement` and `/vuln` then stop and name the read; update git.
+
+### Fixed
+
+- **`/implement` no longer offers to delete a submodule that a check changed inside**, which it took for a file the check had created, nor, in a partial clone, a tracked file whose content was never fetched.
+
 ## [4.75.0] — 2026-12-23
 
 With `workflows-core` 1.128.0.
