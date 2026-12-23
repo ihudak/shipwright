@@ -11,7 +11,7 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py check --repo <top>
   backlog-lines.py moved --repo <top> --base <name> --id <id> [--id <id> ...] [--own-moves] [--records]
   backlog-lines.py edit  --repo <top> --id <id> --status <status> [--page-path <rel>] [--from <status>]
-                         [--walkthrough <id>] [--block <token>]
+                         [--walkthrough <id>] [--block <token>] [--clear-stale-reason]
   backlog-lines.py export --repo <clone> --commit <oid> --out <dir> --manifest <file> [--whole]
                          [--path <rel> ...] [--omit <rel> ...]
   backlog-lines.py walk-check  --repo <top> --id <id> [--record [--roles <file>] [--covers <file>] | --claims <file>]
@@ -82,10 +82,12 @@ base, the base's capture of a unit the working backlog holds missing reads alike
 closed. A unit missing in the base's backlog and captured in the working one is presumed too, as that one command's
 move, /docs-capture --discard's captured to missing, which that table holds -- though without a merge base it reads
 alike with a capture the working branch made and the base never had, which the order cannot tell from it, and takes
-as the move, failing closed. The base names either in presumed, never in moved. One whose status there is otherwise
-earlier, or, its status there being in the order, whose working status is outside it, is untold, and the base is
-unreadable and moves nothing; so is
-a base whose own backlog cannot be read -- above 8 MiB,
+as the move, failing closed. So is a unit stale in the working backlog and drafted, verified or published in the base's,
+the statuses that table's rows reach from stale, as the move that took it out of stale -- though without a merge base it
+reads alike with a mark the working branch made and the base never had, which moved takes as that move too, failing
+closed. The base names each of the three in presumed, never in moved. One whose status there is otherwise earlier, or,
+its status there being in the order, whose working status is outside it and is not so presumed over, is untold, and the
+base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -231,20 +233,21 @@ byte, but base's presumed, why and dropped, which came after it.
 
 edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog out of shape; an --id no entry or two
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
---page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an
-empty value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set
-to another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
+--page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an empty
+value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set to
+another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
 which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
-given, an entry with no blocked_by: line, or a blocked_by
-holding anything but [] or an empty value; and a backlog that changed while it read it. Where the unit already holds
-the values asked for, it writes nothing, no comment either -- the file keeps its bytes and its mtime -- and prints
-changed and protected empty.
+given, an entry with no blocked_by: line, or a blocked_by holding anything but [] or an empty value; where
+--clear-stale-reason is given, an entry whose stale_reason: line holds a block; and a backlog that changed while it read
+it. Where the unit already holds the values asked for, it writes nothing, no comment either -- the file keeps its bytes
+and its mtime -- and prints changed and protected empty.
 Otherwise it replaces the status: value -- and the page_path value where --page-path is given and page_path is unset,
-the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null
-where walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is --
-and the blocked_by value, by [<token>],
-where --block is given -- keeping each line's indent, key, trailing comment and line ending and every other byte; writes
-the comment `# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
+the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null where
+walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is -- and the
+blocked_by value, by [<token>], where --block is given, and the stale_reason value, whatever one-line value it is, by
+null, where --clear-stale-reason is given, an unset one left as it is and an entry with no such line taking none --
+keeping each line's indent, key, trailing comment and line ending and every other byte; writes the comment
+`# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
 run by a hook of the commit that takes the edit, leaves the file in shape; checks that the result reads back as that
 edit, in shape, each of those keys holding what was asked; and writes it atomically, a new file beside the backlog
 renamed over it. Immediately before the rename it reads the backlog again and refuses, exit 3, one that no longer holds
@@ -259,9 +262,9 @@ It prints {"first": <n>, "last": <n>, "changed": [<n>...], "protected": [<key>..
 the lines it changed, each numbered as in the file it read, and the keys it wrote the comment above, in file order; on
 exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
 shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set, no-blocked-by,
-blocked and changed-while-reading, and line, where it is not null, the line out of shape, the line refused or, for a key
-the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>" before it, <why>
-hunk-outside or diff-failed.
+blocked, stale-reason-block and changed-while-reading, and line, where it is not null, the line out of shape, the line
+refused or, for a key the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>"
+before it, <why> hunk-outside or diff-failed.
 
 export writes one commit of a source repository under --out as regular files, and a manifest of them, for the reader a
 command names: /docs-verify's claim reader, and /docs-capture's skeleton planner. Each reads them with Read, Grep and
@@ -1010,7 +1013,8 @@ nothing read or run; then --id is in the unit-id class, --root and --page are he
 the version class, --commit in the object-id class, each --path in the release-artifact-path class, --review-by and
 --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
 ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
-rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal and --order take no value;
+rather than refusing it. --own-moves, --records, --clear-stale-reason, --whole, --record, --prune, --internal and
+--order take no value;
 export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
 the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, --path and --omit
@@ -1434,6 +1438,11 @@ LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
 # as a later status is presumed a forward one -- which also takes a capture the working branch made, and the base
 # never had, for a discard, failing closed. --selftest holds it to BF's table.
 BACKWARD = (("captured", "missing"),)
+# What BF section 3's rows reach from stale, less stale, in LIFECYCLE's order: where no merge base can be read, a base
+# holding a unit at one of them that the working backlog holds at stale is presumed to have moved it on -- which also
+# takes a mark the working branch made, and the base never had, for one the base took back, failing closed. --selftest
+# holds it to BF's table.
+AFTER_STALE = ("drafted", "verified", "published")
 EXPORT_FILE_CAP = 1048576  # bytes: a larger blob is not exported, counted large
 EXPORT_FILES_CAP = 50000  # files: an export that would write more is refused, over-cap
 EXPORT_BYTES_CAP = 536870912  # bytes: an export that would write more is refused, over-cap
@@ -1498,7 +1507,8 @@ DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)  # --review-by and
 # IMAGE_PATH: a capture's image as a path, with no empty, . or .. segment and at most IMAGE_PATH_CAP bytes besides.
 IMAGE_PATH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|webp|svg)", re.ASCII)
 SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "--from", "--walkthrough",
-                "--block", "--commit", "--out", "--manifest", "--whole", "--page", "--blob", "--at", "--n",
+                "--block", "--clear-stale-reason", "--commit", "--out", "--manifest", "--whole", "--page", "--blob",
+                "--at", "--n",
                 "--answer", "--record", "--roles", "--covers", "--after", "--records", "--left", "--right",
                 "--left-record", "--file", "--root", "--row", "--copy",
                 "--internal", "--specs", "--title", "--version-index", "--version", "--review-by", "--today",
@@ -2494,12 +2504,13 @@ def _by_order(tip, own, differ):
     """The lifecycle order's answer for the ids in `differ`, where no merge base's backlog can be read (F2-D2):
     (presumed, untold) -- presumed {id: the base's status} for each id whose base status is later in LIFECYCLE than
     its working status, or outside LIFECYCLE, or is a BACKWARD row's `to` where its working status is that row's
-    `from`; untold whether any other id is left, its base status earlier."""
+    `from`, or is in AFTER_STALE where its working status is stale; untold whether any other id is left, its base
+    status earlier, or its working status one nothing here places."""
     presumed, untold = {}, False
     for uid in differ:
         theirs, ours = tip[uid], own[uid]
         if theirs not in LIFECYCLE or (ours in LIFECYCLE and LIFECYCLE.index(theirs) > LIFECYCLE.index(ours)) or (
-                (ours, theirs) in BACKWARD):
+                (ours, theirs) in BACKWARD) or (ours == "stale" and theirs in AFTER_STALE):
             presumed[uid] = theirs
         else:
             untold = True
@@ -3259,7 +3270,22 @@ def _clear(entry, key, texts, absent, taken):
     return None
 
 
-def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, block=None):
+def _clear_reason(entry, texts):
+    """Write null over the entry's stale_reason in `texts`, whatever value stands on its line: a reason is a person's
+    free text, so none is refused for how it is quoted, as _clear refuses one it cannot read. Left as it is where it is
+    already unset, or where the entry has no such key, since a mark need not hold one. The refusal where a block stands
+    under the key, which no one line's edit takes out (stale-reason-block, at its line); None otherwise. edit's
+    --clear-stale-reason: the way out of stale."""
+    item = entry.keys.get("stale_reason")
+    if item is None or _is_unset(item):
+        return None
+    if item.had_child:
+        return _refuse("stale-reason-block", item.line)
+    texts[item.line - 1] = _replace(texts[item.line - 1], item.value, "null")
+    return None
+
+
+def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, block=None, clear_reason=False):
     _require_top(top)
     data, mode = _read_backlog(top)
     try:
@@ -3293,6 +3319,10 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         if not ((bb.value.kind == "empty" and not bb.had_child) or (bb.value.kind == "flow" and bb.value.text == "[]")):
             return _refuse("blocked", bb.line)
         texts[bb.line - 1] = _replace(texts[bb.line - 1], bb.value, "[" + block + "]")
+    if clear_reason:
+        refused = _clear_reason(entry, texts)
+        if refused is not None:
+            return refused
     changed = [k + 1 for k, (a, b) in enumerate(zip(shape.texts, texts)) if a != b]
     result = {"first": entry.first, "last": entry.last, "changed": changed, "protected": []}
     if not changed:  # the unit already holds these values: nothing is written, and the file keeps its bytes and mtime
@@ -3322,6 +3352,7 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
                                              else _scalar_text(keys["walkthrough"].value) != walkthrough))
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
+            or (clear_reason and "stale_reason" in keys and not _is_unset(keys["stale_reason"]))
             or not all(entry.first <= k <= entry.last for k in changed) or _unprotected(after)):
         raise NotRun(WHY_INTERNAL)
     try:
@@ -9020,6 +9051,7 @@ def _args(argv):
     ep.add_argument("--from", dest="from_status")
     ep.add_argument("--walkthrough")
     ep.add_argument("--block")
+    ep.add_argument("--clear-stale-reason", action="store_true")
     xp = sub.add_parser("export", add_help=False, allow_abbrev=False)
     xp.add_argument("--repo")
     xp.add_argument("--commit")
@@ -9126,7 +9158,8 @@ def _args(argv):
     if a.verb == "moved":
         return cmd_moved, (a.repo, a.base, list(dict.fromkeys(a.id)), a.own_moves, a.records)
     if a.verb == "edit":
-        return cmd_edit, (a.repo, a.id[0], a.status, a.page_path, a.from_status, a.walkthrough, a.block)
+        return cmd_edit, (a.repo, a.id[0], a.status, a.page_path, a.from_status, a.walkthrough, a.block,
+                          a.clear_stale_reason)
     if a.verb == "align":
         return cmd_align, (a.repo, a.right, a.left, a.id[0] if a.id else None, a.left_record)
     _fresh(a.out, WHY_OUT)
@@ -9553,12 +9586,14 @@ def _moved_ok(top, *ids, base="main", own_moves=False, bases=None):
     return obj
 
 
-def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=None):
+def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=None, clear=False):
     argv = ["edit", "--repo", top, "--id", uid, "--status", status]
     for flag, value in (("--page-path", page_path), ("--from", frm), ("--walkthrough", walkthrough),
                         ("--block", block)):
         if value is not None:
             argv += [flag, value]
+    if clear:
+        argv.append("--clear-stale-reason")
     return _call(argv)
 
 
@@ -11064,13 +11099,20 @@ def _orphan_w(tmp, base_pairs, work_pairs, name="top"):
     return top
 
 
+# BF section 3's rows that hold stale, as (from, to).
+STALE_EDGES = (("published", "stale"), ("verified", "stale"), ("drafted", "stale"), ("stale", "drafted"),
+               ("stale", "verified"))
+
+
 def case_moved_lifecycle_order_pinned(tmp):
     """BF section 3's table, read from the reference itself. LIFECYCLE, the order moved reads a base's status by where
     no merge base can be read, is BF's six statuses less stale, in BF's order; the table names those six and no
     other; and every row whose From and To both lie in the order goes forward in it, save BACKWARD's, each of which
     the table holds -- /docs-capture --discard's captured -> missing, which moved presumes as it presumes a forward
-    move (moved_presumed_discard). So another backward edge between the five, or a status BF adds, fails here first --
-    which is what DOC-D-G2's new edges must re-read (F2-D2's Risks)."""
+    move (moved_presumed_discard). The rows that hold stale are STALE_EDGES and no other, and what the table reaches
+    from stale, less stale, is AFTER_STALE, which moved presumes over a working stale
+    (moved_presumed_status_outside_five). So another edge of stale, another backward edge between the five, or a status
+    BF adds, fails here first, and _by_order is read again (F2-D2's Risks)."""
     with open(BF_PATH, encoding="utf-8") as fh:
         text = fh.read()
     sec = text[text.index("\n## 3. The unit status lifecycle\n"):text.index("\n## 4. ")]
@@ -11093,6 +11135,11 @@ def case_moved_lifecycle_order_pinned(tmp):
     _eq([(a, b) for a, b in inner if LIFECYCLE.index(b) <= LIFECYCLE.index(a) and (a, b) not in BACKWARD], [],
         "every row between the five goes forward in the order, save BACKWARD's")
     _eq([e for e in BACKWARD if e not in inner], [], "BF's table holds each row BACKWARD names")
+    _eq(sorted(e for e in edges if "stale" in e), sorted(STALE_EDGES), "BF's rows that hold stale")
+    reach = {"stale"}
+    while any(a in reach and b not in reach for a, b in edges):
+        reach |= {b for a, b in edges if a in reach}
+    _eq(AFTER_STALE, tuple(s for s in LIFECYCLE if s in reach), "what BF's table reaches from stale, in the order")
 
 
 def case_moved_presumed_shallow(tmp):
@@ -11120,8 +11167,10 @@ def case_moved_presumed_orphan(tmp):
 def case_moved_presumed_status_outside_five(tmp):
     """F2-D2: a base status outside the five -- stale, or retired, in the status class and a value this release does
     not know -- is presumed, against a working missing, a working drafted and a working stale alike: BF section 3 has a
-    reader leave a unit at a status it does not know alone, and here that is not working it. A base status in the five
-    over a working status outside them is untold, since the order cannot place the working one."""
+    reader leave a unit at a status it does not know alone, and here that is not working it. Over a working stale, so is
+    a base at each of AFTER_STALE, which that section's rows reach from stale. Any other base status in the five over a
+    working status outside them is untold: missing or captured over stale, which no row reaches from it, and each of the
+    five over retired, which nothing places."""
     for status in ("stale", "retired"):
         for work in ("missing", "drafted", "stale"):
             if status == work:
@@ -11131,10 +11180,42 @@ def case_moved_presumed_status_outside_five(tmp):
             _eq(got["base"], _base_member(presumed={"U-1": [{"base": "main", "status": status}]},
                                           why={"main": "merge-base"}), "%s over %s" % (status, work))
             _eq((got["moved"], got["unreadable"]), ({}, []), "%s over %s" % (status, work))
-    top = _orphan_w(tmp, [("U-1", "drafted")], [("U-1", "stale")], "drafted-stale")
-    got = _moved_all(top, "U-1")
-    _eq((got["moved"], got["unreadable"], got["base"]),
-        ({}, ["main"], _base_member(unreadable=["main"], why={"main": "merge-base"})), "drafted over stale")
+    for work in ("stale", "retired"):
+        for status in LIFECYCLE:
+            name = "%s over %s" % (status, work)
+            top = _orphan_w(tmp, [("U-1", status)], [("U-1", work)], name.replace(" ", "-"))
+            got = _moved_all(top, "U-1")
+            told = work == "stale" and status in ("drafted", "verified", "published")
+            _eq(got["base"], _base_member(presumed={"U-1": [{"base": "main", "status": status}]} if told else None,
+                                          unreadable=[] if told else ["main"], why={"main": "merge-base"}), name)
+            _eq((got["moved"], got["unreadable"]), ({}, [] if told else ["main"]), name)
+
+
+def case_moved_stale_edges(tmp):
+    """Each of STALE_EDGES, where a merge base can be read: a unit main moved along it after HEAD's branch left is
+    named, and one HEAD's branch moved along it is not. A limit: a round trip on main, stale to verified and back to
+    stale, is named neither where HEAD's branch still holds the unit at stale nor where it moved it to verified, since
+    main then holds the unit at the merge base's own status."""
+    for frm, to in STALE_EDGES:
+        name = "%s-%s" % (frm, to)
+        top = _repo(tmp, _units(("U-1", frm), ("U-2", "missing")), name)
+        _fx(top, "branch", "w")
+        _commit_units(top, "main moves U-1", ("U-1", to), ("U-2", "missing"))
+        _fx(top, "switch", "-q", "w")
+        _eq(_moved_ok(top, "U-1", "U-2", own_moves=True), _moved_json({"U-1": ["main"]}), name + " on main")
+        _fx(top, "switch", "-q", "-c", "own", "main~1")
+        _commit_units(top, "this branch moves U-1", ("U-1", to), ("U-2", "missing"))
+        _fx(top, "update-ref", "refs/heads/main", "main~1")
+        _eq(_moved_ok(top, "U-1", "U-2", own_moves=True), _moved_json({}), name + " on HEAD's branch")
+    top = _repo(tmp, _units(("U-1", "stale")), "round-trip")
+    _fx(top, "branch", "w")
+    _commit_units(top, "main takes U-1 out of stale", ("U-1", "verified"))
+    _commit_units(top, "main marks U-1 stale again", ("U-1", "stale"))
+    _fx(top, "switch", "-q", "w")
+    _note(top, "w moves on")
+    _eq(_moved_ok(top, "U-1", own_moves=True), _moved_json({}), "a round trip on main, U-1 at stale here")
+    _commit_units(top, "w verifies U-1", ("U-1", "verified"))
+    _eq(_moved_ok(top, "U-1", own_moves=True), _moved_json({}), "a round trip on main, U-1 at verified here")
 
 
 def case_moved_presumed_order_untold(tmp):
@@ -11601,6 +11682,73 @@ def case_edit_walkthrough_cleared(tmp):
     top = _repo(tmp, data, "moved")
     _edit_refused(top, data, {"refused": "status-differs", "line": 6, "reason": None}, "U-001", "missing",
                   frm="captured", walkthrough="null")
+
+
+def case_edit_clear_stale_reason(tmp):
+    """--clear-stale-reason: null over the unit's stale_reason, whatever one-line value stands there -- plain, quoted
+    either way, holding what this reader cannot read as text (an escape), a flow collection --, its indent, its trailing
+    comment and a CRLF ending kept, beside the move of the status, in the one edit; another unit's reason, and a key of
+    that name nested in this one, stand. An unset one, or a unit without the key, is no refusal: the status alone
+    changes. A block under the key is refused, stale-reason-block, its line, and a unit another writer moved,
+    status-differs, before it, nothing written. Without the flag the reason stands as it was. A clear written wrong is
+    caught before the write, exit 2; and an edit that would change nothing writes nothing."""
+    stale = MINI.replace("status: missing", "status: stale")
+    for name, value, tail in (
+            ("plain", "a screen changed", ""), ("single", "'it''s old'", ""),
+            ("double", '"published; a.md 1..2; x"', ""),
+            ("escaped", '"the \\"Pay\\" button; C:\\\\x # no comment"', ""),
+            ("commented", '"published; it moved"', "   # by hand"), ("hash", '"a # b"', ' # "c"'), ("empty", '""', ""),
+            ("flow", "[a, 'b']", "")):
+        for eol in ("\n", "\r\n"):
+            line = STATUS6.replace("missing  ", "stale  ") + "    stale_reason: %s" + tail + "\n"
+            data = MINI.replace(STATUS6, line % value).replace("\n", eol)
+            want = MINI.replace(STATUS6, line.replace("status: stale", "status: verified") % "null").replace("\n", eol)
+            label = name + ("-crlf" if eol == "\r\n" else "")
+            top = _repo(tmp, data, label)
+            code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
+            _eq((code, err), (0, ""), label)
+            _eq(_obj(out), _edited(3, 9, [6, 7]), label)
+            _eq(_get(top), _bprot(want).encode("utf-8"), label)
+    kept = stale.replace("    page_path: null\n", '    stale_reason: "old"\n    page_path: null\n')
+    top = _repo(tmp, kept, "kept")
+    code, out, err = _edit(top, "U-001", "verified", frm="stale")
+    _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6])), "without the flag")
+    _eq(_get(top), _bprot(kept.replace("status: stale", "status: verified")).encode("utf-8"), "without the flag")
+    near = kept.replace("    blocked_by: []\n", '    notes:\n      stale_reason: "mine"\n    blocked_by: []\n'
+                        '  - id: U-002\n    status: stale\n    stale_reason: "theirs"\n')
+    top = _repo(tmp, near, "near")
+    code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
+    _eq((code, err, _obj(out)), (0, "", _edited(3, 11, [6, 7])), "its own alone")
+    _eq(_get(top), _bprot(near.replace("status: stale", "status: verified", 1).replace('"old"', "null")).encode("utf-8"),
+        "its own alone")
+    for name, line in (("absent", ""), ("null", "    stale_reason: null\n"), ("tilde", "    stale_reason: ~ # none\n"),
+                       ("unset", "    stale_reason:\n")):
+        data = stale.replace("    page_path: null\n", line + "    page_path: null\n")
+        top = _repo(tmp, data, "unset-" + name)
+        code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 9 if line else 8, [6])), "unset " + name)
+        _eq(_get(top), _bprot(data.replace("status: stale", "status: verified")).encode("utf-8"), "unset " + name)
+        before = _stat(top)
+        code, out, err = _edit(top, "U-001", "verified", clear=True)
+        _eq((code, err, _obj(out)["changed"], _IO["writes"], _stat(top)), (0, "", [], 0, before), "again " + name)
+    for name, lines in (("map", "    stale_reason:\n      why: it moved\n"),
+                        ("list", "    stale_reason: # two\n      - it moved\n      - and again\n")):
+        data = stale.replace("    page_path: null\n", lines + "    page_path: null\n")
+        top = _repo(tmp, data, name)
+        _edit_refused(top, data, {"refused": "stale-reason-block", "line": 7, "reason": None}, "U-001", "verified",
+                      frm="stale", clear=True)
+        _edit_refused(top, data, {"refused": "status-differs", "line": 6, "reason": None}, "U-001", "verified",
+                      frm="drafted", clear=True)
+    top, real = _repo(tmp, kept, "wrong"), _replace
+    got = _with("_replace", lambda line, value, new: real(line, value, "nil" if new == "null" else new),
+                lambda: _edit(top, "U-001", "verified", frm="stale", clear=True))
+    _eq(got, (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL), "a clear written wrong")
+    _eq((_IO["writes"], _get(top)), (0, kept.encode("utf-8")), "a clear written wrong: nothing written")
+    for extra in (["--clear-stale-reason", "--clear-stale-reason"], ["--clear-stale-reason=x"],
+                  ["--clear-stale-reason", "x"]):
+        code, out, err = _call(["edit", "--repo", top, "--id", "U-001", "--status", "verified"] + extra)
+        _refused(code, out, err, WHY_USAGE)
+        _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (extra,))
 
 
 def case_edit_readback_pinned(tmp):
@@ -22335,8 +22483,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_units_twice_out, case_units_flow_out, case_units_empty_ok, case_under_indent_out, case_id_quoted_out,
          case_duplicate_id, case_symlink_refused, case_not_regular_refused,
          case_moved_lifecycle_order_pinned, case_moved_presumed_shallow, case_moved_presumed_orphan,
-         case_moved_presumed_status_outside_five, case_moved_presumed_order_untold, case_moved_presumed_discard,
-         case_moved_why_causes,
+         case_moved_presumed_status_outside_five, case_moved_stale_edges, case_moved_presumed_order_untold,
+         case_moved_presumed_discard, case_moved_why_causes,
          case_moved_base_read_to_shape_cap, case_moved_dropped_after_force_push, case_moved_dropped_needs_reflog,
          case_moved_budget_spent, case_moved_on_branch,
          case_ref_name_outside_class, case_ref_unreadable, case_absent_not_moved, case_twenty_cap,
@@ -22356,7 +22504,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_local_base_holds_working_branch, case_local_base_same_draft_on_origin, case_local_base_head_on_it,
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
-         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_readback_pinned,
+         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_clear_stale_reason,
+         case_edit_readback_pinned,
          case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
