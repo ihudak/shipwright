@@ -11,7 +11,7 @@ It judges nothing: it finds passages, and an agent reads them.
 folders beside it, each by the key its carrier says, and a sibling's documents its design.md and its specification.md. A document is `merged` as <ref> holds it, and
 `branch` as an unmerged design/, spec/ or epics/ branch holds it, local or origin's: one that branch changed since it
 left <ref>, in a text <ref> never held. Those branches of origin are fetched first, best-effort. Everything is read as git objects, never from the working tree, the index or a
-checkout; a symbolic link is no document.
+checkout, by git-read.py's inert read, which runs no program the repository's configuration names; a symbolic link is no document.
 
 Writes into <dir> a copy of each document, names.json, shared.json, threats.json and index.json, and prints the last:
 {epic, ref, fetched, known, documents, found, files, left_out, unread}.
@@ -38,6 +38,7 @@ Exit 0: it ran, one JSON object on stdout. Exit 2: it could not run, and stderr 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -81,13 +82,34 @@ OWN = ("design.md", "specification.md", "epic.md", "prd.md", "ard.md", "threat-m
 CHANGES = ("Architecture & components", "Interfaces / contracts", "Migration / rollout / backward-compatibility", "Pieces", "Data flow")
 
 
-def git(root, *args, raw=False):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", LC_ALL="C")
+def _reads():
+    """git-read.py, the family's inert read, loaded once."""
+    name = "dw_git_read_for_siblings"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), "git-read.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+_INERT = {}  # {root: its inert read}
+
+
+def _git(root, *args, **kw):
+    """The inert read's CompletedProcess: git runs no program the repository's configuration names, and fetches nothing."""
+    reads = _reads()
     try:
-        r = subprocess.run(["git", "-C", root, "-c", "core.precomposeunicode=false", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=env)
-    except OSError:
+        if root not in _INERT:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            _INERT[root] = reads.inert(root, dict(env, LC_ALL="C"))
+        return reads.run(_INERT[root], *args, settings=("-c", "core.precomposeunicode=false"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kw)
+    except (OSError, reads.NotRun):
         raise Stop("git could not be run in --specs")
+
+
+def git(root, *args, raw=False):
+    r = _git(root, *args)
     if r.returncode:
         return None
     return r.stdout if raw else r.stdout.decode("utf-8", "surrogateescape")
@@ -98,9 +120,7 @@ def blobs(root, ids):
     ids = sorted(set(ids))
     if not ids:
         return {}
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_NO_LAZY_FETCH="1", LC_ALL="C")
-    r = subprocess.run(["git", "-C", root, "cat-file", "--batch"], input="\n".join(ids).encode() + b"\n", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+    r = _git(root, "cat-file", "--batch", input="\n".join(ids).encode() + b"\n")
     out, at = {}, 0
     while at < len(r.stdout):
         end = r.stdout.index(b"\n", at)
@@ -695,6 +715,26 @@ def selftest():
         os.symlink("/etc/hosts", os.path.join(w.root, folder("07"), "design.md"))
         w.commit({})
         check(w.run()["documents"] == [], "a symbolic link is no document")
+        # no read runs a program the repository's configuration names
+        h = World(tmp, "hostile", {folder("02") + "/design.md": design("## Data flow\n\n- One.\n"), folder("03") + "/design.md": design("## Data flow\n\n- ACME-1-02 first.\n")})
+        signed = h.git("cat-file", "commit", "HEAD").replace("\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n", 1)
+        sha = subprocess.run(["git", "-C", h.root, "hash-object", "-t", "commit", "-w", "--stdin"], input=signed.encode(), check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+        h.git("reset", "-q", "--soft", sha)
+        h.git("switch", "-q", "-c", "design/ACME-1-03-x")
+        h.commit({folder("03") + "/design.md": design("## Data flow\n\n- ACME-1-02 second.\n")})
+        h.git("switch", "-q", "main")
+        ran_, stub = os.path.join(tmp, "program-ran"), os.path.join(tmp, "stub")
+        with open(stub, "w") as fh:
+            fh.write("#!/bin/sh\n: > '%s'\nexit 1\n" % ran_)
+        os.chmod(stub, 0o755)
+        for k, v in (("core.fsmonitor", stub), ("diff.external", stub), ("log.showSignature", "true"), ("gpg.program", stub), ("filter.x.clean", stub), ("filter.x.smudge", stub)):
+            h.git("config", k, v)
+        o = h.run()
+        check(not os.path.exists(ran_) and o["fetched"] is None and len(o["names"]) == 2, "an inert read: %r" % o)
+        ask = ("log", "-1", "--format=%H", "--find-object=" + git(h.root, "rev-parse", "main:" + folder("03") + "/design.md").strip(), "main", "--", PRD.rstrip("/"))
+        check(git(h.root, *ask) == sha + "\n" and not os.path.exists(ran_), "the read that showed a signature")
+        h.git(*ask)
+        check(os.path.exists(ran_), "plain git runs it there, or this shows nothing")
     if failures:
         print("sibling-epics selftest: FAIL")
         for f in failures:
