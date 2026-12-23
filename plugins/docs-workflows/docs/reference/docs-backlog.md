@@ -20,9 +20,9 @@ Three commands — `/docs-capture`, `/docs-write` and `/docs-verify` — read th
 
 **A backlog without those comments** — one an older release wrote, or one that lost them in an edit — is reformatted at the next commit that takes it through Prettier. The commands' stop then says that a formatter has probably rewritten the file. Run `/docs-audit --refresh` once and commit what it writes: it reads the reformatted file, keeps everything you own in it, and writes it back in shape with the comments. Mending the one line the stop names is not enough: a formatter leaves many such lines, and does it again at the next commit.
 
-**Another formatter does not read that comment.** Set it to leave `.dev-workflows/docs-backlog.yml` alone, in its own settings, before you run the refresh.
+**Another formatter does not read that comment.** Set it to leave `.dev-workflows/` alone, in its own settings, before you put anything back.
 
-**A walkthrough or a capture's record carries no such comment**, and Prettier can put either out of the shape the commands read. Where your repository runs Prettier over `.dev-workflows/`, add a line `.dev-workflows/` to its `.prettierignore`, which covers the backlog too.
+**A walkthrough and a capture's record are written under the same comments**, one above each top-level key, for the same reason: the commands read them line by line too. One that an older release wrote, or that you wrote by hand, may lack them, and a commit through Prettier can then put it out of shape. The command that meets it stops and gives one command to run. That puts the file back on its lines, changes no answer or other value, and adds the comments. Look at the change, commit it, and run the command that stopped again.
 
 ## What is in it
 

@@ -170,22 +170,26 @@ It takes a `captured` unit that no page carries yet back to `missing`, removing 
 
 **By hand, once step 4 has drafted the page from the code.** **Walk the flow in a real environment** and screenshot each step the page describes. Where the unit names a `walkthrough`, follow it; before step 6, a unit drafted without a capture has one only where somebody wrote it, or an earlier `/docs-verify` run composed it and committed it. Where there is none, walk the flow yourself and consider writing the file as you go — `/docs-verify` composes one at step 6 where the unit has none, but proposes no captures, so on such a page a slot comes only from a file somebody wrote. The steps' format is fixed now so that a browser driver can execute the very same file later, without anybody rewriting it; what the format has gained since for a person alone, the claims a walker attests, is one no driver runs.
 
-A walkthrough lives at **`<top>/.dev-workflows/walkthroughs/<id>.yml`**, where `<top>` is the git top level of the documentation repository — the same home as the backlog and the profile, and not the content root, which matters where the site sits in a `site/` or `website/` directory below it. The unit records the **id** and never the path. This is a walkthrough's shape, save what a walk adds — each step's answer and the stamp — and a capture's optional image, which [Evidence and walkthroughs](reference/docs-evidence.md) describes:
+A walkthrough lives at **`<top>/.dev-workflows/walkthroughs/<id>.yml`**, where `<top>` is the git top level of the documentation repository — the same home as the backlog and the profile, and not the content root, which matters where the site sits in a `site/` or `website/` directory below it. The unit records the **id** and never the path. This is a walkthrough's shape, save what a walk adds — each step's answer and the stamp — and a capture's optional image, which [Evidence and walkthroughs](reference/docs-evidence.md) describes. Keep the `# prettier-ignore` lines in one you write by hand: they [keep Prettier off the file](reference/docs-backlog.md#if-your-repository-formats-yaml).
 
 ```yaml
+# prettier-ignore
 walkthrough:
   id: W-001
   unit: U-001
   role: customer
   environment: docker              # which environment it was written against
+# prettier-ignore
 preconditions:
   - "catalog seeded"
   - "signed in as customer"
+# prettier-ignore
 steps:
   - n: 1
     action: navigate               # navigate | click | type | select | wait — and no sixth
     target: "/orders/new"
     expect: { kind: heading, text: "New order" }
+# prettier-ignore
 captures:
   - { slot: img-order-form, after_step: 1, shows: "the empty order form" }
 ```
