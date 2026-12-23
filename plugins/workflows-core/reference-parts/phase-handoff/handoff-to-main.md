@@ -2,7 +2,7 @@
 
 # Phase handoff — Shared Reference — entry point handoff-to-main
 
-This file holds entry point `handoff-to-main` of `phase-handoff`: §1, §2, §4.1, §4.2 and §4.3, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 462 lines long.
+This file holds entry point `handoff-to-main` of `phase-handoff`: §1, §2, §4.1, §4.2 and §4.3, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 482 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -130,6 +130,8 @@ Message `<KEY> <summary>`, matching the specs repo's own `<KEY|NOISSUE> <summary
 
 ### 2.6 Open the pull request
 
+**On a GitLab origin §2.6.2 takes this section's place, and §2.5's push with it.**
+
 Not reached where §2.1 set `remote: none` or `remote: unreachable` — §2.5 pushed nothing, and `gh` has no head branch to open a pull request from — nor where §2.5 did not run for want of a commit to push (§2.5): this run pushed nothing, and a reused branch already on `origin` keeps the pull request it has (§2.3) — save the two cases *An earlier session's push* and *A reused branch with no pull request*, below, name.
 
 **First, derive `$OWNER_REPO`**, by §2.6.1's `owner-repo`; where it finds the remote no `gh` target, skip to §4.2 without calling `gh` — save in *A reused branch with no pull request*, whose last bullet words that case with no §4.2 instruction.
@@ -196,6 +198,24 @@ A branch on `origin` whose deliverable §2.3's tests place anywhere else — alr
 **The host is kept, not stripped** — the same rule as `dev-workflows:code-handoff` §2.6, and for the same reason. `gh -R` accepts `[HOST/]OWNER/REPO`, and `gh auth status` succeeds whenever the user is authenticated to *any* host, so a bare `OWNER/REPO` derived from a GitHub Enterprise remote resolves against **github.com** — silently opening the phase's pull request on an unrelated public repository if one happens to sit at that path, with §2.6's capability probe catching nothing because the call succeeded. Only `github.com` may drop the host. Validate the slug against `^[^/]+/[^/]+$` before calling `gh`; anything else (a Bitbucket `scm/proj/repo`, a nested GitLab group) is not a `gh` target, and no `gh` call is made against it — `handoff-to-main` skips to §4.2 (§2.6), and §3.5 skips its probe. §3.5's `gh pr list -R "$OWNER_REPO"` uses the same value and mistargets identically without this.
 
 The expressions strip a scheme, a `user@` — the text through the last `@` before the first `/`, so a password holding an `@` leaves no part of itself in the host — and a host with an optional `:port` terminated by `/` or `:` (the scp-like `git@host:Org/repo` form uses a colon), then a trailing slash and `.git`. **Three refusals follow them, each making every field `null`**, so no text of a credential is printed. The first: where the URL, its scheme stripped, holds an `@` anywhere after its first `/`. It fails closed, with no exception, because a userinfo holding a raw `/` — however many: `https://tok/en0123@git.example.com`, `https://tok/ab/cd0123@git.example.com` — whose text the expressions would otherwise read as the host, the slug and the name, cannot be told from a path by its text; so an `@` in a path, as in `https://git.example.com/acme/repo@v2.git` or `git@git.example.com:acme/repo@v2.git`, is refused too, and its pull request is opened by hand — the accepted cost. The second: where the host, after the alias resolution (*An SSH host alias is resolved*), is not empty and is outside a class — `specs-repo-git.md` §3.2's host class where the alias is resolved, since `gh` takes only a host it can reach, and a label under `--no-alias`, where an unresolved alias such as `gh_work` names an ssh configuration, not a DNS host. The third: where the URL holds a line break, which the expressions read line by line, so that a password's part after the break would read as the slug — the block's `case` line empties such a URL. **A local path takes neither of the first two refusals**, since git sends no credential for one — a `file://` URL, or a URL with no scheme that starts with `/`, `./` or `../`, or holds no `:` — and keeps its derivation. The earlier two-expression form handled only `git@host:` and `https://host/`, and passed an `ssh://git@host/Org/repo.git` remote through unchanged — `gh` then failed on a repository argument that was a whole URL. Do not simplify it back.
+
+### 2.6.2 A GitLab origin
+
+GitLab opens a merge request from a push that asks for one, with the right the push already needs: no token, no `gh`, no other tool. `scripts/forge.py` does it, and nothing else here calls that server.
+
+**Which origin is one**: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/forge.py" which --repo "$SPECS_PATH"` prints `{"forge", "host", "slug"}`, `forge` being `gitlab` only where the server says so — the host is `gitlab.com`, its SSH greeting opens `Welcome to GitLab`, or origin holds a `refs/merge-requests/` ref — never on the strength of a host's name. `github` or `other`, or a call that fails, leaves §2.5 and §2.6 as they stand.
+
+**The push, in place of §2.5's.** Write §2.7's body file first, then: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/forge.py" push --repo "$SPECS_PATH" --branch <branch> --target <default> --title '<title>' --body-file <body-path>`. Its JSON:
+
+- `pushed` false → §4.1's *Push failed* or *Push refused for access* row, as §2.5 tells them apart, `why` its reason. An exit 2 pushed nothing: make §2.5's push, and take *no merge request* below with the exit's line as the reason.
+- `request` with `open` true → §4.1's *Committed, pushed, PR opened* row, or *PR already existed* where `existed` is true, `<n>` its `number` and `<url>` its `url`; where `note` is not null, a line beneath it: `Merge request: <note>.`
+- `request` null → §4.1's *PR not opened* row and §4.2's text, its `<reason>` `<reason>; <url> opens one, its title filled in`, from `note` and `new`.
+
+**What a person wrote on a request is never written over.** Where one may be open for the branch, the push carries its commits and no title, text or target; a new one opened there because the earlier was closed therefore holds GitLab's own, which `note` says. In a new one the text arrives whole, save that a `\n` written out in it gains an invisible character between its two signs, since GitLab reads one as a line break.
+
+**Where nothing is pushed** — *An earlier session's push* and *A reused branch with no pull request* (§2.6) — `forge.py find --repo "$SPECS_PATH" --branch <branch>` gives the `number` and `url` of the request whose head is origin's tip, or nulls. Git shows no more: whether it is open, merged or closed cannot be told. Where it names one, the case ends as that case's *The probe cannot answer* does, its `<reason>` `merge request !<n> was opened for this commit, <url>, and git cannot tell whether it is still open`; where it names none, the same with the *no merge request* reason above, `<reason>` there being `GitLab opens a merge request with a push, and this run pushed nothing that asked for one`.
+
+**Where the script runs it**: `handoff prepare`'s `forge` says `gitlab`, and records it for the handoff. The run then writes the body before `handoff act` and passes it there as `--body-file`; `act` pushes, taking the title from its message file's first line, and keeps the answer; `handoff pr`, called as ever, prints the row from it and calls no `gh`. An `act` given no body file pushes plainly, and `pr` then gives the page that opens a request.
 
 ### 2.7 Title and body
 
@@ -439,7 +459,7 @@ Where `remote: origin` and the probe noted that origin holds no `<default>`:
 
     This specs repo's origin holds no <default> for a pull request to go into: before you pick the first option, run git -C "<SPECS_PATH>" push -u origin <default>, since that option pushes its own branch, which can otherwise become origin's default, as GitHub makes the first branch pushed to an empty repository; where <default> is not on origin by then, the pull request is opened by hand once it is.
 
-Where `remote: origin` and `owner-repo` gave a null `owner_repo`:
+On a GitLab origin (§2.6.2) neither of the next two is printed, since the push opens the merge request. Where `remote: origin` and `owner-repo` gave a null `owner_repo`:
 
     This specs repo's origin names no repository gh can address: the first option will branch, commit and push, then print how to open the pull request by hand.
 
