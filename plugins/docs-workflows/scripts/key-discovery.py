@@ -25,6 +25,11 @@ repository of that name is dropped. --owner-of names a clone that is not scanned
 owner is searched too. Prints one JSON document, indented so a reader can take it line by line;
 fetches nothing and writes nothing.
 
+git-read.py, the copy beside this file, makes each git read, so none runs a program the clone's
+configuration names. What git could not read is an "error", a "probe_error" or a "reason", never
+a commit or a branch that is not there; in a partial clone that may lack what the read needed the
+text says to make a full one. No text repeats an address git quotes, which can hold a credential.
+
 --docs-root names the documentation root -- a site's own directory, or a repository's top level.
 The repository holding it is read by path, left out whole, or read whole, as below. Its content
 paths are the root's own directory where it lies below the top level, and each --docs-content,
@@ -52,7 +57,8 @@ implementation record names it, read whole ("whole"): every clone of it read as 
 is, and its pull requests kept. An --exclude naming it leaves it out whole whatever else holds
 ("left-out", reason "--exclude names it too"). A root that is not a directory, or that git says
 lies in no git work tree, changes nothing ("docs" is null); any other failure of git to say which
-repository holds it -- a timeout, a repository it does not trust -- is exit 2. No GIT_*_PATHSPECS
+repository holds it -- a timeout, a repository it does not trust, one whose .git it cannot read --
+is exit 2, and so is that failure on an --exclude. No GIT_*_PATHSPECS
 variable reaches git, since each would change what the set's pathspecs match.
 docs-check prints, as "outside", the paths `git diff --name-only --no-renames <base> <head>` lists
 outside the same documentation set -- a renamed file as its old path and its new one -- taking

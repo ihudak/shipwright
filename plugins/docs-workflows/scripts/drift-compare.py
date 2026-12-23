@@ -369,25 +369,18 @@ hunk's line is git's guess at the part of the file it stands in. repo.measured(c
 with a why, or else {"lines", "characters"}, the second the length of text; it opens a file once in a run, however many
 pages rest on it.
 
-git(where, *args, data=None) gives (git's exit code, its stdout), or None where git cannot be started or does not finish
-in 30 seconds; its stderr is discarded. where is the documentation or the specs repository's path, or Clone(path) for a
-source repository's clone, and data the bytes of its stdin, for the first two alone. Every git call but those of the
-next paragraph goes through it, and runs with GIT_TERMINAL_PROMPT=0, GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never,
-GIT_NO_LAZY_FETCH=1, GIT_OPTIONAL_LOCKS=0, GIT_ALLOW_PROTOCOL=none, credential.interactive=false, core.fsmonitor=false
-and --no-replace-objects, and with no other GIT_ variable of the environment; so git asks nothing and reaches no remote,
-runs no file-system monitor of the repository's, reads each object as its id names it, whatever stands in refs/replace,
-and an object a partial clone lacks is a failed call. Those settings are BL.GIT_SET, ASK_NOTHING and git()'s own three,
-BL being backlog-lines.py, which this program loads. BL's git drops every GIT_ variable of the environment and takes in
-their place what stands in BL._ENV, a table that BL's moved empties and its _hash_blob takes two of them out of; so
-git() puts ASK_NOTHING there before each call, and --selftest its own.
+git(where, *args, settings=(), data=None) gives (git's exit code, its stdout), or None where git cannot be started or
+does not finish in 30 seconds; its stderr is never printed. where is the path of the documentation or the specs
+repository, or of a source repository's clone, settings the -c options of the call, and data the bytes of its stdin. It
+is backlog-lines.py's own git, BL being that script, which this program loads, with GIT_NO_REPLACE_OBJECTS=1, so that
+each object is read as its id names it, whatever stands in refs/replace: BL takes that from BL._ENV, a table its moved
+empties, so git() puts it there before each call, and --selftest its own settings.
 
-A git status runs programs that the repository's configuration names, a filter driver and a hook among them, so the one
-status this program needs, of a page and of the backlog, is git-read.py's changes(), over an inert() read that is made
-once a run, under the settings above; what git-read.py cannot read is a call that failed. The other calls run none, and
-stay plain: they read names, ids, trees and objects, open no file of a work tree and write no index, so no filter and no
-hook has a part in them; the one that prints a difference is given --no-ext-diff and --no-textconv, and the one that
-reads a commit's date --no-show-signature; and git pages nothing that is not printed to a terminal. A call added here is
-held to git-read.py's docstring, which lists what runs a program.
+BL's git is git-read.py's inert read of the repository, built once a run for each: it runs no program the repository's
+configuration names, reaches no remote and asks a person nothing, and an object a partial clone lacks is a failed call.
+It drops every other GIT_ variable of the environment. The one status this program needs, of a page and of the backlog,
+is git-read.py's changes(), over the same read; what git-read.py cannot read is a call that failed. A call added here goes
+through git(), and what it answers otherwise than a plain git is in git-read.py's docstring.
 
 SAYS is the one table from a word to its sentence, OVER from a cap to what too-large's says of it, and REFUSED from a
 word of copies' to what the report says of its page.
@@ -419,10 +412,11 @@ def _load(name):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
-    except Exception:
+    except Exception as e:
         if __name__ != "__main__":
             raise
-        sys.stderr.write("drift-compare: not run (%s, beside this script, could not be loaded)\n" % name)
+        sys.stderr.write("drift-compare: not run (%s, beside this script, could not be loaded)\n" % (
+            getattr(e, "name", None) or name))  # backlog-lines.py names the one it lacks
         sys.exit(2)
 
 
@@ -453,37 +447,24 @@ import subprocess
 import tempfile
 import unicodedata
 
-GR = _load("git-read.py")
+GR = BL.GR  # git-read.py, as backlog-lines.py has loaded it
 
 # ---- git ----
 
-# With BL.GIT_SET, the settings under which git asks a person nothing and reaches no remote, on a git too old to know
-# GIT_NO_LAZY_FETCH among them. Each call sets them anew (git(), in the docstring).
-ASK_NOTHING = dict(BL.NO_ASK, GIT_ALLOW_PROTOCOL="none")
+AS_NAMED = {"GIT_NO_REPLACE_OBJECTS": "1"}  # each call sets it anew (git(), in the docstring)
 
 
-class Clone(str):
-    """The path of a source repository's clone, which git() reads by BL._xgit."""
+def git(where, *args, settings=(), data=None):
+    """(git's exit code, its stdout) for git's `args` in the repository at `where`; None where git cannot be started or
+    does not finish."""
+    BL._ENV.update(AS_NAMED)
+    return BL._git(where, *args, settings=settings, data=data)
 
 
-def git(where, *args, data=None):
-    """(git's exit code, its stdout) for git's `args` in `where`, a Clone or the path of the documentation or the specs
-    repository; None where git cannot be started or does not finish."""
-    BL._ENV.update(ASK_NOTHING)
-    run, more = BL._xgit if isinstance(where, Clone) else BL._git, {} if data is None else {"data": data}
-    return run(where, "--no-replace-objects", "-c", "credential.interactive=false", "-c", "core.fsmonitor=false", *args,
-               **more)
-
-
-@functools.lru_cache(maxsize=None)  # one a run: main empties it
-def _inert(top):
-    """git-read.py's inert read of the documentation repository, under what git() sets, here in the environment. GR.NotRun
-    where it can make none."""
-    env = dict(BL._git_env(), GIT_NO_REPLACE_OBJECTS="1", **ASK_NOTHING)
-    n = int(env.get("GIT_CONFIG_COUNT", 0))
-    env.update({"GIT_CONFIG_COUNT": str(n + 1), "GIT_CONFIG_KEY_%d" % n: "credential.interactive",
-                "GIT_CONFIG_VALUE_%d" % n: "false"})
-    return GR.inert(top, env, BL.GIT_TIMEOUT)
+def _read(top):
+    """git-read.py's inert read that git() makes its calls by. GR.NotRun where it can make none."""
+    BL._ENV.update(AS_NAMED)
+    return BL._read(top)
 
 
 # ---- the backlog ----
@@ -870,7 +851,7 @@ def _committed(top, rel):
     spec = ":(literal)" + rel
     tracked = _printed(top, "ls-files", "-z", "--", spec)
     try:
-        listed, doubt = GR.changes(_inert(top), spec, untracked="no", timeout=BL.GIT_TIMEOUT)
+        listed, doubt = GR.changes(_read(top), spec, untracked="no", timeout=BL.GIT_TIMEOUT)
     except GR.NotRun:  # its text can be git's own, so it is not passed on
         raise BL.NotRun("page-unreadable") from None
     if doubt and all(xy[0] == " " for xy, _ in listed):  # a staged change is one, whatever stands in the work tree
@@ -1026,8 +1007,7 @@ class Repo:
     asked once however many pages ask it."""
 
     def __init__(self, row):
-        clone = row["clone"]
-        self.row, self.where = row, clone if clone is None or row["source"] is None else Clone(clone)
+        self.row, self.where = row, row["clone"]
         self._told, self._trees, self._measures = {}, {}, {}
 
     def ask(self, *args):
@@ -1198,9 +1178,9 @@ PAGES = 20
 # What prints the difference of two files, given their ids. Of a person's settings, those that reach it are given here,
 # save the prefix ones, which touch only the lines before the first hunk; diff.relative among them, with which git
 # prints nothing at all, exit 0, for a clone that is a folder of its repository.
-DIFF = ("-c", "diff.suppressBlankEmpty=false", "-c", "diff.indentHeuristic=true", "-c", "diff.relative=false", "diff",
-        "--diff-algorithm=myers", "--no-ext-diff", "--no-textconv", "--no-color", "--text", "-O/dev/null", "-U3",
-        "--inter-hunk-context=0", "--ignore-cr-at-eol", "--ignore-space-at-eol", "--ignore-blank-lines")
+SETTINGS = ("-c", "diff.suppressBlankEmpty=false", "-c", "diff.indentHeuristic=true", "-c", "diff.relative=false")
+DIFF = ("diff", "--diff-algorithm=myers", "--no-color", "--text", "-O/dev/null", "-U3", "--inter-hunk-context=0",
+        "--ignore-cr-at-eol", "--ignore-space-at-eol", "--ignore-blank-lines")
 
 
 def _contents(repo, change, side):
@@ -1255,7 +1235,7 @@ def difference(repo, change):
     elif _noticed(held["then"]) == _noticed(held["now"]):
         return None
     else:
-        r = git(repo.where, *DIFF, change["then"], change["now"])
+        r = git(repo.where, *DIFF, change["then"], change["now"], settings=SETTINGS)
         at = -1 if r is None or r[0] != 0 else r[1].find(b"\n@@ ")
         # Both files are UTF-8, so only what git itself puts on a hunk's line could fail to decode.
         body = "" if at < 0 else r[1][at + 1:].decode("utf-8", "replace")
@@ -1295,7 +1275,7 @@ def _opened(given, source=None, repo=None):
     here = Repo(row)
     # A source clone is its repository's top level. The specs repository may be a folder of one, since every call below
     # reads a path from the folder it runs in.
-    r = here.ask("rev-parse", "--is-inside-work-tree", "--show-prefix")
+    r = here.ask("rev-parse", "--is-inside-work-tree", "--show-prefix") if os.path.isdir(clone) else (128, b"")
     if r is None or r[0] != 0 or not (r[1].startswith(b"true\n") if specs else r[1] == b"true\n\n"):
         row["why"] = "no-answer" if r is None else "specs-misplaced" if specs else "bad-path"
         return here
@@ -1305,7 +1285,7 @@ def _opened(given, source=None, repo=None):
     if row["commit"] is None:
         row["why"] = "no-answer" if r is None else "specs-no-default" if specs else "no-default"
         return here
-    r = here.ask("log", "-1", "--no-show-signature", "--format=%cs", row["commit"])
+    r = here.ask("log", "-1", "--format=%cs", row["commit"])
     date = "" if r is None or r[0] != 0 else r[1].decode("ascii", "replace").strip()
     row["date"] = date if BL._date(date) else None
     return here
@@ -2012,7 +1992,7 @@ def _args(argv):
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
-    _inert.cache_clear()
+    BL._READS.clear()
     try:
         verb, args = _args(argv)
         code, obj = verb(*args)
@@ -2120,11 +2100,9 @@ def _alone(folder):
 
 
 def _fx_env():
-    """The environment of a fixture's git: the program's own settings, so it asks nothing, save that it may reach a
-    repository named by a path on this machine, and fetch from it what a partial clone lacks."""
-    env = dict(BL._git_env(), **dict(ASK_NOTHING, GIT_ALLOW_PROTOCOL="file"))
-    del env["GIT_NO_LAZY_FETCH"]
-    return env
+    """The environment of a fixture's git, which asks nothing, and reaches no repository but one named by a path on this
+    machine."""
+    return dict(BL._git_env(), GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", GIT_ALLOW_PROTOCOL="file")
 
 
 def _fx(where, *args):
@@ -2627,7 +2605,7 @@ def case_page_filtered(tmp):
         subprocess.run(["git", "-C", top, "status"], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
 
     def why():
-        _inert.cache_clear()  # as a run starts
+        BL._READS.clear()  # as a run starts
         return [page(top, {"id": "U-1", "page_path": "docs/%s.md" % name})["why"] for name in (*names, "before")]
 
     def clean_backlog():
@@ -3960,7 +3938,7 @@ def case_source_once_per_commit(tmp):
     calls, own = [], globals()["git"]
 
     def counted(where, *args, **more):
-        if isinstance(where, Clone):
+        if where in (top, os.path.join(tmp, "part")):
             calls.append(args)
         return own(where, *args, **more)
 
@@ -5603,9 +5581,8 @@ def case_git_asks_nothing(tmp):
     argv = _project(tmp, {"U-1": _ev("api", SRC, then) + ard, "U-2": _ev("api", "gone", then), "U-3": _ev(
         "web", "src", then)}, {"api": clone, "web": blobs}, specs=_handed(specs, ref="main"))
     top = argv[2]
-    # The last three are _inert's: the case's own environment holds the entry of number 0.
     names = ("GIT_TERMINAL_PROMPT", "GIT_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_NO_LAZY_FETCH", "GIT_OPTIONAL_LOCKS",
-             "GIT_ALLOW_PROTOCOL", "GIT_NO_REPLACE_OBJECTS", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1")
+             "GIT_ALLOW_PROTOCOL", "GIT_NO_REPLACE_OBJECTS")
     _put(tmp, "watch", "#!/bin/sh\n: >'%s'\n" % os.path.join(tmp, "watched"))
     os.chmod(os.path.join(tmp, "watch"), 0o755)
     for where in (top, clone, blobs, specs):
@@ -5618,13 +5595,7 @@ def case_git_asks_nothing(tmp):
     os.chmod(os.path.join(tmp, "bin", "git"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + path
     try:
-        def emptied():  # as backlog-lines.py's moved, and its _hash_blob, leave the table those settings stand in
-            for name in ASK_NOTHING:
-                BL._ENV.pop(name, None)
-            _inert.cache_clear()
-        emptied()
-        _eq([_inert(top).env.get(name) for name in names[:6]], ["0", "", "never", "1", "0", "none"], "git-read.py's own")
-        emptied()
+        BL._ENV.pop("GIT_NO_REPLACE_OBJECTS", None)  # as backlog-lines.py's moved leaves the table it stands in
         _eq(_pages(top)["finished"], 3, "a run of pages")
         got, work = _kept(argv)
         _eq([p["state"] for p in got["pages"]], ["read", "not-compared", "unread"], "a run of compare")
@@ -5641,14 +5612,10 @@ def case_git_asks_nothing(tmp):
         os.environ["PATH"] = path
     with open(log, encoding="utf-8") as fh:
         calls = fh.read().splitlines()
-    set_to, asks = "0||never|1|0|none|", " --no-replace-objects -c credential.interactive=false -c core.fsmonitor=false "
-    opens = {where: "%sunset|unset|unset|%s-C %s%s" % (set_to, "-c safe.bareRepository=explicit " if where in (
-        clone, blobs) else "", where, asks) for where in (top, clone, blobs, specs)}
-    inert = "%s1|credential.interactive|false|-C %s --no-pager -c core.fsmonitor=false " % (set_to, top)
-    _eq([c for c in calls if not c.startswith((*opens.values(), inert))], [], "calls without the settings")
-    _eq([c for c in calls if " status " in c and not c.startswith(inert)], [],
-        "a status git-read.py does not make")
-    _true(any(c.startswith(inert) and " status " in c for c in calls), "a status that git-read.py makes")
+    opens = {where: "0||never|1|0|none|1|-C %s " % where for where in (top, clone, blobs, specs)}
+    _eq([c for c in calls if not (c.startswith((*opens.values(),)) and " --no-pager -c core.fsmonitor=false " in c)], [],
+        "calls without the settings")
+    _true(any(c.startswith(opens[top]) and " status " in c for c in calls), "a status in the documentation repository")
     _eq([where for where, text in opens.items() if sum(c.startswith(text) for c in calls) < 4], [], "calls in each")
     _eq([what for what in ("ls-tree", "diff-tree", "cat-file", "diff") if not any(" %s " % what in c for c in calls)], [],
         "calls of each kind that reads an object")
@@ -5776,10 +5743,10 @@ def _all_said(*argv):
         return code, out, out + err + held.read().decode("utf-8", "replace")
 
 
-def _token_never_shown(tmp, name, where, run):
+def _token_never_shown(tmp, name, run):
     """No verb shows a credential in the address of a clone's origin, and none reaches that origin, for a clone made
-    without file contents and one made without folders: a user name that is a token, and a password. `where` makes of a
-    clone's path what git() takes, and run(clone, then) gives the arguments of a `compare` over it. The first form is
+    without file contents and one made without folders: a user name that is a token, and a password.
+    run(clone, then) gives the arguments of a `compare` over it. The first form is
     one git itself prints, where nothing stops it; the second it leaves out of its own message. Nor does any message of
     git's reach what a verb says: all of that is its stdout."""
     top, (then, now) = _served(tmp, "api", {SRC: "one\n", "x/ard.md": "one\n", "gone/ard.md": "g\n"}, (
@@ -5795,7 +5762,7 @@ def _token_never_shown(tmp, name, where, run):
                 if clone == clones["unread"] and form[0] == TOKEN[0]:
                     _true(TOKEN in _plain_diff(tmp, clone, then, now) and had, "a plain git diff shows the credential")
                 had.clear()
-                git(where(clone), "cat-file", "-p", now + ":" + SRC)
+                git(clone, "cat-file", "-p", now + ":" + SRC)
                 reaches = bool(had)  # a git that heeds neither setting which keeps it from origin (case_git_asks_nothing)
                 if reaches and not told:
                     print("     %s: this git reaches origin for what a clone lacks, whatever the program sets, so its "
@@ -5832,14 +5799,14 @@ def _token_never_shown(tmp, name, where, run):
 def case_origin_token_never_shown(tmp):
     """A credential in the address of a source clone's origin never reaches what the program says: _token_never_shown,
     over a file changed, one gone and the folder of each, and a commit the clone lacks."""
-    _token_never_shown(tmp, "origin_token_never_shown", Clone, lambda clone, then: _project(tmp, {"U-1": "".join(
+    _token_never_shown(tmp, "origin_token_never_shown", lambda clone, then: _project(tmp, {"U-1": "".join(
         _ev("api", path, then) for path in (SRC, "gone/ard.md", "src", "gone", ".")) + _ev("api", SRC, OID_A)}, {
             "api": clone}))
 
 
 def case_specs_token_never_shown(tmp):
     """The same of the specs repository's, over an ard.md changed and one gone."""
-    _token_never_shown(tmp, "specs_token_never_shown", str, lambda clone, then: _project(tmp, {"U-1": "".join(
+    _token_never_shown(tmp, "specs_token_never_shown", lambda clone, then: _project(tmp, {"U-1": "".join(
         "\n  - { kind: artifact, path: %s, ref: %s }" % (path, then) for path in ("x/ard.md", "gone/ard.md"))}, {},
         specs=clone))
 

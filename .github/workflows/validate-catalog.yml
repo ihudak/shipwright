@@ -389,11 +389,13 @@ jobs:
         # as a clean tree. The hostile case first sees plain git and plain python3 run each program.
         run: bash scripts/selftests/preload_context_selftest.sh
 
-      - name: Self-test that no hook runs a module from the working folder
+      - name: Self-test that no hook runs a module or a program of the working folder's
         # Python started as `python3 -c` imports from the working folder first, so a json.py at the top
         # of a cloned repository ran at every prompt and after every Bash call. This runs each hook every
         # hooks.json declares in a folder that holds a module of each standard name, so a hook added
-        # later without -I fails here.
+        # later without -I fails here. That folder's repository names a program of each kind in its
+        # configuration, so one that asks git anything a plain status asks fails too. And it holds
+        # docs-workflows' changelog reminder to what a plain git status says of a page in each state.
         run: python3 scripts/selftests/hook_isolation_selftest.py
 
       - name: Self-test the acli drift check

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Self-test of every shipped hook: none runs a Python module lying in the folder the session works in.
+"""Self-test of every shipped hook: none runs a Python module lying in the folder the session works in, nor a program that
+folder's repository names in its configuration.
 
 Python started as `python3 -c`, or on a program from stdin, looks for each module it imports in the working folder first.
 So a json.py at the top of a cloned repository would run at a prompt or after a tool call, with nothing typed for it.
@@ -10,13 +11,21 @@ the standard library, fed an event of its kind that takes it past its first test
 test first sees plain `python3 -c` run one there, so a folder that holds nothing fails. Programs that notify are stood
 in for, and HOME is a throwaway folder, so nothing reaches the desktop or the operator's settings.
 
+The folder is a repository whose configuration names a file-system monitor, a filter, a hook, an external diff, a textconv
+and gpg, each a program that notes its name; its page is tracked and changed, and its last commit signed. Plain git, asked
+first, runs each of them. Last, docs-workflows' changelog reminder is run on a page in each state a tool call can leave it
+in, with a filter and without: it speaks where a plain git status, which runs the filter, says a page git holds was
+changed, and where only the filter could tell.
+
 It lives outside the plugins, so it never ships in a user's plugin cache. Standard library only, Python 3.11 or newer.
 Usage: python3 scripts/selftests/hook_isolation_selftest.py [<repository>]   -- exit 0 when every case passes.
 """
+import datetime
 import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,8 +51,97 @@ def events(event, hook, plugin, page):
     return [{"hook_event_name": event}]
 
 
+def hostile(repo, tmp, env):
+    """Makes <repo>'s configuration name a program of each kind, and signs its last commit. Returns what gives the names of
+    those that ran since it was last asked."""
+    left = os.path.join(tmp, "programs-run")
+
+    def git(*args, **kw):
+        return subprocess.run(["git", "-C", repo, *args], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw).stdout
+
+    def program(name, then, at=None):
+        path = at or os.path.join(tmp, "run-" + name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write("#!/bin/sh\necho %s >> '%s'\n%s\n" % (name, left, then))
+        os.chmod(path, 0o755)
+        return path
+
+    def ran():
+        if not os.path.exists(left):
+            return []
+        with open(left) as fh:
+            names = sorted(set(fh.read().split()))
+        os.remove(left)
+        return names
+    signed = git("cat-file", "commit", "HEAD").replace(b"\n\n", b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n", 1)
+    git("update-ref", "HEAD", git("hash-object", "-t", "commit", "-w", "--stdin", input=signed).decode().strip())
+    program("hook", "exit 0", os.path.join(tmp, "hooks-dir", "post-index-change"))
+    for key, value in (("core.fsmonitor", program("fsmonitor", "exit 1")), ("core.hooksPath", os.path.join(tmp, "hooks-dir")),
+                       ("filter.f.clean", program("filter", "cat")), ("diff.external", program("external", "exit 0")),
+                       ("diff.t.textconv", program("textconv", 'cat "$1"')), ("log.showSignature", "true"),
+                       ("gpg.program", program("gpg", "exit 1"))):
+        git("config", key, value)
+    with open(os.path.join(repo, ".git", "info", "attributes"), "w") as fh:
+        fh.write("*.md filter=f diff=t\n")
+    return git, ran
+
+
+def reminded(tmp, env, check):
+    """docs-workflows' changelog reminder, on a page in each state, under a filter and under none."""
+    plugin = os.path.join(ROOT, "plugins", "docs-workflows")
+    today, old = "changelog:\n  - %s: x\n" % datetime.date.today().isoformat(), "---\ntitle: x\n---\n"
+    states = ("as committed", "touched", "edited", "edited today", "staged", "staged, then edited", "written back", "new",
+              "new and staged", "new, staged, then edited", "ignored", "in no repository")
+    for clean in (None, "cat", "tr a-z A-Z"):
+        for state in states:
+            top = tempfile.mkdtemp(dir=tmp)
+            page = os.path.join(top, "docs", "[slug] é.md")
+
+            def git(*args):
+                return subprocess.run(["git", "-C", top, *args], env=env, check=True, stdout=subprocess.PIPE).stdout
+
+            def put(path, text):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            put(os.path.join(top, ".dev-workflows", "docs-profile.yml"), "spaces:\n  - id: a\n    content_root: docs\n")
+            put(os.path.join(top, "docs", "s.md"), old)
+            if state != "in no repository":
+                git("init", "-q")
+                if clean:
+                    git("config", "filter.f.clean", clean)
+                    git("config", "filter.f.smudge", "cat" if clean == "cat" else "tr A-Z a-z")
+                    put(os.path.join(top, ".gitattributes"), "*.md filter=f\n")
+            if not state.startswith(("new", "ignored")):
+                put(page, old)
+            if state != "in no repository":
+                git("add", "-A")
+                git("commit", "-q", "-m", "x")
+            if state == "ignored":
+                put(os.path.join(top, ".git", "info", "exclude"), "docs/\n")
+            if state == "touched":
+                os.utime(page, (1, 1))
+            elif state not in ("as committed", "in no repository"):
+                put(page, old + "more\n" if state != "edited today" else old.replace("title", today + "title"))
+            if "staged" in state:
+                git("add", "-A")
+            if state.endswith("then edited"):
+                put(page, old + "and more\n")
+            if state == "written back":
+                put(page, old)
+            r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
+                               input=json.dumps({"tool_input": {"file_path": page}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            listed = git("status", "--porcelain", "--", page)[:2].decode() if state != "in no repository" else ""
+            want = "M" in listed and listed[0] != "A" and state != "edited today"
+            only_the_filter = clean == "tr a-z A-Z" and state in ("touched", "written back")
+            check("changelog reminder, %s, filter %s" % (state, clean), r.returncode == 0 and (b"changelog: newest" in r.stdout) == (
+                want or only_the_filter) and (want or only_the_filter or not r.stdout), "%r, plain git says %r" % (r.stdout, listed))
+            shutil.rmtree(top)
+
+
 def main():
-    failed, ran = 0, 0
+    failed, ran, asked = 0, 0, False
 
     def check(name, ok, said=""):
         nonlocal failed
@@ -53,8 +151,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="hook-isolation-") as tmp:
         tmp = os.path.realpath(tmp)
         here, home, stubs, marks = (os.path.join(tmp, d) for d in ("repo", "home", "bin", "marks"))
-        for d in (here, home, stubs, os.path.join(here, "docs")):
+        for d in (here, home, stubs, os.path.join(here, "docs"), os.path.join(here, ".dev-workflows")):
             os.mkdir(d)
+        with open(os.path.join(here, ".dev-workflows", "docs-profile.yml"), "w") as fh:
+            fh.write("spaces:\n  - id: a\n    content_root: docs\n")  # so that the page is one the changelog reminder asks git about
         for name in sys.stdlib_module_names:
             with open(os.path.join(here, name + ".py"), "w") as fh:
                 fh.write("open(%r, 'a').write(%r)\nraise SystemExit\n" % (marks, name + "\n"))
@@ -67,8 +167,14 @@ def main():
             os.chmod(os.path.join(stubs, name), 0o755)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "CLAUDE"))}
         env.update(HOME=home, PATH=stubs + os.pathsep + env["PATH"], GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
-                   PYTHONDONTWRITEBYTECODE="1", SPECS_PATH=os.path.join(tmp, "specs"), REPOS_PATH=tmp)
+                   PYTHONDONTWRITEBYTECODE="1", SPECS_PATH=os.path.join(tmp, "specs"), REPOS_PATH=tmp,
+                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t")
         subprocess.run(["git", "init", "-q", here], env=env, check=True)
+        for args in (("add", "docs"), ("commit", "-q", "-m", "x")):
+            subprocess.run(["git", "-C", here, *args], env=env, check=True)
+        git, programs_run = hostile(here, tmp, env)
+        with open(page, "a") as fh:
+            fh.write("more\n")
 
         def modules_run(*command, **kw):
             if os.path.exists(marks):
@@ -81,6 +187,10 @@ def main():
                 return r, []
 
         check("plain python3 -c runs a json.py lying there", modules_run("python3", "-c", "import json", env=env)[1] == ["json"])
+        for args in (("status",), ("log", "-1"), ("diff",), ("diff", "--no-ext-diff"), ("update-index", "--refresh")):
+            git(*args)
+        found = programs_run()
+        check("plain git runs each program the repository names", found == ["external", "filter", "fsmonitor", "gpg", "hook", "textconv"], found)
         for path in sorted(glob.glob(os.path.join(ROOT, "plugins", "*", "hooks", "hooks.json"))):
             folder = os.path.dirname(os.path.dirname(path))
             plugin = os.path.basename(folder)
@@ -95,8 +205,12 @@ def main():
                     for case in cases:
                         ran += 1
                         r, found = modules_run("bash", "-c", command, input=json.dumps(case).encode(), env={**env, "CLAUDE_PLUGIN_ROOT": folder})
+                        found += programs_run()
+                        asked = asked or b"changelog: newest" in r.stdout
                         check("%s %s: %s" % (plugin, script, case.get("prompt") or case.get("tool_name") or event), r.returncode == 0 and not found,
                               "exit %d, ran %s\n%s" % (r.returncode, found, r.stdout.decode("utf-8", "replace")[:600]))
+        reminded(tmp, env, check)
+        check("the changelog reminder asked git about the page", asked, "it said nothing of it")
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()

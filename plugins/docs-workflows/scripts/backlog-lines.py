@@ -94,7 +94,7 @@ lacks -- one that is no ancestor of it -- is read as the base is, by the same ru
 is seen; a local <base> that is an ancestor of origin/<base>, which then holds every move it holds, is not read, nor one
 HEAD is on, and one git cannot place is unreadable. Nor is a local <base> that origin/<base> dropped: before it reads
 one that is no ancestor of origin/<base>, moved reads the 100 newest entries of origin/<base>'s reflog, `git reflog show
---no-show-signature --format=%H -n 100 refs/remotes/origin/<base> --`, and runs `git merge-base --is-ancestor <local
+--format=%H -n 100 refs/remotes/origin/<base> --`, and runs `git merge-base --is-ancestor <local
 tip> <entry>` on each entry but origin/<base>'s own tip, each once, until one exits 0; where one does, origin/<base>
 once held the local <base>'s tip and, force-pushed, holds it no longer, so the local <base> is not read -- its records
 neither -- and is named in dropped. No reflog, an expired one, one git does not give, one holding an entry outside the
@@ -105,7 +105,8 @@ named as an unpushed move is, since nothing either history holds tells the two a
 and drops refs/remotes/origin/HEAD, HEAD's branch, <base> and origin/<base> -- by full name, since git shortens
 refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/..." -- and
 every ref whose short name is outside the branch class, ^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$, which is counted in
-names_outside_class and named nowhere. Of the rest, newest first, it examines at most 60, and keeps each whose object
+names_outside_class and named nowhere, as is each ref git leaves out of its listing because it cannot read what that
+holds. Of the rest, newest first, it examines at most 60, and keeps each whose object
 id is a full object name, ^[0-9a-f]{40}([0-9a-f]{24})?$, that is not merged into the base and whose backlog differs
 from its merge base's (or that shares no merge base with the base), stopping once it has kept 20. A kept ref's backlog
 is read by its object id with `git cat-file`, at most 1 MiB, and tested as check tests one. An entry absent there, or
@@ -120,8 +121,9 @@ kept ref's limits, and one those limits make unreadable makes the ref unreadable
 the unit, is a status that differs; and a ref sharing no merge base with the base is compared as without the flag.
 Without it a merge base's backlog is compared with the ref's by tree entry alone, never read. The flag does not change
 how the base or the local <base> is read. moved holds a whole-call budget of 240 seconds, its clock started with the
-verb: its calls up to the listing, four or five -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
-rev-parse, made twice where origin/<base> does not resolve, and the listing -- take the 30-second timeout alone, and
+verb: its calls up to the listing, four or six -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
+rev-parse, made twice where origin/<base> does not resolve, a `for-each-ref` between the two then telling no such branch
+from one git cannot read, which is exit 2, and the listing -- take the 30-second timeout alone, and
 every git call after the listing -- the status read's, and under --records the records read's (below) -- is checked
 against the budget first and given the 30-second timeout or what is left of the budget, whichever is less: a call the
 budget so cuts short is the budget's end, never git's answer. Past it moved makes no further call and exits 0 with what
@@ -197,24 +199,25 @@ listing exits other than 0 or does not answer -- an older git exits 129 on -z --
 null otherwise, the other worktree members holding nothing but where it is null. A worktree the listing marks bare, or
 prunable, its directory or its .git gone, is skipped and counted nowhere; one whose path is not strict UTF-8 in the
 absolute-path class is counted in worktrees_outside_class, never resolved, read or printed; and so is skipped, counted
-nowhere, the one --repo names, where its listed path is --repo's real path or resolves to it, or where git names there
---repo's own git directory, as a listing names a submodule's checkout, or a repository made with --separate-git-dir, by
-that directory. Each path is resolved by os.path.realpath in a thread joined for no longer than a git call is given
+nowhere, the one --repo names, where its listed path is --repo's real path or resolves to it, to --repo's own git
+directory, as a listing names a submodule's checkout, or a repository made with --separate-git-dir, by that directory,
+or where git names that directory there. Each path is resolved by os.path.realpath in a thread joined for no longer than
+a git call is given
 (above), since a hung mount can hold it. Each other worktree is asked in its own directory, with GIT_CEILING_DIRECTORIES
 naming the parent of its real path, so that git, where that worktree holds no repository of its own, never answers from
 one above it, in this order: `git rev-parse --path-format=absolute --git-common-dir --absolute-git-dir`, exit 0 and two
 absolute paths -- where the second's real path is --repo's own git directory, the worktree is --repo's, skipped as
 above, and otherwise the first's real path must be this repository's common directory, both read the same way once in
---repo, so that a repository git finds there that is not this one is never read as its worktree; `git config -z
---name-only --get-regexp '^filter\..*\.(clean|process|required)$'`, exit 0, or 1 where it names none; `git -c
-core.fsmonitor=false status --porcelain -z --untracked-files=all --ignored=traditional --ignore-submodules=dirty --
-':(literal)<path>'...`, every --id's path in that one call, exit 0, run with each key that listing named set through
-GIT_CONFIG_COUNT -- clean and process empty, required false -- so that no filter program, fsmonitor hook or submodule's
-own status runs, whatever .gitattributes routes to one; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1 detached;
+--repo, so that a repository git finds there that is not this one is never read as its worktree; `git
+status --porcelain -z --untracked-files=all --ignored=traditional -- ':(literal)<path>'...`, every --id's path in that
+one call, exit 0; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1 detached;
 and, on a detached HEAD, read as a ref is, `git merge-base --is-ancestor HEAD <base oid>`, exit 0 merged and 1 not, and,
 where it is not merged, `git ls-tree -z --full-tree HEAD -- <path>...`, exit 0. It holds an id's record where its status
 names that id's path, or a path under it -- as an entry, untracked, ignored or changed, or as a rename's or a copy's
-source -- or where its HEAD is detached, not merged, and its tree holds an entry at the path that is no base member's
+source, save one changed in the work tree alone that a filter driver covers: no filter is run, so git-read.py's
+changes() is asked whether anything wrote it since git last looked at it, and one that something wrote is unknown, the
+worktree listed in unreadable_worktrees, while one that nothing wrote is not held -- or where its HEAD is detached, not
+merged, and its tree holds an entry at the path that is no base member's
 and not --repo's HEAD's, compared as a ref's is (above); a merged detached HEAD's committed records are the base's, and
 so is an unmerged one's entry that a base member holds, its mode and object id the same, and --repo's branch's is one
 that --repo's HEAD holds so, though its status still counts; and one whose record is committed on its branch and
@@ -250,7 +253,7 @@ edit, in shape, each of those keys holding what was asked; and writes it atomica
 renamed over it. Immediately before the rename it reads the backlog again and refuses, exit 3, one that no longer holds
 the bytes it read; after it, it reads the backlog back and requires the bytes it wrote. That narrows the window in which
 another writer's change is lost to the instant between the last read and the rename; it does not close it. Then it runs
-`git -C <top> diff -U0 --no-color --no-ext-diff --no-textconv -- .dev-workflows/docs-backlog.yml`. Where the lines that
+`git -C <top> diff -U0 --no-color -- .dev-workflows/docs-backlog.yml`. Where the lines that
 diff removes and adds are not exactly the lines it changed, all inside the entry, and the comments it wrote -- or git
 cannot show them -- it writes back the bytes it read, by the same rename, only where the file still holds what it wrote,
 reads them back, and exits 4; where the file no longer holds what it wrote, it writes nothing back and exits 2; and
@@ -261,14 +264,13 @@ exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> on
 shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set, no-blocked-by,
 blocked and changed-while-reading, and line, where it is not null, the line out of shape, the line refused or, for a key
 the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>" before it, <why>
-hunk-outside or diff-failed.
+hunk-outside or diff-failed, the second too where a filter driver covers the backlog and makes other content of it.
 
 export writes one commit of a source repository under --out as regular files, and a manifest of them, for the reader a
 command names: /docs-verify's claim reader, and /docs-capture's skeleton planner. Each reads them with Read, Grep and
 Glob and runs nothing. --repo must be a clone's top level: <repo>/.git exists -- tested before
-any git call, since a directory laid out as a git directory can be committed into any repository, and git run in it
-would run the commands its config names -- and `git -c safe.bareRepository=explicit -C <repo> rev-parse --show-toplevel`
-prints <repo>'s resolved path. Every git call export makes takes that form. It refuses, exit 3, commit-absent, where
+any git call, since a directory laid out as a git directory can be committed into any repository -- and `git -C <repo>
+rev-parse --show-toplevel` prints <repo>'s resolved path. It refuses, exit 3, commit-absent, where
 `cat-file -e <oid>^{commit}` fails. Before any git call it opens --out's parent and --manifest's, each a real directory,
 without following a link, and it makes both relative to those descriptors, so a parent swapped for a link meanwhile
 carries nothing elsewhere. It lists `ls-tree -r -z -l --full-tree <oid>`, each --path a pathspec `:(literal)<p>` where
@@ -280,7 +282,8 @@ compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no 
 100755 (other); a name not strict UTF-8, holding an empty, . or .. segment, a segment .git in any case, a control
 character, U+2028, U+2029 or a bidirectional control, or above 4,096 bytes, or whose written path under --out reaches
 the file system's PATH_MAX, so that no reader could open it by its absolute path (name); and a blob above 1 MiB (large).
-Where the clone lacks a blob it would write -- a partial clone's, which the listing sizes BAD -- it refuses, exit 3,
+Where the clone lacks a blob it would write -- a partial clone's, which the listing sizes BAD, or, on a git before 2.45,
+fails on -- it refuses, exit 3,
 blob-absent. Where what remains is above 50,000 files or 512 MiB (536,870,912 bytes) it refuses, exit 3, over-cap. None
 of these refusals creates anything. Otherwise it makes --out, mode 0700, and writes each file under it at its repository
 path: each directory made, mode 0700, and opened relative to its parent's descriptor without following a link; each file
@@ -541,9 +544,8 @@ record-form, with the line and reason of the file as it stands, where that would
 or change a value or a hand's comment -- a list holding a collection, a pair, an empty item or a text walk-new would
 not write among them; too-large; and changed-while-reading. It runs no git.
 
-A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> -c
-credential.interactive=false hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object
-store, in the environment below, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never besides. walk-retarget, walk-remove
+A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> hash-object --no-filters
+--stdin`, the bytes on its stdin and nothing written to the object store. walk-retarget, walk-remove
 and walk-attest ask for it before they write, and where git does not answer with an object id, each exits 2, nothing
 written, as walk-restore does. walk-retarget, walk-remove and walk-attest make that call after every refusal but
 changed-while-reading, which the last read before the rename gives after it; walk-restore makes it for the walkthrough
@@ -680,7 +682,7 @@ no file under .github/ or .vitepress/, and no file whose name is on that list, i
 ending .json, text that is not one JSON value as a strict reader reads it -- json.loads, with no key twice in one
 object, since a JSON reader keeps the last of two equal keys, and no NaN, Infinity or -Infinity -- so that a JSON file
 nav-test passes is one whose held write nav-added can check by the same reading; sibling, the file holding, as a whole
-token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files -z --
+token, the reference of no page git tracks under --root (`git ls-files -z --
 ':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file, whose
 name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the
 file not under <root>/internal/ (internal/ where --root is .). A whole token is a maximal run of characters none of
@@ -748,8 +750,8 @@ counting; and changed where neither neighbour is a sibling: the nearest line at 
 after it, with no line shallower between them, lines deeper, blank, comments or inside a construct passed over, that
 opens an entry of the run's shape -- as many lines, the same keys after its first, and the same first key but under
 nav-config and pages, where the first key is the entry's title, and free -- whose value in a line that holds the page's
-reference in the run equals a form, of the same kind as the page's there, of a page git tracks under --root (`git -c
-core.fsmonitor=false ls-files -z`) other than --page and --file, an index page among them, its kind the path, the
+reference in the run equals a form, of the same kind as the page's there, of a page git tracks under --root (`git
+ls-files -z`) other than --page and --file, an index page among them, its kind the path, the
 permalink, the doc id or the path from --root, as it is or without its extension, with or without ./. A Markdown target
 takes a write only where the whole file with the run, and the copy, is a plain summary: every line blank, spaces only;
 an ATX heading at column 0, # to ######, then a space and text or nothing; a thematic break at column 0, exactly ---,
@@ -922,8 +924,8 @@ inside <top>/<root>. Under --order --major <digits> it refuses order where the p
 is not exactly whats-new/v<digits>, or <digits> is not --version's major, its leading ASCII digits after one optional
 v -- which an internal unit's page, under <root>/internal/, never passes. It refuses exists where the page's directory
 exists and any entry has the page's name there, a link naming nothing among them. Every refusal so far is made before
-anything is made or written. Then the convention read: it lists the pages git tracks under --root, `git -c
-core.fsmonitor=false ls-files -z -- ':(literal)<root>'`, each path ending .md, and takes the page's directory, or,
+anything is made or written. Then the convention read: it lists the pages git tracks under --root, `git
+ls-files -z -- ':(literal)<root>'`, each path ending .md, and takes the page's directory, or,
 where the listing holds no such page directly in it, the nearest directory above it within --root that holds one --
 none at all giving neither answer, and a directory the listing names that does not exist neither -- and reads at
 most 200 of its pages, in the listing's order, each through that directory's descriptor above: a regular file by
@@ -1044,11 +1046,15 @@ release-page, the page --page names and each directory it makes on its path; it 
 shell, with a 30-second timeout per call, or less where a budget has less left -- export's one cat-file --batch, 300
 seconds, and moved's calls after its listing under its 240-second budget, its --records read's of the other worktrees
 and the refs under a 20-second one besides (above) -- in its own environment less every variable whose name starts with
-GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, and, for a call moved --records makes in
-another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path, and for its status there
-GIT_CONFIG_COUNT and its keys, which set no filter program to run, and for the blob walk-retarget, walk-remove,
-walk-restore and walk-attest ask for, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never, its call given -c
-credential.interactive=false. Git's stderr is never printed.
+GIT_, plus GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never and LC_ALL=C, and, for a call moved --records makes in another
+worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path. Each git call is git-read.py's inert
+read, that script standing beside this one: it runs no program the repository's configuration names -- a file-system
+monitor, a filter, a textconv, an external diff, a hook and gpg among them -- writes no index but the one a diff
+refreshes, reaches no remote and asks nothing, and an object a partial clone lacks is a failed call. It is made once a
+run for each repository, worktree and clone, by a few git calls that list its configuration, and again once the run has
+written a file; each of those calls, at most four, and of the calls of git-read.py's changes(), at most eight, is given
+its share of the time one call has. Where it cannot be made -- the configuration cannot be read, or git is older than
+2.31 and that names a filter or merge driver -- git counts as not answering. Git's stderr is never printed.
 
 Exit 0: it ran, and the answer is the one JSON object on stdout -- for check, the shape in or out. Exit 2: it could not
 run -- an argument outside its class, a usage error, --repo no directory or no work tree's top level, .dev-workflows or
@@ -1249,9 +1255,9 @@ def _load(name):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
-    except Exception:
-        if __name__ != "__main__":
-            raise
+    except Exception as e:
+        if __name__ != "__main__":  # drift-compare.py loads this file, and names the one that is missing
+            raise ImportError(name, name=name) from e
         sys.stderr.write("backlog-lines: not run (%s, beside this script, could not be loaded)\n" % name)
         sys.exit(2)
 
@@ -1587,7 +1593,9 @@ WHY_BLOCK = "--block is outside the status class"
 WHY_DIR = "<top>/.dev-workflows is not a real directory (absent, or a symbolic link)"
 WHY_FILE = "the backlog is not a regular file (absent, a symbolic link, or another kind of file)"
 WHY_READ = "the backlog could not be read"
-WHY_NO_GIT = "git could not be run in --repo"
+# git-read.py's own reason is not printed: it can quote what git said. The one cause a person cannot see is named.
+NO_READ = ", or did not give the configuration there: a git before 2.31 cannot where that names a filter or merge driver"
+WHY_NO_GIT = "git could not be run in --repo" + NO_READ
 WHY_NOT_TOP = "--repo is not the top level of a git work tree"
 WHY_HEAD = "git could not read HEAD in --repo"
 WHY_NO_BASE = "--base names neither origin/<base> nor a local branch <base>"
@@ -1675,7 +1683,7 @@ WHY_COPY = "the --copy file is outside its class: no regular file, a symbolic li
 WHY_NAV_LIST = "git could not list the pages under --root"
 WHY_SPECS = "--specs is outside the absolute-path class"
 WHY_SPECS_DIR = "--specs is not a directory"
-WHY_SPECS_GIT = "git could not be run in --specs"
+WHY_SPECS_GIT = "git could not be run in --specs" + NO_READ
 WHY_SPECS_TOP = "--specs is not the top level of a git work tree"
 WHY_SPECS_COMMIT = "--commit names no commit in --specs"
 WHY_RELEASE_PATH = ("--path is not UTF-8, or is outside the release-artifact-path class "
@@ -2238,7 +2246,7 @@ def _write_backlog(top, data, mode, expect):
 
 # ---- git ----
 
-# Set for every git call besides git-read.py's own: git runs no askpass program, and ssh asks through none.
+# Set for every git call, beside what git-read.py sets: git runs no askpass program, and ssh asks through none.
 NO_ASK = {"GIT_ASKPASS": "", "SSH_ASKPASS_REQUIRE": "never"}
 # What _git_env adds while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES; and the timeout _mgit
 # gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
@@ -2286,17 +2294,17 @@ def _read(top):
     return _READS[key]
 
 
-def _git(top, *args, data=None):
-    """(git's exit code, its stdout) for git's `args` in `top`, under _read, an argument list and no shell, within
-    GIT_TIMEOUT seconds, or the fewer _mgit gives it, what _read takes among them; None where that read cannot be made,
-    or git cannot be started or does not finish. Its stdin is empty, or holds `data` where that is given. Its stderr is
-    never printed."""
+def _git(top, *args, settings=(), data=None):
+    """(git's exit code, its stdout) for git's `args` in `top`, the subcommand first, under _read, an argument list and
+    no shell, within GIT_TIMEOUT seconds, or the fewer _mgit gives it, what _read takes among them; None where that read
+    cannot be made, or git cannot be started or does not finish. `settings` are git's own options, such as -c <key>=<value>.
+    Its stdin is empty, or holds `data` where that is given. Its stderr is never printed."""
     _IO["git"] += 1
     _CALL["said"] = b""
     until = time.monotonic() + (GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"])
     try:
         read = _read(top)
-        r = GR.run(read, *args, input=data, capture_output=True, timeout=max(0, until - time.monotonic()))
+        r = GR.run(read, *args, settings=settings, input=data, capture_output=True, timeout=max(0, until - time.monotonic()))
     except (GR.NotRun, OSError, subprocess.SubprocessError):
         return None
     _CALL["said"] = r.stderr
@@ -2815,12 +2823,18 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
     asked = [p.decode("ascii") for p in paths]
     specs = [":(literal)" + p for p in asked]
     _ENV["GIT_CEILING_DIRECTORIES"] = parent
+    if real == mine[0]:  # the main worktree, listed by its git directory, which git is told to take for none it finds
+        _ENV["GIT_DIR"] = real
     try:
         dirs = _git_dirs(path)
         if dirs is not None and dirs[1] == mine[1]:  # --repo's own, listed by its git directory
             return None
         if dirs is None or dirs[0] != mine[0]:
             return held, False, False
+        if real == mine[0]:  # read where the configuration says where its work tree is: git takes this folder for it else
+            top = _mgit(path, "rev-parse", "--show-toplevel")
+            if top is None or top[0] != 0 or _realpath(os.fsdecode(top[1][:-1])) in (None, real):
+                return held, False, False
         r = _mgit(path, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=traditional", "--", *specs)
         status = _status_held(r[1], paths) if r is not None and r[0] == 0 else None
         if status is None:
@@ -2937,7 +2951,7 @@ def _records(top, members, refs, odd, ids):
     ahead, false only where `git merge-base --is-ancestor <oid> HEAD` exits 0, and true where it does not, does not
     answer, or the budget ends before it does -- the ref read all the same, and every ref after it counted. A member or
     a ref whose ls-tree exits other than 0, or does not answer, is a tree git cannot read here -- as in a treeless
-    clone, whether or not its promisor could answer, since git is run with GIT_NO_LAZY_FETCH and fetches nothing -- so
+    clone, whether or not its promisor could answer, since git fetches nothing here -- so
     its records are unknown, never "no record", and the read goes on (R11b): a member is returned among the members
     unread, as is one the budget ends before; a ref in the class among the refs unread, by its index; a ref outside the
     class is counted in unread. So is every ref past the cap, each the budget ends before its record is found, and each
@@ -3092,7 +3106,7 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
         every_ref.append((oid, short, len(remaining)))
         remaining.append((oid, short))
     # Every git call from here -- the status read's, and under --records the records read's -- is checked against the
-    # budget first (_mgit). The calls above, four or five -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's
+    # budget first (_mgit). The calls above, four or six -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's
     # rev-parse (two, where origin/<base> does not resolve) and the listing -- took GIT_TIMEOUT alone, so a spent budget
     # still leaves a base name and a ref list to count; the clock they ran on started with the verb.
     _BUDGET["until"] = start + MOVED_BUDGET
@@ -6944,8 +6958,7 @@ def _nav_json_tokens(text):
 def _nav_pages(top, root, page, file, index):
     """The pages git tracks under `root`, in `git ls-files`' order: each a tracked path ending .md or .mdx, in the
     relative-path class, neither `page` nor `file`, and, unless `index`, whose name without its extension is none of
-    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. core.fsmonitor is off, so no hook the
-    repository names runs; :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
+    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
     r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0:
         raise NotRun(WHY_NAV_LIST)
@@ -8844,7 +8857,7 @@ def _rp_conventions(top, root, dsegs, fds):
     directory above it within --root, carries it, read by _rp_conv_page: at most PAGE_CONV_PAGES pages, in the
     listing's order, each through the descriptor _rp_levels opened for its directory, so no directory on the way is a
     link. A directory the listing names that does not exist gives (False, False). NotRun(WHY_NAV_LIST) where git does
-    not list the pages; core.fsmonitor is off, so no hook the repository names runs."""
+    not list the pages."""
     r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
         raise NotRun(WHY_NAV_LIST)
@@ -19605,10 +19618,41 @@ def case_edit_filtered_backlog(tmp):
         _fx(top, "add", "-A")
         _fx(top, "commit", "-qm", "filtered")
         os.remove(ran)
-        before = _get(top)
-        code, out, err = _edit(top, "U-001", "drafted")
+        before, opened, inert = _get(top), [], GR.inert
+
+        def opening(repo, env, timeout):
+            opened.append(_get(top) == before)
+            return inert(repo, env, timeout)
+        code, out, err = _with("inert", opening, lambda: _edit(top, "U-001", "drafted"), GR)
         _eq((code, err, _obj(out).get("undone"), _get(top) == before, os.path.exists(ran)),
             (want, "", "diff-failed" if want else None, bool(want), False), name)
+        _eq(opened[:2], [True, False], "the configuration read again after the write, which one can include")
+
+
+def case_moved_records_main_listed_by_git_dir(tmp):
+    """The main worktree of a repository made with --separate-git-dir is listed by its git directory, and is unreadable,
+    from a linked one, until its own configuration says where its work tree is; that of a submodule's repository, whose
+    configuration always says so, is read."""
+    main, store, linked = (os.path.join(tmp, name) for name in ("main", "store.git", "linked"))
+    os.makedirs(main)
+    _fx(main, "init", "-q", "-b", "main", "--separate-git-dir", store)
+    _put(main, _units(("U-1", "missing")))
+    _fx(main, "add", "-A")
+    _fx(main, "commit", "-qm", "backlog")
+    _fx(main, "worktree", "add", "-q", "-b", "w", linked)
+    _rput(main, "a record\n", "U-1")
+    _eq(_moved_records(linked, "U-1"), _recs(unreadable_worktrees=[store]), "nothing leads to its work tree")
+    _fx(main, "config", "extensions.worktreeConfig", "true")
+    _fx(main, "config", "--worktree", "core.worktree", main)
+    _eq(_moved_records(linked, "U-1"), _recs(worktrees={"U-1": [store]}), "its configuration does")
+    os.remove(_rpath(main, "U-1"))
+    _eq(_moved_records(linked, "U-1"), _recs(), "and it holds none")
+    sub, sup = _repo(tmp, _units(("U-1", "missing")), "sub"), _repo(tmp, _units(("U-9", "missing")), "super")
+    _fx(sup, "-c", "protocol.file.allow=always", "submodule", "-q", "add", sub, "docs")
+    docs, other = os.path.join(sup, "docs"), os.path.join(tmp, "docs-w")
+    _fx(docs, "worktree", "add", "-q", "-b", "w", other)
+    _rput(docs, "a record\n", "U-1")
+    _eq(_moved_records(other, "U-1"), _recs(worktrees={"U-1": [os.path.join(sup, ".git", "modules", "docs")]}), "a submodule's")
 
 
 def case_moved_records_worktree_detached(tmp):
@@ -22712,6 +22756,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_moved_records_outside_class_counted, case_moved_records_blobless_hundredth,
          case_moved_records_worktree_uncommitted, case_moved_records_worktree_detached,
          case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,
+         case_moved_records_main_listed_by_git_dir,
          case_moved_records_worktree_states, case_moved_records_configuration_in_budget,
          case_moved_refs_git_cannot_read, case_git_runs_no_program, case_edit_filtered_backlog,
          case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
