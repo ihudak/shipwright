@@ -122,15 +122,14 @@ def _spec(path):
 def _partial(host, root):
     """Whether the repository at <root> is a partial clone, which fetches an object only when a read needs it:
     extensions.partialClone set, or a remote's promisor or partialclonefilter key (§3.6)."""
-    r = host.sb.git(root, "config", "--get-regexp",
-                    r"^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$", check=False)
-    return r.returncode == 0 and bool(host.sb.text(r))
+    return host.sb.partial(root)
 
 
 def _holds(host, root, ref, path, partial=False):
     """Whether <ref> holds an entry at <path>: §3.2's on-default and branch-scan primitives, read with rev-parse, which
     reads trees and no blob, so a clone that lacks the blob answers as cat-file -e does where it is there (§3.6). Where
-    that read finds none in a partial clone (<partial>), each tree on the way to the path is read, from <ref>'s commit
+    that read finds none in a partial clone (<partial>), each tree on the way to the path is read (session-branch.py's
+    missing_tree), from <ref>'s commit
     down -- the repository's top level first, so SPECS_PATH's own prefix too -- and a tree the clone lacks is _Unread,
     git's line its cat-file -t's: a tree-filtered clone answers a path under a tree it lacks as absent, and the gate
     would fall to row F, D or E on a path <ref> may hold."""
@@ -139,20 +138,9 @@ def _holds(host, root, ref, path, partial=False):
     if not partial:
         return False
     sb = host.sb
-    dirs = (sb.text(sb.git(root, "rev-parse", "--show-prefix")) + path).split("/")[:-1]
-    commit = sb.git(root, "log", "-1", "--format=%T", ref, "--", check=False)
-    if commit.returncode != 0:
-        raise _Unread(host.first_line(commit, error=True))
-    tree = sb.text(commit)
-    for k in range(len(dirs) + 1):
-        if sb.git(root, "cat-file", "-e", tree, check=False).returncode != 0:
-            raise _Unread(host.first_line(sb.git(root, "cat-file", "-t", tree, check=False), error=True))
-        if k == len(dirs):
-            return False
-        r = sb.git(root, "rev-parse", "--verify", "--quiet", "%s:%s" % (ref, "/".join(dirs[:k + 1])), check=False)
-        if r.returncode != 0:
-            return False  # the tree above is here, and holds no such entry: absent
-        tree = sb.text(r)
+    failed = sb.missing_tree(root, ref, sb.text(sb.git(root, "rev-parse", "--show-prefix")) + path)
+    if failed is not None:
+        raise _Unread(host.first_line(failed, error=True))
     return False
 
 
@@ -225,15 +213,31 @@ def _oid(host, root, *args):
     return host.sb.text(r)
 
 
+def _changed(host, root, ref, paths, relative=False):
+    """session-branch.py's changed_paths of the working tree against <ref>, a failed read _Unread with git's first
+    line, as every read of a gate that cannot answer."""
+    try:
+        return host.sb.changed_paths(root, ref, paths, relative=relative)
+    except host.not_run as e:
+        r = getattr(e, "result", None)
+        raise _Unread(host.first_line(r, error=True) if r is not None else host.redact_text(str(e))) from None
+
+
 def _matches(host, root, ref, path):
     """§3.2's worktree primitive: (identical, untracked). An untracked copy, ignored or not, is compared by
-    hash-object, a link always differing; any other by diff against <ref>."""
+    hash-object, a link always differing; any other by changed_paths against <ref>. A copy a filter driver applies to
+    that no read can compare -- an untracked one, or a tracked one unread -- is _Unread: no filter is run."""
     if _listed(host, root, path):
         if os.path.islink(os.path.join(root, path)):
             return False, True
+        if host.sb.filtered_paths(root, [path]):
+            raise _Unread(host.redact_text(host.sb.UNREAD % path))
         return _oid(host, root, "hash-object", "--", path) == _oid(host, root, "rev-parse", "--verify", "--quiet",
                                                                     _obj(ref, path)), True
-    return _answer(host, root, "diff", "--quiet", ref, "--", _spec(path)) == 0, False
+    changed, unread = _changed(host, root, ref, [_spec(path)])
+    if unread:
+        raise _Unread(host.redact_text(host.sb.UNREAD % path))
+    return not changed, False
 
 
 def _default_bytes(host, root, ref, path):
@@ -281,7 +285,7 @@ def _blocking(host, root, default, ref, remote, mode):
     untracked one no ignore rule hides; in session-branch mode not the session files, which the repair lifts -- that
     the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
     overwrite. Read from SPECS_PATH (--relative), sorted."""
-    dirty = (_names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD")
+    dirty = (set(_changed(host, root, "HEAD", [], relative=True)[0])
              | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z"))
     if mode == "on":
         dirty = {p for p in dirty if not host.sb.classify(p)}
@@ -502,7 +506,7 @@ def _on_ref(ctx):
             return done("B′", lines.fill("rom.finding.bprime.no-base", values), [path], branch=ctx.head,
                         form=lambda: _form_bprime(ctx, "no-base"))
         if _answer(host, root, "diff", "--quiet", base, ref, "--", _spec(path)) == 1:
-            first = (_answer(host, root, "diff", "--quiet", base, "--", _spec(path)) == 0
+            first = (not _changed(host, root, base, [_spec(path)])[0]
                      and not _listed(host, root, path))
             tid = "rom.finding.bprime.first" if first else "rom.finding.bprime.last"
             return done("B′", lines.fill(tid, values), [path], branch=ctx.head,
@@ -547,7 +551,7 @@ def _on_ref(ctx):
 def _dirty(ctx):
     """Whether the gated path holds an uncommitted change here: a working copy that is not HEAD's, staged or not, or an
     untracked copy, an ignored one included (§3.3, row B's and C′'s reads)."""
-    return (_answer(ctx.host, ctx.root, "diff", "--quiet", "HEAD", "--", _spec(ctx.path)) == 1
+    return (bool(_changed(ctx.host, ctx.root, "HEAD", [_spec(ctx.path)])[0])
             or _listed(ctx.host, ctx.root, ctx.path))
 
 
@@ -2698,10 +2702,10 @@ def _ha_listed(ctx, r, target):
         return []
     try:
         with _no_lazy_fetch():
-            dirty = (_names(host, root, "diff", "--name-only", "-z", "--no-renames", "HEAD")
+            dirty = (set(_changed(host, root, "HEAD", [])[0])
                      | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z"))
             moves = _names(host, root, "diff", "--name-only", "-z", "--no-renames", "HEAD", target)
-    except (host.not_run, OSError):
+    except (_Unread, host.not_run, OSError):
         return []
     if _mode(ctx)[0] == "on":
         dirty = {p for p in dirty if not sb.classify(p)}
@@ -2855,10 +2859,10 @@ _PLACES = ("default", "branch-unmerged", "changed-after-cut", "behind", "unplace
 
 def _ha_place(ctx):
     """§2.3's two tests over the declared paths on the branch the run now stands on (host.handoff_diff, read with
-    GIT_NO_LAZY_FETCH=1): (default, None) where diff --quiet <default-ref> finds no difference; (branch-unmerged,
-    None) where diff --quiet <default-ref>...HEAD finds one; otherwise (behind, None) on <default> itself, and
-    (changed-after-cut, None) on any other branch -- or (unplaced, the reason) where either test could not run, and is
-    read as passing neither."""
+    GIT_NO_LAZY_FETCH=1): (default, None) where the working tree differs in none of them from <default-ref>, an unread
+    path counting as differing; (branch-unmerged, None) where diff --quiet <default-ref>...HEAD finds one; otherwise
+    (behind, None) on <default> itself, and (changed-after-cut, None) on any other branch -- or (unplaced, the reason)
+    where either test could not run, and is read as passing neither."""
     host, root = ctx.host, ctx.root
     with _no_lazy_fetch():
         try:

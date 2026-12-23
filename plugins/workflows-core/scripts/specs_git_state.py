@@ -147,6 +147,7 @@ FIELDS = {
     "guard_block": None,
     "guard_paths": [],
     "guard_in_progress": None,  # G1's: the marker or unmerged path of a merge, cherry-pick or revert in progress
+    "guard_unread": [],  # G1's: the listed paths a filter driver applies to, which no read could tell were changed
     "default": None,
     "default_ref": None,
     "remote": None,

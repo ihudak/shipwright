@@ -6,6 +6,11 @@ The rules are the references'; this script is their plumbing, and a change to ei
 both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 step 5 push-scope walk,
 §8.1's mode and the git helper exist once. Python standard library only.
 
+Every git call goes through session-branch.py's git helper, which makes a read inert (git-read.py): no program the
+repository's configuration names is run by it, and in a partial clone nothing is fetched by it. Where a filter driver
+applies to a file (git-lfs, say), a read cannot run it: status lists under unread, beside artifact or other, each path
+it could not tell was changed, and handoff-diff lists such a path under unread and in paths.
+
   specs-git.py --specs <root> status
   specs-git.py --specs <root> branch-merged --ref <ref> --default-ref <ref>
   specs-git.py --specs <root> branch-key --branch <name> [--key <K>]...
@@ -291,26 +296,18 @@ def status(root):
     and, where the record is a rename (R in either status column: the index's, or the working tree's for
     an intent-to-add file) and that original is OTHER, listed in OTHER too, so G1 names, and its Fix line
     commits, both halves of the user's rename. A transient path (session-branch.py's transient, §2.1 step 1) is in
-    neither list."""
-    fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
-        "utf-8", "surrogateescape").split("\0")
-    artifact, other = set(), set()
-    i = 0
-    while i < len(fields):
-        record = fields[i]
-        i += 1
-        if not record:
-            continue
-        path = record[3:]
-        if "R" in record[:2] or "C" in record[:2]:
-            original = fields[i] if i < len(fields) else ""
-            i += 1  # the original path, which is no record of its own
-            if "R" in record[:2] and original and not sb.classify(original):
-                other.add(original)  # its removal, staged or in the working tree, is the user's as much as the new path
-        if sb.transient(path):
+    neither list. The records are session-branch.py's status_records; unread lists those paths of either list that a
+    filter driver applies to and no read could tell were changed, so each stays in its list too."""
+    artifact, other, unread = set(), set(), set()
+    for r in sb.status_records(root):
+        if r.original and "R" in r.xy and not sb.classify(r.original):
+            other.add(r.original)  # its removal, staged or in the working tree, is the user's as much as the new path
+        if sb.transient(r.path):
             continue  # a tail write's temporary file, left by a process killed part way: in neither list
-        (artifact if sb.classify(path) else other).add(path)
-    return {"artifact": sorted(artifact), "other": sorted(other)}
+        (artifact if sb.classify(r.path) else other).add(r.path)
+        if r.unread:
+            unread.add(r.path)
+    return {"artifact": sorted(artifact), "other": sorted(other), "unread": sorted(unread)}
 
 
 def _commit(root, ref):
@@ -466,7 +463,8 @@ def handoff_stage(root, declared, hidden=None):
     declared paths it reports staged with update-index --add --remove --replace, each path passed literally after --,
     which takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder
     become a file and a file become a folder, and every other declared path accounted for only where HEAD holds it as
-    a blob (cat-file -t) -- save one an ignore rule hides [M7]: the rules of those left, inside the repository, read by
+    a blob (a tree read, _tree_entries, of a path inside the repository, made before anything is staged, so that a tree
+    a partial clone lacks is NotRun, never absence) -- save one an ignore rule hides [M7]: the rules of those left, inside the repository, read by
     <hidden>(root, paths) ({path: rule}; _hidden_rules where None), each path a rule hides staged with add -f by
     :(literal) pathspec, in one call after update-index. staged: what update-index was given, then what add -f staged;
     unaccounted: the declared paths neither staged, nor on HEAD as a blob, nor hidden by a rule -- one nothing wrote, a
@@ -475,37 +473,25 @@ def handoff_stage(root, declared, hidden=None):
     refused, none of those then staged; error: update-index's first line where it failed, nothing then staged."""
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
-    fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
-        "utf-8", "surrogateescape").split("\0")
-    reported, unreadable = set(), []
-    i = 0
-    while i < len(fields):
-        record = fields[i]
-        i += 1
-        if not record:
-            continue
-        if len(record) < 4 or record[2] != " ":
-            unreadable.append(record)
-            continue
-        reported.add(record[3:])
-        if record[0] in "RC" or record[1] in "RC":
-            i += 1  # the original path, consumed with its record
+    records = sb.status_records(root)
+    reported, unreadable = {r.path for r in records if not r.bad}, [r.raw for r in records if r.bad]
     staged = [p for p in declared if p in reported]
+    left = [p for p in declared if p not in reported]
+    held = set()
+    if left and sb.rev(root, "HEAD") is not None:  # an unborn HEAD holds nothing
+        for p in left:
+            if not _outside(p):
+                entry = sb._tree_entries(root, "HEAD", [p]).get(p)
+                if entry and entry[0] in ("100644", "100755", "120000"):
+                    held.add(p)
+    left = [p for p in left if p not in held]
     out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "ignored": [], "ignored_error": None,
            "error": None}
     if staged:
         r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *staged, check=False)  # literal
         if r.returncode != 0:
             return dict(out, staged=[], error=_first_line(r, error=True))
-    left = []
-    for p in declared:
-        if p in reported:
-            continue
-        t = sb.git(root, "cat-file", "-t", "HEAD:" + p, check=False)
-        if t.returncode != 0 or sb.text(t) != "blob":
-            left.append(p)
-    inside = [p for p in left if not (p.startswith("/") or posixpath.normpath(p) == ".."
-                                      or posixpath.normpath(p).startswith("../"))]
+    inside = [p for p in left if not _outside(p)]
     rules = (hidden or _hidden_rules)(root, inside) if inside else {}
     forced = [p for p in inside if rules.get(p)]
     if forced:  # §2.3 step 4: a deliverable an ignore rule hides is the run's to hand off all the same [M7]
@@ -517,6 +503,12 @@ def handoff_stage(root, declared, hidden=None):
             out["ignored_error"] = _first_line(r, error=True)
     out["unaccounted"] = [p for p in left if p not in forced]
     return out
+
+
+def _outside(path):
+    """Whether <path>, as a caller declares it, names something outside the repository: absolute, or climbing out."""
+    norm = posixpath.normpath(path)
+    return path.startswith("/") or norm == ".." or norm.startswith("../")
 
 
 def _folder(root, path):
@@ -560,9 +552,12 @@ def handoff_commit(root, declared, message_file):
 
 def handoff_diff(root, declared, base, fork=False):
     """git diff --quiet over <declared> by :(literal) pathspec: <base> against the working tree, or, with <fork>,
-    <base>...HEAD -- what HEAD's branch changed since it forked from <base>. differ: true where git exits 1, false
-    where it exits 0; any other exit is NotRun. paths: the declared paths the same diff names (--name-only -z), the
-    first of which phase-handoff §4.1's stacked clause names. ignored: each declared path outside the repository --
+    <base>...HEAD -- what HEAD's branch changed since it forked from <base>. differ: with <fork>, true where git exits
+    1, false where it exits 0; without, true where the comparison names a path. A git failure is NotRun. paths: the
+    declared paths the diff names, the first of which phase-handoff §4.1's stacked clause names -- with <fork>,
+    --name-only -z; without, session-branch.py's changed_paths, whose unread lists those of them a filter driver
+    applies to and no read could tell were changed, each counting as differing; with <fork>, unread is empty.
+    ignored: each declared path outside the repository --
     absolute, or climbing out with .. -- which no diff can take and which §2.3 step 4 names as unaccounted; where
     every path is one, the diff runs over none and nothing differs."""
     if not declared:
@@ -573,13 +568,20 @@ def handoff_diff(root, declared, base, fork=False):
         norm = posixpath.normpath(p)
         (ignored if p.startswith("/") or norm == ".." or norm.startswith("../") else inside).append(p)
     if not inside:
-        return {"differ": False, "paths": [], "ignored": ignored}
-    rng = base + "...HEAD" if fork else base
+        return {"differ": False, "paths": [], "ignored": ignored, "unread": []}
+    if not fork:
+        try:
+            named, unread = sb.changed_paths(root, base, _literal(inside))
+        except NotRun as e:
+            r = getattr(e, "result", None)
+            raise NotRun("git diff: %s" % _first_line(r)) if r is not None else e
+        return {"differ": bool(named), "paths": named, "ignored": ignored, "unread": unread}
+    rng = base + "...HEAD"
     r = sb.git(root, "diff", "--quiet", rng, "--", *_literal(inside), check=False)
     if r.returncode not in (0, 1):
         raise NotRun("git diff: %s" % _first_line(r))
     named = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames", rng, "--", *_literal(inside)))
-    return {"differ": r.returncode == 1, "paths": named, "ignored": ignored}
+    return {"differ": r.returncode == 1, "paths": named, "ignored": ignored, "unread": []}
 
 
 def declined(command, paths, started=None):
@@ -1050,14 +1052,12 @@ def _undo_session_file(path):
     target = os.path.realpath(path)
     if not os.path.lexists(target):
         return 0
-    top = subprocess.run(["git", "-C", os.path.dirname(target), "rev-parse", "--show-toplevel"],
-                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    top = sb.git(os.path.dirname(target), "rev-parse", "--show-toplevel", check=False)
     if top.returncode != 0:
         return 0
     root = top.stdout.decode("utf-8", "surrogateescape").rstrip("\n")
     rel = os.path.relpath(target, os.path.realpath(root))
-    head = subprocess.run(["git", "-C", root, "cat-file", "blob", "HEAD:" + rel.replace(os.sep, "/")],
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    head = sb.git(root, "cat-file", "blob", "HEAD:" + rel.replace(os.sep, "/"), check=False)
     if head.returncode != 0:
         return 0
     try:
@@ -2363,7 +2363,7 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
         return view
     return dict(view, guard_block=_make_default_fix(lines, top, default, rec.get("default_ref"), _g1_landing(
         lines, view["guard_block"], (stay or {}).get("branch"), default, top, view["guard_paths"], stay,
-        rec.get("midrun"), committed, rec.get("guard_in_progress"))))
+        rec.get("midrun"), committed, rec.get("guard_in_progress"), rec.get("guard_unread") or [])))
 
 
 def _land_clause(lines, refused, default, onto=None):
@@ -3582,7 +3582,7 @@ def _g1_fix_lists(specs, paths):
     return staged, committed, embedded
 
 
-def _g1_block(lines, specs, paths, in_progress=None):
+def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     """specs-repo-git §5's G1 block for the OTHER <paths>: <path list> on the Found line each path escaped as shown_path
     writes it, comma-separated (shown_list); on the Fix line's update-index each path _g1_fix_lists stages, as it
     stands, shell-quoted (shell_paths), and on its commit each it commits as a :(literal) pathspec (pathspecs), a path
@@ -3590,7 +3590,10 @@ def _g1_block(lines, specs, paths, in_progress=None):
     none is left to stage, every path a repository of its own, g1.by-hand.fix; where any is one, the Found is
     g1.embedded.found, naming it. Where <in_progress> names a merge's, cherry-pick's or revert's marker, or an unmerged
     path (session-branch.py's _in_progress), its Found, Not done, Fix and If ignored are the g1.in-progress.* texts, each
-    on its one line: git commits no paths of the user's choosing during one, so the block gives no commit."""
+    on its one line: git commits no paths of the user's choosing during one, so the block gives no commit. Where
+    <unread> names listed paths a filter driver applies to and no read could tell were changed (status), and no such
+    operation is in progress, the Found is g1.unread.found, or, beside a repository of its own, g1.embedded.found with
+    g1.unread.clause after it; where every listed path is unread, the Fix is g1.by-hand.fix."""
     shown = lines.shown_list(paths)
     staged, committed, embedded = _g1_fix_lists(specs, paths)
     v = {"<SPECS_PATH>": specs, "<N>": len(paths)}
@@ -3602,9 +3605,14 @@ def _g1_block(lines, specs, paths, in_progress=None):
         block = _block_part(block, "Fix:", lines.fill("g1.in-progress.fix", v))
         return _block_part(block, "If ignored:", lines.T["g1.in-progress.if_ignored"])
     if embedded:
-        block = _block_part(block, "Found:", lines.fill("g1.embedded.found", dict(
-            v, **{"<path list>": shown, "<path>": embedded})))
-    if not staged:
+        found = lines.fill("g1.embedded.found", dict(v, **{"<path list>": shown, "<path>": embedded}))
+        if unread:
+            found += "; " + lines.fill("g1.unread.clause", dict(v, **{"<path>": list(unread)}))
+        block = _block_part(block, "Found:", found)
+    elif unread:
+        block = _block_part(block, "Found:", lines.fill("g1.unread.found", dict(
+            v, **{"<path list>": shown, "<path>": list(unread)})))
+    if not staged or set(paths) <= set(unread):
         block = _block_part(block, "Fix:", lines.fill("g1.by-hand.fix", v))
     elif not committed:
         block = _block_part(block, "Fix:", lines.fill("g1.index-only.fix", dict(
@@ -3623,7 +3631,8 @@ def _g1_in_progress(specs):
     return got["path"] if got and got.get("reason") == "in-progress" else None
 
 
-def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, committed=None, in_progress=None):
+def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, committed=None, in_progress=None,
+                unread=()):
     """specs-repo-git §5's form of G1's plain <block> -- as rendered for <specs> and the OTHER <paths> -- on a branch
     the run would have left, or under a run typed mid-run, each part replaced unwrapped on its one line, its Found line
     its own. Where <midrun> (the record's: the open run) is set, the mid-run form, whatever the stay's kind and flag
@@ -3641,7 +3650,8 @@ def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, commi
     g1.landing.not_done.landed, which says the artifacts were committed and leaves the commit to the outcome line.
     <in_progress>, the record's guard_in_progress: the plain block holds G1's in-progress Found and Fix, and the merged
     form keeps that Fix, which gives no switch and no commit; so it keeps the plain block's Fix where _g1_fix_lists
-    leaves nothing to commit (g1.index-only.fix, g1.by-hand.fix), which commits on no branch."""
+    leaves nothing to commit (g1.index-only.fix, g1.by-hand.fix), which commits on no branch; so too where every
+    listed path is <unread>, the record's guard_unread, whose Fix is g1.by-hand.fix."""
     kind = lines.placeholder("g1.landing.not_done", "<which no key")
     staged, to_commit, _ = _g1_fix_lists(specs, paths)
     v = {"<branch>": branch, "<default>": default, "<SPECS_PATH>": specs,
@@ -3664,7 +3674,7 @@ def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, commi
     v["<command>"] = stay.get("command")
     block = _block_part(block, "Not done:", lines.fill(landing, dict(v, **{kind: STAY_KINDS.index(stay["kind"])})))
     if stay.get("merged"):
-        if not in_progress and to_commit:
+        if not in_progress and to_commit and not set(paths) <= set(unread):
             block = _block_part(block, "Fix:", lines.fill("g1.merged.fix", v))
         return _block_part(block, "If ignored:", lines.fill("g1.merged.if_ignored", v))
     return _block_part(block, "If ignored:", lines.T["g1.landing.if_ignored"])
@@ -4479,7 +4489,8 @@ def _guards(run):
         other = listed["other"] if listed else []
         if other:
             rec["guard_in_progress"] = _g1_in_progress(specs)
-            found = ("G1", _g1_block(lines, specs, other, rec["guard_in_progress"]), other)
+            rec["guard_unread"] = [p for p in listed["unread"] if p in set(other)]
+            found = ("G1", _g1_block(lines, specs, other, rec["guard_in_progress"], rec["guard_unread"]), other)
         elif head != rec["default"] and not branch_key(head, [])["plugin_branch"]:
             values = None
             if rec["mode"] == "on" and rec["session_branch"]:
@@ -4498,7 +4509,7 @@ def _guards(run):
         _ask_stay(run, head, "g1")
         shown = _g1_landing(lines, found[1], head, rec["default"], specs, found[2],
                             rec["stay"] if _stayed_on(rec, head) else None, rec.get("midrun"),
-                            in_progress=rec.get("guard_in_progress"))
+                            in_progress=rec.get("guard_in_progress"), unread=rec.get("guard_unread") or [])
     elif found[0] == "G2" and rec.get("midrun"):
         shown = _g2_midrun(lines, found[1], rec["midrun"])
     _emit(run, _make_default_fix(lines, specs, rec["default"], rec.get("default_ref"), shown or found[1]))
@@ -4755,7 +4766,8 @@ def _carry(rec, old):
             rec["misrooted_notice"] = old.get("misrooted_notice")
         else:
             rec.update(guard=old.get("guard"), guard_block=old.get("guard_block"),
-                       guard_paths=list(old.get("guard_paths") or []), guard_in_progress=old.get("guard_in_progress"))
+                       guard_paths=list(old.get("guard_paths") or []), guard_in_progress=old.get("guard_in_progress"),
+                       guard_unread=list(old.get("guard_unread") or []))
     snap = old.get("start_dirty")
     rec.update(advised_D=list(old.get("advised_D") or []), reported=list(old.get("reported") or []),
                b2_left=old.get("b2_left"), b4_left=old.get("b4_left"), declined=list(old.get("declined") or []),
@@ -5403,8 +5415,8 @@ def _held_info(e):
 def snapshot(root):
     """P11, P24: the snapshot a run's start takes -- every ARTIFACT path status() lists, mapped to its working copy's
     blob (written, so a later land reads it), None for a path absent from the working tree. NotRun where status cannot
-    run, or where a folder on an artifact path is a symbolic link (session-branch.py's worktree_blob reads nothing
-    through one)."""
+    run, where a folder on an artifact path is a symbolic link (session-branch.py's worktree_blob reads nothing
+    through one), or where a filter driver applies to a path whose blob it cannot tell."""
     return {p: sb.worktree_blob(root, p, write=True) for p in status(root)["artifact"]}
 
 
@@ -5546,13 +5558,18 @@ def _lift_source(root, e, p):
 def _write_version(root, e, p, source, want):
     """<p> written back as <want>: from <source>, a commit, by sb.write_from; from <e>'s lift override (<source> None)
     through a tree holding <want> at <p>, or none (removed). An override whose blob git no longer holds -- an entry held
-    past gc's pruning -- falls back to <e>'s c1. Returns the blob written, None where the path was removed."""
+    past gc's pruning -- falls back to <e>'s c1. Returns the blob written, None where the path was removed. Where a
+    filter driver applies to a file to write, which sb.write_from does not answer for, plain git writes it (restore, which
+    runs the filter), so a lift is never left half done."""
     if source is None and want is not None and sb.git(root, "cat-file", "-e", want, check=False).returncode != 0:
         source, want = e["c1"], sb.blob(root, e["c1"], p)
     if source is None:
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
-    sb.write_from(root, source, p)
+    if want is not None and sb.filtered_paths(root, [p]):
+        sb.git(root, "restore", "--source=" + source, "--worktree", "--", ":(literal)" + p)
+    else:
+        sb.write_from(root, source, p)
     return want
 
 

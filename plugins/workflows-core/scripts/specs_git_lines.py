@@ -122,6 +122,12 @@ T = {
     # text after "Found:    " in G1, on its one line, <path> each such path, the in-progress form's Found taking
     # precedence.
     "g1.embedded.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a git repository of its own stands at <path>[, …], which this notice stages and commits nothing of, since a commit would record only a link to its commit: move it out of the specs repository, or name it in .git/info/exclude, and the preflight stops ending here for it",
+    # §5: where a listed path is one a filter driver applies to and no read could tell it changed (status's unread):
+    # g1.unread.found replaces the text after "Found:    " in G1, on its one line, and g1.unread.clause follows
+    # g1.embedded.found's after "; " where both are so; the in-progress form's Found takes precedence. <path> is each
+    # unread path; where every listed path is one, the Fix line is g1.by-hand.fix.
+    "g1.unread.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
+    "g1.unread.clause": "a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
     # §5: where a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress in the checkout
     # (session-branch.py's _in_progress, its path <path>): each replaces the text after its label ("Found:    ",
     # "Fix:      ") in G1, whatever form G1 takes, save that the mid-run form's empty Fix stands; <path list> is the Found
