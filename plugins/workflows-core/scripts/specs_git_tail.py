@@ -2300,7 +2300,8 @@ def _write_entry(ctx, path, entry_id, text, mode):
     nothing written, where the call is report-only, where SPECS_PATH is unset, where <path>'s real path, every symlink
     on it followed, is not under SPECS_PATH's, where a directory of it below SPECS_PATH is a link (_linked_dir), where
     <path>'s own last component is a link -- in every mode, a dangling link too: a link, not a file -- or, by _apply,
-    where UTF-8 cannot write <text>. {ok, path, error}, path absolute and normalised where SPECS_PATH is set."""
+    where UTF-8 cannot write <text>. {ok, path, error}, path absolute and normalised where SPECS_PATH is set. After a
+    write or a removal, and after one that failed, session-branch.py forgets what it keeps of the configuration."""
     if mode not in MODES:
         raise ValueError("_write_entry: mode %r" % (mode,))
     target, why = _target(ctx, path)
@@ -2313,7 +2314,10 @@ def _write_entry(ctx, path, entry_id, text, mode):
         return {"ok": False, "path": target, "error": "a link in the path, not a directory: %s" % link}
     if os.path.islink(target):  # the file's own place: a write there lands in the file the link names, or nowhere
         return {"ok": False, "path": target, "error": "a link, not a file: %s" % target}
-    return _apply(target, text, mode)
+    try:
+        return _apply(target, text, mode)
+    finally:
+        ctx["host"].forget()  # a configuration can include the file written or removed
 
 
 def _target(ctx, path):

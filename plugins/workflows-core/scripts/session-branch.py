@@ -159,8 +159,47 @@ PLAIN = frozenset((
     "update-index", "add", "commit", "commit-tree", "restore", "switch", "fetch", "pull", "push", "ls-remote",
     "read-tree"))
 
-# One inert read per repository and environment, built once: the environment decides what the configuration holds.
+# One inert read per repository and environment: the environment decides what the configuration holds. An entry here
+# and in _PARTIAL holds until this process may have changed what the configuration says -- the checkout's branch, an
+# includeIf and every file an include names among it, a tracked or a session file included -- and forget() ends every
+# entry at once, since worktrees share a configuration: after each plain call of git() and git_bounded() that is not
+# one of _reads_only's forms, after each step of a ref transaction, and after each file this process writes or removes
+# in the repository. Another process that changes the configuration between two calls stays outside.
 _INERT = {}
+_PARTIAL = {}
+
+
+def forget():
+    """Drop every inert read and partial-clone answer kept, each to be built again at its next use."""
+    _INERT.clear()
+    _PARTIAL.clear()
+
+
+def _reads_only(args):
+    """Whether the plain call `git <args>` is of a form that changes nothing: config with --get or --list, remote
+    get-url, a symbolic-ref that only reads, check-ref-format, worktree list, merge-file -p, ls-remote. A closed list,
+    matched by form, so any other form of these subcommands counts as a change."""
+    sub, rest = args[0], list(args[1:])
+    if sub == "config":
+        while rest and rest[0] in ("-z", "--bool", "--global", "--local", "--includes"):
+            rest = rest[1:]
+        return rest[:1] in (["--get"], ["--list"])
+    if sub == "symbolic-ref":
+        names = [a for a in rest if not a.startswith("-")]
+        return len(names) == 1 and all(a in ("-q", "--quiet", "--short") for a in rest if a.startswith("-"))
+    if sub == "remote":
+        return rest[:1] == ["get-url"]
+    if sub == "worktree":
+        return rest[:1] == ["list"]
+    if sub == "merge-file":
+        return rest[:1] == ["-p"]
+    return sub in ("check-ref-format", "ls-remote")
+
+
+def _may_change(args, env):
+    """Whether the call `git <args>`, run under <env>, may change what the configuration says: a plain one (_command)
+    that is not of _reads_only's forms. A call on a scratch index writes that index alone."""
+    return args[0] in PLAIN and not (env and "GIT_INDEX_FILE" in env) and not _reads_only(args)
 
 
 def _inert(root):
@@ -196,8 +235,12 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     """git <args> at <root> as _command builds it, git's own options <settings> ahead of the subcommand; its
     CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`."""
     argv, full = _command(root, args, env, settings)
-    r = subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=full)
-    _act_on_signal()  # one replay recorded while git ran is raised now that it has returned
+    try:
+        r = subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=full)
+        _act_on_signal()  # one replay recorded while git ran is raised now that it has returned
+    finally:
+        if _may_change(args, env):
+            forget()
     if check and r.returncode != 0:
         e = NotRun("git %s: %s" % (" ".join(args[:2]), r.stderr.decode("utf-8", "replace").strip()[:300]))
         e.result = r
@@ -407,14 +450,11 @@ def blob(root, commit, path):
     return None
 
 
-_PARTIAL = {}
-
-
 def partial(root):
     """Whether the repository at <root> is a partial clone, which holds not every object its commits name:
     extensions.partialClone set, or a remote's promisor or partialclonefilter key. The configuration is listed whole
     and matched here, since git matches --get-regexp in the caller's locale and would not list a remote whose name is
-    not UTF-8. Read once per <root>."""
+    not UTF-8. Read once per <root> until forget()."""
     if root not in _PARTIAL:
         r = git(root, "config", "-z", "--list", check=False)
         if r.returncode != 0:
@@ -640,7 +680,7 @@ def worktree_blob(root, path, write=False):
     fields = recs[0].split("\t", 1)[0].split() if len(recs) == 1 else []
     if len(fields) == 4 and fields[0] == "H" and fields[3] == "0" and not changed_paths(root, None, [spec])[0]:
         return fields[2]
-    _refuse_filtered(root, path)
+    _refuse_filtered(root, path)  # what the index recorded could not tell
     return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
 
 
@@ -900,6 +940,7 @@ def _remove_file(root, path):
         pass
     finally:
         os.close(fd)
+        forget()
 
 
 def _write_file(root, path, data, executable=None):
@@ -926,6 +967,7 @@ def _write_file(root, path, data, executable=None):
                 os.fchmod(fh.fileno(), bits | (bits & 0o444) >> 2 if executable else bits & ~0o111)
     finally:
         os.close(fd)
+        forget()  # a configuration can include the file written
 
 
 def write_from(root, commit, path, executable=None):
@@ -935,7 +977,7 @@ def write_from(root, commit, path, executable=None):
     if blob(root, commit, path) is None:
         _remove_file(root, path)
         return
-    _refuse_filtered(root, path)
+    _refuse_filtered(root, path)  # before anything is written
     data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
     _write_file(root, path, data, executable)
 
@@ -2010,6 +2052,8 @@ def git_bounded(root, seconds, *args):
             # git exited by itself: one recorded meanwhile stays recorded for the replay's next check
             return subprocess.CompletedProcess(cmd, p.returncode, out, err)
     finally:
+        if _may_change(args, None):  # however the call ended: a pull the cap cut off may have written
+            forget()
         for s, h in mine.items():
             signal.signal(s, signal.SIG_DFL if h is None else h)
         if mine:  # outside replay nothing else reads what was recorded
@@ -2035,6 +2079,8 @@ def _tell(txn, lines):
         return txn.stdout.readline().decode("utf-8", "replace").strip()
     except OSError:
         return ""
+    finally:
+        forget()  # a step can move a ref, and runs the reference-transaction hook
 
 
 def _would_overwrite(root, old, tip):
@@ -2139,6 +2185,7 @@ def _put_back(root, old, path, mode):
                 os.symlink(target, os.path.join(root, path))
         finally:
             os.close(fd)
+            forget()
         return
     write_from(root, old, path, executable=(mode == "100755"))
 

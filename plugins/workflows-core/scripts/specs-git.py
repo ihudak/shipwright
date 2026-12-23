@@ -1029,6 +1029,7 @@ def _redact_file(path, kind):
                     fh.write(new)
                 os.chmod(tmp, mode)
                 os.replace(tmp, target)
+                sb.forget()  # a configuration can include a session file
             except BaseException:
                 if os.path.exists(tmp):
                     os.unlink(tmp)
@@ -1075,6 +1076,7 @@ def _undo_session_file(path):
                 fh.write(head.stdout)
             os.chmod(tmp, mode)
             os.replace(tmp, target)
+            sb.forget()
         except BaseException:
             if os.path.exists(tmp):
                 os.unlink(tmp)
@@ -6330,12 +6332,13 @@ def _tail_host():
     values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
     here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); folder_kinds, addressing §2's three
     folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module), whose
-    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads."""
+    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads; and forget
+    (session-branch.py's), which the tail calls after a write into the specs repository."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
                                  redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,
                                  today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
-                                 not_run=NotRun, key_re=KEY_RE, git_config=_git_config,
+                                 not_run=NotRun, key_re=KEY_RE, git_config=_git_config, forget=sb.forget,
                                  folder_kinds=tuple(FOLDER_KINDS.values()),
                                  session_cost=lambda: _load_module("session-cost"))
 
@@ -6378,10 +6381,13 @@ def _handoff_host():
 def _run_capped(seconds, argv, env):
     """<argv> run by bounded.py, capped at <seconds> as workflows-core:bounded-run caps a call, with <env> added to the
     environment, its output captured: a CompletedProcess, 124 where the cap ended it, 127 where its program is not
-    found."""
-    return subprocess.run([sys.executable, os.path.join(HERE, "bounded.py"), str(seconds), *argv],
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          env=dict(os.environ, **env))
+    found. gh runs git, so whatever session-branch.py keeps of the configuration is dropped after it (forget)."""
+    try:
+        return subprocess.run([sys.executable, os.path.join(HERE, "bounded.py"), str(seconds), *argv],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              env=dict(os.environ, **env))
+    finally:
+        sb.forget()
 
 
 def require_on_main_cli(a):
