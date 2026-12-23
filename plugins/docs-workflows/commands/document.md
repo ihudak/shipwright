@@ -248,7 +248,8 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
    stale link `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
    worded as §6 step 3 words it — each (downstream, upstream) pair once across the units, as §6 step 6
    lists them — a link accepted in its own unit marked so, each missing record,
-   each `absent` entry and each document the run's lineage checks read that this checkout changed from `<default-ref>` — the set §6 step 6 keeps — a note line as §6 step 6 words it, and a non-zero exit of the script a ⚠ line
+   each `absent` entry and each acceptance note a note line as §6 step 6 words it — this command
+   settles no `own_commit`, so it prints no own-branch note — and a non-zero exit of the script a ⚠ line
    naming its first stderr line — after which the run goes on. A stale link is the cause of what Phase
    5.8 may later find claim by claim — a requirement the PRD gained after its specification or design
    was written is one more requirement the code may not have — so it is reported beside those
@@ -434,7 +435,7 @@ Before clarification, show a readiness table summarizing what Phase 0 resolved:
 | Profile | `profile_source`: `<in-repo \| built-in \| generated>` |
 | Toolchain | `<all required tools present>` OR `<N missing: vale, pnpm — user chose to continue>`; writing into `<docs_repo_path>`[ (cwd is `<cwd>`)] |
 | Specs | `<specs_dir>` or `none` |
-| Lineage | `current`, or the step 1 lineage lines — `<n> stale, <m> unrecorded, <k> not on <default-ref>, <j> changed on this checkout`, each listed — or `not checked — <reason>` |
+| Lineage | `current`, or the step 1 lineage lines — `<n> stale, <m> unrecorded, <k> not on <default-ref>, <j> read from this checkout or the PRD's branch`, each listed — or `not checked — <reason>` |
 | Implementation record | `<n> implementation.md block(s) in scope — the commit scan runs in Phase 3`, or `no block in scope` and what step 3a found: `the commit scan found <n> commit(s)`, `the commit scan found none — <m> repositories read[, <k> not read]` where it read at least one, or `the commit scan did not look — <reason>` where it read none — it was not run, ran with no clone left to read, or read none of the clones it was given; where the result's `docs.docs_only` is not empty, `; <j> commit(s) left out as documentation only`; where the scan read some repository and left the documentation-holding repository out whole (`docs.rule` `left-out`), `; <docs.repo> left out whole — <reason>`, `<reason>` the text Phase 9's `Left out as never code:` line puts in parentheses after it; where the scan read some repository and the result's `docs.rule` is `paths` with `docs.clones` empty — the case of step 3a's `not read — no clone of the documentation-holding repository …` line — `; <docs.repo> not read — no clone of it is among the clones scanned`; and, where the nothing-built question was answered, `Go on — documenting from the PRD alone` |
 | Code repos | resolved later in Phase 4 (slug→clone match under `$REPOS_PATH`) |
 
@@ -2195,7 +2196,7 @@ SIGNIFICANT — keyed feature documentation has large blast radius if wrong
 - ...
 
 ### Lineage
-[The `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0 step 1's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each missing record, each document not on `<default-ref>` and each one the check read that this checkout changed from it (the set `workflows-core:document-lineage` §6 step 6 keeps) as a note — or nothing more where it reads `current`.]
+[The `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0 step 1's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each missing record, each document not on `<default-ref>`, and each one read from this checkout or the PRD's branch (the two notes `workflows-core:document-lineage` §6 step 6 words), as a note — or nothing more where it reads `current`.]
 
 ### Branch-name probe
 [Phase 3's *Report the scan's own reach* step, one line per repository the whole-key commit scan left at zero matches — the only repositories it runs on — for the scan's latest result: the one Phase 3 ran or took from Phase 0 step 3a, or the re-run Phase 4 made over a clone mounted or chosen mid-run, whose result replaces it (`key-discovery.md` §1, *A clone mounted mid-run*), listed here even where the lines above the nothing-built question printed it. Omit the section entirely when it fired nowhere.]
