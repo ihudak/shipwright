@@ -11,7 +11,8 @@
 repository, what else is in it, and the branches of an earlier run. Reads only.
 --foundation: writes the files bundled in ../scaffold/architecture into <dir>, with {"project", "approver", "date"}
 from the answers file in their placeholders, and an applied.yaml that already holds the one decision they record. A
-file that is there already is left as it stands and listed, unless --replace names it.
+file that is there already is left as it stands and listed, unless --replace names it; a .gitignore gets the lines it
+lacks.
 --inventory: each technology the clones' npm, Composer, Python and container files declare, with its version and the
 line that says so, read at each clone's default branch and never from its working tree; and the package files of other
 kinds, which it does not read.
@@ -113,7 +114,7 @@ def _write(root, files):
     """Write {path: text}, every path looked at before the first is written."""
     for path, body in [(_regular(root, rel), body) for rel, body in files.items()]:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="") as fh:
+        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
             fh.write(body)
 
 
@@ -129,7 +130,15 @@ def foundation(into, answers, replace=(), ci=None):
         if os.path.exists(path):
             with open(path, "rb") as fh:
                 there = fh.read()
-        if there == files[rel].encode("utf-8"):
+        if rel == ".gitignore" and there is not None:  # the user's own lines stay, and the foundation's are added once
+            mine = there.decode("utf-8", "surrogateescape")
+            lost = [ln for ln in files[rel].splitlines() if ln not in mine.splitlines()]
+            if not lost:
+                out["same"].append(rel)
+                continue
+            write[rel] = mine + ("" if mine.endswith("\n") or not mine else "\n") + "\n".join(lost) + "\n"
+            out["written"].append(rel)
+        elif there == files[rel].encode("utf-8"):
             out["same"].append(rel)
         elif there is None or rel in replace:
             write[rel] = files[rel]
@@ -570,6 +579,11 @@ def selftest():
             os.symlink(os.path.join(tmp, "elsewhere"), os.path.join(ar, "GLOSSARY.md"))
             code, out, err = cli("--foundation", answers(), "--root", ar, "--replace", "GLOSSARY.md")
             check(code == 2 and not os.path.exists(os.path.join(tmp, "elsewhere")), "foundation_follows_no_link: %s %r" % (err, out))
+        to = os.path.join(tmp, "ignoring")
+        put(to, {".gitignore": "node_modules/\n__pycache__/"})
+        code, out, err = cli("--foundation", answers(), "--root", to)
+        check(code == 0 and ".gitignore" in out["written"] and text(to, ".gitignore") == "node_modules/\n__pycache__/\n.pytest_cache/\n", "foundation_adds_to_gitignore: %s %r" % (err, out))
+        check(".gitignore" in cli("--foundation", answers(), "--root", to)[1].get("same", []), "foundation_adds_to_gitignore_once")
         for host, path in (("github", ".github/workflows/architecture.yml"), ("gitlab", ".gitlab-ci.yml"), (None, None)):
             to = os.path.join(tmp, "ci-%s" % host)
             code, out, err = cli("--foundation", answers(), "--root", to, *(["--ci", host] if host else []))
