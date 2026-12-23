@@ -1,11 +1,11 @@
 # ia-planner Handoff Format
 
-The input and output contract for `ia-planner`, read by the agent itself. Its input is the other half of `${CLAUDE_PLUGIN_ROOT}/references/handoff/docs-auditor.md`'s output: **`surfaces[]` and `unresolved[]` arrive verbatim from that block**, field for field, and nothing between the two agents reshapes them. The field names of a unit and of a tutorial candidate are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/backlog-format.md` §1's; the page-`type` vocabulary, the four prioritisation signals and the churn guard are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-model.md` §3 and §5's. Neither is restated here.
+The input and output contract for `ia-planner`, read by the agent itself. Its input is the other half of `${CLAUDE_PLUGIN_ROOT}/references/handoff/docs-auditor.md`'s output: **`surfaces[]` and `unresolved[]` arrive verbatim from that block**, field for field, and nothing between the two agents reshapes them, save an `id` `/docs-audit` changes where a surface it kept in the file without reading it again holds that one. The field names of a unit and of a tutorial candidate are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/backlog-format.md` §1's; the page-`type` vocabulary, the four prioritisation signals and the churn guard are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-model.md` §3 and §5's. Neither is restated here.
 
 ## Input
 
 ```yaml
-surfaces:                              # docs-auditor's surfaces[], verbatim
+surfaces:                              # docs-auditor's surfaces[], verbatim save an id the caller changed
   - id: order-placement
     kind: task
     title: "Place an order"

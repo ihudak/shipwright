@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.130.0] — 2026-12-23
+## [1.131.0] — 2026-12-23
 
-GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.75.5. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
+GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.75.6. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
 
 ### Changed
 
@@ -27,6 +27,27 @@ GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2
 ### Known limits
 
 - **With a git before 2.31, where your configuration defines a filter or merge driver**, these reads cannot be made, as since 1.129.0: update git.
+
+## [1.130.1] — 2026-12-23
+
+With `docs-workflows` 1.57.0, whose new `/docs-drift` lists the finished documentation pages whose sources have changed.
+
+### Changed
+
+- **`/docs-drift`'s session cost and feedback are filed for the documentation repository it looked at**, under `$SPECS_PATH/documentation/`, as `/docs-audit`'s are.
+- The family map and the pages on roles, code grounding and session feedback name the command.
+
+### Fixed
+
+- Two lists in the shared references were short: `specs-repo-git` §4's, of the commands whose earliest stops record nothing, lacked `/docs-write`, `/docs-verify` and `/docs-capture`, and `followup-emission`'s, of its callers, lacked `/fix`. No command runs differently.
+
+## [1.130.0] — 2026-12-23
+
+With `product-workflows` 3.105.0.
+
+### Added
+
+- **`document-lineage built-inputs` (§10), and `lineage.py resume --built <document>`**: compares the inputs a run reads with the versions the document it rewrites was built on, as that document's own record names them, and lists the items changed, added and withdrawn since. `/product-workflows:create-ard` 3.105.0 is its one caller.
 
 ## [1.129.2] — 2026-12-23
 

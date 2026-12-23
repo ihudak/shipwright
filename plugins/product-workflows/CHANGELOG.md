@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.105.1] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.57.0.
+
+### Changed
+
+- The workflow and roles pages name `/docs-workflows:docs-drift`, which lists the finished documentation pages whose sources have changed.
+
+## [3.105.0] — 2026-12-23
+
+Install with `workflows-core` 1.130.0: beside an older one, refining an ARD stops at Phase 2.
+
+### Fixed
+
+- **`/create-ard` tells you what changed since the ARD you refine was written.** Until now a refine said nothing of a PRD that had moved on, kept decisions that rested on its older text, and then recorded the ARD as built on the new copy, so no later command asked either. It now lists each requirement, inherited decision and finding that was changed, added or withdrawn since, holds them against the ARD before the interview goes on, asks you wherever a decision no longer fits, and says in its report what followed from each. Where the comparison fails, as in a partial clone that never fetched the older copy, it stops with `CREATE_ARD_LINEAGE_FAILED` before writing anything; an ARD with no lineage record gets a line saying that a change cannot be told. If you refined an ARD after its PRD changed with an earlier version, compare the two once by hand: the record no longer shows the difference.
+
 ## [3.104.5] — 2026-12-23
 
 You need do nothing but update.
