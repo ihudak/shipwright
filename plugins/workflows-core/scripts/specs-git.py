@@ -1399,6 +1399,7 @@ STAY_REASONS = ("g1", "unlisted", "refused", "stopped", "mid-run")
 # HEAD's branch.
 LAND_REASONS = {
     "dropped": "reason.land.dropped", "edited": "reason.land.edited", "forms": "reason.land.forms",
+    "filtered": "reason.land.filtered",
     "deleted": "reason.land.deleted", "folder-gone": "reason.land.folder-gone",
     "register-rebuild": "reason.land.register", "moved": "reason.land.moved",
     "checked-out": "reason.land.checked-out", "locked": "reason.locked", "unfinished": "reason.land.unfinished",
@@ -1408,7 +1409,7 @@ LAND_REASONS = {
 # names no commit, specs-repo-git §4 step 1 (3)); moved and locked pass. unfinished is no held change's: its journal
 # entry is dropped and no run retries it, so, like every refusal of the here form, it is marked permanent
 # (specs-repo-git §6), outside this set.
-LAND_PERMANENT = frozenset({"dropped", "edited", "forms", "deleted", "folder-gone", "register-rebuild"})
+LAND_PERMANENT = frozenset({"dropped", "edited", "forms", "filtered", "deleted", "folder-gone", "register-rebuild"})
 
 
 # The detail of a refusal on the landing's remote path (ruling C2's refspec push), a JSON object the held record keeps:
@@ -1882,11 +1883,19 @@ def _appends(lines, f):
         if sync.get("error"):
             out += lines.fill("app.session.sync-error", dict(v, **{"<sync.error>": " ".join(str(sync["error"]).split())}))
         word = lines.placeholder("app.session.unsettled", "<session/")  # the show's operand, pasted as one shell word
-        for path in f.get("unsettled") or []:
-            out += lines.fill("app.session.unsettled", dict(v, **{"<path>": path, word: lines.shell_path(
-                "%s:%s" % (branch, path))}))
-        if f.get("unsettled"):
+        left = f.get("unsettled") or []
+        try:
+            through = sb.filtered_paths(f.get("specs") or "", left)  # git shows what the filter made of these, never the file
+        except NotRun:
+            through = []
+        for path in left:
+            if path not in through:
+                out += lines.fill("app.session.unsettled", dict(v, **{"<path>": path, word: lines.shell_path(
+                    "%s:%s" % (branch, path))}))
+        if len(left) > len(through):
             out += T["app.session.unsettled.close"]
+        if through:
+            out += lines.fill("app.session.unsettled.filtered", dict(v, **{"<path>": through}))
         if f.get("stranded"):
             out += lines.fill("app.session.stranded", dict(v, **{"<K>": f["stranded"]}))
     if f.get("mode") == "unsupported":
@@ -5274,6 +5283,15 @@ def snapshot(root):
     return out
 
 
+def _copy_is(root, path, blob):
+    """Whether the working copy of <path> is <blob> (None: absent). One a filter driver applies to that no read can tell
+    is not: it was written since anything stored it."""
+    try:
+        return sb.worktree_blob(root, path) == blob
+    except sb.Filtered:
+        return False
+
+
 def _changed(root, a, b):
     return sorted(sb.nul_list(sb.git(root, "diff-tree", "-r", "-z", "--no-renames", "--name-only", a, b)))
 
@@ -5305,12 +5323,12 @@ def _own_commits(root, snap, message):
             kept.append(p)
             continue
         if p in snap and sb.merge_class(p) not in sb.SETTLED:
-            if sb.worktree_blob(root, p) != snap[p]:
+            if not _copy_is(root, p, snap[p]):
                 kept.append(p)
             continue
         if os.path.isfile(full) and not os.path.islink(full):
             mode = "100755" if os.stat(full).st_mode & 0o100 else "100644"
-            entries.append("%s %s\t%s" % (mode, sb.worktree_blob(root, p, write=True), p))
+            entries.append("%s %s\t%s" % (mode, sb.store_blob(root, p), p))
         else:
             entries.append("0 %s\t%s" % (sb.ZERO, p))
     t2 = sb.tree_with(root, t1, entries) if entries else t1
@@ -5426,7 +5444,11 @@ def _write_version(root, e, p, source, want):
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
     if want is not None and sb.filtered_paths(root, [p]):
-        sb.git(root, "restore", "--source=" + source, "--worktree", "--", ":(literal)" + p)
+        entries = sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", ":(literal)" + p))
+        # From the index where it holds that version, which records the file as looked at; from a commit restore does not,
+        # and the next start would find a copy no read can tell.
+        same = [entry.split()[1:3] for entry in entries] == [[want, "0"]]
+        sb.git(root, "restore", *([] if same else ["--source=" + source]), "--worktree", "--", ":(literal)" + p)
     else:
         sb.write_from(root, source, p)
     return want
@@ -5446,7 +5468,7 @@ def _lift(root, chain):
             if p in seen:
                 continue
             seen.add(p)
-            if sb.worktree_blob(root, p) != chain[i]["paths"][p]:
+            if not _copy_is(root, p, chain[i]["paths"][p]):
                 continue
             at = i
             source, want = _lift_source(root, chain[i], p)
@@ -5502,7 +5524,11 @@ def _still_held(root, entries):
     earlier entry's path."""
     keep = {e["c2"]: set() for e in entries}
     for p in sorted({p for e in entries for p in e["paths"]}):
-        wc, head = sb.worktree_blob(root, p), sb.blob(root, "HEAD", p)
+        try:
+            wc = sb.worktree_blob(root, p)
+        except sb.Filtered:
+            wc = False  # changed since it was stored, or no record tells: it leaves the entry
+        head = sb.blob(root, "HEAD", p)
         ok, later_c1 = False, None
         for e in reversed([e for e in entries if p in e["paths"]]):
             mine = e["paths"][p]
@@ -5555,7 +5581,7 @@ def _held_unchanged(root, head, default):
     out = set()
     for e in held_entries(root):
         for p, b in e["paths"].items():
-            if p not in out and sb.worktree_blob(root, p) == b:
+            if p not in out and _copy_is(root, p, b):
                 out.add(p)
     return sorted(out)
 

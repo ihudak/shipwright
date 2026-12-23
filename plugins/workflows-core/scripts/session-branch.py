@@ -13,11 +13,13 @@ Python standard library only.
 
 Every git call is built in one place, _command. A read (READS) is made inert by git-read.py, loaded from beside this
 file: no program the repository's configuration names is run by it -- no filter, file-system monitor, external diff,
-gpg, merge driver or hook. A call on a scratch index (its env sets GIT_INDEX_FILE) is inert whatever it asks. The
-writes, the fetches and the calls that run nothing (PLAIN) are plain git, and a subcommand in neither set is not run.
+gpg, merge driver or hook. A call on a scratch index (its env sets GIT_INDEX_FILE) is inert whatever it asks, save one:
+storing a session file for a commit is a write, and runs the filter that applies to it, as git add does (store_blob).
+The writes, the fetches and the calls that run nothing (PLAIN) are plain git, and a subcommand in neither set is not run.
 Where the inert read can give only the unfiltered form of a file -- a filter driver applies to it, git-lfs say -- what
-is asked of it is answered from what the index recorded of the file, or not at all (changed_paths, status_records,
-worktree_blob, worktree_form, write_from). In a partial clone an object the clone lacks is never fetched by a read and
+is asked of it is answered from what the index, or store_blob, recorded of the file, or not at all (changed_paths,
+status_records, worktree_blob, worktree_form, write_from); and two versions of such a file are never merged
+(filter_named). In a partial clone an object the clone lacks is never fetched by a read and
 never read as absent (partial, blob); a fetch made on purpose brings what the reads after it need (fetch).
 
   session-branch.py --specs <root> mode --default <name>
@@ -53,6 +55,7 @@ import argparse
 import collections
 import contextlib
 import errno
+import hashlib
 import importlib.util
 import io
 import json
@@ -731,6 +734,20 @@ def filtered_paths(root, paths):
     return out
 
 
+def filter_named(root, paths):
+    """Those of <paths>, each relative to <root>, whose attributes name a filter, whether the configuration defines it
+    here or not, as a set: what git holds of one is what that filter made of the file -- a git-lfs pointer, an encrypted
+    text -- and a merge of two of those is no version of the file, so none is ever made."""
+    paths = list(paths)
+    if not paths:
+        return set()
+    said = git(root, "check-attr", "-z", "--stdin", "filter", data="".join(p + "\0" for p in paths).encode("utf-8", "surrogateescape"))
+    values = said.stdout.decode("utf-8", "surrogateescape").split("\0")[2::3]
+    if len(values) != len(paths):
+        raise NotRun("git check-attr did not answer for each path")
+    return {p for p, value in zip(paths, values) if value not in ("unspecified", "unset")}
+
+
 class Filtered(NotRun):
     """A read that answered nothing because a filter driver applies to the file."""
 
@@ -904,6 +921,89 @@ def changed_paths(root, ref, specs, relative=False):
             sorted(p for p in paths if names[p] in unread))
 
 
+def _stored_file(root):
+    """This worktree's record of the working copies store_blob stored through a filter: path -> {blob, size, sha256},
+    the blob git stored and the size and hash of the bytes it was made from."""
+    path = text(git(root, "rev-parse", "--git-path", "session-branch-stored.json"))
+    return path if os.path.isabs(path) else os.path.join(root, path)
+
+
+def _read_stored(root):
+    try:
+        with open(_stored_file(root), encoding="utf-8") as fh:
+            value = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return {p: e for p, e in value.items() if isinstance(e, dict) and isinstance(e.get("size"), int)
+            and all(isinstance(e.get(k), str) for k in ("blob", "sha256"))} if isinstance(value, dict) else {}
+
+
+def _bytes_of(root, path):
+    with open(os.path.join(root, path), "rb") as fh:
+        return fh.read()
+
+
+def _as_stored(root, path, opens=False):
+    """The blob store_blob stored for <path>'s working copy, where the copy is, byte for byte, the one it was made from
+    -- or, with <opens>, begins with it -- and the repository still holds the blob; else None. No filter is run."""
+    held = _read_stored(root).get(path)
+    if held is None:
+        return None
+    data = _bytes_of(root, path)
+    same = data[:held["size"]] if opens else data
+    if len(same) != held["size"] or hashlib.sha256(same).hexdigest() != held["sha256"] \
+            or git(root, "cat-file", "-e", held["blob"], check=False).returncode != 0:
+        return None
+    return held["blob"]
+
+
+def store_blob(root, path):
+    """The blob of <path>'s working copy, stored for a commit or a landing: worktree_blob's, or, where a filter driver
+    applies to a copy no record tells, the one `git add -- <path>` stores, that driver run -- the one call here that runs
+    one, since storing a file for a commit is a write. It is that add, into a copy of the index, so git's own rules
+    decide, end-of-line conversion included; every other program the configuration names stays off. What it stored is
+    recorded (_stored_file), so that a later read knows the copy without the filter. NotRun where git add fails, as it
+    does where a required filter fails or is not installed, or where the file changed meanwhile: nothing but objects is
+    then written."""
+    try:
+        return worktree_blob(root, path, write=True)
+    except Filtered:
+        if os.path.islink(os.path.join(root, path)):
+            raise
+    data, spec, read = _bytes_of(root, path), ":(literal)" + path, _inert(root)
+    env = _unstopped(read.env)
+    given = int(os.environ.get("GIT_CONFIG_COUNT") or 0)  # the caller's own settings, which come first, all stay
+    settings = [(env.pop("GIT_CONFIG_KEY_%d" % i), env.pop("GIT_CONFIG_VALUE_%d" % i))
+                for i in range(int(env.get("GIT_CONFIG_COUNT") or 0))]
+    settings = [kv for i, kv in enumerate(settings) if i < given or not kv[0].startswith("filter.")]
+    for i, (key, value) in enumerate(settings):
+        env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i] = key, value
+    env["GIT_CONFIG_COUNT"] = str(len(settings))
+    index = os.path.join(root, text(git(root, "rev-parse", "--git-path", "index")))
+    with tempfile.TemporaryDirectory(prefix="session-branch-") as td:
+        scratch = os.path.join(td, "index")
+        if os.path.exists(index):
+            shutil.copy2(index, scratch)
+        r = subprocess.run(git_read.argv(read, "add", "-f", "--", spec, settings=("-c", "core.quotePath=false", *_WHOLE_INDEX)),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           env=dict(env, GIT_INDEX_FILE=scratch))
+        _act_on_signal()
+        if r.returncode != 0:
+            raise NotRun("%s: git add, which runs the filter that applies to it, could not store it: %s"
+                         % (path, quoted(r.stderr) or "exit %d" % r.returncode))
+        entries = nul_list(git(root, "ls-files", "-s", "-z", "--", spec, env={"GIT_INDEX_FILE": scratch}))
+    fields = entries[0].split("\t", 1)[0].split() if len(entries) == 1 else []
+    if len(fields) != 3 or fields[2] != "0" or _bytes_of(root, path) != data:
+        raise NotRun("%s changed while it was stored for the commit" % path)
+    held = {p: e for p, e in _read_stored(root).items() if os.path.lexists(os.path.join(root, p))}
+    held[path] = {"blob": fields[1], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    where = _stored_file(root)
+    with open(where + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(held, fh, sort_keys=True)
+    os.replace(where + ".tmp", where)
+    return fields[1]
+
+
 def worktree_blob(root, path, write=False):
     """The blob id git would store for the working copy of <path>, or None; with write, the blob is stored. Where the
     path is tracked and its working copy is unchanged against the index (changed_paths), it is the
@@ -911,8 +1011,8 @@ def worktree_blob(root, path, write=False):
     core.autocrlf=input it turns a CRLF file's line endings into LF even where the index holds the
     CRLF blob the clean checkout came from, which then read as a copy of its own. An index entry
     marked assume-unchanged or skip-worktree, or not at stage 0, is hashed as before. Where a filter
-    driver applies to a file that would be hashed, NotRun (_refuse_filtered): no filter is run, so
-    what git would store is not known. A folder on
+    driver applies to a file that would be hashed, it is the blob store_blob stored of the same bytes
+    (_as_stored), else Filtered: no filter is run, so what git would store is not known. A folder on
     <path> that is a symbolic link raises NotRun (_refuse_folder_link), before anything is read: what
     it points at lies outside the repository, and a commit would carry it onto a branch that is
     pushed."""
@@ -925,7 +1025,13 @@ def worktree_blob(root, path, write=False):
     fields = recs[0].split("\t", 1)[0].split() if len(recs) == 1 else []
     if len(fields) == 4 and fields[0] == "H" and fields[3] == "0" and not changed_paths(root, None, [spec])[0]:
         return fields[2]
-    _refuse_filtered(root, path)  # what the index recorded could not tell
+    try:
+        _refuse_filtered(root, path)  # what the index recorded could not tell
+    except Filtered:
+        known = _as_stored(root, path)
+        if known is None:
+            raise
+        return known
     return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
 
 
@@ -1344,7 +1450,8 @@ def settle_merge(root, tree, tip, c, conflicted):
     whatever merge-tree wrote for it: -X ours alone keeps only this side's entries, and the marked
     block names no block-shaped file, so a repository .gitattributes picks git's driver for one. The
     merge base is the one git merge-base prints. Returns the tree, and the paths that stop this merge:
-    each one settle() refuses, and each other path merge-tree reported conflicted (<conflicted>)."""
+    each one settle() refuses, each one a filter covers (filter_named), and each other path merge-tree reported
+    conflicted (<conflicted>)."""
     r = git(root, "merge-base", tip, c, check=False)
     mb = text(r) if r.returncode == 0 and text(r) else None
 
@@ -1356,11 +1463,13 @@ def settle_merge(root, tree, tip, c, conflicted):
         return None if sha is None else git(root, "cat-file", "blob", sha).stdout
 
     settled, refused = {}, []
-    for p in sorted(changed(tip, c) if mb is None else changed(mb, tip) & changed(mb, c)):
+    both = sorted(changed(tip, c) if mb is None else changed(mb, tip) & changed(mb, c))
+    named = filter_named(root, both)
+    for p in both:
         b0, b1, b2 = blob(root, mb, p), blob(root, tip, p), blob(root, c, p)
         if b0 in (b1, b2) or b1 == b2:
             continue  # one side's change alone, or the same change on both, which merge-tree took
-        data = settle(root, p, read(b0), read(b1), read(b2))
+        data = None if p in named else settle(root, p, read(b0), read(b1), read(b2))
         if data is None:
             refused.append(p)
         else:
@@ -1568,10 +1677,13 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     ref = "refs/heads/" + branch
     created = False
     tip = rev(root, ref)
+    # what a filter must store is stored first: where it cannot be, no branch is made yet and no file written
+    opened = {}  # each such copy that begins with the bytes stored last for it -> the blob they made
+    for p in filtered_paths(root, dirty_session_paths(root)):
+        if os.path.isfile(os.path.join(root, p)):
+            opened[p] = _as_stored(root, p, opens=True)
+        store_blob(root, p)
     if tip is None:
-        # a copy no read can tell stops the commit: before the branch is made, so none is left behind
-        for p in filtered_paths(root, dirty_session_paths(root)):
-            worktree_blob(root, p)
         tip = create_at(root, branch, default_ref)
         created = True
     paths = overlay_paths(root, tip)
@@ -1598,24 +1710,29 @@ def commit(root, branch, default_ref, message, include_ahead=False):
                 given = placed[p] if p in placed else blob(root, "HEAD", p)
                 cls = merge_class(p)
                 if cls in SETTLED and t not in (None, worktree_blob(root, p)):
-                    if filtered_paths(root, [p]):  # no filter is run, so neither side's working-tree form is had
-                        unsettled.append(p)
-                        continue
-                    with open(full, "rb") as fh:
-                        working = fh.read()
-                    if t != given:  # the tip holds another version than this worktree was given
-                        settled = settle_copy(root, p, tip)
-                    elif cls == "block":  # as it is, with any entry only the session branch held
-                        head = worktree_form(root, "HEAD", p)
-                        settled = keep_branch_only(head, worktree_form(root, tip, p), working)
-                    else:  # follow-ups.md: a HEAD line the copy dropped stays dropped, a session-only one returns
-                        settled = keep_branch_only_lines(root, p, worktree_form(root, "HEAD", p),
-                                                         worktree_form(root, tip, p), working)
-                    if settled is None:
-                        unsettled.append(p)
-                        continue
-                    if settled != working:
-                        write_bytes(root, p, settled)
+                    if filtered_paths(root, [p]):
+                        # The branch's version is a filter's work, and none is run to read, so nothing is merged with
+                        # it: the copy goes as it is where the branch holds the version this worktree was given, and
+                        # that is HEAD's or the one the copy still opens with, so no entry of it is lost.
+                        if t != given or t not in (blob(root, "HEAD", p), opened.get(p)):
+                            unsettled.append(p)
+                            continue
+                    else:
+                        with open(full, "rb") as fh:
+                            working = fh.read()
+                        if t != given:  # the tip holds another version than this worktree was given
+                            settled = settle_copy(root, p, tip)
+                        elif cls == "block":  # as it is, with any entry only the session branch held
+                            head = worktree_form(root, "HEAD", p)
+                            settled = keep_branch_only(head, worktree_form(root, tip, p), working)
+                        else:  # follow-ups.md: a HEAD line the copy dropped stays dropped, a session-only one returns
+                            settled = keep_branch_only_lines(root, p, worktree_form(root, "HEAD", p),
+                                                             worktree_form(root, tip, p), working)
+                        if settled is None:
+                            unsettled.append(p)
+                            continue
+                        if settled != working:
+                            write_bytes(root, p, settled)
                 sha = worktree_blob(root, p, write=True)
                 mode_bits = "100755" if os.stat(full).st_mode & stat.S_IXUSR else "100644"
                 entries.append("%s %s\t%s" % (mode_bits, sha, p))
@@ -1649,6 +1766,10 @@ def lift(root, branch):
     if held:
         return {"lifted": [], "unpreserved": held}
     dirty = dirty_session_paths(root)
+    for p in filtered_paths(root, dirty):  # put_back runs no filter, so what it could not write again is not lifted
+        if blob(root, tip, p) not in (None, blob(root, "HEAD", p)):
+            raise Filtered("%s: a filter driver applies to it, so %s's version could not be put back after a move of the "
+                           "checkout%s" % (p, branch, FILTERED_REMEDY))
     restore, remove = [], []
     for p in dirty:
         tracked = git(root, "ls-files", "--error-unmatch", "--", ":(literal)" + p, check=False).returncode == 0
@@ -1934,6 +2055,7 @@ def replay_commits(root, onto, commits, register_rebuild):
                 return {_SLUG_RE.match(x).group(1) for x in side if _SLUG_RE.match(x) and sha(at_o, x) != sha(at_c, x)}
             regs = sorted(slugs(ours) & slugs(theirs))
             merged = _tree_entries(root, tree, both)
+            named = filter_named(root, both)
             entries, refused, settled = [], [], set()
             for x in both:
                 b0, b1, b2 = sha(at_p, x), sha(at_o, x), sha(at_c, x)
@@ -1948,7 +2070,7 @@ def replay_commits(root, onto, commits, register_rebuild):
                 elif cls == "whole":
                     entries.append("%s %s\t%s" % (merged.get(x, at_c[x])[0], b2, x))
                 elif cls in SETTLED:
-                    data = settle(root, x, read(b0), read(b1), read(b2))
+                    data = None if x in named else settle(root, x, read(b0), read(b1), read(b2))
                     if data is None:
                         refused.append(x)
                         continue
@@ -2055,6 +2177,7 @@ def own_change(root, onto, c1, c2, register_rebuild=None):
     gone = set(_directories_gone(root, c1, tip, [p for p in changed if p in at_2]))
     slugs = sorted({_SLUG_RE.match(p).group(1) for p in changed if merge_class(p) == "register"})
     entries, refused = {}, {}
+    named = filter_named(root, [p for p in changed if p in at_2 and merge_class(p) in SETTLED])
 
     def read(held, p):
         return git(root, "cat-file", "blob", held[p][1]).stdout if p in held else None
@@ -2075,6 +2198,12 @@ def own_change(root, onto, c1, c2, register_rebuild=None):
             continue
         if p in gone:
             refused[p] = ("folder-gone", None)
+            continue
+        if p in named:  # a filter's work, never read or merged as text: this run's version, where onto's is the one it started from
+            if o not in (b1, at_2[p][1]):
+                refused[p] = ("filtered", None)
+            elif o == b1:
+                entries[p] = "%s %s\t%s" % (*at_2[p], p)
             continue
         mode, mine, ons = at_2[p][0], read(at_2, p), read(at_o, p)
         if cls == "block":
@@ -2266,9 +2395,14 @@ def _bringing(root, args):
     read less what stops a fetch, each variable as this process holds it, so the remote's transport alone runs, as under
     a plain fetch; git's own maintenance, which ends a fetch and can run a hook, is off."""
     read = _inert(root)
-    env = {k: v for k, v in read.env.items() if k not in _STOPS_A_FETCH}
+    return git_read.argv(read, *args, settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), _unstopped(read.env)
+
+
+def _unstopped(env):
+    """<env>, an inert read's, less what stops a fetch: each such variable as this process holds it."""
+    env = {k: v for k, v in env.items() if k not in _STOPS_A_FETCH}
     env.update((k, os.environ[k]) for k in _STOPS_A_FETCH if k in os.environ)
-    return git_read.argv(read, *args, settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), env
+    return env
 
 
 def fetch(root, seconds, *args, refs):
