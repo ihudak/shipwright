@@ -11,9 +11,10 @@ With `workflows-core` 1.129.0. No release breaks beside an older one of the othe
 
 ### Changed
 
-- **`/document`, `/docs-write`, `/docs-verify` and `/docs-capture` compare the working tree before and after their agents without running a program its `.git/config` names**, through this plugin's own copies of `tree-snapshot.py` and, new here, `git-read.py`. In an ordinary clone nothing looks different.
-- **An image or other file git-lfs covers can read as changed though it holds what it held**, where something wrote it again while an agent ran; the comparison says so beside it. A backlog run still ends a unit on a changed file outside its reach.
-- **With a git before 2.31, where your configuration names a filter driver** (`git lfs install` does), these reads cannot be made: a backlog unit then ends, and `/document` reports the check as not made; update git.
+- **`/document`, `/docs-write`, `/docs-verify` and `/docs-capture` compare the working tree before and after their agents without running a program its `.git/config` names**, through this plugin's own copies of `tree-snapshot.py` and, new here, `git-read.py`. The commands' other git calls still run what the configuration names, so a repository you do not trust is no safer to work in yet. In an ordinary clone nothing looks different.
+- **An image or other file git-lfs covers can read as changed though it holds what it held**, where something wrote it again while an agent ran; the report says so beside it. A backlog run still ends a unit on a changed file outside its reach.
+- **`/document` and `/release-notes` print `Lineage: not checked` in a partial clone that never fetched a document the check needs**, naming the command that fetches it: `workflows-core` 1.129.0 has the details.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), these reads cannot be made: a backlog unit then ends, and `/document` and `/release-notes` report their checks as not made; update git.
 
 ## [1.56.9] — 2026-12-23
 

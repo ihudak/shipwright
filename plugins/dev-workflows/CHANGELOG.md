@@ -11,13 +11,14 @@ With `workflows-core` 1.129.0. No release breaks beside an older one of the othe
 
 ### Changed
 
-- **`/implement`, `/fix`, `/upgrade`, `/vuln`, `/conformance` and `/ready` read your working tree without running a program its `.git/config` names** where they take its state, to tell your changes and an agent's from their own, through this plugin's own copies of `tree-snapshot.py` and `run-folder.py` and, new here, `git-read.py`. In an ordinary clone nothing looks different.
-- **A file git-lfs covers can be listed as changed though it holds what it held**, where a check wrote it again: `/implement` says so beside it.
-- **With a git before 2.31, where your configuration names a filter driver** (`git lfs install` does), these reads cannot be made. `/implement` and `/vuln` then stop and name the read; update git.
+- **The snapshots `/implement`, `/fix`, `/upgrade`, `/vuln`, `/conformance` and `/ready` take of your working tree run no program the repository's `.git/config` names.** This plugin's own copies of `tree-snapshot.py` and `run-folder.py` take them, through `git-read.py`, new here. The commands' other git calls, a plain `git status` among them, still run what the configuration names, so a repository you do not trust is no safer to work in yet. In an ordinary clone nothing looks different.
+- **A file git-lfs covers can be listed as changed though it holds what it held**, where something wrote it again: the commands say so beside it.
+- **`/design`, `/implement` and `/conformance` stop in a partial clone where the lineage check needs a document the clone never fetched**, naming the command that fetches it, and `/design` stops on an input a filter driver covers: `workflows-core` 1.129.0 has the details. `/ready` reports the check as not made.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), these reads cannot be made. `/design`, `/conformance`, `/implement`, `/fix`, `/upgrade` and `/vuln` then stop, naming the setting; update git.
 
 ### Fixed
 
-- **`/implement` no longer offers to delete a submodule that a check changed inside**, which it took for a file the check had created, nor, in a partial clone, a tracked file whose content was never fetched.
+- **`/implement` no longer offers to delete a submodule that a check changed inside**, which it took for a file the check had created.
 
 ## [4.75.0] — 2026-12-23
 
