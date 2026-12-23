@@ -1212,12 +1212,12 @@ def _by_hand(sg, root, other, default, merged):
     here, at, left = words.short(root), "git -C %s worktree " % words.word(other), _changes(sg, root, "normal")
     first = []
     if left:
-        first.append("put the %s files of %s aside, or commit them on another branch (%s)" % (
+        first.append("put the %s files of %s (%s) aside, or commit them on another branch" % (
             "untracked" if set(left.values()) == {"??"} else "uncommitted", here, _some(left)))
     if any(line.startswith("locked") for line in own):
-        first.append("unlock %s (%sunlock %s)" % ("it" if left else here, at, words.word(root)))
+        first.append("unlock %s (%sunlock %s)" % (here, at, words.word(root)))
     if first:
-        return {"way": " and ".join(first)}
+        return {"way": ", and ".join(first)}
     forced = os.path.isdir(os.path.join(git_dir, "modules"))
     return {"submodules": forced, "way": None, "finish": [
         at + "remove " + "--force " * forced + words.word(root)] + [
@@ -4017,7 +4017,7 @@ def group_settle(tmp):
           == (True, repo, "main is checked out in another worktree, " + repo, None, True, True)
           and s["finish"] == ["git -C ~/linked worktree remove ~/'it'\"'\"'s a tree'", "git -C ~/linked branch -D " + FEAT],
           "the reason is said, and the commands that finish")
-    aside = "put the untracked files of ~/it's a tree aside, or commit them on another branch (%s)"
+    aside = "put the untracked files of ~/it's a tree (%s) aside, or commit them on another branch"
     unlock = "(git -C ~/linked worktree unlock ~/'it'\"'\"'s a tree')"
     for n in range(6):
         _write(os.path.join(tree, "u%d" % n), "mine\n")
@@ -4028,7 +4028,7 @@ def group_settle(tmp):
         os.unlink(os.path.join(tree, "u%d" % n))
     _git(tmp, repo, "worktree", "lock", tree)
     s = settle(tree, head, **kw)[0]
-    _same((s["finish"], s["way"]), ([], aside % "u0" + " and unlock it " + unlock), "each thing that does")
+    _same((s["finish"], s["way"]), ([], aside % "u0" + ", and unlock ~/it's a tree " + unlock), "each thing that does")
     os.unlink(os.path.join(tree, "u0"))
     s = settle(tree, head, **kw)[0]
     _same((s["finish"], s["way"]), ([], "unlock ~/it's a tree " + unlock), "and nothing that does not")
