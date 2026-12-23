@@ -5,7 +5,7 @@
 
 .github/workflows/macos.yml runs it on macOS; .github/workflows/validate-catalog.yml keeps its own step per script on
 Linux and does not use it. The scripts are found, never listed: each plugins/*/scripts/*.py whose text holds
-"--selftest", one of each set of byte-identical copies, and the status line's two shell self-tests beside this file. So
+"--selftest", one of each set of byte-identical copies, and the shell self-tests beside this file that SHELL names. So
 a new script's self-test runs on macOS with no edit here. A name is a file's base name; one matching no script is a
 usage error, as is a selection that leaves none, so a renamed script cannot drop out of a selection unseen.
 
@@ -25,7 +25,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RUNNING = []  # the tests under way
-SHELL = ("statusline_selftest.sh", "statusline_refresh_selftest.sh")
+SHELL = ("statusline_selftest.sh", "statusline_refresh_selftest.sh", "preload_context_selftest.sh")
 
 
 def shipped():

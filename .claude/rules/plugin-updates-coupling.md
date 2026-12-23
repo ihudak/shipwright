@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **Update `workflows-core` 1.130.0 with `product-workflows` 3.105.0**: beside an older `workflows-core`, `/create-ard` stops where the architect chooses to refine: it requests `document-lineage built-inputs`, an entry point that reference does not hold, and the loader fails such a request. A first ARD and one started fresh are written as before. Beside an older `product-workflows` the newer core changes nothing. Read from the texts, not run.
 - **Update `workflows-core` to 1.128.2**: `dev-workflows` 4.75.1 and `product-workflows` 3.104.2 change a page each. Nothing breaks where one side lags.
 - **Update `dev-workflows` 4.75.0 with `workflows-core` 1.128.0**: beside an older `workflows-core`, a code handoff finds no `forge` skill, so its question which forge origin is does not run and it pushes and calls `gh` as before. Beside an older `dev-workflows` the newer core changes nothing.
 - **Update `workflows-core` 1.126.0 with `dev-workflows` 4.74.0 and `product-workflows` 3.104.0**: beside an older `workflows-core`, a per-Epic `/design` or `/specify` finds no `sibling-epics` reference, skill or agent, so its first read ends in the loader's error; that step is advisory, and the run goes on without it. Beside older commands the newer core changes nothing.
