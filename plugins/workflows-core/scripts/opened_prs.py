@@ -5,8 +5,9 @@ One JSON file per pushed branch in ~/.claude/dev-workflows/opened-prs/ (~ is HOM
 from sha256(host + "\\n" + slug + "\\n" + branch), so a later push of the same branch of the same origin replaces
 its own record and parallel sessions never share a file. after-merge.py is its command line.
 
-A record holds FIELDS. pr, url, owner_repo, base, key and session may be null. host is "" for an origin that is a
-local path. origin's URL is never a field, since it can hold a credential.
+A record holds FIELDS, NULLABLE's of them perhaps null. host is "" for an origin that is a local path. origin's URL is
+never a field, since it can hold a credential. specs says which specs repository key belongs to, as specs_name gives it:
+two specs repositories can hold the same key. A record of kind specs whose specs is null is of its own host and slug.
 
 A record is data: write() and read_all() both check every field, and a branch or base outside safe_branch's class is
 refused, so no caller hands git a name that reads as an option or runs in a shell. This module imports nothing of
@@ -20,9 +21,9 @@ import stat
 import tempfile
 
 FIELDS = ("repo_path", "host", "slug", "owner_repo", "branch", "base", "pr", "url", "kind", "command", "key",
-          "session", "at")
+          "specs", "session", "at")
 KINDS = ("specs", "code", "docs", "architecture")
-NULLABLE = ("pr", "url", "owner_repo", "base", "key", "session")
+NULLABLE = ("pr", "url", "owner_repo", "base", "key", "specs", "session")
 READ_CAP = 64 * 1024  # bytes: a larger file is no record
 
 SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")
@@ -34,6 +35,13 @@ _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 def safe_branch(name):
     """Whether <name> is a branch name a command may hand git: specs-git.py's safe_branch."""
     return isinstance(name, str) and SAFE_BRANCH.match(name) is not None
+
+
+def specs_name(origin):
+    """What the field specs holds for the specs repository whose origin is <origin>, {host, slug}: host/slug, never a
+    URL or a path. None where origin names no host or no repository, or in text no record may hold."""
+    name = "%s/%s" % (origin["host"], origin["slug"])
+    return name if origin["host"] and origin["slug"] and not _UNPRINTABLE.search(name) else None
 
 
 def folder():

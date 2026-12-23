@@ -6302,11 +6302,11 @@ def _tail_host():
 def _record_opened(repo, origin, command, run, label=None, keep=False, **fields):
     """The record of a branch the handoff of /<name> <command> left to merge or to open (opened_prs.py, which says where
     and in what shape), for /workflows-core:after-merge: <repo>'s top level, <origin> as owner_repo_of gives it, the
-    command as command-namespaces.json qualifies it, <fields> -- branch, base, pr and url -- and the key the branch is
-    named for: of <label>, which is an Epic's key where a run hands off one Epic after another, and the keys of <run>,
-    the run's record; else that record's commit key; else null, a value there that is no key being passed over. With
-    <keep>, a null pr takes the pr and url of the record already held for that branch. None, or, whatever stopped it, the
-    reason on one line: a handoff never fails on its record."""
+    command as command-namespaces.json qualifies it, <origin>'s name as the specs repository the key is of, <fields> --
+    branch, base, pr and url -- and the key the branch is named for: of <label>, which is an Epic's key where a run
+    hands off one Epic after another, and the keys of <run>, the run's record; else that record's commit key; else null,
+    a value there that is no key being passed over. With <keep>, a null pr takes the pr and url of the record already
+    held for that branch. None, or, whatever stopped it, the reason on one line: a handoff never fails on its record."""
     def is_key(value):
         return isinstance(value, str) and KEY_RE.fullmatch(value) is not None
 
@@ -6324,6 +6324,7 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
         opened.write(dict(fields, key=branch_key(fields["branch"], named)["key"] or (last if is_key(last) else None),
                           repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
                           host=origin["host"], slug=origin["slug"], owner_repo=origin["owner_repo"],
+                          specs=opened.specs_name(origin),
                           url=redact_url(fields["url"]) if fields["url"] else None,
                           command="/%s:%s" % (plugin, command[1:]) if plugin else command, session=state.session_id(),
                           at=time.strftime(state.STAMP, time.gmtime())))

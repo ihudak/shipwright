@@ -162,11 +162,11 @@ array carries every option.
 
 ## After the merge
 
-What `/workflows-core:after-merge` prints as the next step, on a run that found at least one pull request merged and has brought the repositories back. Its only sources are what its own calls printed — `check`'s items, `settle`'s repositories and `next`'s answers — and the files the routing graph has it read. What the user said about a merge is none of them. No command here is run: each is printed, with its role, for the user to type. No offer here carries a `<merge-clause>`: what merged needs no wait, and a command that needs something unmerged is not offered at all (step 1).
+What `/workflows-core:after-merge` prints as the next step, on a run that found at least one pull request merged. Its only sources are what its own calls printed — `check`'s items, `next`'s answers and `settle`'s repositories — and the files the routing graph has it read. What the user said about a merge is none of them. No command here is run: each is printed, with its role, for the user to type. No offer here carries a `<merge-clause>`: what has merged needs no wait, and a command that waits for something else is printed with that wait (step 1) or that condition (step 3). `<default-ref>` below is the `default_ref` of a `specs` item, or `origin/HEAD` where there is none.
 
-**A unit** is the key of one or more merged items. Take the units in the order of their newest item's `at`, the newest first, or, where `at` is null, in the order `check` printed them. **A unit's recorded command** is the `command` of its newest merged item that has one; where `at` is null, that of a `code` item, or else of the first item that has one. The first unit is **the lead** and gets every step below. Step 1 is printed once, for the whole run. Each other unit gets step 2 and then one line, `<KEY>: <its next command> (<role>)`. A merged item with no key — a direct run, an upgrade, a vulnerability fix — is no unit, and nothing follows it in the pipeline.
+**A unit** is the `key` of one or more merged items whose `folder` is not null. A merged item with no `key` — a direct run, an upgrade — is no unit, and nothing follows it in the pipeline; nor is one with no `folder`, and the report says why nothing was looked at for it. A unit whose `next` calls all failed has nothing in steps 2 and 3. Take the units in the order of their newest item's `at`, the newest first, or, where `at` is null, in the order `check` printed them. The first is **the lead** and gets every step below. Each other unit gets step 2 and then one line, `<KEY>: <its next command> (<role>)`, or `<KEY>: nothing follows in the pipeline`.
 
-**Lanes and roles.** The lane is the part of `next-phase-offer` that holds the routing graph for a command, and the role is who runs it:
+**A unit's recorded command** is the `command` of its newest merged item whose command the table below names; where `at` is null, a `code` item comes before any other. The lane is the part of `next-phase-offer` that holds the routing graph for a command, and the role is who runs it; a command the table does not name is printed without one:
 
 | Command | Lane part | Role |
 |---|---|---|
@@ -180,30 +180,45 @@ What `/workflows-core:after-merge` prints as the next step, on a run that found 
 | `/security-workflows:scan` | `dev` | Dev on a key, Security Engineer on a repository path |
 | `/docs-workflows:release-notes` | `dev` | PM where no `specification.md` or `design.md` stands under the PRD folder, Dev otherwise |
 
-Any other command has no lane: nothing follows it in the pipeline.
+**1. What has not merged holds back the commands that need it.** An item whose `state` is `open`, `none` or `merged-elsewhere` does, one of a folder above the unit (`above: true`) included. A `closed` one holds back nothing, since no merge of it is pending. One key is under another where it is that key, a hyphen and more. By the item's `kind`:
 
-**1. What has not merged comes first.** It is every item whose `state` is `open`, `none`, `merged-elsewhere` or `closed`, those of a folder above the unit (`above: true`) included. The report has named each with its link; under `Not merged:`, print one line for each saying what it needs: `open` — its review and merge; `none` — a pull request for `<branch>`, merged, or, where `evidence` is `git`, a look at its pull request, since neither the hosting service nor git shows it merged; `merged-elsewhere` — `<merged_into>` to reach `<default>`, which this run did not check; `closed` — to be reopened, or replaced by a new pull request, where its work is still wanted. **It holds back the commands that need it**, by its `kind`:
+- `specs` — what the table says for the command that recorded it. A command the table does not name hands off nothing that another command stops for, so its item holds back nothing; nor does an item with no key.
+- `code`, recorded by `/dev-workflows:implement` or `/dev-workflows:fix` — what the `dev` lane has wait for every Epic of a PRD: `/dev-workflows:conformance <PRD>`, `/docs-workflows:document <PRD>` and `/docs-workflows:release-notes <PRD>`, on the PRD whose Epic the item's key is, or that it is itself.
+- any other — nothing.
 
-- `specs` holds back every command addressed to its key or to a key under it (a key is under another where it is that key, a hyphen and more), save where the item's own command is `/dev-workflows:ready`, `/docs-workflows:release-notes`, `/product-workflows:prd-proposal`, `/product-workflows:brd-proposal` or `/workflows-core:frames`. Those hand off files the next command does not wait for, except that `/product-workflows:prd-proposal`'s item holds back `/product-workflows:brd-proposal`. An item with no key holds back nothing.
-- `code` holds back the commands that wait for every Epic of a PRD — `/dev-workflows:conformance <PRD>`, `/docs-workflows:document <PRD>` and `/docs-workflows:release-notes <PRD>` — on the PRD whose Epic it is, or that it is itself.
-- `docs` and `architecture` hold back nothing.
+| Recorded by | It carries | It holds back |
+|---|---|---|
+| `/product-workflows:idea` | `idea.md` | `/product-workflows:create-prd` on its key |
+| `/product-workflows:create-prd`, `/product-workflows:update-prd` | `prd.md` | on its key or one under it, `/product-workflows:create-ard`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/product-workflows:epics`; on its key, `/product-workflows:prd-proposal`, `/dev-workflows:conformance` and, off the BRD route, `/product-workflows:prd-ground` |
+| `/product-workflows:create-ard` | `ard.md` | on its key or one under it, `/product-workflows:create-ard`, `/product-workflows:specify`, `/product-workflows:update-spec`, `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:conformance`; on its key, where that is a PRD's, `/product-workflows:epics` |
+| `/product-workflows:epics` | each Epic's `epic.md` | on an Epic whose `epic.md` is not on the default branch, `/product-workflows:create-ard`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design` |
+| `/product-workflows:specify`, `/product-workflows:update-spec` | `specification.md` | on its key, `/product-workflows:update-spec`, `/dev-workflows:design`, `/dev-workflows:implement`, `/dev-workflows:conformance` and, where that is a PRD's, `/product-workflows:epics` |
+| `/dev-workflows:design` | `design.md` | on its key, `/dev-workflows:implement` and `/dev-workflows:conformance` |
+| `/dev-workflows:implement` | its review notes in `specification.md` or `design.md` | on its key, `/dev-workflows:implement` and `/dev-workflows:conformance` |
+| `/dev-workflows:conformance` | the unit's conformance record | on its key, `/dev-workflows:conformance` |
+| `/product-workflows:brd-intake` | the BRD's inventory, ledger and defect log | on its key, `/product-workflows:brd-split`; on one under it, `/product-workflows:brd-reconcile` |
+| `/product-workflows:brd-split` | each slice's link file, inventory and ledger | on its key or one under it, `/product-workflows:brd-split`, `/product-workflows:prd-ground`, `/product-workflows:brd-interview`, `/product-workflows:brd-reconcile`, `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify` |
+| `/product-workflows:prd-ground` | the grounding findings | on its key, `/product-workflows:brd-split`, `/product-workflows:brd-interview`, `/product-workflows:brd-package` and `/product-workflows:brd-reconcile` |
+| `/product-workflows:brd-interview`, `/product-workflows:brd-reconcile` | the slice's decision register and round records | on its key, `/product-workflows:brd-package` and `/product-workflows:brd-reconcile`; on its key or one under it, `/product-workflows:create-prd`, `/product-workflows:create-ard`, `/product-workflows:specify` and `/product-workflows:update-spec` |
+| `/product-workflows:brd-package` | the customer's review prompt | on its key, `/product-workflows:brd-reconcile` |
+| `/product-workflows:prd-proposal` | `proposal.md` | `/product-workflows:brd-proposal` on the BRD above its key |
 
-A command that is held back is never offered, in any step below. Where it is the one a step would have named, print `<command> (<role>) waits for <the item's link, or its branch where it has none>` in its place, and for a `merged-elsewhere` item `<command> (<role>) waits until <merged_into> has reached <default> — where it has, run it now`.
+A PRD run of `/dev-workflows:conformance` reads each Epic's documents, so an Epic's item that holds back that command holds it back on the PRD above too, a conformance record aside.
 
-**2. Checks that have not run come next.** They are the conformance check and the security scan the Dev lane puts before a code pull request merges. `next` gives one answer for each per unit and repository, and the answer is about **the unit's latest recorded work** there: the last block of its `implementation.md` that names the repository. That can be newer than the pull request that merged. So the line says `<KEY>'s latest recorded work in <repository>`, `<repository>` being the item's `slug` after its last `/`, and never "the merged pull request".
+A command held back is never offered. Where a step would have named it, print `<command> (<role>) waits for <the item's link, or its branch where it has none>` in its place, and for a `merged-elsewhere` item `<command> (<role>) waits until <merged_into> reaches <default>`.
+
+**2. Checks that have not run come next.** They are the conformance check and the security scan the Dev lane puts before a code pull request merges. The command has taken one answer for each per unit and repository, from the merged `code` items of `/dev-workflows:implement` and `/dev-workflows:fix` alone, and the answer is about **the unit's latest recorded work** there: the last block of its `implementation.md` that names the repository. That can be newer than the pull request that merged. So the line says `<KEY>'s latest recorded work in <repository>`, `<repository>` being the item's `slug` after its last `/`, and never "the merged pull request".
 
 - **`run`** — print nothing.
-- **`not-run`** — list it under `Not run on <KEY>'s latest recorded work in <repository>:`, with ` (as last fetched)` before the colon where `specs_offline` is true.
-- **`unknown`** — print `could not tell whether <the conformance check | the security scan> ran on <KEY>'s latest recorded work in <repository>`, then the command, `if it has not`. Never say that running it will change this answer: where the record of the work itself cannot be read, it will not.
+- **`not-run`** — list the check's command under `Not run on <KEY>'s latest recorded work in <repository>:`, with ` (as last fetched)` before the colon where `specs_offline` is true.
+- **`unknown`** — print `could not tell whether <the conformance check | the security scan> ran on <KEY>'s latest recorded work in <repository>`, then the check's command, `if it has not`. Never say that running it will change this answer: where the record of the work itself cannot be read, it will not.
 
 The commands, in this order:
 
-- conformance → `/dev-workflows:conformance <KEY>` — Dev where `folder` and `unit_folder` differ, which is an Epic, and PE where they are the same.
-- security → `/security-workflows:scan <repo_path>` (Security Engineer), the merged item's checkout. A scan by the unit's key refuses once its work has merged.
+- `conformance → /dev-workflows:conformance <KEY>`, its role by the table: `<KEY>` is an Epic where `folder` and `unit_folder` differ, and a PRD where they are the same. Where step 1 holds it back for a conformance record, end its words with `, which carries a conformance record of <KEY>`. Where a `closed` item recorded by `/dev-workflows:conformance` has that key, add `— it stops while <branch> stands here or on origin, since that branch's record never merged: delete the branch, or reopen <url>`.
+- `security → /security-workflows:scan <repo_path> (Security Engineer)`, the merged item's checkout, which that command scans as it stands. A scan by the unit's key refuses once its work has merged. Where `settle`'s entry for `<repo_path>` does not show `stayed` null and `pulled` true, or there is none, add `, once <repo_path> stands on an up-to-date <default>`: a scan of any other checkout can miss the merged work, and would then leave this answer as it is.
 
-**Where a code item of the same unit and repository is `open`**, its branch can hold that latest work, and the checks belong before its merge. Print, in place of the lines above, `before <its link> merges, from <repo_path>: /dev-workflows:conformance <KEY>, then /security-workflows:scan <KEY> (Dev)`, naming only the checks whose answer is not `run`.
-
-**Where a `specs` item recorded by `/dev-workflows:conformance` is not merged**, on the unit's key or on a key above it, a conformance record is waiting in it. Say that before the conformance line: `a conformance record is waiting in <its link> — merge it first`. Step 1 holds the conformance command back until then where the item's key covers the unit. The scan line is not affected.
+**Where a `code` item of the same unit and repository, recorded by `/dev-workflows:implement` or `/dev-workflows:fix`, is `open` and its `at` is later than the merged one's**, the latest work is on its branch, and the checks belong before its merge. The security line is then `security → /security-workflows:scan <KEY> (Dev), from <repo_path>`, and both lines end `, before <that item's link> merges`.
 
 A missed check blocks nothing. The step forward follows directly below it.
 
@@ -214,27 +229,26 @@ A missed check blocks nothing. The step forward follows directly below it.
 
 Read from them the commands they name, each a `/<plugin>:<command>` of `product-workflows`, `dev-workflows`, `docs-workflows`, `security-workflows` or `workflows-core` with its address, in the order they stand. Drop these, which the merge or this run has settled:
 
-- a wait for a branch or pull request that is one of this run's merged items, and the "once … is merged" words beside a command;
-- the review or merge of such a pull request;
+- a wait for the branch or pull request of one of this run's merged items, and the review or merge of one: drop those words alone, and keep the command beside them;
 - `/dev-workflows:conformance` or `/security-workflows:scan` on the unit, in any form: step 2 has said what stands of them;
 - the command of a merged item of the unit, on the unit's key, where the item's `at` is later than the pointer's *Last completed* datetime: it has run since;
 - `/workflows-core:after-merge` itself.
 
-The first command left that is not held back is the step forward. Print each other command left, and each item left that names the unit and asks for something other than a command, on one line under `Also open:`. A decision or a fact that asks for nothing is not printed. A *Next step* that reads `PRD fully processed` is the end: say so, and skip step 4.
+**A command left that step 1 does not hold back can have a condition**: what its line still makes it wait for, such as another branch's merge or every Epic's, and the documents it stops without where one is not on the default branch, `git -C "$SPECS_PATH" cat-file -e '<default-ref>:./<its path>'` failing for it: on an Epic, its `specification.md` for `/dev-workflows:design`, and its `specification.md` and `design.md` for `/dev-workflows:implement`; for `/product-workflows:epics`, the PRD folder's `prd.md`. Print such a command with it, `<command> (<role>), once <the condition>`.
 
-**4. Where step 3 leaves no command, the routing graph decides.** Load the lane part of the unit's recorded command from the table above — `Skill(skill: "workflows-core:reference", args: "next-phase-offer <lane part>")` — and take that command's line as it stands after the merge. For `/dev-workflows:fix`, take `/dev-workflows:implement`'s line.
+The first command left that is neither held back nor under a condition is the step forward. Print each other command left, and each item left that names the unit and asks for something other than a command, under `Also open:`, one a line. A decision or a fact that asks for nothing is not printed. A *Next step* that reads `PRD fully processed` is the end: skip step 4, and `Next:` is `nothing follows — PRD fully processed`.
+
+**4. Where step 3 leaves no step forward, the routing graph decides.** Load the lane part of the unit's recorded command from the table above — `Skill(skill: "workflows-core:reference", args: "next-phase-offer <lane part>")` — and take that command's line as it stands after the merge. For `/dev-workflows:fix`, take `/dev-workflows:implement`'s line.
 
 - What the line puts before the merge is over: the checks are step 2's, and the review and merge have happened.
-- Each condition the line or the part sets on a command still applies, and is read as the part says, `<default-ref>` being the `default_ref` of a `specs` item, or `origin/HEAD` where there is none: `/dev-workflows:implement` only where both documents are on the default branch, `/product-workflows:epics` only on a folder holding its `prd.md`.
+- Each condition the line or the part sets on a command still applies, and is read as the part says: `/dev-workflows:implement` only where both documents are on the default branch, `/product-workflows:epics` only on a folder holding its `prd.md`.
 - **Where the line turns on an outcome that no call here gave** — a verdict, a decision, whether a customer must review — print each branch with its condition, as in `where the verdict was SUPPORTED: …`. Never guess one.
-- **The remaining Epics** are named as *The remaining Epics are named* says. This run applies no merged test of its own, so an implemented Epic reads `implemented — merge not checked`, save one whose `implementation.md` names no repository without a merged code item of that Epic here, which counts as merged.
+- **The remaining Epics** are named as *The remaining Epics are named* says, save that the folder listing, and each Epic's `implementation.md` and `epic.md`, are read both in the working tree and at `<default-ref>`, and count where either holds them: the checkout can stand on a branch that lacks an Epic just merged. This run applies no merged test of its own, so an implemented Epic reads `implemented — merge not checked`, save one that counts as merged: each repository its `implementation.md` names has here a merged `code` item of that Epic recorded by `/dev-workflows:implement` or `/dev-workflows:fix`, and no unmerged one.
 - Where the steps after every Epic has merged come next, and that is not shown for every Epic, print them with the condition `once every Epic has merged:`.
 
-**Where the line leaves several commands**, `Next:` names the one it recommends, or else the first it lists that is not held back. The others follow under it, one a line, each with its role and its condition. Where every command that comes next is held back, `Next:` is the merge the first of them waits for.
+**`Next:` names one command**: step 3's step forward; or else, of the commands step 4's line leaves that are neither held back nor under a condition, the one the line recommends, or the first it lists and does not call optional; or else the first under a condition, with it. The others follow under it, one a line, each with its role and its condition or its wait, those that share one on the same line. Where every command left is held back, `Next:` is what the item needs that the first of them waits for, in the words of the command's own state table. Where no command is left, `Next:` is `nothing follows in the pipeline`, or, where no merged item of the unit has a `command`, as with those found without a record, `no record names the command this work came from, so no next command is known`.
 
-Where no merged item of the unit has a `command`, as with items found without a record, no lane is known: say `no record names the command that made <branch>, so no next command is known`. Where its command has no lane, say that nothing follows it in the pipeline.
-
-**Context comes last.** Compare the role of the lead unit's recorded command with the role of each command printed, as `session-hygiene`'s *guidance* part says (its §2): the same role takes `/compact`, another role `/clear`, and where both occur, print each with the role it is for. Print nothing where no command is printed, and no `/rename` line at all.
+**`Context:` comes last.** Compare the role of the lead unit's recorded command with the role of each command printed, as `session-hygiene`'s *guidance* part says (its §2): the same role takes `/compact`, another role `/clear`, and where both occur, print each with the role it is for. Where the lead unit has no recorded command, the role in the title of the pointer its step forward came from stands for it. Print no `Context:` line where there is no role to compare or no command is printed, and no `/rename` line at all.
 
 ## Session hygiene co-fires here
 

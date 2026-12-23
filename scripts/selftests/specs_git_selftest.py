@@ -24453,7 +24453,8 @@ exit 3
             got = records(env)
             want = {"repo_path": os.path.realpath(r.path), "host": "github.com", "slug": "acme/specs",
                     "owner_repo": "acme/specs", "branch": OWN, "base": "main", "pr": None, "url": None, "kind": "specs",
-                    "command": "/product-workflows:create-prd", "key": "ACME-1", "session": env["CLAUDE_CODE_SESSION_ID"]}
+                    "command": "/product-workflows:create-prd", "key": "ACME-1", "specs": "github.com/acme/specs",
+                    "session": env["CLAUDE_CODE_SESSION_ID"]}
             return (len(got) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got[0].pop("at", "")) is not None
                     and got[0] == dict(want, **kw))
 
@@ -24477,7 +24478,8 @@ exit 3
             r, env, s, at = pr_world("rec-no-target", "new", url="https://git.example.com/scm/proj/specs.git")
             pr(dict(env, **gh()), s, "new")
             say("hpr_record: an origin gh cannot address is recorded by its host and slug",
-                (recorded(env, r, host="git.example.com", slug="scm/proj/specs", owner_repo=None), repr(records(env))))
+                (recorded(env, r, host="git.example.com", slug="scm/proj/specs", owner_repo=None,
+                          specs="git.example.com/scm/proj/specs"), repr(records(env))))
 
         def record_none():
             for mode, st in (("earlier", "CLOSED"), ("reused", "CLOSED"), ("reused", "MERGED")):
@@ -24527,9 +24529,10 @@ exit 3
                     ("an old record of another branch gives none", "reused", GH_URL, fails, dict(old, branch="prd/B-2-y"), {}),
                     ("an old record that cannot be read is no failure", "reused", GH_URL, fails, None, {})):
                 r, env, s, at = pr_world("rec-kept-%d" % counter[0], mode, url=url)
-                there = (dict(host="git.example.com", slug="scm/proj/specs", owner_repo=None) if url == slug else {})
+                there = (dict(host="git.example.com", slug="scm/proj/specs", owner_repo=None,
+                              specs="git.example.com/scm/proj/specs") if url == slug else {})
                 whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "owner_repo": "acme/specs",
-                              "branch": OWN, "base": "main", "kind": "specs", "command": "/x", "key": None,
+                              "branch": OWN, "base": "main", "kind": "specs", "command": "/x", "key": None, "specs": None,
                               "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
                 with in_env(env):
                     at_path = _load_module("opened_prs").write(dict(whole, **dict(old, branch=OWN)))
@@ -24561,7 +24564,8 @@ exit 3
             def fails(*a, **k):
                 raise RuntimeError("two\nlines https://user:TOKEN@github.com/x")
             real = globals()["_load_module"]
-            globals()["_load_module"] = lambda name: types.SimpleNamespace(write=fails) if name == "opened_prs" else real(name)
+            opened_prs = types.SimpleNamespace(specs_name=lambda origin: None, write=fails)
+            globals()["_load_module"] = lambda name: opened_prs if name == "opened_prs" else real(name)
             try:
                 with in_env(dict(env, **gh())):
                     got = real("specs_git_handoff").handoff_pr(host, r.path, "/create-prd", s, OWN, "new", TITLE, BODY)
