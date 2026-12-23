@@ -29,10 +29,12 @@ every branch origin has, in a clone made with --single-branch too. It prints
 <url or null>, "specs_offline": <bool or null>}. The items stand oldest at first; with --fallback, the specs set's
 first, then the code set's, the oldest block's first. An item is a record, its path included, its pr and url those of
 the pull request found, null where the hosting service has none, and the fields below. A record that names a number is
-asked about by it. Any other is asked about by its branch's name, which can have had a pull request before: one that
-had closed when the record was written, give or take five minutes for two clocks, is passed over, unless its head holds
-the record's. A number is the record's own push's: where the record of a later push could not be written, the earlier
-one stands and speaks for its own push alone, and settle keeps the branch for the commits that one lacks.
+asked about by it. Any other is asked about by its branch's name, which can have had a pull request before. One whose
+head holds the record's is this push's. Of the others, one whose merge the record's head was cut from is passed over,
+and so is one that had closed when the record was written, give or take five minutes for two clocks: of a clock that is
+hours behind, one closed without merging can still be taken for this push's. A number is the record's own push's: where
+the record of a later push could not be written, the earlier one stands and speaks for its own push alone, and settle
+keeps the branch for the commits that are on no default branch yet.
   state         merged (into the default branch, or into another while the default branch holds the work too),
                 merged-elsewhere, open, closed, or none: nothing shows it merged. closed with a null pr is a recorded
                 branch with no pull request that stands neither here nor on origin, by a fetch that succeeded:
@@ -88,8 +90,10 @@ whose record is another specs repository's:
           profile, and in $ARCHITECTURE_REPO_PATH, save the default branch
 A branch whose tip is on the default branch is skipped where git alone answered: a merge leaves it so, and so does a
 branch with no commit of its own.
-Nothing proves Shipwright made one, so the caller asks before it acts on them. base, session and at are null, and so
-is command save in the code set. specs is --specs' own, where its keys and records were read.
+Nothing proves Shipwright made one, so the caller asks before it acts on them. A branch cut again under the name of a
+merged pull request is among them too, since no record says when it was pushed: settle keeps it for its commits. base,
+session and at are null, and so is command save in the code set. specs is --specs' own, where its keys and records were
+read.
 
 settle takes check's JSON from <file> and brings each repository with a merged item back. Where the checkout stands on
 the default branch, or on a merged branch it can leave, settle fetches, fast-forwards the local default branch and
@@ -109,15 +113,21 @@ longer the one checked, or whose default branch origin/HEAD contradicts, is skip
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
                 record or configuration left behind, a session file's trouble
   branches      {"branch", "deleted", "kept", "ahead", "command", "record"} each: kept says why the branch is still
-                here, null where it was deleted or was not here at all; ahead counts the commits that keep it, those
-                the merged head lacks, or the default branch where git alone answered; command is the git branch -D
-                to offer where git shows the branch merged and branch -d refused it; record is removed or kept, or
-                null where there was none
-A branch is force-deleted only where the hosting service named the merged head and that head holds every commit of it.
+                here, null where it was deleted or was not here at all; ahead counts the commits that keep it: those
+                neither the merged head nor the default branch holds, or that the default branch lacks where git
+                alone answered. It is 0 where the default branch holds the content of them all, as after a squash or
+                for a merge commit of no work, and where check could not fetch that branch: kept says which. command
+                is the git branch -D to offer where git shows the branch merged and branch -d refused it; record is
+                removed or kept, or null where there was none
+A branch is force-deleted only where the hosting service named the merged head, and each commit of the branch is in that
+head or on the default branch. So none is lost: the hosting service keeps the head of a pull request, and origin has the
+default branch, which is read as this run fetched it and once more just before the delete. The local default branch
+counts for nothing, since it can hold work nobody pushed, and content for nothing either: a commit goes by its own name.
+Where check could not fetch the default branch, the merged head alone counts, and a branch with more on it stays.
 Where git alone answered, one goes only by git branch -d, and only where the default branch holds its lines as they
 stand on it: a patch id, by which git can call it merged, skips blanks. A closed item with a null pr keeps its record
 where the branch stands here again.
-A merged branch's record goes once the branch is deleted, is not here, or is kept for commits that head lacks.
+A merged branch's record goes once the branch is deleted, is not here, or is kept for commits neither of the two holds.
 In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
 session-branch mode §8.3's lift and put-back wrap the moves after the fetch.
 
@@ -359,13 +369,20 @@ def _utc(stamp):
     return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
 
 
-def _earlier(sg, root, rec, pr):
-    """Whether <pr>, found under the name of <rec>'s branch, is an earlier push's: it had closed when <rec> was written,
-    CLOCKS aside, and its head does not hold <rec>'s. A fallback item has no time, so nothing is earlier."""
-    if pr["state"] == "OPEN" or not rec["at"] or _utc(pr["closedAt"]) > _utc(rec["at"]) + CLOCKS:
+def _earlier(sg, root, rec, pr, offline):
+    """Whether <pr>, found under the name of <rec>'s branch, is an earlier push's: its head does not hold <rec>'s, and
+    either <rec>'s holds its merge or it had closed when <rec> was written, CLOCKS aside. Its head is fetched where the
+    times alone would pass it over. A fallback item has no time, so nothing is earlier."""
+    head, theirs, merge = rec["head"], pr["headRefOid"], pr.get("mergeCommit")
+    if pr["state"] == "OPEN" or not rec["at"] or head and (head == theirs or sg.sb.is_ancestor(root, head, theirs)):
         return False
-    head, theirs = rec["head"], pr["headRefOid"]
-    return not head or head != theirs and not sg.sb.is_ancestor(root, head, theirs)
+    if head and merge and sg.sb.is_ancestor(root, merge["oid"], head):
+        return True
+    if _utc(pr["closedAt"]) > _utc(rec["at"]) + CLOCKS:
+        return False
+    return not (head and not offline and not sg.sb.rev(root, theirs)
+                and _holds(sg, root, {"merged_head": theirs, "pr": pr["number"]})
+                and sg.sb.is_ancestor(root, head, theirs))
 
 
 def _pull_request(sg, origin, branch, number=None, passed=lambda pr: False):
@@ -440,8 +457,7 @@ def _later(sg, root, tips, onto, head=None):
     there, its own do not count, nor do those of a tip whose content is there."""
     if head:
         tips = [tip for tip in tips if not sg.sb.is_ancestor(root, tip, head) and not _holds_work(sg, root, onto, tip)]
-    known = [onto] + ([head] if head else [])
-    return int(sg.sb.text(sg.sb.git(root, "rev-list", "--count", *tips, "--not", *known))) if tips else 0
+    return _count(sg, root, tips, onto, *([head] if head else [])) if tips else 0
 
 
 def _item(sg, rec, at, offline, ask):
@@ -454,7 +470,7 @@ def _item(sg, rec, at, offline, ask):
         raise ValueError("it is the default branch")
     if rec["kind"] == "specs" and branch.startswith("session/"):
         raise ValueError("it is a session branch, which stays")
-    said, pr = ask(branch, rec["pr"], lambda pr: _earlier(sg, root, rec, pr))
+    said, pr = ask(branch, rec["pr"], lambda pr: _earlier(sg, root, rec, pr, offline))
     item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said,
                 merged_head=None, later=0, merged_into=None, default=at["default"], default_ref=at["default_ref"],
                 above=False, offline=offline, merge_commit=None)
@@ -841,9 +857,9 @@ def _said(sg, r):
     return " ".join(lines[first:])[:500] or "git exited %d" % r.returncode
 
 
-def _count(sg, root, base, tip):
-    """How many commits <tip> holds that <base> does not."""
-    return int(sg.sb.text(sg.sb.git(root, "rev-list", "--count", tip, "--not", base)))
+def _count(sg, root, tips, *known):
+    """How many commits <tips> hold that none of <known> does."""
+    return int(sg.sb.text(sg.sb.git(root, "rev-list", "--count", *tips, "--not", *known)))
 
 
 def _holds(sg, root, item):
@@ -856,11 +872,30 @@ def _holds(sg, root, item):
     return sg.sb.rev(root, item["merged_head"]) is not None
 
 
+def _beyond(sg, root, item, tip):
+    """(how many commits of <tip> are neither in <item>'s merged head nor on the default branch, that in words). The
+    default branch is origin's as check fetched it, never the local one, and counts for nothing where it could not."""
+    fetched, default = item.get("offline") is False, item["default"]
+    n = _count(sg, root, [tip], item["merged_head"], *([_full(item["default_ref"])] if fetched else []))
+    return n, ("commits on it that neither the merged pull request nor %s holds: %d" % (default, n) if fetched else
+               "commits on it that the merged pull request lacks: %d; origin's %s could not be fetched, so whether it "
+               "holds them is not known" % (n, default))
+
+
+def _new_work(sg, root, onto, tip):
+    """Whether <tip> holds a change whose content <onto> lacks, or git cannot tell."""
+    base = sg.sb.text(sg.sb.git(root, "merge-base", tip, onto, check=False))
+    if base and not sg.sb.git(root, "diff-tree", "--quiet", base, tip, check=False).returncode:
+        return False
+    return not _holds_work(sg, root, onto, tip)
+
+
 def _judge(sg, root, item):
-    """{tip, ahead, kept} for <item>'s local branch: its tip, None where it is not here; how many of its commits the
-    merge does not show; and why it must stay, None where every commit of it is merged. Where git alone answered, that
-    is by _holds_work: a yes of branch_merged can rest on patch ids, which skip blanks."""
-    tip, ahead, kept = None, 0, None
+    """{tip, ahead, kept, over} for <item>'s local branch: its tip, None where it is not here; how many commits of
+    unmerged work keep it; why it must stay, None where every commit of it is merged; and whether it stays for commits
+    made since the merge, which uses its record up. Where git alone answered, that is by _holds_work: a yes of
+    branch_merged can rest on patch ids, which skip blanks."""
+    tip, ahead, kept, over = None, 0, None, False
     try:
         tip = sg.sb.rev(root, "refs/heads/" + item["branch"])
         if tip and item["evidence"] == "host":
@@ -868,16 +903,21 @@ def _judge(sg, root, item):
                 kept = "the merged commit %s cannot be read here, so nothing shows what was merged" \
                     % item["merged_head"][:7]
             else:
-                ahead = _count(sg, root, item["merged_head"], tip)
-                kept = "commits on it that the merged pull request lacks: %d" % ahead if ahead else None
+                n, words = _beyond(sg, root, item, tip)
+                over = n > 0 and item.get("offline") is False
+                if over and _new_work(sg, root, _full(item["default_ref"]), tip):
+                    ahead = n
+                elif over:
+                    words += ", though %s holds their content" % item["default"]
+                kept = words if n else None
         elif tip and not sg.branch_merged(root, tip, _full(item["default_ref"]))["test"]:
-            ahead = _count(sg, root, _full(item["default_ref"]), tip)
+            ahead = _count(sg, root, [tip], _full(item["default_ref"]))
             kept = "commits on it that %s lacks: %d" % (item["default"], ahead)
         elif tip and not _holds_work(sg, root, _full(item["default_ref"]), tip):
             kept = "git does not show its lines on %s as they stand on it" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
-    return {"tip": tip, "ahead": ahead, "kept": kept}
+    return {"tip": tip, "ahead": ahead, "kept": kept, "over": over}
 
 
 def _stopped(sg, root, head):
@@ -1017,6 +1057,9 @@ def _delete(sg, root, item, tip, notes):
         return "it is checked out at %s" % where[0], None
     if sg.sb.rev(root, "refs/heads/" + branch) != tip:
         return "it changed while it was being settled", None
+    n, words = _beyond(sg, root, item, tip) if force else (0, "")
+    if n:  # the fetch since moved the default branch off them
+        return words, None
     r = sg.sb.git(root, "branch", "-D" if force else "-d", branch, check=False)
     if sg.sb.rev(root, "refs/heads/" + branch):  # not its exit code: git reports a config it could not write
         offer = not force and not sg._d_sees(root, branch)
@@ -1061,7 +1104,7 @@ def _settle_repo(sg, op, root, specs, items):
                         got["deleted"] = got["kept"] is None
                     else:
                         got["kept"] = "nothing is deleted while the checkout cannot be settled"
-                done = go and (got["kept"] is None or item["evidence"] == "host" and judged["ahead"] > 0)
+                done = go and (got["kept"] is None or judged["over"])
         except Exception as e:  # one branch's trouble is its own
             got["kept"], done = _reason(e), False
         try:
@@ -2835,7 +2878,7 @@ def group_check_reused_name(tmp):
         return got["deleted"], got["ahead"], got["record"]
 
     def at(clock, state="MERGED", n=97, head=None):
-        """Pull request <n> of the branch, its head the first work's or <head>, closed at <clock> on the record's day."""
+        """Pull request <n> of the branch, its head the first work's or <head>, closed at <clock> that day."""
         return _pr(n, name, state, headRefOid=head or first, closedAt="2026-12-22T%s:00Z" % clock)
 
     _branch(tmp, repo, name, merged=True)
@@ -2859,8 +2902,10 @@ def group_check_reused_name(tmp):
           == [("open", "host", 98), ("merged", "host", 98), ("closed", "host", 98)],
           "and one opened for it since is")
     check([said(of(at("08:00", state, head=new))) for state in ("MERGED", "CLOSED")]
-          == [("merged", "host", 97), ("closed", "host", 97)], "one that holds the pushed commit answers, whenever it closed")
-    check(said(of(at("08:00", head=OID), head=OID)) == ("merged", "host", 97), "though that commit is not in this clone")
+          == [("merged", "host", 97), ("closed", "host", 97)],
+          "one that holds the pushed commit answers, whenever it closed")
+    check(said(of(at("08:00", head=OID), head=OID)) == ("merged", "host", 97),
+          "though that commit is not in this clone")
     check([said(of(at(clock))) for clock in ("09:56", "10:04")] == [none] * 2,
           "a clock some minutes off does not make an earlier one an answer")
     check([said(of(at(clock, head=head))) for clock in ("09:56", "10:04") for head in (new, beyond)]
@@ -2868,6 +2913,15 @@ def group_check_reused_name(tmp):
     check([said(of(at("10:06", head=head), head=kept)) for head, kept in ((OID, new), (first, None))]
           == [("merged", "host", 97)] * 2,
           "one that closed later answers, on a rewritten branch or an unknown commit too")
+    merge = _out(tmp, repo, "rev-parse", "main")
+    check([said(of(dict(at("13:00"), mergeCommit={"oid": oid}))) for oid in (merge, "b" * 40)]
+          == [none, ("merged", "host", 97)],
+          "one whose merge the pushed commit was cut from is earlier, whatever the clock")
+    _git(tmp, repo, "push", "-q", "origin", beyond + ":refs/pull/98/head")
+    apart = os.path.join(tmp, "apart")
+    _git(tmp, tmp, "clone", "-q", "git@github.com:acme/api.git", apart)
+    check([said(of(at("08:00", n=n, head=beyond), repo_path=apart)) for n in (97, 98)]
+          == [none, ("merged", "host", 98)], "a head that is not here is fetched before it is compared")
     item = of(at("08:00"), pr=97)
     check((said(item), settled(item)[0], bool(rev(name))) == (("merged", "host", 97), False, True),
           "a record that names the number is of that push: where a later one was not recorded, the branch stays")
@@ -3207,6 +3261,106 @@ def group_settle(tmp):
     check([(g["repo_path"], g["switched"], [b["record"] for b in g["branches"]]) for g in got]
           == [(repo, True, [None, "removed"])],
           "a checkout spelled two ways is one repo, named as first spelled; an item with no record has none removed")
+
+
+def group_settle_held(tmp):
+    """after-merge.py settle: what became of a merged branch's later commits, by its pull request's head and origin's
+    default branch."""
+    _tools(tmp)
+    seen = []
+
+    def world(*later, how=("--no-ff", "--no-commit")):
+        """A checkout standing on FEAT, merged into origin's main by <how>, with one commit there since and <later>
+        ones on FEAT; the local main holds origin's. And the merged head."""
+        seen.append("held%d" % len(seen))
+        repo = _clone(tmp, seen[-1])
+        _git(tmp, repo, "checkout", "-qb", FEAT)
+        _commit(tmp, repo, "a.txt")
+        _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
+        head = _out(tmp, repo, "rev-parse", "HEAD")
+        land(repo, *how)
+        _commit(tmp, repo, "news")
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-q", FEAT)
+        for name in later:
+            _commit(tmp, repo, name)
+        return repo, head
+
+    def land(repo, *how, push=True):
+        """FEAT merged into main by <how>, or its last commit picked there, and HEAD on main."""
+        _git(tmp, repo, "checkout", "-q", "main")
+        if how == ("pick",):
+            _git(tmp, repo, "cherry-pick", "-x", FEAT)
+        else:
+            _git(tmp, repo, "merge", "-q", *how, FEAT)
+            _git(tmp, repo, "commit", "-q", "--allow-empty", "-m", "take " + FEAT)
+        if push:
+            _git(tmp, repo, "push", "-q", "origin", "main")
+
+    def settle(repo, head, patch=None, **kw):
+        """(deleted, ahead, record, HEAD's branch) of FEAT's entry, and why it was kept. Every commit the branch lost is
+        on origin's main or in the merged head."""
+        tip = _out(tmp, repo, "rev-parse", FEAT)
+        entry = _settle(tmp, _planning(repo, head, **kw), patch=patch)["repos"][0]
+        b = entry["branches"][0]
+        if b["deleted"] and _out(tmp, repo, "rev-list", tip, "--not", head, "origin/main"):
+            raise AssertionError("a commit was lost: %r" % entry)
+        return (b["deleted"], b["ahead"], b["record"], _out(tmp, repo, "branch", "--show-current")), b["kept"] or ""
+
+    gone, squash = (True, 0, "removed", "main"), ("--squash",)
+    repo, head = world()
+    _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+    check(settle(repo, head) == (gone, ""),
+          "a branch that took main in by a fast-forward goes, and the checkout leaves it")
+    repo, head = world(how=squash)
+    _git(tmp, repo, "rebase", "-q", "origin/main")
+    check(settle(repo, head) == (gone, ""), "so does one rebased onto main")
+    repo, head = world(how=squash)
+    _git(tmp, repo, "merge", "-q", "--no-edit", "origin/main")
+    said, kept = settle(repo, head)
+    check((said, "holds: 1" in kept, "content" in kept) == ((False, 0, "removed", FEAT), True, True),
+          "a merge commit of its own with no work in it keeps it, and asks for no pull request")
+    repo, head = world(how=squash)
+    _git(tmp, repo, "merge", "-q", "--no-edit", "origin/main")
+    _commit(tmp, repo, "more")
+    said, kept = settle(repo, head)
+    check((said, "holds: 2" in kept, "content" in kept) == ((False, 2, "removed", FEAT), True, False),
+          "with one more commit it is unmerged work, and both are counted")
+    stays = (False, 0, "removed", "main")
+    for how, want in ((("--no-ff", "--no-commit"), gone), (("--ff-only",), gone), (squash, stays), (("pick",), stays)):
+        repo, head = world("more", how=squash if how != ("--ff-only",) else ("--ff-only",))
+        if how == ("--ff-only",):
+            _git(tmp, repo, "rebase", "-q", "origin/main")
+        land(repo, *how)
+        said, kept = settle(repo, head)
+        check((said, "content" in kept) == (want, not want[0]),
+              "a later commit merged by hand, or by a second pull request, is held by its own commit alone: " + how[0])
+    repo, head = world("more")
+    check(settle(repo, head)[0] == (False, 1, "removed", FEAT),
+          "one that is not merged keeps the branch, and is counted")
+    repo, head = world("more")
+    land(repo, "--no-ff", "--no-commit", push=False)
+    check(settle(repo, head)[0] == (False, 1, "removed", "main"), "so does one that is on the local main alone")
+
+    repo, head = world()
+    _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+    said, kept = settle(repo, head, offline=True)
+    check((said, "origin's main could not be fetched" in kept) == ((False, 0, "kept", FEAT), True),
+          "where check could not fetch main, what it holds decides nothing, and the record stays")
+    repo, head = world()
+    check(settle(repo, head, offline=True) == (gone, ""), "but a branch the merged head holds goes all the same")
+    repo, head = world()
+    _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+    said, kept = settle(repo, head, patch="""
+real = m._fetch
+def fetch(sg, root, at):
+    said = real(sg, root, at)
+    sg.sb.git(root, "update-ref", "refs/remotes/origin/main", "refs/remotes/origin/main~2")
+    return said
+m._fetch = fetch
+""")
+    check((said[0], said[2], "holds: " in kept) == (False, "kept", True),
+          "a main that lost those commits before the delete keeps the branch")
 
 
 def group_fetches(tmp):
@@ -4196,7 +4350,8 @@ def group_next_merges(tmp):
 
 GROUPS = (group_records, group_record, group_skill, group_check, group_check_trouble, group_check_records,
           group_check_folders, group_check_specs, group_check_reached, group_check_no_pull_request,
-          group_check_reused_name, group_check_fallback, group_settle, group_fetches, group_settle_trouble, group_settle_specs, group_pointers,
+          group_check_reused_name, group_check_fallback, group_settle, group_settle_held,
+          group_fetches, group_settle_trouble, group_settle_specs, group_pointers,
           group_prune, group_next, group_next_merges)
 
 
