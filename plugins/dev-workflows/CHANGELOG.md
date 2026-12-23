@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.76.3] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.59.0.
+
+### Changed
+
+- The page on roles says that `/docs-workflows:docs-verify` also takes a page marked out of date, and that `/docs-workflows:docs-drift` finds the pages a change in what they rest on may have made wrong, *What's new* pages among them.
+
 ## [4.76.2] — 2026-12-23
 
 ### Fixed
