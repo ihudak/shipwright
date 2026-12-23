@@ -90,7 +90,7 @@ finished and stale are pages'.
 clones holds sources.json's, in its order, and then the specs repository's, the one whose source is null, where that is
 not null. repo is the source's name, or the last segment of the specs repository's path, null where sources.json gives
 that a word, or its path is none. commit is today's, date that commit's own. why is sources.json's word, or bad-path,
-specs-misplaced, no-default or specs-no-default found here, and then commit and date are null.
+specs-misplaced, no-default, specs-no-default or no-answer found here, and then commit and date are null.
 
 pages holds the finished ones in the order a run takes them, k from 1; page is the unit's page_path, and images,
 review_by and blob are page()'s (below), null for a page it does not take. state is the first of these that applies:
@@ -109,7 +109,7 @@ or a folder's. kind is gone, and now null, where the path holds nothing today an
 causes holds every cause found, whatever the state. A page's own has entry, repo and path null: the word page() gives,
 or release-page, where the unit's surface is of kind release. Either is the only cause of its page, whose evidence is
 then not looked at. An entry's holds its position from 1, and its repo and path, the path as a change's where the entry
-is in form; the repo of one compared in the specs repository is that clone's. Its word is the first of these that
+is in form; the repo of one whose repository has a row in clones is that row's. Its word is the first of these that
 applies, with the further keys given here:
   entry-form      page() reads the entry as out of form
   form            its path is not relative, climbs, opens with - or holds a control character; its ref is no full
@@ -120,7 +120,8 @@ applies, with the further keys given here:
   the why of its clone's row
   no-commit       the clone does not hold the commit. shallow: whether the clone is; where it is, clone and how
   no-answer       git does not say whether the clone holds the commit, or whether today's is an ancestor of it, or,
-                  where the clone is no partial one, what a commit holds: it did not finish, or the clone is damaged
+                  where the clone is no partial one, what a commit holds: it did not finish, or the clone is damaged.
+                  A clone's row has it too, where git did not finish on the clone itself
   older           today's commit is an ancestor of the recorded one. In a shallow clone whose history does not join the
                   two it is not seen, and a change is then given from the newer commit to the older; nor is it behind a
                   graft in .git/info/grafts, which git still reads
@@ -822,10 +823,6 @@ class Repo:
         """What a cause holds for the command its sentence prints: the clone, and how it was fetched."""
         return {"clone": self.row["clone"], "how": self.row["how"]}
 
-    def commit(self, name):
-        """The id of the commit `name` gives; None where git prints none."""
-        return BL._oid(self.ask("rev-parse", "--verify", "--quiet", name + "^{commit}"))
-
     def at(self, commit, path):
         """(what `commit` holds at `path`, one of HOLDS, its object's id), ABSENT where it holds nothing there, and None
         where that cannot be read: a folder the clone lacks is a failed call, never an empty answer."""
@@ -941,11 +938,12 @@ def _opened(given, source=None, repo=None):
     # reads a path from the folder it runs in.
     r = here.ask("rev-parse", "--is-inside-work-tree", "--show-prefix")
     if r is None or r[0] != 0 or not (r[1].startswith(b"true\n") if specs else r[1] == b"true\n\n"):
-        row["why"] = "specs-misplaced" if specs else "bad-path"
+        row["why"] = "no-answer" if r is None else "specs-misplaced" if specs else "bad-path"
         return here
-    row["commit"] = here.commit(given["ref"]) if _sent(given.get("ref")) else None
+    r = here.ask("rev-parse", "--verify", "--quiet", given["ref"] + "^{commit}") if _sent(given.get("ref")) else (1, b"")
+    row["commit"] = BL._oid(r)
     if row["commit"] is None:
-        row["why"] = "specs-no-default" if specs else "no-default"
+        row["why"] = "no-answer" if r is None else "specs-no-default" if specs else "no-default"
         return here
     r = here.ask("log", "-1", "--no-show-signature", "--format=%cs", row["commit"])
     date = "" if r is None or r[0] != 0 else r[1].decode("ascii", "replace").strip()
@@ -963,8 +961,9 @@ def _form(entry):
 
 
 def _where(entry, sources, repos):
-    """(the Repo an evidence entry in form is compared in, None), or (None, the word that says why it is not compared),
-    the first that applies. `repos` holds each Repo at its index in sources[], and the specs repository's at None."""
+    """(the Repo of an evidence entry in form, None where sources.json holds no row for it, the word that says why the
+    entry is not compared there, the first that applies, and None where it is). `repos` holds each Repo at its index in
+    sources[], and the specs repository's at None."""
     at = None
     if entry["kind"] == "artifact":
         if not is_ard(entry):
@@ -975,8 +974,7 @@ def _where(entry, sources, repos):
             return None, "no-source"
         at = held[0]
     repo = repos.get(at)
-    why = "unlisted" if repo is None else repo.row["why"]
-    return (repo, None) if why is None else (None, why)
+    return repo, "unlisted" if repo is None else repo.row["why"]
 
 
 def _missing(unit, surfaces, evidence):
@@ -1034,8 +1032,8 @@ def _page_row(top, unit, held, repos):
         if cause["why"] is None:
             cause["path"] = posixpath.normpath(entry["path"])
             repo, cause["why"] = _where(entry, held["sources"], repos)
+            cause["repo"] = entry["repo"] if repo is None else repo.row["repo"]
         if cause["why"] is None:
-            cause["repo"] = repo.row["repo"]
             hows.add(repo.row["how"])
             found = compared(repo, cause["path"], entry["ref"])
             if found is None:
@@ -1189,7 +1187,7 @@ SAYS = {
     "no-evidence-for": "no evidence from {repo}, which its surface names",
     "surface-form": "the backlog's entry for its surface cannot be read, so a repository may be missing here",
     "absent-then": "{repo}: {path} is there today and was not at the recorded commit",
-    "no-answer": "{repo}: git gave no answer about {path} in this clone, which does not mean it is gone: run again, and "
+    "no-answer": "{repo}: git gave no answer in this clone, which does not mean that anything is gone: run again, and "
                  "where this comes back, make the clone again",
     "unreadable": "{repo}: {path} cannot be read in this clone, which does not mean it is gone: {command}, where "
                   "origin answers, then run again",
@@ -2157,7 +2155,7 @@ def case_replaced(tmp):
         "not-compared", "api: its default branch is older than the recorded commit"]}, "a history cut by one")
 
 
-NO_ANSWER = ("api: git gave no answer about %s in this clone, which does not mean it is gone: run again, and where this "
+NO_ANSWER = ("api: git gave no answer in this clone, which does not mean that anything is gone: run again, and where this "
              "comes back, make the clone again")
 
 
@@ -2177,7 +2175,7 @@ def case_no_answer(tmp):
         if damaged:
             _put(here, os.path.relpath(at, here), "no object")
         got = _compare(tmp, {"U-1": _ev("api", path, then)}, {"api": _handed(here, ref="main")})
-        _eq(_told(got), {"U-1": ["not-compared", NO_ANSWER % path]}, what)
+        _eq(_told(got), {"U-1": ["not-compared", NO_ANSWER]}, what)
         _eq(got["pages"][0]["causes"], [_cause("no-answer", path=path)], what + ": its cause")
         shutil.rmtree(here)
     part = _cloned(top, "part", "--no-checkout", "--filter=tree:0")
@@ -2190,7 +2188,7 @@ def case_no_answer(tmp):
     part = _cloned(top, "left", "--no-checkout", "--filter=tree:0")
     _fx(part, "remote", "remove", "origin")
     got = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": _handed(part, ref="main", how="no-origin")})
-    _eq(_told(got), {"U-1": ["not-compared", NO_ANSWER % SRC]}, "a partial clone with no remote left")
+    _eq(_told(got), {"U-1": ["not-compared", NO_ANSWER]}, "a partial clone with no remote left")
 
 
 def case_no_file(tmp):
@@ -2610,8 +2608,9 @@ def case_unanswered(tmp):
     """No page is called unchanged, and no run ends, where a call in the source clone does not finish, fails though it
     prints the right answer, or prints what git does not: each such call of a run in turn, over a page whose file is the
     same, and over one whose file is gone, which takes every call there is; and a listing cut short, and one of another
-    path. A date alone decides nothing."""
-    top = _docs(tmp, {SRC: "one\n", "dir/a": "a\n"}, "api")
+    path. A date alone decides nothing. Where git does not finish on the clone itself, a source's or the specs
+    repository, nothing is known of it, and its row says so too."""
+    top = _docs(tmp, {SRC: "one\n", "dir/a": "a\n", "x/ard.md": "x\n"}, "api")
     then = _now(top)
     _now(top, gone=("dir",))
     own = globals()["git"]
@@ -2620,7 +2619,7 @@ def case_unanswered(tmp):
         calls = []
 
         def odd(where, *args, **more):
-            if not isinstance(where, Clone):
+            if where != top:
                 return own(where, *args, **more)
             calls.append(args)
             real = own(where, *args, **more)
@@ -2643,10 +2642,17 @@ def case_unanswered(tmp):
             for n, answer in enumerate(odd):
                 got = run(argv, at, answer)[1]
                 want = [state] if call[0] == "log" else ["not-compared", {
-                    1: "bad-path", 2: "no-default"}.get(at, "no-answer")]
+                    1: "bad-path", 2: "no-default"}.get(at, "no-answer") if n else "no-answer"]
                 _eq([got["pages"][0]["state"], *(c["why"] for c in got["pages"][0]["causes"])], want, "%s, %r: %d" % (
                     path, call[:2], n))
                 _eq(got["clones"][0]["date"] is None, call[0] == "log" or got["clones"][0]["commit"] is None, "the date")
+    ard = _project(tmp, {"U-1": "\n  - { kind: artifact, path: x/ard.md, ref: %s }" % then}, {}, specs=_handed(
+        top, ref="main"))
+    for what, argv in (("a source", argv), ("the specs repository", ard)):
+        for at in (1, 2):
+            got = run(argv, at, lambda real: None)[1]
+            _eq((_told(got), [says(row) for row in got["clones"]]), ({"U-1": ["not-compared", NO_ANSWER]}, [NO_ANSWER]),
+                "%s, where call %d does not finish" % (what, at))
 
 
 def case_compare_writes_nothing(tmp):
