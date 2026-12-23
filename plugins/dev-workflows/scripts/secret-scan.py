@@ -368,12 +368,14 @@ def scan_bytes(path, lineno, raw, order, hits, dismissed):
         readings = [[run.decode("utf-8", "replace") for run in PRINTABLE.findall(raw)]]
         for size, codec, pattern in WIDE:
             # The line ends at the byte 0x0a, inside a character of either byte order: a character cut there has the
-            # rest of its NULs back, and where one begins is read off the ASCII ones.
+            # rest of its NULs back, and where one begins is read off the ASCII ones. Whole characters alone are
+            # decoded, since half of one ends the line as U+FFFD, where a rule wants its end: what is left over at
+            # either end is shorter than a character, and so none but the NULs put there.
             whole = b"\0" * (size - 1) + raw + b"\0" * (size - 1)
             for start in sorted({m.start() % size for m in pattern.finditer(whole)}):
                 for end, first in ("-le", start), ("-be", (start + 1) % size):
                     if order in (None, end):
-                        readings.append([whole[first:].decode(codec + end, "replace")])
+                        readings.append([whole[first:len(whole) - (len(whole) - first) % size].decode(codec + end, "replace")])
     found, passed = collections.Counter(), collections.Counter()
     for texts in readings:
         got, known = [], {}
@@ -529,30 +531,62 @@ def selftest_reads(failures):
         expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1), ("mixed.txt", 1),
                                                            ("late.py", 2), ("late.py", 3))})
 
-        # A token beside a byte order mark or a letter of another script, in each encoding: found, and once; a longer
-        # word that holds it, never; the documentation's key, dismissed once.
-        gh, aws = "gh" + "p_" + "A1b2C3d4" * 5, "AK" + "IA" + "Q7W3E5R7T9Y1U3I5"
-        repo = new_repo(os.path.join(tmp, "beside"))
-        want = set()
+        # Every kind of rule, over each encoding, with and without a mark, line end, place in the file and end of the
+        # file. A row is a file name's ending, the line, and the rule it must be reported by, once.
+        aws = "AK" + "IA" + "Q7W3E5R7T9Y1U3I5"
+        pw = "Zx9Qw" + "!Er7Ty"
+        tokens = [("private-key", "-----BEGIN " + "EC PRIVATE KEY-----"), ("aws-access-key-id", aws),
+                  ("github-token", "gh" + "p_" + "A1b2C3d4" * 5), ("gitlab-token", "gl" + "pat-" + "A1b2C3d4" * 3),
+                  ("slack-token", "xo" + "xb-" + "A1b2C3d4" * 2),
+                  ("slack-webhook", "https://hooks.slack" + ".com/services/T0A1/B0C2/" + "d3E4" * 6),
+                  ("stripe-key", "sk" + "_live_" + "A1b2C3d4" * 3), ("google-api-key", "AI" + "za" + "A1b2C" * 7),
+                  ("npm-token", "np" + "m_" + "A1b2C3" * 6), ("llm-api-key", "sk" + "-" + "A1b2C3" * 8),
+                  ("llm-api-key", "sk" + "-ant-api03-" + "A1b2C3" * 8),
+                  ("jwt", "ey" + "JhbGciOiJIUzI1NiJ9" + ".ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0" + ".dozjgNryP4J3jVm"),
+                  ("url-credentials", "postgres://admin:" + pw + "@db/x")]
+        rows = [(".txt", shape % token, name) for name, token in tokens for shape in ("%s", "\u540d\u524d%s\u3002", "\u00e9%s\u00e9", "\u4e0a%s\u4e0a")]
+        rows += [(end, line + pw + after, rule) for end, line, after in (
+            (".py", 'password = "', '"'), (".yaml", "password: ", ""), (".yaml", "password: ", "  # prod"), (".yaml", "  - DB_PASSWORD=", ""),
+            (".env", "DB_PASSWORD=", ""), (".env", "export DB_PASSWORD=", ""), (".npmrc", "//registry.example/:_auth" + "Token=", ""))]
+        # What must not be reported: a longer word, and what is dismissed, by the name it is counted under.
+        never = [(".txt", shape % token, None) for name, token in tokens[1:-1] if name != "slack-webhook" for shape in ("x%s", "\u524d x%s")]
+        never += [(".py", 'password_hint = "MyHint123"', None), (".txt", "AKIAIOSFODNN7" + "EXAMPLE", "aws-access-key-id"),
+                  (".txt", "https://user:password" + "@host/x", "url-credentials"), (".py", 'password = "<your-secret>"', rule),
+                  (".yaml", "password: ${DB_PASSWORD}", rule), (".yaml", "password: changeme-please  # later", rule),
+                  (".env", "DB_PASSWORD=$DB_PASSWORD", rule), (".env", "DB_PASSWORD=************", rule),
+                  (".env", "DB_PASSWORD=" + pw + " # gitleaks:allow", "allowlisted"),
+                  (".txt", aws + "  # pragma: allowlist secret", "allowlisted")]
+        repo = new_repo(os.path.join(tmp, "grid"))
+        where, want, sure, passed = {}, collections.Counter(), set(), collections.Counter()
         for enc in "utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be":
-            for i, token in enumerate((gh, aws)):
-                for what, text in (("mark", "\ufeff%s\n"), ("start", "%s\n"), ("second", "\ufeffhello there\r\n%s\r\n"), ("last", "a = 1\n%s"),
-                                   ("script", "\u540d\u524d%s\u3002\n"), ("cut", "\ufeff\u4e0a%s\u4e0a\n"), ("accent", "\u00e9%s\u00e9\n"),
-                                   ("no", "\ufeffx%s\nx%s_\n\u524dx%s\n"), ("doc", "\ufeffAKIAIOSFODNN7" + "EXAMPLE\nAKIAIOSFODNN7" + "EXAMPLE\n"),
-                                   ("doc-unmarked", "AKIAIOSFODNN7" + "EXAMPLE\n")):
-                    name = "%s-%s%d.txt" % (what, enc, i)
-                    put(repo, name, text.replace("%s", token), enc)
-                    if what[:3] not in ("no", "doc"):
-                        want.add((name, ("github-token", "aws-access-key-id")[i]))
-        put(repo, "mark.yaml", "\ufeffpassword: Zx9Qw" + "!Er7Ty\n")
-        want.add(("mark.yaml", rule))
+            for mark in "\ufeff", "":
+                for nl in "\n", "\r\n":
+                    for before in "", "name: x" + nl, "name: \u4e0a" + nl:  # its low byte is 0x0a, where git ends a line too
+                        for last in nl, "":
+                            for held, (end, line, name) in [(True, r) for r in rows] + [(False, r) for r in never]:
+                                f = "%d%s" % (len(where), end)
+                                where[f] = (enc, mark, nl, before, last, line)
+                                put(repo, f, mark + before + line + last, enc)
+                                if held:
+                                    want[f, name] += 1
+                                    if mark or line.isascii() or enc == "utf-8":
+                                        sure.add(f)  # one reading: the count is exact
+                                elif name:
+                                    passed[name] += 1
         g(repo, "add", "-A")
         r = scan(repo, [])
-        got = [(h["path"], h["rule"]) for h in r["hits"]]
-        if sorted(got) != sorted(want):
-            failures.append("beside: missed %r, not expected %r" % (sorted(want - set(got)), sorted(set(got) - want) or len(got) - len(want)))
-        if r["dismissed"] != {"aws-access-key-id": 30}:
-            failures.append("beside: dismissed %r" % r["dismissed"])
+        got = collections.Counter((h["path"], h["rule"]) for h in r["hits"])
+        wrong = [k for k in want if not got[k]] + [k for k in got if k not in want or k[0] in sure and got[k] != want[k]]
+        if wrong:
+            failures.append("grid: %d of %d wrong, such as %s" % (len(wrong), len(where), [
+                (k[1], got[k], where[k[0]][:5], mask(where[k[0]][5])) for k in wrong[::len(wrong) // 4 + 1]]))
+        if r["dismissed"] != dict(passed):
+            failures.append("grid: dismissed %r, not %r" % (r["dismissed"], dict(passed)))
+
+        repo = new_repo(os.path.join(tmp, "beside"))
+        put(repo, "start-utf-16-be0.txt", "\ufeffb = 1\n", "utf-16-le")
+        put(repo, "start-utf-16-be1.txt", aws + "\n", "utf-16-be")
+        g(repo, "add", "-A")
         g(repo, "commit", "-q", "-m", "base")  # one file's mark says nothing of the next file, whose first line is not shown
         put(repo, "start-utf-16-be0.txt", "\ufeffa = 1\n", "utf-16-le")
         put(repo, "start-utf-16-be1.txt", aws + "\n\u540d\u524d" + aws + "\u3002\n", "utf-16-be")
