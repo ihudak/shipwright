@@ -1262,7 +1262,7 @@ def _by_hand(sg, root, other, default, merged):
     if not own:  # moved by hand
         return {"way": "run git -C %s worktree repair" % words.word(root)}
     here, at = words.short(root), "git -C %s worktree " % words.word(other)
-    left, untold = _changes(sg, root, "normal", True)
+    left, untold = _changes(sg, root, "normal", moved=True, inside=False)
     first = [_tell(inside, files) if set(files) == doubt else
              "commit what stands uncommitted in the submodule %s of %s (%s), or put it aside" % (name, here, _some(files))
              for name, inside, files, doubt in _in_submodules(sg, root)]
@@ -1281,21 +1281,21 @@ def _by_hand(sg, root, other, default, merged):
         for item, judged in merged if judged["tip"] and not judged["kept"]]}
 
 
-def _changes(sg, root, untracked, moved=False):
+def _changes(sg, root, untracked, moved=False, inside=True):
     """({path: what git status says of it} for the uncommitted changes at <root>, staged or not, with <untracked> as git's
     --untracked-files takes it; those of the paths of which it is not told whether they changed). They are a file written
     since git last looked at it that a filter driver covers, as git-lfs's does, since no read here runs one, and a submodule
     in which only such files stand so. Each is a change to whoever asks. A submodule is listed as the repository's settings
-    have it, or, with <moved>, wherever it stands at another commit, and never for what was changed inside it."""
-    records = sg.sb.status_records(root, untracked=untracked)
+    have it; with <moved>, wherever it stands at another commit too, and without <inside>, for that alone."""
+    records, elsewhere = sg.sb.status_records(root, untracked=untracked), []
     if moved:
         links = set(_submodules(sg, root))  # a status with a flag lists each by its commit alone, whatever a setting hides
-        records = [r for r in records if r.path not in links] + [
-            r for r in sg.sb.status_records(root, "--no-renames", untracked="no") if r.path in links]
+        elsewhere = [r for r in sg.sb.status_records(root, "--no-renames", untracked="no") if r.path in links]
+        records = [r for r in records if inside or r.path not in links]
     out = {}
-    for r in records:
-        out.update(dict.fromkeys(filter(None, (r.path, r.original)), r.xy))
-    return dict(sorted(out.items())), {r.path for r in records if r.unread}
+    for r in records + elsewhere:  # one in a form that is not git's own is a change all the same
+        out.update(dict.fromkeys(filter(None, (r.path or r.raw, r.original)), r.xy))
+    return dict(sorted(out.items())), {r.path for r in records if r.unread} - {r.path for r in elsewhere}
 
 
 def _submodules(sg, root):
@@ -1311,7 +1311,7 @@ def _in_submodules(sg, root, above=""):
     for path in _submodules(sg, root):
         inside = os.path.join(root, path)
         if os.path.lexists(os.path.join(inside, ".git")):
-            files, untold = _changes(sg, inside, "normal", True)
+            files, untold = _changes(sg, inside, "normal", moved=True, inside=False)
             out += [(above + path, inside, files, untold)] * bool(files) + _in_submodules(sg, inside, above + path + "/")
     return out
 
@@ -1404,9 +1404,10 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
                                else "left on %s, which is %s" % (head, "not a merged branch" if own is None else "kept"))
             return True
         # In the specs repository a session file is none. A submodule's own work is the repository's setting to show, since a
-        # switch leaves it alone; with submodule.recurse it moves the submodule, and takes the last name of a commit there.
+        # switch leaves it alone; with submodule.recurse it moves the submodule, and takes the last name of a commit there, so
+        # one at another commit counts whatever the setting.
         moves = sg.sb.config(root, "submodule.recurse", as_bool=True) == "true"
-        found, untold = _changes(sg, root, "no", moves)
+        found, untold = _changes(sg, root, "no", moved=moves)
         dirty = [path for path in found if not (specs and sg.sb.classify(path))]
         if dirty and untold.issuperset(dirty):
             entry["stayed"] = "whether %s %s changed is not told: a filter covers %s, git-lfs's say, and no read here runs one" % (
@@ -4382,6 +4383,15 @@ def group_settle(tmp):
     check((on, s["stayed"], _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == (
         FEAT, "uncommitted changes on %s: lib" % FEAT, own), "with submodule.recurse on, a commit that stands in a submodule alone "
           "stops the switch, which would take its last name")
+    _git(tmp, repo, "config", "-f", ".git/config", "submodule.lib.ignore", "none")
+    _git(tmp, os.path.join(repo, "lib"), "checkout", "-q", "--detach", _out(tmp, repo, "rev-parse", "HEAD:lib"))
+    _write(os.path.join(repo, "lib", "l.txt"), "mine\n")
+    s, b, on, tip, rec = settle(repo, head, **kw)
+    check((on, s["stayed"], _read(repo, "lib/l.txt")) == (FEAT, "uncommitted changes on %s: lib" % FEAT, "mine\n"), "and so does a "
+          "file changed inside it, where the settings show that")
+    _git(tmp, os.path.join(repo, "lib"), "checkout", "-q", "--", "l.txt")
+    _git(tmp, os.path.join(repo, "lib"), "checkout", "-q", "--detach", own)
+    _git(tmp, repo, "config", "-f", ".git/config", "--unset", "submodule.lib.ignore")
     _git(tmp, repo, "config", "submodule.recurse", "false")
     s, b, on, tip, rec = settle(repo, head, **kw)
     check((on, _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == ("main", own), "without it the switch leaves the "
@@ -4595,6 +4605,10 @@ sb.status_records = blind
 """)
     _same((now, s["stayed"]), (held, "no read can be made"), "where git's changes cannot be read, nothing moves and nothing is "
           "deleted")
+    _same(settle(repo, head, patch="""
+sb = m._sg().sb
+sb.status_records = lambda *args, **kw: [sb.Status("odd", "??", "", None, True, False)]
+""")[1], held, "nor where git lists one in a form of its own")
 
     # What a repository's own configuration names is run by no read, a whole check's and a stopped clean-up's.
     repo, head = _filtered(tmp, "hostile")
