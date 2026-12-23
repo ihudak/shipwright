@@ -881,25 +881,25 @@ first appearance in the body's order (below), printed only where it is in workfl
 grammar, ^[A-Z][A-Z0-9_]*(-[0-9]+)+$, and otherwise named nowhere; and "major", --title's leading ASCII digits after one
 optional leading v, as a string, or null where it opens with no digit. Where title_index is null, files is [], lacking
 every file read, each section 0 and keys_twice []. With --find beside --title, --path may be left out, and the version's
-other drafts files are looked for too. A candidate is a regular file named release-notes.md under the commit's
-specifications tree that no --path names, in the order `git ls-tree -r -z --full-tree <commit> --
-':(literal)specifications/'` lists them, and is read by its object id as a --path's file is. One whose bytes do not hold
---title's text -- as it stands, or with a NUL between its characters, as UTF-16 has it -- is passed over, named nowhere.
-One that holds it is found where a version heading in it is --title, and doubtful where a --path's file would be
-refused, which here refuses nothing, by that refusal's reason: one of the outline's, not-utf8 or control. Read, with no
-heading that is --title, it is doubtful by the reason heading where a level-1 heading of it outside the version class
+other drafts files are looked for too. A candidate is a file, or a symbolic link, named release-notes.md under the
+commit's specifications tree that no --path names, in the order `git ls-tree -r -z --full-tree <commit> --
+':(literal)specifications/'` lists them, and a file is read by its object id as a --path's is. One whose bytes do not
+hold --title's text -- as it stands, or with a NUL between its characters, as UTF-16 has it -- is passed over, named
+nowhere. One that holds it is found where a version heading in it is --title, and doubtful where a --path's file would
+be refused, which here refuses nothing, by that refusal's reason: one of the outline's, not-utf8 or control. Read, with
+no heading that is --title, it is doubtful by the reason heading where a level-1 heading of it outside the version class
 holds that text, as # 2.4 — 2026-12-01 does for 2.4, and passed over otherwise. One that is not read is doubtful whether
-or not it holds that text, since nobody knows: not-read, git not giving its blob, as in a clone that lacks it;
-too-large, above 1 MiB; and too-large-total, above what the --path files and the files found before it leave of 16 MiB,
-of which a file passed over, or doubtful, uses none. It then prints what --title prints for the --path files and, after
-them, the found ones, as if --path had named those too, so that title_index, files, lacking, sections and keys_twice
-hold for a body call given those paths in that order; and, after major, "found": [<path>...], the found files,
-"doubtful": [{"path": <path>, "reason": "<word>"}...], the doubtful ones, each list in that listing's order, and
-"outside": <n>, the candidates whose path is outside the release-artifact-path class, which it prints nowhere, counted
-where their bytes hold that text or are not read. A --path's file is refused as without --find, before any candidate is
-looked for. With --version-index <k>, a place in versions, and --out it writes entry <k>'s body to --out and prints
-{"version_index": <k>, "files": [...], "lacking": [...], "sections": {...}, "keys_twice": [...], "sha256": "<hex>"},
-those four as --title prints them for that entry, and sha256 the body's SHA-256
+or not it holds that text, since nobody knows: link, a symbolic link, whose target is not followed; not-read, git not
+giving its blob, as in a clone that lacks it; too-large, above 1 MiB; and too-large-total, above what the --path files
+and the files found before it leave of 16 MiB, of which a file passed over, or doubtful, uses none. It then prints what
+--title prints for the --path files and, after them, the found ones, as if --path had named those too, so that
+title_index, files, lacking, sections and keys_twice hold for a body call given those paths in that order; and, after
+major, "found": [<path>...], the found files, "doubtful": [{"path": <path>, "reason": "<word>"}...], the doubtful ones,
+each list in that listing's order, and "outside": <n>, the candidates whose path is outside the release-artifact-path
+class, which it prints nowhere, counted where their bytes hold that text or are not read. A --path's file is refused as
+without --find, before any candidate is looked for. With --version-index <k>, a place in versions, and --out it writes
+entry <k>'s body to --out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...},
+"keys_twice": [...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
 in lowercase hexadecimal. The body is, for each section in that order that holds a draft, `## <name>` and a \n, a blank
 line before it but the first, then each of its drafts -- from each file in --path's order, each of its parts under that
 heading and each of their sections of that name, in file order -- a blank line before each, and after that blank line,
@@ -1421,8 +1421,7 @@ RN_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")  # a fence's opening line: 
 RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing line
 MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading digits after one optional v (R11)
 # Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file). Each but
-# not-regular, a candidate being a regular file, is a reason --find doubts one for too; not-read and heading are that
-# list's own.
+# not-regular is a reason --find doubts a file for too; not-read, link and heading are that list's own.
 OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
 # release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
@@ -8530,17 +8529,17 @@ def _rd_tree(specs, commit, path):
 
 
 def _rd_files(specs, commit):
-    """Each regular file of the commit's specifications tree, (its path, as bytes, its object id), in git's order, by
-    one `ls-tree -r`. NotRun where git does not list the whole of it in its form: a folder the clone lacks fails the
-    call, so a part of the tree is never read as the whole."""
+    """Each regular file of the commit's specifications tree, (its path, as bytes, its object id), and each symbolic
+    link in it, None in that id's place, in git's order, by one `ls-tree -r`. NotRun where git does not list the whole
+    of it in its form: a folder the clone lacks fails the call, so a part of the tree is never read as the whole."""
     r = _git(specs, "ls-tree", "-r", "-z", "--full-tree", commit, "--", ":(literal)specifications/")
     if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
         raise NotRun(WHY_DRAFTS_FIND)
     entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
     if any(m is None for m in entries):
         raise NotRun(WHY_DRAFTS_FIND)
-    return [(m.group(4), m.group(3).decode("ascii")) for m in entries
-            if m.group(1) in FILE_MODES and m.group(2) == b"blob"]
+    return [(m.group(4), m.group(3).decode("ascii") if m.group(1) in FILE_MODES else None) for m in entries
+            if m.group(1) in FILE_MODES + (b"120000",) and m.group(2) == b"blob"]
 
 
 def _rd_blob(specs, oid):
@@ -8554,7 +8553,7 @@ def _rd_blob(specs, oid):
 
 
 def _rd_candidates(files, named):
-    """--find's candidates among `files`, a commit's regular files as _rd_files gives them: (rows, beyond), rows the
+    """--find's candidates among `files`, a commit's files and links as _rd_files gives them: (rows, beyond), rows the
     (path, object id) of each release-notes.md under specifications/ in _release_path's class that `named` does not
     hold, and beyond the object id of each outside that class, whose path is never printed (_rd_outside counts them)."""
     rows, beyond = [], []
@@ -8579,15 +8578,15 @@ def _rd_holding(rows, read, version, room):
     """--find's answer over its candidates, `rows` as (path, object id): (found, doubtful) -- found each one a heading
     of `version` stands in, as _rd_entry takes a file read, (path, bytes, parts); doubtful {"path", "reason"} for each
     that may hold a draft of it and is not read as one. `read(object id)` gives a candidate's bytes, or too-large or
-    not-read, its reason then, whether or not it holds the version's text; and so is too-large-total the reason of one
-    longer than `room`, the bytes left for found files, which a found one alone uses up. Any other that does not hold
-    that text is passed over. One that does, and that _rd_content refuses, has that refusal's reason; and one it reads,
-    no heading of `version` in it, is passed over too, save where a level-1 heading outside the version class holds that
-    text, as # 2.4 — 2026-12-01 does for 2.4: heading, since its drafts are likely the version's, under a heading no
-    release is filed by. It makes no git call."""
+    not-read, its reason then, whether or not it holds the version's text; link is the reason of one with no object id,
+    a symbolic link; and so is too-large-total the reason of one longer than `room`, the bytes left for found files,
+    which a found one alone uses up. Any other that does not hold that text is passed over. One that does, and that
+    _rd_content refuses, has that refusal's reason; and one it reads, no heading of `version` in it, is passed over too,
+    save where a level-1 heading outside the version class holds that text, as # 2.4 — 2026-12-01 does for 2.4: heading,
+    since its drafts are likely the version's, under a heading no release is filed by. It makes no git call."""
     found, doubtful = [], []
     for path, oid in rows:
-        data = read(oid)
+        data = "link" if oid is None else read(oid)
         reason = data if isinstance(data, str) else "too-large-total" if len(data) > room else None
         if reason is None:
             if not _rd_holds(data, version):
@@ -8611,10 +8610,10 @@ def _rd_holding(rows, read, version, room):
 
 def _rd_outside(beyond, read, version):
     """How many of `beyond`, _rd_candidates' object ids of the files at a path never printed, may hold a draft of the
-    version: their bytes hold its text, or `read` does not give them."""
+    version: their bytes hold its text, or `read` does not give them, or they are symbolic links."""
     count = 0
     for oid in beyond:  # one file's bytes held at a time
-        data = read(oid)
+        data = "link" if oid is None else read(oid)
         count += isinstance(data, str) or _rd_holds(data, version)
     return count
 
@@ -21007,9 +21006,9 @@ def case_release_drafts_doubtful(tmp):
     level-1 heading outside the version class holds the text, and not where a comment in a code block, the file's title
     or a heading in the class does; and, whether they hold it or not, one whose blob the clone lacks (not-read), one
     above 1 MiB (too-large), and one past what the named files and the found ones before it leave of DRAFTS_TOTAL_CAP
-    (too-large-total), of which a file passed over, or doubtful, uses none. A path outside the class is counted in
-    outside where its bytes hold the text or cannot be read, and printed nowhere. A named file is refused as without
-    --find."""
+    (too-large-total), of which a file passed over, or doubtful, uses none; and a symbolic link of that name, whose
+    target git does not follow (link). A path outside the class is counted in outside where its bytes hold the text or
+    cannot be read, a link among them, and printed nowhere. A named file is refused as without --find."""
     paths = {k: "specifications/P-%s/release-notes.md" % k
              for k in ("bad", "bom", "ctl", "lone", "nul", "sec", "utf16")}
     specs, oid = _src(tmp, dict({RD_A: RD_24A.encode(), RD_C: RD_23.encode(), RD_D: RD_BAD.encode(),
@@ -21038,14 +21037,16 @@ def case_release_drafts_doubtful(tmp):
     _eq(_drafts_found(specs, oid), ([], [(names["date"], "heading"), (names["word"], "heading")], 0),
         "a heading outside the version class that holds the version")
 
-    over, gone, links = "specifications/L/release-notes.md", "specifications/G/release-notes.md", "specifications/K"
+    over, gone, link = ("specifications/%s/release-notes.md" % name for name in "LGK")
     big = b"x" * DRAFTS_FILE_CAP
     for name, text in (("held", b"# 2.4\n"), ("not-held", b"# 2.3\n")):  # the text test is not reached by either
         specs, oid = _src(tmp, {RD_A: RD_24A.encode(), over: text + big, gone: text + b"\nlacked\n",
-                                links + "/release-notes.md": "../PRD-2.4/release-notes.md"}, name)  # a link: none
+                                link: "../A/notes.md", "specifications/a b/release-notes.md": "../A/notes.md",
+                                "specifications/K/notes.md": "release-notes.md"}, name)
         blob = _fx(specs, "rev-parse", oid + ":" + gone).strip()
         os.remove(os.path.join(specs, ".git", "objects", blob[:2], blob[2:]))
-        _eq(_drafts_found(specs, oid), ([RD_A], [(gone, "not-read"), (over, "too-large")], 0), name)
+        _eq(_drafts_found(specs, oid), ([RD_A], [(gone, "not-read"), (link, "link"), (over, "too-large")], 1), name)
+        _drafts_refused(tmp, specs, oid, [link], {"refused": "file", "path": link, "reason": "not-regular"})
 
     first, last = "specifications/A0/release-notes.md", "specifications/Z/release-notes.md"
     files = {first: RD_23, RD_A: RD_24A, RD_B: RD_24B, RD_D: RD_BAD, last: RD_24A}
