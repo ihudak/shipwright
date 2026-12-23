@@ -17,8 +17,8 @@ gpg, merge driver or hook. A call on a scratch index (its env sets GIT_INDEX_FIL
 writes, the fetches and the calls that run nothing (PLAIN) are plain git, and a subcommand in neither set is not run.
 Where the inert read can give only the unfiltered form of a file -- a filter driver applies to it, git-lfs say -- what
 is asked of it is answered from what the index recorded of the file, or not at all (changed_paths, status_records,
-worktree_blob, worktree_form, write_from). In a partial clone an object the clone lacks is never fetched and never read
-as absent (partial, blob).
+worktree_blob, worktree_form, write_from). In a partial clone an object the clone lacks is never fetched by a read and
+never read as absent (partial, blob); a fetch made on purpose brings what the reads after it need (fetch).
 
   session-branch.py --specs <root> mode --default <name>
   session-branch.py --specs <root> sync --branch <b> --default-ref <ref>
@@ -2254,9 +2254,54 @@ def _end_group(p, signum):
     return out or b"", err or b""
 
 
-def git_bounded(root, seconds, *args):
-    """git <args> at <root> as _command builds it, capped at <seconds>: the replay's fetch and push
-    (spec §3.1 condition 4, §3.4 step 3), capped as workflows-core:bounded-run caps a call. git runs in
+# lineage.py's fetch makes its log with the same four, by the same names; the selftest fails where they differ.
+_EACH_PARENT = ("-c", "log.diffMerges=separate")
+_NO_MAINTENANCE = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")
+_STOPS_A_FETCH = ("GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL", "GIT_TERMINAL_PROMPT")
+_DOCUMENTS = (":(top,glob)**/*.md", ":(top,glob)**/*.json")
+
+
+def _bringing(root, args):
+    """(argv, env) for the read `git <args>` that has git fetch what a partial clone lacks of what it reads: the inert
+    read less what stops a fetch, each variable as this process holds it, so the remote's transport alone runs, as under
+    a plain fetch; git's own maintenance, which ends a fetch and can run a hook, is off."""
+    read = _inert(root)
+    env = {k: v for k, v in read.env.items() if k not in _STOPS_A_FETCH}
+    env.update((k, os.environ[k]) for k in _STOPS_A_FETCH if k in os.environ)
+    return git_read.argv(read, *args, settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), env
+
+
+def fetch(root, seconds, *args, refs):
+    """git fetch <args>, a fetch made on purpose, capped at <seconds> (git_bounded); its CompletedProcess. In a partial
+    clone, once it has succeeded and under what is left of the cap, git then fetches what the clone lacks of the changes
+    <refs> hold since the commit they share, since no read here fetches: first the documents as each of <refs> and that
+    commit hold them, one request a ref, which a merge of them needs, then every version of every file changed since, one
+    request a commit, which branch-merged reads too. A ref that does not resolve is left out. All of that is best-effort:
+    where it fails or the cap ends it, what came stays, the result is still the fetch's, and a read that lacks an object
+    fails as before, naming the command that fetches the rest."""
+    started = time.monotonic()
+    done = git_bounded(root, seconds, "fetch", *args)
+    try:
+        if done.returncode != 0 or not partial(root):
+            return done
+        held = list(dict.fromkeys(tip for tip in (rev(root, ref) for ref in refs) if tip))
+        shared = git(root, "merge-base", "--octopus", *held, check=False) if len(held) > 1 else None
+    except NotRun:
+        return done
+    if shared is None or shared.returncode != 0:
+        return done
+    base, show = text(shared), ("-p", "--output=/dev/null")
+    for step in (*(("diff", *show, base, tip, "--", *_DOCUMENTS) for tip in held if tip != base),
+                 ("log", *show, "-m", "--format=", *held, "--not", base, "--")):
+        left = seconds - (time.monotonic() - started)
+        if left <= 0 or git_bounded(root, left, *step, bring=True).returncode != 0:
+            break
+    return done
+
+
+def git_bounded(root, seconds, *args, bring=False):
+    """git <args> at <root> as _command builds it, or as _bringing does with <bring>, capped at <seconds>, as
+    workflows-core:bounded-run caps a call (spec §3.1 condition 4, §3.4 step 3, for the replay's). git runs in
     a session of its own -- a process group of its own -- with no stdin and its output captured; at
     the cap the whole group gets SIGTERM, and SIGKILL KILL_AFTER seconds later where any of it is left.
     Never subprocess.run(timeout=), whose kill reaches git alone and leaves its transport child, and
@@ -2268,7 +2313,7 @@ def git_bounded(root, seconds, *args):
     git exits by itself, before the loop looks again, is left recorded and git's own result returned:
     the call has run to its end, and a push that landed is never reported as not pushed. Returns a
     CompletedProcess, its returncode 124 where the cap ended git."""
-    cmd, env = _command(root, args, None, ())
+    cmd, env = _bringing(root, args) if bring else _command(root, args, None, ())
     mine = {}
     for s in _SIGNALS:
         try:
@@ -2726,7 +2771,7 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
             for attempt in range(1, attempts + 1):
                 result["attempts"] = attempt
                 result["porcelain"] = None  # the last attempt's push alone: see the docstring
-                fetched = git_bounded(root, fetch_seconds, "fetch", "--no-tags", "origin", "+%s:%s" % (ref, remote))
+                fetched = fetch(root, fetch_seconds, "--no-tags", "origin", "+%s:%s" % (ref, remote), refs=(ref, remote))
                 if fetched.returncode != 0:
                     result["refused"] = {"reason": "fetch-failed", "path": None}
                     break

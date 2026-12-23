@@ -2286,7 +2286,7 @@ def _hp_probe(host, root, rec, default, flagged):
         return "none", None
     if flagged or not (rec or {}).get("offline") or not default:
         return "origin", None
-    if sb.git_bounded(root, FETCH_CAP, "fetch", "origin", default).returncode == 0:
+    if sb.fetch(root, FETCH_CAP, "origin", default, refs=("HEAD", "refs/remotes/origin/" + default)).returncode == 0:
         return "origin", None
     ls = sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--heads", "origin", "refs/heads/" + default)
     if ls.returncode != 0:

@@ -3974,5 +3974,69 @@
     "old": "_WHOLE_INDEX = (\"-c\", \"core.splitIndex=false\")",
     "new": "_WHOLE_INDEX = ()",
     "fails": "i_split_index_read:"
+  },
+  {
+    "id": "bring_none",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if done.returncode != 0 or not partial(root):",
+    "new": "        if True:",
+    "fails": "i_bring_land:"
+  },
+  {
+    "id": "bring_versions",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                 (\"log\", *show, \"-m\", \"--format=\", *held, \"--not\", base, \"--\")):",
+    "new": "                 ):",
+    "fails": "i_bring_merged:"
+  },
+  {
+    "id": "bring_documents",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    for step in (*((\"diff\", *show, base, tip, \"--\", *_DOCUMENTS) for tip in held if tip != base),",
+    "new": "    for step in (",
+    "fails": "i_bring_steps:"
+  },
+  {
+    "id": "bring_inert",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return git_read.argv(read, *args, settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), env",
+    "new": "    return [\"git\", \"-C\", root, *args], env",
+    "fails": "i_bring_land: the fetch ran a program"
+  },
+  {
+    "id": "bring_cap",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if left <= 0 or git_bounded(root, left, *step, bring=True).returncode != 0:",
+    "new": "        if git_bounded(root, left, *step, bring=True) is None:",
+    "fails": "i_bring_cap:"
+  },
+  {
+    "id": "bring_failed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if done.returncode != 0 or not partial(root):",
+    "new": "        if not partial(root):",
+    "fails": "i_bring_failed:"
+  },
+  {
+    "id": "bring_replay",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "fetched = fetch(root, fetch_seconds, \"--no-tags\", \"origin\", \"+%s:%s\" % (ref, remote), refs=(ref, remote))",
+    "new": "fetched = fetch(root, fetch_seconds, \"--no-tags\", \"origin\", \"+%s:%s\" % (ref, remote), refs=())",
+    "fails": "i_bring_replay:"
+  },
+  {
+    "id": "bring_start",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "refs=(mine, theirs, rec[\"default_ref\"]))",
+    "new": "refs=())",
+    "fails": "i_bring_start:"
   }
 ]

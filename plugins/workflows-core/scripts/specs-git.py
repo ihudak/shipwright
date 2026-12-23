@@ -7,7 +7,8 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
 §8.1's mode and the git helper exist once. Python standard library only.
 
 Every git call goes through session-branch.py's git helper, which makes a read inert (git-read.py): no program the
-repository's configuration names is run by it, and in a partial clone nothing is fetched by it. Where a filter driver
+repository's configuration names is run by it, and in a partial clone nothing is fetched by it: the fetch a run makes brings
+what its merges and branch-merged then read (session-branch.py's fetch). Where a filter driver
 applies to a file (git-lfs, say), a read cannot run it: status lists under unread, beside artifact or other, each path
 it could not tell was changed, and handoff-diff lists such a path under unread and in paths.
 
@@ -1353,7 +1354,7 @@ def resolve_default(root, fetch, fetched=None):
     ref = None if name is None else ("origin/" + name if remote == "origin" else "refs/heads/" + name)
     offline = False
     if fetch and remote == "origin" and name is not None:
-        done = sb.git_bounded(root, CAP, "fetch", "origin", name)
+        done = sb.fetch(root, CAP, "origin", name, refs=("HEAD", "refs/heads/" + name, "refs/remotes/origin/" + name))
         offline = done.returncode != 0
         if fetched is not None:
             fetched.append(done)
@@ -4196,8 +4197,8 @@ def _fetch(run):
         m = sb.mode(specs, rec["default"])
         rec["mode"], rec["session_branch"] = m["mode"], m["branch"] if m["mode"] == "on" else None
         if rec["session_branch"] and rec["remote"] == "origin":  # one fetch naming both would fail whole while origin lacks it
-            sb.git_bounded(specs, CAP, "fetch", "origin", "+refs/heads/%s:refs/remotes/origin/%s"
-                           % (rec["session_branch"], rec["session_branch"]))
+            mine, theirs = "refs/heads/" + rec["session_branch"], "refs/remotes/origin/" + rec["session_branch"]
+            sb.fetch(specs, CAP, "origin", "+%s:%s" % (mine, theirs), refs=(mine, theirs, rec["default_ref"]))
     left = rec["b4_left"]
     if left and not misrooted and branch_key(left, _run_keys(rec))["key"]:
         def current():

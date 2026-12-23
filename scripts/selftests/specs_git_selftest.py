@@ -30950,7 +30950,7 @@ exit 3
               "i_submodule_inside: a submodule changed inside is not listed (%r)" % got)
 
         # --- a partial clone: a read that lacks an object says what fetches it, and then the call runs ---
-        for which in ("land", "replay"):
+        for which in ("land",):
             fb = "specifications/PRD-A-1-x/follow-ups.md"
             up = new_repo(base, "note-%s-up" % which)
             up.write(fb, "- [ ] one\n")
@@ -30967,15 +30967,10 @@ exit 3
             up.commit_all("theirs")
             up.git("push", "-q", origin, "main")
             c.git("fetch", "-q", "origin")
-            if which == "land":
-                c.git("switch", "-q", "-c", "prd/A-1-x")
-                c.write(fb, "- [ ] one\n- [ ] ours\n")
-                args = (me, "--specs", here, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main",
-                        "--command", "/specify")
-            else:
-                c.write(fb, "- [ ] one\n- [ ] ours\n")
-                c.commit_all("ours")
-                args = (os.path.join(HERE, "session-branch.py"), "--specs", here, "replay", "--branch", "main")
+            c.git("switch", "-q", "-c", "prd/A-1-x")
+            c.write(fb, "- [ ] one\n- [ ] ours\n")
+            args = (me, "--specs", here, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main",
+                    "--command", "/specify")
             def call():
                 return subprocess.run([sys.executable, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                       env=clean_env_inert("s-note-" + which, os.path.join(base, "home-" + which)))
@@ -30990,6 +30985,126 @@ exit 3
                 check(fetched.returncode == 0 and again.returncode == 0 and "partial clone" not in out,
                       "i_partial_note_%s_run: the call after the fetch does not succeed (%r, %r)"
                       % (which, fetched.stderr[-300:], out[:600]))
+
+        # --- a partial clone: the fetch a run makes brings what a landing, a merge and branch-merged then read ---
+        fb, pic = "specifications/PRD-A-1-x/follow-ups.md", "specifications/PRD-A-1-x/pic.bin"
+        for which in ("land", "sync", "merged", "replay"):
+            for already in (False, True):  # with True, the user's own fetch brought the commits before the run's
+                name = "bring-%s-%d" % (which, already)
+                up = new_repo(base, name + "-up")
+                up.write(fb, "- [ ] one\n")
+                up.write("specifications/PRD-A-1-x/prd.md", "prd\n")
+                up.commit_all("one")
+                origin = os.path.join(base, name + ".git")
+                subprocess.run(["git", "clone", "-q", "--bare", up.path, origin], check=True)
+                for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+                    subprocess.run(["git", "-C", origin, "config", key, "true"], check=True)
+                here = os.path.join(base, name)
+                subprocess.run(["git", "clone", "-q", "--filter=blob:none", "file://" + origin, here], check=True)
+                c = Repo(here)
+                for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
+                             ("diff.external", mark + " diffext"), ("log.showSignature", "true"), ("gpg.program", gpg)):
+                    c.git("config", k, v)
+                if which == "merged":
+                    c.git("switch", "-q", "-c", "prd/A-1-x")
+                    for text in ("prd, first\n", "prd, second\n"):
+                        c.write("specifications/PRD-A-1-x/prd.md", text)
+                        c.commit_all(text.strip())
+                    up.write("specifications/PRD-A-1-x/prd.md", "prd, second\n")
+                    up.commit_all("squashed")
+                elif which == "sync":
+                    sb.create_at(here, "session/aa", "origin/main")
+                    c.write(fb, "- [ ] one\n- [ ] ours\n")
+                    sb.commit(here, "session/aa", "origin/main", "ours")
+                elif which == "replay":
+                    c.write(fb, "- [ ] one\n- [ ] ours\n")
+                    c.commit_all("ours")
+                else:
+                    c.git("switch", "-q", "-c", "prd/A-1-x")
+                    c.write(fb, "- [ ] one\n- [ ] ours\n")
+                for line in ("then theirs", "theirs"):  # a version between the two, which only a log shows
+                    up.write(fb, "- [ ] one\n- [ ] %s\n" % line)
+                    up.write(pic, line + "\0")
+                    up.commit_all(line)
+                up.git("push", "-q", origin, "main")
+                marked()
+
+                def act():
+                    if which == "merged":
+                        return branch_merged(here, "HEAD", "origin/main")
+                    if which == "sync":
+                        return sb.sync(here, "session/aa", "origin/main")
+                    args = (("specs-git.py", "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify")
+                            if which == "land" else ("session-branch.py", "replay", "--branch", "main"))
+                    r = subprocess.run([sys.executable, os.path.join(HERE, args[0]), "--specs", here, *args[1:]],
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       env=clean_env_inert("s-" + name, os.path.join(base, "home-" + name)))
+                    out = (r.stdout + r.stderr).decode("utf-8", "replace")
+                    if r.returncode or "partial clone" in out:
+                        raise NotRun(out)
+                    return out
+                if already:
+                    c.git("fetch", "-q", "origin")
+                    if which != "replay":
+                        said = raised(act)
+                        check(said is not None and "partial clone" in said, "i_bring_%s_fixture: nothing is missing (%r)" % (which, said))
+                if which != "replay":  # which makes a fetch of its own
+                    d = resolve_default(here, True)
+                    check(d["offline"] is False, "i_bring_%s: the fetch failed" % which)
+                got = []
+                said = raised(lambda: got.append(act()))
+                at = {"land": "main", "sync": "session/aa", "replay": "main"}.get(which)
+                held = c.git("show", "--no-ext-diff", "%s:%s" % (at, fb)) if at and said is None else None
+                check(said is None and (got[0] == {"merged": True, "test": 3} if which == "merged" else
+                                        "theirs" in held and "ours\n" in held + "\n"),
+                      "i_bring_%s: the run's own fetch did not bring what it needs, commits fetched before %s (%r, %r)"
+                      % (which, already, said and said[:400], got or held))
+                check(marked() == [], "i_bring_%s: the fetch ran a program the configuration names" % which)
+        # a run's start, in session-branch mode: what another clone pushed to the user's session branch comes with it
+        c.git("reset", "-q", "--hard", "origin/main")
+        sb.create_at(here, "session/aa", "origin/main")
+        mate = os.path.join(base, "bring-mate")
+        subprocess.run(["git", "clone", "-q", origin, mate], check=True)
+        m = Repo(mate)
+        m.git("switch", "-q", "-c", "session/aa")
+        m.write(fb, "- [ ] one\n- [ ] theirs\n- [ ] from another clone\n")
+        subprocess.run(["git", "-C", mate, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "m"], check=True)
+        m.git("push", "-q", "origin", "session/aa")
+        c.git("config", "workflows.sessionBranch", "true")
+        env = clean_env_inert("s-bring-start", os.path.join(base, "home-bring-start"))
+        got = cli("--specs", here, "start", "--command", "/feedback", env=dict(env, SPECS_PATH=here, GIT_USER_INITIALS="aa"))
+        seen = subprocess.run(["git", "-C", here, "cat-file", "-e", m.git("rev-parse", "session/aa:" + fb)], stderr=subprocess.DEVNULL,
+                              env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).returncode
+        check(got.get("session_branch") == "session/aa" and seen == 0,
+              "i_bring_start: a start does not bring what origin's session branch holds (%r)" % got)
+        c.git("config", "--unset", "workflows.sessionBranch")
+        for name in ("_EACH_PARENT", "_NO_MAINTENANCE", "_STOPS_A_FETCH"):
+            check(getattr(sb, name) == getattr(_load_module("lineage"), name),
+                  "i_bring_settings: %s is not what lineage.py's fetch takes" % name)
+
+        # a whole clone fetches as before, in one call; and what the cap leaves nothing of is not tried
+        whole = os.path.join(base, "bring-whole")
+        subprocess.run(["git", "clone", "-q", origin, whole], check=True)
+        real, calls = sb.git_bounded, []
+        try:
+            sb.git_bounded = lambda *a, **kw: calls.append((a[2], kw)) or real(*a, **kw)
+            sb.fetch(whole, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            check(calls == [("fetch", {})], "i_bring_whole: a whole clone's fetch is more than one call (%r)" % calls)
+            c.git("reset", "-q", "--hard", "HEAD~1")
+            del calls[:]
+            sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            check([call[0] for call in calls] == ["fetch", "diff", "log"], "i_bring_steps: (%r)" % calls)
+            del calls[:]
+            sb.git_bounded = lambda *a, **kw: calls.append((a[2], a[1])) or subprocess.CompletedProcess(a, 0 if a[2] == "fetch" else 124, b"", b"")
+            done = sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            check([call[0] for call in calls] == ["fetch", "diff"] and calls[1][1] <= 60 and done.returncode == 0,
+                  "i_bring_cap: a step after the cap is reached, or the fetch reads as failed (%r)" % calls)
+            sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or subprocess.CompletedProcess(a, 128, b"", b"")
+            del calls[:]
+            sb.fetch(here, 60, "origin", "gone", refs=("HEAD", "origin/main"))
+            check(calls == ["fetch"], "i_bring_failed: a call after a fetch that failed (%r)" % calls)
+        finally:
+            sb.git_bounded = real
 
         # --- what these scripts quote of git carries no credential: a stand-in prints one, since no read here fetches ---
         fake = os.path.join(base, "quote-bin")
