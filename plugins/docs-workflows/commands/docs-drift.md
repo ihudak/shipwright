@@ -195,7 +195,7 @@ Run flags: [the `Run flags: …` line, repeated, whenever Phase 0 printed one �
 
 ### Target
 Docs repo: <resolved directory>  (resolved via: <the rung that answered>)   Top level: <top>
-Not origin's default: [one for each such clone: <clone>: compared at <name>, which origin keeps, while its default is now <other> — where your pages follow <other>, run git -C '<clone>' remote set-head origin --auto, then this command again — omit this line otherwise]
+Not origin's default: [one for each such clone: <clone>: compared at <name>, which origin keeps, while its default is now <other> — where your pages follow <other>, run git -C '<clone>' fetch origin '+refs/heads/<other>:refs/remotes/origin/<other>' && git -C '<clone>' remote set-head origin '<other>', then this command again — omit this line otherwise]
 Profile rewritten: [`.dev-workflows/docs-profile.yml`, rewritten without the user part by this run's redaction — commit it — only where Phase 2's redaction printed its credential line; omit this line otherwise]
 Left behind: [a scratch path the scratch test refused — omit this line otherwise]
 
