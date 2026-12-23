@@ -173,8 +173,8 @@ is opened only where another differs, for own. A file that may hold a draft and 
 page reads as unchanged; and so has one that the evidence names and that was opened, where none of its headings is the
 version while one is it but for a date, a word or a v, whether or not it held a draft of it before.
 A limit, which --find has too: a folder there that is a link or a submodule is not entered, and is named nowhere. Another:
-a page whose surface was given another version's title since can read as unchanged, where no file that its evidence names
-changed.
+a page whose surface was given another version's title since can read as unchanged, since it is compared by that version's
+drafts.
 
 causes holds every cause found, whatever the state. A page's own has entry, repo and path null: the word page() gives,
 or version. Either is the only cause of its page, whose evidence is then not looked at. An entry's holds its position
