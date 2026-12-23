@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.58.1] — 2026-12-23
+
+### Fixed
+
+- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. Names without accents were never affected.
+
 ## [1.58.0] — 2026-12-23
 
 Install with `workflows-core` 1.128.0 or later.
