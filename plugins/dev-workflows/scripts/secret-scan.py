@@ -37,6 +37,8 @@ protection to trip on.
 """
 
 import argparse
+import codecs
+import collections
 import importlib.util
 import io
 import json
@@ -49,18 +51,20 @@ import time
 
 # --- content rules: (name, compiled regex, index of the group holding the value) ---
 # Group 0 is the whole match. A rule whose value is its own match uses 0.
+# re.ASCII where a rule holds a \b: without it, a letter of any script beside a token is part of its word,
+# and the token is missed. Not on the URL and assignment rules: their \s and \w mean every script's.
 CONTENT_RULES = [
     ("private-key", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----"), 0),
-    ("aws-access-key-id", re.compile(r"\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[A-Z0-9]{16}\b"), 0),
-    ("github-token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})"), 0),
-    ("gitlab-token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"), 0),
-    ("slack-token", re.compile(r"\bxox[abprse]-[A-Za-z0-9-]{10,}"), 0),
+    ("aws-access-key-id", re.compile(r"\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[A-Z0-9]{16}\b", re.ASCII), 0),
+    ("github-token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})", re.ASCII), 0),
+    ("gitlab-token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}", re.ASCII), 0),
+    ("slack-token", re.compile(r"\bxox[abprse]-[A-Za-z0-9-]{10,}", re.ASCII), 0),
     ("slack-webhook", re.compile(r"https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+"), 0),
-    ("stripe-key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"), 0),
-    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}"), 0),
-    ("npm-token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), 0),
-    ("llm-api-key", re.compile(r"\bsk-(?:ant-(?:api|admin)\d{2}-|proj-)[A-Za-z0-9_-]{20,}|\bsk-[A-Za-z0-9]{48}\b"), 0),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"), 0),
+    ("stripe-key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}", re.ASCII), 0),
+    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}", re.ASCII), 0),
+    ("npm-token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b", re.ASCII), 0),
+    ("llm-api-key", re.compile(r"\bsk-(?:ant-(?:api|admin)\d{2}-|proj-)[A-Za-z0-9_-]{20,}|\bsk-[A-Za-z0-9]{48}\b", re.ASCII), 0),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", re.ASCII), 0),
     ("url-credentials", re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z0-9+.-]+://[^\s/:@'\"]+:([^\s/@'\"]+)@[^\s/'\"]+"), 1),
 ]
 
@@ -228,7 +232,7 @@ SHAPE = ("--no-color", "--text", "--src-prefix=a/", "--dst-prefix=b/")
 # repeated over a whole run took 100 bytes a character.
 PRINTABLE = re.compile(rb"(?:[\t\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]{1,3}){8}(?:[\t\x20-\x7e]+|[\xc2-\xf4][\x80-\xbf]{1,3})*")
 # Text of two bytes a character, or of four, as UTF-16 and UTF-32 write it, told by four ASCII ones.
-WIDE = ((2, re.compile(rb"(?:[\t\x20-\x7e]\0){4}")), (4, re.compile(rb"(?:[\t\x20-\x7e]\0{3}){4}")))
+WIDE = ((2, "utf-16", re.compile(rb"(?:[\t\x20-\x7e]\0){4}")), (4, "utf-32", re.compile(rb"(?:[\t\x20-\x7e]\0{3}){4}")))
 SUBMODULE = "a submodule: what the commit it moves to holds was not read"
 UNLISTED = ("git lists no change to it by this name, as for a submodule changed only inside, or a folder: what "
             "changed there may not have been read")
@@ -339,38 +343,66 @@ def scan_file(full, path, hits, dismissed):
     if not os.path.islink(full) and not os.path.isfile(full):  # opening a pipe would wait for its writer
         raise OSError("not a regular file")
     with io.BytesIO(os.fsencode(os.readlink(full))) if os.path.islink(full) else open(full, "rb") as lines:
+        order = byte_order(lines.read(4))
+        lines.seek(0)
         for lineno, raw in enumerate(lines, 1):
-            scan_bytes(path, lineno, raw.removesuffix(b"\n"), hits, dismissed)
+            scan_bytes(path, lineno, raw.removesuffix(b"\n"), order, hits, dismissed)
 
 
-def scan_bytes(path, lineno, raw, hits, dismissed):
-    """Scan one line as git prints it; where it holds a NUL, its printable text."""
+def byte_order(raw):
+    """The byte order of the wide text a file holds, by the mark its first line begins with; None where it has none."""
+    for order, marks in (("-le", (codecs.BOM_UTF16_LE,)), ("-be", (codecs.BOM_UTF16_BE, codecs.BOM_UTF32_BE))):
+        if raw.startswith(marks):  # UTF-32's little-endian mark begins with UTF-16's
+            return order
+    return None
+
+
+def scan_bytes(path, lineno, raw, order, hits, dismissed):
+    """Scan one line as git prints it; where it holds a NUL, its printable text, and its wide text. `order` is its file's
+    byte order, None where it is not known: the line is then read in both. ASCII reads the same in either, so what more
+    than one reading finds counts once. The wrong one can take in the letter at a token's end: it then reports a longer
+    word that holds one, or a token twice, one character shorter."""
     if b"\0" not in raw:
-        texts = [raw.decode("utf-8", "replace")]
+        readings = [[raw.decode("utf-8", "replace")]]
     else:
-        texts = [run.decode("utf-8", "replace") for run in PRINTABLE.findall(raw)]
-        for size, pattern in WIDE:
-            if pattern.search(raw):  # each character's low byte: Latin text whole, whatever else the line holds
-                texts += [raw[i::size].decode("latin-1") for i in range(size)]
-    for text in texts:
-        scan_line(path, lineno, text, hits, dismissed)
+        readings = [[run.decode("utf-8", "replace") for run in PRINTABLE.findall(raw)]]
+        for size, codec, pattern in WIDE:
+            # The line ends at the byte 0x0a, inside a character of either byte order: a character cut there has the
+            # rest of its NULs back, and where one begins is read off the ASCII ones.
+            whole = b"\0" * (size - 1) + raw + b"\0" * (size - 1)
+            for start in sorted({m.start() % size for m in pattern.finditer(whole)}):
+                for end, first in ("-le", start), ("-be", (start + 1) % size):
+                    if order in (None, end):
+                        readings.append([whole[first:].decode(codec + end, "replace")])
+    found, passed = collections.Counter(), collections.Counter()
+    for texts in readings:
+        got, known = [], {}
+        for text in texts:
+            scan_line(path, lineno, text.strip("\0\ufeff"), got, known)  # a byte order mark is no part of the line
+        found |= collections.Counter((h["rule"], h["preview"]) for h in got)
+        passed |= collections.Counter(known)
+    hits += [{"path": path, "line": lineno, "rule": rule, "preview": preview} for rule, preview in found.elements()]
+    for key, n in passed.items():
+        dismissed[key] = dismissed.get(key, 0) + n
 
 
 def scan_patch(out, hits, dismissed):
     """Scan the lines a -U0 patch adds. `out` gives its lines, as bytes."""
     # Inside a hunk, lines are counted off its header, never parsed as headers: an
     # added line whose text begins "++ " reads "+++ " in the diff.
-    path, lineno, old_left, new_left = None, 0, 0, 0
+    path, order, lineno, old_left, new_left = None, None, 0, 0, 0
     for raw in out:
         raw = raw[:-1] if raw.endswith(b"\n") else raw
         if raw.startswith(b"diff --git "):
             old_left = new_left = 0  # a new file: whatever the last hunk left uncounted ends here
-            path = None
+            path = order = None
             continue
         if old_left > 0 or new_left > 0:
             if raw.startswith(b"+"):
+                if lineno == 1:
+                    order = byte_order(raw[1:])
                 if path:
-                    scan_bytes(path, lineno, raw[1:], hits, dismissed)
+                    scan_bytes(path, lineno, raw[1:], order, hits, dismissed)
                 lineno += 1
                 new_left -= 1
             elif raw.startswith(b"-"):
@@ -496,6 +528,36 @@ def selftest_reads(failures):
         g(repo, "add", "-A")
         expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1), ("mixed.txt", 1),
                                                            ("late.py", 2), ("late.py", 3))})
+
+        # A token beside a byte order mark or a letter of another script, in each encoding: found, and once; a longer
+        # word that holds it, never; the documentation's key, dismissed once.
+        gh, aws = "gh" + "p_" + "A1b2C3d4" * 5, "AK" + "IA" + "Q7W3E5R7T9Y1U3I5"
+        repo = new_repo(os.path.join(tmp, "beside"))
+        want = set()
+        for enc in "utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be":
+            for i, token in enumerate((gh, aws)):
+                for what, text in (("mark", "\ufeff%s\n"), ("start", "%s\n"), ("second", "\ufeffhello there\r\n%s\r\n"), ("last", "a = 1\n%s"),
+                                   ("script", "\u540d\u524d%s\u3002\n"), ("cut", "\ufeff\u4e0a%s\u4e0a\n"), ("accent", "\u00e9%s\u00e9\n"),
+                                   ("no", "\ufeffx%s\nx%s_\n\u524dx%s\n"), ("doc", "\ufeffAKIAIOSFODNN7" + "EXAMPLE\nAKIAIOSFODNN7" + "EXAMPLE\n"),
+                                   ("doc-unmarked", "AKIAIOSFODNN7" + "EXAMPLE\n")):
+                    name = "%s-%s%d.txt" % (what, enc, i)
+                    put(repo, name, text.replace("%s", token), enc)
+                    if what[:3] not in ("no", "doc"):
+                        want.add((name, ("github-token", "aws-access-key-id")[i]))
+        put(repo, "mark.yaml", "\ufeffpassword: Zx9Qw" + "!Er7Ty\n")
+        want.add(("mark.yaml", rule))
+        g(repo, "add", "-A")
+        r = scan(repo, [])
+        got = [(h["path"], h["rule"]) for h in r["hits"]]
+        if sorted(got) != sorted(want):
+            failures.append("beside: missed %r, not expected %r" % (sorted(want - set(got)), sorted(set(got) - want) or len(got) - len(want)))
+        if r["dismissed"] != {"aws-access-key-id": 30}:
+            failures.append("beside: dismissed %r" % r["dismissed"])
+        g(repo, "commit", "-q", "-m", "base")  # one file's mark says nothing of the next file, whose first line is not shown
+        put(repo, "start-utf-16-be0.txt", "\ufeffa = 1\n", "utf-16-le")
+        put(repo, "start-utf-16-be1.txt", aws + "\n\u540d\u524d" + aws + "\u3002\n", "utf-16-be")
+        expect("beside, a file after a marked one", repo, ["start-utf-16-be0.txt", "start-utf-16-be1.txt"],
+               {("start-utf-16-be1.txt", 2, "aws-access-key-id")})
 
         # A named file that left the index and not the work tree, which a commit of its path records: by rm --cached,
         # and by a move with another file in its place. One that is gone from both, and one only written again.

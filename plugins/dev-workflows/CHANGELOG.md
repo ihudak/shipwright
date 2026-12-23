@@ -15,7 +15,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **SECURITY: the secret scan missed every secret in a file git calls binary, and reported nothing found.** An attribute such as `*.min.js -diff`, a setting, or a byte with the value zero is enough for that. It now reads the text of such a file, UTF-16 text included.
+- **SECURITY: the secret scan missed every secret in a file git calls binary, and reported nothing found.** An attribute such as `*.min.js -diff`, a setting, or a byte with the value zero is enough for that. It now reads the text of such a file, UTF-16 and UTF-32 text included.
+- **SECURITY: the secret scan missed a token that touches a letter outside ASCII**, such as a Chinese character, or the byte order mark that PowerShell's `>` writes at the start of a file; and a password in the first line of a marked YAML or `.env` file.
 - **SECURITY: the secret scan did not read a file the run took out of git's index and left on disk**, which a commit made path by path records again.
 - **SECURITY: a `json.py` lying in the folder you work in ran at every prompt you typed**, whatever the prompt said: the hook's Python looked there first. A cloned repository can carry such a file. The hooks of `product-workflows` and `workflows-core` have the same fault, still open.
 - **A long line of dotted or dashed text no longer holds the secret scan up**: 100 KB of it took 16 seconds.
