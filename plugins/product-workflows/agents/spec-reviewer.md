@@ -22,7 +22,7 @@ The caller passes:
 
 - **`applicable_ard`** (optional) — the resolved ARD `AD#N` invariants when `/specify` resolved an ARD (Phase 2.5); absent when no ARD exists. Enables the conditional ARD-conformance check below.
 - **`contracts`** (optional) — the PRD-level ARD's `## Contracts` rows and its `components`, passed on a PRD-level spec of a multi-component PRD only. Enables the conditional contract-citation check below.
-- **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction` or `note`). Enables the conditional revision check below. Absent on a `/specify` run.
+- **`Base`** and **`Change list`** (optional, together — `/update-spec` only) — the absolute path to the archived copy of the specification the run revised, and the run's confirmed change list: each item with its ID, its kind (`wording`, `meaning`, `withdrawn` or `new`) and its source (`upstream <input>`, `correction`, `note` or `review`). Enables the conditional revision check below. Absent on a `/specify` run.
 
 ## Review method
 
@@ -74,7 +74,13 @@ The caller passes:
 - **Revision (conditional — only when `Base` and `Change list` are provided; otherwise skip silently):**
   read the base and compare. A difference between base and result outside the change list's items →
   `BLOCKER` where it changes a live item's meaning, else `MINOR`; an item the list calls `wording`
-  whose meaning changed → `BLOCKER` (a change of meaning takes a new ID and supersedes the old one); an
+  whose meaning changed → `BLOCKER` (a change of meaning takes a new ID and supersedes the old one), by
+  the test of `specification-format.md` § Identifier conventions: name the case the two texts decide
+  differently; a live item of the base one of whose own cases (that section's *An item's own cases*, which says
+  when a story's meaning changes) the result decides otherwise with
+  its own text untouched — a new or changed item overrides, narrows or widens it, an exception to it
+  was made or taken away, an ID it cites changed or was withdrawn, a term it uses was redefined —
+  still live under its own ID → `BLOCKER`; an
   ID renumbered or reused, or a superseded or withdrawn item's text changed → `BLOCKER` — save its open-question lines, which an update ticks when it adopts or declines them (`specification-format.md` § Notes other commands write); `Version`
   not one above the base's, or `Created`, `Author` or `Published` changed → `MAJOR`.
 
