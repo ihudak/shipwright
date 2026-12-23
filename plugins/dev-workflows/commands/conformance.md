@@ -933,8 +933,8 @@ stops on one that has not merged; but neither reads this run's copy of it until 
 then works from the text without this run's note:
 - `/docs-workflows:document <PRD-KEY>` takes its content from `prd.md`, `specification.md` and `epic.md`;
 - `/docs-workflows:release-notes <PRD-KEY>` takes its content from `prd.md` alone. From a
-  `specification.md` or an `epic.md` it takes at most the text of a requirement an open conformance entry
-  names, which a note leaves as it is, so an annotated one gives its offer no clause.
+  `specification.md` or an `epic.md` it takes only keys and the text of a requirement an open conformance
+  entry names, which a note leaves as they are, so an annotated one gives its offer no clause.
 
 Neither takes its content from an `ard.md` or an `ard-<area>.md`, which gives neither offer a clause. And
 where `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` exits non-zero, as on a specs tree
