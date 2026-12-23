@@ -262,7 +262,7 @@ advisory or degrade path that tests `current_model` for Opus tests it as an Opus
 model, the term this section defines. Examples that exist today: this rule; §9.1's
 advisory; `/implement`'s and `/fix`'s session-model gates; `/design`'s HARD gate and soft advisory and
 `/create-ard`'s HARD gate (§9.1); the stops in `/prd-proposal`, `/brd-proposal`,
-`/promote-decisions` and `/apply-decisions`; keyed `/document`'s orchestration advisory; `/conformance`'s note on
+`/promote-decisions`, `/apply-decisions` and `/init-architecture`; keyed `/document`'s orchestration advisory; `/conformance`'s note on
 its inline judgement steps; and the degrade paths of `/idea`, `/create-prd`,
 `/update-prd`, `/brd-interview`, `/brd-split` and `/brd-reconcile`. A Fable or Mythos
 session passes each.

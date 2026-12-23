@@ -77,7 +77,7 @@ Every stop still ends with the run's terminal commit of the specs repository, wh
 
 ## What it offers next
 
-It asks no next-step question. The final report ends with the one step that follows: once the ADR pull request is decided, run `/promote-decisions` again — that run records the outcome on the team records. Once an ADR is accepted and merged, [`/apply-decisions`](apply-decisions.md) carries it into the repository's chapters. The report also says the architecture clone is back on its default branch, to pull once that pull request merges.
+It asks no next-step question. The final report ends with the one step that follows: once the ADR pull request is decided, run `/promote-decisions` again — that run records the outcome on the team records. Once an ADR is accepted and merged, [`/apply-decisions`](apply-decisions.md) carries it into the repository's chapters. A project with no architecture repository gets one from [`/init-architecture`](init-architecture.md). The report also says the architecture clone is back on its default branch, to pull once that pull request merges.
 
 ## See also
 

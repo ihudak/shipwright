@@ -78,7 +78,7 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 Ask all three in one message, in prose, and wait for the answer:
 
 1. **What is the project called, and who approves its architecture decisions?** A role is enough, such as *the product architect*.
-2. **Which of these code clones belong to it?** List the git repositories directly under `${REPOS_PATH:-/workspace}`, by number, name and the date of their last commit, leaving out `<root>` and `$SPECS_PATH`; other paths may be typed. *None* is an answer: the radar is then left out.
+2. **Which of these code clones belong to it?** List the git repositories directly under each entry of `${REPOS_PATH:-/workspace}`, a colon-separated list, by number, name and the date of their last commit, leaving out `<root>` and `$SPECS_PATH`; other paths may be typed. *None* is an answer: the radar is then left out.
 3. **Which documents state its rules?** A contract, a technical specification, a security or accessibility policy, by path. *None* is an answer: no standard is then written. Say with it: `The standards will quote these documents, so name only ones that everybody who can read this repository may see.`
 
 Then check the answers, and ask again for whichever does not hold: each clone is a repository's top level, and no two answer to one name; each document is a readable file. Markdown, plain text and PDF are read as they are; for any other format, ask for a PDF export of it.

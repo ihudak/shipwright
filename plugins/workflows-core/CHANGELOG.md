@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.121.0] — 2026-12-23
+
+For `/product-workflows:init-architecture` (`product-workflows` 3.101.0; `dev-workflows` 4.73.12, whose pages change).
+
+### Added
+
+- **`architecture-chapters` §10**: standards drafted from documents — both agents' dispatches, the check that no section is passed over, the architect's approval.
+
+### Changed
+
+- **`chapter-planner` and `chapter-reviewer` take documents** in place of decided items: the first drafts one standard per area and returns every section's fate, the second holds the standards to the documents and looks for a rule no standard says.
+- `finish-architecture-branch` (`architecture-promotion` §11.1) takes a third caller, which commits part by part, and a repository with no remote.
+- The stops for a missing architecture repository name the command, `branch-naming`, `cost-emission`, `escalation-rules`, `feedback-emission`, `specs-repo-git` and `model-routing/classification` name it where they list their callers, and the family map draws it.
+
 ## [1.120.0] — 2026-12-22
 
 For `/product-workflows:apply-decisions` (`product-workflows` 3.100.0; `dev-workflows` 4.73.11, whose pages change).

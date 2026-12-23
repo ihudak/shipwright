@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.101.0] — 2026-12-23
+
+With `workflows-core` 1.121.0.
+
+### Added
+
+- **`/init-architecture`** sets up an architecture repository for a project that has none, in one run and one pull request. A foundation: guides, a catalog, a glossary, templates, ADR-0001 and the tests that hold them to one another. A radar, from the npm, Composer, Python and container files of the project's code. And standards, drafted only from the documents the architect names, each rule citing its section, each `active`, `draft` or left out as the architect decides. Every section of every document is accounted for. Patterns and principles are suggested, never written.
+- `scripts/architecture-init.py`, with its self-test, reads the repository's state and the package files, and writes the foundation and the radar. The foundation's files are in `scaffold/architecture/`.
+
+### Changed
+
+- `/apply-decisions` and `/promote-decisions` name `/init-architecture` where they find no architecture repository.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
 ## [3.100.0] — 2026-12-22
 
 With `workflows-core` 1.120.0.
