@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.102.0] — 2026-12-23
+
+Corrects 3.100.0's `/apply-decisions`, which could lose a decision without saying so. With `workflows-core` 1.123.0.
+
+### Fixed
+
+- **A decision that waits for an ADR to be superseded comes back** once it is, or once the ADR asked for is turned down. Only a review did; an ADR, a team decision or an ARD statement stayed settled for good. An accepted ADR that another accepted ADR supersedes is read as superseded, and the run says its status was not updated.
+- **An ARD section is found by any spelling of its name**, and one given twice is read twice; a heading no ARD has is reported. A heading spelled `Stack & Invariants` lost every statement under it in silence.
+- **A decision its ARD has withdrawn, superseded or reworded since the harvest** is named and left out, not offered as live. With no team knowledge base, the ARDs' decisions are named too.
+- **Dead decisions are found however a chapter cites them**: by an ADR's number where its file gives no id, by a link to its file, second in a list of `[AD#N]`; and so are a record whose ADR was rejected, the successor an ADR names only in its status text, and what `applied.yaml` says of a decision that is gone, cited or not.
+- **A request for a superseding ADR** reaches `/promote-decisions` with its whole text and the file it stands in, not its first 120 characters.
+- **A new review is no longer paired with an older, granted one** of the same artifact, which put the first one's exception at risk.
+- **A run that only moves or removes a dead citation can finish**, and an unmerged run is noticed whatever it changed.
+- A statement moved to another section of its ARD, or whose source only changed its line number, stays settled; text beside the governance baseline and an open review under a ticked one are read; an empty `applied.yaml` and one checked out with CRLF line endings are written, and its file mode is kept. A run over 140 ARDs takes 9 seconds rather than 66.
+- **`/create-ard`** ticks a refused review once its departure is corrected, and puts one back to you where the ADR it asked for was turned down.
+
+### Changed
+
+- **You see the text an edit takes out**, and the reviewer checks that it no longer holds. The row of decisions that stay with their team names each team decision, `apply all` no longer includes it, and the reviewer reads it. A clone behind origin stops the run.
+- `architecture-apply.py --needs-adr` takes `--specs` and `--specs-ref`; `--collect` gives `waited_for` on an item, `changed` on an unharvested ARD, `entries` on a stale citation and `why` on an orphan.
+
 ## [3.101.1] — 2026-12-23
 
 With `workflows-core` 1.122.0.

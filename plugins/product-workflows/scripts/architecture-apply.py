@@ -683,6 +683,17 @@ def _item(kind, source, text, path, line):
     return {"kind": kind, "source": source, "text": text, "digest": digest(text), "path": path, "line": line}
 
 
+def _adr_text(a):
+    return " ".join(("%s — %s" % (a["title"], a["decision"])).split())
+
+
+def _record_text(specs, sha, r):
+    """A record's title and Rule, or None where it has none; the Rule is kept in r."""
+    _, body = H.split_frontmatter(H.read(specs, sha, r["path"]))
+    r["rule"] = H.parse_fields("\n".join(body).split("\n## Applied in", 1)[0]).get("Rule")
+    return " ".join(("%s — %s" % (r["title"], r["rule"])).split()) if r["rule"] else None
+
+
 def _changed(d, rec):
     """How a decision's ARD differs from its record, harvested before, or None."""
     f = d["fields"]
@@ -706,9 +717,7 @@ def collect(specs, specs_ref, arch, arch_ref):
 
     def item(*args):
         items.append(_item(*args))
-    for r in recs.values():
-        _, body = H.split_frontmatter(H.read(specs, sha, r["path"]))
-        r["rule"] = H.parse_fields("\n".join(body).split("\n## Applied in", 1)[0]).get("Rule")
+    said = {rid: _record_text(specs, sha, r) for rid, r in recs.items()}
     for a in sorted(ards, key=lambda a: H.natural(a["key"])):
         text = H.read(specs, sha, a["path"])
         parsed, bad = H.parse_ard(text, a["path"])
@@ -730,7 +739,7 @@ def collect(specs, specs_ref, arch, arch_ref):
             if not a["decision"]:
                 problems.append(H.problem("no-decision", a["path"], 0, "an accepted ADR with no Decision section"))
                 continue
-            item("adr", a["id"], " ".join(("%s — %s" % (a["title"], a["decision"])).split()), a["path"], 0)
+            item("adr", a["id"], _adr_text(a), a["path"], 0)
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
         if r["status"] != "accepted" or rid in stood:
@@ -741,7 +750,7 @@ def collect(specs, specs_ref, arch, arch_ref):
             if not r["rule"]:
                 problems.append(H.problem("no-decision", r["path"], 0, "a record with no **Rule:**"))
                 continue
-            item("record", rid, " ".join(("%s — %s" % (r["title"], r["rule"])).split()), r["path"], 0)
+            item("record", rid, said[rid], r["path"], 0)
     items += [i for i in late if i["kind"] == "statement"] + [i for i in late if i["kind"] == "review"]
 
     ledger = _ledger_at(arch, asha)
@@ -842,18 +851,20 @@ def needs_adr(arch, arch_ref, specs=None, specs_ref=None):
     asha = H.resolve(arch, arch_ref)
     entries, problems = parse_ledger(_ledger_at(arch, asha) or "")
     adrs, known, _ = _organisation(arch, asha, H.list_files(arch, asha))
-    by, full = _by_name(adrs), {}
+    by, full = _by_name(adrs), {(a["id"], digest(_adr_text(a))): {"text": _adr_text(a)} for a in adrs}
     if specs:
         sha = H.resolve(specs, specs_ref)
         files = H.list_files(specs, sha)
         for a in H.discover_prd(specs, sha, files, set(files))[0]:
             full.update({(i["source"], i["digest"]): i for i in _ard_items(a["key"], a["path"], H.read(specs, sha, a["path"]), known)})
-        full.update({(rid, None): {"path": r["path"], "line": 0} for rid, r in S.load_records(specs, sha, files).items()})
+        for rid, r in S.load_records(specs, sha, files).items():
+            text = _record_text(specs, sha, r) or ""
+            full[(rid, digest(text))] = {"text": text, "path": r["path"], "line": 0}
     out = []
     for e in entries:
         if e["outcome"] != "needs-adr" or e["adr"] not in by or _over(e, by):
             continue
-        i = full.get((e["source"], e["digest"])) or full.get((e["source"], None)) or {}
+        i = full.get((e["source"], e["digest"]), {})
         out.append({"adr": by[e["adr"]]["id"], "source": e["source"], "text": i.get("text", e.get("text", "")), "path": i.get("path"), "line": i.get("line")})
     return {"entries": out, "problems": problems}
 
@@ -1345,6 +1356,13 @@ def selftest():
         check("the partner export cannot send a version header" in led and "https" not in led, "the ledger keeps the words, not the link: %s" % led)
         got = w.needs("--specs", w.sp, "--specs-ref", "main") or [{}]
         check(got[0].get("text", "").endswith("END") and got[0].get("path") == ARD_AT and got[0].get("line") == r[0]["line"], "the whole request, and where it stands: %r" % got)
+        rule = "rule 9, " + "at length " * 40 + "END"
+        commit(w.sp, {"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD9.md": rid(9, rule=rule)})
+        commit(w.ar, {"decisions/ADR-0005-e.md": adr(5, "accepted", "Said " + "at length " * 40 + "END")})
+        w.record([ent(i, "needs-adr", adr="ADR-0001") for i in w.out()["items"] if i["source"] in ("ACME-17-AD9", "ADR-0005")])
+        got = {e["source"]: e for e in w.needs("--specs", w.sp, "--specs-ref", "main") or []}
+        check([(got.get(k, {}).get("text", "")[-3:], got.get(k, {}).get("path")) for k in ("ACME-17-AD9", "ADR-0005")] == [("END", "architecture/decisions/ACME-17-AD9.md"), ("END", None)],
+              "a record's and an ADR's request is whole too: %r" % got)
         # two reviews of one artifact are two reviews
         w.record([ent(r[0], "applied", chapters=["ADR-0001"])])
         commit(w.sp, {ARD_AT: doc(("Open questions", "- [x] %s: %s\n- [ ] %s: a nightly job has no caller to send one\n" % (q1, long, q1)))})

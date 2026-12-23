@@ -31,9 +31,9 @@ Usage: `/product-workflows:apply-decisions [--list] [--skip-feedback] [--enforce
 2. `command -v python3` fails → stop: `/product-workflows:apply-decisions needs python3 — what is waiting is found by a bundled script.`
 3. Run `apply-guards` (§3). Its step 2 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run, and its step 3 collects (§1). Under `list_only`, its two questions — the unharvested decisions and the first run — are not asked: their facts are printed.
 
-Show: `architecture repository: <root> (the session's repository | $ARCHITECTURE_REPO_PATH; <branch> @ <short-sha>[, N behind origin])`; `decisions read at: <SPECS_PATH> (<default-ref> @ <short-sha>)`, with ` — no team knowledge base there: ADRs and ARDs only` where `team` is false; and `waiting: <a> ADRs, <r> team decisions, <s> ARD statements, <v> open reviews, <c> dead citations; <done> already settled in applied.yaml`.
+Show: `architecture repository: <root> (the session's repository | $ARCHITECTURE_REPO_PATH; <branch> @ <short-sha>[, N behind origin])`; `decisions read at: <SPECS_PATH> (<default-ref> @ <short-sha>)`, with ` — no team knowledge base there: ADRs, and ARDs' statements and reviews, but none of their decisions` where `team` is false; and `waiting: <a> ADRs, <r> team decisions, <s> ARD statements, <v> open reviews, <c> dead citations, <o> entries whose decision is gone; <done> already settled in applied.yaml`.
 
-**Under `list_only`**, print each item as `<n>. <source> — <its text, at most 200 characters>[ — cited in <chapter>, …]`, then the dead citations, the records waiting for their ADR, the unharvested ids and the problems, and end here.
+**Under `list_only`**, print each item as `<n>. <source> — <its text, at most 200 characters>[ — cited in <chapter>, …]`, then the dead citations, the orphans with their `why`, the records waiting for their ADR, the unharvested ids, each changed one with its `why`, and the problems, and end here.
 
 ## Phase 1 — Classify + model gate
 
@@ -106,7 +106,7 @@ Report:
 - the guard lines from Phase 0;
 - each item settled: its source, its outcome, the chapters it changed, and the reason where it changed none; the team-only row as one count with its file; the items a first run recorded as applied, with `their text was not compared`;
 - each exception, with when it ends;
-- each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine; `refused` — the ARD has to change, by the same run; `needs-adr` — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`;
+- each review: `applied` — `/product-workflows:create-ard <KEY>` ticks it at its next refine; `refused` — the ARD has to change, by the same run; `needs-adr`, a review's or another item's — `/product-workflows:promote-decisions` offers to supersede `<ADR id>`, and the item comes back here once that is done or turned down;
 - each decision refused though it is live in its ARD, which its ARD still has to settle;
 - what the code search found built, not built, or left unknown;
 - the rows left out, which come back next run; the items *not planned*; the records waiting for their ADR; the suggestions;
