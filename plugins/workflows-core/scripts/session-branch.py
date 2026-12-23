@@ -928,8 +928,8 @@ def changed_paths(root, ref, specs, relative=False):
 
 
 def _stored_file(root):
-    """This worktree's record of the working copies store_blob stored through a filter: path -> {blob, size, sha256},
-    the blob git stored and the size and hash of the bytes it was made from."""
+    """This worktree's record of the working copies store_blob stored through a filter: path -> {blob, size, sha256,
+    made}, the blob git stored, the size and hash of the bytes it was made from, and _made_with's answer then."""
     path = text(git(root, "rev-parse", "--git-path", "session-branch-stored.json"))
     return path if os.path.isabs(path) else os.path.join(root, path)
 
@@ -941,7 +941,32 @@ def _read_stored(root):
     except (OSError, ValueError):
         return {}
     return {p: e for p, e in value.items() if isinstance(e, dict) and isinstance(e.get("size"), int)
-            and all(isinstance(e.get(k), str) for k in ("blob", "sha256"))} if isinstance(value, dict) else {}
+            and all(isinstance(e.get(k), str) for k in ("blob", "sha256", "made"))} if isinstance(value, dict) else {}
+
+
+def _filters(root):
+    """({name: (clean, process)} for each filter driver the configuration gives either, {core.autocrlf and core.eol, as
+    set}), the last value of each key, as git takes them."""
+    last = {}
+    for entry in git(root, "config", "-z", "--list").stdout.decode("utf-8", "surrogateescape").split("\0"):
+        key, _, value = entry.partition("\n")
+        last[key] = value
+    names = {key[len("filter."):key.rindex(".")] for key in last if key.startswith("filter.") and key.count(".") > 1}
+    drivers = {n: tuple(last.get("filter.%s.%s" % (n, k), "") for k in ("clean", "process")) for n in names}
+    return {n: d for n, d in drivers.items() if any(d)}, {k: last.get(k) for k in ("core.autocrlf", "core.eol")}
+
+
+# What decides, with the filter's own work, the bytes git stores for a file.
+_CONVERSIONS = ("filter", "text", "crlf", "eol", "ident", "working-tree-encoding")
+
+
+def _made_with(root, path):
+    """What git would store <path> with now, as a hash: its attributes of _CONVERSIONS, core.autocrlf and core.eol, and
+    the clean and the process the configuration gives its filter driver. A program changed behind the same command is not
+    seen, as git's own index does not see it."""
+    said = git(root, "check-attr", "-z", *_CONVERSIONS, "--", path).stdout.decode("utf-8", "surrogateescape").split("\0")[2::3]
+    drivers, core = _filters(root)
+    return hashlib.sha256(json.dumps([said, core, drivers.get(said[0] if said else "")], sort_keys=True).encode()).hexdigest()
 
 
 def _bytes_of(root, path):
@@ -951,14 +976,15 @@ def _bytes_of(root, path):
 
 def _as_stored(root, path, opens=False):
     """The blob store_blob stored for <path>'s working copy, where the copy is, byte for byte, the one it was made from
-    -- or, with <opens>, begins with it -- and the repository still holds the blob; else None. No filter is run."""
+    -- or, with <opens>, begins with it -- git would store it with the same filter and conversions now (_made_with), and
+    the repository still holds the blob; else None. No filter is run."""
     held = _read_stored(root).get(path)
     if held is None:
         return None
     data = _bytes_of(root, path)
     same = data[:held["size"]] if opens else data
     if len(same) != held["size"] or hashlib.sha256(same).hexdigest() != held["sha256"] \
-            or git(root, "cat-file", "-e", held["blob"], check=False).returncode != 0:
+            or held["made"] != _made_with(root, path) or git(root, "cat-file", "-e", held["blob"], check=False).returncode != 0:
         return None
     return held["blob"]
 
@@ -967,10 +993,12 @@ def store_blob(root, path):
     """The blob of <path>'s working copy, stored for a commit or a landing: worktree_blob's, or, where a filter driver
     applies to a copy no record tells, the one `git add -- <path>` stores, that driver run -- the one call here that runs
     one, since storing a file for a commit is a write. It is that add, into a copy of the index, so git's own rules
-    decide, end-of-line conversion included; every other program the configuration names stays off. What it stored is
-    recorded (_stored_file), so that a later read knows the copy without the filter. NotRun where git add fails, as it
-    does where a required filter fails or is not installed, or where the file changed meanwhile: nothing but objects is
-    then written."""
+    decide, end-of-line conversion included; every other program the configuration names stays off. It is stricter than a
+    git add by hand in one thing: each driver with a clean or a process is taken as required, since git stores the file
+    as it stands where one that is not required fails or is missing, and this copy is then committed and pushed with
+    nobody looking. What it stored is recorded (_stored_file), so that a later read knows the copy without the filter.
+    NotRun where git add fails, the filter among the causes, or where the file changed meanwhile: nothing but objects is
+    then written, no record either."""
     try:
         return worktree_blob(root, path, write=True)
     except Filtered:
@@ -982,9 +1010,18 @@ def store_blob(root, path):
     settings = [(env.pop("GIT_CONFIG_KEY_%d" % i), env.pop("GIT_CONFIG_VALUE_%d" % i))
                 for i in range(int(env.get("GIT_CONFIG_COUNT") or 0))]
     settings = [kv for i, kv in enumerate(settings) if i < given or not kv[0].startswith("filter.")]
+    must = ["filter.%s.required" % name for name in sorted(_filters(root)[0])]
+    settings += [(key, "true") for key in must]
     for i, (key, value) in enumerate(settings):
         env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i] = key, value
     env["GIT_CONFIG_COUNT"] = str(len(settings))
+    # A caller's GIT_CONFIG_PARAMETERS is read after these settings: what git takes is read back first, as inert() does.
+    took = subprocess.run(["git", "-C", root, "config", "-z", "--list"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, env=env).stdout.decode("utf-8", "surrogateescape").split("\0")
+    took = dict(entry.partition("\n")[::2] for entry in took)
+    if any(took.get(key) != "true" for key in must):
+        raise NotRun("%s: git does not take the filter that applies to it as required, so it is not stored" % path)
+    made = _made_with(root, path)
     index = os.path.join(root, text(git(root, "rev-parse", "--git-path", "index")))
     with tempfile.TemporaryDirectory(prefix="session-branch-") as td:
         scratch = os.path.join(td, "index")
@@ -1002,7 +1039,7 @@ def store_blob(root, path):
     if len(fields) != 3 or fields[2] != "0" or _bytes_of(root, path) != data:
         raise NotRun("%s changed while it was stored for the commit" % path)
     held = {p: e for p, e in _read_stored(root).items() if os.path.lexists(os.path.join(root, p))}
-    held[path] = {"blob": fields[1], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    held[path] = {"blob": fields[1], "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "made": made}
     where = _stored_file(root)
     with open(where + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(held, fh, sort_keys=True)
@@ -1677,7 +1714,9 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     copy dropped stays dropped; where the tip holds another version, the working copy is first
     settled with it (settle_copy). Either is written back, or, where it refuses, the file is left out
     of the commit and as it is in the working tree, and listed in unsettled. A file the tip has no
-    version of, any other shape, and a deletion are committed as they are."""
+    version of, any other shape, and a deletion are committed as they are. A copy a filter driver applies
+    to is stored through it before anything else is done (store_blob), and is never settled: it goes as it
+    is where nothing of the tip's version can be lost by it, else it is in unsettled."""
     refuse_checked_out(root, branch)
     ensure_attributes(root)
     ref = "refs/heads/" + branch
@@ -1964,11 +2003,15 @@ def _directories_gone(root, p, onto, paths):
 def _rebuild(root, tree, slug, register_rebuild):
     """`<register_rebuild> rebuild` over <tree>'s security/<slug>/, copied into a temporary root
     (spec §3.3): (the numbers map it printed, {"register.json": bytes, "register.md": bytes}); None
-    where it exits non-zero, prints no JSON object, or leaves either file unwritten; ({}, None) where
-    <tree> holds nothing under security/<slug>/, so there is nothing to rebuild."""
+    where it exits non-zero, prints no JSON object, or leaves either file unwritten, and where a filter covers any
+    file there (filter_named), since the records are then a filter's work and the two files would be stored without
+    it; ({}, None) where <tree> holds nothing under security/<slug>/, so there is nothing to rebuild."""
     with tempfile.TemporaryDirectory(prefix="session-branch-rebuild-") as td:
         if not _fill(root, tree, "security/%s/" % slug, td):
             return {}, None
+        held = [os.path.relpath(os.path.join(at, name), td) for at, _, names in os.walk(td) for name in names]
+        if filter_named(root, held + ["security/%s/register.%s" % (slug, x) for x in ("json", "md")]):
+            return None
         r = subprocess.run([sys.executable, "-I", register_rebuild, "rebuild", "--specs", td, "--slug", slug],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _act_on_signal()  # one recorded while it ran: it has run to its end
@@ -2150,6 +2193,8 @@ def own_change(root, onto, c1, c2, register_rebuild=None):
       - a path c2 adds or changes under a specification folder that c1 holds and onto holds nothing
         under (_directories_gone) -- a folder a teammate removed or renamed away, or one only the
         stayed branch has: refused "folder-gone", since writing it would bring that folder back on onto;
+      - a "block" or "lines" file a filter covers (filter_named), whose content no blob gives: c2's version where
+        onto holds c1's, or neither holds one; onto's as it is where that is c2's; refused "filtered" otherwise;
       - "block": refused "edited" where any entry of c1 (entry_key) is missing from c2, whoever holds it --
         an edit, a removal, or an addition to its last entry -- and where c1 holds the file and c2
         changed its header (by entry_key), which onto's version would not carry and the landing's lift

@@ -30987,6 +30987,13 @@ exit 3
             marked()
             return up, origin, c
 
+        def went(call):
+            """What it returned, or its reason: a stop is a failure of the check that reads it, never the group's end."""
+            try:
+                return call()
+            except NotRun as e:
+                return {"stopped": str(e)}
+
         def added(c, rel):
             """The blob a plain git add stores for the working copy."""
             env = {"GIT_INDEX_FILE": os.path.join(base, "oracle-index")}
@@ -31005,20 +31012,20 @@ exit 3
         up, origin, c = covered("filter-session")
         c.write(fu, "- [ ] one\n- [ ] two\n")
         want, before = added(c, fu), state(c)
-        got = sb.commit(c.path, "session/aa", "origin/main", "m")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
         after, ran = state(c), marked()
-        check(got["paths"] == [fu] and got["unsettled"] == [] and got["sync"].get("error") is None
+        check(got.get("paths") == [fu] and got.get("unsettled") == [] and got.get("sync", {"error": 1}).get("error") is None
               and c.git("rev-parse", "session/aa:" + fu) == want and c.git("cat-file", "blob", want) == "- [ ] ONE\n- [ ] TWO",
               "i_filter_commit: the session branch does not hold what git add stores (%r)" % got)
         check(ran == ["filter"], "i_filter_only: the store ran more than the filter, or not it (%r)" % ran)
         check(after[0] == before[0] and after[2] == before[2], "i_filter_untouched: the index or a file changed")
         touch(c, fu)
-        got = sb.commit(c.path, "session/aa", "origin/main", "m")
-        check(got["committed"] is None and marked() == [], "i_filter_known: the copy just stored is stored again (%r)" % got)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("committed") is None and marked() == [], "i_filter_known: the copy just stored is stored again (%r)" % got)
         c.write(fu, "- [ ] one\n- [ ] two\n- [ ] three\n")
         c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
-        got = sb.commit(c.path, "session/aa", "origin/main", "m")
-        check(got["paths"] == [fu, log] and got["unsettled"] == [], "i_filter_next: the next run's change is not committed (%r)" % got)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("paths") == [fu, log] and got.get("unsettled") == [], "i_filter_next: the next run's change is not committed (%r)" % got)
         said = raised(lambda: sb.lift(c.path, "session/aa"))
         check(said is not None and "could not be put back" in said and worktree(c, fu).endswith("three\n"),
               "i_filter_lift: a copy put-back could not write again is lifted (%r)" % said)
@@ -31027,15 +31034,15 @@ exit 3
         up.commit_all("theirs")
         up.git("push", "-q", origin, "main")
         c.git("fetch", "-q", "origin")
-        got = sb.sync(c.path, "session/aa", "origin/main")
-        check(got["conflict"] == [log] and c.git("rev-parse", "session/aa") == tip,
+        got = went(lambda: sb.sync(c.path, "session/aa", "origin/main"))
+        check(got.get("conflict") == [log] and c.git("rev-parse", "session/aa") == tip,
               "i_filter_merge: two stored forms are merged (%r)" % got)
         c.write(fu, "- [ ] one\n- [ ] four\n")  # as after a checkout of HEAD's version: the branch's entries are not in it
-        got = sb.commit(c.path, "session/aa", "origin/main", "m")
-        check(got["unsettled"] == [fu] and c.git("rev-parse", "session/aa") == tip and worktree(c, fu) == "- [ ] one\n- [ ] four\n",
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("unsettled") == [fu] and c.git("rev-parse", "session/aa") == tip and worktree(c, fu) == "- [ ] one\n- [ ] four\n",
               "i_filter_unsettled: a copy without the branch's entries replaced them (%r)" % got)
         lines_ = _flow()[1]
-        said = _appends(lines_, {"specs": c.path, "session_branch": "session/aa", "default": "main", "unsettled": got["unsettled"]})
+        said = _appends(lines_, {"specs": c.path, "session_branch": "session/aa", "default": "main", "unsettled": [fu]})
         check(said == lines_.fill("app.session.unsettled.filtered", {"<path>": [fu], "<identity>": "aa"}),
               "i_filter_unsettled_line: (%r)" % said)
 
@@ -31046,24 +31053,62 @@ exit 3
             with open(os.path.join(c.path, fu), "wb") as fh:
                 fh.write(("- [ ] one\n- [ ] two\n").replace("\n", eol).encode())
             want = added(c, fu)
-            check(sb.store_blob(c.path, fu) == want and want != sb.git(c.path, "rev-parse", "HEAD:" + fu).stdout.decode().strip(),
+            check(went(lambda: sb.store_blob(c.path, fu)) == want and want != sb.git(c.path, "rev-parse", "HEAD:" + fu).stdout.decode().strip(),
                   "i_filter_crlf: under core.autocrlf=%s the blob is not git add's" % crlf)
 
-        # a required filter that fails, and one that is not installed: nothing changed, and git's reason
-        for how, program in (("fails", "false"), ("absent", "no-such-filter-program")):
-            up, origin, c = covered("filter-" + how)
+        # a filter that does not run, marked required or not: nothing changed, no record made, and git's reason
+        for n, (key, program, required) in enumerate((("clean", "false", True), ("clean", "false", False), ("clean", "no-such-filter", False),
+                                                      ("clean", "cat; exit 3", False), ("process", "false", False),
+                                                      ("process", "no-such-filter", False), ("process", "echo x; exit 3", False))):
+            up, origin, c = covered("filter-off-%d" % n, required=required)
+            how = "%s: %s, required %s" % (key, program, required)
             c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
             c.write(fu, "- [ ] one\n- [ ] two\n")
-            c.git("config", "filter.up.clean", program)
+            c.git("config", "--unset", "filter.up.clean")
+            c.git("config", "filter.up." + key, program)
             before = state(c)
             said = raised(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
-            check(said is not None and "git add" in said and "filter" in said and state(c) == before,
-                  "i_filter_%s: it went on, or left something changed (%r)" % (how, said))
-            c.git("switch", "-q", "-c", "prd/A-1-x")
-            before = state(c)
-            got = cli("--specs", c.path, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify",
-                      env=clean_env_inert("s-f-" + how, os.path.join(base, "home-f-" + how)))
-            check(got["_rc"] == 2 and state(c) == before, "i_filter_%s_land: it went on, or left something changed (%r)" % (how, got))
+            check(said is not None and "git add" in said and state(c) == before and not os.path.exists(sb._stored_file(c.path)),
+                  "i_filter_off: it went on, or left something changed (%s: %r)" % (how, said))
+            if n in (0, 1):
+                c.git("switch", "-q", "-c", "prd/A-1-x")
+                before = state(c)
+                got = cli("--specs", c.path, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify",
+                          env=clean_env_inert("s-f-off-%d" % n, os.path.join(base, "home-f-off-%d" % n)))
+                check(got["_rc"] == 2 and state(c) == before, "i_filter_off_land: it went on, or left something changed (%s: %r)" % (how, got))
+        given = os.environ.get("GIT_CONFIG_PARAMETERS")
+        os.environ["GIT_CONFIG_PARAMETERS"] = "'filter.up.required=false'"
+        try:
+            said = raised(lambda: sb.store_blob(c.path, fu))
+        finally:
+            os.environ.pop("GIT_CONFIG_PARAMETERS") if given is None else os.environ.update(GIT_CONFIG_PARAMETERS=given)
+        check(said is not None, "i_filter_off_caller: a setting of the caller's takes the filter back to one that may fail")
+
+        # what was stored is known again only while git would store it with the same filter and conversions
+        up, origin, c = covered("filter-made")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        first = went(lambda: sb.store_blob(c.path, fu))
+        attributes = os.path.join(c.path, ".git", "info", "attributes")
+        for what, change, undo in (("another command", ("filter.up.clean", "tr a-z A-Z; echo 2"), ("filter.up.clean", "touch %s/filter; tr a-z A-Z" % marks)),
+                                   ("a process beside it", ("filter.up.process", "x"), ("--unset", "filter.up.process")),
+                                   ("core.autocrlf", ("core.autocrlf", "input"), ("--unset", "core.autocrlf")),
+                                   ("core.eol", ("core.eol", "crlf"), ("--unset", "core.eol")),
+                                   *((line, line, None) for line in ("text", "eol=crlf", "crlf", "ident", "working-tree-encoding=UTF-16", "filter=other"))):
+            if undo:
+                c.git("config", *change)
+            else:
+                os.makedirs(os.path.dirname(attributes), exist_ok=True)
+                with open(attributes, "w", encoding="utf-8") as fh:
+                    fh.write("specifications/** %s\n" % change)
+            check(raised(lambda: sb.worktree_blob(c.path, fu)) is not None, "i_filter_made: a copy stored before a change of %s is taken as stored" % what)
+            if undo:
+                c.git("config", *undo)
+            else:
+                os.unlink(attributes)
+            check(raised(lambda: sb.worktree_blob(c.path, fu)) is None, "i_filter_made_back: %s" % what)
+        marked()
+        c.git("config", "filter.up.clean", "tr a-z A-Z; echo 2")
+        check(went(lambda: sb.store_blob(c.path, fu)) != first, "i_filter_made: another command's blob is not stored")
 
         # a landing: git add's blob on <default>, and the branch's checkout back as it was; then the same file again
         up, origin, c = covered("filter-land")
@@ -31085,6 +31130,20 @@ exit 3
         got = cli("--specs", c.path, *landing, env=env)
         check(got["_rc"] == 0 and c.git("rev-parse", "main:" + fu) == want, "i_filter_land_again: (%r)" % got)
 
+        # a register is not rebuilt out of records a filter made, nor its two files stored without it
+        script = os.path.join(base, "rebuild.py")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("import os, sys\nd = os.path.join(sys.argv[3], 'security', sys.argv[5])\n"
+                     "for x in ('json', 'md'):\n    open(os.path.join(d, 'register.' + x), 'w').write('{}')\nprint('{}')\n")
+        r = new_repo(base, "filter-register")
+        r.write("security/s/runs/1.json", "{}\n")
+        r.commit_all("one")
+        got = sb._rebuild(r.path, "HEAD^{tree}", "s", script)
+        for line in ("security/s/runs/** filter=up\n", "security/s/register.md filter=up\n"):
+            r.write(".git/info/attributes", line)
+            check(got is not None and got[1] and sb._rebuild(r.path, "HEAD^{tree}", "s", script) is None,
+                  "i_filter_register: a register is rebuilt though a filter covers %s(%r)" % (line, got))
+
         # a replay, and with no driver defined here: what git holds is still a filter's work
         for driver in (True, False):
             up, origin, c = covered("filter-replay-%d" % driver, driver=driver)
@@ -31093,8 +31152,8 @@ exit 3
                 repo.commit_all(line.strip())
             up.git("push", "-q", origin, "main")
             tip = c.git("rev-parse", "main")
-            got = sb.replay(c.path, "main")
-            check(got["refused"] == {"reason": "conflict", "path": fu} and c.git("rev-parse", "main") == tip,
+            got = went(lambda: sb.replay(c.path, "main"))
+            check(got.get("refused") == {"reason": "conflict", "path": fu} and c.git("rev-parse", "main") == tip,
                   "i_filter_replay: two stored forms are merged, a driver defined here: %s (%r)" % (driver, got))
 
         # --- a partial clone: a read that lacks an object says what fetches it, and then the call runs ---

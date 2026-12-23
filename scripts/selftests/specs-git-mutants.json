@@ -3564,7 +3564,7 @@
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        _refuse_filtered(root, path)  # what the index recorded could not tell",
-    "new": "    pass",
+    "new": "        pass",
     "fails": "i_lfs_blob_unread:"
   },
   {
@@ -4126,5 +4126,37 @@
     "old": "        if through:",
     "new": "        if False:",
     "fails": "i_filter_unsettled_line:"
+  },
+  {
+    "id": "i_filter_must",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    must = [\"filter.%s.required\" % name for name in sorted(_filters(root)[0])]",
+    "new": "    must = []",
+    "fails": "i_filter_off:"
+  },
+  {
+    "id": "i_filter_took",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if any(took.get(key) != \"true\" for key in must):",
+    "new": "    if False:",
+    "fails": "i_filter_off_caller:"
+  },
+  {
+    "id": "i_filter_made",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            or held[\"made\"] != _made_with(root, path) or git(root, \"cat-file\", \"-e\", held[\"blob\"], check=False).returncode != 0:",
+    "new": "            or git(root, \"cat-file\", \"-e\", held[\"blob\"], check=False).returncode != 0:",
+    "fails": "i_filter_made:"
+  },
+  {
+    "id": "i_filter_register",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if filter_named(root, held + [\"security/%s/register.%s\" % (slug, x) for x in (\"json\", \"md\")]):",
+    "new": "        if False:",
+    "fails": "i_filter_register:"
   }
 ]
