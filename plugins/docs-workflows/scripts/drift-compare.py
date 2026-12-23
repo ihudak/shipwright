@@ -165,6 +165,9 @@ others that hold the version, as backlog-lines.py release-drafts --find looks fo
 out. drafts holds what differs in that version alone, so another version reworded in a file is no change: changed, a file
 whose drafts of it are others, one that held none then among them; gone, one that holds none any more; and new, one the
 evidence does not name. from is the commit its entry records, of a new file that of the page's first entry, and to today's.
+A folder outside ASCII can be spelled in two ways, decomposed or composed, by the page and by each commit: it is one folder
+all the same, and a path of drafts, or of a cause below, is spelled as today's commit has it, or, where that holds no such
+file, as the recorded one has it.
 own is whether the page's body is, byte for byte, what its recorded commits assemble, so that nobody has edited it: the
 body is what follows its frontmatter less, in this order, blank lines, the line <!-- docs-visibility: internal -->, blank
 lines, the unchecked line that evidence-contract.md section 3 gives, where it stands, and blank lines. A page that
@@ -375,8 +378,9 @@ page_sha256 is the page's bytes' as read, for a caller to test that nobody chang
 to is --commit, and own is told also where drafts is empty. doubtful, outside, files, sections and keys_twice are what
 release-drafts --title --find prints for those paths, so that doubtful holds first, at the reason heading, each file the
 page's evidence names none of whose headings is the version while one is it but for a date, a word or a v: the page
-assembled holds none of its drafts. Every path here is in the release-artifact-path class. sha256 is that of the page
-written, null without --out.
+assembled holds none of its drafts. Every path here is in the release-artifact-path class, and spelled as --commit has it,
+or, for a file that is gone from there, as the commit its entry records has it, whatever the page's evidence says (compare,
+above). sha256 is that of the page written, null without --out.
 
 With --out, which goes together with --review-by, a calendar date, it writes the new page to the file <abs> names, which
 does not exist and whose folder does, mode 0600, through no link. That page is the old one's frontmatter, line for line
@@ -475,7 +479,8 @@ Repo(row) is a repository compare reads, made of its row of clones, one read fro
 at(commit, path) gives (what the commit holds there, one of file, folder, link and submodule, and its id), ABSENT where
 it holds nothing, and None where that cannot be read: three answers, never two. tree(commit) gives the same for every
 path of the commit, {path, as bytes: ...}, or None, and tree(commit, folder) for that folder and what is in it, which a
-clone that lacks another folder can still give. ask(*args) is git() there, each question asked once in a run.
+clone that lacks another folder can still give. spelled(commit, path) gives, of a drafts file, (the path as the commit
+spells it, what at() gives), for a folder spelled in either way. ask(*args) is git() there, each question asked once in a run.
 size(oid) gives a file's bytes by its id, or None, and blob(oid) what it holds, or too-large or not-read, the words
 release-drafts --find gives; parsed(oid, path, data) gives the outline of a drafts file, read once a run however many
 pages rest on it. compared(repo, path, ref) gives None where the content is the same by its id, a dictionary
@@ -1254,6 +1259,22 @@ class Repo:
                 return name.decode("utf-8"), what
         return path, ABSENT
 
+    def spelled(self, commit, path):
+        """found(), of a drafts file, whose folder two texts can spell in two ways while there is one file: also where
+        git finds it by neither of the two that found() asks for (BL._tree_path)."""
+        name, what = self.found(commit, path)
+        if what != ABSENT or path.isascii():
+            return name, what
+        lacking = []
+
+        def names(folder):
+            got = _listing(self.ask(*BL.AS_SPELLED, "ls-tree", "-z", commit, *(("--", ":(literal)" + folder) if folder else ())))
+            if got is None:
+                lacking.append(folder)
+            return [one.rpartition(b"/")[2].decode("utf-8", "surrogateescape") for one in got or ()]
+        name = BL._tree_path(path, names)
+        return (path, None) if lacking else (path, ABSENT) if name == path else self.found(commit, name)
+
     def tree(self, commit, folder=None):
         """The _listing of the whole of `commit`, its folders among it, or of its `folder` alone, which a clone can hold
         while it lacks another."""
@@ -1389,10 +1410,10 @@ def _inside(repo, commit, path):
     return out
 
 
-def _ends(repo, path, ref, today):
+def _ends(repo, path, ref, today, at=None):
     """(the commit `ref` names, what it holds at `path`, what `today`, another commit of `repo`, holds there), each of
-    the two as Repo.at gives it; or {"why": <a word of SAYS>} and what its sentence names, the first that applies, where
-    the two cannot be compared."""
+    the two as Repo.at gives it, or `at` in its place; or {"why": <a word of SAYS>} and what its sentence names, the first
+    that applies, where the two cannot be compared."""
     # In a repository whose ids have another length git reads `ref` as a branch's name, or as a short id.
     r = repo.ask("rev-parse", "--verify", "--quiet", ref + "^{commit}") if len(ref) == len(today) else (1, b"")
     commit = BL._oid(r)
@@ -1407,7 +1428,7 @@ def _ends(repo, path, ref, today):
             return {"why": "no-answer"}
         if r[0] == 0:
             return {"why": "older"}
-    then, now = repo.at(commit, path), repo.at(today, path)
+    then, now = ((at or repo.at)(c, path) for c in (commit, today))
     if then is None or now is None:
         return _unread(repo, commit, to=today)
     if "submodule" in (then[0], now[0]) or then == now == ABSENT:
@@ -1452,7 +1473,11 @@ def drafts_of(repo, version, entries, commit, whole=False):
     records: the dictionary the docstring gives. `whole` asks for then and now also where nothing differs. An entry whose
     ref is None is one the caller does not compare: its file is named, and so is not new."""
     out, rows = {"causes": [], "drafts": [], "then": None, "now": None}, []
-    named = {cause["path"].encode("utf-8", "backslashreplace") for cause, _ in entries}
+
+    def at(where, path):
+        return repo.spelled(where, path)[1]
+    named = {(repo.spelled(commit, cause["path"])[0] if BL._rel_path(cause["path"]) else cause["path"]).encode(
+        "utf-8", "backslashreplace") for cause, _ in entries}
 
     def lost(side, cause, why):
         if all(one != dict(cause, **why) for _, one in out["causes"]):  # both ends of one file can lack one thing
@@ -1461,7 +1486,7 @@ def drafts_of(repo, version, entries, commit, whole=False):
     def read(side, row):
         """The file of `row` at one of its two ends, as BL._rd_entry takes it; None where it cannot be read as drafts, its
         cause told."""
-        cause, got = row["cause"], repo.blob(row[side])
+        cause, got = dict(row["cause"], path=row["names"][side]), repo.blob(row[side])
         if got == "not-read":
             why = _lacking(repo, "contents", row["from"], to=commit)
             lost(side, cause, why if why["why"] == "contents" else dict(
@@ -1473,21 +1498,29 @@ def drafts_of(repo, version, entries, commit, whole=False):
             return None
         return cause["path"], got, told[0]
     for cause, ref in (one for one in entries if one[1] is not None):
-        ends = _ends(repo, cause["path"], ref, commit)
+        ends = _ends(repo, cause["path"], ref, commit, at)
         if not isinstance(ends, dict) and ends[1][0] != "file":
             ends = {"why": "no-file"}
         if isinstance(ends, dict):  # a link, or a submodule, can stand at either end
-            then = repo.at(ref, cause["path"]) if ends["why"] in ("link", "no-file") else None
+            then = at(ref, cause["path"]) if ends["why"] in ("link", "no-file") else None
+            if not cause["path"].isascii():  # what a sentence names, and a command asks git for, is a commit's own spelling
+                sides = [repo.spelled(c, cause["path"]) for c in (ref, commit)]
+                cause = dict(cause, path=min(sides, key=lambda one: (one[1] is not None, one[1] == ABSENT))[0])
             lost("now" if then is not None and then[0] == "file" else "then", cause, ends)
-        elif all((cause["path"], ends[0]) != (row["cause"]["path"], row["from"]) for row in rows):
-            rows.append({"cause": cause, "from": ends[0], "then": ends[1][1],
-                         "now": ends[2][1] if ends[2][0] == "file" else None})
+            continue
+        # The path as each of the two commits spells it, which are one file's; where today's holds none, the other's.
+        names = {side: repo.spelled(c, cause["path"])[0] for side, c in (("then", ends[0]), ("now", commit))}
+        now = ends[2][1] if ends[2][0] == "file" else None
+        names["now"] = names["then"] if now is None else names["now"]
+        if all((names["then"], ends[0]) != (row["names"]["then"], row["from"]) for row in rows):
+            rows.append({"cause": cause, "from": ends[0], "then": ends[1][1], "now": now, "names": names})
     total, held = 0, {}
     for row in (row for row in rows if row["now"] is not None):
-        held[row["cause"]["path"]] = repo.size(row["now"]) or 0  # one it cannot size is told where it is opened
+        held[row["names"]["now"]] = repo.size(row["now"]) or 0  # one it cannot size is told where it is opened
         total = sum(held.values())
         if total > BL.DRAFTS_TOTAL_CAP:
-            lost("now", row["cause"], {"why": "drafts-form", "reason": "too-large-total", "at": commit})
+            lost("now", dict(row["cause"], path=row["names"]["now"]), {
+                "why": "drafts-form", "reason": "too-large-total", "at": commit})
             break
     tree = repo.tree(commit, "specifications")
     if tree is None:
@@ -1503,13 +1536,13 @@ def drafts_of(repo, version, entries, commit, whole=False):
             if was is not None and (now is not None or row["now"] is None):
                 was, now = _drafts_in(was, version), b"" if now is None else _drafts_in(now, version)
                 if was != now:
-                    out["drafts"].append({"path": row["cause"]["path"], "what": "changed" if now else "gone",
+                    out["drafts"].append({"path": row["names"]["now"], "what": "changed" if now else "gone",
                                           "from": row["from"], "to": commit})
     out["drafts"] += [{"path": file[0], "what": "new", "from": rows[0]["from"], "to": commit} for file in found
                       if rows and _drafts_in(file, version)]
     # A file the page names, of those opened here, none of whose headings is the version while one is it but for a date, say,
     # is told as one that it does not name is: its drafts are not taken, and gone, or no word at all, would not say why.
-    near = {row["cause"]["path"]: row["now"] for row in rows if row["now"] is not None and (
+    near = {row["names"]["now"]: row["now"] for row in rows if row["now"] is not None and (
         whole or out["drafts"] or row["then"] != row["now"])}
     out["doubtful"] = [one for one in BL._rd_holding([*near.items()], repo.blob, version, BL.DRAFTS_TOTAL_CAP, repo.parsed)[1]
                        if one["reason"] == "heading"] + doubtful
@@ -4087,9 +4120,9 @@ def case_release_states(tmp):
               "U-9": page.replace(b"evidence:\n" + first, b"evidence: []\n").replace(b"U-1", b"U-9")}), {
                   **{uid: ["not-compared", want] for uid, (_, _, want) in uids.items()}, "U-9": ["no-evidence"]}, "each entry")
     got = _ran(_whats_new(tmp, top, {"U-1": page.replace(first, first + entry % (old.encode(), b"main") + entry % (
-        b"specifications/\xff/release-notes.md", then.encode()))}, ref=_now(top, {
-        old: "# 2.4\n\n## Fixes\n\nFixed.\n"})))
-    _eq((_told(got), got["pages"][0]["drafts"]), ({"U-1": ["not-compared", *(form.replace("entry 1", "entry %d" % n) for n in (2, 3))]}, []),
+        b"specifications/\xff/release-notes.md", then.encode()) + entry % (b'"specifications/\\0\xc3\xa9/release-notes.md"', then.encode()))},
+        ref=_now(top, {old: "# 2.4\n\n## Fixes\n\nFixed.\n"})))
+    _eq((_told(got), got["pages"][0]["drafts"]), ({"U-1": ["not-compared", *(form.replace("entry 1", "entry %d" % n) for n in (2, 3, 4))]}, []),
         "a file whose entry is out of form is no new one")
     _fx(top, "reset", "-q", "--hard", now)
     got = _ran(_whats_new(tmp, top, {"U-1": page.replace(first, first + entry % (b"x/ard.md", then.encode()))}, ref=_now(top, {
@@ -4297,6 +4330,76 @@ def case_release_in_all(tmp):
                 state, [[*why, "too-large-total"]] if why else []), "%d bytes more than its own file" % more)
     finally:
         BL.DRAFTS_TOTAL_CAP = cap
+
+
+def case_release_accented_folder(tmp):
+    """A drafts file whose folder is outside ASCII is one file to compare and to reassemble, however the page's evidence, the
+    commit it records and today's each spell that folder, decomposed or composed, and whatever git the machine has: the
+    same drafts are unchanged, others are changed, never gone and new at once, and none are gone; own holds; and what
+    today's commit holds is named as that commit spells it, in the evidence of the page written again too."""
+    at, forms = "specifications/PRD-Schl%sssel/release-notes.md", ("u\u0308", "\u00fc")
+    top, held = _docs(tmp, {"x": "x\n"}, "specs"), {}
+    for text in (NOTES, NOTES.replace("Fixed a.", "Fixed a, and b."), NOTES.replace("# 2.4", "# 2.5")):
+        for form in forms:
+            _fx(top, "rm", "-rq", "--cached", ".")
+            held[text, form] = BL._held_spelled(top, {at % form: text})
+    texts = list(dict.fromkeys(text for text, _ in held))
+    whats = dict(zip(texts, ([], ["changed"], ["gone"])))
+    for asked, then, now in ((a, b, c) for a in forms for b in forms for c in forms):
+        page = _news(top, held[NOTES, then], at % then).replace((at % then).encode(), (at % asked).encode())
+        docs = _stale_page(tmp, page)
+
+        def look(texts=texts[1:2]):
+            for text in texts:
+                commit, drafts = held[text, now], [(what, at % now) for what in whats[text]]
+                if text == NOTES and now == forms[0]:  # the recorded commit, or an older one
+                    continue
+                row = _ran(_whats_new(tmp, top, {"U-1": page}, ref=commit))["pages"][0]
+                _eq((row["state"], row["causes"], [(d["what"], d["path"]) for d in row["drafts"]], row["own"]), (
+                    "drafts" if drafts else "unchanged", [], drafts, True if drafts else None), "compare")
+                if whats[text] != ["changed"]:
+                    continue
+                out = os.path.join(tmp, "page.md")
+                code, got, err = _again(docs, top, commit, out)
+                _eq((code, err, got["own"], got["files"], got["doubtful"], [(d["what"], d["path"]) for d in got["drafts"]]), (
+                    0, "", True, [at % now], [], drafts), "reassemble")
+                with open(out, "rb") as fh:
+                    new = fh.read()
+                os.remove(out)
+                _eq([(e["path"], e["ref"]) for e in _evidence(_front(new)[0])], [(at % now, commit)], "its evidence")
+                _true(new.endswith(b"\n\n## Fixes\n\nFixed a, and b.\n"), "its body, the drafts once")
+        for how, run in (("this machine's git", lambda thunk: thunk(texts)), ("a Mac's", BL._on_a_mac)):
+            try:
+                run(look)
+            except _Fail as e:
+                raise _Fail("the page %a, then %a, now %a, %s: %s" % (asked, then, now, how, e))
+
+
+def case_release_accented_lacking(tmp):
+    """In a clone made without folders below specifications, whose page spells the drafts' folder as no commit does, or one of the
+    two does, each command that is printed names it as the commit does, so that running them in turn ends in a page that
+    is compared."""
+    at, forms = "specifications/PRD-Schl%sssel/release-notes.md", ("u\u0308", "\u00fc")
+    for k, (asked, then, now) in enumerate(((0, 1, 1), (1, 0, 0), (0, 0, 1), (1, 0, 1))):
+        folder = os.path.join(tmp, "r%d" % k)
+        os.mkdir(folder)
+        (top, _), ids, seen = _served(folder, "specs", {"x": "x\n"}), [], []
+        for form, text in ((then, NOTES), (now, NOTES.replace("Fixed a.", "Fixed."))):
+            _fx(top, "rm", "-rq", "--cached", ".")
+            ids.append(BL._held_spelled(top, {at % forms[form]: text}))
+        page = _news(top, ids[0], at % forms[then]).replace((at % forms[then]).encode(), (at % forms[asked]).encode())
+        clone = _cloned(top, "clone", "--no-checkout", "--filter=tree:2")
+        while len(seen) < 5:
+            os.rename(top, top + "-away")
+            got = _ran(_whats_new(tmp, clone, {"U-1": page}, ref=ids[1]))["pages"][0]
+            os.rename(top + "-away", top)
+            seen.append(got["state"])
+            if not got["causes"]:
+                break
+            _run_printed(got)
+        _eq((seen[0], seen[-1], [(d["what"], d["path"]) for d in got["drafts"]]), (
+            "not-compared", "drafts", [("changed", at % forms[now])]), "the page %a, then %a, now %a: %s" % (
+                forms[asked], forms[then], forms[now], seen))
 
 
 def case_release_parsed_once(tmp):
@@ -7378,7 +7481,8 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_treeless_tree2, case_default_older, case_replaced, case_no_answer, case_no_file, case_link,
          case_became, case_renamed, case_specs_states, case_release_compared, case_release_own, case_release_states,
          case_release_named_heading, case_release_outside_unread, case_release_one_folder, case_release_in_all,
-         case_release_parsed_once, case_pages_drafted_release, case_reassemble_says, case_reassemble_writes,
+         case_release_accented_folder, case_release_accented_lacking, case_release_parsed_once,
+         case_pages_drafted_release, case_reassemble_says, case_reassemble_writes,
          case_reassemble_refused, case_reassemble_writes_nothing_else, case_reassemble_words,
          case_compare_object, case_docstring_words, case_says, case_sources_form, case_gone_is_read, case_unfetched_equal,
          case_ref_on_default, case_line_endings_none, case_indentation_counts, case_diff_config_ignored,

@@ -793,8 +793,10 @@ one way's run passes, since each gives the file's bytes; otherwise the reason is
 release-drafts reads a release's drafts for /docs-write: each --path, a release-notes.md under the specifications tree
 of --specs, the specs repository's top level, at --commit, by object id as moved reads a backlog -- `git ls-tree -z
 --full-tree <commit> -- ':(literal)<path>'`, then `git cat-file -s` and `git cat-file blob` on the object id it lists --
-so no filter or textconv runs, nothing is fetched and the working tree is never read; a <path> outside ASCII is asked for
-in either spelling, decomposed or composed (_spellings). A path the tree holds no entry at is absent, never refused.
+so no filter or textconv runs, nothing is fetched and the working tree is never read; a <path> outside ASCII that the tree
+does not hold so is looked for in its other spelling, composed for decomposed or the reverse (_tree_path), and is named in
+every print as --path gave it. A path the tree holds no entry at is absent, never refused; and so is one that names, in
+another spelling, a file an earlier --path named, so that no draft is read twice.
 It takes every --path's entry and size first, in --path's order, before it reads any blob, and
 refuses, exit 3, file, the first whose entry is no regular file's blob -- a symbolic link's, whose blob is its target's
 name, a tree's or a submodule's (not-regular) --, whose blob cat-file -s sizes above 1 MiB (too-large), whatever the
@@ -2308,6 +2310,19 @@ def _spellings(path):
 def _same_path(name, path):
     """Whether `name`, bytes git printed, is `path` in either spelling."""
     return unicodedata.normalize("NFC", name.decode("utf-8", "surrogateescape")) == unicodedata.normalize("NFC", path)
+
+
+def _tree_path(path, names):
+    """`path` as a tree spells it, `names(folder)` the names, as text, of what lies in a folder of that tree, given with a
+    / at its end, or empty for the whole: each segment as given where it stands there so, else the one there that is it
+    in another form, composed before any other; and from the first that is not there, as given. git finds a decomposed
+    name by no composed path, on macOS too, and on Linux a composed one by no decomposed path."""
+    out = ""
+    for seg in path.split("/"):
+        nfc = unicodedata.normalize("NFC", seg)
+        same = [n for n in (() if seg.isascii() else names(out)) if unicodedata.normalize("NFC", n) == nfc]
+        out += min(same, key=lambda n: (n != seg, n != nfc, n), default=seg) + "/"
+    return out[:-1]
 
 
 def _require_top(top, why_git=WHY_NO_GIT, why_top=WHY_NOT_TOP):
@@ -8557,19 +8572,26 @@ def _rd_entry(read, version):
 
 
 def _rd_tree(specs, commit, path):
-    """The commit's tree entry at `path`, (mode, type, object id), by `ls-tree` as moved reads a backlog's; None
-    where it holds none, in either spelling (_spellings). NotRun where git does not list it in its form. The path reaches
-    git as its UTF-8 bytes, a literal pathspec."""
-    for spelled in _spellings(path):
-        r = _git(specs, *spelled, "ls-tree", "-z", "--full-tree", commit, "--", b":(literal)" + path.encode("utf-8"))
+    """The commit's tree entry at `path`, (mode, type, object id, the path as the tree spells it), by `ls-tree` as moved
+    reads a backlog's; None where it holds none, in either spelling (_tree_path). NotRun where git does not list it in
+    its form. The path reaches git as its UTF-8 bytes, a literal pathspec, and as spelled (AS_SPELLED)."""
+    def listed(at):
+        r = _git(specs, *(() if path.isascii() else AS_SPELLED), "ls-tree", "-z", "--full-tree", commit, "--",
+                 b":(literal)" + at.encode("utf-8"))
         if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
             raise NotRun(WHY_DRAFTS_TREE)
-        if r[1]:
-            break
-    entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
-    if len(entries) > 1 or any(m is None or not _same_path(m.group(4), path) for m in entries):
+        entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
+        if None in entries:
+            raise NotRun(WHY_DRAFTS_TREE)
+        return entries
+    held, entries = path, listed(path)
+    if not entries and not path.isascii():
+        held = _tree_path(path, lambda folder: [
+            m.group(4).rpartition(b"/")[2].decode("utf-8", "surrogateescape") for m in listed(folder)])
+        entries = [] if held == path else listed(held)
+    if len(entries) > 1 or any(m.group(4) != held.encode("utf-8") for m in entries):
         raise NotRun(WHY_DRAFTS_TREE)
-    return (entries[0].group(1), entries[0].group(2), entries[0].group(3).decode("ascii")) if entries else None
+    return (entries[0].group(1), entries[0].group(2), entries[0].group(3).decode("ascii"), held) if entries else None
 
 
 def _rd_files(specs, commit):
@@ -8598,8 +8620,9 @@ def _rd_blob(specs, oid):
 
 def _rd_candidates(files, named):
     """--find's candidates among `files`, a commit's files and links as _rd_files gives them: (rows, beyond), rows the
-    (path, object id) of each release-notes.md under specifications/ in _release_path's class that `named` does not
-    hold, and beyond the object id of each outside that class, whose path is never printed (_rd_outside counts them)."""
+    (path, object id) of each release-notes.md under specifications/ in _release_path's class that `named`, the paths
+    --path names as the commit spells them, does not hold, and beyond the object id of each outside that class, whose
+    path is never printed (_rd_outside counts them)."""
     rows, beyond = [], []
     for raw, oid in files:
         if raw.startswith(b"specifications/") and raw.endswith(b"/release-notes.md"):
@@ -8755,12 +8778,13 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None, f
         raise NotRun(WHY_SPECS_GIT)
     if r[0] != 0:
         raise NotRun(WHY_SPECS_COMMIT)
-    absent, sized, total = [], [], 0
+    absent, sized, total, names = [], [], 0, set()  # names: each file's path as the commit spells it
     for path in paths:  # every entry and size first, before any blob is read
         entry = _rd_tree(specs, commit, path)
-        if entry is None:
+        if entry is None or entry[3] in names:  # a file named in two spellings is read by the first
             absent.append(path)
             continue
+        names.add(entry[3])
         if entry[0] not in FILE_MODES or entry[1] != b"blob":
             return 3, {"refused": "file", "path": path, "reason": "not-regular"}
         size = _blob_size(specs, entry[2])
@@ -8783,7 +8807,7 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None, f
         outside += got[1]
     more = {}
     if find:
-        rows, beyond = _rd_candidates(_rd_files(specs, commit), paths)
+        rows, beyond = _rd_candidates(_rd_files(specs, commit), names)
         found, doubtful = _rd_holding(rows, lambda oid: _rd_blob(specs, oid), title, DRAFTS_TOTAL_CAP - total)
         held = {path: data for path, data, _ in read}  # each read as drafts, so heading is the one doubt there can be
         _, near = _rd_holding(zip(held, held), held.get, title, DRAFTS_TOTAL_CAP, lambda _, path, data: parsed[path])
@@ -12385,6 +12409,18 @@ def _held_spelled(top, held):
         _fx(top, *AS_SPELLED, "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (oid, path))
     _fx(top, "commit", "-qm", "accented names")
     return _fx(top, "rev-parse", "HEAD").strip()
+
+
+def _on_a_mac(thunk):
+    """thunk() with the script's git composing each argument it is given, as git on macOS does save under AS_SPELLED; on
+    macOS itself that changes nothing."""
+    real = _git
+
+    def git(top, *args, **more):
+        if AS_SPELLED[1] not in args:
+            args = [unicodedata.normalize("NFC", os.fsdecode(a)) for a in args]
+        return real(top, *args, **more)
+    return _with("_git", git, thunk)
 
 
 def _composes(top, commit, path):
@@ -21033,6 +21069,48 @@ def case_release_drafts_accented_folder(tmp):
     _eq(_drafts_ok(specs, oid, at % "o\u0308", RD_A)["absent"], [at % "o\u0308"], "one the commit lacks")
 
 
+def case_release_drafts_accented_find(tmp):
+    """One drafts file is one file, however --path and the commit spell its folder, decomposed or composed, and whatever
+    git the machine has: named the one way and held the other, it is read, found by no second name and in absent
+    nowhere, and doubted under the name --path gave; the body call reads it so too; named both ways, it is read once,
+    the later name in absent; and one no --path names is found as the commit spells it. Where the commit holds a folder
+    under each spelling, which only git's index makes here, they are two files, each by its own name."""
+    at, forms = "specifications/PRD-Schl%sssel/release-notes.md", ("u\u0308", "\u00fc")
+    other = "specifications/PRD-7-%s/release-notes.md"
+    near = RD_24A.replace("# 2.4", "# 2.4 \u2014 2026-12-01")
+    both, _ = _drafts_repo(tmp, {"README.md": "x\n"}, "both")
+    two = _held_spelled(both, {at % form: text for form, text in zip(forms, (RD_24A, RD_24B))})
+    bare, _ = _drafts_repo(tmp, {"README.md": "x\n"}, "bare")
+    deep = "specifications/%s/PRD-1-\u00e9/release-notes.md"
+    oid = _held_spelled(bare, {deep.replace("1", "2") % forms[0]: RD_23, deep % forms[1]: RD_24A})
+    got = _drafts_ok(bare, oid, deep % forms[0], title="2.4", find=True)
+    _eq((got["absent"], got["found"]), ([deep % forms[0]], [deep % forms[1]]), "the folder of the name given, before its twin")
+    for k, held in enumerate(forms):
+        specs, _ = _drafts_repo(tmp, {RD_C: RD_23}, "specs%d" % k)
+        oid = _held_spelled(specs, {at % held: RD_24A, other % ("e\u0301", "\u00e9")[k]: near})
+        for asked in forms:
+            path, also = at % asked, other % ("e\u0301", "\u00e9")[forms.index(asked)]
+            twin = at % forms[forms.index(asked) - 1]
+
+            def look():
+                got = _drafts_ok(specs, oid, path, also, title="2.4", find=True)
+                _eq([got[key] for key in ("absent", "files", "lacking", "found", "doubtful", "outside")], [
+                    [], [path], [also], [], [{"path": also, "reason": "heading"}], 0], "named")
+                _eq(got["sections"]["Fixes"], 1, "its drafts, once")
+                made, body = _drafts_body(tmp, specs, oid, path, also, index=got["title_index"])
+                _eq((made["files"], made["lacking"], body), ([path], [also], b"## Fixes\n\nFixed a.\n"), "the body call")
+                got = _drafts_ok(specs, oid, path, twin, title="2.4", find=True)
+                _eq((got["files"], got["absent"], got["found"], got["sections"]["Fixes"]), ([path], [twin], [], 1), "named both ways")
+                _eq(_drafts_found(specs, oid)[0], [at % held], "found as the commit spells it")
+                got = _drafts_ok(both, two, path, title="2.4", find=True)
+                _eq((got["files"], got["found"]), ([path, twin], [twin]), "a folder under each spelling")
+            for how, run in (("this machine's git", lambda thunk: thunk()), ("a Mac's", _on_a_mac)):
+                try:
+                    run(look)
+                except (_Fail, NotRun) as e:
+                    raise _Fail("held %a, asked %a, %s: %s" % (held, asked, how, e))
+
+
 def case_release_drafts_title_index(tmp):
     """R11: --title prints the 1-based index of the entry equal to it, and that entry's files, lacking files,
     section counts and twice-drafted keys, equal to what --version-index then prints, and writes nothing; major is
@@ -23062,7 +23140,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
          case_release_drafts_listing, case_release_drafts_accented_folder, case_release_drafts_title_index,
-         case_release_drafts_find, case_release_drafts_doubtful, case_release_drafts_find_args,
+         case_release_drafts_find, case_release_drafts_accented_find,
+         case_release_drafts_doubtful, case_release_drafts_find_args,
          case_release_drafts_read_by_docs_write,
          case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,

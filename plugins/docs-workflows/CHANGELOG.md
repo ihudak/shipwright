@@ -44,7 +44,7 @@ With `workflows-core` 1.132.2 and `dev-workflows` 4.76.3, which change texts alo
 
 ### Fixed
 
-- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. Names without accents were never affected.
+- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. For the drafts of a *What's new* page such a PRD folder is one folder on every machine, however the page and each commit store its name. Names without accents were never affected.
 
 ## [1.58.0] — 2026-12-23
 
