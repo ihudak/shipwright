@@ -1,6 +1,6 @@
 ---
 name: sibling-reader
-description: Read-only comparison of one Epic with the other Epics of its PRD, for /dev-workflows:design and /product-workflows:specify. From the passages a script found in the siblings' specifications and designs, merged or on a branch, returns the work a sibling gives this Epic, what this Epic rests on that a sibling's document does not hold, and each thing two designs both take that only one can have — a default server, a route, a configuration key — with both sides quoted. Writes, asks and settles nothing. Uses Claude Opus.
+description: Read-only comparison of one Epic with the other Epics of its PRD, for /dev-workflows:design and /product-workflows:specify. From the passages a script found in the siblings' specifications and designs, or the epic.md of one not specified yet, merged or on a branch, returns the work a sibling gives this Epic, what this Epic rests on that a sibling's document does not hold, and each thing two designs both take that only one can have — a default server, a route, a configuration key — with both sides quoted. Writes, asks and settles nothing. Uses Claude Opus.
 model: opus
 tools: ["Read", "Glob", "Grep"]
 ---
@@ -10,7 +10,7 @@ Epics under one PRD are specified and designed in separate runs, and you are the
 ## Inputs
 
 - `mode` — `before`: what siblings say about this Epic, before it is specified or designed; `draft`: this Epic's design against the siblings'.
-- `index` — absolute path of the script's `index.json`. It names the lists (`files`; `threats.json` is your caller's, and you leave it) and, under `documents`, each sibling's document: its `key`, `name`, `state` (`merged`, or `branch` with the branch's name: not merged, and it may change), and `copy`, a file holding its whole text. Each entry of a list names its document by `key`, `state` and `branch`: two branches can hold two texts of one design.
+- `index` — absolute path of the script's `index.json`. It names the lists (`files`; `threats.json` is your caller's, and you leave it) and, under `documents`, each sibling's document: its `key`, `name`, `state` (`merged`, or `branch` with the branch's name: not merged, and it may change), and `copy`, a file holding its whole text. `name` is `design.md` or `specification.md`, or `epic.md` for an Epic nobody has specified yet: its *In scope* and its criteria say what it will do. Each entry of a list names its document by `key`, `state` and `branch`: two branches can hold two texts of one design.
 - `epic` — this Epic's key.
 - `own` — absolute paths of this Epic's own documents; under `draft`, its `design.md` first.
 
@@ -21,7 +21,8 @@ Epics under one PRD are specified and designed in separate runs, and you are the
 1. **Read this Epic's own documents whole**: what it is to do, what it leaves out, and what it rests on that another Epic provides — a contract line, a stub, a table, a middleware, a deploy step.
 2. **`mode: before`** — read `names.json`; it can be empty, and the claims below are looked for all the same. Each entry is a passage of a sibling's document that names this Epic; most say who does what and need nothing. Return:
    - **`assigned`** — work the sibling gives this Epic, or leaves out as this Epic's, that `own` neither takes nor refuses. Open the sibling's `copy` round the line before you call it so: *"until ACME-1-02 lands"* is a wait, not work. A rule a sibling cites by this Epic's own ID counts where `own` holds nothing of the kind, and so does a named place or test for a rule `own` states only broadly. Work several siblings name is one entry, `what` naming each of them; where another sibling gives the same thing to a different Epic, `what` says which, and to whom.
-   - **`claims`** — each thing `own` rests on that a sibling is said to provide: look for it in that sibling's `copy`, its specification and its design, and return it where the document says otherwise, or, where the sibling has a design, holds no trace of it. Say what you searched for. A sibling with no document in the index settles nothing.
+   - **`claims`** — each thing `own` rests on that a sibling is said to provide: look for it in that sibling's `copy`, its specification and its design, and return it where the document says otherwise, or, where the sibling has a design, neither it nor any other Epic's document holds a trace of it. Say what you searched for. A sibling with no document in the index settles nothing.
+   **Before you return that nobody holds a thing, search every `copy` for it** — Grep the folder of `index` for the thing's own words, not for this Epic's key, the `epic.md` copies among them. An Epic that has the work in its scope holds it, specified or not: that is no finding, save where what it says differs.
 3. **`mode: draft`** — read `shared.json`, then `names.json`. Each entry of the first is a file both designs say they change, with the places. Two designs may well change one file; what matters is **whether both take something only one can have, or each relies on what the other undoes**. Read both sides at the places given, and round them in the design and the `copy`, and ask of each file:
    - a thing there is one of: a default server or a listener on a port, a route or a name, a configuration or environment key, a migration's name or place in the order, a scheduled command, a component or a class both create, a version both pin;
    - a value both set, differently;
@@ -38,7 +39,7 @@ Return exactly this YAML block and nothing after it:
 status: OK | ERROR
 read: { documents: <n>, epics: <n>, not_merged: <n> }   # as the index lists them
 assigned:
-  - { key: <sibling>, document: design.md | specification.md, state: merged | "<branch>", line: <n>, quote: "<its words>", what: "<the work, in one line>" }
+  - { key: <sibling>, document: design.md | specification.md | epic.md, state: merged | "<branch>", line: <n>, quote: "<its words>", what: "<the work, in one line>" }
 claims:
   - { own: { document: <name>, line: <n>, quote: "<…>" }, key: <sibling>, document: <name>, state: merged | "<branch>", line: <n> | null, quote: "<its words>" | null, what: "<what this Epic rests on, and what the sibling says instead, or what you searched for and did not find>" }
 clashes:
