@@ -13,7 +13,8 @@ stop is the report of a run that ends there, where one of the options does.
 A unit is the key of a merged item whose folder is known. Every command of the family leaves a resume pointer, so its step
 is the first of these there is:
   - while its newest code pull request in a repository has still to merge: the first check that has not run there, which
-    belongs before that merge, or else what that pull request needs;
+    belongs before that merge, or else what that pull request needs. Not where the unit's own pointer, below, opens with
+    other work on its key, such as the fix a conformance run asked for: that code is not ready to merge;
   - its own newest open resume pointer's, the one whose title ends on its key. A Next step line that opens with a command
     is the step, as it is written there. Where that command is a check of work that has merged, the first that has not run
     stands for it, in the form that still works. Not where it has run since, a check or by a branch this run holds for it
@@ -587,14 +588,14 @@ def _steps(plan):
         code = _code(plan, key)
         unmerged = next((i for i, _ in code if i["state"] != "merged"), None)
         pointer = _own_pointer(plan, key)
+        lead = tuple(pointer["commands"][0]) if pointer and pointer["opens"] else None
+        since = lead and _ran(plan, *lead, pointer["at"])
         got["role"] = got["role"] or pointer and TITLED.get(pointer["role"])
-        if unmerged:
+        if unmerged and not (lead and lead[1] == key and lead[0] not in (CONFORM, SCAN, COMMAND) and not since):
             first = _missing(plan, key)[2]
             got["step"] = got["text"] = first or _wants(unmerged)
             got["commands"] = [(first.split(" ")[0], key)] if first else []
         elif pointer:
-            named = [tuple(c) for c in pointer["commands"]]
-            lead = named[0] if pointer["opens"] else None
             got["pointer"] = pointer["name"]
             if pointer["next"] == "PRD fully processed":
                 got["step"] = got["text"] = "nothing follows in the pipeline"
@@ -611,12 +612,12 @@ def _steps(plan):
                 if check:
                     got["commands"] = [(check.split(" ")[0], key if " %s (" % key in check else None)]
                     got["step"] = got["text"] = _with_merge(waiting, got["commands"][0], check)
-            elif _ran(plan, *lead, pointer["at"]):
+            elif since:
                 got["why"] = "its next step has run since"
             elif lead[0] == COMMAND:
                 got["pointer"] = None
             else:
-                got["why"], got["commands"] = "its next step stands below", named
+                got["why"], got["commands"] = "its next step stands below", [tuple(c) for c in pointer["commands"]]
                 got["text"] = _with_merge(waiting, lead, _shown(pointer["next"]))
                 got["step"] = got["text"] + (" \u2014 from the resume pointer of " + pointer["day"] if pointer["day"] else
                                              " \u2014 from its resume pointer")

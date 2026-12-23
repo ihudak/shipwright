@@ -5524,7 +5524,7 @@ def group_report_rest(tmp):
 def group_report_next(tmp):
     """after_merge_report.py: the checks that did not run, the open pointers, and the next step, exactly."""
     home, i, ar = os.path.expanduser("~"), _worded_item, _ar()
-    commands = {"/dev-workflows:%s" % n for n in ("implement", "conformance", "design")} | {
+    commands = {"/dev-workflows:%s" % n for n in ("implement", "conformance", "design", "fix")} | {
         "/security-workflows:scan", "/workflows-core:after-merge", "/docs-workflows:release-notes"}
 
     def pointer(title="PRD-12 / PRD-12-3 (dev)", ahead="/dev-workflows:implement PRD-12-4 (Dev)", at="2026-12-20", items="none",
@@ -5660,6 +5660,20 @@ def group_report_next(tmp):
                         "Security Engineer \u2192 /clear" % conform], "an Epic in two repositories: one conformance run, before "
           "the merge that is left")
     _same(end(plan(i(kind="specs", command="/dev-workflows:design"), i("open")))[-1], "Next: merge #97", "checked: the merge")
+    # A step on the unit's own key that is work and no check: the code still open is not ready to merge.
+    fix = "/dev-workflows:fix PRD-12-3 (Dev), from api: the window is not checked; then /dev-workflows:conformance PRD-12-3"
+    found = i(kind="specs", command="/dev-workflows:conformance", pr=5)
+    for said in (("run", "run"), ("run", "not-run")):
+        p = plan(found, i("open"), pointers=[pointer(ahead=fix)], said=said)
+        _same((end(p)[-1].split("\n")[0], "\n".join(ar.report(p)).count("merge #97")), (
+            "Next: %s \u2014 from the resume pointer of 2026-12-20" % fix, int("not-run" in said)),
+            "a fix the unit's own pointer names comes before the merge of its code, which nothing but a check names: %r" % (
+                said,))
+    for ahead, since in (("/dev-workflows:conformance PRD-12-3 (Dev)", ()), ("/dev-workflows:implement PRD-12-4 (Dev)", ()), (
+            "`/workflows-core:after-merge` PRD-12-3", ()), ("fix the window, then /dev-workflows:fix PRD-12-3", ()), (
+            fix, [i("open", command="/dev-workflows:fix", at="2026-12-21T10:00:00Z")])):
+        _same(end(plan(found, i("open"), *since, pointers=[pointer(ahead=ahead)]))[-1], "Next: merge #97",
+              "not a check, another unit's, this command, free text, or one that has run since: " + ahead[:40])
     _same(end(plan(i(kind="specs", command="/dev-workflows:design"), i("none", pr=None), **neither)), [
         "Next: delete feat/x here and on origin"], "nothing left to merge: no check, and what it needs")
     broad = dict(key="PRD-12", unit_folder=PRD)
