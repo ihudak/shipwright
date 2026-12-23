@@ -9,7 +9,7 @@ an entry repeated exactly is recorded once, and one path at two blobs is refused
 
 Every git call is git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this script), the
 capture's `add` into a scratch index included: none runs a program the repository's configuration names, and none
-fetches. So a document git runs a filter driver for, as git-lfs's does, is not captured from disk: the blob a commit
+fetches, save the fetch subcommand's, which is there to. So a document git runs a filter driver for, as git-lfs's does, is not captured from disk: the blob a commit
 would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose content or folder
 was never fetched is an error naming the command that fetches it, never a document that is absent, empty or without a
 record, and never a recorded copy the clone "does not hold".
@@ -307,13 +307,38 @@ def _commit(specs, ref):
     return out.decode().strip() if rc == 0 else None
 
 
+_EACH_PARENT = ("-c", "log.diffMerges=separate")  # what -m shows of a merge, whatever the configuration makes of it
+
+
 def _unfetched(specs, path):
     """The line for a document this clone holds no copy of though a ref names it, with the command that fetches every
-    version of every document: of path's folder alone where path is not under specifications/. -m, since a merge commit
-    can hold a copy no other commit wrote."""
-    top = path.split("/")[0] if path.startswith("specifications/") else posixpath.dirname(path) or "."
-    return (f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: git -C {shlex.quote(specs)} "
-            f"log -p -m --format= --output=/dev/null --branches --remotes=origin HEAD -- {shlex.quote(':(literal)./' + top)}")
+    version of every document: of path's folder alone where path is not under specifications/. Where the clone is no
+    partial one the repository has lost it, and no command brings it back."""
+    if not _partial_clone(specs):
+        return f"{path}: this repository has lost an object it is read from; git fsck names what is missing"
+    folder = path.split("/")[0] if path.startswith("specifications/") else posixpath.dirname(path) or "."
+    command = shlex.join(["python3", os.path.abspath(__file__), "fetch", "--specs", os.path.abspath(specs), "--folder", folder])
+    return f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: {command}"
+
+
+def fetch(specs, folder):
+    """Have git fetch what a partial clone lacks of the documents under folder: every version on every branch, local and
+    origin's, and on HEAD, by a log that reads them all, each merge against each parent, since a merge commit can hold a
+    copy no other commit wrote. It is the inert read less what stops a fetch, so the remote's transport alone runs, as a
+    fetch made on purpose has it. A git command printed in its place could not switch off a hook the configuration
+    defines, which the fetch would run."""
+    import subprocess
+    gr, read = _inert(specs)
+    env = {k: v for k, v in read.env.items() if k not in _STOPS_A_FETCH}
+    env.update((k, os.environ[k]) for k in _STOPS_A_FETCH if k in os.environ)
+    r = subprocess.run(gr.argv(read, "log", *_ALL_VERSIONS, f":(literal)./{folder}", settings=_EACH_PARENT), env=env, capture_output=True)
+    if r.returncode != 0:
+        raise LineageError(f"git could not fetch them (exit {r.returncode}); what it said is not shown, since it can quote origin's URL with a credential")
+    return {"fetched": folder}
+
+
+_STOPS_A_FETCH = ("GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL", "GIT_TERMINAL_PROMPT")
+_ALL_VERSIONS = ("-p", "-m", "--format=", "--output=/dev/null", "--branches", "--remotes=origin", "HEAD", "--")
 
 
 def _forms(path):
@@ -1316,7 +1341,7 @@ def _held(specs, ref, path, *flags):
     merge: git leaves out by default the side a merge did not take, and what a merge commit alone wrote. -m shows the second
     and, on git 2.54, the first too, so no test fails there without --full-history; it stays because it is the flag git
     documents for the first, and an older git was not tried."""
-    rc, out = _git(specs, "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path), settings=_AS_SPELLED)
+    rc, out = _git(specs, "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path), settings=(*_AS_SPELLED, *_EACH_PARENT))
     if rc != 0 and ".." not in path.split("/") and _commit(specs, ref):  # a folder of the history this clone lacks
         raise LineageError(_unfetched(specs, path))
     lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
@@ -1745,25 +1770,33 @@ def _refused(name, call, *said):
         _check(name, False, f"answered {json.dumps(got)}")
 
 
-def _hostile(r, marks):
-    """Give r's repository a configuration that names programs, each leaving its name in the file marks: a file-system
-    monitor, a filter for *.lfs.md, a post-index-change hook, and gpg, asked at each signed commit a log shows."""
-    def program(name, then):
-        path = os.path.join(r.root, ".git", "mark-" + name)
+def _hostile(r, attributes, **more):
+    """Give r's repository a configuration that names programs, each leaving its name in the file returned: a file-system
+    monitor, a filter, a textconv and a merge driver for what attributes routes to `evil`, a post-index-change hook, one
+    the configuration itself defines, and gpg, asked at each signed commit a log shows, as HEAD then is; `more` is
+    configuration besides, a `_` for each dot of its key."""
+    git_dir = os.path.join(r.root, ".git")
+    marks = os.path.join(git_dir, "marks")
+
+    def program(name, then, path=None):
+        path = path or os.path.join(git_dir, "mark-" + name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write(f"#!/bin/sh\necho {name} >> '{marks}'\n{then}\n")
+            fh.write(f'#!/bin/sh\necho {name} >> "{marks}"\n{then}\n')
         os.chmod(path, 0o755)
-        return "'%s'" % path
-    os.makedirs(os.path.join(r.root, ".git", "evil-hooks"))
-    os.rename(program("hook", "exit 0").strip("'"), os.path.join(r.root, ".git", "evil-hooks", "post-index-change"))
+        return path
+    program("hook", "exit 0", os.path.join(git_dir, "evil-hooks", "post-index-change"))
     signed = r.run("cat-file", "commit", "HEAD").replace("\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n", 1)
     r.run("update-ref", "refs/heads/main", r.sp.run(["git", "-C", r.root, "hash-object", "-t", "commit", "-w", "--stdin"],
                                                     input=signed + "\n", capture_output=True, text=True).stdout.strip())
-    r.write(".git/info/attributes", "*.lfs.md filter=evil\n")
-    for key, value in (("core.fsmonitor", program("fsmonitor", "exit 1")), ("filter.evil.clean", program("clean", "cat")),
-                       ("core.hooksPath", os.path.join(r.root, ".git", "evil-hooks")), ("log.showSignature", "true"),
-                       ("gpg.program", program("gpg", "exit 1").strip("'"))):
+    r.write(".git/info/attributes", attributes)
+    for key, value in (("core.hooksPath", os.path.join(git_dir, "evil-hooks")), ("log.showSignature", "true"),
+                       ("gpg.program", program("gpg", "exit 1")), ("core.fsmonitor", f'"{program("fsmonitor", "exit 1")}"'),
+                       ("filter.evil.clean", f'"{program("clean", "cat")}"'), ("merge.evil.driver", f'"{program("merge", "exit 1")}"'),
+                       ("diff.evil.textconv", '"%s"' % program("textconv", 'cat "$1"')),
+                       ("hook.evil.command", f'"{program("defined-hook", "exit 0")}"'), *((k.replace("_", "."), v) for k, v in more.items())):
         r.run("config", key, value)
+    return marks
 
 
 class _PlainGit:
@@ -1791,8 +1824,8 @@ def test_no_read_runs_what_the_configuration_names():
         lfs = f"{r.dir}/big.lfs.md"
         r.write(lfs, "# Big\n")
         r.commit()
-        marks = os.path.join(r.root, ".git", "marks")
-        _hostile(r, marks)
+        marks = _hostile(r, "*.lfs.md filter=evil\n")
+        r.write(lfs, "# Big, edited\n")  # so that git has to look inside it
         r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
 
         def reads(*from_disk):
@@ -1945,6 +1978,48 @@ def test_each_read_of_a_document_never_fetched_is_an_error():
                      lambda c: check(c, ref, [r.spec], output=os.path.join(c, at(epic, "epic.md"))))):
                 specs = moved_there(path, *also)
                 _refused(name, lambda: call(specs), path + ": this clone has not fetched it")
+        blob = r.run("rev-parse", f"main:{r.spec}")
+        os.remove(os.path.join(r.root, ".git", "objects", blob[:2], blob[2:]))
+        _refused("a whole repository that lost one", lambda: check(r.root, "main", [r.spec]), r.spec, "has lost an object", "git fsck")
+    _with_repo(body)
+
+
+def test_the_command_printed_fetches_and_runs_nothing_else():
+    """The command an error prints, run as printed in a partial clone whose configuration names a textconv, a filter, gpg,
+    a merge driver for a log that merges again, and a hook: none runs, and the document reads. A folder with a space and
+    a quote in its path is the clone's. The same log by plain git runs them."""
+    import tempfile
+
+    def body(r):
+        r.chain()
+        r.run("checkout", "-q", "-b", "side")
+        r.write(r.prd, PRD.replace("within one minute", "within three minutes"))
+        r.commit()
+        r.run("checkout", "-q", "main")
+        r.write(r.prd, PRD.replace("within one minute", "within four minutes"))
+        r.commit()
+        r.sp.run(["git", "-C", r.root, "merge", "-q", "side"], capture_output=True)
+        r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
+        r.commit()
+        whole = check(r.root, "main", [r.design])
+        with tempfile.TemporaryDirectory() as tmp:
+            for plain in (False, True):
+                c = _Repo.__new__(_Repo)
+                c.root, c.sp = _partial(r, tmp, f"it's a clone {plain}", "blob:none", "--no-checkout"), r.sp
+                marks = _hostile(c, "*.md diff=evil filter=evil merge=evil\n", hook_evil_event="reference-transaction", log_diffMerges="remerge" if plain else "none")
+                open(marks, "w").close()
+                try:
+                    line = json.dumps(check(c.root, "origin/main", [r.design]))
+                except LineageError as exc:
+                    line = str(exc)
+                command = ["git", "-C", c.root, "log", *_ALL_VERSIONS, "specifications"] if plain else ["sh", "-c", line.partition(" and start again: ")[2]]
+                p = r.sp.run(command, capture_output=True, text=True)
+                with open(marks, encoding="utf-8") as fh:
+                    ran = set(fh.read().split())
+                _check(f"the command, plain git {plain}: exit", p.returncode == 0, line + p.stderr)
+                _check(f"the command, plain git {plain}: what ran", ran >= {"gpg", "merge", "textconv"} if plain else not ran, str(sorted(ran)))
+                _check(f"the command, plain git {plain}: the document reads", check(c.root, "origin/main", [r.design]) == whole)
+                _check("the copy a merge commit alone wrote is in the history", _held(c.root, "origin/main", r.prd) == _held(r.root, "main", r.prd))
     _with_repo(body)
 
 
@@ -4556,6 +4631,9 @@ def main(argv):
     g.add_argument("--capture", required=True, action="append")
     g.add_argument("--doc")
     g.add_argument("--out", required=True, action="append")
+    f = sub.add_parser("fetch")
+    f.add_argument("--specs", required=True)
+    f.add_argument("--folder", required=True)
     a = sub.add_parser("accept")
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
@@ -4576,6 +4654,8 @@ def main(argv):
             result = recapture(args.specs, _load_json(args.capture), _load_json(args.moved), args.path)
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(result, fh, indent=2)
+        elif args.cmd == "fetch":
+            result = fetch(args.specs, args.folder)
         elif args.cmd == "keep":
             result = keep(args.session, _captures(args.capture))
         elif args.cmd == "resume":
