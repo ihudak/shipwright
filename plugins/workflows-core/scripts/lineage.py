@@ -1215,15 +1215,18 @@ def _was_at(specs, ref, path, blob):
 
 def _landed(specs, ref, captured, doc):
     """The documents ref gained since the capture that <doc> would have been built from: of a kind its kind takes, in a folder
-    the run reads an input in, its own, or one's grounding/, and none the run read. One of doc's own kind beside it is none."""
+    the run reads an input in, its own, the PRD folder above it where its own is an Epic's, or one's grounding/, and none the
+    run read. One of doc's own kind beside it is none. Where the clone lacks the capture's commit, nothing can be told."""
     import unicodedata
     takes = kinds()[kind_of(doc)].get("takes") if doc and kind_of(doc) else None
     then = next((e["ref_commit"] for e in captured if e.get("ref_commit")), None)
-    if not takes or then is None:
+    if not takes or then is None or _git(specs, "cat-file", "-e", then + "^{commit}")[0] != 0:
         return []
     doc = os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")
+    own = posixpath.dirname(doc)
+    epics = posixpath.basename(own).startswith("EPIC-") or _blob_at(specs, ref, own + "/epic.md")
     read = {unicodedata.normalize("NFC", p) for p in [doc] + [e["path"] for e in captured]}
-    folders = {posixpath.dirname(p).removesuffix("/grounding") for p in read} - {""}
+    folders = {posixpath.dirname(p).removesuffix("/grounding") for p in read | ({own} if epics else set())} - {""}
     out = []
 
     def names(at, folder):
@@ -1234,7 +1237,7 @@ def _landed(specs, ref, captured, doc):
     for folder in folders | {f + "/grounding" for f in folders}:
         for name in names(ref, folder) - names(then, folder):
             path = f"{folder}/{name}"
-            if kind_of(name) in takes and path not in read and (kind_of(name), folder) != (kind_of(doc), posixpath.dirname(doc)):
+            if kind_of(name) in takes and path not in read and (kind_of(name), folder) != (kind_of(doc), own):
                 out.append(path)
     return sorted(out)
 
@@ -3066,9 +3069,46 @@ def test_a_document_that_lands_while_the_run_works():
         _check("for a design", got == [f"{r.dir}/ard.md", f"{r.dir}/threat-model.md"], str(got))
         _check("with no document", moved(r.root, "main", cap)["landed"] == [])
         _check("an earlier release's capture", moved(r.root, "main", [{k: v for k, v in e.items() if k != "ref_commit"} for e in cap], own)["landed"] == [])
+        lost = [dict(e, ref_commit="e" * 40) for e in cap]
+        _check("a commit the clone does not hold", moved(r.root, "main", lost, own)["landed"] == [])
         _edit(r, r.prd, "within one minute", "within two minutes")
         again = recapture(r.root, cap, moved(r.root, "main", cap, own), [r.prd])
         _check("still named after a change is taken in", len(moved(r.root, "main", again, own)["landed"]) == 2, str(again))
+    _with_repo(body)
+
+
+def test_a_document_that_lands_above_the_epic():
+    """A design of an Epic reads nothing in the PRD folder until that holds an ARD: the first one that lands there is named all
+    the same, and no document of a sibling Epic, nor of the BRD a PRD folder stands in."""
+    def body(r):
+        r.chain()
+        mine, other = f"{r.dir}/EPIC-PRD-1-01-cards", f"{r.dir}/EPIC-PRD-1-02-refunds"
+        for name, text in (("epic.md", _epic2("- [US#1]")), ("specification.md", SPEC)):
+            _write_bytes(r, f"{mine}/{name}", text.encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [f"{mine}/specification.md", f"{mine}/epic.md"])
+        for name in ("ard.md", "threat-model.md", "decisions.md", f"{os.path.basename(other)}/ard.md", f"{os.path.basename(other)}/epic.md"):
+            _write_bytes(r, f"{r.dir}/{name}", ARD.encode())
+        r.commit()
+        got = moved(r.root, "main", cap, os.path.join(r.root, mine, "design.md"))["landed"]
+        _check("the PRD folder's first ARD and threat model", got == [f"{r.dir}/ard.md", f"{r.dir}/threat-model.md"], str(got))
+        old = "specifications/OLD-1-01-legacy"  # an Epic folder of an earlier release: no prefix, its epic.md says what it is
+        _write_bytes(r, f"specifications/OLD-1-x/{os.path.basename(old)}/epic.md", _epic2("- [US#1]").encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [f"specifications/OLD-1-x/{os.path.basename(old)}/epic.md"])
+        _write_bytes(r, "specifications/OLD-1-x/ard.md", ARD.encode())
+        r.commit()
+        got = moved(r.root, "main", cap, os.path.join(r.root, "specifications/OLD-1-x", os.path.basename(old), "design.md"))["landed"]
+        _check("above an Epic folder with no prefix", got == ["specifications/OLD-1-x/ard.md"], str(got))
+        brd = "specifications/BRD-2-shop"
+        _write_bytes(r, f"{brd}/PRD-2-01-pay/prd.md", PRD.encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [f"{brd}/PRD-2-01-pay/prd.md"])
+        for name in ("decisions.md", "ard.md"):
+            _write_bytes(r, f"{brd}/{name}", ARD.encode())
+        r.commit()
+        got = moved(r.root, "main", cap, os.path.join(r.root, brd, "PRD-2-01-pay/specification.md"))["landed"]
+        _check("none of the BRD above a slice", got == [], str(got))
     _with_repo(body)
 
 
@@ -3318,6 +3358,22 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
         _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
         _check("a note is no change", resume(r.root, "main", doc, capture(r.root, "main", [], [r.spec]), None)[0]["changed"] == [])
     _with_repo(note)
+
+    def altitude(r):
+        r.chain()
+        dec, doc = f"{r.dir}/decisions.md", os.path.join(r.root, r.dir, "_session.md")
+        text = "- id: [VD#1]\n  altitude: product\n  text: a\n- id: [VD#2]\n  altitude: implementation\n  text: b\n"
+        r.write(dec, text)
+        r.commit()
+        _write(doc, SESSION)
+        keep(doc, capture(r.root, "main", [], [dec]))
+        _edit(r, dec, "text: a", "text: c")
+        got = [[c["changed"] for c in resume(r.root, "main", doc, capture(r.root, "main", [], [dec]), d)[0]["changed"]] for d in (os.path.join(r.root, r.spec), None)]
+        _check("a product decision is no change for a specification", got == [[], [["[VD#1]"]]], str(got))
+        _edit(r, dec, "text: b", "text: d")
+        got = resume(r.root, "main", doc, capture(r.root, "main", [], [dec]), os.path.join(r.root, r.spec))[0]["changed"]
+        _check("an implementation decision is", [c["changed"] for c in got] == [["[VD#2]"]], str(got))
+    _with_repo(altitude)
 
 
 def test_session_command_line():
