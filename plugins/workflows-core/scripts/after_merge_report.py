@@ -237,7 +237,8 @@ def _repositories(plan):
         entry = next((e for e in (_entry(plan, i)[0] for i in items) if e), None)
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
-            lines += ["  To finish by hand, any file git ignores there going with the worktree:"] * bool(entry["finish"])
+            lines += ["  To finish by hand, %sany file git ignores there going with the worktree:" % (
+                "once nothing in its submodules is left to push, " if entry["submodules"] else "")] * bool(entry["finish"])
             lines += ["    " + line for line in entry["finish"]]
     return lines
 
