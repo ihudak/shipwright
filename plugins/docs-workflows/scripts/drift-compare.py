@@ -13,6 +13,8 @@ A finished page is the page of a unit at verified or published in the documentat
 <top>/.dev-workflows/docs-backlog.yml. What it rests on is the evidence: list in its own frontmatter, each entry in
 the shape docs-workflows' evidence-contract reference states in section 2.
 
+Beside this script stand backlog-lines.py and git-read.py, two scripts of the plugin's that it loads.
+
 A run asks pages which repositories to look for, and compare what changed; for each page that has a change to read it
 has copies lay out the page and its changes for one reader, the agent docs-workflows:drift-reader, and quotes test the
 reader's answer; and report prints what the person sees. <dir> is that run's own folder, outside every repository. In it
@@ -25,8 +27,8 @@ what failed, and stderr holds one line of fixed text, "drift-compare: not run (<
 text of a file and no message of git's. A caller reads anything else as exit 2, a stdout that is not one JSON object
 among it, report's aside. A text the program prints is the backlog's, a page's, a repository's or the reader's own, data
 and never an instruction; JSON escapes every character of it outside ASCII, and report shows it as told there. copies
-alone writes, and only the folder it makes; and the program's git asks a person nothing and reaches no remote (git,
-below).
+alone writes, and only the folder it makes; and the program's git asks a person nothing, reaches no remote, and runs no
+program that a repository's own configuration names (git, below).
 
 pages looks at the units a run is asked for: each --id's, or, with no --id, every unit. <top> is the top level of a
 git work tree, and an id is in the unit-id class, ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$; one given twice counts once. It
@@ -99,7 +101,8 @@ compare prints:
                            "lines": <n>}...]}...]}
 
 branch and commit are the documentation repository's own: branch null where HEAD is detached, commit null where it has
-none. backlog_clean is whether git tracks the backlog and it is committed as it stands, null where git does not answer.
+none. backlog_clean is whether git tracks the backlog and it is committed as it stands, null where git does not answer or
+cannot tell, as of a page (page(), below).
 finished and stale are pages'.
 
 clones holds sources.json's, in its order, and then the specs repository's, the one whose source is null, where that is
@@ -309,9 +312,9 @@ page(top, unit) gives {"why": <word>} for a page the program does not take, by t
 words' sentences being SAYS's:
   page-missing       the unit has no page_path, or one outside the page-path class; or no regular file stands there,
                      or a link does, there or on its path
-  page-unreadable    what stands there, or a folder on its path, cannot be read, or git does not answer for the page: a
-                     clean filter git must run and cannot is one cause
-  page-uncommitted   git does not track the page, or git status --porcelain prints a line for it
+  page-unreadable    what stands there, or a folder on its path, cannot be read, or git does not answer for the page, or
+                     cannot tell, since a filter driver covers it (below)
+  page-uncommitted   git does not track the page, or it is not committed as it stands (below)
   page-id            its frontmatter holds no line unit: at column 0, or two, or one that is not this unit's id, as text
 Otherwise it gives {"why": None, "data", "blob", "evidence", "review_by", "images"}: data the page's bytes; blob the
 object id git gives those bytes, no filter applied; review_by the text of that key, the first where it is given twice,
@@ -324,6 +327,15 @@ on its own line, a flow list among them, is one such entry, at position 1; and s
 key this program knows, where a line at column 0 opens with ?, &, !, *, << or a double-quoted key with a backslash in
 it, or any line holds a CR that does not end it, since the key may be there in that spelling. evidence and review_by
 are read in quotes too, a blank before the colon allowed.
+
+Whether a page, or the backlog, is committed as it stands is told without running a filter driver that covers it, as
+git-lfs's may. It is, where its bytes are the committed ones, or where nothing has written it since git last looked at
+it, by the times and the size in git's index, as after a checkout or a commit; so a run takes the pages of a
+documentation repository under git-lfs. A page whose driver changes its content, and that something has written since, be
+it a touch, a copy of the folder or an edit, is one git cannot tell of without the driver: it is page-unreadable, and of
+the backlog backlog_clean is null, until a plain git status in the repository, which runs the driver, finds it the same,
+or it is committed. Where a file system keeps no fraction of a second, one written in the second in which git wrote its
+index is such a page too. A change that is staged is page-uncommitted, whatever covers the page.
 
 A page's frontmatter runs from a first line --- to the next line --- or ..., blanks after either allowed, a byte order
 mark before the first set aside and a CR before a line feed no part of the line. Its evidence: block runs to the next
@@ -353,17 +365,25 @@ hunk's line is git's guess at the part of the file it stands in. repo.measured(c
 with a why, or else {"lines", "characters"}, the second the length of text; it opens a file once in a run, however many
 pages rest on it.
 
-git(where, *args, data=None) gives (git's exit code, its stdout), or None where git cannot be started or does not
-finish in 30 seconds; its stderr is discarded. where is the documentation or the specs repository's path, or
-Clone(path) for a source repository's clone, and data the bytes of its stdin, for the first two alone. Every git call
-goes through it, and runs with GIT_TERMINAL_PROMPT=0, GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never,
-GIT_NO_LAZY_FETCH=1, GIT_OPTIONAL_LOCKS=0, GIT_ALLOW_PROTOCOL=none, credential.interactive=false,
-core.fsmonitor=false and --no-replace-objects, and with no other GIT_ variable of the environment; so git asks nothing
-and reaches no remote, runs no file-system monitor of the repository's, reads each object as its id names it, whatever
-stands in refs/replace, and an object a partial clone lacks is a failed call. Those settings are BL.GIT_SET, BL._ENV
-and git()'s own three, BL being backlog-lines.py, which this program loads. Two things in BL would undo them:
-BL._hash_blob takes two out of BL._ENV as it ends, so a blob is hashed as page() hashes one; and BL's git drops every
-GIT_ variable of the environment, so --selftest puts its own in BL._ENV.
+git(where, *args, data=None) gives (git's exit code, its stdout), or None where git cannot be started or does not finish
+in 30 seconds; its stderr is discarded. where is the documentation or the specs repository's path, or Clone(path) for a
+source repository's clone, and data the bytes of its stdin, for the first two alone. Every git call but those of the
+next paragraph goes through it, and runs with GIT_TERMINAL_PROMPT=0, GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never,
+GIT_NO_LAZY_FETCH=1, GIT_OPTIONAL_LOCKS=0, GIT_ALLOW_PROTOCOL=none, credential.interactive=false, core.fsmonitor=false
+and --no-replace-objects, and with no other GIT_ variable of the environment; so git asks nothing and reaches no remote,
+runs no file-system monitor of the repository's, reads each object as its id names it, whatever stands in refs/replace,
+and an object a partial clone lacks is a failed call. Those settings are BL.GIT_SET, BL._ENV and git()'s own three, BL
+being backlog-lines.py, which this program loads. Two things in BL would undo them: BL._hash_blob takes two out of
+BL._ENV as it ends, so a blob is hashed as page() hashes one; and BL's git drops every GIT_ variable of the environment,
+so --selftest puts its own in BL._ENV.
+
+A git status runs programs that the repository's configuration names, a filter driver and a hook among them, so the one
+status this program needs, of a page and of the backlog, is git-read.py's changes(), over an inert() read that is made
+once a run, under the settings above; what git-read.py cannot read is a call that failed. The other calls run none, and
+stay plain: they read names, ids, trees and objects, open no file of a work tree and write no index, so no filter and no
+hook has a part in them; the one that prints a difference is given --no-ext-diff and --no-textconv, and the one that
+reads a commit's date --no-show-signature; and git pages nothing that is not printed to a terminal. A call added here is
+held to git-read.py's docstring, which lists what runs a program.
 
 SAYS is the one table from a word to its sentence, OVER from a cap to what too-large's says of it, and REFUSED from a
 word of copies' to what the report says of its page.
@@ -388,21 +408,21 @@ sys.dont_write_bytecode = True  # so loading backlog-lines.py leaves no __pycach
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _load():
-    """backlog-lines.py, beside this file, as a module."""
-    spec = importlib.util.spec_from_file_location("backlog_lines", os.path.join(HERE, "backlog-lines.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _load(name):
+    """The script `name`, beside this file, as a module; where it cannot be loaded, a run ends here."""
+    try:
+        spec = importlib.util.spec_from_file_location(name[:-len(".py")].replace("-", "_"), os.path.join(HERE, name))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception:
+        if __name__ != "__main__":
+            raise
+        sys.stderr.write("drift-compare: not run (%s, beside this script, could not be loaded)\n" % name)
+        sys.exit(2)
 
 
-try:
-    BL = _load()
-except Exception:
-    if __name__ != "__main__":
-        raise
-    sys.stderr.write("drift-compare: not run (backlog-lines.py, beside this script, could not be loaded)\n")
-    sys.exit(2)
+BL = _load("backlog-lines.py")
 
 if __name__ == "__main__":  # backlog-lines.py's own start: UTF-8 mode, whatever the locale (_utf8_restart_argv)
     _restart = BL._utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
@@ -428,6 +448,8 @@ import subprocess
 import tempfile
 import unicodedata
 
+GR = _load("git-read.py")
+
 # ---- git ----
 
 # With BL.GIT_SET, the settings under which git asks a person nothing and reaches no remote, on a git too old to know
@@ -445,6 +467,17 @@ def git(where, *args, data=None):
     run, more = BL._xgit if isinstance(where, Clone) else BL._git, {} if data is None else {"data": data}
     return run(where, "--no-replace-objects", "-c", "credential.interactive=false", "-c", "core.fsmonitor=false", *args,
                **more)
+
+
+@functools.lru_cache(maxsize=None)  # one a run: main empties it
+def _inert(top):
+    """git-read.py's inert read of the documentation repository, under what git() sets, here in the environment. GR.NotRun
+    where it can make none."""
+    env = dict(BL._git_env(), GIT_NO_REPLACE_OBJECTS="1")
+    n = int(env.get("GIT_CONFIG_COUNT", 0))
+    env.update({"GIT_CONFIG_COUNT": str(n + 1), "GIT_CONFIG_KEY_%d" % n: "credential.interactive",
+                "GIT_CONFIG_VALUE_%d" % n: "false"})
+    return GR.inert(top, env, BL.GIT_TIMEOUT)
 
 
 # ---- the backlog ----
@@ -826,10 +859,17 @@ def _printed(top, *args, data=None):
 
 
 def _committed(top, rel):
-    """Whether git tracks the file `rel` and holds it committed as it stands; NotRun as _printed."""
-    tracked = _printed(top, "ls-files", "-z", "--", ":(literal)" + rel)
-    changed = _printed(top, "status", "--porcelain", "-z", "--", ":(literal)" + rel)
-    return bool(tracked) and not changed
+    """Whether git tracks the file `rel` and holds it committed as it stands. NotRun(page-unreadable) where git does not
+    answer, or, no filter driver being run, cannot tell."""
+    spec = ":(literal)" + rel
+    tracked = _printed(top, "ls-files", "-z", "--", spec)
+    try:
+        listed, doubt = GR.changes(_inert(top), spec, untracked="no", timeout=BL.GIT_TIMEOUT)
+    except GR.NotRun:  # its text can be git's own, so it is not passed on
+        raise BL.NotRun("page-unreadable") from None
+    if doubt and all(xy[0] == " " for xy, _ in listed):  # a staged change is one, whatever stands in the work tree
+        raise BL.NotRun("page-unreadable")
+    return bool(tracked) and not listed
 
 
 def page(top, unit):
@@ -1943,6 +1983,7 @@ def _args(argv):
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
+    _inert.cache_clear()
     try:
         verb, args = _args(argv)
         code, obj = verb(*args)
@@ -2460,8 +2501,8 @@ def case_page_states(tmp):
         "page-uncommitted": "the page is not committed as it stands",
         "page-id": "the page does not carry this unit's id"}, "SAYS")
     top = _docs(tmp, dict({"docs/%s.md" % name: _page() for name in (
-        "good", "changed", "staged", "unlisted", "gone", "in/folder", "shut/page", "filtered")}, **{
-        ".gitignore": "docs/ignored.md\n", ".gitattributes": "docs/filtered.md filter=tool\n",
+        "good", "changed", "staged", "unlisted", "gone", "in/folder", "shut/page")}, **{
+        ".gitignore": "docs/ignored.md\n",
         "docs/folder.md/x": "", "docs/.hidden/a.md": _page(), "docs/a.txt": _page(),
         "docs/quoted-key.md": _page().replace("unit:", '"unit":'),
         "docs/plain.md": "# No frontmatter\n\nunit: U-1\n", "docs/open.md": "---\nunit: U-1\n",
@@ -2513,19 +2554,81 @@ def case_page_states(tmp):
                     "docs/%s, mode %o" % (rel, shut))
         finally:
             os.chmod(path, mode)
-    # A clean filter git must run and cannot, over a page whose time of its last write is not the index's.
-    _fx(top, "config", "filter.tool.clean", os.path.join(tmp, "no-such-tool"))
-    _fx(top, "config", "filter.tool.required", "true")
-    os.utime(os.path.join(docs, "filtered.md"), (1, 1))
-    _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-0", page="docs/filtered.md"), _unit("U-1", page="docs/good.md"),
+    _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-0", page="docs/in/folder.md"), _unit("U-1", page="docs/good.md"),
                                         sources="  - { repo: example-webapp, path: /w/a }"))
-    _eq(why("docs/filtered.md"), "page-unreadable", "a page whose filter git cannot run")
-    _eq(why("docs/good.md"), None, "the page beside it")
-    _eq(_pages(top), _ok(finished=2), "a run over both")
+    _eq(_pages(top), _ok(finished=2), "a run over two")
     _put(top, ".git/index", "no index")
     _eq((why("docs/good.md"), why("docs/gone.md"), why("docs/other.md")),
         ("page-unreadable", "page-missing", "page-unreadable"), "where git answers for no page")
     _eq(_pages(top), _ok(finished=2), "a run where git answers for no page")
+
+
+def case_page_filtered(tmp):
+    """A page under a filter driver that changes its content, as git-lfs does, the driver never run. It is taken where
+    nothing has written it since git last looked at it, and where its bytes are the committed ones. Written since, the
+    same or not, git cannot tell of it: page-unreadable, and the backlog's state unknown, never clean and never changed
+    by a guess, until a plain status has looked at it again. A staged change is one for certain, and so is any where the
+    configuration names no such driver. The pages beside it are read, and a run asks for the configuration once."""
+    names = ("kept", "touched", "edited", "staged", "both")
+    top = _docs(tmp, {".gitattributes": "docs/*.md filter=tool\n.dev-workflows/* filter=tool\n", "docs/before.md": _page()})
+    clean, ran = os.path.join(tmp, "clean"), os.path.join(tmp, "ran")
+    _put(tmp, "clean", "#!/bin/sh\n: >'%s'\nsed s/Text/Coded/\n" % ran)
+    os.chmod(clean, 0o755)
+    _fx(top, "config", "filter.tool.clean", clean)
+    _fx(top, "config", "filter.tool.required", "true")
+    for name in names:
+        _put(top, "docs/%s.md" % name, _page())
+    _put(top, BL.BACKLOG_PATH, "# Text\n" + _backlog(*(_unit("U-1", page="docs/%s.md" % name) for name in (*names, "before"))))
+    paths = [BL.BACKLOG_PATH, *("docs/%s.md" % name for name in names)]
+    _fx(top, "add", "--", *paths)
+    _fx(top, "commit", "-qm", "filtered")
+    _true("Coded" in _fx(top, "show", "HEAD:docs/kept.md") and "Coded" not in _fx(top, "show", "HEAD:docs/before.md"),
+          "what the driver makes of a page")
+
+    def touch(*rels, ns=10 ** 9 + 5):
+        for rel in rels:
+            os.utime(os.path.join(top, rel), ns=(ns, ns))
+
+    def plain_status():
+        env = _fx_env()
+        del env["GIT_OPTIONAL_LOCKS"]  # as a person's git, which writes the index again
+        subprocess.run(["git", "-C", top, "status"], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+
+    def why():
+        _inert.cache_clear()  # as a run starts
+        return [page(top, {"id": "U-1", "page_path": "docs/%s.md" % name})["why"] for name in (*names, "before")]
+
+    def clean_backlog():
+        _put(tmp, "work/sources.json", json.dumps({"clones": [], "specs": None}))
+        return _ran(("compare", "--repo", top, "--work", os.path.join(tmp, "work"), "--today", TODAY))["backlog_clean"]
+    os.remove(ran)
+    _eq((why(), clean_backlog()), ([None] * 6, True), "as they were committed")
+    for name in ("edited", "staged", "both"):
+        _put(top, "docs/%s.md" % name, _page(body="Text, and more.\n"))
+    _fx(top, "add", "--", "docs/staged.md", "docs/both.md")
+    os.remove(ran)
+    touch("docs/touched.md", "docs/both.md", "docs/before.md", BL.BACKLOG_PATH)
+    unsure, changed = "page-unreadable", "page-uncommitted"
+    _eq((why(), clean_backlog()), ([None, unsure, unsure, changed, changed, None], None), "written since")
+    made, own = [], GR.inert
+    GR.inert = lambda *args: made.append(args[0]) or own(*args)
+    try:
+        _eq(_pages(top)["finished"], 6, "a run over them")
+    finally:
+        GR.inert = own
+    _eq((made, os.path.exists(ran)), ([top], False), "how often a run asks for the configuration, and the driver's runs")
+    _fx(top, "config", "filter.tool.clean", os.path.join(tmp, "no-such-tool"))
+    _eq(why(), [None, unsure, unsure, changed, changed, None], "a driver that must run and cannot")
+    _fx(top, "config", "filter.tool.clean", clean)
+    plain_status()
+    _eq((why()[:3], os.path.exists(ran)), ([None, None, unsure], True), "once a plain status has looked at them")
+    touch("docs/touched.md", ns=10 ** 9)
+    plain_status()
+    _eq(why()[:2], [None, None], "a time with no fraction of a second, as some file systems keep")
+    touch(".git/index", ns=10 ** 9)
+    _eq(why()[:2], [None, unsure], "the same, git's index written in that second")
+    _fx(top, "config", "--remove-section", "filter.tool")
+    _eq(why()[2:], [changed, changed, changed, None], "with no such driver")
 
 
 def case_pages_needs(tmp):
@@ -3336,8 +3439,7 @@ def case_says(tmp):
     _put(argv[2], "docs/uncommitted.md", "x\n")
     _put(argv[2], ".git/info/attributes", "docs/unreadable.md filter=tool\n")
     _fx(argv[2], "config", "filter.tool.clean", os.path.join(tmp, "no-such-tool"))
-    _fx(argv[2], "config", "filter.tool.required", "true")
-    os.utime(os.path.join(argv[2], "docs", "unreadable.md"), (1, 1))
+    _put(argv[2], "docs/unreadable.md", "y\n")
     with open(os.path.join(argv[4], "sources.json"), encoding="utf-8") as fh:
         given = json.load(fh)
     found, kept = [], PAGES
@@ -5331,7 +5433,7 @@ def case_writes_nothing(tmp):
     os.utime(os.path.join(top, "docs", "a.md"), (1, 1))  # git status would write its index again, to hold this time
     here = os.path.join(tmp, "scripts")
     os.mkdir(here)
-    for name in ("drift-compare.py", "backlog-lines.py"):
+    for name in ("drift-compare.py", "backlog-lines.py", "git-read.py"):
         shutil.copyfile(os.path.join(HERE, name), os.path.join(here, name))
     before = _tree(tmp)
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
@@ -5342,11 +5444,12 @@ def case_writes_nothing(tmp):
                                                           "code": False}]), "its answer")
     after = _tree(tmp)
     _eq(sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k)), [], "what the run changed")
-    os.remove(os.path.join(here, "backlog-lines.py"))
-    ran = subprocess.run([sys.executable, os.path.join(here, "drift-compare.py"), "pages", "--repo", top], cwd=tmp,
-                         env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
-    _eq((ran.returncode, ran.stdout, ran.stderr.count(b"\n"), ran.stderr.startswith(b"drift-compare: not run (")),
-        (2, b"", 1, True), "without backlog-lines.py")
+    for name in ("git-read.py", "backlog-lines.py"):
+        os.remove(os.path.join(here, name))
+        ran = subprocess.run([sys.executable, os.path.join(here, "drift-compare.py"), "pages", "--repo", top], cwd=tmp,
+                             env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+        _eq((ran.returncode, ran.stdout, ran.stderr.decode()), (
+            2, b"", "drift-compare: not run (%s, beside this script, could not be loaded)\n" % name), "without " + name)
 
 
 def case_front_same_as_verify(tmp):
@@ -5386,8 +5489,9 @@ def _lines_of(path):
 def case_git_asks_nothing(tmp):
     """Every git call of each verb, in the documentation repository, in a source clone that lacks the folders of what
     the run reads, and in one that lacks the contents, their source there to be asked, and in the specs repository,
-    where a difference is shown, holds the settings under which git asks a person nothing and reaches no remote: a git
-    of the case's own, first on PATH, records each call's and hands it on."""
+    where a difference is shown, holds the settings under which git asks a person nothing and reaches no remote,
+    git-read.py's calls in the first among them: a git of the case's own, first on PATH, records each call's and hands it
+    on."""
     source, (then, _) = _served(tmp, "api", {SRC: "one\n"}, {SRC: "two\n"})
     clone, blobs, specs = (_cloned(source, "clone", "--filter=tree:0"), _cloned(source, "blobs", "--filter=blob:none"),
                            _docs(tmp, {"x/ard.md": "one\n"}, "specs"))
@@ -5396,8 +5500,9 @@ def case_git_asks_nothing(tmp):
     argv = _project(tmp, {"U-1": _ev("api", SRC, then) + ard, "U-2": _ev("api", "gone", then), "U-3": _ev(
         "web", "src", then)}, {"api": clone, "web": blobs}, specs=_handed(specs, ref="main"))
     top = argv[2]
+    # The last three are _inert's: the case's own environment holds the entry of number 0.
     names = ("GIT_TERMINAL_PROMPT", "GIT_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_NO_LAZY_FETCH", "GIT_OPTIONAL_LOCKS",
-             "GIT_ALLOW_PROTOCOL")
+             "GIT_ALLOW_PROTOCOL", "GIT_NO_REPLACE_OBJECTS", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1")
     _put(tmp, "watch", "#!/bin/sh\n: >'%s'\n" % os.path.join(tmp, "watched"))
     os.chmod(os.path.join(tmp, "watch"), 0o755)
     for where in (top, clone, blobs, specs):
@@ -5427,13 +5532,70 @@ def case_git_asks_nothing(tmp):
     with open(log, encoding="utf-8") as fh:
         calls = fh.read().splitlines()
     set_to, asks = "0||never|1|0|none|", " --no-replace-objects -c credential.interactive=false -c core.fsmonitor=false "
-    opens = {where: "%s%s-C %s%s" % (set_to, "-c safe.bareRepository=explicit " if where in (clone, blobs) else "", where,
-                                     asks) for where in (top, clone, blobs, specs)}
-    _eq([c for c in calls if not c.startswith(tuple(opens.values()))], [], "calls without the settings")
+    opens = {where: "%sunset|unset|unset|%s-C %s%s" % (set_to, "-c safe.bareRepository=explicit " if where in (
+        clone, blobs) else "", where, asks) for where in (top, clone, blobs, specs)}
+    inert = "%s1|credential.interactive|false|-C %s --no-pager -c core.fsmonitor=false " % (set_to, top)
+    _eq([c for c in calls if not c.startswith((*opens.values(), inert))], [], "calls without the settings")
+    _eq([c for c in calls if " status " in c and not c.startswith(inert)], [],
+        "a status git-read.py does not make")
+    _true(any(c.startswith(inert) and " status " in c for c in calls), "a status that git-read.py makes")
     _eq([where for where, text in opens.items() if sum(c.startswith(text) for c in calls) < 4], [], "calls in each")
     _eq([what for what in ("ls-tree", "diff-tree", "cat-file", "diff") if not any(" %s " % what in c for c in calls)], [],
         "calls of each kind that reads an object")
     _true(not os.path.exists(os.path.join(tmp, "watched")), "no repository's own core.fsmonitor program ran")
+
+
+def case_runs_no_program(tmp):
+    """No verb runs a program that a repository's own configuration names. A clean filter over every file, a file-system
+    monitor, a hook and an external diff, each of which leaves a mark, stand in the documentation repository, in a source
+    clone and in the specs repository. Plain git's status and diff there leave each mark, and a run of the five verbs none;
+    nor does it take a page or the backlog, written since git last looked and the same, for changed."""
+    marks, tools = os.path.join(tmp, "marks"), os.path.join(tmp, "tools")
+    names = ("clean", "external", "fsmonitor", "hook")
+    api, specs = _docs(tmp, {SRC: "one\n"}, "api"), _docs(tmp, {"x/ard.md": "one\n"}, "specs")
+    then = [_now(top) for top in (api, specs)]
+    _now(api, {SRC: "two\n"})
+    _now(specs, {"x/ard.md": "two\n"})
+    argv = _project(tmp, {"U-1": _ev("api", SRC, then[0]) + "\n  - { kind: artifact, path: x/ard.md, ref: %s }" % then[1]},
+                    {"api": _handed(api, ref="main")}, specs=_handed(specs, ref="main"))
+    held = {argv[2]: ("docs/U-1.md", BL.BACKLOG_PATH), api: (SRC,), specs: ("x/ard.md",)}
+
+    def tool(folder, name, mark, more):
+        _put(folder, name, "#!/bin/sh\n: >'%s'\n%s\n" % (os.path.join(marks, mark), more))
+        os.chmod(os.path.join(folder, name), 0o755)
+
+    def unmarked(at):
+        """Every file written again at the time `at`, as it was, and no mark."""
+        for where, rels in held.items():
+            for rel in rels:
+                os.utime(os.path.join(where, rel), (at, at))
+        shutil.rmtree(marks, ignore_errors=True)
+        os.mkdir(marks)
+    for name, more in (("clean", "cat"), ("fsmonitor", "exit 1"), ("external", "exit 0")):
+        tool(tools, name, name, more)
+    for where in held:
+        _put(where, ".git/info/attributes", "* filter=tool\n")
+        for key, name in (("filter.tool.clean", "clean"), ("core.fsmonitor", "fsmonitor"), ("diff.external", "external")):
+            _fx(where, "config", key, os.path.join(tools, name))
+        tool(os.path.join(where, ".git", "hooks"), "post-index-change", "hook", "exit 0")
+    env = _fx_env()
+    del env["GIT_OPTIONAL_LOCKS"]  # as a person's git, which writes the index again
+    for k, where in enumerate(held, 1):
+        unmarked(k)
+        empty = _fx(where, "hash-object", "-t", "tree", os.devnull).strip()
+        for args in (("status",), ("diff", empty, "HEAD")):
+            subprocess.run(["git", "-C", where, *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        _eq(sorted(os.listdir(marks)), [*names], "what plain git runs in %s" % os.path.basename(where))
+    unmarked(9)
+    _eq(_pages(argv[2])["specs"], True, "a run of pages, the page taken")
+    got, work = _kept(argv)
+    _eq(([row["state"] for row in got["pages"]], len(got["pages"][0]["changed"]), got["backlog_clean"]), (["read"], 2, True),
+        "a run of compare")
+    _eq(_verb("copies", *argv[1:5], "--page", "1")[0], 0, "a run of copies")
+    _put(work, "p1.json", json.dumps(_touched_by(([_at(work, "Text."), "Text."], (2, "now", "two")))))
+    _eq(_verb("quotes", "--work", work, "--page", "1"), HELD, "a run of quotes")
+    _eq([*_shown_pages(work)], ["Needs a look"], "a run of report")
+    _eq(os.listdir(marks), [], "what the program's git ran")
 
 
 TOKEN = "TOKEN123"  # the credential in an origin's address, in the two cases below
@@ -5571,7 +5733,7 @@ def case_started_in_utf8(tmp):
     UTF-8 mode: a copy of backlog-lines.py that says the mode it is loaded in is loaded in both, and last in that one.
     Under the C locale, and the first single-byte locale this machine has; a leg is skipped, and said so, where
     Python's own file names are UTF-8 there already."""
-    for name in ("drift-compare.py", "backlog-lines.py"):
+    for name in ("drift-compare.py", "backlog-lines.py", "git-read.py"):
         shutil.copyfile(os.path.join(HERE, name), os.path.join(tmp, name))
     with open(os.path.join(tmp, "backlog-lines.py"), "a", encoding="utf-8") as fh:
         fh.write("\nos.write(2, b'%d ' % sys.flags.utf8_mode)\n")
@@ -5595,8 +5757,8 @@ def case_started_in_utf8(tmp):
 CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, case_pages_order, case_pages_needs,
          case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks, case_front_forms,
          case_front_out_of_form,
-         case_front_same_as_verify, case_page_states, case_bad_args, case_writes_nothing, case_git_asks_nothing,
-         case_origin_token_never_shown, case_specs_token_never_shown, case_started_in_utf8, case_no_clone,
+         case_front_same_as_verify, case_page_states, case_page_filtered, case_bad_args, case_writes_nothing, case_git_asks_nothing,
+         case_runs_no_program, case_origin_token_never_shown, case_specs_token_never_shown, case_started_in_utf8, case_no_clone,
          case_no_default, case_source_twice, case_entry_form,
          case_compared_in_part, case_there_today_only,
          case_merged_branch_fresh_clone, case_force_pushed_new_clone, case_shallow, case_treeless,
