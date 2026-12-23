@@ -10,12 +10,12 @@ In Phase 3's diff-source step, or, on a `/document` run whose implementation rec
 
 ```bash
 kd=$(command mktemp) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/key-discovery.py" scan --scope head --probe \
-  --key <token> --key <token> … --repo <clone> --repo <clone> … \
+  --key '<token>' --key '<token>' … --repo <clone> --repo <clone> … \
   --exclude <specs repository> --docs-root <the documentation root> --docs-content <content path> … [--docs-named] \
   --owner-of <clone not picked> … > "$kd"; echo "exit=$? out=$kd"
 ```
 
-Each token is its own `--key`. Each repository the scan covers — those `implementation.md` names, resolved through the map, or, when it names none, every clone in the map, one per slug — the clone the user chose for the slug, where `/document` Phase 4 step 5 recorded one, else by Phase 4's preference (a basename ending `-repo`, then `_repo` or `_fast`, then the alphabetically last) — is its own `--repo`; every other clone the map holds goes as `--owner-of`, so every GitHub owner a clone under `$REPOS_PATH` belongs to is searched, although only the scanned clones are read.
+Each token is its own `--key`, single-quoted, each `'` in it written `'\''`. A `workitem_key` that is empty, is no single string, begins with `-`, or holds whitespace or a `"` is not passed, since the script refuses the whole scan for one: that folder gives its key alone, and, save where the value is empty, the run prints `Scan tokens: <path>'s workitem_key is not one plain token, so <KEY> is that folder's one token.` Each repository the scan covers — those `implementation.md` names, resolved through the map, or, when it names none, every clone in the map, one per slug — the clone the user chose for the slug, where `/document` Phase 4 step 5 recorded one, else by Phase 4's preference (a basename ending `-repo`, then `_repo` or `_fast`, then the alphabetically last) — is its own `--repo`; every other clone the map holds goes as `--owner-of`, so every GitHub owner a clone under `$REPOS_PATH` belongs to is searched, although only the scanned clones are read.
 
 **No clone to scan: do not run it.** Where the scan covers no repository — the map holds no clone, as on a `/document` run whose implementation record holds a block and whose repositories question, put in its Phase 1, took *Proceed without the repos*, or every repository `implementation.md` names resolved to none — the script cannot run (it requires a `--repo`) and there is nothing to scan. Do not call it, and report the scan as not run, *no clone resolved*, with no `--no-github` retry and no script failure. On a `/document` run whose implementation record holds no block, the repositories question is put in its Phase 0 step 3a, and where it takes *Proceed without the repos* there no map is built and the script is not called either: that step reports the scan as not run because of that answer.
 

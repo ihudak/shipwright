@@ -9,7 +9,7 @@ code_repos:          <optional array of {slug, path}; provided when diff-groundi
 change_type:            <change_type from the resolved PRD's frontmatter; null otherwise — nothing returns it from outside, so a value that is absent or not routable is inferred, and confirmed in the command's own grill where the inference is low-confidence>
 release_notes_category: <release_notes_category from the resolved PRD's frontmatter; null otherwise — used verbatim as the category label>
 filed_version:                   <the release this draft is filed under — the release Phase 3 resolved for `release_versions` (`--version`, else the one question); null when it files under `# Unreleased`. Read only to tell a breaking change that takes effect later from one that takes effect in this release (release-note-types.md §6)>
-run_phase:                       <"pm" | "dev" — inferred by the command from whether a specification.md or design.md stands under the PRD's specs dir on the specs repository's default branch, or in the folder itself where there is no other copy; gates the release-note-types.md §4 documentation-link rule only>
+run_phase:                       <"pm" | "dev" — inferred by the command from whether a specification.md or design.md stands under the PRD's specs dir on the specs repository's default branch, or in the folder itself where there is no other copy, its reserved subdirectories aside; gates the release-note-types.md §4 documentation-link rule only>
 model_routing:
   classification: MODERATE
   reason: <from orchestrator>
