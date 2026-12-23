@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- **`prd-format` § Changing a requirement** says when wording leaves a requirement's meaning unchanged: only where every case the old text decides, the new one decides the same way.
+- **`prd-format` § Changing a requirement** says when wording leaves a requirement's meaning unchanged: only where every case either text decides, the other decides the same way.
 
 ## [1.124.1] — 2026-12-23
 

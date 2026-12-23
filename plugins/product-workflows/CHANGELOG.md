@@ -9,8 +9,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **`/update-spec` asks whether an item's meaning changed once its new text stands**, and shows the old text and the new one together, each case they decide differently, and the documents that cite the ID. It asked first, before there was a new text to compare, or inside the question about the list, so an added exception or a list closed to its named members was recorded as wording and came back from the review as a blocker.
-- **An item another one narrows is asked about too**: one a new criterion overrides or makes an exception to, and one that cites an ID whose meaning changed. An edit made after the review is held against the merged text, not the last draft.
+- **`/update-spec` asks whether an item's meaning changed once every new text stands**, with the old text and the new one together, the case they decide differently and the documents that cite the ID. It asked first, before there was a new text to compare, or inside the question about the list, so an added exception or a list closed to its named members was recorded as wording and came back from the review as a blocker. Items that are plainly wording take one question together.
+- **An item a change reaches with its own text untouched is found**: one a new criterion narrows, and one that cites a changed or withdrawn ID or uses a redefined term. Every edit up to the handoff is held to the same test, against the merged text and not the last draft.
 - `specification-format` gives the test, which `spec-reviewer` applies as well: it is wording only where both texts decide every case alike. `ard-format` says the same of a Rule.
 
 ## [3.103.0] — 2026-12-23

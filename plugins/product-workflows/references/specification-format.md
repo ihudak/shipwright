@@ -146,7 +146,7 @@ person scanning the spec:
 unique+contiguous within each AC. After `Published: yes`, IDs are contracts — never silently
 change/remove; changes are traced via the specs repo's change-management (human-run). **Once the
 specification has merged, an ID is never renumbered or reused either**: `/dev-workflows:design` may
-already cite it, and `/update-spec` revises by the three rules below, never by renumbering.
+already cite it, and `/update-spec` revises by the rules below, never by renumbering.
 
 **Changing an item of a merged specification** — the rule `workflows-core:prd-format` § Changing a
 requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` and `[TCxx]`:
@@ -158,10 +158,11 @@ requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` a
   outcome added, dropped or changed is a change of meaning, however close the words — an exception for
   a case that "cannot happen", a limit that "was always meant" and an open list ("among them") closed
   to the members it names included.
-- **Another item can change an item's meaning with its own text untouched**: one it cites by ID that
-  now decides one of its cases otherwise, and one that overrides it, narrows it or makes an exception to it. Saying
-  which of the two wins settles the conflict between them and keeps no ID: the item narrowed is
-  superseded by one that states its exception itself.
+- **A change elsewhere can change an item's meaning with its own text untouched**: another item that
+  overrides, narrows or widens it, or makes an exception to it or takes one away; an ID it cites that
+  changed or was withdrawn; a term it uses. The test is the same, one of its cases decided otherwise.
+  Saying which of two items wins settles the conflict between them, but the item narrowed does not
+  keep its ID for it: it is superseded by one that states its exception itself.
 - **A change of meaning gets a new ID**: the new item takes the next free number in its scope — after
   every number already used there, superseded and withdrawn ones included — and the old item stays
   where it is, its text unchanged, its heading marked superseded.
