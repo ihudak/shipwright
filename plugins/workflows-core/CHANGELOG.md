@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.125.0] — 2026-12-23
+## [1.126.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.md`): a git read that runs no program the repository's own configuration names. A plain `git status`, `diff`, `log` or `blame` runs those programs — a file-system monitor, a filter, an external diff, a textconv, a hook or gpg among them — so a `.git/config` you did not write, an unpacked archive's or a shared folder's, has its programs run by a read. **What changes for you: nothing yet.** This release ships the script and states the rule; no command, agent, hook or other script reads through it, so every run reads as before. No other plugin changes.
 
@@ -32,6 +32,26 @@ GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.
 - **Two reads that already switch some of these programs off still run others**, both defects, filed under GIT-READ-CONFIG. The status line (`/workflows-core:statusline`) and `docs-workflows`' `backlog-lines.py` run a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale. The status line also writes the index of a folder it only shows, and runs a `post-index-change` hook the configuration defines there (`hook.<name>.command`).
 - **A fetch, pull or push is not covered** (GIT-FETCH-CONFIG).
 - **When this release was cut, the self-test had been run on Linux alone**, not on macOS: it passed with git 2.56.1, 2.43.0 and 2.39.5. It does not pass with git 2.30.9: a git before 2.31 reads no `GIT_CONFIG_COUNT`, so there the script refuses, with exit 125, every read in a repository whose configuration names a filter, a merge driver or a hook.
+
+## [1.125.0] — 2026-12-23
+
+Corrects what 1.122.0 advises when a document has changed since another was built from it. With `dev-workflows` 4.73.16 and `product-workflows` 3.103.2, whose `/design` and `/specify` do not run beside an older `workflows-core`.
+
+### Added
+
+- **`document-lineage` has a new entry point, `session-inputs`**: `/specify` and `/design` keep, in their session file, the version of each document the settled stages were built on, and a resumed run says what changed since. `lineage.py` gains `keep` and `resume` for it. A session file from an earlier release cannot say, and the run tells you so once.
+
+### Fixed
+
+- **A change you accepted is not put to you again because the document changed once more.** The question is now about what changed after the copy you accepted, and says that the earlier change was accepted.
+- **A line under an Epic's `## Covers` such as `all stories but [US#1]` no longer reads as covering `[US#1]` alone.** What such a line does not name is left undecided, where *proceed* was recommended before. This is a rule of thumb about prose and can miss a wording, so list the ids an Epic takes; `document-lineage` §6 says what it reads.
+- **A run on one Epic reads the links above that Epic by its ids**, so `/epics <EPIC>` does not recommend revising a document above the Epic where the command that sent you there did not, unless that command had accepted it in its own record.
+- **While a run works**, a document that lands on the default branch for the first time, such as a first ARD, is named; an input that is gone is named whatever else changed; and a checkout that is behind a merge is noticed where it was missed.
+- **A change taken in while a run works** is written where a later session reads it only once it is built in (`document-lineage` §8). `/design` wrote it at your answer.
+
+### Changed
+
+- `lineage.py check` gives `accepted_copy` on a stale link, `moved` gives `landed`, and a capture also holds the commit the default branch stood at.
 
 ## [1.124.2] — 2026-12-23
 
