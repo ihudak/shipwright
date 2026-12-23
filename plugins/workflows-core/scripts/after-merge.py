@@ -2,7 +2,7 @@
 """after-merge.py — the script behind /workflows-core:after-merge.
 
   after-merge.py record --repo <path> --branch <branch> --kind <specs|code|docs|architecture> --command <command>
-                        [--base <branch>] [--pr <n>] [--url <url>] [--key <KEY>]
+                        [--pr <n>] [--url <url>] [--key <KEY>]
   after-merge.py check [--key <KEY>] [--specs <path>] [--fallback] [--cwd <path>]
   after-merge.py settle --plan <file> [--specs <path>]
   after-merge.py pointers --specs <path> --folder <folder> [--folder <folder>]...
@@ -12,11 +12,10 @@
   after-merge.py --selftest
 
 record writes the record of one pushed branch (opened_prs.py, which says where and in what shape). A handoff calls
-it after its push; a later record of the same branch of the same origin replaces the earlier one. host, slug and
-owner_repo are read from <path>'s origin by specs-git.py's owner_repo_of, never its URL; --url is kept through
-specs-git.py's redact_url; session is $CLAUDE_CODE_SESSION_ID. An empty --base, --pr, --url or --key counts as not
-given. specs says whose the key is: the specs repository $SPECS_PATH names, as opened_prs.py's specs_name gives it, or
-null where that is no repository's top level or its origin has no such name. head is the commit that was pushed: the
+it after its push; a later record of the same branch of the same origin replaces the earlier one. host and slug are read
+from <path>'s origin by specs-git.py's owner_repo_of, never its URL; --url is kept through specs-git.py's redact_url. An
+empty --pr, --url or --key counts as not given. specs says whose the key is: the specs repository $SPECS_PATH names, as
+opened_prs.py's specs_name gives it, or null where that is no repository's top level. head is the commit that was pushed: the
 local branch's, which is what a push sends, or origin's where that one holds it, as it does where the handoff pushed
 nothing and an earlier push went further. Origin's alone would not do: in a clone of one branch no push moves that ref.
 It is null where neither is here. Neither null fails a record. In a specs handoff made by hand that pushed nothing, a
@@ -94,9 +93,8 @@ whose record is another specs repository's:
 A branch whose tip is on the default branch is skipped where git alone answered: a merge leaves it so, and so does a
 branch with no commit of its own.
 Nothing proves Shipwright made one, so the caller asks before it acts on them. A branch cut again under the name of a
-merged pull request is among them too, since no record says when it was pushed: settle keeps it for its commits. base,
-session and at are null, and so is command save in the code set. specs is --specs' own, where its keys and records were
-read.
+merged pull request is among them too, since no record says when it was pushed: settle keeps it for its commits. at is
+null, and so is command save in the code set. specs is --specs' own, where its keys and records were read.
 
 settle takes check's JSON from <file> and brings each repository with a merged item back. Where the checkout stands on
 the default branch, or on a merged branch it can leave, settle fetches, fast-forwards the local default branch and
@@ -283,11 +281,13 @@ def _origin_of(sg, repo):
 
 
 def _specs_name(sg, specs):
-    """What a record's field specs holds for the specs repository <specs>; None where that cannot be told: no path, one
-    that is not a repository's top level, or an origin specs_name gives nothing for."""
+    """What a record's field specs holds for the specs repository <specs>: opened_prs.py's specs_name, its path being
+    the main worktree's. None where that cannot be told: no path, or one that is not a repository's top level."""
     try:
-        top, origin = _origin_of(sg, specs) if specs else (None, None)
-        return _op().specs_name(origin) if top and os.path.samefile(top, specs) else None
+        top = sg.sb.text(sg.sb.git(specs, "rev-parse", "--show-toplevel")) if specs else None
+        if not top or not os.path.samefile(top, specs):
+            return None
+        return _op().specs_name(sg.owner_repo_of(top), re.sub(r"/\.git\Z", "", _common(sg, top)))
     except Exception:  # a record is written all the same
         return None
 
@@ -310,12 +310,10 @@ def cmd_record(args):
             if not (pr.isascii() and pr.isdigit()):
                 raise ValueError("pr is not a pull request number")
             pr = int(pr)
-        op.write(dict(origin, repo_path=top, branch=args.branch, base=args.base or None, pr=pr,
+        op.write(dict(origin, repo_path=top, branch=args.branch, pr=pr,
                       url=sg.redact_url(args.url) if args.url else None, kind=args.kind, command=args.command,
                       key=args.key or None, specs=_specs_name(sg, os.environ.get("SPECS_PATH")),
-                      head=_pushed(sg, top, args.branch),
-                      session=os.environ.get("CLAUDE_CODE_SESSION_ID") or None,
-                      at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+                      head=_pushed(sg, top, args.branch), at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
     except Exception as e:  # a handoff never fails on its record: one line says why there is none
         print("after-merge: the pull request was not recorded (%s)" % _reason(e), file=sys.stderr)
         return 2
@@ -764,8 +762,9 @@ def _candidates(sg, specs, cwd, key):
         top, origin = where
         # specs-git.py's branch_key reads the name past its first /, whatever the prefix, against known keys alone
         unit = unit or sg.branch_key("design/" + branch.partition("/")[2], keys)["key"]
-        found.setdefault((top, branch), dict(dict.fromkeys(_op().FIELDS), **origin, repo_path=top, branch=branch,
-                                             kind=kind, key=unit, specs=name, command=command, path=None))
+        found.setdefault((top, branch), dict(
+            dict.fromkeys(_op().FIELDS), host=origin["host"], slug=origin["slug"], repo_path=top, branch=branch,
+            kind=kind, key=unit, specs=name, command=command, path=None))
 
     where = checkout(specs)
     specs_top = where[0] if where else None
@@ -800,7 +799,7 @@ def _candidates(sg, specs, cwd, key):
 
 
 def _origin_name(origin):
-    """<origin>'s repository as one string: what specs_name gives where it gives any, or a local origin's path."""
+    """<origin>'s repository as one string: host/slug, or a local origin's path."""
     return "/".join(part for part in (origin["host"], origin["slug"]) if part)
 
 
@@ -816,9 +815,10 @@ def cmd_check(args):
         if key and not sg.KEY_RE.fullmatch(key):
             raise ValueError("--key is not a unit's key")
         try:
-            ours = _origin_name(_origin_of(sg, args.specs)[1]).lower() if args.specs else None
-        except (sg.NotRun, ValueError):  # no repository with an origin, so no record is known to be of it
-            ours = None
+            ours = {_specs_name(sg, args.specs), _origin_name(_origin_of(sg, args.specs)[1])} if args.specs else {None}
+        except (sg.NotRun, ValueError):  # no repository with an origin: known by its own path alone
+            ours = {_specs_name(sg, args.specs)}
+        ours = {name.lower() for name in ours if name}
 
         def under(rec):
             return not key or rec["key"] is not None and (rec["key"] + "-").startswith(key + "-")
@@ -827,7 +827,7 @@ def cmd_check(args):
             return key is not None and rec["key"] is not None and key.startswith(rec["key"] + "-")
 
         recs, skipped = op.read_all()
-        others = [r for r in recs if args.specs and _whose(r) and _whose(r).lower() != ours]
+        others = [r for r in recs if args.specs and _whose(r) and _whose(r).lower() not in ours]
         elsewhere = {}
         for rec in filter(under, others):
             elsewhere.setdefault(_whose(rec).lower(), {"specs": _whose(rec), "records": []})["records"].append(
@@ -865,7 +865,7 @@ def _planned(sg, op, item):
     if not isinstance(item.get("path"), (str, type(None))):
         raise ValueError("path is not text")
     # A fallback item has no record, so no time, and a command only in the code set.
-    op._validated(item if item["path"] else dict(item, command=item.get("command") or "none",
+    op._validated(item if item["path"] else dict(item, command=item.get("command") or "/none:none",
                                                  at="1970-01-01T00:00:00Z"))
     branch, default = item["branch"], item.get("default")
     if not sg.safe_branch(default) or item.get("default_ref") != "origin/" + default:
@@ -1773,7 +1773,7 @@ def parser():
     record = sub.add_parser("record", allow_abbrev=False, help="record a pushed branch")
     for flag in ("--repo", "--branch", "--kind", "--command"):
         record.add_argument(flag, required=True)
-    for flag in ("--base", "--pr", "--url", "--key"):
+    for flag in ("--pr", "--url", "--key"):
         record.add_argument(flag)
     record.set_defaults(func=cmd_record)
     checking = sub.add_parser("check", allow_abbrev=False, help="what became of the recorded pull requests")
@@ -1867,10 +1867,9 @@ def _record_texts():
 
 
 def _rec(**kw):
-    r = {"repo_path": "/work/api", "host": "github.com", "slug": "acme/api", "owner_repo": "acme/api",
-         "branch": "feat/A-1-x", "base": "main", "pr": 1, "url": "https://github.com/acme/api/pull/1",
-         "kind": "code", "command": "/dev-workflows:implement", "key": "A-1", "specs": "github.com/acme/specs",
-         "head": "c" * 40, "session": "session-1", "at": "2026-12-22T10:00:00Z"}
+    r = {"repo_path": "/work/api", "host": "github.com", "slug": "acme/api", "branch": "feat/A-1-x", "pr": 1,
+         "url": "https://github.com/acme/api/pull/1", "kind": "code", "command": "/dev-workflows:implement",
+         "key": "A-1", "specs": "github.com/acme/specs", "head": "c" * 40, "at": "2026-12-22T10:00:00Z"}
     r.update(kw)
     return r
 
@@ -1901,7 +1900,10 @@ def group_records(tmp):
                                      (None, None, None))] == [None] * 3, "and another's is not")
     check(op.write(op.read_all()[0][0]) == p1 and "path" not in json.loads(_record_texts()),
           "a record read back can be written, and its path is not stored")
-    for name, kw in (("an unsafe branch", {"branch": "--upload-pack=x"}), ("an unsafe base", {"base": "a;b"}),
+    for name, kw in (("an unsafe branch", {"branch": "--upload-pack=x"}), ("a key of another shape", {"key": "PRD 12"}),
+                     ("a key that runs something", {"key": "$(touch x)"}), ("a key with a line after it", {"key": "A-1\n"}),
+                     ("a command that names no plugin", {"command": "/implement"}),
+                     ("a command with words after it", {"command": "/dev-workflows:implement now"}),
                      ("an unknown kind", {"kind": "tests"}), ("a relative repo_path", {"repo_path": "api"}),
                      ("a pr that is a bool", {"pr": True}), ("a pr of 0", {"pr": 0}),
                      ("an empty slug", {"slug": ""}), ("a command of two lines", {"command": "a\nb"}),
@@ -1913,8 +1915,8 @@ def group_records(tmp):
     missing = _rec()
     del missing["kind"]
     check(raises(ValueError, op.write, missing), "a missing field is refused")
-    nulls = op.write(_rec(branch="docs/n", pr=None, url=None, owner_repo=None, base=None, key=None, specs=None,
-                          head=None, session=None, host="", slug="/srv/api", at="2026-12-21T10:00:00Z"))
+    nulls = op.write(_rec(branch="docs/n", pr=None, url=None, key=None, specs=None, head=None, host="",
+                          slug="/srv/api", at="2026-12-21T10:00:00Z"))
     good, bad = op.read_all()
     check([r["branch"] for r in good] == ["docs/n", "feat/A-1-x"] and bad == [],
           "nullable fields may be null, and the oldest record comes first")
@@ -1933,6 +1935,7 @@ def group_records(tmp):
     check(len(op.read_all()[0]) == 1, "remove takes one record, and a missing file is no error")
 
     hostile = {"bad.json": '{"branch":', "evil.json": json.dumps(_rec(branch="--upload-pack=x")),
+               "key.json": json.dumps(_rec(key="$(--upload-pack)")),
                "list.json": "[]", "deep.json": "[" * 60000, "huge.json": " " * 70000, "latin.json": b"\xff"}
     for name, data in hostile.items():
         with open(os.path.join(op.folder(), name), "wb") as fh:
@@ -1969,6 +1972,7 @@ def group_records(tmp):
     sg = _sg()
     check((op.SAFE_BRANCH.pattern, op.SAFE_BRANCH.flags) == (sg.SAFE_BRANCH.pattern, sg.SAFE_BRANCH.flags),
           "the safe-branch pattern is specs-git.py's")
+    check(op.KEY.pattern == "(?:%s)\\Z" % sg.KEY_RE.pattern, "and a key's is")
     names = ["", "feat/A-1-x", "-x", "--upload-pack=x", "a b", "a$(b)", "a\n", "a..b", "x@{1}", "a`b", None, 3]
     names += [s for n in range(0x300) for s in (chr(n), "a" + chr(n))]
     check([op.safe_branch(n) for n in names] == [sg.safe_branch(n) for n in names],
@@ -1988,35 +1992,38 @@ def group_record(tmp):
     check(len(good) == 1 and "TOKEN" not in _record_texts(), "no credential is recorded")
     got = {k: v for k, v in good[0].items() if k not in ("path", "at")} if good else {}
     check(got == {"repo_path": os.path.realpath(token), "host": "github.com", "slug": "acme/api",
-                  "owner_repo": "acme/api", "branch": "feat/A-1-x", "base": None, "pr": None, "url": None,
-                  "kind": "code", "command": "/dev-workflows:implement", "key": None, "specs": None,
-                  "head": None, "session": "session-1"},
-          "record takes the checkout's top level, origin's name and the session")
+                  "branch": "feat/A-1-x", "pr": None, "url": None, "kind": "code",
+                  "command": "/dev-workflows:implement", "key": None, "specs": None, "head": None},
+          "record takes the checkout's top level and origin's name")
     r = _cli(tmp, "record", "--repo", ".", "--branch", "feat/A-1-x", "--kind", "code",
-             "--command", "/dev-workflows:fix", "--base", "main", "--pr", "7",
+             "--command", "/dev-workflows:fix", "--pr", "7",
              "--url", "https://user:TOKEN@github.com/acme/api/pull/7", "--key", "A-1",
              cwd=token)
     good = op.read_all()[0]
     check(r.returncode == 0 and len(good) == 1
-          and (good[0]["base"], good[0]["pr"], good[0]["url"], good[0]["key"], good[0]["repo_path"])
-          == ("main", 7, "https://github.com/acme/api/pull/7", "A-1", os.path.realpath(token)),
-          "record takes base, pr, url and key, and replaces the earlier record")
-    r = _cli(tmp, "record", "--repo", token, "--branch", "b2", "--kind", "docs", "--command", "c",
-             "--base", "", "--pr", "", "--url", "", "--key", "")
-    check(r.returncode == 0 and [(x["base"], x["pr"], x["url"], x["key"]) for x in op.read_all()[0]
-                                 if x["branch"] == "b2"] == [(None, None, None, None)], "an empty value is no value")
+          and (good[0]["pr"], good[0]["url"], good[0]["key"], good[0]["repo_path"])
+          == (7, "https://github.com/acme/api/pull/7", "A-1", os.path.realpath(token)),
+          "record takes pr, url and key, and replaces the earlier record")
+    r = _cli(tmp, "record", "--repo", token, "--branch", "b2", "--kind", "docs", "--command", "/a:c",
+             "--pr", "", "--url", "", "--key", "")
+    check(r.returncode == 0 and [(x["pr"], x["url"], x["key"]) for x in op.read_all()[0]
+                                 if x["branch"] == "b2"] == [(None, None, None)], "an empty value is no value")
     specs, plain = _repo(tmp, "specs", "https://user:TOKEN@github.com/acme/specs.git"), os.path.join(tmp, "plain")
     os.makedirs(plain)
+    bare, local = _repo(tmp, "bare"), _repo(tmp, "local", plain)
+    _git(tmp, local, "commit", "-q", "--allow-empty", "-m", "x")
+    _git(tmp, local, "worktree", "add", "-q", os.path.join(tmp, "beside"))
     os.makedirs(os.path.join(specs, "sub"))
     for name, path, want in (("$SPECS_PATH's origin", specs, "github.com/acme/specs"),
                              ("none for a folder inside a repository", os.path.join(specs, "sub"), None),
                              ("none for a folder in no repository", plain, None),
                              ("none for a folder that is not there", os.path.join(tmp, "gone"), None),
-                             ("none where it has no origin", _repo(tmp, "bare"), None),
-                             ("none where its origin is a path", _repo(tmp, "local", plain), None),
+                             ("its own path where it has no origin", bare, bare),
+                             ("its own path where its origin is a path", local, local),
+                             ("the same from another worktree of it", os.path.join(tmp, "beside"), local),
                              ("none where it is empty", "", None)):
         _no_records()
-        r = _cli(tmp, "record", "--repo", token, "--branch", "b2", "--kind", "code", "--command", "c", SPECS_PATH=path)
+        r = _cli(tmp, "record", "--repo", token, "--branch", "b2", "--kind", "code", "--command", "/a:c", SPECS_PATH=path)
         got = [x["specs"] for x in op.read_all()[0]]
         check((r.returncode, r.stderr, got) == (0, "", [want]) and "TOKEN" not in _record_texts(),
               "the specs repository recorded: " + name)
@@ -2039,7 +2046,7 @@ def group_record(tmp):
         _git(tmp, api, "checkout", "-q", "main")
         for ref in (ours, theirs):
             _git(tmp, api, "update-ref", *((ref, refs[ref]) if ref in refs else ("-d", ref)))
-        r = _cli(tmp, "record", "--repo", api, "--branch", "feat/x", "--kind", "code", "--command", "c")
+        r = _cli(tmp, "record", "--repo", api, "--branch", "feat/x", "--kind", "code", "--command", "/a:c")
         check((r.returncode, r.stderr, [x["head"] for x in op.read_all()[0]]) == (0, "", [want]),
               "the commit recorded: " + name)
     _no_records()
@@ -2048,7 +2055,7 @@ real = m._sg().sb.is_ancestor
 def fails(*args):
     raise m._sg().NotRun("git stopped")
 m._sg().sb.is_ancestor = fails
-args = m.argparse.Namespace(repo=%r, branch="main", kind="code", command="c", base=None, pr=None, url=None, key=None)
+args = m.argparse.Namespace(repo=%r, branch="main", kind="code", command="/a:c", pr=None, url=None, key=None)
 if m.cmd_record(args):
     raise SystemExit("not recorded")
 m._sg().sb.is_ancestor = real
@@ -2061,7 +2068,7 @@ m._sg().sb.is_ancestor = real
                "an unsafe branch is not recorded": (token, "--upload-pack=x", []),
                "a pr that is no number is not recorded": (token, "b3", ["--pr", "seven"])}
     for name, (repo, branch, more) in refused.items():
-        r = _cli(tmp, "record", "--repo", repo, "--branch=" + branch, "--kind", "code", "--command", "c", *more)
+        r = _cli(tmp, "record", "--repo", repo, "--branch=" + branch, "--kind", "code", "--command", "/a:c", *more)
         check(r.returncode == 2 and r.stdout == "" and r.stderr.count("\n") == 1
               and r.stderr.startswith("after-merge: the pull request was not recorded (")
               and r.stderr.endswith(")\n") and "Traceback" not in r.stderr, name)
@@ -2077,8 +2084,7 @@ def group_skill(tmp):
     repo = _repo(tmp, "it's $(touch pwned)", "git@github.com:acme/api.git")
     specs = _repo(tmp, "its' $(touch pwned)", "git@github.com:acme/specs.git")
     check("`SPECS_PATH='<path>' ` directly after `err=$(`" in text, "the skill says where that goes")
-    flags = "--repo '%s' --branch 'feat/x' --kind code --command '/dev-workflows:fix' --base 'main'" \
-        % repo.replace("'", "'\\''")
+    flags = "--repo '%s' --branch 'feat/x' --kind code --command '/dev-workflows:fix'" % repo.replace("'", "'\\''")
     warned = "\u26a0 the pull request was not recorded for /workflows-core:after-merge (%s)\n"
     check(text.count(warned.partition("%s")[0]) == 4, "each line it prints opens in the same words")
 
@@ -2091,8 +2097,8 @@ def group_skill(tmp):
         _no_records()
         got = run(shell, flags + " --pr 7 --url 'https://github.com/acme/api/pull/7' --key 'A-1'")
         good = op.read_all()[0]
-        check(got == (0, "", "") and [(r["repo_path"], r["branch"], r["base"], r["pr"], r["key"]) for r in good]
-              == [(os.path.realpath(repo), "feat/x", "main", 7, "A-1")] and "pwned" not in _files(tmp),
+        check(got == (0, "", "") and [(r["repo_path"], r["branch"], r["pr"], r["key"]) for r in good]
+              == [(os.path.realpath(repo), "feat/x", 7, "A-1")] and "pwned" not in _files(tmp),
               shell + ": a record made prints nothing, and no value runs")
         _no_records()
         own = "SPECS_PATH='%s' " % specs.replace("'", "'\\''")
@@ -2351,7 +2357,7 @@ def group_check_trouble(tmp):
     _git(tmp, dev, "checkout", "-qb", "feat/b")
     _commit(tmp, dev, "b")
     _git(tmp, dev, "push", "-q", "origin", "feat/a", "feat/b")
-    op.write(_rec(repo_path=dev, slug="acme/dev", owner_repo="acme/dev", branch="feat/a", pr=None))
+    op.write(_rec(repo_path=dev, slug="acme/dev", branch="feat/a", pr=None))
     deaf = """
 real = m._sg()._run_capped
 m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-remote" in argv else argv, env)
@@ -2378,7 +2384,7 @@ m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-
     api, web = _clone(tmp, "api"), _clone(tmp, "web")
     for branch in ("feat/one", "feat/two"):
         op.write(_rec(repo_path=api, branch=branch, pr=None))
-    op.write(_rec(repo_path=web, slug="acme/web", owner_repo="acme/web", branch="feat/three", pr=None))
+    op.write(_rec(repo_path=web, slug="acme/web", branch="feat/three", pr=None))
     _gh_says(tmp, _pr(3, "feat/three", repo="web"), hang="acme/api")
     before = len(_lines(tmp, "gh.log"))
     got = {i["branch"]: (i["state"], i["evidence"], i.get("host_answer"))
@@ -2450,7 +2456,7 @@ def group_check_records(tmp):
     _write(os.path.join(op.folder(), "evil.json"), json.dumps(_rec(branch="--upload-pack=x")))
     paths[os.path.join(op.folder(), "evil.json")] = "evil"
     op.write(_rec(repo_path=api, branch="feat/good", pr=None))
-    op.write(_rec(repo_path=local, host="", slug=os.path.join(tmp, "remote", "acme", "api"), owner_repo=None,
+    op.write(_rec(repo_path=local, host="", slug=os.path.join(tmp, "remote", "acme", "api"),
                   branch="feat/local", pr=None, url=None))
     _gh_says(tmp)
     got = _check(tmp)
@@ -2496,7 +2502,7 @@ def group_check_records(tmp):
     _write(os.path.join(tmp, "ssh-down"), "")
     check(fetched() == (True, 1), "a fetch of it that fails is said")
     os.unlink(os.path.join(tmp, "ssh-down"))
-    op.write(_rec(repo_path=specs, slug="acme/specs", owner_repo="acme/specs", kind="specs", branch="design/A-1",
+    op.write(_rec(repo_path=specs, slug="acme/specs", kind="specs", branch="design/A-1",
                   pr=None))
     check(fetched() == (False, 2), "it is fetched once where a record is there too")
     _gh_says(tmp, hang="acme/specs")
@@ -2558,13 +2564,13 @@ def group_check_specs(tmp):
     _branch(tmp, docs, "docs/PRD-12-page")
     _git(tmp, docs, "checkout", "-q", "docs/PRD-12-page")
     there = {"specs": other, "pr": None, "url": None, "key": "PRD-12"}
-    left = [op.write(_rec(repo_path=repo, slug="acme/" + os.path.basename(repo), owner_repo="acme/x", branch=branch,
+    left = [op.write(_rec(repo_path=repo, slug="acme/" + os.path.basename(repo), branch=branch,
                           **dict(there, **kw)))
             for repo, branch, kw in ((api, "feat/theirs", {}), (docs, "docs/PRD-12-page", {"kind": "docs"}),
                                      (theirs, "design/PRD-12-x", {"kind": "specs", "specs": None}),
                                      (web, "feat/keyless", {"key": None}))]
     op.write(_rec(repo_path=api, branch="feat/mine", key="PRD-12", pr=None))
-    op.write(_rec(repo_path=mine, slug="acme/specs", owner_repo="acme/specs", kind="specs", specs=None,
+    op.write(_rec(repo_path=mine, slug="acme/specs", kind="specs", specs=None,
                   branch="design/PRD-12-y", key="PRD-12", pr=None))
     op.write(_rec(repo_path=api, branch="feat/whose", key="PRD-12", specs=None, pr=None))
     _gh_says(tmp, *[_pr(n, b, repo=repo) for n, (b, repo) in enumerate((
@@ -2586,7 +2592,7 @@ def group_check_specs(tmp):
     got = _check(tmp, "--specs", mine, "--key", "PRD-12-3")
     check((got["items"], got["elsewhere"]) == ([], []), "and none of a unit above it")
     op.write(_rec(repo_path=api, branch="feat/mine", key="PRD-12", pr=None, specs="GitHub.com/Acme/Specs"))
-    left[0] = op.write(_rec(repo_path=api, slug="acme/api", owner_repo="acme/x", branch="feat/theirs",
+    left[0] = op.write(_rec(repo_path=api, slug="acme/api", branch="feat/theirs",
                             **dict(there, specs="github.com/ACME/theirs")))
     got = _check(tmp, "--specs", mine)
     check({i["branch"]: i["folder"] for i in got["items"]}.get("feat/mine") == folder,
@@ -2612,7 +2618,7 @@ def group_check_specs(tmp):
     local = _repo(tmp, "bylocal", os.path.join(tmp, "remote", "acme", "specs.git"))
     _git(tmp, local, "fetch", "-q", "origin")
     _git(tmp, local, "remote", "set-head", "origin", "main")
-    where = {"repo_path": local, "host": "", "slug": os.path.join(tmp, "remote", "acme", "specs"), "owner_repo": None}
+    where = {"repo_path": local, "host": "", "slug": os.path.join(tmp, "remote", "acme", "specs")}
     op.write(_rec(branch="design/PRD-12-z", kind="specs", key="PRD-12", specs=None, pr=None, url=None, **where))
     got = _check(tmp, "--specs", local)
     check(([(i["branch"], i["folder"]) for i in got["items"]], got["elsewhere"]) == ([("design/PRD-12-z", folder)], []),
@@ -2649,7 +2655,7 @@ def group_check_reached(tmp):
         if forget:
             shutil.rmtree(repo)
             _git(tmp, tmp, "clone", "-q", "git@github.com:acme/%s.git" % name, repo)
-        op.write(_rec(repo_path=repo, slug="acme/" + name, owner_repo="acme/" + name, pr=7, url=None))
+        op.write(_rec(repo_path=repo, slug="acme/" + name, pr=7, url=None))
         _gh_says(tmp, _pr(7, FEAT, base="develop", repo=name, headRefOid=head))
         item = _check(tmp)["items"][0]
         _no_records()
@@ -2684,7 +2690,7 @@ def group_check_reached(tmp):
         line(how)
         _git(tmp, repo, "push", "-q", "origin", "main")
         _no_records()
-        op.write(_rec(repo_path=repo, slug="acme/" + name, owner_repo="acme/" + name, pr=7, url=None))
+        op.write(_rec(repo_path=repo, slug="acme/" + name, pr=7, url=None))
         _gh_says(tmp, _pr(7, FEAT, base="develop", repo=name, headRefOid=head))
         return _check(tmp)["items"][0], repo
 
@@ -2718,7 +2724,7 @@ m._sg().sb.git = git
         _commit(tmp, repo, "a.lock", "3\n")
         _git(tmp, repo, "push", "-q", "origin", "main")
         _no_records()
-        op.write(_rec(repo_path=repo, slug="acme/driver%d" % n, owner_repo="acme/driver%d" % n, pr=7, url=None))
+        op.write(_rec(repo_path=repo, slug="acme/driver%d" % n, pr=7, url=None))
         _gh_says(tmp, _pr(7, FEAT, base="develop", repo="driver%d" % n, headRefOid=head))
         before = _out(tmp, repo, "count-objects", "-v")
         check((said(_check(tmp)["items"][0]), _out(tmp, repo, "count-objects", "-v"))
@@ -3142,7 +3148,7 @@ def _planning(repo, head, **kw):
     """The item check prints for pull request 7 of FEAT merged at <head>, or by git's word alone where that is None,
     <kw> laid over it; its record is written."""
     name = os.path.basename(repo)
-    rec = _rec(repo_path=repo, slug="acme/" + name, owner_repo="acme/" + name, pr=7, url=URL % (name, 7))
+    rec = _rec(repo_path=repo, slug="acme/" + name, pr=7, url=URL % (name, 7))
     rec.update({k: v for k, v in kw.items() if k in rec})
     return dict(rec, **dict({"path": _op().write(rec), "state": "merged", "evidence": "host" if head else "git",
                              "host_answer": "answered" if head else "no-answer", "merged_head": head,
@@ -3259,7 +3265,7 @@ def group_settle(tmp):
            "main" in s["stayed"], s["stopped"]) == (FEAT, False, False, True, True, True, True, True, True)
           and not s["branches"][1]["deleted"] and os.path.exists(gone["path"]),
           "the default branch in another worktree: git's refusal is reported, and nothing deleted")
-    s, b, on, tip, rec = settle(other, head, slug="acme/trees", owner_repo="acme/trees")
+    s, b, on, tip, rec = settle(other, head, slug="acme/trees")
     check((s["pulled"], b["kept"], bool(tip), rec) == (True, "it is checked out at " + repo, True, True),
           "a branch checked out in another worktree is kept, and the worktree named")
 
@@ -3329,11 +3335,11 @@ def group_settle(tmp):
           "a tag of a branch's name is never taken for the branch")
     link = os.path.join(tmp, "link")
     os.symlink(repo, link)
-    check(settle(link, head, slug="acme/tags", owner_repo="acme/tags")[0]["repo_path"] == link,
+    check(settle(link, head, slug="acme/tags")[0]["repo_path"] == link,
           "a repo is named as the plan names it")
     _git(tmp, repo, "checkout", "-qb", FEAT, head)
     got = _settle(tmp, dict(_planning(repo, head, branch="feat/two"), path=None),
-                  _planning(link, head, slug="acme/tags", owner_repo="acme/tags"))["repos"]
+                  _planning(link, head, slug="acme/tags"))["repos"]
     check([(g["repo_path"], g["switched"], [b["record"] for b in g["branches"]]) for g in got]
           == [(repo, True, [None, "removed"])],
           "a checkout spelled two ways is one repo, named as first spelled; an item with no record has none removed")
@@ -3550,7 +3556,7 @@ def group_fetches(tmp):
     _clone(tmp, "inner")
     _git(tmp, outer, "submodule", "--quiet", "add", "git@github.com:acme/inner.git", "inner")
     _git(tmp, outer, "config", "fetch.recurseSubmodules", "true")
-    _op().write(_rec(repo_path=outer, slug="acme/outer", owner_repo="acme/outer"))
+    _op().write(_rec(repo_path=outer, slug="acme/outer"))
     calls = len(_lines(tmp, "ssh.log"))
     _check(tmp)
     check(len(_lines(tmp, "ssh.log")) == calls + 2, "no fetch reaches into a submodule")
@@ -3802,13 +3808,13 @@ m._sg().sb.rev = rev
           "any other state changes nothing, and none of them pulls")
 
     repo, head = _merged(tmp, "whole")
-    op.write(_rec(repo_path=repo, slug="acme/whole", owner_repo="acme/whole", pr=7))
+    op.write(_rec(repo_path=repo, slug="acme/whole", pr=7))
     _gh_says(tmp, _pr(7, FEAT, repo="whole", headRefOid=head))
     got = _settle(tmp, *[i for i in _check(tmp)["items"] if i["branch"] == FEAT])
     check(got["repos"][0]["branches"][0]["deleted"] and got["skipped"] == [], "check's own items are settled")
     repo, head = _merged(tmp, "loggedout")
     _no_records()
-    op.write(_rec(repo_path=repo, slug="acme/loggedout", owner_repo="acme/loggedout", pr=7))
+    op.write(_rec(repo_path=repo, slug="acme/loggedout", pr=7))
     _gh_says(tmp, fail=True)
     got = _settle(tmp, *_check(tmp)["items"])["repos"][0]
     check((got["switched"], got["branches"][0]["deleted"], stands(repo)) == (True, False, True),

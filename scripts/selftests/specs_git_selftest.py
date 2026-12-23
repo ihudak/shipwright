@@ -24587,9 +24587,9 @@ exit 3
             """Whether the one record under <env>'s HOME is this run's, <kw> its fields that differ."""
             got = records(env)
             want = {"repo_path": os.path.realpath(r.path), "host": "github.com", "slug": "acme/specs",
-                    "owner_repo": "acme/specs", "branch": OWN, "base": "main", "pr": None, "url": None, "kind": "specs",
+                    "branch": OWN, "pr": None, "url": None, "kind": "specs",
                     "command": "/product-workflows:create-prd", "key": "ACME-1", "specs": "github.com/acme/specs",
-                    "session": env["CLAUDE_CODE_SESSION_ID"], "head": r.git("rev-parse", "refs/remotes/origin/" + OWN)}
+                    "head": r.git("rev-parse", "refs/remotes/origin/" + OWN)}
             return (len(got) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got[0].pop("at", "")) is not None
                     and got[0] == dict(want, **kw))
 
@@ -24613,7 +24613,7 @@ exit 3
             r, env, s, at = pr_world("rec-no-target", "new", url="https://git.example.com/scm/proj/specs.git")
             pr(dict(env, **gh()), s, "new")
             say("hpr_record: an origin gh cannot address is recorded by its host and slug",
-                (recorded(env, r, host="git.example.com", slug="scm/proj/specs", owner_repo=None,
+                (recorded(env, r, host="git.example.com", slug="scm/proj/specs",
                           specs="git.example.com/scm/proj/specs"), repr(records(env))))
 
         def record_none():
@@ -24668,11 +24668,11 @@ exit 3
                     ("an old record of another branch gives none", "reused", GH_URL, fails, dict(old, branch="prd/B-2-y"), {}),
                     ("an old record that cannot be read is no failure", "reused", GH_URL, fails, None, {})):
                 r, env, s, at = pr_world("rec-kept-%d" % counter[0], mode, url=url)
-                there = (dict(host="git.example.com", slug="scm/proj/specs", owner_repo=None,
-                              specs="git.example.com/scm/proj/specs") if url == slug else {})
-                whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "owner_repo": "acme/specs",
-                              "branch": OWN, "base": "main", "kind": "specs", "command": "/x", "key": None, "specs": None,
-                              "head": at, "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
+                there = (dict(host="git.example.com", slug="scm/proj/specs", specs="git.example.com/scm/proj/specs")
+                         if url == slug else {})
+                whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "branch": OWN,
+                              "kind": "specs", "command": "/a:x", "key": None, "specs": None, "head": at,
+                              "at": "2026-12-01T10:00:00Z"}, **there)
                 with in_env(env):
                     at_path = _load_module("opened_prs").write(dict(whole, **dict(old, branch=OWN)))
                     with open(at_path, "w", encoding="utf-8") as fh:

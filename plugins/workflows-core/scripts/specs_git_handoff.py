@@ -3334,8 +3334,8 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
             return None
 
     def left(out, keep=False):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to open
-        why = host.record_opened(root, forge, command, rec, label, keep, branch=branch, base=ctx.default, pr=out["pr"],
-                                 url=out["url"], head=head())
+        why = host.record_opened(root, forge, command, rec, label, keep, branch=branch, pr=out["pr"], url=out["url"],
+                                 head=head())
         if why is not None:
             out["print"].append(lines.fill("hand.pr.not-recorded", {"<reason>": _hr_printable(lines, why)}))
         out["print"].append(lines.PH_T["hand.pr.after-merge"])

@@ -11,9 +11,10 @@ two specs repositories can hold the same key. A record of kind specs whose specs
 head is the commit that was pushed, a full object id, or null where the handoff could not tell it. A record read that
 lacks specs or head reads as null there.
 
-A record is data: write() and read_all() both check every field, and a branch or base outside safe_branch's class is
-refused, so no caller hands git a name that reads as an option or runs in a shell. This module imports nothing of
-specs-git.py, which loads it; after-merge.py's selftest holds safe_branch equal to that script's.
+A record is data: write() and read_all() both check every field. A branch is of safe_branch's class, a key of KEY's and
+a command of COMMAND's, so no caller hands git a name that reads as an option, and none prints one that a shell would
+run. This module imports nothing of specs-git.py, which loads it; after-merge.py's selftest holds safe_branch and KEY
+equal to that script's.
 """
 import hashlib
 import json
@@ -22,13 +23,14 @@ import re
 import stat
 import tempfile
 
-FIELDS = ("repo_path", "host", "slug", "owner_repo", "branch", "base", "pr", "url", "kind", "command", "key",
-          "specs", "head", "session", "at")
+FIELDS = ("repo_path", "host", "slug", "branch", "pr", "url", "kind", "command", "key", "specs", "head", "at")
 KINDS = ("specs", "code", "docs", "architecture")
-NULLABLE = ("pr", "url", "owner_repo", "base", "key", "specs", "head", "session")
+NULLABLE = ("pr", "url", "key", "specs", "head")
 READ_CAP = 64 * 1024  # bytes: a larger file is no record
 
 SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")
+KEY = re.compile(r"(?:[A-Z][A-Z0-9_]*(-[0-9]+)+)\Z")
+COMMAND = re.compile(r"/[a-z0-9-]+:[a-z0-9-]+\Z")
 _COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 # A control character, or a lone surrogate, which no UTF-8 file can hold.
@@ -45,11 +47,12 @@ def is_commit(value):
     return isinstance(value, str) and _COMMIT.match(value) is not None
 
 
-def specs_name(origin):
+def specs_name(origin, path=None):
     """What the field specs holds for the specs repository whose origin is <origin>, {host, slug}: host/slug, never a
-    URL or a path. None where origin names no host or no repository, or in text no record may hold."""
-    name = "%s/%s" % (origin["host"], origin["slug"])
-    return name if origin["host"] and origin["slug"] and not _UNPRINTABLE.search(name) else None
+    URL; or <path>, the repository's own, where origin names no host. None where neither can be told, or in text no
+    record may hold."""
+    name = "%s/%s" % (origin["host"], origin["slug"]) if origin["host"] and origin["slug"] else path
+    return name if name and not _UNPRINTABLE.search(name) else None
 
 
 def folder():
@@ -74,9 +77,12 @@ def _validated(rec):
             raise ValueError("%s is not one line of text" % field)
     if not os.path.isabs(rec["repo_path"]):
         raise ValueError("repo_path is not an absolute path")
-    for field in ("branch", "base"):
-        if rec[field] is not None and not safe_branch(rec[field]):
-            raise ValueError("%s is not a safe branch name" % field)
+    if not safe_branch(rec["branch"]):
+        raise ValueError("branch is not a safe branch name")
+    if rec["key"] is not None and not KEY.match(rec["key"]):
+        raise ValueError("key is not a unit's key")
+    if not COMMAND.match(rec["command"]):
+        raise ValueError("command is not /<plugin>:<name>")
     if rec["head"] is not None and not is_commit(rec["head"]):
         raise ValueError("head is not a full commit id")
     if rec["kind"] not in KINDS:

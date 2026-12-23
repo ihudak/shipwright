@@ -7,10 +7,10 @@ allowed-tools: Bash
 
 # opened-pr — record a pushed branch for /workflows-core:after-merge
 
-The argument is these flags, in this order, each value but a kind and a number between single quotes: `--repo '<path>' --branch '<name>' --kind <kind> --command '<command>' [--base '<name>'] [--pr <n>] [--url '<url>'] [--key '<KEY>']`. A flag in brackets is left out where your handoff has no value for it.
+The argument is these flags, in this order, each value but a kind and a number between single quotes: `--repo '<path>' --branch '<name>' --kind <kind> --command '<command>' [--pr <n>] [--url '<url>'] [--key '<KEY>']`. A flag in brackets is left out where your handoff has no value for it.
 
 - `--repo` — the absolute path of the checkout the branch was pushed from.
-- `--branch`, `--base` — the branch pushed, and the branch its pull request goes into.
+- `--branch` — the branch pushed.
 - `--kind` — `specs`, `code`, `docs` or `architecture`.
 - `--command` — the running command with its plugin: `/dev-workflows:implement`.
 - `--pr`, `--url` — the pull request's number and address, where one is open.

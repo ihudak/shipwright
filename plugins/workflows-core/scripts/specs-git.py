@@ -6326,7 +6326,7 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
     """The record of a branch the handoff of /<name> <command> left to merge or to open (opened_prs.py, which says where
     and in what shape), for /workflows-core:after-merge: <repo>'s top level, <origin> as owner_repo_of gives it, the
     command as command-namespaces.json qualifies it, <origin>'s name as the specs repository the key is of, <fields> --
-    branch, base, pr, url and head, the commit that was pushed, null where that is no commit's full id -- and the key
+    branch, pr, url and head, the commit that was pushed, null where that is no commit's full id -- and the key
     the branch is named for: of <label>, which is an Epic's key where a run
     hands off one Epic after another, and the keys of <run>, the run's record; else that record's commit key; else null,
     a value there that is no key being passed over. With <keep>, a null pr takes the pr and url of the record already
@@ -6349,10 +6349,9 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
             fields.update(pr=old["pr"], url=old["url"])
         opened.write(dict(fields, key=branch_key(fields["branch"], named)["key"] or (last if is_key(last) else None),
                           repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
-                          host=origin["host"], slug=origin["slug"], owner_repo=origin["owner_repo"],
-                          specs=opened.specs_name(origin),
+                          host=origin["host"], slug=origin["slug"], specs=opened.specs_name(origin),
                           url=redact_url(fields["url"]) if fields["url"] else None,
-                          command="/%s:%s" % (plugin, command[1:]) if plugin else command, session=state.session_id(),
+                          command="/%s:%s" % (plugin, command[1:]) if plugin else command,
                           at=time.strftime(state.STAMP, time.gmtime())))
     except Exception as e:
         return " ".join(redact_text(str(e)).split()) or type(e).__name__
