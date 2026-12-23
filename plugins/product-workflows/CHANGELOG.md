@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.104.0] — 2026-12-23
+
+With `workflows-core` 1.126.0.
+
+### Added
+
+- **`/specify` reads what the PRD's other Epics say**, on a per-Epic spec: work their specifications and designs hand to this Epic is taken into the scope or put out of it by name, and anything this Epic rests on is looked for where it is said to be. Nothing stops the run.
+
 ## [3.103.2] — 2026-12-23
 
 Needs `workflows-core` 1.125.0: beside an older one `/specify` stops.
