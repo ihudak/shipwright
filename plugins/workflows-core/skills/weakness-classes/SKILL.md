@@ -49,7 +49,7 @@ if [ "$code" -ne 0 ]; then
     'weakness-classes: not run (internal error)') printf '%s\n' "$err" ;;
     *) printf 'weakness-classes: not run (the script exited %s)\n' "$code" ;;
   esac
-elif python3 -I -c 'import json, sys; sys.exit(not isinstance(json.load(open(sys.argv[1], encoding="utf-8")), dict))' "$out" 2>/dev/null; then
+elif python3 -I -X utf8 -c 'import json, sys; sys.exit(not isinstance(json.load(open(sys.argv[1], encoding="utf-8")), dict))' "$out" 2>/dev/null; then
   trap - EXIT; printf '%s\n' "$out"
 else
   echo 'weakness-classes: not run (the script exited 0 without a JSON object)'

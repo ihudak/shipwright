@@ -58,7 +58,7 @@ In this order, stopping at the first that applies:
    written `'\''`:
 
    ```
-   python3 -I -c 'import os, stat, sys
+   python3 -I -X utf8 -c 'import os, stat, sys
    path, top = (os.path.abspath(os.fsencode(a)) for a in sys.argv[1:3])
    here = os.path.commonpath([path, top])
    parts = [p for p in os.path.relpath(path, here).split(b"/") if p != b"."]

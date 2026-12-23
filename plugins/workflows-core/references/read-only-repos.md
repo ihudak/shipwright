@@ -45,7 +45,7 @@ In order, stopping at the first that succeeds:
    branch name, and every command that wrote this one, the probe below first, would run what it holds.
    Test it with a program handed the name as one single-quoted argument, each `'` it holds written
    `'\''`, `<name>` being the name without its `origin/`:
-   `python3 -I -c 'import re, sys; sys.exit(0 if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", sys.argv[1], re.ASCII) else 1)' '<name>'`, which exits 0
+   `python3 -I -X utf8 -c 'import re, sys; sys.exit(0 if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", sys.argv[1], re.ASCII) else 1)' '<name>'`, which exits 0
    where the name is in the class — never with a here-document, which a line of a name a person typed,
    or one a pattern built, could end, running the lines after it. Where it fails, rung 1 has failed —
    go on to rung 2, and never print the name. **It succeeds only where the ref it prints exists:**

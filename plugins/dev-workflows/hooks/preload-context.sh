@@ -39,7 +39,7 @@ command -v python3 &>/dev/null || exit 0
 # known names for robustness across versions.
 # -I on each python3 here: without it, Python imports from the working folder
 # first, and a json.py lying there would run on every prompt.
-prompt=$(python3 -I -c "
+prompt=$(python3 -I -X utf8 -c "
 import sys, json
 try:
     d = json.load(sys.stdin)
@@ -109,7 +109,7 @@ emit_model_routing() {
 # and a submodule changed inside has an M. A read that is not made says so: nothing under
 # `Status:` means that nothing changed.
 emit_git_reads() {
-    python3 -I -c '
+    python3 -I -X utf8 -c '
 import importlib.util, json, os, subprocess, sys
 
 def name(path, base):

@@ -396,6 +396,17 @@ jobs:
         # later without -I fails here.
         run: python3 scripts/selftests/hook_isolation_selftest.py
 
+      - name: Self-test the inline-Python gate
+        # scripts/check-inline-python.py reads each plugin's text for a Python program started by -c or
+        # from stdin without `python3 -I -X utf8`. Its failure mode is silent: a form its pattern does
+        # not know passes. Each row is a form and the answer it must get, alone and inside a sentence.
+        run: python3 scripts/check-inline-python.py --selftest
+
+      - name: No inline Python program a plugin's text runs can import from the working folder
+        # The hooks are run in the step before the last one; this reads every other place a program can
+        # stand: commands, agents, references, skills and docs, and the hooks' text again.
+        run: python3 scripts/check-inline-python.py --root .
+
       - name: Self-test the acli drift check
         # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
         # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are

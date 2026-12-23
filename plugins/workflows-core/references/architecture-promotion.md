@@ -101,7 +101,7 @@ Write the JSON to `command mktemp -t dw-promotion-signals-XXXXXX.json`, never in
 **The ref test.** `<default-ref>` goes into the call's argument only where it matches `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z`, the pattern of the script's own `--ref` check. Every character it admits lies in the skill's class `[A-Za-z0-9._:/@+=-]`, and it admits no quote, no whitespace and no leading `-`, so a branch named with a quote, which would end the argument's quotes early, never reaches the call. Test it with this one call, which takes the ref on stdin through a quoted here-document, so the shell expands nothing in it, and prints `pass` or `refuse`. Write its three lines exactly as they stand here, none indented: the here-document ends only at a line that is `EOF` and nothing else, and a ref holds no line break, so it cannot end it early.
 
 ```bash
-python3 -I -c 'import re, sys; v = sys.stdin.read(); v = v[:-1] if v.endswith("\n") else v; print("pass" if re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z", re.ASCII).match(v) else "refuse")' <<'EOF'
+python3 -I -X utf8 -c 'import re, sys; v = sys.stdin.read(); v = v[:-1] if v.endswith("\n") else v; print("pass" if re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z", re.ASCII).match(v) else "refuse")' <<'EOF'
 <default-ref>
 EOF
 ```

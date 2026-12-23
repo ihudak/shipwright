@@ -111,7 +111,7 @@ Three rules make that switch safe:
   git -C "<repo>" diff-tree --no-commit-id --name-only -r -z --root --no-renames <the commit's sha> > "$l" || exit 5; read=-
   # refingerprint:
   for f in <each reverted_from: tree id, space-separated>; do git -C "<repo>" diff-tree --name-only -r -z --no-renames "$f" <the pre_edit_tree> || exit 5; done > "$l" && { [ -s "$l" ] || exit 0; } && git -C "<repo>" diff-tree --name-only -r -z --no-renames <now> <the pre_edit_tree> > "$m" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tree-snapshot.py" snapshot --dir "<repo>" > "$r" || exit 5; read=$r
-  python3 -I -c 'import json,sys
+  python3 -I -X utf8 -c 'import json,sys
 a=sys.argv;L=lambda f:json.load(open(f,encoding="utf-8")) if f!="-" else {"records":[],"fingerprints":{}};R=lambda f:set(open(f,"rb").read().decode("utf-8","surrogateescape").split("\0"))-{""}
 s,n,op,ps=L(a[1]),L(a[2]),a[3],R(a[4])-R(a[5]);fp=s.setdefault("fingerprints",{})
 old=[r for r in s["records"] if ps&set(r["paths"])] if op=="retire" else [];[fp.pop(p,None) for r in old for p in r["paths"]]
