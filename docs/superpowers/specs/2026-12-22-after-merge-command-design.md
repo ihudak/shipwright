@@ -8,6 +8,8 @@ The text was brought up to date with what was built on 2026-12-23. Three changes
 - a next command that waits for a merge is printed with that merge first, where the approved text did not offer it;
 - the run asks before it uses up work whose missed checks or resume pointers it could not look at.
 
+A final review and a first trial on a copy of a real project changed it again on the same day: the script writes the report; the next step is the unit's own resume pointer's, and no other item of one is copied; nothing is made up where nothing merged; no ref is dropped but one the run is done with.
+
 ## Intent
 
 A Shipwright handoff opens one or more pull requests. The user merges them and tells Claude "merged". No Shipwright rule covers that message, so Claude guesses what to do. This command replaces the guess with fixed steps: check that the pull requests really merged, bring each repository back to its default branch, delete the merged branches, and say what comes next.
@@ -52,14 +54,14 @@ One JSON file per pushed branch, under `~/.claude/dev-workflows/opened-prs/`, ou
 | Field | Holds |
 |---|---|
 | `repo_path` | the checkout's top level |
-| `host`, `slug`, `owner_repo` | the `origin` they were pushed to, never its URL, which can hold a credential; `owner_repo` is the name `gh` takes, or null where `origin` has none |
-| `branch`, `base` | the pushed branch and its target, the target null where the handoff could not tell it |
+| `host`, `slug` | the `origin` they were pushed to, never its URL, which can hold a credential |
+| `branch` | the pushed branch |
 | `pr`, `url` | the pull request, or null where none was opened or the handoff could not tell |
 | `kind` | `specs`, `code`, `docs` or `architecture` |
-| `command`, `key` | the command that ran, and its unit's key or null |
-| `specs` | which specs repository the key belongs to, `<host>/<slug>` of its `origin`, never a URL or a path; null where the run had none, or its `origin` has no such name |
+| `command`, `key` | the command that ran, `/<plugin>:<name>`, and its unit's key, in the key grammar, or null |
+| `specs` | which specs repository the key belongs to, `<host>/<slug>` of its `origin`, never a URL, or the repository's own path where it has no hosted `origin`; null where the run had none |
 | `head` | the commit that was pushed, or null where the handoff could not tell it |
-| `session`, `at` | the session id and the UTC time |
+| `at` | the UTC time |
 
 A key is unique only inside one specs repository, and one machine can hold two, so `specs` says whose the key is. A handoff outside the specs repository takes it from `$SPECS_PATH`, or from the specs repository the run worked in where that is another, and the specs handoff from its own repository. Not being able to tell it leaves null, and never fails the record.
 
@@ -74,7 +76,7 @@ A record is written after every successful push of a handoff, whether the run op
 - the docs handoff: `docs-workflows:finish-and-handoff` §3, and `/document`'s own copy of its push in Phase 8.5;
 - the architecture repository's branch: `workflows-core:architecture-promotion` §11.1 (`/promote-decisions`, `/apply-decisions`, `/init-architecture`).
 
-One `workflows-core` module, `opened_prs.py`, writes, lists and removes records, for the specs handoff's script and for `after-merge.py`. Other plugins reach it through a `workflows-core` skill, `opened-pr`, as they reach `origin-url`.
+A field that nothing reads is no field: the pull request's target, the session and `gh`'s name for the repository were dropped before the format shipped. One `workflows-core` module, `opened_prs.py`, writes, lists and removes records, for the specs handoff's script and for `after-merge.py`. Other plugins reach it through a `workflows-core` skill, `opened-pr`, as they reach `origin-url`.
 
 **The printed hint.** Where a handoff leaves a pull request to merge, its closing message adds: `After you merge, run /workflows-core:after-merge.`
 
@@ -82,7 +84,7 @@ One `workflows-core` module, `opened_prs.py`, writes, lists and removes records,
 
 `/workflows-core:after-merge [<KEY>]`. Without a key, it takes every record on this machine, whichever session wrote it, save those of another specs repository than the one `$SPECS_PATH` names. With one, it takes the records of that unit and of everything under it: `PRD-12` covers its Epics, `PRD-12-3` only that Epic. An open pull request recorded for a folder above the unit is mentioned, and named beside a next command as the merge that comes first where the command needs what it carries.
 
-**One specs repository, one project.** A record whose `specs` names another specs repository is left alone: not checked, not cleaned up, kept, and named once in the report, with the way on, which is to run the command where `$SPECS_PATH` is that repository. Names are compared without regard to case. A specs repository renamed on its host leaves records under its old name: the second way on is to set its `origin` back to that name for one run, which the host redirects. For one that is gone, the report names the record files to delete. A record of kind `specs` with a null `specs` belongs to its own repository. Any other record with a key and a null `specs` is checked, but nothing says whose its key is, so its unit's folder is not looked for. Without `$SPECS_PATH`, every record is taken.
+**One specs repository, one project.** A record whose `specs` names another specs repository is left alone: not checked, not cleaned up, kept, and counted in one line of the report, with the way on, which is to run the command where `$SPECS_PATH` is that repository. Names are compared without regard to case. A specs repository renamed on its host leaves records under its old name: the page gives the second way on, which is to set its `origin` back to that name for one run, which the host redirects, and the third, for one that is gone, which is to delete its record files. A record of kind `specs` with a null `specs` belongs to its own repository. Any other record with a key and a null `specs` is checked, but nothing says whose its key is, so its unit's folder is not looked for. Without `$SPECS_PATH`, every record is taken.
 
 ### 1. Find the pull requests
 
@@ -91,14 +93,14 @@ Read the records. Leave alone, and name, one of another specs repository. Skip, 
 **Fallback, where no recorded pull request can be checked.** Candidates come from known sets, never from a branch name's look:
 
 - specs: local branches with one of `phase-handoff`'s prefixes;
-- code: branches an `implementation.md` in the specs tree names for the repository in the current directory;
+- code: branches an `implementation.md` in the specs tree, on its default branch or in the checkout, names for the repository in the current directory;
 - docs and architecture: the branch checked out in `$DOCS_PATH`, in the current directory's repository where it holds a docs profile, and in `$ARCHITECTURE_REPO_PATH`, where it is not the default branch.
 
-Only candidates that have merged are kept, by the hosting service's word or by git's, and never a branch whose record is another specs repository's. Where git alone answers, a branch whose tip is on the default branch is passed over, since one with no commit of its own stands so too. The command lists them and asks once before it cleans anything up, since nothing proves Shipwright made them.
+Only candidates that have merged are kept, by the hosting service's word or by git's, and never a branch whose record is another specs repository's. Where git alone answers, a branch whose tip is on the default branch is passed over, since one with no commit of its own stands so too. The command lists them in the order they merged, with their pull requests' numbers, and asks once before it cleans anything up, since nothing proves Shipwright made them.
 
 ### 2. Check each one
 
-Ask the hosting service through `gh`: by number where recorded, else by head branch. Fetch the repository first. A branch's name can have had a pull request before. One whose head holds the recorded commit is this push's. Of the others, one is passed over where the recorded commit was cut from its merge, or where it had closed when the record was written, give or take five minutes for two clocks.
+Ask the hosting service through `gh`: by number where recorded, else by head branch. A recorded number that was closed is asked about again by the branch's name, since another pull request can have replaced it. Fetch the repository first: the default branch and the recorded branches, in the specs repository also the plugin's own and the session branch, and nothing else, without pruning, since a tracking ref can be the last name of a teammate's commit. Whether a branch still stands on origin is asked of origin. A branch's name can have had a pull request before. One whose head holds the recorded commit is this push's. Of the others, one is passed over where the recorded commit was cut from its merge, or where it had closed when the record was written, give or take five minutes for two clocks.
 
 | Answer | What happens |
 |---|---|
@@ -106,24 +108,24 @@ Ask the hosting service through `gh`: by number where recorded, else by head bra
 | Merged into another branch, and the default branch holds the merged head, by ancestry or by its exact content | Goes to step 3, reported as `merged into <that branch>, and its work is on <default>` |
 | Merged into another branch, and git does not show it there | Reported with that branch's name; record and branch kept |
 | Open | Reported as not merged, with its link; record and branch kept |
-| Closed without merging | Reported; branch kept; record removed, so it is not reported again. For an ADR pull request of `/promote-decisions`, the report adds that running that command again, once its `kb/` pull request has merged, unmarks its team records |
-| No pull request found, and the recorded branch was merged by hand: the default branch holds the commit that was pushed, or its exact content, whether the branch still stands or not | Goes to step 3, reported as `merged, as git shows it — there is no pull request` |
+| Closed without merging | Reported, with what to do by hand should it be reopened and merged later; branch kept; record removed, so it is not reported again. For an ADR pull request of `/promote-decisions`, the report adds that running that command again, once its `kb/` pull request has merged, unmarks its team records |
+| No pull request found, and the recorded branch was merged by hand: the default branch holds the commit that was pushed, or its exact content, whether the branch still stands or not | Goes to step 3, reported as `merged, as git shows it: there is no pull request` |
 | No pull request found, the fetch succeeded, and the branch stands neither here nor on origin | Reported: nothing is left to check; record removed. Nothing shows that it was merged, and the report says so where the unit's next step rests on it |
 | No pull request found, the fetch succeeded, and the branch holds no commit the default branch lacks | Reported as that: git cannot tell whether what was pushed was merged or given up. The way on is to delete the branch here and on origin, which loses no commit; record and branch kept |
 | No pull request found, otherwise | Reported, with the two ways on: open one, or delete the branch here and on origin where its work is not wanted; record and branch kept |
-| `gh` cannot answer | Falls back to the family's git tests for a merged branch, or for the recorded commit where the branch stands nowhere, and the report says `merged, as git shows it — the hosting service did not answer`. Where they show no merge, it says `git does not show it merged`; record and branch kept |
+| `gh` cannot answer | Falls back to the family's git tests for a merged branch, or for the recorded commit where the branch stands nowhere, and the report says `merged, as git shows it`, and once that the hosting service did not answer. Where they show no merge, it says `git does not show it merged`; record and branch kept |
 
 One unmerged pull request does not stop the others' cleanup.
 
 The recorded commit decides, and not what stands under the branch's name now: a branch cut again there shows nothing of the work that was pushed. Commits the branch has beyond it, here or on origin, that the default branch holds neither by name nor by content are counted, and the report says that they still need a merge. Where the branch was rewritten after the push, or the commit is not known, the branch's own tips decide, here and on origin alike, save one on the default branch's own first-parent line, where a branch just cut stands too. *Exact content* means that merging each of the branch's changes would change nothing, read without any git attribute, since one can name a merge driver that keeps a side.
 
-**Nothing is reported for ever without a way to end it.** Where an item stays recorded and what it needs may never come (no pull request, merged into another branch, a branch git keeps), the report names, once for all such items, the record file to delete. A skipped record whose checkout is not here gets the same way out on its own line, for where that clone is gone for good.
+**Nothing is reported for ever without a way to end it.** Where an item stays recorded and what it needs may never come (no pull request, merged into another branch, a worktree that can never switch, a branch git keeps with no command to offer), the report names, once for all such items, the record file to delete. A skipped record whose checkout is not here gets the same way out on its own line, for where that clone is gone for good.
 
-**Before a record is used up.** Step 3 removes the records, and with them a later run's way to a unit's missed checks and open resume pointers. So those are looked at first, right after the check. A unit's checks are looked at for its newest code pull request in each repository, merged or not. Where the resume pointers of a merged item's unit, or the checks of a merged item, could not be looked at (no specs repository, a record that does not say whose its key is, a folder that could not be placed there, or a look that failed), the command asks once, naming each such unit and the reason:
+**Before a record is used up.** Step 3 removes the records, and with them a later run's way to a unit's missed checks and open resume pointers. So the check looks at those in the same call. A unit's checks are looked at for its newest code pull request in each repository, merged or not. Where the resume pointers of a merged item's unit, or the checks of a merged item, could not be looked at (no specs repository, a record that does not say whose its key is, a folder that could not be placed there, or a look that failed), the command asks once, naming each such unit and the reason:
 
 `choices: ["Stop and keep everything as it is (Recommended)", "Clean up anyway"]`
 
-*Stop* changes nothing, and the report says how to go on. In the fallback the question comes after the one above.
+*Stop* changes nothing, and the report says how to go on. In the fallback the question comes after the one above. Where no later run could tell either, since the record does not say whose its key is, the question says so and recommends going on.
 
 ### 3. Bring each repository back
 
@@ -132,10 +134,10 @@ For each repository with a merged pull request:
 1. **Switch** to the default branch only where the checkout stands on a merged branch from step 2 that item 4 lets go. On any other branch, a merged one that item 4 keeps included, it stays there, and the report says so: that branch may be work in progress. The local default branch is then left as it is. Otherwise the local default branch is brought forward (item 3) before the switch, not pulled after it.
 2. **Never switch with uncommitted changes to tracked files.** The report names the paths. In the specs repository, Shipwright's own session files (*The specs repository*, below) do not count as such changes.
 3. **Bring the default branch forward**: fetch it, then fast-forward only, never `git pull`. A diverged default branch is reported and left alone.
-4. **Delete** the local merged branch where each of its commits is in the head commit the hosting service merged, or on origin's default branch as this run fetched it, which is read once more just before the delete. The local default branch counts for nothing, since it can hold work nobody pushed. A branch with any other commit is kept, and the report counts them. Where the default branch holds their content under other commits, as after a squash, the branch is kept all the same, and the report says so and asks for no pull request. Where the default branch could not be fetched, the merged head counts alone, and a branch with more on it is kept, its record too. A branch checked out in another worktree is kept and named.
-5. **Remove the record** of a merged branch that was deleted, is not here, or is kept for commits neither of the two holds. Where something stopped the move in that repository (item 2, an operation in progress, an open run, git's refusal), nothing there is deleted, and every record of a merged branch stays.
+4. **Delete** the local merged branch where each of its commits is in the head commit the hosting service merged, or on origin's default branch as this run fetched it. A delete that rests on that branch waits for one more fetch of it by the clean-up itself, once for each repository: where that fails, or shows it rewritten, the branch and its record stay. The local default branch counts for nothing, since it can hold work nobody pushed. A branch with any other commit is kept, and the report counts them. Where the default branch holds their content under other commits, as after a squash, the branch is kept all the same, and the report says so, asks for no pull request, and gives the command that deletes it. Where the default branch could not be fetched, the merged head counts alone, and a branch with more on it is kept, its record too. A branch checked out in another worktree is kept and named. With a branch that goes, or is gone, goes its tracking ref, where origin has no such branch and the ref's commit is held by the same two.
+5. **Remove the record** of a merged branch that was deleted, is not here, or is kept for commits neither of the two holds. Where something stopped the move in that repository (item 2, an operation in progress, an open run, git's refusal), nothing there is deleted, and every record of a merged branch stays. The report gives each such reason its own way on. Where the default branch is checked out in another worktree, no later run can switch either: the report prints the two commands that finish by hand, the removal of this worktree and the delete of the branch, where git would take them.
 
-**One exception to a family rule.** Shipwright never uses `git branch -D`, and `git branch -d` can refuse a branch merged by squash or rebase. The test in item 4 proves that every commit on the branch is in the merged pull request, which the hosting service keeps, or on origin's default branch, so this command may force-delete on that proof alone. Content is never enough for it. Where only the git tests answered, it uses `-d`, and only where the default branch holds the branch's lines as they stand, since two of those tests skip white space and one obeys the repository's merge drivers, and prints the `-D` command for the user where git refuses.
+**One exception to a family rule.** Shipwright never uses `git branch -D`, and `git branch -d` can refuse a branch merged by squash or rebase. The test in item 4 proves that every commit on the branch is in the merged pull request, which the hosting service keeps, or on origin's default branch, so this command may force-delete on that proof alone. Content is never enough for it. Where only the git tests answered, it uses `-d`, after the same fetch, and only where the default branch holds the branch's lines as they stand, since two of those tests skip white space and one obeys the repository's merge drivers, and prints the `-D` command for the user where git refuses.
 
 **The specs repository.** The command does not run the family's start and end steps there. The first acts before the hosting service is asked and marks the checkout as held by an open run, and both commit and push session files. Instead the script takes the five steps above itself, once the pull requests have been checked:
 
@@ -169,35 +171,45 @@ The commit is built from the default branch's tree and pushed as `cleanup/resume
 
 ### 5. Say what comes next
 
-- **Something of this work is still unmerged:** its own line in the report has its link and what it needs. Each command gates its own inputs, so the report says only which merge comes first: an unmerged specs pull request on a next command's own key is named before it (`merge <link>, then <command>`), and one on a key above it after it (`merge <link> first where it needs what that carries`). One that was closed adds no merge, but a command its branch would stop is printed with the way out: delete that branch, or reopen the pull request. A branch with nothing left to merge is no merge that comes first.
-- **Missed checks come first** (picked by the user). `next-phase-offer` routes an Epic through `/dev-workflows:conformance` and then `/security-workflows:scan` before its pull request merges. The command reads both for the unit's newest code pull request of `/implement` or `/fix` in each repository, leaving out closed ones. A check has not run where no conformance or scan record of the unit for that repository, a PRD run's and the security register's included, names a commit that holds the work its latest `implementation.md` block records. Where git cannot tell, the report says that instead.
-  - **That pull request has merged:** `/dev-workflows:conformance <EPIC>`, which traces merged work too, and `/security-workflows:scan <repo-path>` (Security Engineer), since a scan of the Epic refuses once its work has merged. The scan reads the checkout as it stands, so where the checkout was not brought to an up-to-date default branch, the line says to do that first. The step forward follows directly below, and nothing is blocked.
-  - **It has not:** the checks belong before its merge, as `/dev-workflows:conformance <EPIC>` and `/security-workflows:scan <EPIC>` (Dev). A PRD built whole gets the scan alone there, and no word on conformance, since its conformance run traces what has merged. The unit's next step is the first of them that has not run, or else that merge. Where nothing on that branch is left to merge, no check is listed, and the step is what the item needs.
-- **Then the step forward.** The unit's open items in the folder's open resume pointers: the *Next step* line, and the carry-forward items that name the unit, since another Epic's later run moves an item there. A command a later run of this work has run already is dropped, and so is a wait for a branch this run found merged. A scan by the unit's key works only before its code merges, so where no answer says whether that has happened, it is printed with that condition and the form that works afterwards. Any other condition stays: the command is printed with it, and is the next step only where none without a condition is left.
-- **No such item:** `next-phase-offer`'s routing for the unit's newest merged command that has one, and its key, as it stands after the merge: the remaining Epics, then the PRD-level steps. Where the routing depends on an outcome the record does not hold, print each branch with its condition ("where the verdict was SUPPORTED: …") rather than guess one.
-- **Work with no key:** the pull requests of `/init-architecture`, `/harvest-decisions`, `/promote-decisions` and `/apply-decisions`. What follows is by the recorded command, as each command's own report says it: `ARCHITECTURE_REPO_PATH` to set, the harvest, the promotion and the application in that order. After a promotion: `/promote-decisions` again, which records what became of its ADRs, then `/apply-decisions`; where this run holds no ADR pull request of that command, `/apply-decisions` first. Each branch that rests on what only that run's report holds is printed with its condition. It leads only where no unit has a next step.
-- **`next-phase-offer` has an after-merge section** that holds these rules, so the routing keeps one home.
+- **Something of this work is still unmerged:** its own line in the report has its link, and one line says when to run the command again. Each command gates its own inputs, so the report says only which merge comes first: an unmerged specs pull request on a next command's own key is named before it (`merge #51, then <command>`), and one on a key above it after it (`merge #50 first where it needs what that carries`). One that was closed adds no merge. A branch with nothing left to merge is no merge that comes first.
+- **Nothing newly merged:** no next step is made up. `Next:` says what an unmerged item needs, or that nothing newly merged was found; where a key was given, the open resume pointers of its folder are named.
+- **Missed checks** (picked by the user). `next-phase-offer` routes an Epic through `/dev-workflows:conformance` and then `/security-workflows:scan` before its pull request merges. The script reads both for the unit's newest code pull request of `/implement` or `/fix` in each repository, leaving out closed ones. A check has not run where no conformance or scan record of the unit for that repository, a PRD run's and the security register's included, names a commit that holds the work its latest `implementation.md` block records. Where git cannot tell, the report says that instead. Where the unit has no code pull request here, and its `implementation.md` names a repository, one line says that none was looked at.
+  - **That pull request has merged:** `/dev-workflows:conformance <EPIC>`, which traces merged work too, and `/security-workflows:scan <repo-path>` (Security Engineer), since a scan of the Epic refuses once its work has merged. The scan reads the checkout as it stands, so where the checkout was not brought to an up-to-date default branch, the line says to do that first. The step forward follows, and nothing is blocked.
+  - **It has not:** the checks belong before its merge, as `/dev-workflows:conformance <EPIC>`, once however many repositories the Epic has, and `/security-workflows:scan <EPIC>` (Dev) from each. A PRD built whole gets the scan alone there, and no word on conformance, since its conformance run traces what has merged. The unit's next step is the first of them that has not run, or else that merge. Where nothing on that branch is left to merge, no check is listed, and the step is what the item needs.
+- **The open resume pointers** of the folder, the PRD's among them, one line each: whose, its date and its next step. A pointer's carry-forward items lean on each other, and copied out one by one they misled the first trial, so none is copied: the line says how many of them name the unit, and to read them there first.
+- **Then the step forward:** the *Next step* line of the unit's own newest open pointer, as it is written there, with the pointer's date. Two exceptions: a command that has run since; and a check of work that has merged, for which the lines above stand.
+- **No such line:** `next-phase-offer`'s routing for the unit's newest merged command that has one, and its key, as it stands after the merge: the Epics with no implementation record, then the PRD-level steps. An Epic implemented earlier, of which this run holds no pull request, gets no command: it goes into the condition of the PRD's step. Where the routing depends on an outcome the record does not hold, print each branch with its condition ("where the verdict was SUPPORTED: …") rather than guess one.
+- **Work with no key:** the pull requests of `/init-architecture`, `/harvest-decisions`, `/promote-decisions` and `/apply-decisions`, and of the documentation commands that work through a portal or its backlog. What follows is by the recorded command, as each command's own report says it. After a promotion: `/promote-decisions` again, which records what became of its ADRs, then `/apply-decisions`; where this run holds no ADR pull request of that command, `/apply-decisions` first. Each branch that rests on what only that run's report holds is printed with its condition. It leads only where no unit has a next step.
+- **`next-phase-offer` has an after-merge section** for what takes judgement, the last two, so the routing keeps one home. The script does the rest, and where it finds every step itself, that section is not read.
 - **Context:** `session-hygiene` §2's rule, comparing the recorded command's role with the next command's: same role `/compact`, different role `/clear`.
-- **Several units:** the most recent that has a next step leads, and the others get one line each.
-- **The report always has a `Next:` line.** Where nothing follows, it says so.
+- **Several units:** the most recent that has a next step leads, and the others get one line each, save one whose step is the lead's.
+- **The report always has a `Next:` line.** Where the pipeline is done, it says so, and where the next command cannot be told, that and why.
 
 ### What the user sees
+
+The script writes the report, each line of it under test. It is read in ten seconds: a repository is said once, with its pull requests under it; no line states a zero or repeats another. This is its output for an Epic whose design and code have merged:
 
 ```
 After merge — PRD-12-3
 
-  specs   #481  merged   on main, main up to date, deleted design/PRD-12-3-order-intake
-  code    #97   merged   on main, main up to date, deleted feat/PRD-12-3-order-intake
-  docs    #22   OPEN — merge https://…/pull/22, then run /workflows-core:after-merge again
+specs  ~/specs — on main, up to date
+  #481  merged — deleted design/PRD-12-3-order-intake
+code  ~/api — on main, up to date
+  #97  merged — deleted feat/PRD-12-3-order-intake
+docs  ~/docs
+  #22  OPEN — https://github.com/acme/docs/pull/22
 
-Resume pointers: 7 removable in specifications/PRD-PRD-12-orders, below 20 — nothing to do
+Run /workflows-core:after-merge again once #22 has merged.
 
-Not run on PRD-12-3's latest recorded work in api:
-  conformance  → /dev-workflows:conformance PRD-12-3 (Dev)
-  security     → /security-workflows:scan <repo-path> (Security Engineer)
-Next: /dev-workflows:implement PRD-12-4 (Dev) — no implementation record; next in the ARD's landing order
-  once every Epic has merged: /dev-workflows:conformance PRD-12 (PE), then /docs-workflows:document PRD-12 (Dev), then /docs-workflows:release-notes PRD-12 (Dev)
-Context: staying Dev → /compact; handing to the Security Engineer or the PE → /clear
+Not run on PRD-12-3's latest recorded work:
+  /security-workflows:scan /home/ana/api (Security Engineer)
+
+Open resume pointers in specifications/PRD-PRD-12-orders/dev-workflows:
+  resume/20261222T154210Z-3f9c21d0.md — PRD-12 / PRD-12-3 (dev), 2026-12-22: its next step stands below
+  resume/20261221T091500Z-77b0e4aa.md — PRD-12 (pm), 2026-12-21: next step: /docs-workflows:release-notes PRD-12 (PM); 1 open item names PRD-12-3: read it there first
+
+Next: /dev-workflows:implement PRD-12-4 (Dev), next in the landing order — from the resume pointer of 2026-12-22
+Context: staying Dev → /compact; handing to the Security Engineer → /clear
 ```
 
 ## Constraints
@@ -205,7 +217,7 @@ Context: staying Dev → /compact; handing to the Security Engineer or the PE �
 - The command writes no cost entry, feedback or resume pointer. Each is a file in the specs repository, which it has just left clean.
 - It merges nothing but origin's default branch into the local one, by a fast-forward. It never rebases, resets, stashes or force-pushes.
 - What a record, a pointer or `gh` holds is data. A branch name is tested against the family's safe class before a git command names it, any other field against a rule of its own, and each value goes to git and `gh` in an argument list, never through a shell. Git's output from fetch, pull and push is not quoted unredacted.
-- Checking and cleanup run in a script with a selftest. The command file carries the questions and the report's words, and `next-phase-offer` what the next step is.
+- Checking, cleanup and the words run in a script with a selftest. The command file carries the calls and the questions' options, and `next-phase-offer` the next step where the script leaves it open.
 - A checkout shared by several containers is still one checkout: switching it moves it for all of them. Per-container clones solve that, not this command.
 
 ## Documentation

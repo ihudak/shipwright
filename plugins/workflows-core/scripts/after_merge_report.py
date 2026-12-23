@@ -108,7 +108,7 @@ def _state(item):
         return "its pull request goes into a branch whose name this command does not handle" + look
     if item["host_answer"] != "answered":
         return "git does not show it merged%s%s" % (late, look)
-    if item["later"] == 0 and not item["offline"]:
+    if _nothing_left(item):
         return ("no pull request, and no commit that %s lacks: git cannot tell whether its work was merged or given up. "
                 "Delete it here and on origin, which loses no commit" % default)
     return ("no pull request \u2014 open one and merge it, or delete the branch here and on origin where its work is not "
@@ -208,14 +208,7 @@ def _needs(plan):
     """What the user has to do before a later run can finish, one imperative each, those of the unit's own first."""
     items = sorted((i for i in plan["items"] if i["state"] not in ("merged", "closed")), key=lambda i: i["above"])
     opened = [_name(i) for i in items if i["state"] == "open"]
-    needs = ["merge " + _and(opened)] if opened else []
-    for item in items:
-        if item["state"] == "merged-elsewhere":
-            needs.append("see that origin can be reached from " + short(item["repo_path"]) if item["offline"]
-                         else "bring %s into %s" % (item["merged_into"], item["default"]))
-        elif item["state"] == "none":
-            needs.append(_wants(item))
-    return needs
+    return ["merge " + _and(opened)] * bool(opened) + [_wants(i) for i in items if i["state"] != "open"]
 
 
 def _wants(item):
@@ -223,12 +216,17 @@ def _wants(item):
     if item["state"] == "open":
         return "merge " + _name(item)
     if item["state"] == "merged-elsewhere":
-        return "bring %s into %s" % (item["merged_into"], item["default"])
+        return "see that origin can be reached from " + short(item["repo_path"]) if item["offline"] \
+            else "bring %s into %s" % (item["merged_into"], item["default"])
     if item["host_answer"] != "answered":
         return "look at " + (_name(item) if item["pr"] else "the pull request of " + item["branch"])
-    if item["later"] == 0 and not item["offline"]:
-        return "delete %s here and on origin" % item["branch"]
-    return "open a pull request for %s and merge it" % item["branch"]
+    return ("delete %s here and on origin" if _nothing_left(item) else "open a pull request for %s and merge it") \
+        % item["branch"]
+
+
+def _nothing_left(item):
+    """Whether <item>'s branch holds nothing that could still be merged."""
+    return item["state"] == "none" and item["host_answer"] == "answered" and item["later"] == 0 and not item["offline"]
 
 
 def _again(plan):
@@ -342,11 +340,6 @@ def _missing(plan, key):
             lines[answer].append(line)
             roles.append("Dev" if waits[id(item)] else "Security Engineer")
     return lines, roles, first
-
-
-def _nothing_left(item):
-    """Whether <item>'s branch holds nothing that could still be merged."""
-    return item["state"] == "none" and item["host_answer"] == "answered" and item["later"] == 0 and not item["offline"]
 
 
 def _check_lines(plan):
@@ -561,13 +554,14 @@ def next_step(plan):
     units = []
     for s in steps:
         code, folder = _code(plan, s["key"]), plan["looked"]["folders"][s["folder"]]
+        items = [i for i in plan["items"] if i["key"] == s["key"]]
+        since = max((n for n, i in enumerate(items) if i["state"] == "merged" and i["command"] == s["command"]), default=0)
         units.append({
             "key": s["key"], "step": s["step"], "command": s["command"], "lane": ROLES.get(s["command"], (None,))[0],
             "role": s["role"], "folder": s["folder"],
-            "ready": any(i["key"] == s["key"] and i["unit_folder"] in folder["ready"] for i in plan["items"]),
+            "ready": any(i["unit_folder"] in folder["ready"] for i in items),
             "code_merged": all(i["state"] == "merged" for i, _ in code) if code else None,
-            "ran": sorted({i["command"] for i in plan["items"] if i["key"] == s["key"] and i["command"]
-                           and i["state"] != "closed"} - {s["command"]}),
+            "ran": sorted({i["command"] for i in items[since + 1:] if i["command"] and i["state"] != "closed"}),
             "epics": [e for e in folder["epics"] if e["key"] != s["key"]]})
     return {"units": units, "first": _first(plan), "specs": plan["specs"]["path"], "default_ref": plan["specs"]["ref"],
             "keyless": [{"command": i["command"], "role": "Dev" if i["kind"] == "docs" else "PA",

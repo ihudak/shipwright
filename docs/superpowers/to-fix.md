@@ -339,6 +339,12 @@ Found by the follow-ups' review of their seventh merge of `origin/main`, `35d16b
 
 - **PRECOMPOSE-ARGS — other scripts may misread a decomposed file name on macOS.** git there composes each argument while `core.precomposeunicode` is true, which every clone made on a Mac has, so a path a tree holds decomposed, handed back as `<commit>:<path>` or a pathspec, names nothing. `architecture-harvest.py` stopped on it and was fixed in `product-workflows` 3.99.16, and `lineage.py`, which called such an upstream absent, in `workflows-core` 1.122.0. `session-branch.py`, `tree-snapshot.py`, `specs-git.py` with `specs_git_handoff.py`, `evidence-check.py` and `register.py` hand paths to git the same way, and none has been measured. Measure each on a Mac first, with a repository holding one such name. The harvest's fix is right only for a call that reads no work tree: where git reads directory entries, the setting must stay on.
 
+- **MKTEMP-TMPDIR — on macOS, `TMPDIR=<dir> mktemp -t <template>` does not write to `<dir>`.** Owner: `workflows-core`: `references/run-flags.md` §7, and every recipe that follows it. The system's own `mktemp` takes the user's temporary directory for `-t`, whatever `TMPDIR` says, so a run's temporary files land outside the session's scratchpad there, where the harness may ask before it reads them; nothing breaks. Found by the first live trial of `/workflows-core:after-merge`, whose script makes its own file and honours `TMPDIR`. What would fix it: a template path under the directory in place of `-t`, `mktemp "<dir>/<template>"`, in §7 and in each recipe.
+
+## From `/workflows-core:after-merge`'s final review (2026-12-23) — any machine
+
+- **AFTER-MERGE-SELFTEST — more than half of `after-merge.py` is its selftest, installed with every plugin.** Owner: `workflows-core`: `scripts/after-merge.py`. `specs-git.py` moved its own to `scripts/selftests/`, outside the plugin, with groups and mutants. What would fix it: the same move, `--selftest` still the command that runs it. No user notices either way.
+
 ## From the feedback of a live specs repository (2026-12-15 to 2026-12-22) — any machine
 
 Found by the feedback entries of a multi-Epic PRD taken through `/specify`, `/update-spec`, `/design` and `/implement` by several parallel sessions; `workflows-core` 1.119.0 fixed the others.

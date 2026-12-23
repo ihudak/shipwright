@@ -1139,7 +1139,7 @@ def _pull(sg, root, at, on):
         r = sg.sb.git(root, "-c", "branch.%s.mergeOptions=" % default, "-c", "pull.twohead=ort", "merge", "--ff-only",
                       "--no-squash", "--no-autostash", "--no-overwrite-ignore", new, check=False)
     else:
-        r = sg.sb.git(root, *FETCH, "--no-write-fetch-head", "--no-prune", "--no-auto-maintenance", ".",
+        r = sg.sb.git(root, *FETCH, "--no-write-fetch-head", "--no-auto-maintenance", ".",
                       "%s:%s" % (theirs, ref), check=False)
     if sg.sb.rev(root, ref) != new:
         return None, "%s was not moved: %s" % (default, _said(sg, r))
@@ -4579,16 +4579,16 @@ class _Next:
         if push != (None,):
             _git(self.tmp, self.specs, "push", "-q", "origin", *(push or ("main",)))
 
-    def ask(self, *merged, specs=None, api=None):
+    def ask(self, *merged, specs=None, api=None, heads=None):
         """What the unit left open: _checks' answers on its work in <api>, <merged> being its merged branch and the
-        merge commit, and the folder's open pointers."""
+        merge commit, and the folder's open pointers; <heads> is what origin says of its branches (_heads)."""
         return _call(self.tmp, "dict(zip(('conformance', 'scan'), said), open_pointers=found)", """
 specs, at = %r, m._default(sg, %r)
 with m._environment(m.OFFLINE):
-    commits, session, lost = m._branches(sg, specs, at)
+    commits, session, lost = m._branches(sg, specs, at, %r)
     said = m._checks(sg, specs, m.UNIT, "api", commits, lost, %r, *%r)
     found = m._open_pointers(sg, specs, commits[0], session, m.PRD)
-""" % (specs or self.specs, specs or self.specs, api or self.api, merged or (None, None)))
+""" % (specs or self.specs, specs or self.specs, heads, api or self.api, merged or (None, None)))
 
     def said(self, *merged, **kw):
         got = self.ask(*merged, **kw)
@@ -4745,6 +4745,9 @@ def group_next(tmp):
         if where == "origin":
             _git(tmp, specs, "branch", "-qD", branch)
         check(t.said() == (want, want), "records on %s's %s: %s" % (where, branch, want))
+        if where == "origin":
+            check([t.said(heads=heads) for heads in ({}, {branch: OID})] == [("not-run",) * 2, ("run",) * 2],
+                  "but not where origin has that branch no more")
         _git(tmp, specs, "update-ref", "-d", "refs/remotes/origin/" + branch) if where == "origin" else None
         _git(tmp, specs, "reset", "-q", "--hard", "origin/main")
         if branch != "main" and where == "local":
@@ -5277,6 +5280,9 @@ def group_report_next(tmp):
                              "epics": [left]}],
                   "first": {"PRD-12-4": "merge #50"}, "specs": "/specs", "default_ref": "origin/main", "keyless": []},
           "the facts the routing graph is read by")
+    ran = ar.next_step(plan(i(kind="specs", command="/dev-workflows:design"), i(), i(
+        "open", kind="docs", command="/docs-workflows:document")))["units"][0]["ran"]
+    _same(ran, ["/docs-workflows:document"], "what ran since the recorded command, and nothing before it")
     p = _worded_plan(i("open"), session_pr="U")
     p["looked"]["folders"][PRD]["pointers"] = [pointer()]
     _same("\n".join(ar.report(p)).split("\n\n")[2:], [where + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: next "

@@ -6,7 +6,7 @@ You merged the pull requests a workflow command opened. This command tidies up a
 
 - **It never merges a pull request**, and never rebases, resets, stashes or force-pushes. All it does to your default branch is move it forward to origin's.
 - **It never deletes work that is not merged.** A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch, and the report counts those commits.
-- **It never deletes a branch on the hosting service.** Only branches on your machine go.
+- **It never deletes a branch on the hosting service.** Only branches on your machine go, and with a deleted one your clone's note of where it stood on origin, once origin no longer has it. It fetches the branches it looks at and no others, and it prunes nothing.
 - **It never moves a checkout away from unfinished work**: uncommitted changes to tracked files, a branch that is not merged, or a merge or a rebase half done.
 - **It never takes your word for it.** The hosting service says whether a pull request merged. Where it does not answer, or has no pull request for the branch, git's own tests decide, and the report says so.
 - **It leaves no file of its own in a repository**: no cost entry, no feedback, no resume pointer.
@@ -30,7 +30,7 @@ After you merge, run /workflows-core:after-merge.
 - **Without a key** it takes every pull request recorded on this machine, whichever session opened it, save those of another specs repository than the one `$SPECS_PATH` names.
 - **With a key** it takes that unit's and those of everything under it: `PRD-12` covers its Epics, `PRD-12-3` that Epic alone. An open pull request of a folder above the unit is mentioned too.
 - A key is the key alone, not its folder's name. Anything else stops the run with `AFTER_MERGE_BAD_KEY`, before anything is checked.
-- None of the [run flags](../reference/environment.md#run-flags) applies: one you type is reported as ignored.
+- It takes no flag, and says so of one you type, a [run flag](../reference/environment.md#run-flags) included.
 
 You can run it as often as you like, and before everything has merged: a pull request that is still open does not hold up the others.
 
@@ -40,53 +40,57 @@ You can run it as often as you like, and before everything has merged: a pull re
 flowchart TD
     merged["You merge the pull requests"] --> found{"Is there a recorded pull request it can check?"}
     found -->|"yes"| check["Check each one — the hosting service first, git where that cannot say"]
-    found -->|"no"| fallback{"Merged branches that no record names: clean these up?"}
-    fallback -->|"you say yes"| look
-    fallback -->|"you say stop, or there are none"| report
-    check --> state{"What became of it?"}
-    state -->|"merged"| look["Read what the merged work left open: checks that did not run, resume pointers"]
-    state -->|"closed without merging"| closed["Keep the branch, stop tracking the pull request"]
-    state -->|"open, merged into another branch, or nothing shows a merge"| left["Leave it alone, and say what it needs"]
-    look --> seen{"Could everything be read? If not: stop, or clean up anyway?"}
-    seen -->|"you choose to stop"| report
-    seen -->|"yes, or you choose to clean up anyway"| settle["In each repository: bring the default branch up to date, switch to it, delete the merged branches"]
+    found -->|"no"| search["Look for merged branches in the places these commands work in"]
+    check --> look["Read what the merged work left open: checks that did not run, resume pointers"]
+    search --> look
+    look --> ask{"Anything to ask? Branches no record names, or work it could not look at"}
+    ask -->|"you choose to stop"| kept["Report: nothing was changed"]
+    ask -->|"no, or you choose to clean up"| settle["In each repository: bring the default branch up to date, switch to it, delete the merged branches"]
     settle --> pointers{"20 or more superseded resume pointers in one folder?"}
     pointers -->|"yes, and you agree"| prune["Open one pull request that deletes them"]
-    pointers -->|"no, or not now"| next
-    prune --> next["Work out the next command, and its role"]
-    next --> report["Report"]
-    closed --> report
-    left --> report
+    pointers -->|"no, or not now"| report["Report, with the next command"]
+    prune --> report
 ```
 
-## What each pull request can get
+## What the report says
 
-| What the report says | What it means | What the run does |
-|---|---|---|
-| `merged` | The hosting service says it merged into the default branch. | Cleans up. |
-| `merged into <branch>, and its work is on <default>` | It merged into another branch, and the default branch has that work by now. | Cleans up. |
-| `merged, as git shows it` | The hosting service did not answer, or has no pull request for the branch, and git finds the work on the default branch. | Cleans up. |
-| `OPEN` | It is not merged yet. | Leaves it, and gives you the link. |
-| `closed without merging` | Somebody closed it. | Keeps the branch, and does not mention it again. Reopen it, or open a new one, if its work is still wanted. |
-| `merged into <branch>, which git does not show on <default>` | Its work is on another branch and not yet on the default one. | Leaves it until the work arrives there. |
-| `no pull request found` | Nobody opened one, and git does not find the work on the default branch. | Leaves it. Open one, or delete the branch here and on origin. |
-| `no pull request found, and <branch> holds no commit <default> lacks` | Git cannot tell whether the work was merged or given up. | Leaves it. Delete the branch here and on origin: no commit is lost. |
-| `no pull request for <branch>, and no branch of that name here or on origin` | The branch was given up. | Says so once, and does not mention it again. |
-| `git does not show it merged` | The hosting service did not answer, and git finds no merge. | Leaves it. Look at the pull request yourself, or run the command again. |
+It has one line for each repository, saying what was done with the checkout, and under it one for each pull request:
+
+| What the line says | What it means, and what the run does |
+|---|---|
+| `merged` | The hosting service says so. The run cleans up. |
+| `merged into <branch>, and its work is on <default>` | It merged into another branch, whose work the default branch has by now. The run cleans up. |
+| `merged, as git shows it` | The hosting service did not answer, or has no pull request for the branch, and git finds the work on the default branch. The run cleans up. |
+| `OPEN` | Not merged yet. The run leaves it, and gives you the link. |
+| `closed without merging` | Its branch stays, and the run does not name it again. The line says what to do if its work is still wanted. |
+| `merged into <branch>, but its work is not on <default> yet` | The run leaves it until the work arrives there. |
+| `no pull request` | Nobody opened one, and git does not find the work. Open one, or delete the branch here and on origin. |
+| `no pull request, and no commit that <default> lacks` | Git cannot tell whether the work was merged or given up. Delete the branch here and on origin: no commit is lost. |
+| `stands neither here nor on origin` | The branch was given up. The run says so once. |
+| `git does not show it merged` | The hosting service did not answer, and git finds no merge. Look at the pull request yourself. |
 
 **You merged by hand, without a pull request?** That counts. The record holds the commit that was pushed, so the run looks for that commit, or for exactly its changes, on the default branch. It works even where the branch is already gone.
+
+**A pull request was closed, and another one replaced it?** The one that is open or merged now counts, where it comes from the same branch.
 
 **Clean up** means, in each repository:
 
 1. The default branch is fetched and moved forward. A default branch of yours that has grown apart from origin's is reported and left alone.
 2. The checkout switches to it, where it stood on one of the merged branches.
-3. Each merged branch is deleted, where all of it is in the merged pull request or on origin's default branch. Where that branch could not be fetched, one with more on it than its pull request stays for a later run.
+3. Each merged branch is deleted, where all of it is in the merged pull request or on origin's default branch. One that needs origin's default branch for that stays for a later run where that branch cannot be fetched just before the delete, or was rewritten since the check.
 
-Where the checkout stands on another branch, or on a merged one that stays, it stays there too, and your default branch is left as it is. The merged branches beside it still go. Where something is in the way — uncommitted changes, git refusing the switch, or, in the specs repository, another run of this session still open — nothing is deleted in that repository, and the report says what to settle before you run the command again. Session files in the specs repository, such as cost entries and feedback, do not count as uncommitted changes: they stay in your checkout across the switch.
+Where the checkout stands on another branch, or on a merged one that stays, it stays there too, and your default branch is left as it is. The merged branches beside it still go. Session files in the specs repository, such as cost entries and feedback, do not count as uncommitted changes: they stay in your checkout across the switch.
 
-A branch that git shows merged but will not delete is left to you: the report prints the command.
+**Something can be in the way.** Nothing is deleted in that repository then, and the report says why and what to do about it:
 
-**One question can come first.** Where a unit's checks or resume pointers could not be looked at, the run asks: *Stop and keep everything as it is*, which it recommends, or *Clean up anyway*. That is so where `$SPECS_PATH` is not usable, the record does not say which specs repository its key belongs to, the unit's folder is not found on the default branch, or the look itself failed. Cleaning up anyway can remove the record and the branch by which a later run would find a missed check or an open pointer. Stopping changes nothing, and the report says what to put right.
+- **uncommitted changes** — commit them or put them aside;
+- **a merge, a rebase or a bisect half done** — finish it or abort it;
+- **another run of this session still open there**, in the specs repository — let it finish, or, where you stopped it, run this command in a new session;
+- **the default branch checked out in another worktree** — see *Limits* below.
+
+**A merged branch can stay.** You made more commits on it after the merge: the report counts them, says so where they are only session files, and asks you to push them and open a pull request. Or its later commits change nothing the default branch lacks, or git shows it merged but will not delete it: the report prints the command that deletes it.
+
+**One question can come first.** Where a unit's checks or resume pointers could not be looked at, the run asks whether to stop and keep everything, or to clean up anyway, which can remove the record and the branch by which a later run would find them. It recommends stopping where something you can put right is in the way: `$SPECS_PATH` is not usable, the unit's folder is not found on the default branch, or the look itself failed. It recommends going on where the record does not say which specs repository its key belongs to, since no later run can tell either. Stopping changes nothing.
 
 ## Where there is no record
 
@@ -98,7 +102,7 @@ Where the run finds no record it can check, it looks for merged branches in the 
 - **the repository you are standing in** — your local branches that an implementation record names for it;
 - **the documentation and the architecture repository** — the branch checked out in `$DOCS_PATH` (`/workspace/docs` where that is unset), in `$ARCHITECTURE_REPO_PATH`, and in the repository you are standing in, where that one holds a docs profile.
 
-It lists those that have merged and asks once: *Clean these up*, or *Stop*. Nothing proves that a workflow command made them, so nothing happens before you answer. Where none has merged, the report says `Nothing to clean up`: if you expected a code branch, run the command again from that repository's directory.
+It lists those that have merged, with their pull requests, and asks once: *Clean these up*, or *Stop*. Nothing proves that a workflow command made them, so nothing happens before you answer. Where none has merged, the report says that there is nothing to clean up: if you expected a code branch, run the command again from that repository's directory.
 
 It looks for such branches only where no recorded pull request could be checked, so one record is enough to hide the older ones. Give it the older work's key then: only that unit's records count.
 
@@ -112,28 +116,31 @@ Where a folder of the work you merged holds 20 or more of them, the run asks: *O
 
 The last part of the report names the next command, with its role. It runs none of them.
 
-- **Checks that did not run come first.** For each unit and repository, the run reads whether `/dev-workflows:conformance` and `/security-workflows:scan` have run on the unit's latest recorded work. It goes by the unit's newest code pull request. Where that one is not merged yet, the checks belong before its merge, and the unit's next step is one of them, or the merge.
-- **Then the unit's next step**: what its open resume pointers name, or else what the pipeline puts after the command that made the pull request.
-- **Where another pull request has to merge first**, the line says so.
-- **Work with no key** — an architecture repository's, or a decision harvest — gets the step that follows the command that made it. After `/product-workflows:init-architecture`, for one, that is setting `ARCHITECTURE_REPO_PATH`.
+- **Checks that did not run.** For each unit, the run says whether `/dev-workflows:conformance` and `/security-workflows:scan` have run on its latest recorded work. Where a code pull request of it is still open, those checks belong before its merge, and the unit's next step is the first of them, or the merge.
+- **The open resume pointers**, one line each: whose it is, its date, and the next step it names. An item one of them carries for your unit is counted, not copied: read it in the pointer, where it stands beside the others.
+- **`Next:`** is the next step your unit's own newest pointer names, as it is written there. Where that has been run since, or there is no such pointer, it is what the pipeline puts after the command that made the pull request. Where another pull request has to merge first, the line says so.
+- **Work with no key** — an architecture repository's, a decision harvest, or a documentation portal's — gets the step that follows the command that made it. After `/product-workflows:init-architecture`, for one, that is setting `ARCHITECTURE_REPO_PATH`.
 - **`Context:`** says whether to `/compact`, for the same role, or to `/clear`, for another one.
+
+With nothing newly merged, no next step is made up. Given a key, the run then still names that folder's open pointers.
 
 ## What it needs
 
 - **`$SPECS_PATH`**, the top level of your specs repository. Without it the run still checks and cleans up, and it then takes the records of every specs repository. It cannot read a unit's checks and resume pointers, or tell the next command.
-- **`gh`, logged in to the host** *(recommended)*. Without it, and always on a host it does not serve, git decides alone, and the report says why. An open, a closed and a never-opened pull request then all read `git does not show it merged`, git may leave more branches for you to delete, and no clean-up of resume pointers is offered.
+- **`gh`, logged in to the host** *(recommended)*. Without it, and always on a host it does not serve, git decides alone, and the report says why. An open, a closed and a never-opened pull request then all read `git does not show it merged`, more branches are left for you to delete, and no clean-up of resume pointers is offered.
 - **`git` 2.41 or newer**, to recognise work that was squashed or rebased where the hosting service cannot say that it merged. With an older one such a branch stays, and the report says so.
 - **The checkout the branch was pushed from.** A record whose checkout is not here, or whose origin is another repository by now, is skipped and named.
 
 ## Limits, and the way out of each
 
-- **One specs repository at a time.** The run takes the one `$SPECS_PATH` names. Pull requests of another are named as `left for another specs repository`. Run the command again where `$SPECS_PATH` is that one.
+- **One specs repository at a time.** The run takes the one `$SPECS_PATH` names. Those of another get one line, `Left for another project`. Run the command again where `$SPECS_PATH` is that one. Where that repository is gone for good, delete the records it left: each file under `~/.claude/dev-workflows/opened-prs/` names its own in `specs`.
+- **A branch made in a linked worktree.** Where your main checkout stands on the default branch, that worktree can never switch to it. The report prints the two commands that finish: one removes the worktree, the other deletes the branch. It prints none where git would refuse the first, as for a worktree that holds untracked files.
 - **A specs repository renamed on its host.** Its older records still have the old name, so they count as another repository's. In that clone, set origin back to the old name with `git remote set-url origin <old address>`, which the host redirects. Run the command, then set the new name again.
-- **A default branch renamed on the host, while the old one still exists.** Your clone goes on believing the old name, so a merge into the new one reads as `merged into <new>, which git does not show on <old>`, and one into the old one reads as `merged`. Run `git remote set-head origin -a` in that clone, then the command again.
-- **A branch you amended after the push, then merged by hand with a fast-forward.** Git cannot tell it from a branch that was just cut, so the report says `no pull request found, and <branch> holds no commit <default> lacks`. Delete the branch here and on origin: the next run mentions it once and is done with it.
+- **A default branch renamed on the host, while the old one still exists.** Your clone goes on believing the old name, so a merge into the new one reads as `merged into <new>, but its work is not on <old> yet`, and one into the old one reads as `merged`. Run `git remote set-head origin -a` in that clone, then the command again.
+- **A branch you amended after the push, then merged by hand with a fast-forward.** Git cannot tell it from a branch that was just cut, so the report says `no pull request, and no commit that <default> lacks`. Delete the branch here and on origin: the next run mentions it once and is done with it.
+- **A branch you cut again under a merged name, with no commit on it yet.** It holds nothing, so the run deletes it and switches your checkout to the default branch. Look where you stand before you commit.
 - **A checkout several containers share is one checkout.** Switching it to the default branch switches it for all of them. In the specs repository the run sees another open run of its own session, and then moves nothing. It never sees another session's, and in a code or documentation repository it sees none. Run it when nobody works in that checkout, or give each container a clone of its own.
-- **A merged branch that stays though its work is on the default branch.** A second pull request squashed your later commits, or you merged the default branch into the branch: git then holds the same work under other commits. The branch's line in the report ends `though <default> holds their content`. Delete it yourself, with `git branch -D <branch>`.
-- **Something the report goes on naming.** Under such lines the report gives the record's file. Delete that file, and the run stops mentioning it.
+- **Something the report goes on naming.** The report gives the record's file for each such line. Delete that file, and the run stops naming it.
 
 ## Example
 
@@ -146,18 +153,24 @@ You merged the design and the code of Epic `PRD-12-3`, and the documentation is 
 ```
 After merge — PRD-12-3
 
-  specs   #481  merged   on main, main up to date, deleted design/PRD-12-3-order-intake
-  code    #97   merged   on main, main up to date, deleted feat/PRD-12-3-order-intake
-  docs    #22   OPEN — merge https://…/pull/22, then run /workflows-core:after-merge again
+specs  ~/specs — on main, up to date
+  #481  merged — deleted design/PRD-12-3-order-intake
+code  ~/api — on main, up to date
+  #97  merged — deleted feat/PRD-12-3-order-intake
+docs  ~/docs
+  #22  OPEN — https://github.com/acme/docs/pull/22
 
-Resume pointers: 7 removable in specifications/PRD-PRD-12-orders, below 20 — nothing to do
+Run /workflows-core:after-merge again once #22 has merged.
 
-Not run on PRD-12-3's latest recorded work in api:
-  conformance  → /dev-workflows:conformance PRD-12-3 (Dev)
-  security     → /security-workflows:scan /workspace/api (Security Engineer)
-Next: /dev-workflows:implement PRD-12-4 (Dev) — no implementation record; next in the ARD's landing order
-  once every Epic has merged: /dev-workflows:conformance PRD-12 (PE), then /docs-workflows:document PRD-12 (Dev), then /docs-workflows:release-notes PRD-12 (Dev)
-Context: staying Dev → /compact; handing to the Security Engineer or the PE → /clear
+Not run on PRD-12-3's latest recorded work:
+  /security-workflows:scan /home/ana/api (Security Engineer)
+
+Open resume pointers in specifications/PRD-PRD-12-orders/dev-workflows:
+  resume/20261222T154210Z-3f9c21d0.md — PRD-12 / PRD-12-3 (dev), 2026-12-22: its next step stands below
+  resume/20261221T091500Z-77b0e4aa.md — PRD-12 (pm), 2026-12-21: next step: /docs-workflows:release-notes PRD-12 (PM); 1 open item names PRD-12-3: read it there first
+
+Next: /dev-workflows:implement PRD-12-4 (Dev), next in the landing order — from the resume pointer of 2026-12-22
+Context: staying Dev → /compact; handing to the Security Engineer → /clear
 ```
 
 ## See also
