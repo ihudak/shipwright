@@ -482,7 +482,7 @@ if [ -f "$_sr_reg" ] && [ -f "$_id_rec" ] && [ "$_sr_reg" -nt "$_id_rec" ] && ty
     *[!A-Za-z0-9\ ._+@/-]*) ;;
     /*)
       if [ "$_sr_new" != "$_sr_root" ] && [ -f "$_sr_new/hooks/statusline-refresh.sh" ]; then
-        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" </dev/null >/dev/null 2>&1
+        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" "$_sr_reg" </dev/null >/dev/null 2>&1
       fi ;;
   esac
 fi

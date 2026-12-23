@@ -668,7 +668,7 @@ def price_model(model, tok, prices):
     for (speed, geo) in sorted(variants):
         vt = variants[(speed, geo)]
         vrates = rates
-        if speed == STANDARD_SPEED and str(model).endswith("-fast"):
+        if speed == STANDARD_SPEED and re.search(r"-fast(?![A-Za-z0-9])", str(model)):
             speed = "fast"  # an id that names the mode itself
         if speed != STANDARD_SPEED:
             # A non-standard speed prices from that model's own sub-block

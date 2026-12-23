@@ -108,7 +108,8 @@ def test_cited_ids_exist(catalog):
     kinds = {"decision", "standard"} | {entry["type"] for entry in catalog} & set(CITED)
     for path in artifacts() + ["README.md", "CONTRIBUTING.md", "GLOSSARY.md"] + ([RADAR] if (ROOT / RADAR).exists() else []):
         # a section of another document can be numbered like an artifact here, and so can another repository's file
-        text = re.sub(r"§\s*\S+|/[\w.-]+", "", read(path))
+        text = re.sub(r"((?:[A-Z]+-)+\d+)/(?=(?:[A-Z]+-)+\d+\b)", r"\1 ", read(path))
+        text = re.sub(r"§\s*\S+|/[\w.-]+", "", text)
         lost = sorted({ref for kind in kinds for ref in CITED[kind].findall(text)} - known)
         assert not lost, f"{path} cites {lost}, which index.yaml does not hold"
 

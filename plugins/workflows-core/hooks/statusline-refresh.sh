@@ -46,9 +46,10 @@ edition() {
 outrun() {
     [ "$(sed -n 's/^edition=//p' "$side" 2>/dev/null | head -n 1)" = "$(edition)" ] || return 1
     older "$(version)" "$(sed -n 's/^plugin_version=//p' "$side" 2>/dev/null | head -n 1 | clean)" || return 1
-    # the registry stands beside the cache this plugin runs from, whichever config folder that is
-    local reg=~/.claude/plugins/installed_plugins.json
-    case "$CLAUDE_PLUGIN_ROOT" in */plugins/cache/*) reg="${CLAUDE_PLUGIN_ROOT%%/plugins/cache/*}/plugins/installed_plugins.json" ;; esac
+    # the status line names the registry it read; at a session start it stands beside the cache this
+    # plugin runs from, whichever config folder that is
+    local reg="${1:-}"
+    [ -n "$reg" ] || case "$CLAUDE_PLUGIN_ROOT" in */plugins/cache/*) reg="${CLAUDE_PLUGIN_ROOT%%/plugins/cache/*}/plugins/installed_plugins.json" ;; *) reg=~/.claude/plugins/installed_plugins.json ;; esac
     ! grep -qF "\"$CLAUDE_PLUGIN_ROOT\"" "$reg" 2>/dev/null
 }
 
@@ -61,7 +62,9 @@ refresh() {
         return 0
     fi
     old=$(sha "$inst"); [ -n "$old" ] || return 0
-    [ "$old" = "$(cat "$rec" 2>/dev/null)" ] || grep -qxF "$old" "$shipped" 2>/dev/null || return 0
+    if [ -s "$rec" ]; then [ "$old" = "$(cat "$rec" 2>/dev/null)" ] || return 0
+    else grep -qxF "$old" "$shipped" 2>/dev/null || return 0
+    fi
     tmp="$inst.tmp.$$"
     cp "$src" "$tmp" && chmod +x "$tmp" && cp -p "$inst" "$inst.prev" && mv -f "$tmp" "$inst" \
         && printf '%s\n' "$new" > "$rec"
@@ -107,7 +110,7 @@ identity() {
     rm -f "$tmp"
 }
 
-outrun >/dev/null 2>&1 && exit 0
+outrun "${1:-}" >/dev/null 2>&1 && exit 0
 refresh >/dev/null 2>&1
 identity >/dev/null 2>&1
 exit 0

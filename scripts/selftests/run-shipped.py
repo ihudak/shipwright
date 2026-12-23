@@ -24,6 +24,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RUNNING = []  # the tests under way
 SHELL = ("statusline_selftest.sh", "statusline_refresh_selftest.sh")
 
 
@@ -48,6 +49,7 @@ def run(name, command, limit):
     """(name, what is wrong or None, seconds, output)"""
     start = time.monotonic()
     p = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    RUNNING.append(p)
     try:
         out, _ = p.communicate(timeout=limit)
         bad = "exit %d" % p.returncode if p.returncode else None if out.strip() else "it printed nothing"
@@ -55,7 +57,18 @@ def run(name, command, limit):
         os.killpg(p.pid, signal.SIGKILL)
         out, _ = p.communicate()
         bad = "stopped at its limit of %g s" % limit
+    RUNNING.remove(p)
     return name, bad, time.monotonic() - start, out
+
+
+def stop(*_):
+    """Ctrl-C reaches this process alone, each test having a session of its own: it stops them all."""
+    for p in list(RUNNING):
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    os._exit(130)
 
 
 def main():
@@ -77,6 +90,8 @@ def main():
         print("\n".join(chosen))
         return 0
     failed = []
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         for done in concurrent.futures.as_completed([pool.submit(run, n, found[n], a.timeout) for n in chosen]):
             name, bad, took, out = done.result()
