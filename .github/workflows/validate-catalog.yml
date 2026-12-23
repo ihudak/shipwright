@@ -301,6 +301,14 @@ jobs:
         # name from a remote reaching a git command. Fixtures and repositories are built at run time.
         run: python3 plugins/docs-workflows/scripts/backlog-lines.py --selftest
 
+      - name: Self-test the drift comparison
+        # It reads the finished pages of a documentation repository and the evidence each records,
+        # through the backlog line reader above. Its failure modes are silent: an evidence entry it
+        # loses, or one out of form it passes over, leaves a page that could not be compared read
+        # as unchanged. No git call of it, or of its self-test, may ask a person anything. Fixtures
+        # and repositories are built at run time.
+        run: python3 plugins/docs-workflows/scripts/drift-compare.py --selftest
+
       - name: Self-test the bounded run
         # Every capped call in the family runs through it -- the slug-to-clone maps, the qmd probes,
         # the clone-identity lines. A cap that does not fire, a child left running, or a timeout
