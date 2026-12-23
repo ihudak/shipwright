@@ -163,6 +163,10 @@ run
 check "h21 an older session's hook leaves the newer script and record" '[ "$SIDE" = "$new" ] && [ "$PROOT" = "$newroot" ] && ! cmp -s "$root/scripts/statusline-command.sh" "$inst"'
 printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$root" > "$h/.claude/plugins/installed_plugins.json"; run
 check "h22 the version installed now is followed, an older one too" 'cmp -s "$root/scripts/statusline-command.sh" "$inst" && grep -qx "plugin_version=9.8.6" <<<"$SIDE" && [ "$PROOT" = "$root" ]'
+printf '%s\n' "$new" "plugin_root=$newroot" > "$h/.claude/dev-workflows/statusline-identity"; printf '{}\n' > "$h/.claude/plugins/installed_plugins.json"
+root="$work/c$n/cfg/plugins/cache/m/workflows-core/9.8.5"; plugin "$root" 9.8.5 "## [9.8.5] — 2025-12-30" Shipwright; printf 'oldest script\n' > "$root/scripts/statusline-command.sh"
+printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$root" > "$work/c$n/cfg/plugins/installed_plugins.json"; run
+check "h25 the registry is the one beside the cache the plugin runs from" 'cmp -s "$root/scripts/statusline-command.sh" "$inst" && [ "$PROOT" = "$root" ]'
 root="$work/c$n/fork"; plugin "$root" 1.2.3 "## [1.2.3] — 2026-01-05" Shipwright-ACME; printf 'fork script\n' > "$root/scripts/statusline-command.sh"
 printf '{}\n' > "$h/.claude/plugins/installed_plugins.json"; run
 check "h24 another edition's version numbers are never compared" 'cmp -s "$root/scripts/statusline-command.sh" "$inst" && grep -qx "edition=Shipwright-ACME" <<<"$SIDE"'

@@ -46,7 +46,10 @@ edition() {
 outrun() {
     [ "$(sed -n 's/^edition=//p' "$side" 2>/dev/null | head -n 1)" = "$(edition)" ] || return 1
     older "$(version)" "$(sed -n 's/^plugin_version=//p' "$side" 2>/dev/null | head -n 1 | clean)" || return 1
-    ! grep -qF "\"$CLAUDE_PLUGIN_ROOT\"" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json" 2>/dev/null
+    # the registry stands beside the cache this plugin runs from, whichever config folder that is
+    local reg=~/.claude/plugins/installed_plugins.json
+    case "$CLAUDE_PLUGIN_ROOT" in */plugins/cache/*) reg="${CLAUDE_PLUGIN_ROOT%%/plugins/cache/*}/plugins/installed_plugins.json" ;; esac
+    ! grep -qF "\"$CLAUDE_PLUGIN_ROOT\"" "$reg" 2>/dev/null
 }
 
 refresh() {
