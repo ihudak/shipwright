@@ -44,10 +44,11 @@ Exit codes: git's own where the read is made; 125 where nothing is read, with a 
 
 What an inert read answers otherwise than a plain one, most of it without an error:
   - An object a partial clone has not fetched stays unfetched. A read that needs its content fails (show, log -p, grep
-    <rev>, blame), and a read can answer as it does for an object that does not exist: cat-file -e fails; cat-file
-    --batch, --batch-check and --batch-command print `missing` and exit 0; ls-tree -l prints BAD for its size and exits
-    0; rev-parse --verify <rev>:<path> fails where a tree is missing; and an error can say that the path does not exist.
-    So in a partial clone a failed test of existence does not show that something is absent from the repository.
+    <rev>, blame). A test of existence fails too, or answers as it does for an object that does not exist, depending on
+    the version of git and on what the clone left out: cat-file -e exits 1 or 128; cat-file --batch, --batch-check and
+    --batch-command print `missing` and exit 0, or exit 128; ls-tree -l prints BAD for its size and exits 0, or exits
+    128; rev-parse --verify <rev>:<path> fails where a tree is missing; and an error can say that the path does not
+    exist. So in a partial clone a failed test of existence does not show that something is absent from the repository.
   - No remote is asked: cat-file --batch-command fails at a remote-object-info.
   - A work-tree file is read without its filter driver; end-of-line and ident conversions still apply. Where the driver
     changes content, as git-lfs does, an unchanged file can read as changed (status, diff, diff-files, diff-index,
@@ -56,7 +57,7 @@ What an inert read answers otherwise than a plain one, most of it without an err
   - No textconv and no external diff is used: diff, log, show and blame work on the content itself.
   - A path that a configured merge driver would have merged is a conflict under merge-tree --write-tree and
     --remerge-diff, and its content there is our side's, with no conflict markers. merge-tree's older three-argument
-    form lists it as changed in both and prints no merged content for it.
+    form lists it as changed, or added, in both and prints no merged content for it.
   - In status, diff, diff-files and diff-index, a submodule at another commit shows as changed even where the
     configuration ignores it, and changes inside one do not show. The caller's own --ignore-submodules=all still hides
     the submodule.
