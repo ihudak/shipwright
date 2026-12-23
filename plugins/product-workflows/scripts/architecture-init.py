@@ -2,8 +2,11 @@
 """architecture-init.py — the deterministic half of the init-architecture command.
 
   architecture-init.py --foundation <answers.json> --root <dir> [--replace <path>]… [--ci github|gitlab]
+  architecture-init.py --state --root <dir>
   architecture-init.py --selftest
 
+--state: what the repository at <dir> holds already — its default branch, its remote, whether it is an architecture
+repository, what else is in it, and the branches of an earlier run. Reads only.
 --foundation: writes the files bundled in ../scaffold/architecture into <dir>, with {"project", "approver", "date"}
 from the answers file in their placeholders, and an applied.yaml that already holds the one decision they record. A
 file that is there already is left as it stands and listed, unless --replace names it.
@@ -129,6 +132,70 @@ def foundation(into, answers, replace=(), ci=None):
     return out
 
 
+SOURCE_RE = re.compile(r"^(index\.(yaml|json)|catalog\.yaml|(radar/)?radar\.(yaml|yml|json|csv))$")  # architecture-grounding's validity gate
+HOUSEKEEPING_RE = re.compile(r"^(README|LICEN[CS]E|COPYING|NOTICE|SECURITY|CODEOWNERS|AGENTS|CLAUDE)[^/]*$|^\.git|^(docs/)?CODEOWNERS$|^\.editorconfig$", re.I)
+
+
+def _sources(files):
+    return [p for p in files if SOURCE_RE.match(p) or p.endswith(".md") and p.startswith(S.ADR_DIRS)]
+
+
+def _has(root, ref):
+    return subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", ref + "^{commit}"], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def _default(root, branch):
+    """Origin's HEAD branch; where nothing recorded it, main or master, whichever origin holds; else the one checked out."""
+    try:
+        name = H.git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").strip()[len("origin/"):]
+        if _has(root, "refs/remotes/origin/" + name):
+            return name
+    except Abort:
+        pass
+    held = [b for b in ("main", "master") if _has(root, "refs/remotes/origin/" + b)]
+    return branch if branch in held or not held else held[0]
+
+
+def _host(root):
+    """github or gitlab where origin's host name says so. The URL can hold a credential, so it is never shown."""
+    try:
+        url = H.git(root, "config", "--get", "remote.origin.url").strip()
+    except Abort:
+        return None
+    m = re.match(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(?:[^/@]*@)?([^/:]+)[:/]", url)
+    return next((h for h in ("github", "gitlab") if m and h in m.group(1).lower()), None)
+
+
+def state(root):
+    if not os.path.isdir(root):
+        raise Abort("%s is not a directory" % root)
+    try:
+        top = H.git(root, "rev-parse", "--show-toplevel").strip()
+    except Abort:
+        raise Abort("%s is not a git repository" % root)
+    if os.path.realpath(top) != os.path.realpath(root):
+        raise Abort("%s is not its repository's top level (%s is)" % (root, top))
+    branch = H.git(root, "branch", "--show-current").strip()
+    dirty = [e[3:] for e in H.git(root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all").split("\0") if e]
+    default = _default(root, branch)
+    remotes = H.git(root, "remote").split()
+    out = {"commit": None, "branch": branch, "default": default, "host": _host(root), "dirty": dirty, "ahead": 0,
+           "origin": "none" if "origin" not in remotes else "ok" if _has(root, "refs/remotes/origin/" + default) else "empty",
+           "sources": [], "other": [], "other_count": 0, "pending": []}
+    if not _has(root, "HEAD"):
+        return out
+    files = H.list_files(root, H.resolve(root, "HEAD"))
+    other = [p for p in files if not HOUSEKEEPING_RE.match(p) and p not in _sources(files)]
+    out.update(commit=H.git(root, "rev-parse", "--short", "HEAD").strip(), sources=_sources(files), other=other[:20], other_count=len(other))
+    if out["origin"] == "ok" and _has(root, "refs/heads/" + default):
+        out["ahead"] = int(H.git(root, "rev-list", "--count", "refs/remotes/origin/%s..refs/heads/%s" % (default, default)))
+    for ref in H.git(root, "for-each-ref", "--format=%(refname)", "--no-merged", "HEAD", "refs/heads", "refs/remotes/origin").split():
+        if ref != "refs/remotes/origin/HEAD" and set(_sources(H.list_files(root, ref))) - set(files):
+            out["pending"].append(re.sub(r"^refs/(heads|remotes)/", "", ref))
+    return out
+
+
 def selftest():
     failures = []
     me = os.path.abspath(__file__)
@@ -228,6 +295,78 @@ def selftest():
         code, out, err = cli("--foundation", answers(date="tomorrow"), "--root", os.path.join(tmp, "bad-date"))
         check(code == 2 and "date" in err, "answers_refused date: %s" % err)
 
+    # --- the state of the target
+    with tempfile.TemporaryDirectory() as tmp:
+        def look(name):
+            code, out, err = cli("--state", "--root", os.path.join(tmp, name))
+            check(code == 0, "state %s: %s" % (name, err))
+            return out
+
+        def remote(name, branch="main", push=True, files=None):
+            """A clone <name> of a bare <name>.git, whose default branch is <branch>."""
+            subprocess.run(["git", "init", "-q", "--bare", "-b", branch, os.path.join(tmp, name + ".git")], check=True)
+            r = os.path.join(tmp, name)
+            init(r, branch)
+            commit(r, files or {"README.md": "x\n", "LICENSE": "MIT\n"})
+            git(r, "remote", "add", "origin", os.path.join(tmp, name + ".git"))
+            if push:
+                git(r, "push", "-q", "origin", branch)
+                git(r, "remote", "set-head", "origin", "-a")
+            return r
+
+        init(os.path.join(tmp, "new"))
+        commit(os.path.join(tmp, "new"), {"README.md": "x\n", "LICENSE": "MIT\n", ".gitignore": "x\n", ".github/CODEOWNERS": "* @a\n"})
+        got = look("new")
+        check({k: got.get(k) for k in ("branch", "default", "origin", "host", "ahead", "dirty", "sources", "other", "other_count", "pending")}
+              == {"branch": "main", "default": "main", "origin": "none", "host": None, "ahead": 0, "dirty": [], "sources": [], "other": [],
+                  "other_count": 0, "pending": []} and re.fullmatch(r"[0-9a-f]{7,}", got.get("commit") or ""), "state_new: %r" % got)
+        init(os.path.join(tmp, "bare"))
+        put(os.path.join(tmp, "bare"), {"a b.txt": "x"})
+        got = look("bare")
+        check("commit" in got and got["commit"] is None and got["dirty"] == ["a b.txt"], "state_no_commit: %r" % got)
+        remote("unpushed", push=False)
+        got = look("unpushed")
+        check(got.get("origin") == "empty" and got.get("default") == "main", "state_empty_origin: %r" % got)
+        r = remote("old", "master")
+        got = look("old")
+        check((got.get("default"), got.get("branch"), got.get("origin"), got.get("ahead")) == ("master", "master", "ok", 0), "state_master: %r" % got)
+        git(r, "remote", "set-head", "origin", "-d")
+        git(r, "switch", "-q", "-c", "work")
+        commit(r, {"README.md": "y\n"})
+        got = look("old")
+        check((got.get("default"), got.get("branch"), got.get("origin")) == ("master", "work", "ok"), "state_no_origin_head: %r" % got)
+        git(r, "switch", "-q", "master")
+        commit(r, {"README.md": "z\n"})
+        check(look("old").get("ahead") == 1, "state_ahead")
+        git(r, "switch", "-q", "--detach")
+        check(look("old").get("branch") == "", "state_detached")
+        r = remote("kb", files={"radar/radar.yaml": "entries: []\n", "docs/adr/0001-x.md": "# x\n", "docs/adr/notes.txt": "x"})
+        check(look("kb").get("sources") == ["docs/adr/0001-x.md", "radar/radar.yaml"], "state_existing: %r" % look("kb"))
+        r = remote("code", files={"package.json": "{}\n", "src/a.js": "x\n", "README.md": "x\n"})
+        got = look("code")
+        check(got.get("other") == ["package.json", "src/a.js"] and got.get("other_count") == 2, "state_code: %r" % got)
+        # an earlier run's branch
+        r = remote("again")
+        git(r, "switch", "-q", "-c", "docs/init-1")
+        commit(r, {"index.yaml": "artifacts: []\n"})
+        git(r, "switch", "-q", "main")
+        check(look("again").get("pending") == ["docs/init-1"], "state_pending: %r" % look("again"))
+        git(r, "push", "-q", "origin", "docs/init-1")
+        git(r, "branch", "-q", "-D", "docs/init-1")
+        check(look("again").get("pending") == ["origin/docs/init-1"], "state_pending_on_origin: %r" % look("again"))
+        git(r, "merge", "-q", "--squash", "origin/docs/init-1")
+        git(r, "commit", "-q", "-m", "squashed")
+        check(look("again").get("pending") == [] and look("again").get("sources") == ["index.yaml"], "state_pending_squashed: %r" % look("again"))
+        for url, host in (("git@github.com:o/r.git", "github"), ("https://u:tok@gitlab.example.org/g/r", "gitlab"), ("https://example.org/github/r", None),
+                          ("ssh://git@gitlab.example.org:22/g/r.git", "gitlab")):
+            git(r, "remote", "set-url", "origin", url)
+            got = look("again")
+            check(got.get("host") == host and "tok" not in json.dumps(got), "state_host %s: %r" % (url, got))
+        put(tmp, {"plain/a": "x"})
+        for bad in ("plain", "missing", os.path.join("kb", "radar")):
+            code, _, err = cli("--state", "--root", os.path.join(tmp, bad))
+            check(code == 2 and err.count("\n") == 1, "state_refuses %s: %s" % (bad, err))
+
     print("architecture-init selftest: " + ("FAIL" if failures else "PASS"))
     for f in failures:
         print("  " + f)
@@ -238,16 +377,20 @@ def main():
     ap = argparse.ArgumentParser(description="Set up an architecture repository: its foundation.")
     ap.add_argument("--root", help="the repository to set up")
     ap.add_argument("--foundation", metavar="ANSWERS", help="write the bundled files, filled from an answers file")
+    ap.add_argument("--state", action="store_true", help="print what the repository holds already")
     ap.add_argument("--replace", action="append", default=[], metavar="PATH", help="with --foundation: write over this file")
     ap.add_argument("--ci", choices=("github", "gitlab"), help="with --foundation: write that host's pipeline file too")
     ap.add_argument("--selftest", action="store_true", help="run the built-in fixtures and exit")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
-    if not (a.foundation and a.root):
-        print("architecture-init: give --foundation with --root", file=sys.stderr)
+    if not a.root or bool(a.foundation) == a.state:
+        print("architecture-init: give --root and exactly one of --state, --foundation", file=sys.stderr)
         return 2
     try:
+        if a.state:
+            print(json.dumps(state(a.root), indent=2))
+            return 0
         with open(a.foundation, encoding="utf-8") as fh:
             out = foundation(a.root, json.load(fh), a.replace, a.ci)
     except Exception as e:  # anything unexpected is "could not run", never a partial result
