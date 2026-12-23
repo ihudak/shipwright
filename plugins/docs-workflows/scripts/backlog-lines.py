@@ -9613,7 +9613,7 @@ def case_formatter_form_told(tmp):
             ("plain-below", MINI.replace(STATUS6, "    type:\n      how-to # user: a\n      # engineering: b\n"
                                          + STATUS6), 7, "continuation"),
             ("top-below", MINI.replace("threshold: 2\n", "threshold:\n  2 # x\n  # y\n"), 10, "continuation"),
-            # a hand's, left half written, which no YAML reader takes: the stop's *mend line <line> first*
+            # a hand's, left half written, which no YAML reader takes: the stop's *mend the line it names first*
             ("unfinished", MINI.replace(roles, "    roles: [\n"), 5, "unclosed-flow")):
         _out(tmp, data, line, reason, name, formatter=True)
     for name, data, line, reason in (
@@ -9640,7 +9640,7 @@ def case_formatter_stops_pinned(tmp):
             lines = [ln for ln in fh.read().split("\n") if name + "_BACKLOG_SHAPE" in ln]
         _eq(len(lines), 1, name + "'s stop, once")
         _true('`"formatter": true`' in lines[0], name + "'s stop turns on formatter")
-        _true("; where the refresh cannot read the file either, mend line <line> first" in lines[0],
+        _true("; where the refresh cannot read the file either, mend the line it names first" in lines[0],
               name + "'s stop cures a file no YAML reader takes")
         got.append(lines[0].replace(name, "<RUN>"))
     _eq(got[1:], got[:1] * 2, "the three stops")
