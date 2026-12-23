@@ -302,6 +302,8 @@ RULE_ROW_RE = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?\s*$")
 FENCE_RE = re.compile(r"^\s*((?:(?:[-*+]|\d+[.)])\s+)*)(`{3,}|~{3,})(.*)$")
 SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and no text
 GOVERNANCE_RE = re.compile(r"^[*_`]*Architecture governance:", re.I)
+# the baseline an ARD opens its rules with: `Architecture governance: <repository> @ <commit> (<date>)`, or `<repository> (<why no commit>)`
+BASELINE_RE = re.compile(r"^[*_`]*Architecture governance:[*_`]*\s*(?:[^()@]*@\s*[*_`]*[0-9a-f]{7,40}[*_`]*(?:\s*\([^)]*\))?|[^()\[]*\([^)]*\)|[^\s\[]*)[\s.,;:—–-]*", re.I)
 UNLISTED_RE = re.compile(r"\bradar:\s*\S.*?\bnot listed\b", re.I)
 LINK_RE = re.compile(r"\[(`?)([^\]\s`]+)[^\]]*\]\(<?([^)\s>]*)")
 # What explains the repository and states no rule of it: an id there may be an example, so it never counts as carried.
@@ -368,9 +370,10 @@ def _unclosed(text):
 def statements(section):
     """[(line, text)] of a section's statements, lines counted from 1 within it: each top-level list item with what is
     indented under it, each row of a table but its header, each paragraph. A fenced block belongs to the statement above
-    it, and a comment to none. The text is the statement's without its list marker, whitespace collapsed. Governance
-    lines, which every ARD revision stamps anew, are left out."""
-    out, cur, blank, header = [], None, True, False
+    it, and a comment to none. The text is the statement's without its list marker, whitespace collapsed. A list may
+    stand up to three spaces in; what stands deeper than its own markers is an item's. The governance baseline, which every
+    ARD revision stamps anew, is left out with the links it lists, and what else its line says is a statement."""
+    out, cur, blank, header, base = [], None, True, False, None  # base: how far in the list being read stands
     lines, code, _ = _mask(section)
 
     def start(n, text):
@@ -387,23 +390,34 @@ def statements(section):
         if not ln.strip():
             blank, header = True, False
             continue
-        if re.match(r"^#{1,6}\s", ln) or re.match(r"^\s{0,3}([-*_])(?:\s*\1){2,}\s*$", ln) or GOVERNANCE_RE.match(ln):
-            cur = None  # what follows the governance line in its own paragraph starts a statement
+        item = re.match(r"^( {0,3})(?=(?:[-*+]|\d+[.)])\s)", ln)
+        if re.match(r"^#{1,6}\s", ln) or re.match(r"^\s{0,3}([-*_])(?:\s*\1){2,}\s*$", ln):
+            cur = base = None
+        elif GOVERNANCE_RE.match(ln):
+            start(n, ln)
+            cur = base = None  # what follows it in its own paragraph starts a statement
         elif ln.startswith("|"):
-            cur = None
+            cur = base = None
             if RULE_ROW_RE.match(ln):
                 header = True
             elif header or not (n < len(lines) and RULE_ROW_RE.match(lines[n]) and lines[n].startswith("|")):
                 start(n, ln)
-        elif MARKER_RE.match(ln):
-            cur = start(n, MARKER_RE.sub("", ln, count=1))
+        elif item and (len(item.group(1)) <= base if base is not None else cur is None or blank or not item.group(1)):
+            base = len(item.group(1))
+            cur = start(n, MARKER_RE.sub("", ln.lstrip(), count=1))
         elif cur is not None and (ln[0] in " \t" or not blank):
             cur[1].append(ln)
         else:
-            cur = start(n, ln)
+            cur, base = start(n, ln), None
         blank = False
     flat = [(n, " ".join(" ".join(t).split())) for n, t in out]
-    return [(n, t) for n, t in flat if t and not GOVERNANCE_RE.match(t)]
+    return [(n, t) for n, t in ((n, _beside(t) if GOVERNANCE_RE.match(t) else t) for n, t in flat) if t]
+
+
+def _beside(text):
+    """What a governance line says beside its baseline and the links it lists, or ""."""
+    rest = MARKER_RE.sub("", BASELINE_RE.sub("", text, count=1))
+    return rest if re.search(r"\w", re.sub(r"\[[^\]]*\]\([^)]*\)", "", rest)) else ""
 
 
 def _heading(text):
@@ -1399,7 +1413,14 @@ def selftest():
     check(digest("see `src/a/b.ts:10-12` now") == digest("see `src/a/b.ts:44` now") != digest("see `src/a/c.ts:44` now") and digest("[a](x/b.ts#L10-L12)") == digest("[a](x/b.ts#L7)"),
           "a line number that moved changes no statement")
     check(digest("on https://h.example.sh:443/x") != digest("on https://h.example.sh:80/x") and digest("port 80") != digest("port 81"), "a port is no line number")
-    check([t for _, t in statements("Architecture governance: kb @ abc1234 (2026-01-01)\nTimes are UTC.\n")] == ["Times are UTC."], "what follows the governance line in its paragraph is a statement")
+    for body, want in (("Architecture governance: kb @ abc1234 (2026-01-01)\nTimes are UTC.\n", [(2, "Times are UTC.")]),
+                       ("Architecture governance: kb @ abc1234 (2026-01-01). All writes go through the outbox.\n", [(1, "All writes go through the outbox.")]),
+                       ("- **Architecture governance:** kb @ abc1234\n  - Postgres 16 is pinned.\n- b\n", [(1, "Postgres 16 is pinned."), (3, "b")]),
+                       ("Architecture governance: kb @ abc1234 (2026-01-01) — [STD-API-002 Lists](u), [`STD-DATA-001` X](v)\n", []),
+                       ("- Architecture governance: kb (not a git checkout)\n  - [STD-API-002 Lists](u)\n", []),
+                       (" - a\n - b\n   - in b\n\npara\n\n  - c\n  - d\n- e\n", [(1, "a"), (2, "b - in b"), (5, "para"), (7, "c"), (8, "d"), (9, "e")]),
+                       ("- a\n\n  para of a\n  1. of a\n", [(1, "a para of a 1. of a")])):
+        check(statements(body) == want, "governance and indented lists: %r: %r" % (body, statements(body)))
 
     if failures:
         print("architecture-apply selftest: FAIL")
