@@ -118,6 +118,8 @@ if __name__ == "__main__":  # ARGV-LOCALE: first thing, so a start runs none of 
 
 import argparse
 import contextlib
+import functools
+import importlib.util
 import itertools
 import io
 import json
@@ -127,6 +129,26 @@ import shutil
 import subprocess
 import tempfile
 import time
+
+sys.dont_write_bytecode = True  # so loading git-read.py leaves no __pycache__ beside it
+
+
+def _load(name):
+    """The script `name`, beside this file, as a module; where it cannot be loaded, a run ends here."""
+    try:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+        spec = importlib.util.spec_from_file_location(name[:-len(".py")].replace("-", "_"), path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception:
+        if __name__ != "__main__":
+            raise
+        sys.stderr.write("key-discovery: not run (%s, beside this script, could not be loaded)\n" % name)
+        sys.exit(2)
+
+
+GR = _load("git-read.py")
 
 GIT_TIMEOUT = 60
 GH_TIMEOUT = 30
@@ -143,7 +165,10 @@ GH_BUDGET = 300
 _now = time.monotonic  # the budget's clock; the selftest replaces it
 STATES = {"merged": "MERGED", "open": "OPEN", "closed": "CLOSED"}
 PATHSPEC_ENV = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
-NO_WORK_TREE_RE = re.compile(r"not a git repository|must be run in a work tree")  # git's own words, LC_ALL=C
+# git's own words, LC_ALL=C, for a folder that lies in no repository, and for one in a repository with no work tree
+NO_REPOSITORY = "not a git repository"
+NO_WORK_TREE_RE = re.compile(r"must be run in a work tree|cannot use bare repository")
+PARTIAL = ("; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter")
 
 # The family's own paths: what the family itself writes into a documentation repository, the configuration and
 # navigation files of the generators its docs signals name, and the navigation files at a generator's fixed path
@@ -203,6 +228,7 @@ class RateLimited(SearchFailed):
 # ---- self-test ----
 
 def _git(cwd, *args):
+    _read.cache_clear()  # it can change a configuration, as a run never does
     return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid",
                            "-c", "init.defaultBranch=main", *args],
                           cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -708,8 +734,211 @@ def case_a_full_page_is_partial(tmp):
     assert g["status"] == "partial" and "limit" in g["detail"], g
 
 
-def case_git_never_fetches_lazily(tmp):
-    assert _git_env().get("GIT_NO_LAZY_FETCH") == "1"
+def _asked_everything(repo, keys, content, landed=()):
+    """What every read of the script answers of one repository: a scan and a probe read by path and read whole, the check
+    of a commit's paths, and where each commit of `landed` stands, a failure as its words."""
+    def said(call):
+        try:
+            return call()
+        except (SearchFailed, Unrunnable) as e:
+            return "%s: %s" % (type(e).__name__, e)
+    pathspecs = [":(top)"] + [":(exclude,top,literal)" + path for path in content]
+    merged = [_merged_view(sha, ["a", "b"])["commits"] for sha in landed]
+    return [said(lambda: discover(keys, [repo], scope, True, False, (), (), repo, paths, True)) for scope in ("head", "default")
+            for paths in (content, ())] + [
+        said(lambda: docs_check(repo, content, "HEAD~1")),
+        said(lambda: probe_clone(repo, "HEAD", keys, set(), pathspecs)),
+        [said(lambda: landing(repo, sha, commits)) for sha, commits in zip(landed, merged)],
+        [said(lambda: sorted(_brought_in_outside(repo, [sha], pathspecs))) for sha in landed],
+        _describe(repo, landed)]
+
+
+def _branchy(tmp, name="branchy"):
+    """(a repository of commits of each kind the script tells apart, its merges and its last commit)"""
+    r, sub = _repo(tmp, name), _repo(tmp, name + "-sub")
+    _commit(sub, "one"), _commit(sub, "two")
+    _commit(r, "base", ("src/app.py", "docs/a.md", "docs/site/a.md"))
+    _git(r, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub, "lib")
+    _git(r, "commit", "-q", "-m", "ACME-7 the library")
+    _commit(r, "ACME-7 a page", "docs/a.md")
+    _commit(r, "ACME-7 both", ("src/app.py", "docs/a.md"))
+    merges = []
+    for branch, names in (("docs/ACME-7-p", ("docs/b.md",)), ("feat/ACME-7-q", ("src/b.py", "docs/c.md"))):
+        _git(r, "checkout", "-q", "-b", branch)
+        _commit(r, "on " + branch, names)
+        _git(r, "checkout", "-q", "main")
+        _commit(r, "main moves on", "docs/site/a.md")
+        merges.append(_merge(r, branch, "Merge " + branch))
+    _git(os.path.join(r, "lib"), "checkout", "-q", "HEAD~1")
+    _git(r, "commit", "-q", "-am", "ACME-7 the library's older commit")
+    merges.append(_git(r, "rev-parse", "HEAD"))
+    return r, merges
+
+
+def case_runs_no_program_and_heeds_no_setting(tmp):
+    """The programs, the repositories and what plain git runs of them are git-read.py's own test's."""
+    os.mkdir(os.path.join(tmp, "lab"))
+    lab = GR._Lab(os.path.join(tmp, "lab"))
+    vectors = [v for v in lab.vectors() if not v.skip]
+    assert [v.name for v in vectors if v.repo == "r" and GR._vector_case(lab, v, "plain")] == [], "plain git runs each"
+    r, clean, kept = lab.path("r"), lab.path("clean"), dict(os.environ)
+    lab.put("r/.git/config", b"".join(v.config for v in vectors), "ab")
+    merged = lab.id("r", "origin/merged")
+    want = _asked_everything(clean, ["signed", "all"], ["plain.txt"], [merged, lab.id("r", "HEAD")])
+    assert [c["subject"] for c in want[1]["commits"]] == ["signed", "all", "all"], want[1]
+    lab.before("r")
+    os.environ.update({name: value for v in vectors for name, value in v.env.items()}, PATH=lab.env["PATH"])
+    _read.cache_clear()
+    try:
+        got = _asked_everything(r, ["signed", "all"], ["plain.txt"], [merged, lab.id("r", "HEAD")])
+    finally:
+        os.environ.clear()
+        os.environ.update(kept)
+    assert lab.marks() == [], lab.marks()
+    assert json.loads(json.dumps(got).replace(r, clean)) == json.loads(json.dumps(want)), (got, want)
+    # settings that name no program, or one git runs only where the call does not say no, and change what git prints
+    r, merges = _branchy(tmp)
+    _git(r, "update-ref", "refs/remotes/origin/main", "HEAD")
+    want = _asked_everything(r, ["ACME-7"], ["docs"], merges)
+    assert len(want[0]["commits"]) == 3 and len(want[0]["docs"]["docs_only"]) == 1 and want[4]["outside"] == ["lib"], want
+    for lines in ("diff.external=true;diff.trustExitCode=true", "diff.ignoreSubmodules=all", "submodule.lib.ignore=all",
+                  "diff.relative=true", "diff.submodule=diff", "diff.renames=copies", "log.follow=true", "log.showSignature=true",
+                  "log.showRoot=false", "log.date=raw", "log.decorate=full", "log.diffMerges=remerge", "log.abbrevCommit=true",
+                  "format.pretty=oneline", "color.ui=always", "core.quotePath=true", "core.bigFileThreshold=1",
+                  "grep.patternType=fixed", "diff.t.textconv=true;diff.t.binary=true", "log.initialDecorationSet=all"):
+        for line in lines.split(";"):
+            _git(r, "config", *line.split("=", 1))
+        with open(os.path.join(r, ".git", "info", "attributes"), "w", encoding="utf-8") as fh:
+            fh.write("* diff=t\n")
+        assert _asked_everything(r, ["ACME-7"], ["docs"], merges) == want, lines
+        for line in lines.split(";"):
+            _git(r, "config", "--unset", line.split("=", 1)[0])
+
+
+def case_what_a_partial_clone_lacks_is_said(tmp):
+    """Nothing is fetched, and each answer is the full clone's or says that this clone could not give it."""
+    r, merges = _branchy(tmp)
+    _git(r, "config", "uploadpack.allowFilter", "true")
+    fetched, want = os.path.join(tmp, "fetched"), None
+    for spec in (None, "blob:none", "tree:0"):
+        clone = os.path.join(tmp, "clone")
+        _git(tmp, "clone", "-q", "--no-checkout", *(["--filter=" + spec] if spec else []), "file://" + r, clone)
+        _git(clone, "config", "remote.origin.uploadpack", "echo x >> '%s'; false" % fetched)
+        _git(clone, "config", "protocol.file.allow", "always")
+        got = _asked_everything(clone, ["ACME-7"], ["docs"], merges)
+        want = want or got
+        if spec != "tree:0":  # no answer rests on a file's content
+            assert got == want, (spec, got, want)
+            assert [bool(x) for x in got[7]] == [False, True, True], got[7]
+        else:
+            by_path, whole = got[0]["repos"][0], got[1]["repos"][0]
+            assert by_path["scanned"] is None and "make a full clone" in by_path["error"], by_path
+            assert got[0]["commits"] == [] and got[0]["docs"]["docs_only"] == [], got[0]
+            assert whole["error"] is None and got[1]["commits"] == want[1]["commits"], got[1]
+            assert "make a full clone" in got[4] and "make a full clone" in got[5], got[4:6]
+            assert got[6] == want[6] and got[8] == want[8], (got[6], got[8])  # they need no tree
+            assert all(x == ["%s" % sha] or "make a full clone" in x for x, sha in zip(got[7], merges)), got[7]
+        assert not os.path.exists(fetched), "%s: git asked the remote" % spec
+        shutil.rmtree(clone)
+
+
+def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
+    mono = _mono(tmp, remote="git@example.com:acme/mono.git")
+    found = _commit(mono, "[ACME-7] intake", "src/intake.py")
+    root, dot, away = os.path.join(mono, "website"), os.path.join(mono, ".git"), os.path.join(tmp, "away")
+
+    def refused(why, **more):
+        _read.cache_clear()
+        try:
+            out = discover(["ACME-7"], [mono], "head", github=False, **more)
+        except Unrunnable as e:
+            assert why in str(e) and "SECRET" not in str(e), (why, more, str(e))
+        else:
+            raise AssertionError("%s taken for no repository: %r" % (more, out))
+        (entry,) = discover(["ACME-7"], [mono], "head", github=False)["repos"]
+        assert entry["error"] and "SECRET" not in entry["error"] and entry["scanned"] is None, entry
+    with open(os.path.join(dot, "config"), encoding="utf-8") as fh:
+        config = fh.read()
+    for line in ("[core\n", "[core]\n\tbare = https://u:SECRET@h.example/r\n"):
+        with open(os.path.join(dot, "config"), "w", encoding="utf-8") as fh:
+            fh.write(config + line)
+        for more in ({"docs_root": root}, {"excludes": (mono,)}):
+            refused("cannot tell which repository holds", **more)
+    with open(os.path.join(dot, "config"), "w", encoding="utf-8") as fh:
+        fh.write(config)
+    os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"
+    try:
+        refused("dubious ownership", docs_root=root)
+        refused("dubious ownership", excludes=(mono,))
+    finally:
+        del os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"]
+    for part in ("HEAD", "objects", "refs"):
+        os.rename(os.path.join(dot, part), away)
+        refused("git cannot read " + dot, docs_root=root)
+        refused("git cannot read " + dot, excludes=(mono,))
+        os.rename(away, os.path.join(dot, part))
+    os.rename(dot, away)
+    with open(dot, "w", encoding="utf-8") as fh:
+        fh.write("gitdir: %s\n" % os.path.join(tmp, "nowhere"))
+    refused("cannot tell which repository holds", docs_root=root)
+    os.remove(dot)
+    os.makedirs(os.path.join(dot, "hooks"))  # no part of a repository
+    os.mkdir(os.path.join(tmp, ".git"))
+    with open(os.path.join(tmp, ".git", "HEAD"), "w", encoding="utf-8") as fh:
+        fh.write("garbage")  # a damaged one past the place where git stops looking, which GIT_CEILING_DIRECTORIES names
+    out = discover(["ACME-7"], [mono], "head", github=False, docs_root=root, excludes=(mono,))
+    assert out["docs"] is None and out["excluded"] == [] and out["repos"][0]["error"], out
+    shutil.rmtree(dot)
+    os.rename(away, dot)
+    _read.cache_clear()
+    # the default branch: one that git cannot read, or whose commit is lost, is not one that is not there
+    def default():
+        (entry,) = discover(["ACME-7"], [mono], "default", github=False)["repos"]
+        return entry["ref"], entry["matched"], entry["error"]
+    assert default() == ("HEAD (no origin default branch)", 1, None), default()
+    for name in ("main", "master"):
+        path = os.path.join(dot, "refs", "remotes", "origin", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        for held in (found, "1" * 40, "garbage", ""):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(held + "\n")
+            for symbolic in (False, True):
+                if symbolic:
+                    _git(mono, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + name)
+                got = default()
+                assert got == ("origin/" + name, 1, None) if held == found else (
+                    got[:2] == (None, 0) and "refs/remotes/origin/" in got[2]), (name, held, symbolic, got)
+            _git(mono, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+        os.remove(path)
+    _git(mono, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")  # as a fetch that prunes leaves it
+    assert default() == ("HEAD (no origin default branch)", 1, None), default()
+    # a pull request's commits, where a call fails
+    for asked, why in ((("rev-parse", "-q"), "cannot read the clone"), (("merge-base",), "cannot tell whether"),
+                       (("rev-list", "--parents"), "cannot read the merge commit"), (("log", "--first-parent"), "cannot tell a squash")):
+        for answer in ((None, "", "timed out after 60s"), (128, "", "fatal: boom")):
+            with _git_answers(asked, answer):
+                assert landing(mono, found, [{}, {}])[:2] == (None, []) and why in landing(mono, found, [{}, {}])[2], (asked, answer)
+    with _git_answers(("symbolic-ref",), (None, "", "timed out after 60s")):
+        assert default() == (None, 0, "git symbolic-ref failed: timed out after 60s"), default()
+    with _git_answers(("log", "HEAD"), (0, "gpg: text\n%s\x1fa date\x1f[ACME-7] intake\n\0" % found, "")):
+        assert "a form this does not read" in discover(["ACME-7"], [mono], "head", github=False)["repos"][0]["error"]
+    _git(mono, "checkout", "-q", "-b", "one"), _commit(mono, "one"), _git(mono, "checkout", "-q", "-b", "two", "main")
+    _commit(mono, "two"), _merge(mono, "one", "one into two"), _git(mono, "checkout", "-q", "main")
+    released = _merge(mono, "two", "two into main")
+    assert "lands other branches' merges" in landing(mono, released, [])[2]
+    with _git_answers(("merge-base", "--is-ancestor", _git(mono, "rev-parse", "one")), (128, "", "fatal: boom")):
+        assert landing(mono, released, []) == (None, [], "cannot tell whose merges it lands: fatal: boom")
+    assert landing(mono, "1" * 40, []) == (None, [], "merge commit not in the clone")
+    assert landing(mono, found, [], None, None) == (None, [], "the clone could not be read")
+
+
+def case_no_address_of_gits_is_repeated(tmp):
+    for said, want in (("fatal: unable to access 'https://u:p w@h.example/o/r.git/': 403", "fatal: unable to access <an address> 403"),
+                       ("fatal: u:tok@h.example:o/r not found", "fatal: <an address> not found"),
+                       ("a\nb https://h/r?token=x c", "a\nb <an address> c"), ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
+        assert _quoted(said) == want, (said, _quoted(said))
+    rc, out, err = _git_in(_repo(tmp, "r"), "log", "https://u:SECRET@h.example/r")
+    assert rc == 128 and err and "SECRET" not in err, err
 
 
 def case_a_release_pr_that_lands_other_branches_is_not_read(tmp):
@@ -1484,6 +1713,7 @@ def case_docs_pathspec_variables_change_nothing(tmp):
     assert len(plain["commits"]) == 1 and len(plain["docs"]["docs_only"]) == 1 and check["outside"], (plain, check)
     for name in ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"):
         os.environ[name] = "1"
+        _read.cache_clear()
         try:
             assert discover(["ACME-7"], [mono], "head", probe=True, github=False, docs_root=root) == plain, name
             assert docs_check(root, (), check["base"]) == check, name
@@ -1593,7 +1823,7 @@ def case_docs_a_merge_git_cannot_compare_stays_in_the_probe(tmp):
     root = os.path.join(r, "website")
     out = discover(["ACME-7"], [r], "head", probe=True, github=False, docs_root=root)
     assert out["repos"][0]["probe"] == [], out["repos"]  # it brought in only documentation
-    with _git_answers(("diff", "--quiet"), (128, "", "fatal: bad object")):
+    with _git_answers(("diff", "--name-only"), (128, "", "fatal: bad object")):
         out = discover(["ACME-7"], [r], "head", probe=True, github=False, docs_root=root)
     assert [p["sha"] for p in out["repos"][0]["probe"]] == [docs_merge], out["repos"]
 
@@ -1685,36 +1915,71 @@ def whole_pattern(key):
     return re.compile(EDGE_L + re.escape(key) + EDGE_R, re.IGNORECASE | re.MULTILINE)
 
 
-def _git_env(c_messages=False):
-    """The environment every git call runs in: a partial clone never fetches a missing object, and no environment
-    variable changes what a pathspec means -- GIT_LITERAL_PATHSPECS would make every magic pathspec of the
-    documentation set a literal file name, which matches nothing. With `c_messages`, git's messages are its own
-    untranslated ones, for a caller that tells one failure from another by them."""
-    env = dict(os.environ)
-    env["GIT_NO_LAZY_FETCH"] = "1"
-    for name in PATHSPEC_ENV:
-        env.pop(name, None)
-    if c_messages:
-        env["LC_ALL"] = "C"
-        env.pop("LANGUAGE", None)
-    return env
+@functools.lru_cache(maxsize=None)
+def _read(clone):
+    """git-read.py's inert read of the repository at `clone`, built once a run, which changes no configuration. It runs
+    no program that configuration names and fetches nothing. No environment variable changes what a pathspec means --
+    GIT_LITERAL_PATHSPECS would make every magic pathspec of the documentation set a literal file name, which matches
+    nothing. GR.NotRun where it can make none; that is not kept, so the next call tries again."""
+    return GR.inert(clone, {k: v for k, v in os.environ.items() if k not in PATHSPEC_ENV}, GIT_TIMEOUT)
+
+
+def _quoted(text):
+    """What git said, line by line, without the addresses in it: a remote's can hold a credential."""
+    return re.sub(r"\S*://.*@\S*|\S*(?:://|@)\S*", "<an address>", text)
 
 
 def _git_in(clone, *args, stdin=None, c_messages=False):
-    return _run(["git", "-C", clone, *args], GIT_TIMEOUT, _git_env(c_messages), stdin)
+    """(returncode, stdout, stderr) of git's `args` in `clone`, under _read; the returncode is None where git cannot be
+    run there. With `c_messages`, git's messages are its own untranslated ones, for a caller that tells one failure from
+    another by them."""
+    try:
+        read = _read(clone)
+    except GR.NotRun as e:
+        return None, "", _quoted(str(e))
+    env = dict(read.env, LC_ALL="C", LANGUAGE="") if c_messages else read.env
+    rc, out, err = _run(GR.argv(read, *args), GIT_TIMEOUT, env, stdin)
+    return rc, out, _quoted(err)
+
+
+def _reason(rc, err):
+    """git's reason for a failed call: its fatal: line, since the last line of a refusal is only the remedy."""
+    return next((line.strip() for line in err.splitlines() if line.startswith("fatal:")), _last_line(err, "exit %s" % rc))
+
+
+def _why(clone, rc, err):
+    """A failed call's reason, and, in a clone that may lack what the call needed, what to do."""
+    _, keys, _ = _git_in(clone, "config", "-z", "--name-only", "--list")  # matched here: git matches in the locale
+    partial = any(k == "extensions.partialclone" or k.startswith("remote.") and k.endswith(".promisor")
+                  for k in keys.split("\0"))
+    return _reason(rc, err) + (PARTIAL if partial and rc is not None else "")
+
+
+def _asked(clone, *args):
+    """What a call prints whose exit 1 says that there is none; None there. Any other failure is SearchFailed: what git
+    could not read is never taken for what is not there."""
+    rc, out, err = _git_in(clone, *args)
+    if rc not in (0, 1):
+        raise SearchFailed("git %s failed: %s" % (args[0], _why(clone, rc, err)))
+    return out.strip() if rc == 0 else None
 
 
 def _verified(clone, ref):
-    rc, _, _ = _git_in(clone, "rev-parse", "-q", "--verify", ref + "^{commit}")
-    return rc == 0
+    """Whether the remote-tracking ref `ref` names a commit. One whose commit the clone does not hold, or whose content
+    git cannot read, is SearchFailed: git's exit code is the same as for no such ref."""
+    if _asked(clone, "rev-parse", "-q", "--verify", ref + "^{commit}"):
+        return True
+    rc, _, err = _git_in(clone, "for-each-ref", ref, c_messages=True)  # it reads the commit too, and fails without it
+    if rc != 0 or "ignoring broken ref" in err:
+        raise SearchFailed("git cannot read %s" % ref)
+    return False
 
 
 def scan_ref(clone, scope):
     """The ref the scan reads, as reported: "HEAD", "origin/<name>", or HEAD with why."""
     if scope == "head":
         return "HEAD", "HEAD"
-    rc, out, _ = _git_in(clone, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")
-    target = out.strip() if rc == 0 else ""
+    target = _asked(clone, "symbolic-ref", "-q", "refs/remotes/origin/HEAD") or ""
     if target.startswith("refs/remotes/") and _verified(clone, target):
         return target, target[len("refs/remotes/"):]
     for name in ("origin/main", "origin/master"):
@@ -1730,12 +1995,13 @@ def _log(clone, ref, greps, merges):
     argv += ["--grep=" + g for g in greps]
     rc, out, err = _git_in(clone, *argv, "--")
     if rc != 0:
-        raise SearchFailed("git log failed: " + _last_line(err, "exit %s" % rc))
+        raise SearchFailed("git log failed: " + _why(clone, rc, err))
     rows = []
-    for record in out.split("\0"):
-        parts = record.lstrip("\n").split("\x1f", 2)
-        if len(parts) == 3 and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", parts[0]):
-            rows.append(tuple(parts))
+    for record in filter(None, out.split("\0")):
+        parts = record.split("\x1f", 2)
+        if len(parts) != 3 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", parts[0]):
+            raise SearchFailed("git log printed a commit in a form this does not read")  # never left out without a word
+        rows.append(tuple(parts))
     return rows
 
 
@@ -1749,17 +2015,17 @@ def scan_clone(clone, scope, keys, patterns, pathspecs=()):
     whole tree less the documentation set."""
     entry = {"path": clone, "ref": None, "scanned": None, "matched": 0, "github": None, "error": None, "probe": [],
              "probe_error": None, "docs_rule": bool(pathspecs)}
-    commits, docs_only = [], []
-    ref, shown = scan_ref(clone, scope)
-    entry["ref"] = shown
+    commits, docs_only, ref = [], [], None
     try:
+        ref, shown = scan_ref(clone, scope)
+        entry["ref"] = shown
         # The count is the one walk under the pathspecs, so it takes --full-history: a pathspec alone simplifies
         # history, and a side branch netting to nothing outside the set would vanish from it. The matched commits
         # are filtered one by one below, which walks no history and so has no simplification to fall into.
         walk = ["--full-history", ref, "--", *pathspecs] if pathspecs else [ref, "--"]
         rc, out, err = _git_in(clone, "rev-list", "--no-merges", "--count", *walk)
         if rc != 0:
-            raise SearchFailed("cannot count commits on %s: %s" % (shown, _last_line(err, "exit %s" % rc)))
+            raise SearchFailed("cannot count commits on %s: %s" % (shown, _why(clone, rc, err)))
         entry["scanned"] = int(out.strip())
         for sha, date, body in _log(clone, ref, [EDGE_L + ere_escape(k) + EDGE_R for k in keys], merges=False):
             named = [k for k in keys if patterns[k].search(body)]
@@ -1783,12 +2049,12 @@ def _shallow_boundary(clone):
     """The commits at a shallow clone's boundary, whose parents the clone does not hold; none in a full clone."""
     rc, out, err = _git_in(clone, "rev-parse", "--is-shallow-repository")
     if rc != 0:
-        raise SearchFailed("cannot tell whether the clone is shallow: " + _last_line(err, "exit %s" % rc))
+        raise SearchFailed("cannot tell whether the clone is shallow: " + _why(clone, rc, err))
     if out.strip() != "true":
         return set()
     rc, out, err = _git_in(clone, "rev-parse", "--git-path", "shallow")
     if rc != 0:
-        raise SearchFailed("cannot find the shallow clone's boundary: " + _last_line(err, "exit %s" % rc))
+        raise SearchFailed("cannot find the shallow clone's boundary: " + _why(clone, rc, err))
     try:
         with open(os.path.join(clone, out.strip()), encoding="utf-8") as fh:
             return set(fh.read().split())
@@ -1813,7 +2079,7 @@ def _touching_outside(clone, shas, pathspecs):
                            stdin="".join(sha + "\n" for sha in shas))
     if rc != 0:
         raise SearchFailed("cannot read which commits touch a path outside the documentation set: "
-                           + _last_line(err, "exit %s" % rc))
+                           + _why(clone, rc, err))
     return set(out.split())
 
 
@@ -1835,7 +2101,7 @@ def _brought_in_outside(clone, shas, pathspecs):
     rc, out, err = _git_in(clone, "rev-list", "--no-walk=unsorted", "--parents", "--stdin",
                            stdin="".join(sha + "\n" for sha in shas))
     if rc != 0:
-        raise SearchFailed("cannot read the parents of the commits to filter: " + _last_line(err, "exit %s" % rc))
+        raise SearchFailed("cannot read the parents of the commits to filter: " + _why(clone, rc, err))
     merges, others = [], []
     for line in out.splitlines():
         fields = line.split()
@@ -1843,8 +2109,9 @@ def _brought_in_outside(clone, shas, pathspecs):
             (merges if len(fields) >= 3 else others).append(fields[0])  # the commit and at least two parents
     outside = _touching_outside(clone, others, pathspecs)
     for sha in merges:
-        rc, _, _ = _git_in(clone, "diff", "--quiet", sha + "^1", sha, "--", *pathspecs)
-        if rc != 0:
+        # the paths, not `diff --quiet`, which reads contents, and so fails in a clone made with --filter=blob:none
+        rc, out, _ = _git_in(clone, "diff", "--name-only", "--no-renames", "-z", sha + "^1", sha, "--", *pathspecs)
+        if rc != 0 or out:
             outside.add(sha)
     return outside
 
@@ -1956,34 +2223,41 @@ def view(owner_repo, number):
 
 
 def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
-    """(landed_as, landed, reason) for a merged pull request's merge commit on the scanned ref."""
-    rc, _, _ = _git_in(clone, "cat-file", "-e", merge_oid + "^{commit}")
+    """(landed_as, landed, reason) for a merged pull request's merge commit on the scanned ref, None where no ref could
+    be read."""
+    if ref is None:
+        return None, [], "the clone could not be read"
+    rc, _, err = _git_in(clone, "rev-parse", "-q", "--verify", merge_oid + "^{commit}")
     if rc != 0:
-        return None, [], "merge commit not in the clone"
-    rc, _, _ = _git_in(clone, "merge-base", "--is-ancestor", merge_oid, ref)
+        return None, [], ("merge commit not in the clone" if rc == 1 else "cannot read the clone: " + _why(clone, rc, err))
+    rc, _, err = _git_in(clone, "merge-base", "--is-ancestor", merge_oid, ref)
     if rc != 0:
-        return None, [], "merge commit not on %s" % shown
+        return None, [], ("merge commit not on %s" % shown if rc == 1 else
+                          "cannot tell whether the merge commit is on %s: %s" % (shown, _why(clone, rc, err)))
     rc, out, err = _git_in(clone, "rev-list", "--parents", "-n", "1", merge_oid)
     if rc != 0:
-        return None, [], "cannot read the merge commit: " + _last_line(err, "exit %s" % rc)
+        return None, [], "cannot read the merge commit: " + _why(clone, rc, err)
     parents = out.split()[1:]
     if len(parents) >= 2:
         rc, out, err = _git_in(clone, "rev-list", "--merges", "--parents", "%s^1..%s^2" % (merge_oid, merge_oid))
         if rc != 0:
-            return None, [], "cannot list the merged commits: " + _last_line(err, "exit %s" % rc)
+            return None, [], "cannot list the merged commits: " + _why(clone, rc, err)
         for line in out.splitlines():
             for parent in line.split()[2:]:
-                inside, _, _ = _git_in(clone, "merge-base", "--is-ancestor", parent, merge_oid + "^1")
+                inside, _, err = _git_in(clone, "merge-base", "--is-ancestor", parent, merge_oid + "^1")
                 if inside != 0:
-                    return None, [], "lands other branches' merges -- read by hand"
+                    return None, [], ("lands other branches' merges -- read by hand" if inside == 1 else
+                                      "cannot tell whose merges it lands: " + _why(clone, inside, err))
         rc, out, err = _git_in(clone, "rev-list", "--reverse", "--no-merges", "%s^1..%s^2" % (merge_oid, merge_oid))
         if rc != 0:
-            return None, [], "cannot list the merged commits: " + _last_line(err, "exit %s" % rc)
+            return None, [], "cannot list the merged commits: " + _why(clone, rc, err)
         return "merge", out.split(), None
     n = len(pr_commits)
     if n > 1:
-        rc, out, _ = _git_in(clone, "log", "--first-parent", "-z", "-n", str(n), "--format=%H%x1f%B", merge_oid)
-        rows = [r.lstrip("\n").split("\x1f", 1) for r in out.split("\0")] if rc == 0 else []
+        rc, out, err = _git_in(clone, "log", "--first-parent", "-z", "-n", str(n), "--format=%H%x1f%B", merge_oid, "--")
+        if rc != 0:
+            return None, [], "cannot tell a squash from a rebase: " + _why(clone, rc, err)
+        rows = [r.split("\x1f", 1) for r in out.split("\0")]
         rows = [(r[0], r[1].split("\n", 1)[0].strip()) for r in rows if len(r) == 2]
         rows.reverse()
         if len(rows) == n and all(_same_headline(row[1], c.get("messageHeadline") or "") for row, c in zip(rows, pr_commits)):
@@ -2118,7 +2392,9 @@ def github_layer(keys, patterns, clones, slugs, owner_slugs=(), excluded=(), ref
 
 
 def _describe(clone, shas):
-    rc, out, _ = _git_in(clone, "show", "-s", "--date=iso-strict-local", "--format=%H%x1f%cd%x1f%s", *shas)
+    # log, since `show -s` fails on a commit whose tree a clone made with --filter=tree:0 lacks
+    rc, out, _ = _git_in(clone, "log", "--no-walk=unsorted", "--date=iso-strict-local", "--format=%H%x1f%cd%x1f%s", *shas,
+                         "--")
     rows = {}
     if rc == 0:
         for line in out.splitlines():
@@ -2128,13 +2404,47 @@ def _describe(clone, shas):
     return rows
 
 
+def _dot_git(folder):
+    """The nearest .git at the folder or above it that is no empty folder's: one that holds a part of a repository, or is
+    a file or a link; None where there is none before the place where git itself stops looking, another file system or a
+    folder of GIT_CEILING_DIRECTORIES."""
+    ceilings = {os.path.realpath(at) for at in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep)
+                if os.path.isabs(at)}
+    folder = os.path.realpath(folder)
+    device = os.stat(folder).st_dev
+    while True:
+        at = os.path.join(folder, ".git")
+        if os.path.lexists(at) and (not os.path.isdir(at) or any(os.path.lexists(os.path.join(at, part))
+                                                                 for part in ("HEAD", "objects", "refs"))):
+            return at
+        above = os.path.dirname(folder)
+        if above == folder or above in ceilings or os.stat(above).st_dev != device:
+            return None
+        folder = above
+
+
+def _top_of(folder, what):
+    """The top level of the work tree that holds `folder`, or None where git says it lies in none. Any other failure of
+    git to say -- a timeout, a repository it does not trust, one whose .git it cannot read -- is Unrunnable, `what` its
+    subject."""
+    rc, out, err = _git_in(folder, "rev-parse", "--show-toplevel", c_messages=True)
+    if rc == 0:
+        return out.rstrip("\n") or None  # no top level: no work tree
+    if rc is not None and NO_WORK_TREE_RE.search(err):
+        return None
+    lost = _dot_git(folder) if rc is not None and NO_REPOSITORY in err else None
+    if rc is not None and NO_REPOSITORY in err and lost is None:
+        return None
+    raise Unrunnable("cannot tell which repository holds %s %s: %s" % (
+        what, folder, "git cannot read %s" % lost if lost else _reason(rc, err)))
+
+
 def _own_top(path):
     """(top, slug) where `path` is a repository's own top level, its slug that of its origin or None; else None."""
-    rc, out, _ = _git_in(path, "rev-parse", "--show-toplevel")
-    top = os.path.realpath(out.strip()) if rc == 0 and out.strip() else None
-    if top is None or top != os.path.realpath(path):
+    top = _top_of(path, "the --exclude")
+    if top is None or os.path.realpath(top) != os.path.realpath(path):
         return None
-    return top, remote_slug(top)
+    return os.path.realpath(top), remote_slug(top)
 
 
 def documentation_set(root, content=(), named=False):
@@ -2148,22 +2458,13 @@ def documentation_set(root, content=(), named=False):
     tree less the documentation set -- each content path, matched as the literal path it is, and each of
     FAMILY_DOC_PATHS -- every pathspec taken from the repository's top level.
     """
-    if not os.path.isdir(root):
+    top = _top_of(root, "the documentation root") if os.path.isdir(root) else None
+    if top is None:
         return None, None
-    rc, out, err = _git_in(root, "rev-parse", "--show-toplevel", c_messages=True)
-    if rc != 0 and rc is not None and NO_WORK_TREE_RE.search(err):
-        return None, None
-    if rc != 0:  # git's reason is its fatal: line; a refusal's last line is only the remedy
-        why = next((line.strip() for line in err.splitlines() if line.startswith("fatal:")),
-                   _last_line(err, "exit %s" % rc))
-        raise Unrunnable("cannot tell which repository holds the documentation root %s: %s" % (root, why))
-    top = out.rstrip("\n")
-    if not top:
-        return None, None  # git answered with no top level: no work tree
     rc, out, err = _git_in(root, "rev-parse", "--show-prefix")  # the root relative to the top level, "" at the top
     if rc != 0:
         raise Unrunnable("cannot tell where the documentation root %s lies in its repository: %s"
-                         % (root, _last_line(err, "exit %s" % rc)))
+                         % (root, _reason(rc, err)))
     top = os.path.realpath(top)
     content_paths, rejected = [], []
     below = out.rstrip("\n").rstrip("/")
@@ -2309,7 +2610,7 @@ def docs_check(root, content, base, head="HEAD", named=False, excludes=()):
     if pathspecs:
         rc, out, err = _git_in(docs["top"], "diff", "--name-only", "--no-renames", "-z", base, head, "--", *pathspecs)
         if rc != 0:
-            raise Unrunnable("git diff %s %s failed: %s" % (base, head, _last_line(err, "exit %s" % rc)))
+            raise Unrunnable("git diff %s %s failed: %s" % (base, head, _why(docs["top"], rc, err)))
         outside = [path for path in out.split("\0") if path]
     if docs is not None:
         docs = {k: v for k, v in docs.items() if k not in ("clones", "docs_only")}

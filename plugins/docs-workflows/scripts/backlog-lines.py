@@ -1225,6 +1225,7 @@ import contextlib
 import datetime
 import errno
 import hashlib
+import importlib.util
 import io
 import json
 import posixpath
@@ -1236,7 +1237,27 @@ import threading
 import time
 import unicodedata
 
+sys.dont_write_bytecode = True  # so loading git-read.py leaves no __pycache__ beside it
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(name):
+    """The script `name`, beside this file, as a module; where it cannot be loaded, a run ends here."""
+    try:
+        spec = importlib.util.spec_from_file_location(name[:-len(".py")].replace("-", "_"), os.path.join(HERE, name))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception:
+        if __name__ != "__main__":
+            raise
+        sys.stderr.write("backlog-lines: not run (%s, beside this script, could not be loaded)\n" % name)
+        sys.exit(2)
+
+
+GR = _load("git-read.py")
+
 BACKLOG_DIR = ".dev-workflows"
 BACKLOG_NAME = "docs-backlog.yml"
 BACKLOG_PATH = BACKLOG_DIR + "/" + BACKLOG_NAME
@@ -1570,6 +1591,7 @@ WHY_NO_GIT = "git could not be run in --repo"
 WHY_NOT_TOP = "--repo is not the top level of a git work tree"
 WHY_HEAD = "git could not read HEAD in --repo"
 WHY_NO_BASE = "--base names neither origin/<base> nor a local branch <base>"
+WHY_BASE_REF = "git could not read a branch --base names"
 WHY_LIST = "git could not list the branches of --repo"
 WHY_WORKING_SHAPE = "the working backlog is out of shape (run check)"
 WHY_WORKING_ID = "an --id is not held by exactly one unit of the working backlog"
@@ -2194,6 +2216,7 @@ def _replace_at(dfd, name, data, mode, expect, read_now):
         os.replace(tmpname, name, src_dir_fd=dfd, dst_dir_fd=dfd)
         tmpname = None
         _IO["writes"] += 1
+        _READS.clear()
         with contextlib.suppress(OSError):
             os.fsync(dfd)
     finally:
@@ -2215,41 +2238,68 @@ def _write_backlog(top, data, mode, expect):
 
 # ---- git ----
 
-GIT_SET = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
-# backlog-run.md section 4's settings that GIT_SET lacks, for _hash_blob's call: git runs no askpass program, and ssh
-# asks through none.
+# Set for every git call besides git-read.py's own: git runs no askpass program, and ssh asks through none.
 NO_ASK = {"GIT_ASKPASS": "", "SSH_ASKPASS_REQUIRE": "never"}
-# The variables _git_env adds while moved --records asks git in another worktree -- GIT_CEILING_DIRECTORIES, and, for
-# its status there, GIT_CONFIG_COUNT and its keys and values -- or while _hash_blob asks git for a blob, NO_ASK; and the
-# timeout _mgit gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
+# What _git_env adds while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES; and the timeout _mgit
+# gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
 _ENV = {}
-_CALL = {"timeout": None}
+_CALL = {"timeout": None, "said": b""}  # said: the last call's stderr, which is never printed (_broken)
+# git-read.py's inert read of each repository a verb asks, by its path and _ENV as it stood. main empties it, and so does
+# each file written, since a repository's configuration can include a file of its own.
+_READS = {}
+
+
+def _broken():
+    """How many refs the last call, a for-each-ref, left out because git could not read what they hold. It exits 0 all the
+    same, and says so on stderr alone."""
+    return _CALL["said"].count(b"ignoring broken ref")
 
 
 def _git_env():
-    """The script's environment less every GIT_ variable -- so a stray GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE never
-    points git away from <top> -- plus no prompt, no optional lock and no fetch of an object a partial clone lacks; and,
-    while moved --records asks git in another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so
-    that git, finding no repository there, never answers from one above it, and, for its status, each filter driver's
-    clean and process set empty and required false (_worktree_held)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_SET)
+    """The environment git-read.py's inert read is made from: the script's less every GIT_ variable -- so a stray GIT_DIR,
+    GIT_WORK_TREE or GIT_INDEX_FILE never points git away from <top> -- plus NO_ASK and, while moved --records asks git in
+    another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so that git, finding no repository
+    there, never answers from one above it. LC_ALL=C, since _broken reads git's own words."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "LANGUAGE"}
+    env.update(NO_ASK, LC_ALL="C")
     env.update(_ENV)
     return env
 
 
+def _slice(calls):
+    """The seconds each of `calls` git calls gets that git-read.py makes one after another, so that all of them take no
+    longer than one call may here: GIT_TIMEOUT, or the fewer _mgit gives it or _BUDGET leaves."""
+    limit = _CALL["timeout"]
+    if limit is None:
+        left = _left()
+        limit = GIT_TIMEOUT if left is None else max(0, min(GIT_TIMEOUT, left))
+    return limit / calls
+
+
+def _read(top):
+    """git-read.py's inert read of the repository at `top`: a read that runs no program its configuration names, and
+    fetches nothing. Each worktree and each clone has its own, since each has a configuration of its own. GR.NotRun where
+    git does not give that configuration, or is older than 2.31 where it names a filter or merge driver."""
+    key = (top, *sorted(_ENV.items()))
+    if key not in _READS:
+        _READS[key] = GR.inert(top, _git_env(), _slice(4))  # the most calls it makes where it makes a read
+    return _READS[key]
+
+
 def _git(top, *args, data=None):
-    """(git's exit code, its stdout) for `git -C <top> <args>`, an argument list and no shell, within GIT_TIMEOUT
-    seconds, or the fewer _mgit gives it; None where git cannot be started or does not finish. Its stdin is empty, or
-    holds `data` where that is given. Its stderr is discarded, never printed."""
+    """(git's exit code, its stdout) for git's `args` in `top`, under _read, an argument list and no shell, within
+    GIT_TIMEOUT seconds, or the fewer _mgit gives it, what _read takes among them; None where that read cannot be made,
+    or git cannot be started or does not finish. Its stdin is empty, or holds `data` where that is given. Its stderr is
+    never printed."""
     _IO["git"] += 1
-    stdin = {"stdin": subprocess.DEVNULL} if data is None else {"input": data}
+    _CALL["said"] = b""
+    until = time.monotonic() + (GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"])
     try:
-        r = subprocess.run(["git", "-C", top, *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           env=_git_env(), timeout=GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"],
-                           **stdin)
-    except (OSError, subprocess.SubprocessError):
+        read = _read(top)
+        r = GR.run(read, *args, input=data, capture_output=True, timeout=max(0, until - time.monotonic()))
+    except (GR.NotRun, OSError, subprocess.SubprocessError):
         return None
+    _CALL["said"] = r.stderr
     return r.returncode, r.stdout
 
 
@@ -2273,17 +2323,10 @@ def _oid(r):
 
 
 def _hash_blob(top, data):
-    """The object id git gives `data` as a blob in <top>'s object format: `git -C <top> -c credential.interactive=false
-    hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object store, with
-    backlog-run.md section 4's settings -- GIT_SET's, and NO_ASK's while it runs -- so it asks nothing.
-    NotRun(WHY_WALK_HASH) where git does not answer with one."""
-    _ENV.update(NO_ASK)
-    try:
-        r = _git(top, "-c", "credential.interactive=false", "hash-object", "--no-filters", "--stdin", data=data)
-    finally:
-        for key in NO_ASK:
-            _ENV.pop(key, None)
-    oid = _oid(r)
+    """The object id git gives `data` as a blob in <top>'s object format: `git hash-object --no-filters --stdin`, the
+    bytes on its stdin and nothing written to the object store. NotRun(WHY_WALK_HASH) where git does not answer with
+    one."""
+    oid = _oid(_git(top, "hash-object", "--no-filters", "--stdin", data=data))
     if oid is None:
         raise NotRun(WHY_WALK_HASH)
     return oid
@@ -2579,10 +2622,8 @@ def _dropped(top, base, base_oid, local_oid):
     --is-ancestor <local tip> <entry>` finds holds it, exiting 0 -- and so was force-pushed without it; origin/<base>'s
     own tip is not asked, nor an entry twice. False where there is no reflog, an expired one, one git does not give,
     one holding an entry outside the object-id class, or no entry that holds the tip. _Spent where the budget ends
-    first. --no-show-signature keeps log.showSignature from running gpg.program on a commit the remote gave, and from
-    writing its text into the entries; the closing -- keeps a work-tree path named as the ref from making the ref
-    ambiguous."""
-    r = _mgit(top, "reflog", "show", "--no-show-signature", "--format=%H", "-n", str(REFLOG_CAP),
+    first. The closing -- keeps a work-tree path named as the ref from making the ref ambiguous."""
+    r = _mgit(top, "reflog", "show", "--format=%H", "-n", str(REFLOG_CAP),
               "refs/remotes/origin/" + base, "--")
     if r is None or r[0] != 0:
         return False
@@ -2662,16 +2703,22 @@ def _not_ordinary(held, ordinary):
     return {uid for uid, entry in held.items() if entry not in ordinary.get(uid, ())}
 
 
+def _record_id(name, paths):
+    """The id in `paths` -- {path: id} -- whose record path `name` is, or lies under; None where there is none."""
+    return next((uid for path, uid in paths.items() if name == path or name.startswith(path + b"/")), None)
+
+
 def _status_held(out, paths):
-    """The ids whose record path, or a path under it, a worktree's `git status --porcelain -z` answer `out` names:
-    each entry's path, and after a rename's or a copy's its source's, resolved against `paths`. None where the answer is
-    outside its form: an entry not XY SP <path> NUL, X and Y each in STATUS_XY, a rename or a copy with no source after
-    it, or a path that is none of those asked, nor under one."""
+    """(the ids whose record path, or a path under it, a worktree's `git status --porcelain -z` answer `out` names, those
+    of them it names as changed in the work tree alone): each entry's path, and after a rename's or a copy's its
+    source's, resolved against `paths`. None where the answer is outside its form: an entry not XY SP <path> NUL, X and Y
+    each in STATUS_XY, a rename or a copy with no source after it, or a path that is none of those asked, nor under
+    one."""
     if out == b"":
-        return set()
+        return set(), set()
     if not out.endswith(b"\0"):
         return None
-    fields, held, i = out[:-1].split(b"\0"), set(), 0
+    fields, held, written, i = out[:-1].split(b"\0"), set(), set(), 0
     while i < len(fields):
         entry = fields[i]
         if len(entry) < 4 or entry[2:3] != b" " or not all(c in STATUS_XY for c in entry[:2]):
@@ -2683,12 +2730,12 @@ def _status_held(out, paths):
                 return None
             names.append(fields[i])
         for name in names:
-            uid = next((u for p, u in paths.items() if name == p or name.startswith(p + b"/")), None)
+            uid = _record_id(name, paths)
             if uid is None:
                 return None
-            held.add(uid)
+            (written if entry[:2] == b" M" else held).add(uid)
         i += 1
-    return held
+    return held | written, written - held
 
 
 def _worktree_list(out):
@@ -2706,10 +2753,6 @@ def _worktree_list(out):
     return listed
 
 
-FILTER_KEYS = r"^filter\..*\.(clean|process|required)$"  # the filter drivers' keys a worktree's status must not run
-FILTER_KEY_RE = re.compile(r"filter\..*\.(clean|process|required)", re.DOTALL)  # FILTER_KEYS', an empty name too
-
-
 def _git_dirs(where):
     """(the common git directory, the git directory), each the real path of what git finds at `where`, by one `git
     rev-parse --path-format=absolute --git-common-dir --absolute-git-dir` -- exit 0, two absolute paths, each with its
@@ -2725,28 +2768,23 @@ def _git_dirs(where):
     return None if None in dirs else dirs
 
 
-def _filter_overrides(where):
-    """GIT_CONFIG_COUNT, and a GIT_CONFIG_KEY_<n> and GIT_CONFIG_VALUE_<n> for each filter driver's clean, process and
-    required key the configuration git reads at `where` holds -- `git config -z --name-only --get-regexp` over
-    FILTER_KEYS, exit 0 with each key and a NUL, or exit 1 and nothing, none set -- its value empty, or false for
-    required, so that a status there runs no filter program, whatever .gitattributes routes to it. The environment
-    carries each key whole, which -c cannot where a driver's name holds = or a space. None where git does not answer so.
-    _Spent where the budget ends first."""
-    r = _mgit(where, "config", "-z", "--name-only", "--get-regexp", FILTER_KEYS)
-    if r is None or r[0] not in (0, 1) or (r[0] == 1 and r[1] != b""):
-        return None
-    if r[0] == 1:
-        return {}
-    if not r[1].endswith(b"\0"):
-        return None
-    keys = [os.fsdecode(k) for k in r[1][:-1].split(b"\0")]
-    if not all(FILTER_KEY_RE.fullmatch(k) for k in keys):
-        return None
-    env = {"GIT_CONFIG_COUNT": str(len(keys))}
-    for n, key in enumerate(keys):
-        env["GIT_CONFIG_KEY_%d" % n] = key
-        env["GIT_CONFIG_VALUE_%d" % n] = "false" if key.endswith(".required") else ""
-    return env
+def _filtered_records(path, specs, paths, written):
+    """What becomes of the ids in `written`, whose records the worktree's status names as changed in the work tree alone,
+    where its configuration defines a filter driver: (those changed, those that cannot be told). No filter is run, so
+    where one covers a record the status compares what stands there with what the filter made of it. git-read.py's
+    changes() then says which of them something wrote since git last looked at it: whether that changed it only the
+    filter could tell, and one that nothing wrote has not changed. _Spent where the budget ends first."""
+    try:
+        listed, doubt = GR.changes(_read(path), *specs, untracked="no", timeout=_slice(8))
+    except GR.NotRun:
+        left = _left()
+        if left is not None and left <= 0:
+            raise _Spent() from None
+        return set(), written
+    changed, unsure = set(), set()
+    for _, names in listed:
+        (unsure if names[0] in doubt else changed).update(_record_id(os.fsencode(name), paths) for name in names)
+    return written & changed, written & unsure - changed
 
 
 def _worktree_held(path, real, paths, mine, base_oid, ordinary):
@@ -2757,12 +2795,11 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
     worktree, under GIT_TIMEOUT and the budgets (_mgit), with GIT_CEILING_DIRECTORIES naming the parent of `real`, so
     that git, where the worktree holds no repository of its own, answers from none above it. In order: _git_dirs,
     whose common directory must be `mine`'s, this repository's, so that a repository git finds there that is
-    another's is never read as this one's worktree; the
-    filter drivers (_filter_overrides); `git -c core.fsmonitor=false status --porcelain -z --untracked-files=all
-    --ignored=traditional --ignore-submodules=dirty -- ':(literal)<path>'...`, every id's path in that one call, run
-    with those drivers set to nothing, so that neither a filter, a fsmonitor hook, nor a submodule's own status runs,
-    exit 0 -- its entries naming a record, or a path under it, untracked, ignored or changed there, or a rename's or a
-    copy's source, are held whatever the calls after it give; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1
+    another's is never read as this one's worktree; `git status --porcelain -z --untracked-files=all
+    --ignored=traditional -- ':(literal)<path>'...`, every id's path in that one call, exit 0 -- its entries naming a
+    record, or a path under it, untracked, ignored or changed there, or a rename's or a copy's source, are held whatever
+    the calls after it give, save one a filter covers whose change no call can tell (_filtered_records), which is
+    unknown; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1
     detached; and, on a detached HEAD, read as a ref is, `git merge-base --is-ancestor HEAD <base oid>`, exit 0 merged
     and 1 not, and where it is not merged `git ls-tree -z --full-tree HEAD -- <path>...`, exit 0 in its form, whose
     entries are held too, save each whose mode and object id a base member read, or --repo's HEAD, holds at that path
@@ -2776,6 +2813,7 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
     if ":" in parent:
         return held, False, False
     asked = [p.decode("ascii") for p in paths]
+    specs = [":(literal)" + p for p in asked]
     _ENV["GIT_CEILING_DIRECTORIES"] = parent
     try:
         dirs = _git_dirs(path)
@@ -2783,20 +2821,17 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
             return None
         if dirs is None or dirs[0] != mine[0]:
             return held, False, False
-        overrides = _filter_overrides(path)
-        if overrides is None:
-            return held, False, False
-        _ENV.update(overrides)
-        try:
-            r = _mgit(path, "-c", "core.fsmonitor=false", "status", "--porcelain", "-z", "--untracked-files=all",
-                      "--ignored=traditional", "--ignore-submodules=dirty", "--", *(":(literal)" + p for p in asked))
-        finally:
-            for key in overrides:
-                del _ENV[key]
+        r = _mgit(path, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=traditional", "--", *specs)
         status = _status_held(r[1], paths) if r is not None and r[0] == 0 else None
         if status is None:
             return held, False, False
-        held |= status
+        named, written = status
+        unknown = set()
+        if written and _read(path).drivers:
+            held |= named - written
+            changed, unknown = _filtered_records(path, specs, paths, written)
+            named = named - written | changed
+        held |= named
         head = _mgit(path, "symbolic-ref", "-q", "HEAD")
         if head is None or head[0] not in (0, 1):
             return held, len(held) == len(paths), False
@@ -2809,7 +2844,7 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
                 if tree is None or tree is BAD:
                     return held, len(held) == len(paths), False
                 held |= _not_ordinary(tree, ordinary)
-        return held, True, False
+        return held, unknown <= held, False
     except _Spent:
         return held, len(held) == len(paths), True
     finally:
@@ -2864,7 +2899,7 @@ def _worktrees(top, paths, ids, base_oid, ordinary):
         except _Spent:  # the budget ended before this worktree was read: it and every one after
             unreadable += candidates[i:]
             break
-        if real == here:
+        if real in (here, mine[1]):  # --repo's own: git is told to take no git directory it is started in for a repository
             continue
         answer = ((set(), False, False) if real is None
                   else _worktree_held(path, real, paths, mine, base_oid, ordinary))
@@ -3017,6 +3052,11 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
         if base_oid is not None:
             base_name = name
             break
+        # git answers the same for no such ref and for one whose content it cannot read; one whose commit the clone lacks
+        # ends the listing below
+        r = _git(top, "for-each-ref", "--format=%(refname)", ref)
+        if r is None or r[0] != 0 or _broken():
+            raise NotRun(WHY_BASE_REF)
     if base_oid is None:
         raise NotRun(WHY_NO_BASE)
     # The full name is listed beside the short one, and the drops compare full names: the short name of
@@ -3025,11 +3065,13 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
              "refs/heads", "refs/remotes/origin")
     if r is None or r[0] != 0:
         raise NotRun(WHY_LIST)
+    broken = _broken()
     drop = {"refs/remotes/origin/HEAD", "refs/heads/" + base, "refs/remotes/origin/" + base, head_ref}
     # remaining: the refs in the branch class, newest first, which the status read takes; every_ref: those and the refs
     # outside the class, in the listing's order, each (object id, short name, index in remaining) -- the name and the
-    # index None outside the class -- which the records read takes; odd: the rows outside the listing's form.
-    remaining, every_ref, outside, odd, listed = [], [], 0, 0, None
+    # index None outside the class -- which the records read takes; odd: the rows outside the listing's form,
+    # and the refs git left out of it, since it could not read them.
+    remaining, every_ref, outside, odd, listed = [], [], broken, broken, None
     for row in r[1].decode("utf-8", "surrogateescape").split("\n"):
         if not row:
             continue
@@ -3340,12 +3382,13 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         raise NotRun(WHY_RACED)
     why = None
     try:
-        r = _git(top, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--", BACKLOG_PATH)
+        r = _git(top, "diff", "-U0", "--no-color", "--", BACKLOG_PATH)
         lines = _diff_lines(r[1]) if r is not None and r[0] == 0 else None
         if lines is None:
             why = "diff-failed"
         elif lines != (set(changed), {now(k) for k in changed} | {n + k for k, (n, _) in enumerate(bare)}):
-            why = "hunk-outside"
+            # under a filter the lines above are not the ones a commit would store: git could not show those
+            why = "diff-failed" if GR.filtered(_read(top), [BACKLOG_PATH], _slice(4)) else "hunk-outside"
     except Exception:  # whatever went wrong after the write, the write is undone
         why = "diff-failed"
     if why is None:
@@ -3370,7 +3413,6 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
 
 # ---- export ----
 
-XGIT = ("git", "-c", "safe.bareRepository=explicit", "-C")  # every git call export makes in a source repository
 # A search tool reads the first three as rules that hide other files, and the Grep tool passes over the other five
 # wherever they stand: a segment of any of these names, in any case, is written with RENAMED_SUFFIX appended.
 RENAMED = (b".gitignore", b".ignore", b".rgignore", b".svn", b".hg", b".bzr", b".jj", b".sl")
@@ -3378,18 +3420,6 @@ RENAMED_SUFFIX = b".exported"
 SKIP_ERRNOS = (errno.EEXIST, errno.ENAMETOOLONG)  # a name taken under case folding, or a segment too long: skipped
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | _NOFOLLOW
-
-
-def _xgit(repo, *args):
-    """_git for a source repository: `git -c safe.bareRepository=explicit -C <repo> <args>`, the same environment,
-    timeout and discarded stderr."""
-    _IO["git"] += 1
-    try:
-        r = subprocess.run([*XGIT, repo, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, env=_git_env(), timeout=GIT_TIMEOUT)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return r.returncode, r.stdout
 
 
 def _abs_path(s):
@@ -3571,9 +3601,10 @@ def _export_files(repo, keep, out_dir, out_base, skipped):
         if keep:
             _IO["git"] += 1
             try:
-                proc = subprocess.Popen([*XGIT, repo, "cat-file", "--batch"], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=_git_env())
-            except (OSError, subprocess.SubprocessError):
+                read = _read(repo)
+                proc = subprocess.Popen(GR.argv(read, "cat-file", "--batch"), stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=read.env)
+            except (GR.NotRun, OSError, subprocess.SubprocessError):
                 raise NotRun(WHY_NO_GIT)
 
             def expire():
@@ -3704,19 +3735,22 @@ def cmd_export(repo, commit, out, manifest, whole, paths, omits=()):
 def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whole, paths, omits=()):
     if not os.path.lexists(os.path.join(repo, ".git")):  # before any git call: see the docstring
         raise NotRun(WHY_CLONE)
-    r = _xgit(repo, "rev-parse", "--show-toplevel")
+    r = _git(repo, "rev-parse", "--show-toplevel")
     if r is None:
         raise NotRun(WHY_NO_GIT)
     top = r[1].rstrip(b"\n")
     if r[0] != 0 or not top or os.path.realpath(os.fsdecode(top)) != os.path.realpath(repo):
         raise NotRun(WHY_CLONE)
-    r = _xgit(repo, "cat-file", "-e", commit + "^{commit}")
+    r = _git(repo, "cat-file", "-e", commit + "^{commit}")
     if r is None:
         raise NotRun(WHY_NO_GIT)
     if r[0] != 0:
         return 3, {"refused": "commit-absent", "files": None, "bytes": None}
     specs = [] if whole else ["--"] + [":(literal)" + p for p in paths]
-    r = _xgit(repo, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs)
+    r = _git(repo, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs)
+    if r is not None and r[0] != 0 and (_git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, *specs) or [1])[0] == 0:
+        # the trees are here and a blob's size is not: a git before 2.45 fails on it, and a later one prints BAD
+        return 3, {"refused": "blob-absent", "files": None, "bytes": None}
     if r is None or r[0] != 0:
         raise NotRun(WHY_TREE)
     path_max = _path_max(out_dir)
@@ -5305,6 +5339,7 @@ def _create_walk(top, wid, data, place=WALK_PLACE):
         except FileExistsError:
             return False
         _IO["writes"] += 1
+        _READS.clear()
         with contextlib.suppress(OSError):
             os.fsync(wfd)
         return True
@@ -6911,7 +6946,7 @@ def _nav_pages(top, root, page, file, index):
     relative-path class, neither `page` nor `file`, and, unless `index`, whose name without its extension is none of
     NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. core.fsmonitor is off, so no hook the
     repository names runs; :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
-    r = _git(top, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", ":(literal)" + root)
+    r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0:
         raise NotRun(WHY_NAV_LIST)
     pages = []
@@ -8527,6 +8562,7 @@ def _create_at(dfd, base, data, mode, why):
         with contextlib.suppress(OSError):
             os.close(fd)
     _IO["writes"] += 1
+    _READS.clear()
 
 
 def _rd_create(out, body):
@@ -8809,7 +8845,7 @@ def _rp_conventions(top, root, dsegs, fds):
     listing's order, each through the descriptor _rp_levels opened for its directory, so no directory on the way is a
     link. A directory the listing names that does not exist gives (False, False). NotRun(WHY_NAV_LIST) where git does
     not list the pages; core.fsmonitor is off, so no hook the repository names runs."""
-    r = _git(top, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", ":(literal)" + root)
+    r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
         raise NotRun(WHY_NAV_LIST)
     pages = {}
@@ -9331,6 +9367,7 @@ def _drop_stdout():
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
+    _READS.clear()
     try:
         verb, args = _args(argv)
         code, obj = verb(*args)
@@ -10083,14 +10120,16 @@ def case_edit_refused_content(tmp):
         _eq(_get(top), data.encode("utf-8"), name + " untouched")
 
 
-def _with(name, wrapper, thunk):
-    """thunk() with this module's global `name` replaced by `wrapper`; the original comes back however it ends."""
-    real = globals()[name]
-    globals()[name] = wrapper
+def _with(name, wrapper, thunk, module=None):
+    """thunk() with the global `name` of this module, or of `module`, replaced by `wrapper`; the original comes back
+    however it ends."""
+    space = globals() if module is None else vars(module)
+    real = space[name]
+    space[name] = wrapper
     try:
         return thunk()
     finally:
-        globals()[name] = real
+        space[name] = real
 
 
 def case_edit_changed_while_reading(tmp):
@@ -12234,14 +12273,14 @@ def case_export_out_refused(tmp):
     parent, moved, elsewhere = os.path.join(tmp, "p"), os.path.join(tmp, "p.moved"), os.path.join(tmp, "elsewhere")
     for p in (parent, elsewhere):
         os.mkdir(p)
-    real_xgit = _xgit
+    real_git = _git
 
     def swapping(repo, *args):  # another process swaps --out's parent for a link while git lists the tree
         if args[0] == "ls-tree":
             os.rename(parent, moved)
             os.symlink(elsewhere, parent)
-        return real_xgit(repo, *args)
-    obj, _ = _with("_xgit", swapping, lambda: _export_ok(top, oid, os.path.join(parent, "out"),
+        return real_git(repo, *args)
+    obj, _ = _with("_git", swapping, lambda: _export_ok(top, oid, os.path.join(parent, "out"),
                                                          os.path.join(parent, "out.files"), "--whole"))
     _eq((sorted(os.listdir(moved)), os.listdir(elsewhere), obj["files"]), (["out", "out.files"], [], 1),
         "written in the directory tested, nothing through the link")
@@ -12323,13 +12362,13 @@ def case_export_no_filter_run(tmp):
     _eq(_files(out), {k.encode("utf-8"): v for k, v in files.items()}, "each file's raw blob bytes")
     _eq(obj["files"], 3)
     _true(not os.path.lexists(sentinel), "no filter or textconv ran")
-    real = _xgit
+    real = _git
 
     def lying(repo, *args):  # the last file's listed size one short, its blob's last byte a line feed
         r = real(repo, *args)
         return (r[0], r[1].replace(b"      6\tb.md", b"      5\tb.md")) if args[0] == "ls-tree" else r
     out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
-    code, stdout, err = _with("_xgit", lying, lambda: _export(top, oid, out2, man2, "--whole"))
+    code, stdout, err = _with("_git", lying, lambda: _export(top, oid, out2, man2, "--whole"))
     _refused(code, stdout, err, WHY_BLOB)
     _true(not os.path.lexists(man2), "a blob not as listed: no manifest written")
     tree_oid = _fx(top, "rev-parse", oid + "^{tree}").strip()
@@ -12433,12 +12472,12 @@ def case_export_blob_absent(tmp):
         _eq(_obj(stdout), {"refused": "blob-absent", "files": None, "bytes": None}, flags)
         _eq(os.listdir(d), [], "%r: nothing created" % (flags,))
     _eq(sorted(os.listdir(os.path.join(clone, ".git", "objects", "pack"))), packs, "no fetch made")
-    real = _xgit
+    real = _git
 
     def sized(repo, *args):  # the listing gives the absent blob a size: cat-file --batch then lacks it
         r = real(repo, *args)
         return (r[0], r[1].replace(b"    BAD\ta.txt", b"      4\ta.txt")) if args[0] == "ls-tree" else r
-    code, stdout, err = _with("_xgit", sized, lambda: _export(clone, old, out, man, "--path", "a.txt"))
+    code, stdout, err = _with("_git", sized, lambda: _export(clone, old, out, man, "--path", "a.txt"))
     _eq((code, err), (3, ""))
     _eq(_obj(stdout), {"refused": "blob-absent", "files": None, "bytes": None})
     _true(not os.path.lexists(man), "no manifest written")
@@ -19006,7 +19045,6 @@ def _records_budget_counted(tmp, clock):
     for what, test in (("a base's records ls-tree", lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked),
                        ("the worktree listing", lambda c: c[:2] == ("worktree", "list")),
                        ("a common directory", lambda c: c[:2] == ("rev-parse", "--path-format=absolute")),
-                       ("a worktree's filter drivers", lambda c: c[:2] == ("config", "-z")),
                        ("a worktree's status", lambda c: "status" in c),
                        ("a worktree's symbolic-ref", lambda c: c[:2] == ("symbolic-ref", "-q")),
                        ("a detached HEAD's merged test", lambda c: c[:3] == ("merge-base", "--is-ancestor", "HEAD")),
@@ -19320,6 +19358,259 @@ def case_moved_records_worktree_uncommitted(tmp):
     _eq(_moved_records(sep, "U-1"), _recs(), "--repo made with --separate-git-dir: its own record, and sep-w1 read")
 
 
+def _hostile(tmp, top, covers):
+    """A git-read.py _Lab whose programs the configuration of the repository at `top` names, one of each kind it knows,
+    its attributes `covers`, lines of bytes: each program leaves its mark where git runs it (lab.marks())."""
+    os.mkdir(os.path.join(tmp, "lab"))
+    lab = GR._Lab(os.path.join(tmp, "lab"))
+    config = GR._HOSTILE + b"".join(v.config for v in lab.vectors() if v.repo == "r" and not v.skip)
+    lab.put(os.path.join(top, ".git", "config"), config, "ab")
+    lab.put(os.path.join(top, ".git", "info", "attributes"), covers)
+    lab.program(os.path.join(top, ".git", "hostile", "post-index-change"), "exit 0", "hook-dir")
+    return lab
+
+
+def case_git_runs_no_program(tmp):
+    """No verb runs a program a repository's own configuration names: a file-system monitor, a filter, one in a driver
+    whose name is not UTF-8 and one a worktree's own configuration alone defines, a hook, an external diff, a textconv,
+    or gpg, each of which plain git runs at the calls this script makes. Under a UTF-8 locale and under C. Each verb
+    answers all the same, but that a changed record a filter covers makes its worktree unreadable."""
+    ids = ("U-1", "U-2", "U-3", "U-4")
+    top = _repo(tmp, _units(*((uid, "missing") for uid in ids)))
+    for uid in ids[:3]:
+        _rput(top, "a record\n", uid)
+    for rel in ("docs/a.md", "docs/nav.yml", "specifications/PRD-1/release-notes.md"):
+        os.makedirs(os.path.dirname(os.path.join(top, rel)), exist_ok=True)
+        with open(os.path.join(top, rel), "w", encoding="utf-8") as fh:
+            fh.write("- docs/a.md\n")
+    _fx(top, "add", "-A")
+    _fx(top, "commit", "-qm", "all")
+    oid = _fx(top, "rev-parse", "HEAD").strip()
+    tree, _, rest = _fx(top, "cat-file", "commit", oid).partition("\n")
+    head, _, message = rest.partition("\n\n")
+    signed = _fx_in(top, ("%s\nparent %s\n%s\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n%s"
+                          % (tree, oid, head[head.index("author "):], message)).encode(), "hash-object", "-t", "commit", "-w",
+                    "--stdin").strip()
+    wt, wt2 = os.path.join(tmp, "wt"), os.path.join(tmp, "wt2")
+    for path in (wt, wt2):
+        _fx(top, "worktree", "add", "-q", "-b", os.path.basename(path), path)
+    _fx(top, "update-ref", "--create-reflog", "refs/remotes/origin/main", signed)
+    _fx(top, "update-ref", "refs/remotes/origin/main", oid)
+    _fx(top, "switch", "-q", "-c", "work")
+    _fx(top, "update-ref", "refs/heads/main", signed)
+    _fx(top, "config", "extensions.worktreeConfig", "true")
+    lab = _hostile(tmp, top, b".dev-workflows/records/U-1.yml filter=clean\n.dev-workflows/records/U-2.yml filter=ev\xffil\n"
+                             b".dev-workflows/records/U-3.yml filter=own\n.dev-workflows/docs-backlog.yml filter=ev\xffil diff=command\n"
+                             b"docs/* filter=clean diff=textconv\nspecifications/** filter=smudge diff=textconv\n")
+    _fx(wt2, "config", "--worktree", "filter.own.clean", "mark-sub-clean")
+    _rput(wt, "a record\n", "U-4")
+    _rput(wt2, "b record\n", "U-3")
+    names = [REC_TREE_PATH + uid + ".yml" for uid in ids]
+    kept = {name: os.environ.get(name) for name in ("PATH", "LC_ALL")}
+    os.environ["PATH"] = lab.env["PATH"]
+    try:
+        for calls, marks in (((wt2, ("status", "--", *names[:3])), {"fsmonitor", "clean", "odd-clean", "sub-clean"}),
+                             ((top, ("status",)), {"hook-dir"}),
+                             ((top, ("diff", "--", BACKLOG_PATH, "docs/a.md")), {"fsmonitor", "odd-clean", "command"}),
+                             ((top, ("reflog", "show", "--format=%H", "origin/main")), {"gpg"})):
+            lab.before(calls[0])
+            if calls[1][0] == "diff":
+                with open(os.path.join(top, BACKLOG_PATH), "ab") as fh:
+                    fh.write(b"# x\n")
+            lab.git(calls[0], *calls[1], check=False)
+            _true(marks <= set(lab.marks()), "plain git %s runs %s: %s" % (calls[1][0], sorted(marks), lab.marks()))
+        for locale in ("C", "C.UTF-8"):
+            os.environ["LC_ALL"] = locale
+            _put(top, _units(*((uid, "missing") for uid in ids)))
+            for where in (top, wt, wt2):
+                lab.before(where)
+            code, out, err = _moved(top, *ids, records=True)
+            _eq((code, err), (0, ""), "moved")
+            got = _obj(out)
+            _eq((got["base"]["dropped"], got["records"]["worktrees"], got["records"]["unreadable_worktrees"]),
+                (["main"], {"U-4": [wt]}, [wt2]), "moved --records")
+            _eq(_moved(top, "U-1", own_moves=True)[0], 0, "moved --own-moves")
+            _eq(_edit(top, "U-1", "drafted")[::2], (0, ""), "edit")
+            d, out, man = _xdir(tempfile.mkdtemp(dir=tmp))
+            _eq(_export_ok(top, oid, out, man, "--whole")[0]["files"], 7, "export")
+            _eq(_hash_blob(top, b"x"), _fx_in(top, b"x", "hash-object", "--stdin").strip(), "the blob a walk verb asks for")
+            _eq(_nav_pages(top, "docs", "docs/b.md", "docs/nav.yml", True), ["docs/a.md"], "the pages nav-test lists")
+            _eq(_rp_conventions(top, "docs", ["docs"], []), (False, False), "the pages release-page lists")
+            _eq(_drafts(top, oid, "specifications/PRD-1/release-notes.md")[0], 3, "release-drafts, which refuses its outline")
+            _eq(lab.marks(), [], "programs the script's git ran under " + locale)
+    finally:
+        for name, value in kept.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
+
+
+def case_moved_records_worktree_states(tmp):
+    """Each state a worktree can hold a record in is read as a plain git status, which runs the filter, reads it: the
+    record named or not. Only one is unknown that a filter covers, that something wrote since git last looked at it, and
+    whose content, with nothing of it staged, is not the content git holds."""
+    def link(p):
+        os.remove(p)
+        os.symlink("elsewhere", p)
+
+    def wrote(data):
+        def write(p):
+            with open(p, "wb") as fh:
+                fh.write(data)
+        return write
+
+    def both(*steps):
+        def run(p, git):
+            for step in steps:
+                step(p) if callable(step) else git(*step)
+        return run
+    add, old = ("add", "-A", "-f"), b"a record\n"
+    states = {"as committed": both(), "touched": both(lambda p: os.utime(p, (1, 1))), "edited": both(wrote(b"edited\n")),
+              "edited at its size": both(wrote(b"b record\n")), "staged": both(wrote(b"edited\n"), add),
+              "staged and edited": both(wrote(b"edited\n"), add, wrote(b"again\n")),
+              "staged and written back": both(wrote(b"edited\n"), add, wrote(old)),
+              "written back": both(wrote(b"edited\n"), wrote(old)), "deleted": both(os.remove),
+              "deleted and staged": both(os.remove, add), "out of the index": both(("rm", "-q", "--cached", "U.yml")),
+              "a link": both(link), "a link, staged": both(link, add), "a folder": both(os.remove, os.mkdir, lambda p: wrote(b"x")(
+                  os.path.join(p, "x"))), "executable": both(lambda p: os.chmod(p, 0o755)),
+              "assumed unchanged": both(("update-index", "--assume-unchanged", "U.yml"), wrote(b"edited\n")),
+              "skipped": both(("update-index", "--skip-worktree", "U.yml"), os.remove),
+              "renamed": both(("mv", "U.yml", "V.yml")), "copied by intent": both(lambda p: wrote(old)(p.replace("U.yml", "V.yml")),
+                                                                                  ("add", "-N", "V.yml"))}
+    unsure = {"cat": {"edited", "edited at its size", "executable"}}
+    unsure["shouts"] = unsure["cat"] | {"touched", "written back"}
+    for name, clean in (("none", None), ("shouts", "tr a-z A-Z"), ("cat", "cat")):
+        top = _repo(tmp, _units(("U", "missing"), ("V", "missing"), ("W", "missing")), name)
+        if clean:
+            _fx(top, "config", "filter.f.clean", clean)
+            _fx(top, "config", "filter.f.smudge", "cat" if clean == "cat" else "tr A-Z a-z")
+            with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+                fh.write("U.yml filter=f\n")
+        _commit_record(top, "U", "the record")
+        want, unread, wts = {"U": [], "V": []}, [], {}
+        for k, (state, make) in enumerate(states.items()):
+            wt = wts[state] = os.path.join(tmp, "%s-%d" % (name, k))
+            _fx(top, "worktree", "add", "-q", "-b", "b%d" % k, wt)
+            _fx(wt, "status")
+            os.utime(_rpath(wt, "U"), (2, 2))
+            _fx(wt, "update-index", "-q", "--refresh")  # so that what the index holds of it is of another second
+            make(_rpath(wt, "U"), lambda *a, wt=wt: _fx(_rdir(wt), *a))
+        got = _moved_records(top, "U", "V")  # before plain git looks at them, and writes down what it found
+        for state, wt in wts.items():
+            named = _fx(wt, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=traditional", "--no-renames")
+            for uid in ("U", "V"):
+                if uid == "U" and state in unsure.get(name, ()):
+                    unread.append(wt)
+                elif REC_TREE_PATH + uid + ".yml" in named:
+                    want[uid].append(wt)
+        _eq({uid: sorted(got["worktrees"].get(uid, ())) for uid in want}, {uid: sorted(v) for uid, v in want.items()},
+            name + ": the worktrees that hold each record")
+        _eq(got["unreadable_worktrees"], _in_order(top, *unread), name + ": those that cannot be told")
+
+
+def case_moved_refs_git_cannot_read(tmp):
+    """A ref git cannot read is never one that is not there. One that names a commit the clone lacks ends the listing, exit
+    2. One that holds garbage, or nothing, git leaves out of its listing and exits 0: as origin/<base>, or as the local
+    <base> where that is the base, it is exit 2 too, and any other is counted with the names outside the class, its records
+    unknown."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    _fx(top, "switch", "-q", "-c", "work")
+    head = _fx(top, "rev-parse", "HEAD").strip()
+
+    def held(ref, text):
+        path = os.path.join(top, ".git", ref)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        return path
+    for text in ("1" * 40, "garbage", ""):
+        lost = text == "1" * 40
+        path = held("refs/remotes/origin/main", text)
+        _refused(*_moved(top, "U-1", records=True), WHY_LIST if lost else WHY_BASE_REF)
+        os.remove(path)
+        held("refs/heads/main", text)
+        _refused(*_moved(top, "U-1", records=True), WHY_NO_BASE if lost else WHY_BASE_REF)
+        path = held("refs/remotes/origin/main", head)
+        for ref in ("refs/heads/main", "refs/heads/docs/x"):
+            other = held(ref, text)
+            code, out, err = _moved(top, "U-1", records=True)
+            if lost:
+                _refused(code, out, err, WHY_LIST)
+            else:
+                got = _obj(out)
+                _eq((code, err, got["base"]["unreadable"], got["names_outside_class"], got["records"]["unread"]),
+                    (0, "", [], 1, 1), "%s holding %r" % (ref, text))
+            held("refs/heads/main", head)
+        os.remove(other)
+        os.remove(path)
+    _fx(top, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")  # as a fetch that prunes leaves it
+    _fx(top, "update-ref", "refs/remotes/origin/main/x", head)  # a branch under the base's name is not the base
+    _eq(_moved_records(top, "U-1"), _recs(), "nothing git cannot read")
+
+
+def case_moved_records_configuration_in_budget(tmp):
+    """Reading a worktree's configuration is part of its read: git-read.py's calls for it, four at most, share what the
+    worktrees' half of RECORDS_BUDGET leaves, and one that takes it all leaves that worktree and each after it unreadable.
+    Its own read of what changed, eight at most, shares it too."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+        fh.write("*.yml filter=f\n")
+    _fx(top, "config", "filter.f.clean", "tr a-z A-Z")
+    _fx(top, "config", "filter.f.smudge", "tr A-Z a-z")
+    _commit_record(top, "U-1", "the record")
+    wts = [os.path.join(tmp, name) for name in ("a", "b")]
+    for path in wts:
+        _fx(top, "worktree", "add", "-q", "-b", "b" + os.path.basename(path), path)
+        os.utime(_rpath(path, "U-1"), (1, 1))
+    given, clock, inert, changes = [], _VirtualClock(), GR.inert, GR.changes
+
+    def opening(repo, env, timeout, takes=0):
+        if repo in wts:
+            given.append((repo, timeout))
+            clock.advance(takes)
+            if takes > timeout * 4:
+                raise GR.NotRun("git config did not answer")
+        return inert(repo, env, GIT_TIMEOUT)
+
+    def reading(read, *specs, timeout, takes=0, **kw):
+        given.append((read.repo, timeout))
+        clock.advance(takes)
+        if takes > timeout * 8:
+            raise GR.NotRun("git status did not answer")
+        return changes(read, *specs, timeout=GIT_TIMEOUT, **kw)
+
+    def run(opened=0, read=0):
+        given.clear()
+        return _with("RECORDS_BUDGET", 16, lambda: _with("_clock", clock.read, lambda: _with(
+            "inert", lambda *a: opening(*a, takes=opened), lambda: _with("changes", lambda *a, **kw: reading(
+                *a, takes=read, **kw), lambda: _moved_records(top, "U-1"), GR), GR)))
+    both = _in_order(top, *wts)
+    _eq((run()["unreadable_worktrees"], [t for r, t in given if r == both[0]]), (both, [2.0, 1.0]), "eight seconds shared")
+    _eq((run(read=9)["unreadable_worktrees"], [r for r, _ in given]), (both, [both[0]] * 2), "a read that takes them all")
+    _eq((run(opened=5)["unreadable_worktrees"], given), (both, [(both[0], 2.0), (both[0], 0.375), (both[1], 0.75)]),
+        "the first takes five, the second has what is left")
+
+
+def case_edit_filtered_backlog(tmp):
+    """The backlog under a filter driver: the edit stands where the content git holds is the file's own, as under a filter
+    that changes nothing; and is undone, exit 4, diff-failed, where the filter makes other content of it, since git could
+    show the lines a commit would change only by running it."""
+    for name, clean, want in (("cat", "cat", 0), ("shouts", "tr a-z A-Z", 4)):
+        ran = os.path.join(tmp, name + "-ran")
+        top = _repo(tmp, MINI, name)
+        _fx(top, "config", "filter.f.clean", "sh -c 'echo x >> \"%s\"; %s'" % (ran, clean))
+        with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+            fh.write("*.yml filter=f\n")
+        os.utime(os.path.join(top, BACKLOG_PATH), (1, 1))
+        _fx(top, "add", "-A")
+        _fx(top, "commit", "-qm", "filtered")
+        os.remove(ran)
+        before = _get(top)
+        code, out, err = _edit(top, "U-001", "drafted")
+        _eq((code, err, _obj(out).get("undone"), _get(top) == before, os.path.exists(ran)),
+            (want, "", "diff-failed" if want else None, bool(want), False), name)
+
+
 def case_moved_records_worktree_detached(tmp):
     """F3-D3, a detached HEAD read as a ref is: d, detached at a commit on no ref, cut from main's tip -- ahead of the
     base, so not merged -- holds U-1's record in its tree, which counts, and U-4's untracked, which counts too -- the
@@ -19373,7 +19664,7 @@ def case_moved_records_worktree_merged_uncounted(tmp):
     whose clean and process programs, in the user's global configuration, are required, and the submodule's own
     configuration names a filter for its file -- and a driver whose name holds = and spaces is configured too: none of
     them runs, though git would hash each worktree's racily clean record, nor where w2's record is rewritten at its
-    size, which then counts as changed. A record path that begins as another id's does, U-1.yml's, is resolved whole:
+    size: only the filter could tell whether it changed, so w2 is unreadable. A record path that begins as another id's does, U-1.yml's, is resolved whole:
     w3's untracked U-1.yml record counts for U-1.yml, never for U-1 -- w3's .git file now naming this repository's git
     directory through a symbolic link, which still reads as this repository's worktree (M1)."""
     top = _repo(tmp, _units(("U-1", "missing"), ("U-1.yml", "missing"), ("U-2", "missing"), ("U-3", "missing")))
@@ -19412,7 +19703,7 @@ def case_moved_records_worktree_merged_uncounted(tmp):
     with open(_rpath(w2, "U-1"), "wb") as fh:
         fh.write(same.upper())
     os.utime(_rpath(w2, "U-1"), (time.time() + 5,) * 2)
-    _eq(_moved_records(top, "U-1", "U-2"), dict(want, worktrees={"U-1": [w2]}), "w2's record rewritten at its size")
+    _eq(_moved_records(top, "U-1", "U-2"), dict(want, unreadable_worktrees=[w2]), "w2's record rewritten at its size")
     _true(not os.path.exists(ran), "no filter ran on a changed record")
     with open(_rpath(w2, "U-1"), "wb") as fh:
         fh.write(same)
@@ -19433,7 +19724,7 @@ def case_moved_records_worktree_merged_uncounted(tmp):
     with open(_rpath(w2, "U-3"), "wb") as fh:
         fh.write(same.upper())
     os.utime(_rpath(w2, "U-3"), (time.time() + 5,) * 2)
-    _eq(_moved_records(top, "U-1", "U-3"), _recs(base={"U-1": ["main"], "U-3": ["main"]}, worktrees={"U-3": [w2]}),
+    _eq(_moved_records(top, "U-1", "U-3"), _recs(base={"U-1": ["main"], "U-3": ["main"]}, unreadable_worktrees=[w2]),
         "a driver named by the empty name: listed, set to nothing, every worktree read")
     _true(not os.path.exists(ran), "no filter ran, the empty-named one neither")
 
@@ -19445,7 +19736,7 @@ def case_moved_records_worktree_unreadable(tmp):
     listed in its place, the ceiling naming the parent of its real path (M4); one under a directory whose name holds a
     colon, which no ceiling can name, asked nothing; one whose directory now holds a repository of its own, and one
     whose .git file names another repository's git directory, each holding an untracked U-1 record, since neither common
-    directory is this repository's (M1); and, by a forced answer, the common directory, the filter drivers' listing, a
+    directory is this repository's (M1); one whose configuration git does not give; and, by a forced answer, the common directory, a
     status, a symbolic-ref, a detached HEAD's merged test or its ls-tree exiting other than as each must, not answering,
     or answering outside its form -- no space after a status entry's letters among them. A worktree marked prunable, its
     .git file gone, is skipped, asked nothing, and so is a bare repository's entry. A listing that exits 129, as git
@@ -19514,8 +19805,6 @@ def case_moved_records_worktree_unreadable(tmp):
                                                     (0, b"??x" + (REC_TREE_PATH + "U-1.yml\0").encode("ascii")),
                                                     (0, b"Z  " + (REC_TREE_PATH + "U-1.yml\0").encode("ascii")))),
             ("symbolic-ref", lambda a_: a_[:1] == ("symbolic-ref",), ((128, b""), None)),
-            ("the filter drivers' listing", lambda a_: a_[:1] == ("config",),
-             ((128, b""), None, (1, b"x"), (0, b"filter.x.clean"), (0, b"core.editor\0"))),
             ("the common directory", lambda a_: a_[:2] == ("rev-parse", "--path-format=absolute"),
              ((128, b""), None, (0, b"relative/.git\n"), (0, (os.path.join(top, ".git") + "\n/x\n/y\n").encode()),
               (0, os.path.join(top, ".git").encode()), (0, b"/x\n/x\n"))),
@@ -19528,6 +19817,12 @@ def case_moved_records_worktree_unreadable(tmp):
             code, out, err = _with("_git", forced, lambda: _moved(top, "U-1", records=True))
             _eq((code, err, _obj(out)["records"]), (0, "", _recs(unreadable_worktrees=[g])),
                 "%s answering %d: g unreadable" % (what, k))
+    def refusing(repo, env, timeout, real=GR.inert):  # as where git does not give g's configuration
+        if repo == g:
+            raise GR.NotRun("not given")
+        return real(repo, env, timeout)
+    code, out, err = _with("inert", refusing, lambda: _moved(top, "U-1", records=True), GR)
+    _eq((code, err, _obj(out)["records"]), (0, "", _recs(unreadable_worktrees=[g])), "its configuration not given: g unreadable")
     for k, answer in enumerate(((129, b""), None, (0, b"junk\0\0"), (0, b"worktree " + g.encode() + b"\0"),
                                 (0, b"worktree " + g.encode() + b"\0\0\0"), (0, b""),
                                 (128, b"worktree " + g.encode() + b"\0\0"), (0, b"worktree \0\0"))):
@@ -22417,6 +22712,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_moved_records_outside_class_counted, case_moved_records_blobless_hundredth,
          case_moved_records_worktree_uncommitted, case_moved_records_worktree_detached,
          case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,
+         case_moved_records_worktree_states, case_moved_records_configuration_in_budget,
+         case_moved_refs_git_cannot_read, case_git_runs_no_program, case_edit_filtered_backlog,
          case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
          case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
          case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
