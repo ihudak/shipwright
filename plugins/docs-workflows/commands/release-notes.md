@@ -203,7 +203,7 @@ Where neither the folder nor `own_commit` holds one, stop:
 4. **Another branch holds it** — the same read of every other ref under `refs/heads/` and `refs/remotes/origin/`, `origin/HEAD` aside, each name first held to `workflows-core:specs-repo-git` §3.2's safe class and passed over outside it: your local `<default>` with a commit never pushed, a `rescue/` or `update/` branch a stop named, or a branch of your own. Of several, the local `<default>` comes first, then row 3's order:
    - **Your local `<default>`** → `It is committed on your local <default> and not pushed — land it:`, then `git -C "$SPECS_PATH" switch <default>`, in the form §3.3's *A switch onto `<default>` that a stop names* selects, then the commands §4.4's row C″ gives on its first finding for a change already committed, then `<re-run>`.
    - **Any other branch** → `It is committed on <branch>, a branch this plugin does not hand off — land it:`, then what row 3 prints after its `It is on` line.
-5. **Nowhere** — no row above holds. **Where the default branch held one and removed it** — `git -C "$SPECS_PATH" log -1 --diff-filter=D --format=%h '<default-ref>' -- ':(literal)./<prd-path>' 2>/dev/null` prints a commit — `<the remedy>` opens with `The default branch held this prd.md until <that commit> removed it. If that was a mistake, revert that commit rather than write the PRD again; otherwise:`, then goes on as below. `<the remedy>` turns on what that folder carries, because `/product-workflows:create-prd` refuses a BRD-route slice that fails the slice's ledger tests, as `/product-workflows:epics`' `EPICS_NO_PRD` remedy table also records:
+5. **Nowhere** — no row above holds. **Where there is another copy, look first at whether the default branch once held one**: `git -C "$SPECS_PATH" log -1 --diff-filter=D --format=%h '<default-ref>' -- ':(literal)./<prd-path>' 2>/dev/null`. Where it prints a commit, `<the remedy>` opens with `The default branch held this prd.md until <that commit> removed or moved it: look at that commit first. If it moved the folder, bring this checkout up to it and write no PRD; if it was a mistake, revert it; otherwise:`. Where it exits other than 0, `<the remedy>` opens with `Git cannot tell here whether the default branch once held this prd.md: look at its history before writing one. Otherwise:`. Either then goes on as below. `<the remedy>` turns on what that folder carries, because `/product-workflows:create-prd` refuses a BRD-route slice that fails the slice's ledger tests, as `/product-workflows:epics`' `EPICS_NO_PRD` remedy table also records:
 
    - **No `brd-link.md`** — an idea-route PRD folder: `Run /product-workflows:create-prd <KEY> first.` —
      save where the folder holds the PRD under its pre-rename file name, which
@@ -277,8 +277,8 @@ Where neither the folder nor `own_commit` holds one, stop:
 
   **First, where `$SPECS_PATH` is set, call `resolve-address <PRD>`** (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), for its two stops alone. A `misrooted` status stops the run with §3's `SPECS_PATH_INSIDE_TREE` message, and a `misnamed` one with its `ADDRESS_FOLDER_NAME` message, and neither is ever read as *neither present*, though step 1's resolution, which runs the same checks on either address form, has already stopped any run the first would reach, and any run whose PRD folder is on the path it resolved. That entry point searches every level §3 bounds and carries §5's legacy fallback; `workflows-core:addressing` §7 records why this command is one of its adopters.
 
-  **Which files count.** The stage reads the PRD folder step 1 carried, never a folder
-  `resolve-address` found: for a PRD folder outside the work tree of the repository `$SPECS_PATH`
+  **Which files count.** The stage reads the PRD folder step 1 carried, never the folder
+  this call finds: for a PRD folder outside the work tree of the repository `$SPECS_PATH`
   stands in, that is another folder asserting the same key. It counts a `specification.md` or
   `design.md` in the folder itself and in each folder directly under it, an `EPIC-` folder or a legacy
   Epic folder whose name carries no prefix. One in a subdirectory `workflows-core:addressing` §2
@@ -343,7 +343,7 @@ above hold it — and the PRD folder itself. Each unit's `docs`, and each of its
 reached the PRD folder's `prd.md`, as §6 step 6 tells it — nothing is specified yet, what is specified
 stands only in the working tree, or a chain ended at a document with no lineage record — one check more
 takes that `prd.md` as both. **Print what it finds before Phase 1 asks anything**, so its diff-grounding question
-is answered knowing it: each stale link `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
+is answered knowing it: each stale link that is no note (`workflows-core:document-lineage` §6 step 6) `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
 worded as §6 step 3 words it, its ending on what the Epic cites included — each (downstream, upstream) pair once across the units, as §6 step 6
 lists them — a link accepted in its own unit marked so, each stale link that does not concern its Epic, each missing record, each
 `absent` entry, each acceptance note and the own-branch note a note line as §6 step 6 words it, its
