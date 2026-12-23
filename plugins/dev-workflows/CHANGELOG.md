@@ -5,13 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.75.6] — 2026-12-23
+## [4.76.1] — 2026-12-23
 
-With `workflows-core` 1.131.0. No release breaks beside an older one of the other, and no command of this plugin's changed: `workflows-core`'s changelog says what its gates and its commits in the specs repository now do.
+With `workflows-core` 1.132.0. No release breaks beside an older one of the other, and no command of this plugin's changed: `workflows-core`'s changelog says what its gates and its commits in the specs repository now do.
 
 ### Changed
 
 - `run-state.py`'s comment and self-test name the script that now holds the redaction rule it copies, `workflows-core`'s `session-branch.py`.
+
+## [4.76.0] — 2026-12-23
+
+With `workflows-core` 1.131.0.
+
+### Added
+
+- **On GitLab, a blocked run that only pushes its branch marks a merge request already open for it as a draft**, as it does on GitHub, where `glab`, GitLab's own client, can say that the request is open. Without `glab` the report says, as before, that it could not tell.
 
 ## [4.75.5] — 2026-12-23
 

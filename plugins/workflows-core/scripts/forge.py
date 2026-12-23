@@ -4,6 +4,7 @@
   forge.py which --repo <path>
   forge.py push  --repo <path> --branch <name> --target <name> --title <text> --body-file <file> [--draft]
   forge.py find  --repo <path> --branch <name>
+  forge.py search --repo <path> --text <text> [--open]
   forge.py --selftest
 
 It implements workflows-core's phase-handoff §2.6.2; a change here is a change there, and to --selftest. GitLab opens a
@@ -17,13 +18,18 @@ push: pushes <branch> with a merge request asked for into <target>, for a gitlab
   {"pushed", "why", "request": {"number", "url", "existed", "open"} | null, "draft", "note", "new": <url>, "forge"}.
   why: git's or the server's first line where nothing was pushed. note: why no request came, or what to know of the one that
   did. new: the page that opens one, its title filled in. existed: null where origin's requests could not be read before the
-  push. open: true, or null where git cannot tell. forge: other where the answer was no GitLab's: the branch is pushed, and
+  push. open: true; or, of a request the push did not touch, what find's state says, null where that is null. forge: other where the answer was no GitLab's: the branch is pushed, and
   its pull request is another tool's to open.
   A branch that may have an open request keeps the title, text and target a person gave it: the push then adds its commits
   alone, and under --draft the draft mark. So it is too where origin's requests cannot be read. A text no push option can
   carry is cut, and note says so. A server that takes no options gets the branch. Nothing is pushed twice, forced or deleted.
-find: {"number", "url"} of the request whose head is the commit origin holds <branch> at, or nulls. Whether it is open, merged
-  or closed cannot be told from git.
+find: {"number", "url", "state", "draft"} of the request whose head is the commit origin holds <branch> at, or nulls. state:
+  open, closed or merged as glab, GitLab's own client, says it, where it is installed and logged in to that host; without it,
+  merged where a commit of origin's, made after the request's head and not held by it, names the request as GitLab's merge
+  commits do, and otherwise null: git shows no more. Of several, the open one; one that glab gives to another branch or a fork
+  is none. draft: null where glab did not say.
+search: {"requests": [{"number", "url", "state", "draft", "branch", "lines"}]}, those whose title or text holds <text>, newest
+  first, and the lines that hold it; --open: the open ones alone. Through glab alone: exit 2 where it cannot.
 The specs handoff makes the push itself, with plan()'s options, and reads the answer with answer().
 
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not, one line on stderr. No URL printed holds a credential, and
@@ -49,6 +55,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROBE_CAP, GREET_CAP, PUSH_CAP = 20, 10, 300
 OPTION = 65000  # bytes of the longest push option git sends whole
 TITLE = 255     # characters of the longest title GitLab takes
+MOVED = 3600    # seconds after a push by which GitLab has long moved an open request's head to it
 SHORT = 300  # of a server's line
 
 
@@ -61,7 +68,7 @@ def _run(argv, cap=PROBE_CAP):
     nothing it starts can prompt, and the cap ends all of it. The clone's own ssh settings hold."""
     try:
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
-                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE=""))
+                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="", GLAB_CHECK_UPDATE="false", NO_PROMPT="1"))
     except OSError:
         return None
     try:
@@ -78,8 +85,8 @@ def _run(argv, cap=PROBE_CAP):
 
 
 def git(root, *args, cap=PROBE_CAP):
-    """Plain git: each read here is of refs, commits or settings, which runs nothing the clone's configuration names, or
-    asks origin and means to."""
+    """Plain git: each read here is of refs, commits or settings, with no signature asked for, which runs nothing the clone's
+    configuration names, or asks origin and means to."""
     return _run(["git", "-C", root, *args], cap)
 
 
@@ -170,9 +177,10 @@ def _new(at, branch, target, title):
 
 
 def held(root, branch, target=None):
-    """(every merge request's number origin holds, those that may be <branch>'s, origin's tip of it): their head is that tip,
+    """(every merge request's number origin holds, {number: head} of those that may be <branch>'s, origin's tip of it): the head is that tip,
     or, with <target>, a commit of the branch that is not in it and no other branch's tip -- a server moves a request's head
-    some time after the push, and a branch can stand on another one with a request of its own.
+    some time after the push, and a branch can stand on another one with a request of its own. Where this clone saw that tip at
+    origin MOVED ago, the head of a request of its own is there by now, and any other commit's is another branch's.
     None where origin could not be read: that is not the same as holding none."""
     r = git(root, "ls-remote", "origin", "refs/heads/*", "refs/merge-requests/*/head", cap=60)
     if r is None or r.returncode:
@@ -182,12 +190,67 @@ def held(root, branch, target=None):
     tip = tips.pop(branch, None)
     every = {int(n): c for c, n in re.findall(r"(?m)^([0-9a-f]+)\trefs/merge-requests/(\d+)/head$", said)}
     mine = {tip} if tip else set()
-    if target and every and tip:  # a branch origin never held has no request yet
+    if target and every and tip and not _settled(root, branch, tip):  # a branch origin never held has no request yet
         r = git(root, "rev-list", "--max-count=5000", "refs/heads/" + branch, "--not", "refs/remotes/origin/" + target)
         if r is None or r.returncode:
             r = git(root, "rev-list", "--max-count=500", "refs/heads/" + branch)
         mine |= set(r.stdout.decode().split()) - set(tips.values()) if r and r.returncode == 0 else set()
-    return sorted(every), sorted(n for n, c in every.items() if c in mine), tip
+    return sorted(every), {n: every[n] for n in sorted(every) if every[n] in mine}, tip
+
+
+def _settled(root, branch, tip):
+    """Whether this clone's own log of origin's <branch> ends at <tip> and was last written MOVED ago or longer: by its file's
+    date, since the one in an entry is the committer's and can be set to any."""
+    r = git(root, "reflog", "show", "--no-show-signature", "--max-count=1", "--format=%H", "refs/remotes/origin/" + branch, "--")
+    at = git(root, "rev-parse", "--path-format=absolute", "--git-path", "logs/refs/remotes/origin/" + branch)
+    try:
+        return bool(r and at and r.stdout.decode().strip() == tip and time.time() - os.path.getmtime(os.fsdecode(at.stdout).rstrip("\n")) >= MOVED)
+    except OSError:
+        return False
+
+
+STATES = {"opened": "open", "locked": "open", "closed": "closed", "merged": "merged"}  # locked: while it is being merged
+
+
+def _glab(at, rest):
+    """GitLab's answer about origin's project, asked by glab, the user's own client, with the login it holds for that host;
+    None where it is not installed, holds none, or gave no JSON. It only reads."""
+    host = at["web"].split("://", 1)[1]
+    r = _run(["glab", "api", "--hostname", host, "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
+    try:
+        return json.loads(r.stdout) if r and r.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def state(root, at, branch, n, head):
+    """(open, closed or merged; whether it is a draft; whether it is <branch>'s) of request <n>, whose head is <head>: None
+    where nothing says it. glab says all three. Without it, a commit of origin's, as last fetched, that names the request as
+    GitLab's own merge commits do says that it was merged -- where the head does not hold it and it is no older than that
+    head, since a project moved to another server brings commits that name numbers its new requests are given again."""
+    got = _glab(at, "merge_requests/%d" % n)
+    if isinstance(got, dict) and got.get("iid") == n and got.get("state") in STATES:
+        own = got.get("source_branch") in (None, branch) and got.get("source_project_id") == got.get("target_project_id")
+        return STATES[got["state"]], got["draft"] if isinstance(got.get("draft"), bool) else None, own
+    r = git(root, "log", "-1", "--no-show-signature", "--format=%ct", head, "--")  # `show -s` wants the commit's tree, which a partial clone can lack
+    when = r.stdout.decode().strip() if r and r.returncode == 0 else ""
+    named = "See merge request %s!%d" % (at["slug"], n)
+    r = git(root, "log", "--no-show-signature", "--remotes=origin", "--since=" + when, "--fixed-strings", "--grep=" + named, "--format=%B", "--not", head) if when.isdigit() else None
+    return ("merged" if r and r.returncode == 0 and named in r.stdout.decode("utf-8", "replace").splitlines() else None), None, None
+
+
+def _of(root, at, branch, heads):
+    """(number, state, draft) of <branch>'s request among several that may be, {number: head}: the open one, else the newest,
+    and none that glab gives to another branch or a fork."""
+    said = [(n, *state(root, at, branch, n, heads[n])) for n in sorted(heads)[::-1][:5]]
+    said = [x[:3] for x in said if x[3] is not False]
+    return next((x for x in said if x[1] == "open"), said[0]) if said else (None, None, None)
+
+
+def _request(root, at, branch, heads, known):
+    """What push says of a request it had no answer about, or None."""
+    n, now, _ = _of(root, at, branch, heads)
+    return {"number": n, "url": _page(at, n), "existed": None if known is None else n in known, "open": None if now is None else now == "open"} if n else None
 
 
 def find(root, branch):
@@ -197,8 +260,28 @@ def find(root, branch):
     got = held(root, branch)
     if got is None:
         raise Stop("origin's merge requests could not be read")
-    n = got[1][-1] if got[1] else None
-    return {"number": n, "url": _page(at, n) if n else None}
+    n, now, draft = _of(root, at, branch, got[1])
+    return {"number": n, "url": _page(at, n) if n else None, "state": now, "draft": draft}
+
+
+def search(root, text, only_open=False):
+    at = _which(root)
+    if at["forge"] != "gitlab":
+        raise Stop("origin is no GitLab")
+    if not shutil.which("glab"):
+        raise Stop("glab is not installed")
+    got = _glab(at, "merge_requests?" + urllib.parse.urlencode([("state", "opened" if only_open else "all"), ("in", "title,description"), ("per_page", 100), ("search", text)]))
+    if not isinstance(got, list):
+        raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there" % (at["host"], at["host"]))
+    out, want = [], " ".join(text.split()).lower()
+    for x in got:
+        if not isinstance(x, dict) or not isinstance(x.get("iid"), int):
+            continue
+        lines = [ln for ln in [str(x.get("title") or "")] + str(x.get("description") or "").splitlines() if want in " ".join(ln.split()).lower()]
+        if lines:
+            out.append({"number": x["iid"], "url": _page(at, x["iid"]), "state": STATES.get(x.get("state")), "draft": x.get("draft") is True,
+                        "branch": _line(str(x.get("source_branch") or "")), "lines": [_line(ln) for ln in lines[:20]]})
+    return {"requests": sorted(out, key=lambda x: -x["number"])}
 
 
 def read(body_file):
@@ -223,7 +306,7 @@ def plan(root, branch, target, title, body, draft=False):
     seen = held(root, branch, target)
     title = ("Draft: " if draft else "") + " ".join(title.split())
     out = {"branch": branch, "target": target, "title": title, "draft": draft, "note": None, "careful": seen is None or bool(seen[1]),
-           "known": seen and seen[0], "held": seen[1] if seen else []}
+           "known": seen and seen[0], "held": seen[1] if seen else {}}
     if seen and seen[2] and seen[2] == _ours(root, branch):
         return dict(out, options=[])
     if out["careful"]:
@@ -271,8 +354,13 @@ def answer(root, plan, said, at=None):
         return out
     out["new"] = _new(at, plan["branch"], plan["target"], plan["title"])
     if "up-to-date" in said and plan["held"]:
-        n = plan["held"][-1]
-        return dict(out, new=None, request={"number": n, "url": _page(at, n), "existed": True, "open": None}, note="nothing new was pushed, so GitLab did not say whether it is still open")
+        n, now, draft = _of(root, at, plan["branch"], plan["held"])
+        if n is None:
+            return dict(out, note="nothing new was pushed, so GitLab opened no merge request")
+        note = {None: "nothing new was pushed, so GitLab did not say whether it is still open",
+                "open": "nothing new was pushed, so it was not marked a draft" if plan["draft"] and not draft else None}.get(now, "nothing new was pushed, and merge request !%d is %s" % (n, now))
+        return dict(out, new=out["new"] if now in ("closed", "merged") else None, draft=bool(plan["draft"] and draft), note=note,
+                    request={"number": n, "url": _page(at, n), "existed": True, "open": None if now is None else now == "open"})
     if "up-to-date" not in said and not warned and "merge request" not in words and "/merge_requests" not in words:
         return dict(out, forge="other", new=None, note="origin did not answer as a GitLab does")
     out["note"] = warned or ("nothing new was pushed, so no merge request was asked for" if "up-to-date" in said else "origin's answer named no merge request")
@@ -303,17 +391,19 @@ def push_request(root, branch, target, title, body_file, draft=False):
     if code and NO_OPTIONS in said:
         code, said = go(())
         if code == 0:
-            got = answer(root, p, said, at)
-            return dict(out, pushed=True, **dict(got, note=got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"))
+            got = answer(root, dict(p, draft=False), said, at)  # nothing asked for a draft, so nothing marked one
+            note = got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"
+            if draft and got["request"]:
+                note = "; ".join(x for x in (note, "origin takes no push options, so it was not marked a draft") if x)
+            return dict(out, pushed=True, **dict(got, note=note))
     if code is None:  # ended, not refused: origin may have taken it
         seen = held(root, branch)
         if seen is None:
             return dict(out, why=said + ", and whether origin took it could not be read")
         if not seen[2] or seen[2] != _ours(root, branch):
             return dict(out, why=said)
-        n = seen[1][-1] if seen[1] else None
-        return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if n else _new(at, branch, target, p["title"]),
-                    request={"number": n, "url": _page(at, n), "existed": p["known"] and n in p["known"], "open": None} if n else None)
+        left = _request(root, at, branch, seen[1], p["known"])
+        return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if left else _new(at, branch, target, p["title"]), request=left)
     if code:
         lines = said.splitlines()
         return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
@@ -365,6 +455,17 @@ echo "PTY allocation request failed: this is not GitLab" >&2; exit 1
 """
 
 
+GLAB = """#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["SSH_LOG"], "a") as fh:
+    print("glab", *sys.argv[1:], file=fh)
+said = json.load(open(os.path.join(os.path.dirname(os.environ["SSH_LOG"]), "glab.json")))
+last = sys.argv[-1]
+print(said["raw"] if "raw" in said else json.dumps(said.get("many") if "?" in last else said.get("by", {}).get(last.rsplit("/", 1)[1], said.get("one"))))
+sys.exit(said.get("rc", 0))
+"""
+
+
 def selftest():
     failures, ran = [], [0]
 
@@ -387,6 +488,15 @@ def selftest():
         env = {"PATH": bin_ + os.pathsep + os.environ["PATH"], "SSH_LOG": log, "HOME": tmp, "GIT_CONFIG_GLOBAL": os.path.join(tmp, "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1"}
         for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false"), ("init.defaultBranch", "main")):
             subprocess.run(["git", "config", "--file", env["GIT_CONFIG_GLOBAL"], k, v], check=True)
+
+        with open(os.path.join(bin_, "glab"), "w") as fh:
+            fh.write(GLAB)
+        os.chmod(os.path.join(bin_, "glab"), 0o755)
+
+        def glab(**said):
+            with open(os.path.join(tmp, "glab.json"), "w") as fh:
+                json.dump(said, fh)
+        glab(rc=1)
 
         def world(name, url="git@git.example.com:acme/shop.git", hook=HOOK, options=True):
             bare, work = os.path.join(tmp, name + ".git"), os.path.join(tmp, name)
@@ -443,6 +553,10 @@ def selftest():
         check(run("which", "--repo", v).get("forge") == "gitlab", "an https origin that holds a merge request")
         sh(w, "remote", "set-url", "origin", "git@git.example.com:acme/shop.git", env=env)
 
+        y, _ = world("port", url="https://forge.example:8443/acme/shop.git")
+        commit(y, "x/one"), sh(y, "push", "-q", "-o", "merge_request.create", "origin", "x/one", env=env), run("find", "--repo", y, "--branch", "x/one")
+        check("--hostname forge.example:8443 projects/acme%2Fshop/" in open(log).read(), "glab is asked at the origin's own port")
+
         # a push opens a request, and the next one updates it
         commit(w, "design/ACME-1-x")
         title = "ACME-1 Add \"it\" & 'that' \\ <b>"
@@ -462,9 +576,103 @@ def selftest():
         commit(w, "design/ACME-1-x")
         got = push("design/ACME-1-x", "--draft")
         check(got.get("draft") is True and open(os.path.join(bare, "requests", "1"), encoding="utf-8").read() == "design/ACME-1-x open\nrelease\nDraft: A person's title\nA person's text", "marked a draft, its own words kept: %r" % got)
-        check(run("find", "--repo", w, "--branch", "design/ACME-1-x") == {"number": 1, "url": url}, "found by its commit: %r" % run("find", "--repo", w, "--branch", "design/ACME-1-x"))
+        find = lambda b: run("find", "--repo", w, "--branch", b)
+        check(find("design/ACME-1-x") == {"number": 1, "url": url, "state": None, "draft": None}, "found by its commit, and git cannot tell its state: %r" % find("design/ACME-1-x"))
+        # GitLab's merge commit names the request it merged; another project's, a longer number and a revert do not count
+        sh(w, "switch", "-q", "main", env=env)
+        for said in ("See merge request acme/other!1", "See merge request acme/shop!12", "This reverts merge request acme/shop!1", "x See merge request acme/shop!1"):
+            sh(w, "commit", "-q", "--allow-empty", "-m", "Merge branch 'x' into 'main'\n\nT\n\n" + said, env=env)
+        sh(w, "push", "-q", "origin", "main", env=env)
+        check(find("design/ACME-1-x")["state"] is None, "words that name no merge of it: %r" % find("design/ACME-1-x"))
+        first = sh(w, "rev-parse", "main", env=env)
+        sh(w, "commit", "-q", "--allow-empty", "-m", "Merge branch 'x' into 'main'\n\nT\n\nSee merge request acme/shop!1", env=env), sh(w, "push", "-q", "origin", "main", env=env)
+        check(find("design/ACME-1-x") == {"number": 1, "url": url, "state": "merged", "draft": None}, "merged, by origin's own history: %r" % find("design/ACME-1-x"))
+        sh(w, "update-ref", "refs/heads/kept-main", "main", env=env)
+        got = push("design/ACME-1-x")
+        check(got.get("request") == {"number": 1, "url": url, "existed": True, "open": False} and "!1 is merged" in got.get("note", "") and "new?" in (got.get("new") or ""), "nothing new to push, and merged: %r" % got)
+        sh(w, "reset", "-q", "--hard", first, env=env), sh(w, "push", "-q", "-f", "origin", "main", env=env), sh(w, "switch", "-q", "design/ACME-1-x", env=env)
+        check(find("design/ACME-1-x")["state"] is None, "a merge only a local branch holds is none at origin: %r" % find("design/ACME-1-x"))
+        # a repository that has git check signatures: these reads run no program for it, and read the same
+        g_, _ = world("signed")
+        fake, ran_ = os.path.join(tmp, "gpg"), os.path.join(tmp, "gpg.log")
+        with open(fake, "w") as fh:
+            fh.write("#!/bin/sh\necho \"$*\" >> '%s'\ncase \"$*\" in *--verify*) echo gpg: checked >&2 ;; *) cat > /dev/null; echo '[GNUPG:] SIG_CREATED D 1 8 00 1 F' >&2; printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nx\\n-----END PGP SIGNATURE-----\\n' ;; esac\n" % ran_)
+        os.chmod(fake, 0o755)
+        for key, value in (("gpg.program", fake), ("commit.gpgSign", "true"), ("log.showSignature", "true")):
+            sh(g_, "config", key, value, env=env)
+        commit(g_, "x/ten"), run("push", "--repo", g_, "--branch", "x/ten", "--target", "main", "--title", "T", "--body-file", body)
+        sh(g_, "switch", "-q", "main", env=env), sh(g_, "commit", "-q", "--allow-empty", "-m", "Merge branch 'x/ten' into 'main'\n\nT\n\nSee merge request acme/shop!1", env=env), sh(g_, "push", "-q", "origin", "main", env=env)
+        check("-----BEGIN" in sh(g_, "cat-file", "commit", "main", env=env), "the commits are signed")
+        open(ran_, "w").close()
+        got = run("find", "--repo", g_, "--branch", "x/ten")
+        os.utime(os.path.join(g_, ".git", "logs", "refs", "remotes", "origin", "x", "ten"), (0, 0))
+        check(got["state"] == "merged" and _settled(g_, "x/ten", sh(g_, "rev-parse", "x/ten", env=env)) and open(ran_).read() == "", "signatures are not checked: %r, ran %r" % (got, open(ran_).read()))
+        # a project moved here with its history, its numbers starting again: the old merges name numbers that open requests have now
+        m, mbare = world("moved")
+        old = dict(env, GIT_COMMITTER_DATE="@1600000000 +0000", GIT_AUTHOR_DATE="@1600000000 +0000")
+        sh(m, "commit", "-q", "--allow-empty", "-m", "Merge branch 'a' into 'main'\n\nT\n\nSee merge request acme/shop!1", env=old), sh(m, "push", "-q", "origin", "main", env=env)
+        sh(m, "switch", "-q", "-c", "release/1", env=env), sh(m, "commit", "-q", "--allow-empty", "-m", "Merge branch 'b' into 'release/1'\n\nT\n\nSee merge request acme/shop!1", env=old), sh(m, "push", "-q", "origin", "release/1", env=env)
+        commit(m, "x/eight"), sh(m, "commit", "-q", "--allow-empty", "-m", "a note\n\nSee merge request acme/shop!1", env=env)
+        run("push", "--repo", m, "--branch", "x/eight", "--target", "main", "--title", "T", "--body-file", body)
+        got = run("find", "--repo", m, "--branch", "x/eight")
+        check(got["number"] == 1 and got["state"] is None, "an old merge of the same number says nothing of an open request: %r" % got)
+        # glab, where the user has it and it is logged in there, says all of it
+        for said, want in (("opened", "open"), ("closed", "closed"), ("merged", "merged"), ("locked", "open")):
+            glab(one={"iid": 1, "state": said, "draft": said == "opened", "source_branch": "design/ACME-1-x"})
+            check(find("design/ACME-1-x") == {"number": 1, "url": url, "state": want, "draft": said == "opened"}, "glab: %s: %r" % (said, find("design/ACME-1-x")))
+        check("--hostname git.example.com projects/acme%2Fshop/merge_requests/1" in open(log).read(), "asked of origin's own host and project")
+        glab(one={"iid": 1, "state": "closed", "draft": False, "source_branch": "design/ACME-1-x"})
+        got = push("design/ACME-1-x")
+        check(got["request"]["open"] is False and "!1 is closed" in got["note"] and "new?" in (got["new"] or ""), "nothing new to push, and closed: the page that opens another: %r" % got)
+        glab(one={"iid": 1, "state": "opened", "draft": True, "source_branch": "design/ACME-1-x"})
+        check(push("design/ACME-1-x")["draft"] is False, "a draft this push was not asked to make is not claimed: %r" % push("design/ACME-1-x"))
+        glab(one={"iid": 1, "state": "opened", "draft": False, "source_branch": "design/ACME-1-x"})
+        got = push("design/ACME-1-x", "--draft")
+        check(got.get("request") == {"number": 1, "url": url, "existed": True, "open": True} and got["draft"] is False and "not marked a draft" in (got.get("note") or "") and got["new"] is None, "nothing new to push, still open: %r" % got)
+        check(push("design/ACME-1-x")["note"] is None, "and with no draft asked for, nothing to say")
+        # two requests with one head: the open one is the branch's, else the newest; another branch's, or a fork's, is none of them
+        sh(bare, "update-ref", "refs/merge-requests/9/head", "refs/merge-requests/1/head", env=env)
+        mr = lambda n, said, branch="design/ACME-1-x", **more: dict({"iid": n, "state": said, "draft": False, "source_branch": branch}, **more)
+        glab(by={"1": mr(1, "opened"), "9": mr(9, "closed")})
+        check(find("design/ACME-1-x")["number"] == 1, "the open one of two: %r" % find("design/ACME-1-x"))
+        glab(by={"1": mr(1, "closed"), "9": mr(9, "merged")})
+        check(find("design/ACME-1-x")["number"] == 9, "else the newest: %r" % find("design/ACME-1-x"))
+        glab(by={"1": mr(1, "closed"), "9": mr(9, "opened", "feat/other")})
+        check(find("design/ACME-1-x")["number"] == 1, "never another branch's: %r" % find("design/ACME-1-x"))
+        glab(by={"1": mr(1, "opened", "feat/other"), "9": mr(9, "opened", source_project_id=5, target_project_id=4)})
+        none = {"number": None, "url": None, "state": None, "draft": None}
+        check(find("design/ACME-1-x") == none, "nor a fork's: %r" % find("design/ACME-1-x"))
+        got = push("design/ACME-1-x")
+        check(got["request"] is None and "nothing new was pushed" in got["note"] and "new?" in (got["new"] or ""), "nothing new to push, and only another branch's request at that commit: %r" % got)
+        sh(bare, "update-ref", "-d", "refs/merge-requests/9/head", env=env)
+        for bad in ({"one": {"iid": 2, "state": "opened"}}, {"one": {"iid": 1, "state": "odd"}}, {"one": ["x"]}, {"raw": "no JSON"}, {"rc": 1, "one": {"iid": 1, "state": "opened"}}):
+            glab(**bad)
+            check(find("design/ACME-1-x")["state"] is None, "an answer that settles nothing: %r %r" % (bad, find("design/ACME-1-x")))
+        # search: by a text its title or description holds, through glab alone
+        many = [{"iid": 5, "state": "opened", "draft": False, "source_branch": "arch/promote-1", "title": "T", "description": "a\nProposes to supersede ADR-0001\nhttps://u:tok@h/x\nb"},
+                {"iid": 4, "state": "merged", "draft": False, "source_branch": "x", "title": "ADR-0002 proposes to Supersede", "description": None}, {"iid": 3, "state": "opened", "draft": False, "source_branch": "y", "title": "supersede", "description": "Proposes"}]
+        glab(many=many[::-1])
+        look = lambda t, *more, **k: run("search", "--repo", w, "--text", t, *more, **k)
+        got = look("Proposes to supersede")
+        check(got == {"requests": [{"number": 5, "url": url[:-1] + "5", "state": "open", "draft": False, "branch": "arch/promote-1", "lines": ["Proposes to supersede ADR-0001"]},
+                                   {"number": 4, "url": url[:-1] + "4", "state": "merged", "draft": False, "branch": "x", "lines": ["ADR-0002 proposes to Supersede"]}]}, "searched, whole text only: %r" % got)
+        check("tok" not in json.dumps(look("https://")) and len(look("https://")["requests"]) == 1, "no credential shown: %r" % look("https://"))
+        look("a b&c", "--open")
+        check("state=opened" in open(log).read().splitlines()[-1] and "search=a+b%26c" in open(log).read().splitlines()[-1], "the open ones, the text quoted: %r" % open(log).read().splitlines()[-1])
+        glab(rc=1, many=[])
+        check("glab" in look("x", code=2) and "git.example.com" in look("x", code=2), "a glab with no login there: %r" % look("x", code=2))
+        os.rename(os.path.join(bin_, "glab"), os.path.join(tmp, "glab"))
+        if not shutil.which("glab"):  # a machine that has one of its own
+            check("glab is not installed" in look("x", code=2), "no glab: %r" % look("x", code=2))
+        os.rename(os.path.join(tmp, "glab"), os.path.join(bin_, "glab"))
         got = push("design/ACME-1-x")
         check(got.get("pushed") is True and got.get("request") == {"number": 1, "url": url, "existed": True, "open": None} and "still open" in got.get("note", ""), "nothing new to push: what is there is found: %r" % got)
+        n0, n0bare = world("nodraft")
+        commit(n0, "x/one")
+        push0 = lambda *more: run("push", "--repo", n0, "--branch", "x/one", "--target", "main", "--title", "T", "--body-file", body, *more)
+        push0(), sh(n0bare, "config", "receive.advertisePushOptions", "false", env=env), commit(n0, "x/one")
+        got = push0("--draft")
+        check(got.get("request", {}).get("existed") is True and got["draft"] is False and "not marked a draft" in (got.get("note") or ""), "an open request a push without options cannot mark a draft: %r" % got)
         # one that was closed stays closed, and the next push opens another
         with open(os.path.join(bare, "requests", "1"), "r+", encoding="utf-8") as fh:
             old = fh.read()
@@ -481,7 +689,7 @@ def selftest():
         check(got.get("pushed") is True and got.get("request") is None and "Target branch acme/shop:nope does not exist" in (got.get("note") or ""), "the server's reason: %r" % got)
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(got.get("new") or "").query)
         check(q == {"merge_request[source_branch]": ["spec/ACME-2-x"], "merge_request[target_branch]": ["nope"], "merge_request[title]": ["A & b"]}, "the page that opens one: %r" % got.get("new"))
-        check(run("find", "--repo", w, "--branch", "spec/ACME-2-x") == {"number": None, "url": None}, "none for its commit")
+        check(run("find", "--repo", w, "--branch", "spec/ACME-2-x") == {"number": None, "url": None, "state": None, "draft": None}, "none for its commit")
         n, bare2 = world("plain", options=False)
         commit(n, "x/two")
         got = run("push", "--repo", n, "--branch", "x/two", "--target", "main", "--title", "T", "--body-file", body)
@@ -539,6 +747,36 @@ def selftest():
             got = push(name)
             words = open(os.path.join(bare, "requests", str((got.get("request") or {}).get("number"))), encoding="utf-8").read().split("\n")
             check(got["request"]["existed"] is False and got["note"] is None and words[1:3] == ["main", title], "%s, on another's unmerged branch: %r %r" % (name, got, words[:3]))
+        def aged(work, name, ago):  # when this clone's log of origin's branch was last written
+            f = os.path.join(work, ".git", "logs", "refs", "remotes", "origin", name)
+            os.utime(f, (time.time() - ago, time.time() - ago))
+        # a person's words, where the server has not moved the head yet: a wrong clock, and a tip another clone pushed since
+        for n, (clock, moved_on) in enumerate(((7200, False), (0, True))):
+            k, kbare = world("slow%d" % n)
+            pushk = lambda: run("push", "--repo", k, "--branch", "x/nine", "--target", "main", "--title", "Mine", "--body-file", body)
+            commit(k, "x/nine"), pushk()
+            first, words = sh(kbare, "rev-parse", "refs/merge-requests/1/head", env=env), person(kbare, "1")
+            commit(k, "x/nine"), sh(k, "push", "-q", "origin", "x/nine", env=dict(env, GIT_COMMITTER_DATE="@%d +0000" % (time.time() - clock)) if clock else env)
+            if moved_on:
+                log_ = os.path.join(k, ".git", "logs", "refs", "remotes", "origin", "x/nine")
+                lines_ = open(log_).read().splitlines(True)
+                with open(log_, "w") as fh:
+                    fh.writelines(lines_[:-1])
+                aged(k, "x/nine", 7200)
+            sh(kbare, "update-ref", "refs/merge-requests/1/head", first, env=env)
+            commit(k, "x/nine")
+            got = pushk()
+            check(words() and got["request"]["existed"] is True, "a head not moved yet, %s: %r" % ("the tip another clone's" if moved_on else "a clock two hours back", got))
+        # the other branch squash-merged and gone: its request's head is a commit of this one, pushed long ago with no request
+        for name, ago, mine in (("prd/ACME-5-x", 7200, True), ("prd/ACME-6-x", 60, False)):
+            other = name.replace("prd", "spec")
+            sh(w, "switch", "-q", "main", env=env), commit(w, other), push(other), sh(w, "switch", "-q", "-c", name, other, env=env)
+            sh(w, "commit", "-q", "--allow-empty", "-m", "own", env=env), sh(w, "push", "-q", "origin", name, env=env)
+            sh(w, "push", "-q", "origin", ":" + other, env=env), sh(w, "commit", "-q", "--allow-empty", "-m", "own 2", env=env)
+            aged(w, name, ago)
+            got = push(name)
+            words = open(os.path.join(bare, "requests", str((got.get("request") or {}).get("number"))), encoding="utf-8").read().split("\n")
+            check((got["note"] is None and words[2] == title) is mine, "%s, pushed %d s ago: %r %r" % (name, ago, got, words[:3]))
         # what follows the link does not hide it
         commit(w, "feat/node@20")
         got = push("feat/node@20")
@@ -576,6 +814,9 @@ def selftest():
         globals()["PUSH_CAP"] = 4
         got = push_request(w, "x/seven", "main", "Seven", body)
         globals()["PUSH_CAP"] = was
+        glab(one={"iid": got["request"]["number"], "state": "opened", "draft": False, "source_branch": "x/seven"})
+        check(_request(w, _which(w), "x/seven", globals()["held"](w, "x/seven")[1], [])["open"] is True, "and glab says that it is open")
+        glab(rc=1)
         check(got["pushed"] is True and "did not finish" in (got["note"] or "") and (got["request"] or {}).get("open", 0) is None and time.monotonic() - t0 < 25, "a push the cap ended, and that landed: %r" % got)
         # nothing new to push, and a request asked for with more than a pipe holds: a server reads no option then
         with open(os.path.join(bare, "hooks", "post-receive"), "w") as fh:
@@ -599,7 +840,7 @@ def selftest():
             env["PATH"] = was
             check(got.get("pushed") is lands and "ended by signal 13" in ((got.get("note") if lands else got.get("why")) or ""), "a push a signal ended, %s: %r" % ("landed" if lands else "not landed", got))
         # what a server's answer is read as
-        p = {"options": [], "known": [4], "held": [4], "note": None, "draft": True, "careful": True, "branch": "b", "target": "main", "title": "T"}
+        p = {"options": [], "known": [4], "held": {4: "4" * 40}, "note": None, "draft": True, "careful": True, "branch": "b", "target": "main", "title": "T"}
         view = "remote: View merge request for b:\nremote:   https://u:tok@git.example.com/acme/shop/-/merge_requests/%d\n"
         at = {"forge": "gitlab", "host": "git.example.com", "slug": "acme/shop", "web": "https://git.example.com"}
         got = answer(w, p, view % 4 + "remote: ====\nremote:   WARNINGS: Error encountered with push options 'merge_request.draft': no such option\nremote: ==========\n", at)
@@ -624,20 +865,21 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description="Which forge an origin is, and a GitLab merge request opened by a push.")
-    ap.add_argument("verb", nargs="?", choices=("which", "push", "find"))
-    for name in ("repo", "branch", "target", "title", "body-file"):
+    ap.add_argument("verb", nargs="?", choices=("which", "push", "find", "search"))
+    for name in ("repo", "branch", "target", "title", "body-file", "text"):
         ap.add_argument("--" + name)
     ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--open", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
     os.environ.update(GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="")
-    need = {"which": ("repo",), "find": ("repo", "branch"), "push": ("repo", "branch", "target", "title", "body_file")}.get(a.verb)
+    need = {"which": ("repo",), "find": ("repo", "branch"), "search": ("repo", "text"), "push": ("repo", "branch", "target", "title", "body_file")}.get(a.verb)
     try:
         if not need or not all(getattr(a, n) for n in need):
-            raise Stop("usage: which --repo; find --repo --branch; push --repo --branch --target --title --body-file")
-        out = which(a.repo) if a.verb == "which" else find(a.repo, a.branch) if a.verb == "find" else push_request(a.repo, a.branch, a.target, a.title, a.body_file, a.draft)
+            raise Stop("usage: which --repo; find --repo --branch; search --repo --text; push --repo --branch --target --title --body-file")
+        out = which(a.repo) if a.verb == "which" else find(a.repo, a.branch) if a.verb == "find" else search(a.repo, a.text, a.open) if a.verb == "search" else push_request(a.repo, a.branch, a.target, a.title, a.body_file, a.draft)
     except Stop as e:
         print("forge: not run (%s)" % e, file=sys.stderr)
         return 2

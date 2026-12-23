@@ -821,6 +821,7 @@ PH_T = {
     # §2.6.2, a GitLab origin's <reason>s: a merge request git shows but not the state of, and none.
     "hand.mr.note": "Merge request: <note>.",
     "hand.mr.held": "merge request !<n> was opened for this commit, <url>, and git cannot tell whether it is still open",
+    "hand.mr.ended": "merge request !<n> is <merged | closed>, <url>",
     "hand.mr.none": "<reason>; <url> opens one, its title filled in",
     "hand.mr.not-asked": "GitLab opens a merge request with a push, and this run pushed nothing that asked for one",
     "hand.pr.misrooted": "specs_git: misrooted (<that notice's first line>)",

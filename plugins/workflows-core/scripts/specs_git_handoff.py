@@ -3467,8 +3467,20 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
             new = asked.get("new") or mod.page(root, branch, ctx.default, title)
         except (mod.Stop, KeyError):
             held, new = {}, None
-        if held.get("number"):
-            return cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": _hr_printable(lines, str(held["url"]))}))
+        now = held["state"] if "state" in held else {True: "open", False: "ended"}.get(held.get("open"))
+        url = _hr_printable(lines, str(held.get("url")))
+        if held.get("number") and now == "open":  # as glab says it, or GitLab's own merge commit: the lines gh's answer gives
+            return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[recorded]) if mode == "reused" else _hr_out(
+                row="pr-existed", pr=held["number"], url=str(url), print=[row("hand.pr.existed", {"<n>": held["number"], "<url>": url})] + _ha_beneath(lines, paths))
+        if held.get("number") and now in ("merged", "closed"):
+            which = lambda tid, start: {lines.placeholder(tid, start): 0 if now == "merged" else 1}
+            if mode != "new":
+                clause = lines.fill("hand.pr.closed", dict(v, **{"<n>": held["number"]}, **which("hand.pr.closed", "<merged")))
+                return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[_ha_with(recorded, [clause])])
+            ended = lines.fill("hand.mr.ended", {"<n>": held["number"], "<url>": url, **which("hand.mr.ended", "<merged")})
+            return cannot(lines.fill("hand.mr.none", {"<reason>": lines.AsIs(ended), "<url>": _hr_printable(lines, new)}))
+        if held.get("number") and now != "ended":
+            return cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": url}))
         why = _hr_printable(lines, asked["note"]) if asked.get("note") else lines.PH_T["hand.mr.not-asked"]
         return cannot(lines.fill("hand.mr.none", {"<reason>": why, "<url>": _hr_printable(lines, new)}) if new else why)
     try:

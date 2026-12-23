@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.131.0] — 2026-12-23
+## [1.132.0] — 2026-12-23
 
-GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.75.6. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
+GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.76.1. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
 
 ### Changed
 
@@ -27,6 +27,28 @@ GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2
 ### Known limits
 
 - **With a git before 2.31, where your configuration defines a filter or merge driver**, these reads cannot be made, as since 1.129.0: update git.
+
+## [1.131.1] — 2026-12-23
+
+With `product-workflows` 3.106.0; nothing breaks where one side lags.
+
+### Changed
+
+- **The PRD format says that a requirement can change with its own text untouched**: where a new or changed one overrides, narrows or widens it, or makes an exception to it, it is superseded by one that states what now holds. The specification format has said so since `product-workflows` 3.103.1.
+
+## [1.131.0] — 2026-12-23
+
+With `docs-workflows` 1.58.0, `dev-workflows` 4.76.0 and `product-workflows` 3.105.2.
+
+### Added
+
+- **On GitLab a run can tell whether a merge request is still open, was merged or was closed.** It reads that from `glab`, GitLab's own client, where you have it installed and logged in to that host (`glab auth login --hostname <host>`). Without it, a request that was merged is still recognised, by GitLab's own merge commit, and for any other the run says, as before, that git cannot tell. A handoff that finds nothing new to push now names the open request, or says that it was merged or closed.
+- **`forge.py search`**, for `/promote-decisions`: the merge requests whose title or text holds a text, through `glab` alone. With it that command reads which waiting promotions were merged or closed, and which open requests propose to supersede an ADR, instead of asking you.
+
+### Fixed
+
+- **A blocked run's push to an open merge request no longer says that it was marked a draft where the server takes no push options.** Nothing had marked it; the line now says so.
+- **A branch cut from another one gets a merge request with its own title and text** also where it was pushed earlier, with a commit of its own and no request, and the other branch has since been squash-merged and deleted. GitLab's own title and text were used, and a note named an earlier request that the branch never had. Within an hour of that earlier push the run still takes the careful way, since GitLab may not have caught up yet.
 
 ## [1.130.1] — 2026-12-23
 

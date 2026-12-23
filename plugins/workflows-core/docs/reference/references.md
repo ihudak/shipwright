@@ -108,7 +108,7 @@ The sixth skill, `origin-url`, reads no reference either. A command in a sibling
 
 The seventh skill, `sibling-epics`, reads no reference either. It runs `scripts/sibling-epics.py` for a command on one Epic, and prints the path of the index it wrote in a temporary folder. The script first fetches the `design/`, `spec/` and `epics/` branches of `origin`, for 30 seconds at most, then reads the specs repository's git objects alone — the default branch, and each unmerged `design/`, `spec/` or `epics/` branch — so a checkout standing anywhere gives the same answer.
 
-The eighth skill, `forge`, reads no reference either. It runs `scripts/forge.py` for a command that pushes a branch of a code or an architecture repository: it tells whether `origin` is a GitLab, by what its server says and never by its name, and there makes the push that opens the merge request, which needs no token and no other tool.
+The eighth skill, `forge`, reads no reference either. It runs `scripts/forge.py` for a command that pushes a branch of a code, a documentation or an architecture repository: it tells whether `origin` is a GitLab, by what its server says and never by its name, and there makes the push that opens the merge request, which needs no token and no other tool. It also says whether a merge request is open, merged or closed: all of it where `glab`, GitLab's own client, is installed and logged in to that host, and without it only that one was merged, where GitLab's merge commit names it.
 
 | Skill | Invocable | What it's for |
 |---|---|---|

@@ -13,7 +13,7 @@ Design: `docs/superpowers/specs/2026-12-23-git-read-config-design.md` (§1.2, §
 - **R7 — Absence in a partial clone.** `_partial` moves to `session-branch.py`, lists the configuration whole and matches outside git, so a remote whose name is not UTF-8 is seen. `blob()` in a partial clone reads each tree on the way before it answers `None`, as `_holds` does, since `write_from` and `put_back` remove a file the commit "lacks". `handoff-stage`'s `cat-file -t HEAD:<path>` becomes an `ls-tree` read, and `_directories_gone` and `_fill` take git's `missing` for unread, never for absent.
 - **R8 — One redaction, at the source.** `redact_text` moves to `session-branch.py`, `specs-git.py` keeps the name, and every message of `session-branch.py`'s that quotes git goes through it before it is cut to length.
 - **R9 — FORGE-PUSH-PIPE.** `receive-pack` ends without reading the push options where no ref is to change, so git's write of them dies of SIGPIPE: by chance for short ones, always for more than the pipe holds (30 of 30 with 68 KB; 0 of 30 with a new commit). So where origin already holds the branch at our commit, no option is sent; and a push a signal ended is judged by what origin holds, in `forge.py` and in `specs_git_handoff.py`'s `_ha_push`.
-- **R10 — `forge.py`'s `ls-remote` and `sibling-epics.py`'s `fetch` are meant transports** (D6, GIT-FETCH-CONFIG) and stay; their other reads of objects go through the inert read.
+- **R10 — `forge.py`'s `ls-remote` and `sibling-epics.py`'s `fetch` are meant transports** (D6, GIT-FETCH-CONFIG) and stay. `sibling-epics.py`'s other reads go through the inert read; `forge.py`'s are of refs, commits and settings, with no signature asked for, and run nothing (measured), so they stay plain.
 
 ## Tasks
 
@@ -23,7 +23,7 @@ Design: `docs/superpowers/specs/2026-12-23-git-read-config-design.md` (§1.2, §
 
 ## Tests
 
-- **Hostile configuration** (P4): a repository whose `core.fsmonitor`, a filter driver, `diff.external`, `log.showSignature` with `gpg.program`, a merge driver and a `post-index-change` hook each write a marker: no marker after `status`, `branch-merged`, `push-scope`, `handoff-diff`, `snapshot` and the gate's reads, and each present after the same read by plain git. `session-branch.py`, `sibling-epics.py` and `forge.py` gain one each.
+- **Hostile configuration** (P4): a repository whose `core.fsmonitor`, a filter driver, `diff.external`, `log.showSignature` with `gpg.program`, a merge driver and a `post-index-change` hook each write a marker: no marker after `status`, `branch-merged`, `push-scope`, `handoff-diff`, `snapshot` and the gate's reads, and each present after the same read by plain git. `sibling-epics.py` gains one of its own.
 - **A git-lfs-like driver**: a clean file just checked out, and one touched after it, is never called changed; a changed one is committed as the driver's pointer.
 - **Partial clones** `blob:none` and `tree:0`, the latter's remote named with the byte `0xff`: nothing the clone lacks is answered absent.
 - **Credentials**: a clone whose `origin` answers 401 with a token in its URL, and git messages fed through a stand-in, over each line that quotes git.

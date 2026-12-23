@@ -2726,7 +2726,7 @@ def selftest(groups=None):
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
                                           "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
-                                          "mr.none", "mr.not-asked")]
+                                          "mr.ended", "mr.none", "mr.not-asked")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -24243,6 +24243,14 @@ exit 3
             ssh = os.path.join(tmp, "hgl-ssh")
             os.makedirs(ssh, exist_ok=True)
             hook(os.path.join(ssh, "ssh"), mod.SSH.split("\n", 1)[1])
+            with open(os.path.join(ssh, "glab"), "w", encoding="utf-8") as fh:
+                fh.write(mod.GLAB)
+            os.chmod(os.path.join(ssh, "glab"), 0o755)
+
+            def glab(**said):  # what the user's own GitLab client answers; by default it holds no login there
+                with open(os.path.join(tmp, "glab.json"), "w", encoding="utf-8") as fh:
+                    json.dump(said, fh)
+            glab(rc=1)
 
             def gl_world(name, url=GL, how="insteadOf"):
                 r, env, _ = act_world(name, url=url, how=how)
@@ -24324,6 +24332,29 @@ exit 3
                           if request else asked.get("request") is None
                           and asked.get("note") == "nothing new was pushed, so no merge request was asked for"),
                      repr(got)))
+            # pushed plainly to a branch that has a request: glab says which it is; and an outcome act recorded as ended
+            for said in ("opened", "merged", "closed"):
+                r, env, s, _ = gl_world("gl-plain-" + said)
+                got = gl_act(env, s)
+                subprocess.run(["git", "-C", r.bare, "update-ref", "refs/merge-requests/7/head", "refs/heads/" + OWN], check=True)
+                glab(one={"iid": 7, "state": said, "draft": False, "source_branch": OWN})
+                out = run_next(got, env)
+                text = "\n".join(out.get("print") or [])
+                say("hgl_plain_%s: glab says it of the branch's request, no gh called" % said,
+                    ((out.get("row") == "pr-existed" and out.get("pr") == 7 if said == "opened" else out.get("row") == "pr-not-opened" and "merge request !7 is %s, %s7" % (said, MR) in text and "new?merge_request" in text)
+                     and "git cannot tell" not in text and logged(env) == [], repr(out)))
+                glab(rc=1)
+            r, env, s, _ = gl_world("gl-ended")
+            got = gl_act(env, s, "--body-file=" + BODY)
+            with in_env(env):
+                p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                for entry in rec["handoff_branches"]:
+                    if isinstance(entry.get("asked"), dict):
+                        entry["asked"].update(request=dict(entry["asked"]["request"], open=False), note="nothing new was pushed, and merge request !1 is closed", new=MR + "new?merge_request%5Btitle%5D=x")
+                state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+            out = run_next(got, env)
+            say("hgl_ended: a request act found closed: not opened, why, and the page that opens another",
+                (out.get("row") == "pr-not-opened" and "!1 is closed; " + MR + "new?" in "\n".join(out.get("print") or []) and logged(env) == [], repr(out)))
             r, env, s, asked = gl_world("gl-github", GH_URL, "pushInsteadOf")
             say("hgl_github: a github.com origin is github, with no probe over ssh", (asked.get("forge") == "github", repr(asked)))
             for mode in ("reused", "earlier"):
@@ -24341,6 +24372,16 @@ exit 3
                 a, b = "\n".join(none.get("print") or []), "\n".join(one.get("print") or [])
                 say("hgl_%s: nothing pushed: no merge request for the commit, and one, whose state git cannot tell; no gh called" % mode,
                     ("new?merge_request" in a and MR + "7" in b and "!7" in b and logged(env) == [] and none.get("_rc") == one.get("_rc") == 0, repr((none, one))))
+                # glab says which it is: the line gh's answer would give
+                for said, row_, words in (("opened", "nothing" if mode == "reused" else "pr-existed", None), ("merged", "nothing", "; its pull request #7 is merged"),
+                                          ("closed", "nothing", "; its pull request #7 is closed — no re-run opens another for this commit")):
+                    glab(one={"iid": 7, "state": said, "draft": False})
+                    got = pr(env, s, mode)
+                    text = "\n".join(got.get("print") or [])
+                    say("hgl_%s_%s: glab says it, no gh called" % (mode, said),
+                        (got.get("row") == row_ and got.get("pr") == 7 and got.get("url") == MR + "7" and "could not be checked" not in text and "git cannot tell" not in text
+                         and (words is None or words in text) and logged(env) == [], repr(got)))
+                glab(rc=1)
 
         case("hgl", on_gitlab)
 
