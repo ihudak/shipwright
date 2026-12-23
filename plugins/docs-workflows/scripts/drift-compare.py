@@ -3468,6 +3468,119 @@ def case_git_asks_nothing(tmp):
     _true(not os.path.exists(os.path.join(tmp, "watched")), "no repository's own core.fsmonitor program ran")
 
 
+TOKEN = "TOKEN123"  # the credential in an origin's address, in the two cases below
+
+
+@contextlib.contextmanager
+def _refusing():
+    """The address of a server of this process's own, which refuses every request as one that asks for a password does,
+    and the list of the requests it has had."""
+    import http.server  # here alone: no verb needs it
+    import threading
+    had = []
+
+    class Refusing(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            had.append(self.path)
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="x"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Refusing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield "127.0.0.1:%d" % server.server_address[1], had
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _plain_diff(tmp, clone, *commits):
+    """What a plain `git diff` of two commits prints in `clone`, whose origin refuses it. The one call of this file that
+    may reach a server, and one that still asks nothing: its environment is made from nothing, so it has no display, and
+    an askpass program that does nothing. It leaves out credential.interactive=false, with which git fails before it
+    words the address."""
+    env = {"PATH": os.environ["PATH"], "HOME": tmp, "XDG_CONFIG_HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C",
+           "GIT_CONFIG_GLOBAL": os.path.join(tmp, "gitconfig"), "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "",
+           "SSH_ASKPASS_REQUIRE": "never", "SSH_ASKPASS": "/bin/false", "GIT_ALLOW_PROTOCOL": "http", "NO_PROXY": "*"}
+    ran = subprocess.run(["git", "-C", clone, "-c", "credential.helper=", "diff", *commits], env=env,
+                         stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    return (ran.stdout + ran.stderr).decode("utf-8", "replace")
+
+
+def _all_said(*argv):
+    """(The exit code of main(argv), its stdout, all it says): that and its stderr, and what a program it runs writes to
+    either past it."""
+    with tempfile.TemporaryFile() as held:
+        kept = [os.dup(fd) for fd in (1, 2)]
+        for stream in (sys.stdout, sys.stderr):
+            stream.flush()
+        try:
+            for fd in (1, 2):
+                os.dup2(held.fileno(), fd)
+            code, out, err = _call(*argv)
+        finally:
+            for fd, own in zip((1, 2), kept):
+                os.dup2(own, fd)
+                os.close(own)
+        held.seek(0)
+        return code, out, out + err + held.read().decode("utf-8", "replace")
+
+
+def _token_never_shown(tmp, name, where, run):
+    """No verb shows a credential in the address of a clone's origin, and none reaches that origin, for a clone made
+    without file contents and one made without folders: a user name that is a token, and a password. `where` makes of a
+    clone's path what git() takes, and run(clone, then) gives the arguments of a `compare` over it. The first form is
+    one git itself prints, where nothing stops it; the second it leaves out of its own message. Nor does any message of
+    git's reach what a verb says: all of that is its stdout."""
+    top, (then, now) = _served(tmp, "api", {SRC: "one\n", "x/ard.md": "one\n", "gone/ard.md": "g\n"}, (
+        {SRC: "two\n", "x/ard.md": "two\n"}, ("gone",)))
+    clones = {"unread": _cloned(top, "blobs", "--no-checkout", "--filter=blob:none"),
+              "not-compared": _cloned(top, "trees", "--no-checkout", "--filter=tree:0")}
+    told = False
+    with _refusing() as (server, had):
+        for form in ("%s@" % TOKEN, "someone:%s@" % TOKEN):
+            for state, clone in clones.items():
+                _fx(clone, "remote", "set-url", "origin", "http://%s%s/x.git" % (form, server))
+                if clone == clones["unread"] and form[0] == TOKEN[0]:
+                    _true(TOKEN in _plain_diff(tmp, clone, then, now) and had, "a plain git diff shows the credential")
+                had.clear()
+                git(where(clone), "cat-file", "-p", now + ":" + SRC)
+                reaches = bool(had)  # a git that heeds neither setting which keeps it from origin (case_git_asks_nothing)
+                if reaches and not told:
+                    print("     %s: this git reaches origin for what a clone lacks, whatever the program sets, so its "
+                          "requests are not counted" % name)
+                told = told or reaches
+                had.clear()
+                argv = run(clone, then)
+                code, out, said = _all_said("pages", "--repo", argv[2])
+                _eq((code, json.loads(out)["finished"], TOKEN in said, said), (0, 1, False, out), "pages, %s" % state)
+                code, out, said = _all_said(*argv)
+                _eq((code, TOKEN in said, said), (0, False, out), "compare, %s" % state)
+                got = json.loads(out)
+                _eq(got["pages"][0]["state"], state, "the page's state")
+                _eq([text for text in map(says, got["pages"][0]["causes"]) if TOKEN in text], [], "its sentences")
+                _eq([] if reaches else had, [], "requests to origin, %s" % state)
+
+
+def case_origin_token_never_shown(tmp):
+    """A credential in the address of a source clone's origin never reaches what the program says: _token_never_shown,
+    over a file changed, one gone and the folder of each, and a commit the clone lacks."""
+    _token_never_shown(tmp, "origin_token_never_shown", Clone, lambda clone, then: _project(tmp, {"U-1": "".join(
+        _ev("api", path, then) for path in (SRC, "gone/ard.md", "src", "gone", ".")) + _ev("api", SRC, OID_A)}, {
+            "api": clone}))
+
+
+def case_specs_token_never_shown(tmp):
+    """The same of the specs repository's, over an ard.md changed and one gone."""
+    _token_never_shown(tmp, "specs_token_never_shown", str, lambda clone, then: _project(tmp, {"U-1": "".join(
+        "\n  - { kind: artifact, path: %s, ref: %s }" % (path, then) for path in ("x/ard.md", "gone/ard.md"))}, {},
+        specs=clone))
+
+
 def case_started_in_utf8(tmp):
     """Run as a command runs it, under a locale whose codec is not UTF-8, the program starts itself again in Python's
     UTF-8 mode: a copy of backlog-lines.py that says the mode it is loaded in is loaded in both, and last in that one.
@@ -3498,7 +3611,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks, case_front_forms,
          case_front_out_of_form,
          case_front_same_as_verify, case_page_states, case_bad_args, case_writes_nothing, case_git_asks_nothing,
-         case_started_in_utf8, case_no_clone, case_no_default, case_source_twice, case_entry_form,
+         case_origin_token_never_shown, case_specs_token_never_shown, case_started_in_utf8, case_no_clone, case_no_default, case_source_twice, case_entry_form,
          case_compared_in_part, case_there_today_only,
          case_merged_branch_fresh_clone, case_force_pushed_new_clone, case_shallow, case_treeless,
          case_treeless_tree2, case_default_older, case_replaced, case_no_answer, case_no_file, case_link,
