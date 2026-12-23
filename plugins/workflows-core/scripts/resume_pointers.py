@@ -69,17 +69,19 @@ def _items(text):
 def about(text, commands):
     """What a report says of the pointer <text>: {title, key: the last its title names, role: the lane it ends on, at: its Last completed instant,
     None where that cannot be read, day: that line's date as it reads, or "", next: its Next step line, commands: [each
-    of <commands>, a set of full names, that this line names, the key after it or None], items: how many open items it
-    carries}."""
+    of <commands>, a set of full names, that this line names, the key after it or None], opens: whether the line opens
+    with one of them, items: how many items it carries}."""
     title = re.match(r"# Resume \u2014 (.+)", text)
     title = title.group(1).strip() if title else ""
     named, ahead = _WHOSE.findall(title.partition("(")[0]), " ".join(_block(text, "Next step"))
     stamp = _datetime(text) or ""
     ran = [("/" + m.group(1), _WHOSE.match(ahead, m.end())) for m in re.finditer(r"/([a-z0-9-]+:[a-z0-9-]+)[ \t`']*", ahead)]
+    first = re.match(r"[ `]*(/[a-z0-9-]+:[a-z0-9-]+)", ahead)
     return {"title": title or "no title", "key": named[-1] if named else None, "at": _instant(stamp),
             "role": title.rpartition("(")[2].rstrip(")") if title.endswith(")") else None,
             "day": stamp[:10] if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp) else "", "next": ahead,
             "commands": [(name, key.group(0) if key else None) for name, key in ran if name in commands],
+            "opens": bool(first) and first.group(1) in commands,
             "items": _items(text)}
 
 

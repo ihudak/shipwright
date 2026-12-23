@@ -175,11 +175,11 @@ The commit is built from the default branch's tree and pushed as `cleanup/resume
 
 - **Something of this work is still unmerged:** its own line in the report has its link, and one line says when to run the command again. Each command gates its own inputs, so the report says only which merge comes first: an unmerged specs pull request on a next command's own key is named before it (`merge #51, then <command>`), and one on a key above it after it (`merge #50 first where it needs what that carries`). One that was closed adds no merge. A branch with nothing left to merge is no merge that comes first.
 - **Nothing newly merged:** no next step is made up. `Next:` says what an unmerged item needs, or that nothing newly merged was found; where a key was given, the open resume pointers of its folder are named.
-- **Missed checks** (picked by the user). `next-phase-offer` routes an Epic through `/dev-workflows:conformance` and then `/security-workflows:scan` before its pull request merges. The script reads both for the unit's newest code pull request of `/implement` or `/fix` in each repository, leaving out closed ones. A check has not run where no conformance or scan record of the unit for that repository, a PRD run's and the security register's included, names a commit that holds the work its latest `implementation.md` block records. Where git cannot tell, the report says that instead. Where the unit has no code pull request here, and its `implementation.md` names a repository, one line says so, that its checks were not looked at, and where to run the command to look for the branches.
+- **Missed checks** (picked by the user). `next-phase-offer` routes an Epic through `/dev-workflows:conformance` and then `/security-workflows:scan` before its pull request merges. The script reads both for the unit's newest code pull request of `/implement` or `/fix` in each repository, leaving out closed ones. A check has not run where no conformance or scan record of the unit for that repository, a PRD run's and the security register's included, names a commit that holds the work its latest `implementation.md` block records. Where git cannot tell, the report says that instead. Where the unit has no code pull request here, and its `implementation.md` names a repository, one line says so, that its checks, conformance and the security scan, were not looked at, and where to run the command to look for the branches.
   - **That pull request has merged:** `/dev-workflows:conformance <EPIC>`, which traces merged work too, and `/security-workflows:scan <repo-path>` (Security Engineer), since a scan of the Epic refuses once its work has merged. The scan reads the checkout as it stands, so where the checkout was not brought to an up-to-date default branch, the line says to do that first. The step forward follows, and nothing is blocked.
   - **It has not:** the checks belong before its merge, as `/dev-workflows:conformance <EPIC>`, once however many repositories the Epic has, and `/security-workflows:scan <EPIC>` (Dev) from each. A PRD built whole gets the scan alone there, and no word on conformance, since its conformance run traces what has merged. The unit's next step is the first of them that has not run, or else that merge. Where nothing on that branch is left to merge, no check is listed, and the step is what the item needs.
-- **The open resume pointers** of the folder, the PRD's among them, one line each: whose, its date and its next step. A pointer's carry-forward items lean on each other: copied out one by one they misled the first trial, and counting those that name the unit hid the one that mattered most in the second. So none is copied and all are counted: `3 open items: read them before you act on it`.
-- **Then the step forward:** the *Next step* line of the unit's own newest open pointer, as it is written there, with the pointer's date. Where it names a check of work that has merged, the first check that has not run stands for it, in the form that still works.
+- **The open resume pointers** of the folder, the PRD's among them, one line each: whose, its date and its next step. A pointer's carry-forward items lean on each other: copied out one by one they misled the first trial, and counting those that name the unit hid the one that mattered most in the second. So none is copied and all are counted, as notes, since some only say what was decided: `3 notes: read them before you act on it`. A pointer's step stands whole up to 600 characters: cut shorter, the third trial's lost the only command it had.
+- **Then the step forward:** the *Next step* line of the unit's own newest open pointer, as it is written there, with the pointer's date, where it opens with a command, as `session-hygiene` §1 has it written; a condition behind the command stays. Any other line can ask for the very merge this run found, as one did in the third trial. It stands in the pointer's own line, and `Next:` says `what the resume pointer above still leaves to do`, and which pull request it names has merged. `Context:` then goes by the checks alone, since which of its commands comes next is a guess. Where the step is a check of work that has merged, the first check that has not run stands for it, in the form that still works.
 - **Where that has run since, or only other pointers are open in the folder**, `Next:` says that the resume pointers above say where the work stands. Every command of the family leaves a pointer, so an open one knows more than any routing table: in the second trial the table named a step done long ago, right under the PRD's pointer that named another.
 - **Only in a folder with no open pointer at all**: `next-phase-offer`'s routing for the unit's newest merged command, as it stands after the merge. An Epic implemented earlier gets no command: it goes into the condition of the PRD's step. Where the routing depends on an outcome the record does not hold, print each branch with its condition ("where the verdict was SUPPORTED: …") rather than guess one.
 - **Work with no key:** the pull requests of `/init-architecture`, `/harvest-decisions`, `/promote-decisions` and `/apply-decisions`, and of the documentation commands that work through a portal or its backlog. What follows is by the recorded command, as each command's own report says it. After a promotion: `/promote-decisions` again, which records what became of its ADRs, then `/apply-decisions`; where this run holds no ADR pull request of that command, `/apply-decisions` first. Each branch that rests on what only that run's report holds is printed with its condition. It leads only where no unit has a next step.
@@ -187,11 +187,13 @@ The commit is built from the default branch's tree and pushed as `cleanup/resume
 - **Context:** `session-hygiene` §2's rule, comparing the recorded command's role with those of the commands after `Next:` and of the checks: same role `/compact`, different role `/clear`.
 - **Several units:** the most recent that has a next step leads, and the others get one line each, save one whose step is the lead's.
 - **The report always has a `Next:` line.** Where the pipeline is done, it says so, and where the next command cannot be told, that and why.
-- A folder is named by its last component.
+- **Where nothing could be cleaned up**, each repository of merged work having been stopped, `Next:` is what unblocks the first of them, and the command again. That run says the rest, so this one leaves out the checks, the pointers and what else is waiting. A linked worktree is the exception: its two commands end the matter, and no later run would say it. A run that stops at a question is as short.
+- Each line that says to run the command again carries the key the user typed.
+- A folder is named by its last component, save in the line that heads its resume pointers, which gives its path in the specs repository: that is where the user goes to read one.
 
 ### What the user sees
 
-The script writes the report, each line of it under test. It is read in ten seconds: a repository is said once, with its pull requests under it; no line states a zero or repeats another. This is its output for an Epic whose design and code have merged:
+The script writes the report, each line of it under test, and the command prints it in one fenced block, which keeps its breaks and indents. It is read in ten seconds: a repository is said once, with its pull requests under it; no line states a zero or repeats another. This is its output for an Epic whose design and code have merged:
 
 ```
 After merge — PRD-12-3
@@ -203,14 +205,14 @@ code  ~/api — on main, up to date
 docs  ~/docs
   #22  OPEN — https://github.com/acme/docs/pull/22
 
-Run /workflows-core:after-merge again once #22 has merged.
+Run /workflows-core:after-merge PRD-12-3 again once #22 has merged.
 
 Not run on PRD-12-3's latest recorded work:
   /security-workflows:scan /home/ana/api (Security Engineer)
 
-Open resume pointers in PRD-PRD-12-orders/dev-workflows:
+Open resume pointers in specifications/PRD-PRD-12-orders/dev-workflows:
   resume/20261222T154210Z-3f9c21d0.md — PRD-12 / PRD-12-3 (dev), 2026-12-22: its next step stands below
-  resume/20261221T091500Z-77b0e4aa.md — PRD-12 (pm), 2026-12-21: next step: /docs-workflows:release-notes PRD-12 (PM); 1 open item: read it before you act on it
+  resume/20261221T091500Z-77b0e4aa.md — PRD-12 (pm), 2026-12-21: next step: /docs-workflows:release-notes PRD-12 (PM); 1 note: read it before you act on it
 
 Next: /dev-workflows:implement PRD-12-4 (Dev), next in the landing order — from the resume pointer of 2026-12-22
 Context: staying Dev → /compact; handing to the Security Engineer → /clear
