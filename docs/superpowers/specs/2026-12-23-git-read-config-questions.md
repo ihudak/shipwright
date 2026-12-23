@@ -51,3 +51,17 @@ When the family runs `git fetch` or `pull` on purpose in a repository, it runs t
 - **File it as an entry of its own, GIT-FETCH-CONFIG, with the measurement (Recommended).** This fix stays about reads.
 - **Join this fix.** The allowed transports are limited to those a remote may use, and `GIT_SSH_COMMAND` replaces `core.sshCommand`. A repository's credential helper still runs: clearing it would also clear the operator's own.
 - **Neither.** The entry's advice stands for it: read a foreign `.git/config` before opening the repository.
+
+## The maintainer's answers (2026-12-23)
+
+Asked by the main controller in two pickers, each question standing on its own; every answer is the recommended option.
+
+- **D1:** one shared `git-read.py`, a module scripts import and a command prose runs, copied under the copied-scripts rule.
+- **D2:** every read in every repository, the family's own throwaway repositories aside.
+- **D3:** every filter driver off on every read; a filter-defined read checks `check-attr` first and reports a filtered path as unreadable.
+- **D4:** reads only; writes keep the repository's hooks and filters.
+- **D5:** all of the prose, after the scripts: clones and the working folder first, then the specs-repository reads, one plugin per batch.
+- **D6:** a separate entry, GIT-FETCH-CONFIG.
+- **Landing (asked with D5 and D6):** small pieces, each pushed straight to `main` as soon as its checks pass, and only if `main` has not moved since; fewer files per piece, fewer collisions with other sessions' merges.
+
+The planner's rulings P1–P6 (the design's §6) stand; the maintainer overturned none.
