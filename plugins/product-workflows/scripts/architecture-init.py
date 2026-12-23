@@ -36,6 +36,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -785,6 +786,16 @@ def selftest():
         code, out, err = cli("--foundation", answers(), "--root", os.path.join(tmp, "blocked"))
         check(code == 2 and tree(os.path.join(tmp, "blocked")) == ["tests"], "foundation_writes_nothing_where_it_cannot_write_all: %s %r" % (err, tree(os.path.join(tmp, "blocked"))))
 
+    if os.name == "posix" and os.getuid():
+        with tempfile.TemporaryDirectory() as tmp:
+            put(tmp, {"README.md": "mine\n", "answers.json": json.dumps(A)})
+            os.chmod(os.path.join(tmp, "README.md"), 0o444)
+            before = tree(tmp)
+            code, _, err = cli("--foundation", os.path.join(tmp, "answers.json"), "--root", tmp, "--replace", "README.md")
+            check(code == 2 and "README.md" in err and tree(tmp) == before, "foundation_writes_all_or_nothing: %s %r" % (err, tree(tmp)))
+            code, _, err = cli("--foundation", os.path.join(tmp, "answers.json"), "--root", tmp, "--replace", "nope.md")
+            check(code == 2 and "nope.md" in err and tree(tmp) == before, "foundation_refuses_an_unknown_replace: %s" % err)
+
     # --- the state of the target
     with tempfile.TemporaryDirectory() as tmp:
         def look(name):
@@ -832,6 +843,24 @@ def selftest():
         check(look("old").get("branch") == "", "state_detached")
         r = remote("kb", files={"radar/radar.yaml": "entries: []\n", "docs/adr/0001-x.md": "# x\n", "docs/adr/notes.txt": "x"})
         check(look("kb").get("sources") == ["docs/adr/0001-x.md", "radar/radar.yaml"], "state_existing: %r" % look("kb"))
+        for name, path in (("cat", "catalog.yaml"), ("idx", "index.json")):
+            remote(name, files={path: "x\n"})
+            check(look(name).get("sources") == [path], "state_existing by its catalog: %r" % look(name))
+        r = remote("own-adrs", files={"docs/adr/0001-x.md": "# x\n", "src/a.js": "x\n"})
+        got = look("own-adrs")
+        check((got.get("sources"), got.get("adrs"), got.get("other")) == ([], ["docs/adr/0001-x.md"], ["src/a.js"]), "state_adrs_alone_are_no_architecture_repository: %r" % got)
+        # a name with an accent, as each system stores it, is no change
+        for form in ("NFC", "NFD"):
+            r = remote("accent-" + form, files={unicodedata.normalize(form, "l\u00f6sung/\u00e9.md"): "x\n"})
+            check(look("accent-" + form).get("dirty") == [], "state_accented_names %s: %r" % (form, look("accent-" + form).get("dirty")))
+        # nothing committed here, and origin has the branch
+        r = os.path.join(tmp, "hollow-here")
+        init(r)
+        git(r, "remote", "add", "origin", os.path.join(tmp, "code-src.git"))
+        remote("code-src")
+        git(r, "fetch", "-q", "origin")
+        got = look("hollow-here")
+        check((got.get("commit"), got.get("origin")) == (None, "ok"), "state_origin_has_what_this_clone_lacks: %r" % got)
         r = remote("code", files={"package.json": "{}\n", "src/a.js": "x\n", "README.md": "x\n"})
         got = look("code")
         check(got.get("other") == ["package.json", "src/a.js"] and got.get("other_count") == 2, "state_code: %r" % got)
@@ -881,6 +910,15 @@ def selftest():
         git(r, "branch", "-q", "-D", "another")
         got = look("trunk")
         check((got.get("default"), got.get("sources"), got.get("pending")) == ("trunk", [], ["docs/init-4"]), "state_another_name_on_the_runs_branch: %r" % got)
+        # stopped before its first commit
+        r = os.path.join(tmp, "early")
+        init(r, "trunk")
+        commit(r, {"README.md": "x"})
+        git(r, "switch", "-q", "-c", "a-name-of-mine")
+        check(look("early").get("default") == "a-name-of-mine", "state_a_branch_of_the_user_s")
+        put(r, {"index.yaml": "artifacts: []\n", "applied.yaml": "applied: []\n"})
+        got = look("early")
+        check((got.get("default"), got.get("branch"), got.get("dirty")) == ("trunk", "a-name-of-mine", ["applied.yaml", "index.yaml"]), "state_stopped_before_its_first_commit: %r" % got)
         r = remote("gone")
         git(r, "switch", "-q", "-c", "docs/init-5")
         commit(r, {"index.yaml": "artifacts: []\n", "applied.yaml": "applied: []\n"})
@@ -982,7 +1020,7 @@ def selftest():
         check(sorted((p["file"], p["line"]) for p in odd["problems"]) == [("Dockerfile", 2), ("Dockerfile", 3), ("package.json", 1)], "inv_says_which_names_it_refused: %r" % odd["problems"])
         check(not re.search("ghp_S|hunter2|tok", json.dumps(out)) and out["repos"][0]["name"] == "acme-api", "inv_no_credential: %r" % out)
         check([t["package"] for t in out["technologies"] if t.get("own")] == ["own-lib", "shop"], "inv_own_packages_are_marked: %r" % out["technologies"])
-        check({k: v[1][0][0] for k, v in got.items() if k not in ("own-lib", "shop")} == {"ui": "git+https URL", "tar": "https URL", "ssh": "URL", "@preact/compat": "^17", "vue": "^3.5.0", "next": "", "odd": ""}, "inv_versions: %r" % got)
+        check({k: v[1][0][0] for k, v in got.items() if k not in ("own-lib", "shop")} == {"ui": "git+https URL", "tar": "https URL", "ssh": "URL", "@preact/compat": "^17", "vue": "^3.5.0", "next": "^19", "odd": ""}, "inv_versions: %r" % got)
         check([scan({"README.md": "x"}, origin="https://h.example/r.git?token=tok")[1]["repos"][0]["name"], scan({"README.md": "x"}, origin="git@h:acme/shop.git")[1]["repos"][0]["name"]] == ["acme-api", "shop"], "inv_repo_name_is_a_name")
         # text as people's tools write it
         r = os.path.join(tmp, "enc")
@@ -999,8 +1037,8 @@ def selftest():
         check({k: got.get(k) for k in ("black", "django", "flask", "uvicorn", "redis", "vue")} == {"black": [("==24", "dev-requirements.txt", 1)], "django": [("==5.2", "a/requirements.txt", 1)],
               "flask": [("==3.0", "a/requirements.txt", 2)], "uvicorn": [("==0.30", "a/requirements.txt", 3)], "redis": [("", "a/requirements.txt", 6)], "vue": [("3", "package.json", 1)]}, "inv_text: %s %r" % (err, got))
         check({k: v[1] for k, v in said(out, "container").items()} == {"golang": [("1.25", "Dockerfile", 1)], "composer": [("2", "Dockerfile", 6)], "node": [("26", "Dockerfile-dev", 1)],
-              "postgres": [("16", "compose.yml", 2)], "nats": [("2", "compose.yml", 11)]}, "inv_images: %r" % said(out, "container"))
-        check(sorted((p["file"], p["line"]) for p in out.get("problems", [])) == [("compose.yml", 6), ("compose.yml", 7), ("compose.yml", 9), ("compose.yml", 13), ("requirements.txt", 0)], "inv_says_what_it_lost: %r" % out.get("problems"))
+              "postgres": [("16", "compose.yml", 2)], "mysql": [("", "compose.yml", 9)], "nats": [("2", "compose.yml", 11)]}, "inv_images: %r" % said(out, "container"))
+        check(sorted((p["file"], p["line"]) for p in out.get("problems", [])) == [("compose.yml", 6), ("compose.yml", 7), ("compose.yml", 13), ("requirements.txt", 0)], "inv_says_what_it_lost: %r" % out.get("problems"))
         check([t["package"] for t in out["technologies"] if t.get("own")] == (["mypkg"] if "attrs" in got else []), "inv_own_python_package: %r" % got)
         _, out = scan({"compose.yaml": "services:\n  image:\n    image: !!str rabbit:4\n    environment:\n      image: envimg\n    labels:\n      - image: listed\n    build_note: x\n  app:\n    command: >-\n      run\n      image: folded\n    configs:\n      - content: |\n          image: inside\n"
                        "  g: {\n    image: redis:7,\n    restart: always }\n  h:\n    # image: commented\n    image: 'last:1'\nconfigs:\n  c:\n    image: nosvc\n",
@@ -1026,6 +1064,53 @@ def selftest():
         init(os.path.join(tmp, "hollow"))
         code, _, err = cli("--inventory", r, os.path.join(tmp, "hollow"))
         check(code == 2 and "hollow" in err, "inv_names_the_clone_it_cannot_read: %s" % err)
+
+        # what people's repositories hold beside the usual
+        FILES = {"package.json": '{"dependencies": {"react": "19"}}', "apps/vendor/package.json": '{"dependencies": {"express": "npm:4.21.0", "chalk": "npm:^5.3.0", "zod": "npm:@scope/zod@^3"}}',
+                 "apps/vendor/Dockerfile": "FROM node:26\n", "php/composer.json": '{"require": {"a/b": "dev-feature/login", "c/d": "dev-feat#x/y as 1.0"}}', "php/vendor/e/f/composer.json": '{"require": {"no/no": "1"}}',
+                 "go/go.mod": "module x\n", "go/vendor/g/package.json": '{"dependencies": {"nono": "1"}}', "lib/vendor/composer/installed.json": "{}", "lib/vendor/h/package.json": '{"dependencies": {"nonono": "1"}}',
+                 "py/requirements.in": "django>=5\n-e git+https://u:tok@h.example/x.git@v1#egg=ours\ngit+https://u:tok@h.example/y.git\n", "production.yml": "services:\n  web:\n    image: caddy:2\n",
+                 "config/services.yaml": "services:\n  App\\\\X:\n    arguments: [\n", "infra/main.tf": "x\n", "CMakeLists.txt": "x\n", "k8s/list.yml": "a: 1\n",
+                 "Dockerfile": "ARG PY\nFROM python:${PY}\nRUN --mount=type=bind,from=golang:1.23,source=/a,target=/b true\nRUN --mount=type=cache,target=/x --mount=from=busybox:1,type=bind y\n",
+                 "compose.yml": "services:\n  db:\n    image: postgres:${PG_VERSION}\n  es:\n    image: elasticsearch:${ES:?set}\n  r:\n    image: ${REG}/redis:7\n",
+                 "u/pyproject.toml": '[project]\nname = "u"\ndynamic = ["dependencies"]\n[tool.setuptools.dynamic]\ndependencies = {file = ["deps.list"]}\n[tool.uv]\ndev-dependencies = ["ruff>=1"]\n'
+                                     '[tool.pdm.dev-dependencies]\nt = ["pytest>=9"]\n[tool.hatch.envs.default]\ndependencies = ["mypy"]\nextra-dependencies = ["black"]\n'}
+        r, out = scan(FILES)
+        got = {k: v[1][0][0] for k, v in said(out).items()}
+        want = {"react": "19", "express": "4.21.0", "chalk": "^5.3.0", "@scope/zod": "^3", "node": "26", "a/b": "dev-feature/login", "c/d": "dev-feat#x/y as 1.0", "django": ">=5", "ours": "git+https URL", "caddy": "2",
+                "python": "", "golang": "1.23", "busybox": "1", "postgres": "", "elasticsearch": ""}
+        try:
+            import tomllib  # noqa: F401
+            want.update(ruff=">=1", pytest=">=9", mypy="", black="")
+        except ImportError:
+            pass
+        check(got == want, "inv_nothing_goes_missing: %r" % {k: (got.get(k), want.get(k)) for k in set(got) | set(want) if got.get(k) != want.get(k)})
+        check("tok" not in json.dumps(out), "inv_no_credential_in_a_git_requirement")
+        check([u["path"] for u in out["unread"] if u["path"] != "u/pyproject.toml"] == ["CMakeLists.txt", "go/go.mod", "infra/main.tf"], "inv_unread_kinds: %r" % out["unread"])
+        check([(p["file"], p["line"]) for p in out["problems"] if p["file"] != "u/pyproject.toml"] == [("compose.yml", 7), ("py/requirements.in", 3)], "inv_problems: %r" % out["problems"])
+        check("caddy" not in said(scan({"config/services.yaml": "services:\n  a:\n    class: x\n"})[1]), "inv_a_services_file_that_is_no_compose_file")
+        # versions that stand in a catalog
+        _, out = scan({"package.json": json.dumps({"workspaces": {"packages": ["a"], "catalog": {"bun": "^1"}, "catalogs": {"t": {"vite": "^7"}}},
+                       "dependencies": {"next": "catalog:", "vue": "catalog:v3", "bun": "catalog:", "vite": "catalog:t", "lost": "catalog:x"}}),
+                       "pnpm-workspace.yaml": 'catalog:\n  next: ">=18 <20"\ncatalogs:\n  v3:\n    vue: ^3.5  # c\n', ".yarnrc.yml": "catalog:\n  other: 1\n"})
+        got = {k: v[1][0][0] for k, v in said(out).items()}
+        check(got == {"next": ">=18 <20", "vue": "^3.5", "bun": "^1", "vite": "^7", "lost": ""} and [p["kind"] for p in out["problems"]] == ["unknown-version"], "inv_catalogs: %r %r" % (got, out["problems"]))
+        # a signed commit where the user shows signatures; a clone with no origin that stands on another branch; origin's branch, not the checkout's
+        r, _ = scan({"package.json": '{"dependencies": {"old": "1"}}'})
+        git(r, "config", "log.showSignature", "true")
+        git(r, "switch", "-q", "-c", "work")
+        commit(r, {"package.json": '{"dependencies": {"new": "1"}}'})
+        code, out, err = cli("--inventory", r)
+        check(code == 0 and list(said(out)) == ["old"], "inv_reads_the_default_branch_of_a_clone_with_no_origin: %s %r" % (err, list(said(out))))
+        o = r + "-o"
+        subprocess.run(["git", "clone", "-q", "--branch", "main", r, o], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            git(o, "config", k, v)
+        git(o, "remote", "set-head", "origin", "main")
+        commit(o, {"package.json": '{"dependencies": {"ahead": "1"}}'})
+        check(list(said(cli("--inventory", o)[1])) == ["old"], "inv_reads_origin_s_branch_not_head")
+        _, out = scan({"package.json": '{"optionalDependencies": {"o": "1"}, "devDependencies": {"both": "1"}}', "b/package.json": '{"dependencies": {"both": "1"}}'})
+        check({k: v[0] for k, v in said(out).items()} == {"o": "runtime", "both": "runtime"}, "inv_optional_and_promoted: %r" % said(out))
 
         # --- the radar
         inv = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}, {"name": "acme-web", "commit": "def5678", "date": "2026-12-21"}],
