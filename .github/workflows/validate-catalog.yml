@@ -293,6 +293,13 @@ jobs:
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
 
+      - name: Self-test the merge request a push opens
+        # On a GitLab origin it pushes a branch so that the push opens the merge request. Its
+        # failure modes are silent: another host taken for GitLab by its name, a title or a text
+        # written over what a person wrote on an open request, or a request reported that is not
+        # there. The server is a stand-in that prints what a real one printed.
+        run: python3 plugins/workflows-core/scripts/forge.py --selftest
+
       - name: Self-test the key discovery
         # /document and /release-notes run the whole-key commit scan, its probe and the optional
         # GitHub pull-request search with it. A boundary that matches a longer key, or a search

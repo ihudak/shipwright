@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.104.1] — 2026-12-23
+
+With `workflows-core` 1.128.0.
+
+### Changed
+
+- The pages say what a specs or an architecture repository on GitLab gets: the push opens the merge request, and `gh` is not needed.
+
 ## [3.104.0] — 2026-12-23
 
 With `workflows-core` 1.126.0.

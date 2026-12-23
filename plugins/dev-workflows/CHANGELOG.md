@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.75.0] — 2026-12-23
+
+With `workflows-core` 1.128.0.
+
+### Added
+
+- **On GitLab the push opens the merge request** for `/implement`, `/fix`, `/vuln` and `/upgrade`, with its title and text and no `gh` or token; a blocked run's is a draft. A push cannot post a comment, so on a request that was open already the outcome line says to post the DO-NOT-MERGE line by hand.
+
 ## [4.74.0] — 2026-12-23
 
 With `workflows-core` 1.126.0.
