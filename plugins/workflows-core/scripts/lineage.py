@@ -489,15 +489,18 @@ def _write_record(doc, upstreams=None, accepted=None):
 # --------------------------------------------------------------------------- subcommands
 
 def capture(specs, ref, from_ref, from_disk):
-    """Each input's path, blob id, Version, and at_ref, the blob ref holds at that path now or None (moved): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
+    """Each input's path, blob id, Version, at_ref, the blob ref holds at that path now or None (moved), and ref_commit, the
+    commit ref stands at now or None (_landed): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
     the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path."""
     out = []
+    rc, head = _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
+    ref_commit = head.decode().strip() if rc == 0 else None
     for path in from_ref:
         blob = _blob_at(specs, ref, path)
         if blob is None:
             raise LineageError(f"{path} is not on {ref}")
         text = _cat_blob(specs, blob) or ""
-        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob, "taken": True})
+        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob, "ref_commit": ref_commit, "taken": True})
     with _Adder(specs) as adder:
         for path in from_disk:
             data = _read_input(specs, path)
@@ -505,7 +508,7 @@ def capture(specs, ref, from_ref, from_disk):
             if _read_input(specs, path) != data:
                 raise LineageError(f"{path} changed while it was captured; capture it again")
             out.append({"path": path, "blob": blob, "version": _version_any(path, data.decode("utf-8", "replace")),
-                        "at_ref": _blob_at(specs, ref, path)})
+                        "at_ref": _blob_at(specs, ref, path), "ref_commit": ref_commit})
     return out
 
 
@@ -1182,18 +1185,45 @@ def _was_at(specs, ref, path, blob):
     return blob in _held(specs, ref, path)
 
 
+def _landed(specs, ref, captured, doc):
+    """The documents ref gained since the capture that <doc> would have been built from: of a kind its kind takes, in a folder
+    the run reads an input in, its own, or one's grounding/, and none the run read. One of doc's own kind beside it is none."""
+    import unicodedata
+    takes = kinds()[kind_of(doc)].get("takes") if doc and kind_of(doc) else None
+    then = next((e["ref_commit"] for e in captured if e.get("ref_commit")), None)
+    if not takes or then is None:
+        return []
+    doc = os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")
+    read = {unicodedata.normalize("NFC", p) for p in [doc] + [e["path"] for e in captured]}
+    folders = {posixpath.dirname(p).removesuffix("/grounding") for p in read} - {""}
+    out = []
+
+    def names(at, folder):
+        tree = _blob_at(specs, at, folder)
+        rc, text = _git(specs, "ls-tree", "-z", "--name-only", tree) if tree else (1, b"")
+        return {unicodedata.normalize("NFC", n) for n in text.decode("utf-8", "replace").split("\0") if n}
+
+    for folder in folders | {f + "/grounding" for f in folders}:
+        for name in names(ref, folder) - names(then, folder):
+            path = f"{folder}/{name}"
+            if kind_of(name) in takes and path not in read and (kind_of(name), folder) != (kind_of(doc), posixpath.dirname(doc)):
+                out.append(path)
+    return sorted(out)
+
+
 def moved(specs, ref, captured, doc=None):
-    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone}. An
+    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone, landed}. An
     input is moved where ref's blob is not the copy the run read and either is not the one it held at the capture or that
     copy is an older one of ref's own, read from a checkout behind it; and a live item differs between that copy -- or,
     where the clone holds no such blob, the capture's default-branch copy -- and ref's. A copy that carried edits of its own
     branch, or that ref did not hold at all, is marked `amended`, and its items are those the default branch changed since
     the capture: read against that copy, its own edits would show as the branch's withdrawals. Where ref held none then, it
-    is marked `new_there` too, and no item is listed. gone lists each the branch held then and holds no longer.
+    is marked `new_there` too, and no item is listed. gone lists each the branch held then and holds no longer; landed, each
+    document it gained that the run would have read (_landed).
     With doc, the document the run writes, records at an altitude its kind does not consume are left out, as check does."""
     _need_ref(specs, ref)
     altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
-    out = {"moved": [], "gone": []}
+    out = {"moved": [], "gone": [], "landed": _landed(specs, ref, captured, doc)}
     for e in captured:
         cur, was = _blob_at(specs, ref, e["path"]), _at_ref(e)
         if cur == e["blob"]:
@@ -1228,7 +1258,7 @@ def recapture(specs, captured, shown, paths):
     for path in paths:
         if _cat_blob(specs, now[path]["blob"]) is None:
             raise LineageError(f"{path}: this clone does not hold the copy that was listed")
-    return [dict(path=e["path"], blob=now[e["path"]]["blob"], version=now[e["path"]].get("version"), at_ref=now[e["path"]]["blob"], taken=True)
+    return [dict(e, blob=now[e["path"]]["blob"], version=now[e["path"]].get("version"), at_ref=now[e["path"]]["blob"], taken=True)
             if e["path"] in paths else e for e in captured]
 
 
@@ -2741,7 +2771,7 @@ def test_moved_since_the_capture():
         r.write(ard, ARD)
         r.commit()
         cap = capture(r.root, "main", [r.prd], [r.spec, ard])
-        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": []}, str(moved(r.root, "main", cap)))
+        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []}, str(moved(r.root, "main", cap)))
         _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
         _edit(r, ard, "**Rule:** one gateway.", "**Rule:** two gateways.")
         got = moved(r.root, "main", cap)
@@ -2752,7 +2782,7 @@ def test_moved_since_the_capture():
         r.run("rm", "-q", ard)
         r.commit()
         got = moved(r.root, "main", cap)
-        _check("an input gone from the branch", got == {"moved": [], "gone": [ard]}, json.dumps(got))
+        _check("an input gone from the branch", got == {"moved": [], "gone": [ard], "landed": []}, json.dumps(got))
     _with_repo(body)
 
     def local(r):
@@ -2761,10 +2791,10 @@ def test_moved_since_the_capture():
         new = f"{r.dir}/epic.md"
         r.write(new, EPIC)                                                      # a file no commit holds
         cap = capture(r.root, "main", [], [r.prd, new])
-        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": []},
+        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []},
                str(moved(r.root, "main", cap)))
         r.commit()
-        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": []}, str(moved(r.root, "main", cap)))
+        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []}, str(moved(r.root, "main", cap)))
         _edit(r, r.prd, "within two minutes", "within three minutes")
         got = moved(r.root, "main", cap)
         _check("then moved on", [(m["path"], m["changed"]) for m in got["moved"]] == [(r.prd, ["[AC#4]"])], json.dumps(got))
@@ -2827,6 +2857,39 @@ def test_an_older_copy_behind_a_merge():
         r.run("commit", "-q", "--amend", "-m", "m")
         told("one a merge alone wrote", r, mine)
     _with_repo(written)
+
+
+def test_a_document_that_lands_while_the_run_works():
+    """moved names each document of a kind the run's own is built from that the default branch gained since the capture in a
+    folder the run reads: not one that stood then unread, one the run read from its own branch, one below or beside the
+    run's document, nor another Epic's; and, of a capture an earlier release took, none."""
+    def land(r, *names):
+        for name in names:
+            _write_bytes(r, f"{r.dir}/{name}", ARD.encode())
+        r.commit()
+
+    def body(r):
+        r.chain()
+        land(r, "ard-old.md")
+        r.write(f"{r.dir}/ard-mine.md", ARD)
+        cap = capture(r.root, "main", [], [r.prd, f"{r.dir}/ard-mine.md"])
+        own, epics = os.path.join(r.root, r.spec), f"{r.dir}/EPIC-PRD-1-01-cards"
+        _check("nothing landed", moved(r.root, "main", cap, own)["landed"] == [])
+        land(r, "ard.md", "grounding/code-grounding.md", "threat-model.md", "notes.md", "EPIC-PRD-1-01-cards/ard.md", "EPIC-PRD-1-01-cards/ard-mail.md", "EPIC-PRD-1-01-cards/epic.md")
+        got = moved(r.root, "main", cap, own)
+        _check("for the PRD's specification", got == {"moved": [], "gone": [], "landed": [f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"]}, json.dumps(got))
+        got = moved(r.root, "main", cap, os.path.join(r.root, epics, "specification.md"))["landed"]
+        _check("for an Epic's, its own folder too", got == [f"{epics}/ard-mail.md", f"{epics}/ard.md", f"{epics}/epic.md", f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"], str(got))
+        got = moved(r.root, "main", cap, os.path.join(r.root, epics, "ard.md"))["landed"]
+        _check("for an Epic's ARD, the PRD's and none beside it", got == [f"{epics}/epic.md", f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"], str(got))
+        got = moved(r.root, "main", cap, os.path.join(r.root, r.design))["landed"]
+        _check("for a design", got == [f"{r.dir}/ard.md", f"{r.dir}/threat-model.md"], str(got))
+        _check("with no document", moved(r.root, "main", cap)["landed"] == [])
+        _check("an earlier release's capture", moved(r.root, "main", [{k: v for k, v in e.items() if k != "ref_commit"} for e in cap], own)["landed"] == [])
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        again = recapture(r.root, cap, moved(r.root, "main", cap, own), [r.prd])
+        _check("still named after a change is taken in", len(moved(r.root, "main", again, own)["landed"]) == 2, str(again))
+    _with_repo(body)
 
 
 def test_moved_reads_at_the_documents_altitude():
