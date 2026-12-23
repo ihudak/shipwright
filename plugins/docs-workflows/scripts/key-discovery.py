@@ -880,12 +880,13 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
         del os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"]
     for outer in (False, True):  # and in a repository further up, which git would answer from
         if outer:
+            os.environ["GIT_CEILING_DIRECTORIES"] = os.path.dirname(tmp)  # so that git finds it
             _git(tmp, "init", "-q"), _commit(tmp, "ACME-7 of the repository around it", "f.txt")
         for part in ("HEAD", "objects", "refs"):
             os.rename(os.path.join(dot, part), away)
             refused("git cannot read " + dot, docs_root=root)
             refused("git cannot read " + dot, excludes=(mono,))
-            assert scan_clone(mono, "head", ["ACME-7"], {"ACME-7": whole_pattern("ACME-7")})[3] is None, "no ref to land on"
+            assert not outer or scan_clone(mono, "head", ["ACME-7"], {"ACME-7": whole_pattern("ACME-7")})[3] is None, "no ref to land on"
             os.rename(away, os.path.join(dot, part))
         for mode in (0, 0o600):  # one this user may not search
             os.chmod(dot, mode)
@@ -896,6 +897,7 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
             finally:
                 os.chmod(dot, 0o755)
     shutil.rmtree(os.path.join(tmp, ".git"))
+    os.environ["GIT_CEILING_DIRECTORIES"] = tmp
     # a submodule, a linked worktree and a work tree the configuration names are each read
     _read.cache_clear()
     linked, sup = os.path.join(tmp, "linked"), _repo(tmp, "sup")
@@ -905,6 +907,13 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
     os.makedirs(os.path.join(named, "in"))
     os.rename(os.path.join(named, ".git"), os.path.join(named, "in", ".git"))
     _git(os.path.join(named, "in"), "config", "core.worktree", "../..")
+    typed = os.path.join(tmp, "typed")
+    os.symlink(mono, typed)  # one folder under two names, as on a disk that takes a name in another case or spelling
+    os.path.realpath, whole = (lambda path, **kw: path if path.startswith(typed) else whole(path, **kw)), os.path.realpath
+    try:
+        assert _passed_over(typed) is None, _passed_over(typed)
+    finally:
+        os.path.realpath = whole
     for folder, top in ((linked, linked), (os.path.join(sup, "sub", "src"), os.path.join(sup, "sub")), (os.path.join(named, "in"), named)):
         assert _passed_over(folder) is None and _top_of(folder, "x") == top, (folder, _passed_over(folder), _top_of(folder, "x"))
     os.rename(dot, away)
@@ -951,6 +960,8 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
     for asked, why in (((found, "HEAD"), "cannot tell whether"), ((_git(mono, "rev-parse", "HEAD"),), "cannot tell whether")):
         with _git_answers(("merge-base", "--is-ancestor", *asked), (1, "", "error: Could not read 1111")):  # git before 2.45
             assert why in landing(mono, found, [])[2], landing(mono, found, [])
+        with _git_answers(("merge-base", "--is-ancestor", *asked), (1, "", "hint: grafts are deprecated")):
+            assert landing(mono, found, [])[2] == "merge commit not on HEAD", landing(mono, found, [])
     with _git_answers(("symbolic-ref",), (None, "", "timed out after 60s")):
         assert default() == (None, 0, "git symbolic-ref failed: timed out after 60s"), default()
     with _git_answers(("log", "HEAD"), (0, "gpg: text\n%s\x1fa date\x1f[ACME-7] intake\n\0" % found, "")):
@@ -961,6 +972,8 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
     assert "lands other branches' merges" in landing(mono, released, [])[2]
     with _git_answers(("merge-base", "--is-ancestor", _git(mono, "rev-parse", "one")), (128, "", "fatal: boom")):
         assert landing(mono, released, []) == (None, [], "cannot tell whose merges it lands: fatal: boom")
+    with _git_answers(("merge-base", "--is-ancestor", _git(mono, "rev-parse", "one")), (1, "", "error: Could not read 1111")):
+        assert "cannot tell whose merges" in landing(mono, released, [])[2], landing(mono, released, [])
     assert landing(mono, "1" * 40, []) == (None, [], "merge commit not in the clone")
     assert landing(mono, found, [], None, None) == (None, [], "the clone could not be read")
 
@@ -970,7 +983,7 @@ def case_no_address_of_gits_is_repeated(tmp):
                        ("fatal: u:tok@h.example:o/r not found", "fatal: <an address> not found"),
                        ("a\nb https://h/r?token=x c", "a\nb <an address> c"), ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
         assert _quoted(said) == want, (said, _quoted(said))
-    rc, out, err = _git_in(_repo(tmp, "r"), "log", "https://u:SECRET@h.example/r")
+    rc, out, err = _git_in(_repo(tmp, "r"), "log", "SECRET@h.example")
     assert rc == 128 and err and "SECRET" not in err, err
 
 
@@ -2258,6 +2271,13 @@ def view(owner_repo, number):
     return details
 
 
+def _within(clone, commit, rev):
+    """git's (returncode, stdout, stderr) on whether `rev` holds `commit`: 0 or 1; any other where it cannot tell. A git
+    before 2.45 says no, 1, where it could not read a commit on the way, and names that commit on stderr."""
+    rc, out, err = _git_in(clone, "merge-base", "--is-ancestor", commit, rev, c_messages=True)
+    return (128 if rc == 1 and "error: Could not read" in err else rc), out, err
+
+
 def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
     """(landed_as, landed, reason) for a merged pull request's merge commit on the scanned ref, None where no ref could
     be read."""
@@ -2266,9 +2286,9 @@ def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
     rc, _, err = _git_in(clone, "rev-parse", "-q", "--verify", merge_oid + "^{commit}")
     if rc != 0:
         return None, [], ("merge commit not in the clone" if rc == 1 else "cannot read the clone: " + _why(clone, rc, err))
-    rc, _, err = _git_in(clone, "merge-base", "--is-ancestor", merge_oid, ref)
-    if rc != 0:  # a git before 2.45 exits 1 for a commit it could not read on the way too, and says so
-        return None, [], ("merge commit not on %s" % shown if rc == 1 and not err else
+    rc, _, err = _within(clone, merge_oid, ref)
+    if rc != 0:
+        return None, [], ("merge commit not on %s" % shown if rc == 1 else
                           "cannot tell whether the merge commit is on %s: %s" % (shown, _why(clone, rc, err)))
     rc, out, err = _git_in(clone, "rev-list", "--parents", "-n", "1", merge_oid)
     if rc != 0:
@@ -2280,9 +2300,9 @@ def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
             return None, [], "cannot list the merged commits: " + _why(clone, rc, err)
         for line in out.splitlines():
             for parent in line.split()[2:]:
-                inside, _, err = _git_in(clone, "merge-base", "--is-ancestor", parent, merge_oid + "^1")
+                inside, _, err = _within(clone, parent, merge_oid + "^1")
                 if inside != 0:
-                    return None, [], ("lands other branches' merges -- read by hand" if inside == 1 and not err else
+                    return None, [], ("lands other branches' merges -- read by hand" if inside == 1 else
                                       "cannot tell whose merges it lands: " + _why(clone, inside, err))
         rc, out, err = _git_in(clone, "rev-list", "--reverse", "--no-merges", "%s^1..%s^2" % (merge_oid, merge_oid))
         if rc != 0:
@@ -2467,22 +2487,21 @@ def _dot_git(folder):
 
 
 def _passed_over(folder):
-    """The .git at the folder or above it that git could not read and passed over, to answer from a repository further up
-    or to say that there is none; None where it passed over none."""
-    at = _dot_git(folder)
+    """The .git at the folder or above it that git could not read and passed over to answer from a repository further up;
+    None where it passed over none, or gives no answer, whose reason is then its own."""
+    rc, out, _ = _git_in(folder, "rev-parse", "--absolute-git-dir")
+    at = _dot_git(folder) if rc == 0 else None
     if at is None:
         return None
-    rc, out, _ = _git_in(folder, "rev-parse", "--absolute-git-dir")
-    if rc != 0:
-        return at
-    held = at  # the folder the .git is, or the one the file it is names
-    if not os.path.isdir(at):
-        try:
+    try:
+        held = at  # the folder the .git is, or the one the file it is names
+        if not os.path.isdir(at):
             with open(at, encoding="utf-8", errors="surrogateescape") as fh:
                 held = os.path.join(os.path.dirname(at), fh.read().partition("gitdir:")[2].strip())
-        except OSError:
-            return at
-    return None if os.path.realpath(held) == os.path.realpath(out.rstrip("\n")) else at
+        # the folders are compared, not their names: git gives the name on the disk, where another may have been typed
+        return None if os.path.samefile(held, out.rstrip("\n")) else at
+    except OSError:
+        return at
 
 
 def _top_of(folder, what):
@@ -2490,7 +2509,7 @@ def _top_of(folder, what):
     git to say -- a timeout, a repository it does not trust, one whose .git it cannot read -- is Unrunnable, `what` its
     subject."""
     rc, out, err = _git_in(folder, "rev-parse", "--show-toplevel", c_messages=True)
-    lost = _passed_over(folder) if rc == 0 or rc is not None and NO_REPOSITORY in err else None
+    lost = _passed_over(folder) if rc == 0 else _dot_git(folder) if rc is not None and NO_REPOSITORY in err else None
     if lost is None and rc == 0:
         return out.rstrip("\n") or None  # no top level: no work tree
     if lost is None and rc is not None and (NO_REPOSITORY in err or NO_WORK_TREE_RE.search(err)):

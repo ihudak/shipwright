@@ -108,7 +108,7 @@ object-id class, whose entries are then never asked, or no entry that holds the 
 branch merged into the local <base> alone, its pull request then closed, was never on origin/<base>, so its move is
 named as an unpushed move is, since nothing either history holds tells the two apart. It lists `git for-each-ref
 --sort=-committerdate` over refs/heads and refs/remotes/origin, each ref with its object id, full name and short name --
-exit 2 where git says that it cannot read one, or lacks its commit; one it passes over without a word, as a folder of
+exit 2 where git says that it cannot read one but origin/HEAD, or lacks its commit; one it passes over without a word, as a folder of
 refs it may not open, or one whose name it takes for no ref's, is not seen here either --
 and drops refs/remotes/origin/HEAD, HEAD's branch, <base> and origin/<base> -- by full name, since git shortens
 refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/..." -- and
@@ -2356,6 +2356,9 @@ def _git(top, *args, settings=(), data=None):
     except (GR.NotRun, OSError, subprocess.SubprocessError):
         return None
     _CALL["said"] = r.stderr
+    # a git before 2.45 answers no, exit 1, to a merge-base for which it could not read a commit, and says so on stderr
+    if args[0] == "merge-base" and r.returncode == 1 and b"error: Could not read " in r.stderr:
+        return 128, r.stdout
     return r.returncode, r.stdout
 
 
@@ -3142,7 +3145,9 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
              "refs/heads", "refs/remotes/origin")
     # git exits 0 over a ref whose content it cannot read, and says so on stderr alone; one whose commit the clone lacks
     # fails the call. Either could be the base, which the rev-parse above answered for as for none, or hold a move.
-    if r is None or r[0] != 0 or b"ignoring broken ref" in _CALL["said"]:
+    # origin/HEAD is dropped below, whatever it holds.
+    damaged = set(re.findall(rb"ignoring broken ref (\S+)", _CALL["said"])) - {b"refs/remotes/origin/HEAD"}
+    if r is None or r[0] != 0 or damaged:
         raise NotRun(WHY_LIST)
     if base_oid is None:
         raise NotRun(WHY_NO_BASE)
@@ -19860,12 +19865,26 @@ def case_git_runs_no_program(tmp):
             _eq(_nav_pages(top, "docs", "docs/b.md", "docs/nav.yml", True), ["docs/a.md"], "the pages nav-test lists")
             _eq(_rp_conventions(top, "docs", ["docs"], []), (False, False), "the pages release-page lists")
             _eq(_drafts(top, oid, "specifications/PRD-1/release-notes.md")[0], 3, "release-drafts, which refuses its outline")
+            _eq(_drafts(top, oid, title="1.0", find=True)[0], 0, "release-drafts --find")
             _eq(lab.marks(), [], "programs the script's git ran under " + locale)
     finally:
         for name, value in kept.items():
             os.environ.pop(name, None)
             if value is not None:
                 os.environ[name] = value
+
+
+def case_git_called_one_way(tmp):
+    """Outside their self-tests, this script and drift-compare.py start no process but by GR.run and the one Popen of
+    GR.argv, so that a verb added to either makes its git calls by git-read.py's inert read."""
+    for name, want in (("backlog-lines.py", ["subprocess.Popen(GR.argv(read, 'cat-file', '--batch')"]), ("drift-compare.py", [])):
+        with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+            code = fh.read().split("\n# ==== selftest ====\n")
+        _eq(len(code), 2, name + ": one self-test")
+        calls = [ast.unparse(node) for node in ast.walk(ast.parse(code[0])) if isinstance(node, ast.Call) and re.match(
+            r"subprocess\.(run|Popen|call|check_\w+|getoutput)|os\.(system|popen|spawn\w+|posix_spawn\w*)", ast.unparse(node.func))]
+        _eq([one[:len(w)] for one, w in zip(calls, want)], want, name)
+        _eq(len(calls), len(want), name + ": %s" % calls)
 
 
 def case_moved_records_worktree_states(tmp):
@@ -19958,6 +19977,9 @@ def case_moved_refs_git_cannot_read(tmp):
                 held("refs/heads/main", head)
                 if os.path.exists(os.path.join(top, ".git", "refs/remotes/origin/main")):
                     os.remove(os.path.join(top, ".git", "refs/remotes/origin/main"))
+    path = held("refs/remotes/origin/HEAD", "garbage")
+    _eq(_moved_records(top, "U-1"), _recs(), "origin/HEAD, which moved drops from its read, damaged")
+    os.remove(path)
     _fx(top, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")  # as a fetch that prunes leaves it
     held("refs/heads/docs/x (copy)", head)
     _fx(top, "update-ref", "refs/remotes/origin/main/x", head)  # a branch under the base's name is not the base
@@ -23459,7 +23481,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,
          case_moved_records_main_listed_by_git_dir,
          case_moved_records_worktree_states, case_moved_records_configuration_in_budget,
-         case_moved_refs_git_cannot_read, case_git_runs_no_program, case_edit_filtered_backlog,
+         case_moved_refs_git_cannot_read, case_git_called_one_way, case_git_runs_no_program, case_edit_filtered_backlog,
          case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
          case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
          case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
