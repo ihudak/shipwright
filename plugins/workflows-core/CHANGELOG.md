@@ -35,6 +35,22 @@ GIT-G1 Part 3 batch 2b's follow-ups (`docs/superpowers/plans/2026-12-22-git-g1-2
 
 Released with `product-workflows` 3.99.20, whose `/brd-package` makes its `prepare` call without `--later` and names the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [1.120.0] — 2026-12-22
+
+For `/product-workflows:apply-decisions` (`product-workflows` 3.100.0; `dev-workflows` 4.73.11, whose pages change).
+
+### Added
+
+- **`architecture-chapters`**, the authority for carrying accepted decisions into an architecture repository's chapters: what counts as a decision to apply, the ledger `applied.yaml` and its four outcomes, the guards, both agents' dispatches, the choices a conflict or an architecture review takes, and the approval of every edit before it is written.
+- **`chapter-planner`** (Opus chain, read-only): proposes, for each accepted decision, the exact edits the repository's chapters need, or says why none, and returns a conflict with a standard, an ADR or the radar for the architect to settle.
+- **`chapter-reviewer`** (Opus chain, read-only): holds the edits to their decisions — faithful, sourced, consistent across chapters, and approved.
+
+### Changed
+
+- **`architecture-promotion` offers an ADR a review asked to have superseded**, whatever the friction against it (§5 *Asked for by a review*; `promotion-scout`'s `requested_superseding`). `finish-architecture-branch` (§11.1) takes a second caller's slug, paths, subject and body; `/product-workflows:promote-decisions` runs it as before.
+- `architecture-grounder` does not read `applied.yaml`.
+- `branch-naming`, `cost-emission`, `escalation-rules`, `feedback-emission`, `specs-repo-git` and `model-routing/classification` name the command where they list their callers, and the family map draws it.
+
 ## [1.119.0] — 2026-12-22
 
 From the feedback of a live specs repository: with `dev-workflows` 4.73.10 and `product-workflows` 3.99.19, whose commands run the new `inputs-check`.

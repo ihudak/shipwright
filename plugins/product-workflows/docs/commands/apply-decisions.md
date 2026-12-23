@@ -1,0 +1,90 @@
+# /apply-decisions
+
+Carries accepted architecture decisions into the chapters of an architecture repository — its standards, patterns, principles, reference architectures, radar and glossary, and its templates, tests and contribution rules where a decision bears on them. You approve every edit before it is written, and the run opens one pull request.
+
+## Who runs it
+
+The product architect, once a decision is accepted: after an ADR from [`/promote-decisions`](promote-decisions.md) has been accepted and merged, after [`/harvest-decisions`](harvest-decisions.md) has recorded the decisions of a merged ARD, or when an ARD has left an architecture review open. Start it in a session whose project is the architecture repository.
+
+## Synopsis
+
+```
+/product-workflows:apply-decisions [--list] [--skip-feedback] [--enforce-model=<model>]
+```
+
+- `--list` shows what is waiting and ends. No agent runs and nothing is written.
+- Run flags: `--skip-feedback` and `--enforce-model`. The command emits no cost entry, so `--skip-costs` does not apply.
+
+## How it runs
+
+```mermaid
+flowchart TD
+    adrs["accepted ADRs"] --> collect
+    records["team decisions — $SPECS_PATH/architecture/"] --> collect
+    ards["ARD statements and open architecture reviews"] --> collect
+    ledger["applied.yaml — what is already settled"] --> collect["Phase 0 — Guards, and what is waiting"]
+    collect -->|"--list"| shown["the list, and the run ends"]
+    collect --> gate["Phase 1 — Classify + model gate"]
+    gate --> plan["Phase 2 — Plan: chapter-planner proposes the exact edits"]
+    plan --> settle["Phase 3 — Conflicts and reviews: you decide each"]
+    settle --> approve["Phase 4 — Approve: by number, then every edit in full"]
+    approve -->|"Go ahead"| write["Phase 5 — Write and check: edits, applied.yaml, the repository's tests, chapter-reviewer"]
+    approve -->|"left out"| later["comes back next run"]
+    write --> handoff["Phase 6 — Hand off: one pull request"]
+    handoff --> feedback["Phase 7 — Session maintenance & feedback"]
+    handoff -.->|"merged"| ledger
+```
+
+1. **What is waiting.** A bundled script reads both repositories on their default branches and lists each accepted ADR, each live team decision and each statement of an ARD's rule-bearing sections — *Stack & invariants*, *Contracts*, *Cross-repo / component approach*, *Edge cases & risks* — that `applied.yaml` holds no outcome for. It adds the ARDs' open architecture reviews, and every place a chapter still cites a decision that has been superseded or withdrawn.
+2. **Plan.** `workflows-core:chapter-planner` (Opus, read-only) reads the whole repository and proposes, for each decision, the exact text to change and where, with its source — or says why nothing has to change. Where the code repositories are cloned under `$REPOS_PATH`, it also looks whether a rule is built yet, so that a chapter can say what is still missing. Decisions that concern one team alone are gathered in one row.
+3. **Conflicts and reviews.** Where a decision breaks a standard, or an ARD asks to depart from one, you decide: change the standard, add an exception with its reason and its end, or refuse. Against an accepted ADR, you can ask for one that supersedes it; against the radar, you can move a technology to another ring, add it, or refuse it.
+4. **Approve.** You answer the list by number: apply, change, not needed with a reason, or nothing at all, which leaves the row for the next run. Then you see every edit in full, and the branch it will go on, before **Go ahead**.
+5. **Write and check.** The run makes the edits, keeps the catalog in step, records each outcome, and runs the repository's whole test suite. `workflows-core:chapter-reviewer` (Opus, read-only) then holds the result to the decisions: no stronger and no weaker than what was decided, no exception lost, every rule sourced, no two chapters saying different things, nothing changed that you did not approve, and nothing recorded as applied that no chapter says.
+6. **Hand off.** One pull request in the architecture repository.
+
+**The first run on a repository you have kept by hand** finds no `applied.yaml`. It offers to record every ADR and team decision the chapters already cite by its id as applied, as they stand; the report says that nobody compared their text. ARD statements are never recorded that way: a chapter that cites an ARD's section does not say which statement it took, so each is read against the chapters.
+
+## What it needs
+
+- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Its checkout must be clean, on its default branch and not ahead of origin. A completed run returns it to that branch.
+- **`$SPECS_PATH`**, read on its default branch. With no team knowledge base there, the run works from the ADRs and the ARDs, and says so.
+- **`python3`** — what is waiting is found by the bundled script `scripts/architecture-apply.py`. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
+- **`$REPOS_PATH`** (optional): code clones, to tell what is built from what is not.
+- **`gh`** (optional): it opens the pull request. On a host `gh` does not serve, the branch is pushed and you open the request yourself.
+
+## What it produces
+
+- **The chapters**, edited on a branch, with a pull request that lists each decision, what it changed, what was refused and what was left out. No ADR is ever edited.
+- **`applied.yaml`** at the repository's top level: one entry per decision settled — `applied` with the chapters that say it, `not-needed` or `refused` with the reason, or `needs-adr` with the ADR to supersede. You may correct it by hand; the next run says which line it cannot read rather than guessing.
+
+It writes nothing in the specs repository but the session's own feedback.
+
+## Gates
+
+Each of these stops the run before anything is written:
+- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, or one it cannot write; a dirty clone, or one off its default branch or ahead of origin, stops it too;
+- `APPLY_NEEDS_SPECS_PATH` — `$SPECS_PATH` is unset;
+- `APPLY_LEDGER_UNREADABLE` — a line of `applied.yaml` cannot be read;
+- `APPLY_RUN_PENDING` — an earlier run's branch, here or on origin, is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;
+- a session not on Opus, Fable or Mythos, unless you override.
+
+A failing repository test stops it before the commit, on the run's branch. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
+
+## Example
+
+```
+/product-workflows:apply-decisions --list
+/product-workflows:apply-decisions
+```
+
+The first shows two accepted ADRs, three team decisions and one open review. In the second you apply both ADRs, keep two of the decisions with their team, leave the third for later, and grant the review an exception until the next release. The pull request changes two standards, a pattern and the glossary.
+
+## What it offers next
+
+It asks no next-step question. The report names what each settled review leads to: the next [`/create-ard`](create-ard.md) refine ticks one you allowed and puts one you refused back to its architect, and the next [`/promote-decisions`](promote-decisions.md) run offers to supersede each ADR you asked to. Merge the pull request before you run this command again.
+
+## See also
+
+- [`/harvest-decisions`](harvest-decisions.md) — keeps the team decisions this command reads.
+- [`/promote-decisions`](promote-decisions.md) — proposes the ADRs it carries once they are accepted.
+- [Workflow overview](../workflow.md#architecture-knowledge-base) — where the three stand.

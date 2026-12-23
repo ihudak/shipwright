@@ -39,6 +39,7 @@
     "harvest-decisions",
     "idea",
     "promote-decisions",
+    "apply-decisions",
     "specify",
     "update-prd",
     "update-spec"

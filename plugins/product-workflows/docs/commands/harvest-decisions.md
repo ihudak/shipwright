@@ -70,6 +70,7 @@ It asks no next-step question. The final report ends with one line: the next [`/
 ## See also
 
 - [`/promote-decisions`](promote-decisions.md) — a later step for the product architect, which this run does not offer: promotes the team's decisions this command harvests to organisation ADRs. It stops while the knowledge base has uncommitted changes.
+- [`/apply-decisions`](apply-decisions.md) — carries the live decisions into the architecture repository's chapters.
 - [`/create-ard`](create-ard.md) — grounds on the live records, and writes the `Supersedes` the next harvest applies.
 - [`/specify`](specify.md) and `/dev-workflows:design` — ground on the live records too.
 - [Architecture knowledge base](../workflow.md#architecture-knowledge-base) — the whole loop, from merged ARDs to organisation ADRs and back into grounding.
