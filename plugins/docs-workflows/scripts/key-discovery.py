@@ -984,7 +984,7 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
     with _git_answers(("merge-base", "--is-ancestor", _git(mono, "rev-parse", "one")), (1, "", "error: Could not read 1111")):
         assert "cannot tell whose merges" in landing(mono, released, [])[2], landing(mono, released, [])
     assert landing(mono, "1" * 40, []) == (None, [], "merge commit not in the clone")
-    assert landing(mono, found, [], None, None) == (None, [], "the clone could not be read")
+    assert landing(mono, found, [], None, None) == (None, [], "cannot read the clone")
 
 
 def case_no_address_of_gits_is_repeated(tmp):
@@ -2292,7 +2292,7 @@ def landing(clone, merge_oid, pr_commits, ref="HEAD", shown="HEAD"):
     """(landed_as, landed, reason) for a merged pull request's merge commit on the scanned ref, None where no ref could
     be read."""
     if ref is None:
-        return None, [], "the clone could not be read"
+        return None, [], "cannot read the clone"
     rc, _, err = _git_in(clone, "rev-parse", "-q", "--verify", merge_oid + "^{commit}")
     if rc != 0:
         return None, [], ("merge commit not in the clone" if rc == 1 else "cannot read the clone: " + _why(clone, rc, err))
