@@ -704,6 +704,21 @@ def selftest():
         check(r.get("group") == "ACME-90" and r.get("cited_by") == [slice_, pay],
               "prd: the deepest PRD- folder groups a citation; an Epic of the same PRD is its own: %s" % r.get("cited_by"))
 
+        # git runs nothing the configuration names, and what a clone lacks is never read as not there
+        git(tmp, "branch", "-M", "main")
+        asked = [("--signals", "--layout", "prd"), ("--reconcile", "--arch", None, "--arch-ref", "main")]
+        with tempfile.TemporaryDirectory() as lab:
+            ran = H.lab_hostile(tmp, lab)
+            want, clones = {}, [("hostile", tmp)] + list(H.lab_partial(tmp, lab))
+            for name, folder in clones[1:] + clones[:1]:
+                for a in asked:
+                    r = cli("--specs", folder, "--ref", "main", *(x or folder for x in a))
+                    if name == "full":
+                        want[a] = r.stdout
+                    check(r.returncode == 0 and r.stdout and r.stdout == want[a] or ":" in name and r.returncode == 2 and b"partial clone" in r.stderr and not r.stdout,
+                          "a %s clone answers %s as a full one does, or says what it lacks: %r" % (name, a[0], (r.returncode, r.stdout[:200], r.stderr)))
+            check(ran() == [], "no program run")
+
     # ---- an exit 2 prints one line, however many lines git's error spans: callers quote that line
     real, argv = globals()["signals"], sys.argv
 

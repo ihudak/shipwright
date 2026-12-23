@@ -233,12 +233,12 @@ def _host(root):
 
 
 def _dirty(root):
-    """(the paths git calls changed or untracked, those of them it may call so wrongly). On a Mac an accented name can stand
+    """(the paths git calls changed or untracked, those of them that may not be: nothing of theirs is staged). On a Mac an accented name can stand
     composed in the tree and decomposed on disk, or the other way round, and each setting of core.precomposeunicode calls
     one of the two changed: a name is only where both do."""
     def read(precompose=None):
         records, doubt = H.changes(root, precompose)
-        return [p for _, paths in records for p in paths], doubt
+        return [p for _, paths in records for p in paths], {paths[0] for xy, paths in records if xy[0] == " "} & doubt
     one = lambda p: unicodedata.normalize("NFC", p)
     dirty, doubt = read()
     if not all(p.isascii() for p in dirty):
@@ -1340,6 +1340,62 @@ def selftest():
         check(list(said(cli("--inventory", o)[1])) == ["old"], "inv_reads_origin_s_branch_not_head")
         _, out = scan({"package.json": '{"optionalDependencies": {"o": "1"}, "devDependencies": {"both": "1"}}', "b/package.json": '{"dependencies": {"both": "1"}}'})
         check({k: v[0] for k, v in said(out).items()} == {"o": "runtime", "both": "runtime"}, "inv_optional_and_promoted: %r" % said(out))
+
+        # git runs nothing the configuration names, and what a clone lacks is said, never read as not there
+        r, want = scan({"package.json": '{"dependencies": {"vue": "1"}}', "svc.yml": "services:\n  a:\n    image: redis:7\n", "x/a.yml": "a: 1\n", "x/b.yaml": "b: 1\n", "README.md": "x"})
+        check(sorted(said(want)) == ["redis", "vue"] and want["problems"] == [], "inv_plain: %r" % want)
+        put(tmp, {"lab/x": "", "labs/x": "", "sub/f": "x"})
+        for name, clone in H.lab_partial(r, os.path.join(tmp, "labs")):
+            code, state_, err = cli("--state", "--root", clone)
+            if name == "full":
+                full = state_
+            check(code == 0 and state_ == full or name != "full" and code == 2 and "partial clone" in err, "state_in_a_%s_clone: %r %s" % (name, state_, err))
+            code, out, err = cli("--inventory", clone)
+            if name == "full":
+                check(code == 0 and sorted(said(out)) == ["redis", "vue"], "inv_full: %s" % err)
+            elif name == "tree:0":
+                check(code == 2 and "partial clone" in err, "inv_treeless: %r %s" % (out, err))
+            else:
+                bad = [(p["kind"], p["file"], "and 2 more YAML files" in p["detail"]) for p in out.get("problems", [])]
+                check(code == 0 and out["technologies"] == [] and bad == [("unreadable", "package.json", False), ("unreadable", "svc.yml", True)], "inv_blobless: %r %s" % (out, err))
+                H._plain(clone, "config", "--unset", "remote.origin.uploadpack")  # git goes by the first one it is given
+                H._plain(clone, "cat-file", "blob", "HEAD:svc.yml", check=True)
+                _, out, _ = cli("--inventory", clone)
+                bad = [(p["kind"], p["file"], "and 1 more YAML files" in p["detail"]) for p in out.get("problems", [])]
+                check(sorted(said(out)) == ["redis"] and bad == [("unreadable", "package.json", False), ("unreadable", "x/a.yml", True)], "inv_blobless_with_one_fetched: %r" % out)
+        ran = H.lab_hostile(r, os.path.join(tmp, "lab"), "tr x y")
+        init(os.path.join(tmp, "sub"))
+        commit(os.path.join(tmp, "sub"), {})
+        H._plain(r, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", os.path.join(tmp, "sub"), "sub", check=True)
+        os.utime(os.path.join(r, "README.md"), (1, 1))
+        commit(r, {})  # as the filter gives it
+        now = time.time_ns() // 10**9 * 10**9 - 10**12 + 123
+        for touched, inside, new in ((t, i, n) for t in (False, True) for i in (False, True) for n in (None, "n.txt", "n\u00e9.txt")):
+            os.utime(os.path.join(r, "README.md"), ns=(now, now))
+            H._plain(r, "add", "-A"), H._plain(r, "reset", "-q")
+            if touched:
+                os.utime(os.path.join(r, "README.md"), ns=(now + 10**10, now + 10**10))
+            put(r, {"sub/f": "y" if inside else "x"})
+            if new:
+                put(r, {new: "x"})
+            ran()
+            code, got, err = cli("--state", "--root", r)
+            names = ran()
+            want = {p for p in ("README.md" if touched else None, "sub" if inside else None, new) if p}
+            check(code == 0 and set(got["dirty"]) == want and got["unsure"] == ["README.md"] * touched and names == [], "state_runs_no_program: %r: %r %r %s" % (want, got, names, err))
+            if new:
+                os.remove(os.path.join(r, new))
+        put(r, {"sub/f": "x"})
+        code, got, err = cli("--inventory", r)
+        check(code == 0 and sorted(said(got)) == ["redis", "vue"] and ran() == [], "inv_runs_no_program: %r %s" % (got, err))
+        # a remote named by its URL, as `git fetch --filter=blob:none <URL>` leaves one
+        git(r, "config", "remote.https://u:SECRET@h.example/o/r.git.promisor", "true")
+        git(r, "config", "remote.upstream.url", "x")
+        _, got, _ = cli("--state", "--root", r)
+        check(sorted(got.get("remotes", [])) == ["<an address>", "upstream"] and "SECRET" not in json.dumps(got), "state_a_remote_named_by_its_url: %r" % got.get("remotes"))
+        git(r, "config", "core.bare", "https://u:SECRET@h.example/o/r.git")
+        code, _, err = cli("--state", "--root", r)
+        check(code == 2 and "SECRET" not in err and "an address" in err, "state_no_credential_out_of_git_s_words: %r %s" % (code, err))
 
         # --- the radar
         inv = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}, {"name": "acme-web", "commit": "def5678", "date": "2026-12-21"}],

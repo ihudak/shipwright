@@ -1273,6 +1273,45 @@ def case_the_cli_prints_one_json_object_and_refuses_with_exit_3(tmp):
         assert tmp not in err, "printed a local path"
 
 
+def case_git_runs_nothing_the_configuration_names(tmp):
+    path, sha = _repo(tmp, {"src/a.py": _lines_text(3), "b.bin": "x"})
+    lab = os.path.join(tmp, "lab")
+    os.mkdir(lab)
+    ran = _load("architecture-harvest").lab_hostile(path, lab)
+    m = _manifest(repos=[(path, _run_git(path, "rev-parse", "HEAD"))], findings=[
+        _cg("[CG#1]", _run_git(path, "rev-parse", "HEAD"), _e("src/a.py"), _e("src/a.py", [4]), _e("none.py", [1]))])
+    got = check(m)
+    assert set(_misses(got)) == {("[CG#1]", 3)} and _unchecked(got)[("[CG#1]", 2)]["why"] == WHY_FILTERED, got
+    assert ran() == [], "a program ran"
+
+
+def case_what_a_partial_clone_lacks_is_unchecked(tmp):
+    path, sha = _repo(tmp, {"a.py": _lines_text(3), "src/deep/b.py": _lines_text(3), "enc/c.py": _lines_text(3), "enc/.gitattributes": "* filter=x\n", "sub/d.py": _lines_text(3),
+                            "sub/.gitattributes": "*.txt filter=x\n"})
+    for rel in ("a.py", "src/deep/b.py", "enc/c.py", "sub/d.py"):
+        _put(os.path.join(path, rel), "changed\n")
+    _run_git(path, "commit", "-qam", "two")
+    entries = [_e(p, n) for p in ("a.py", "src/deep/b.py", "enc/c.py", "sub/d.py") for n in (None, [3], [9])] + [_e("none/x.py", [1]), _e("src", [1])]
+    want = None
+    for name, clone in _load("architecture-harvest").lab_partial(path, tmp):
+        def one():
+            got = check(_manifest(repos=[(clone, sha)], findings=[_cg("[CG#1]", sha, *entries)]))
+            missed, unsure = _misses(got), _unchecked(got)
+            return [missed.get(("[CG#1]", k)) or unsure.get(("[CG#1]", k)) for k in range(1, len(entries) + 1)]
+        got = one()
+        want = want or got
+        for k, (a, b) in enumerate(zip(got, want), 1):
+            assert a == b or ":" in name and a and a["why"] in (WHY_GIT_FAILED, WHY_ATTRIBUTES), (name, k, a, b)
+        if name != "blob:none":
+            continue
+        # the file itself is here and an attributes file above it is not: git 2.56 says no filter applies, with exit 0
+        _run_git(clone, "config", "--unset", "remote.origin.uploadpack")
+        _run_git(clone, "cat-file", "blob", sha + ":enc/c.py"), _run_git(clone, "cat-file", "blob", sha + ":a.py")
+        _run_git(clone, "config", "remote.origin.uploadpack", "false")
+        got = one()
+        assert got[:3] == want[:3] and got[7]["why"] == got[8]["why"] == WHY_ATTRIBUTES, got
+
+
 def selftest():
     cases = sorted((name, fn) for name, fn in globals().items() if name.startswith("case_"))
     failed = 0

@@ -109,6 +109,11 @@ def inert(root, precompose=None):
         raise Abort("%s: git is not run there: %s" % (root, quoted(str(e))))
 
 
+def _lacks(root):
+    """What to add to a failure in a clone that may lack what the read needed."""
+    return "; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter" if partial(root) else ""
+
+
 def partial(root):
     """Whether the clone may lack objects it knows of. Listed whole and matched here: git matches a pattern of keys in the
     caller's locale, and misses a name that is not in it."""
@@ -123,8 +128,7 @@ def git_bytes(root, *args, settings=(), none=None):
     if none is not None and r.returncode == none:
         return None
     if r.returncode:
-        why = "; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter" if partial(root) else ""
-        raise Abort("git %s: %s%s" % (" ".join(args), quoted(r.stderr.decode("utf-8", "replace")) or "exit %d" % r.returncode, why))
+        raise Abort("git %s: %s%s" % (" ".join(args), quoted(r.stderr.decode("utf-8", "replace")) or "exit %d" % r.returncode, _lacks(root)))
     return r.stdout
 
 
@@ -138,7 +142,7 @@ def changes(root, precompose=None):
     try:
         return GR.changes(inert(root, precompose), untracked="all")
     except GR.NotRun as e:
-        raise Abort("%s: its status could not be read: %s" % (root, quoted(str(e))))
+        raise Abort("%s: its status could not be read: %s%s" % (root, quoted(str(e)), _lacks(root)))
 
 
 def commit_of(root, ref):
@@ -773,6 +777,70 @@ def summary(plan):
             + "%d problems; %d live records" % (len(plan["problems"]), plan["live"]))
 
 
+# ---- for the self-tests of the scripts here that read git
+
+def _plain(repo, *args, **kw):
+    return subprocess.run(["git", "-C", repo, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+
+
+def lab_hostile(repo, tmp, clean="cat"):
+    """Makes <repo>'s configuration name a program of each kind, each of which leaves its name in one file, and signs HEAD.
+    Returns ran(), the names left there since it was last asked, once plain git has run them all: a lab whose programs do
+    not run would show nothing. <tmp> is a folder of the lab's own, <clean> what the filter does."""
+    left = os.path.join(tmp, "ran")
+
+    def program(name, then="exit 1", at=None):
+        path = at or os.path.join(tmp, "run-" + name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\necho %s >> '%s'\n%s\n" % (name, left, then))
+        os.chmod(path, 0o755)
+        return path
+
+    def ran():
+        names = []
+        if os.path.exists(left):
+            with open(left, encoding="utf-8") as fh:
+                names = sorted(set(fh.read().split()))
+            os.remove(left)
+        return names
+
+    signed = _plain(repo, "cat-file", "commit", "HEAD").stdout.replace(
+        b"\n\n", b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n", 1)
+    sha = _plain(repo, "hash-object", "-t", "commit", "-w", "--stdin", input=signed).stdout.decode().strip()
+    _plain(repo, "update-ref", "HEAD", sha)
+    program("hook", "exit 0", os.path.join(tmp, "hooks", "post-index-change"))
+    for key, value in (("core.fsmonitor", program("fsmonitor")), ("core.hooksPath", os.path.join(tmp, "hooks")),
+                       ("filter.f.clean", program("filter", clean)),
+                       ("diff.external", program("external", "exit 0")), ("diff.t.textconv", program("textconv", 'cat "$1"')),
+                       ("log.showSignature", "true"), ("gpg.program", program("gpg"))):
+        _plain(repo, "config", key, value)
+    with open(os.path.join(repo, ".git", "info", "attributes"), "w", encoding="utf-8") as fh:
+        fh.write("* filter=f diff=t\n")
+    os.utime(os.path.join(repo, _plain(repo, "ls-files", "-z").stdout.decode().split("\0")[0]), (1, 1))  # read again, by the filter
+    for args in (("status",), ("log", "-1", "-p"), ("diff", _plain(repo, "hash-object", "-t", "tree", "/dev/null").stdout.decode().strip(), "HEAD")):
+        _plain(repo, *args)
+    seen = ran()
+    if seen != ["external", "filter", "fsmonitor", "gpg", "hook", "textconv"]:
+        raise AssertionError("plain git does not run each of the lab's programs: %s" % seen)
+    return ran
+
+
+def lab_partial(source, tmp):
+    """Yields (name, folder) for three clones of <source> with nothing checked out: a full one, whose answers are the ones to
+    compare with, and two that leave content out. Each one's remote names a program to be served by; fails where a read
+    ran it."""
+    _plain(source, "config", "uploadpack.allowFilter", "true")
+    for name in ("full", "blob:none", "tree:0"):
+        folder, left = os.path.join(tmp, "clone-" + name.replace(":", "-")), os.path.join(tmp, "fetched")
+        _plain(tmp, "clone", "-q", "--no-checkout", *(["--filter=" + name] if ":" in name else []), "file://" + os.path.realpath(source), folder, check=True)
+        _plain(folder, "config", "remote.origin.uploadpack", "echo x >> '%s'; false" % left)
+        _plain(folder, "config", "protocol.file.allow", "always")
+        yield name, folder
+        if os.path.exists(left):
+            raise AssertionError("a read in a %s clone ran the remote's program" % name)
+
+
 def selftest():
     """Every rule of the architecture-kb reference, on fixtures built at run time."""
     failures = []
@@ -1192,6 +1260,50 @@ def selftest():
               "promotion keys are preserved; only the README changes: %s" % p["files"])
         check("| Fleet tracks by GPS — promoted to ADR-0046 |" in text(tmp, KB + "/README.md"),
               "the README marks an accepted promotion")
+
+    # ---- git runs nothing the configuration names, and what a clone lacks is never read as not there
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, lab = os.path.join(tmp, "repo"), os.path.join(tmp, "lab")
+        os.makedirs(repo), os.makedirs(lab)
+        init(repo)
+        git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+        commit(repo, {"specifications/ACME-7-x/ACME-7_ARD.md": ard("Fleet", [ad(1, "One store")])}, "ard")
+        harvest(repo, "HEAD", "vi", write=True)
+        git(repo, "checkout", "-q", "-b", "kb/harvest-a")
+        commit(repo, {}, "the harvest")
+        git(repo, "checkout", "-q", "main")
+        git(repo, "checkout", "-q", "-b", "kb/harvest-b", "main")
+        commit(repo, {KB + "/other.md": "b\n"}, "b")
+        git(repo, "checkout", "-q", "main")
+        git(repo, "merge", "-q", "--squash", "kb/harvest-a")
+        commit(repo, {}, "squash of a")
+        commit(repo, {KB + "/later.md": "l\n"}, "later")
+        asked = (("--pending-kb",), ("--dry-run",))
+        want = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
+        check(json.loads(want[0])["pending"] == ["kb/harvest-b"], "one kb/ branch waits: %r" % want[0])
+        for name, folder in lab_partial(repo, tmp):
+            for branch in ("kb/harvest-a", "kb/harvest-b"):
+                git(folder, "branch", "-q", branch, "origin/" + branch)
+            git(folder, "update-ref", "-d", "refs/remotes/origin/kb/harvest-a"), git(folder, "update-ref", "-d", "refs/remotes/origin/kb/harvest-b")
+            for a, w in zip(asked, want):
+                r = cli("--specs", folder, "--ref", "main", *a)
+                check(r.returncode == 0 and r.stdout == w or r.returncode == 2 and b"partial clone" in r.stderr and not r.stdout,
+                      "a %s clone answers %s as a full one does, or says what it lacks: %r" % (name, a[0], (r.returncode, r.stdout[:200], r.stderr)))
+        was, ran = commit_of(repo, "main"), lab_hostile(repo, lab)
+        want = [w.replace(was.encode(), commit_of(repo, "main").encode()) for w in want]  # the lab signed it
+        got = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
+        names = ran()
+        check(got == want and names == [], "the same answers, and no program run: %r %r" % (got, names))
+        git(repo, "config", "log.follow", "true")
+        check(cli("--specs", repo, "--ref", "main", "--pending-kb").stdout == want[0], "log.follow changes nothing")
+        with open(os.path.join(repo, ".git", "refs", "heads", "kb", "gone"), "w", encoding="utf-8") as fh:
+            fh.write("1" * 40 + "\n")
+        r = cli("--specs", repo, "--ref", "main", "--pending-kb")
+        check(r.returncode == 2 and b"kb/gone names a commit" in r.stderr, "a kb/ branch whose commit is lost is said: %r" % ((r.returncode, r.stdout, r.stderr),))
+    for said, want in (("fatal: unable to access 'https://u:p w@h.example/o/r.git/': 403", "fatal: unable to access <an address> 403"),
+                       ("fatal: u:tok@h.example:o/r not found", "fatal: <an address> not found"), ("a\nb https://h/r?token=x c", "a b <an address> c"),
+                       ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
+        check(quoted(said) == want, "no address of git's is repeated: %r" % quoted(said))
 
     # ---- an exit 2 prints one line, however many lines git's error spans: callers quote that line
     real, argv = globals()["harvest"], sys.argv

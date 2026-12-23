@@ -122,6 +122,8 @@ def _write_text(path, text):
 # ---- self-test ----
 
 def _git(cwd, *args):
+    if args[0] in ("config", "init"):
+        _open.cache_clear()  # what a run never does to the repository it reads
     return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", *args],
                           cwd=cwd, check=True, capture_output=True, text=True).stdout
 
@@ -1422,6 +1424,153 @@ def case_names_some_system_reserves(tmp):
                  "x.y.md", ".dev-workflows/x.yml", PROFILE_TOKEN, OUTSIDE_TOKEN, "EPIC-1-01-orders/epic.md",
                  "grounding/#x.md#", "a b.md", "self-review-20261001.md"):
         assert _unsafe(path) is None, path
+
+
+def _asked_of(specs, folder, into, *refs):
+    """What each call that reads git answers of a slice, what land writes included; an exit 2 as its words."""
+    prop = os.path.join(folder, "proposal.md")
+    calls = [lambda: record(specs, folder, None, [])] if os.path.exists(os.path.join(folder, "prd.md")) else []
+    for ref in refs:
+        calls += [lambda ref=ref: record(specs, folder, None, [], ref=ref), lambda ref=ref: check(specs, prop, None, ref=ref),
+                  lambda ref=ref: land(specs, folder, None, [], ref, into),
+                  lambda: sorted((os.path.relpath(os.path.join(d, n), into), _read(os.path.join(d, n))) for d, _, names in os.walk(into) for n in names)]
+    out = []
+    for call in calls:
+        try:
+            out.append(call())
+        except Unrunnable as e:
+            out.append("cannot run: %s" % e)
+    shutil.rmtree(into, ignore_errors=True)
+    return out
+
+
+def case_git_runs_nothing_the_configuration_names(tmp):
+    specs, folder = _slice(tmp)
+    os.remove(os.path.join(folder, "grounding", "link.md"))
+    _stamped(tmp, specs, folder)
+    _commit(specs)
+    _put(os.path.join(folder, "decisions.md"), "# Decided since\n")
+    _commit(specs)
+    lab, into = os.path.join(tmp, "lab"), os.path.join(tmp, "into")
+    os.mkdir(lab)
+    ran = _load("architecture-harvest").lab_hostile(specs, lab)
+    _open.cache_clear()
+    want = _asked_of(specs, folder, into, "HEAD", "HEAD~1")
+    names = ran()
+    assert names == [], names
+    assert want[2]["working_copy"] == "same" and want[3]["differs"] == want[3]["unread"] == [], want
+    assert want[7]["differs"] == [os.path.relpath(folder, specs) + "/decisions.md"], want[7]
+    for name in (".git/config", ".git/info/attributes"):
+        os.rename(os.path.join(specs, name), os.path.join(lab, os.path.basename(name)))
+    _git(specs, "init", "-q")
+    assert _asked_of(specs, folder, into, "HEAD", "HEAD~1") == want, "it answers otherwise than with no such configuration"
+
+
+def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
+    # plain git, which runs the filter, says what each id is, and whether each working copy differs
+    states = ("as committed", "touched", "edited", "staged", "written back", "not tracked", "assumed unchanged", "deleted", "a link")
+    for n, (below, name, state) in enumerate((b, f, s) for b in ("", "below") for f in ("specifications/PRD-1/prd.md", PROFILE_REL) for s in states):
+        top = os.path.join(tmp, str(n))
+        specs = os.path.join(top, below) if below else top
+        folder, path = os.path.join(specs, "specifications", "PRD-1"), os.path.join(specs, name)
+        for rel in ("prd.md", "decisions.md", "proposal.md"):
+            _put(os.path.join(folder, rel), "abc\n")
+        _put(os.path.join(specs, PROFILE_REL), "roles: []\n")
+        _git(top, "init", "-q")
+        _git(top, "config", "filter.up.clean", "tr a-z A-Z")
+        _put(os.path.join(top, ".gitattributes"), "prd.md filter=up\n*.yml filter=up\n")
+        head = _commit(top)
+        if state in ("edited", "staged", "written back", "assumed unchanged"):
+            text = _read(path)
+            if state == "assumed unchanged":
+                _git(specs, "update-index", "--assume-unchanged", name)
+            _write_text(path, "edited\n")
+            if state == "staged":
+                _git(top, "add", "-A")
+            if state == "written back":
+                _write_text(path, text)
+        if state == "touched":
+            os.utime(path, (1, 1))
+        if state == "not tracked":
+            _git(specs, "rm", "-q", "--cached", "--", name)
+        if state == "deleted":
+            os.remove(path)
+        if state == "a link":
+            os.rename(path, path + ".real")
+            os.symlink(os.path.basename(path) + ".real", path)
+        key, seen = (PROFILE_TOKEN if name == PROFILE_REL else "prd.md"), os.path.isfile(path)
+        real = _git(specs, "hash-object", "--", name).strip() if seen else None
+        try:
+            got = {p: e[0] for p, e in parse(record(specs, folder, None, []), umbrella=False)["entries"].items()}
+        except Unrunnable as e:
+            assert "cannot identify " + name in str(e) and state not in ("as committed", "staged", "deleted"), (below, name, state, str(e))
+        else:
+            assert got.get(key) == real and got["decisions.md"] == _blob(b"abc\n") and state in ("as committed", "staged", "deleted"), (below, name, state, got, real)
+        if name != PROFILE_REL:
+            out = land(specs, folder, None, [], head, os.path.join(tmp, "into"))
+            differs = [] if state in ("as committed", "touched", "written back", "not tracked") else [name]
+            unread = [name] if state in ("touched", "edited", "written back", "not tracked") else []
+            if state == "assumed unchanged":  # git is told not to look, and says what the index holds
+                differs = []
+            assert out["unread"] == unread and out["differs"] == [p for p in differs if p not in unread], (below, state, out)
+
+
+def case_what_a_partial_clone_lacks_is_never_read_as_not_there(tmp):
+    specs, folder = _slice(tmp)
+    os.remove(os.path.join(folder, "grounding", "link.md"))
+    _stamped(tmp, specs, folder)
+    first = _commit(specs)
+    _put(os.path.join(folder, "decisions.md"), "# Decided since\n")
+    _put(os.path.join(folder, "proposal.md"), _read(os.path.join(folder, "proposal.md")).replace("Text", "Texts"))
+    last, want = _commit(specs), None
+    for name, clone in _load("architecture-harvest").lab_partial(specs, tmp):
+        there = os.path.join(clone, os.path.relpath(folder, specs))
+        os.makedirs(there)
+        got = _asked_of(clone, there, os.path.join(tmp, "into"), first, last)
+        want = want or got
+        assert not any(isinstance(x, str) and x.startswith("cannot run") for x in want), want
+        for n, (a, b) in enumerate(zip(got, want)):
+            # the copies land writes before it stops are of no use, and the run throws them away
+            assert a == b or ":" in name and (isinstance(a, str) and "partial clone" in a or n % 4 == 3), (name, n, a)
+        if ":" in name:
+            assert any(a != b for a, b in zip(got, want)), "this clone lacks nothing the calls read"
+
+
+def case_a_repository_git_does_not_read_is_not_taken_for_none(tmp):
+    specs, folder = _slice(tmp)
+    _commit(specs)
+    config, other = os.path.join(specs, ".git", "config"), os.path.join(tmp, "elsewhere")
+    text = _read(config)
+
+    def refused(*words):
+        _open.cache_clear()
+        for call in (lambda: record(specs, folder, None, [], ref="HEAD"), lambda: land(specs, folder, None, [], "HEAD", os.path.join(tmp, "into"))):
+            assert "SECRET" not in _refused(call, *words)
+
+    _put(config, text + "[core\n")
+    refused("not read")
+    _put(config, text + "[core]\n\tbare = https://u:SECRET@h.example/r\n")
+    refused("not read")
+    _put(config, text)
+    os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"
+    try:
+        refused("dubious ownership")
+    finally:
+        del os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"]
+    os.rename(os.path.join(specs, ".git"), other)
+    _put(os.path.join(specs, ".git"), "gitdir: %s\n" % os.path.join(tmp, "nowhere"))
+    refused("git")
+    os.remove(os.path.join(specs, ".git"))
+    _open.cache_clear()
+    # in no repository, with a filter the operator's own configuration defines, as git-lfs's is
+    _put(os.path.join(specs, ".gitattributes"), "*.md filter=up\n")
+    os.environ.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="filter.up.clean", GIT_CONFIG_VALUE_0="tr a-z A-Z")
+    try:
+        assert "prd.md %s\n" % _blob(b"# PRD\n") in record(specs, folder, None, [], ref="HEAD")
+    finally:
+        for name in ("COUNT", "KEY_0", "VALUE_0"):
+            del os.environ["GIT_CONFIG_" + name]
+        _open.cache_clear()
 
 
 def selftest():
