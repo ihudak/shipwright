@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.129.2] — 2026-12-23
+
+With `docs-workflows` 1.57.0, whose new `/docs-drift` lists the finished documentation pages whose sources have changed.
+
+### Changed
+
+- **`/docs-drift`'s session cost and feedback are filed for the documentation repository it looked at**, under `$SPECS_PATH/documentation/`, as `/docs-audit`'s are.
+- The family map and the pages on roles, code grounding and session feedback name the command.
+
+### Fixed
+
+- Two lists in the shared references were short: `specs-repo-git` §4's, of the commands whose earliest stops record nothing, lacked `/docs-write`, `/docs-verify` and `/docs-capture`, and `followup-emission`'s, of its callers, lacked `/fix`. No command runs differently.
+
 ## [1.129.1] — 2026-12-23
 
 With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.
