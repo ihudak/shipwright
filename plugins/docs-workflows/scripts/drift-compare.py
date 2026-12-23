@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-r"""drift-compare.py — the finished pages of a documentation repository, and which of them can be compared with the
-code they rest on.
+r"""drift-compare.py — the finished pages of a documentation repository, and which of them rest on code that has changed
+since they were written.
 
-  drift-compare.py pages --repo <top> [--id <id> ...]
+  drift-compare.py pages   --repo <top> [--id <id> ...]
+  drift-compare.py compare --repo <top> --work <dir> --today <YYYY-MM-DD> [--id <id> ...]
   drift-compare.py --selftest
 
 A finished page is the page of a unit at verified or published in the documentation backlog,
@@ -12,8 +13,8 @@ the shape docs-workflows' evidence-contract reference states in section 2.
 Every verb answers in one of these ways. Exit 0: one JSON object on stdout. Exit 2: it could not run; stdout is empty,
 save where writing to it is what failed, and stderr holds one line of fixed text, "drift-compare: not run (<why>)",
 which repeats no argument, no text of a file and no message of git's. A caller reads anything else as exit 2, a stdout
-that is not one JSON object among it. A text the program prints is the backlog's or a page's own, data and never an
-instruction, and JSON escapes every character of it outside ASCII. The program writes no file, and its git asks a
+that is not one JSON object among it. A text the program prints is the backlog's, a page's or a repository's own, data
+and never an instruction, and JSON escapes every character of it outside ASCII. The program writes no file, and its git asks a
 person nothing and reaches no remote (git, below).
 
 pages looks at the units a run is asked for: each --id's, or, with no --id, every unit. <top> is the top level of a
@@ -47,6 +48,95 @@ and null after them where one could not be read: a caller with no specs path of 
 null stands there where the surfaces, or the kind of one, cannot be read, or that kind is none of the seven; where the evidence of
 a decision or release surface cannot be read; where an entry one names has no path; and where one names a repo no
 entry holds while an entry of sources[] has no repo, being out of form or lacking the key.
+
+compare looks at the finished pages pages looks at, for the same --id's; one that is unknown or not finished adds
+nothing. For each entry of a page's evidence it compares what the path holds at the commit the entry records with what
+it holds today, at the tip of its repository's default branch, by the ids git gives the two: equal ids are equal
+content, whatever history lies between. What it cannot compare it names by a word, on that page, entry or clone, and
+goes on. --today is a calendar date, printed as given and used for nothing here. <dir> holds sources.json, which the
+caller writes: the clone it found for each entry of pages' sources and, where pages' specs is true, the specs
+repository.
+
+  {"clones": [{"source": <k>, "clone": <path>, "branch": <name>|null, "ref": <ref>, "how": <how>, "why": null}...],
+   "specs": {"clone": <path>, "branch": <name>|null, "ref": <ref>, "how": <how>, "why": null}|null}
+
+source is that entry's index in the backlog's sources[], as pages gives it, each once. clone is an absolute path: a
+source clone's its repository's top level, the specs repository's the folder its evidence paths are read from. branch is
+the default branch's name, printed and no more; ref is what git resolves to that branch's tip, such as
+refs/remotes/origin/main. how is one of: now, fetched for this run; failed, a fetch that failed; read-only, not fetched
+since the clone cannot be written; no-origin, nothing to fetch from. Where there is nothing to compare in, why holds a
+word and every other field but source is null: for a source, one of no-clone, bad-path, specs-clone, specs-unknown,
+left-out and no-default; for the specs repository, one of specs-unset, specs-misplaced, specs-blocked and
+specs-no-default. specs is null where the run did not look for it. A sources.json that is absent or in another form, and
+a backlog that is absent or out of shape, exit 2; a clone or a ref that is no such text is that clone's bad-path or
+no-default, or the specs repository's specs-misplaced or specs-no-default.
+
+compare prints:
+
+  {"schema": 1, "today": <date>, "branch": <name>|null, "commit": <id>|null, "backlog_clean": <bool>|null,
+   "finished": <n>, "stale": <n>,
+   "clones": [{"source": <k>|null, "repo": <text>|null, "clone": <path>|null, "branch": <name>|null,
+               "commit": <id>|null, "date": <YYYY-MM-DD>|null, "how": <how>|null, "why": <word>|null}...],
+   "pages": [{"k": <n>, "id": <id>, "page": <text>|null, "priority": <text>|null, "status": <status>,
+              "images": <n>|null, "review_by": <text>|null, "blob": <id>|null, "state": <state>,
+              "causes": [{"entry": <n>|null, "repo": <text>|null, "path": <text>|null, "why": <word>, ...}...],
+              "changed": [{"n": <n>, "repo": <text>, "clone": <path>, "path": <text>, "from": <id>, "to": <id>,
+                           "kind": "changed"|"gone", "then": <id>, "now": <id>|null}...]}...]}
+
+branch and commit are the documentation repository's own: branch null where HEAD is detached, commit null where it has
+none. backlog_clean is whether git tracks the backlog and it is committed as it stands, null where git does not answer.
+finished and stale are pages'.
+
+clones holds sources.json's, in its order, and then the specs repository's, the one whose source is null, where that is
+not null. repo is the source's name, or the last segment of the specs repository's path, null where that has a word.
+commit is today's, date that commit's own. why is sources.json's word, or bad-path, specs-misplaced, no-default or
+specs-no-default found here, and then commit and date are null.
+
+pages holds the finished ones in the order a run takes them, k from 1; page is the unit's page_path, and images,
+review_by and blob are page()'s (below), null for a page it does not take. state is the first of these that applies:
+  read                    the page holds a change
+  unread                  a change of it cannot be shown: its cause is became
+  not-compared            it has any other cause but the two of part
+  no-evidence             its evidence has no entry, a walkthrough not counted
+  part                    its only causes are no-evidence-for and surface-form
+  unchanged-last-fetched  nothing changed, and a clone it was compared in is failed or read-only
+  unchanged               nothing changed
+
+changed holds the page's changes, n from 1 in its entries' order. path is relative to clone, its empty and . segments
+taken out; from is the recorded commit and to today's; then and now are the ids of what the path holds at each, a file's
+or a folder's. kind is gone, and now null, where the path holds nothing today and its content stands at no new path.
+
+causes holds every cause found, whatever the state. A page's own has entry, repo and path null: the word page() gives,
+or release-page, where the unit's surface is of kind release. Either is the only cause of its page, whose evidence is
+then not looked at. An entry's holds its position from 1, and its repo and path, the path as a change's where the entry
+is in form; the repo of one compared in the specs repository is that clone's. Its word is the first of these that
+applies, with the further keys given here:
+  entry-form      page() reads the entry as out of form
+  form            its path is not relative, or climbs; its ref is no full commit id; or it is code and names no repo
+  other-document  an artifact that is no ard.md
+  no-source       no entry of sources[], or more than one, has its repo's name
+  unlisted        sources.json holds no row for its repository
+  the why of its clone's row
+  no-commit       the clone does not hold the commit. shallow: whether the clone is; where it is, clone and how
+  older           today's commit is an ancestor of the recorded one
+  unreadable      git does not say what the path holds, as where a partial clone lacks a folder on it. from, to, clone
+                  and how; and listing, each of the two commits whose whole tree could not be listed, where a path gone
+                  today is looked for in both, and [] where it is the path that could not be read
+  no-file         the path holds nothing at either commit, or a submodule at one
+  link            it is a symbolic link at either commit
+  absent-then     it holds something today and held nothing then
+  became          a file is a folder now, or a folder a file. then and now: file or folder
+  renamed         it holds nothing today, and what it held stands at a path that did not hold it then. paths: the first
+                  three of those, a byte that is not UTF-8 written \xff. An empty file is never renamed
+  no-file, link   it holds nothing today, and lies in a submodule or behind a link there; link's path is then the link's
+A surface's, of the unit's own or its journey's and no decision or release one, has entry and path null:
+  no-evidence-for  repo is one it names and no entry of the page does; not told where an entry's own repo is not known
+  surface-form     the surfaces, that surface's evidence or the journey cannot be read, or an evidence entry has no repo
+
+says(cause) gives a cause's sentence, or that of a row of clones with a why: SAYS's, which names the cause's own keys,
+filled in. The names in it are the page's, the backlog's or the repository's text as it stands. no-commit's, for a
+shallow clone, and unreadable's hold a command that cures the state, each path in it quoted for a shell: for one path,
+git diff --stat with --find-copies-harder, since without it git reads, and so fetches, no folder the two commits share.
 
 What the program reads, by function, for the verbs that build on it:
 
@@ -100,6 +190,12 @@ block at such a comment, where that is safe; here the entries after it would be 
 
 is_ard(entry) is whether an evidence entry is an artifact whose file's name is ard.md.
 
+Repo is a repository compare reads, row its row of clones. Its at(commit, path) gives (what the commit holds there, one
+of file, folder, link and submodule, and its id), ABSENT where it holds nothing, and None where that cannot be read:
+three answers, never two. tree(commit) gives the same for every path of the commit, {path, as bytes: ...}, or None.
+ask(*args) is git() there, each question asked once in a run. compared(repo, path, ref) gives None where the content is
+the same, a dictionary with a why, or a change.
+
 git(where, *args, data=None) gives (git's exit code, its stdout), or None where git cannot be started or does not
 finish in 30 seconds; its stderr is discarded. where is the documentation or the specs repository's path, or
 Clone(path) for a source repository's clone, and data the bytes of its stdin, for the first two alone. Every git call
@@ -116,6 +212,7 @@ SAYS is the one table from a word to its sentence.
 
 import importlib.util
 import os
+import posixpath
 import sys
 
 sys.dont_write_bytecode = True  # so loading backlog-lines.py leaves no __pycache__ beside it
@@ -554,6 +651,13 @@ def _printed(top, *args, data=None):
     return r[1]
 
 
+def _committed(top, rel):
+    """Whether git tracks the file `rel` and holds it committed as it stands; NotRun as _printed."""
+    tracked = _printed(top, "ls-files", "-z", "--", ":(literal)" + rel)
+    changed = _printed(top, "status", "--porcelain", "-z", "--", ":(literal)" + rel)
+    return bool(tracked) and not changed
+
+
 def page(top, unit):
     """A finished page as the working tree holds it: {"why": <a word of SAYS>} for one the program does not take, by the
     first that applies; else why None, data, blob, evidence, review_by and images."""
@@ -562,14 +666,13 @@ def page(top, unit):
         return {"why": "page-missing"}
     try:
         data = _page_bytes(top, rel)
-        tracked = _printed(top, "ls-files", "-z", "--", ":(literal)" + rel)
-        changed = _printed(top, "status", "--porcelain", "-z", "--", ":(literal)" + rel)
+        committed = _committed(top, rel)
         blob = BL._oid((0, _printed(top, "hash-object", "--no-filters", "--stdin", data=data)))
     except BL.NotRun as e:  # this page's own state, never the run's end
         return {"why": e.args[0]}
     if blob is None:
         return {"why": "page-unreadable"}
-    if not tracked or changed:
+    if not committed:
         return {"why": "page-uncommitted"}
     front, body = _front(data) or ([], [])
     if _front_values(front, UNIT_RE) != [unit["id"]]:
@@ -642,24 +745,372 @@ def cmd_pages(top, ids):
                "specs_paths": _specs_paths(held), "specs": any(map(is_ard, evidence))}
 
 
+def _quoted(text):
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _command(cause):
+    """The command a cause's sentence prints, to run in its clone, and, where that is read-only, where it can be run."""
+    clone = "git -C %s " % _quoted(cause["clone"])
+    if cause["why"] == "no-commit":
+        text = clone + "fetch --unshallow origin"
+    elif cause["listing"]:
+        text = " && ".join(clone + "ls-tree -r -t %s >/dev/null" % _quoted(c) for c in cause["listing"])
+    else:  # without --find-copies-harder git reads, and so fetches, no folder that the two commits share
+        text = clone + "diff --stat --find-copies-harder %s %s -- %s" % tuple(map(_quoted, (
+            cause["from"], cause["to"], ":(literal)" + cause["path"])))
+    return ("where this repository can be written, " if cause["how"] == "read-only" else "") + text
+
+
+def says(cause):
+    """The sentence of a cause compare prints, or of a row of its clones that has a why."""
+    text = SAYS[cause["why"]]
+    if cause.get("shallow"):
+        text += SHALLOW
+    return text.format(**dict(cause, paths=", ".join(cause.get("paths", ())),
+                              command=_command(cause) if "{command}" in text else None))
+
+
+# ---- the comparison ----
+
+# What a commit holds at a path, by the mode and the type `git ls-tree` prints.
+HOLDS = {(b"100644", b"blob"): "file", (b"100755", b"blob"): "file", (b"120000", b"blob"): "link",
+         (b"040000", b"tree"): "folder", (b"160000", b"commit"): "submodule"}
+ABSENT = ("nothing", None)
+# The id of an empty file, in a repository of SHA-1 ids and in one of SHA-256's.
+EMPTY = ("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813")
+
+
+def _listing(r):
+    """{path, as bytes: (one of HOLDS, its object's id)} of what a `git ls-tree -z` answered; None where it did not exit
+    0, or printed anything but its own records."""
+    if r is None or r[0] != 0:
+        return None
+    records, out = r[1].split(b"\0"), {}
+    if records.pop() != b"":
+        return None
+    for m in map(BL.LS_TREE_RE.fullmatch, records):
+        if m is None or m.group(1, 2) not in HOLDS:
+            return None
+        out[m.group(4)] = (HOLDS[m.group(1, 2)], m.group(3).decode("ascii"))
+    return out
+
+
+class Repo:
+    """A repository a run compares in: `row`, its row of compare's clones, and what git answers there, each question
+    asked once however many pages ask it."""
+
+    def __init__(self, row, where=None):
+        self.row, self.where, self._told, self._trees = row, where, {}, {}
+
+    def ask(self, *args):
+        if args not in self._told:
+            self._told[args] = git(self.where, *args)
+        return self._told[args]
+
+    def place(self):
+        """What a cause holds for the command its sentence prints: the clone, and how it was fetched."""
+        return {"clone": self.row["clone"], "how": self.row["how"]}
+
+    def commit(self, name):
+        """The id of the commit `name` gives; None where git prints none."""
+        return BL._oid(self.ask("rev-parse", "--verify", "--quiet", name + "^{commit}"))
+
+    def at(self, commit, path):
+        """(what `commit` holds at `path`, one of HOLDS, its object's id), ABSENT where it holds nothing there, and None
+        where that cannot be read: a folder the clone lacks is a failed call, never an empty answer."""
+        if path == ".":
+            oid = BL._oid(self.ask("rev-parse", "--verify", "--quiet", commit + "^{tree}"))
+            return None if oid is None else ("folder", oid)
+        got, name = _listing(self.ask("ls-tree", "-z", commit, "--", ":(literal)" + path)), path.encode("utf-8")
+        return None if got is None or set(got) - {name} else got.get(name, ABSENT)
+
+    def tree(self, commit):
+        """The _listing of the whole of `commit`, its folders among it."""
+        if commit not in self._trees:
+            self._trees[commit] = _listing(git(self.where, "ls-tree", "-r", "-t", "-z", commit))
+        return self._trees[commit]
+
+
+def _gone(repo, path, then, unread):
+    """What became of `path`, which held `then` at the recorded commit and nothing today: a word, as compared gives
+    one, or None where the content is gone with it. `unread` is what to give where that cannot be read."""
+    commit, today = unread["from"], unread["to"]
+    if then[1] not in EMPTY:
+        was, held = repo.tree(commit), repo.tree(today)
+        if was is None or held is None:
+            return dict(unread, listing=[c for c, tree in ((commit, was), (today, held)) if tree is None])
+        paths = [p for p, what in held.items() if what == then and was.get(p) != then]
+        if paths:
+            return {"why": "renamed", "paths": [p.decode("utf-8", "backslashreplace") for p in paths[:3]]}
+    while "/" in path:  # what stands today at the nearest folder above it that is there
+        path = path.rpartition("/")[0]
+        above = repo.at(today, path)
+        if above is None:
+            return unread
+        if above != ABSENT:
+            return {"submodule": {"why": "no-file"}, "link": {"why": "link", "path": path}}.get(above[0])
+    return None
+
+
+def compared(repo, path, ref):
+    """What `path` holds today in `repo` against what it held at the commit `ref`: None where the content is the same;
+    {"why": <a word of SAYS>} and what its sentence names where the two are not compared or the change cannot be shown,
+    the first that applies; and otherwise the change."""
+    today = repo.row["commit"]
+    # In a repository whose ids have another length git reads `ref` as a branch's name, or as a short id.
+    commit = repo.commit(ref) if len(ref) == len(today) else None
+    if commit is None:
+        shallow = repo.ask("rev-parse", "--is-shallow-repository") == (0, b"true\n")
+        return dict({"why": "no-commit", "shallow": shallow}, **(repo.place() if shallow else {}))
+    ends = {"from": commit, "to": today}
+    unread = dict(ends, why="unreadable", listing=[], **repo.place())
+    if commit != today:
+        r = repo.ask("merge-base", "--is-ancestor", today, commit)
+        if r is None or r[0] not in (0, 1):
+            return unread
+        if r[0] == 0:
+            return {"why": "older"}
+    then, now = repo.at(commit, path), repo.at(today, path)
+    if then is None or now is None:
+        return unread
+    if "submodule" in (then[0], now[0]) or then == now == ABSENT:
+        return {"why": "no-file"}
+    if "link" in (then[0], now[0]):
+        return {"why": "link"}
+    if then == ABSENT:
+        return {"why": "absent-then"}
+    if now == ABSENT:
+        return _gone(repo, path, then, unread) or dict(ends, kind="gone", then=then[1], now=None)
+    if then[0] != now[0]:
+        return {"why": "became", "then": then[0], "now": now[0]}
+    # Equal ids are the same content, a mode set aside.
+    return None if then == now else dict(ends, kind="changed", then=then[1], now=now[1])
+
+
+def _sent(text):
+    """Whether `text` is one git can be handed as an argument of its own: a text, not empty, that opens with no - and
+    holds no control character and nothing UTF-8 cannot write."""
+    try:
+        return isinstance(text, str) and text[:1] not in ("", "-") and BL.X_RE.search(text) is None and bool(
+            text.encode("utf-8"))
+    except UnicodeEncodeError:
+        return False
+
+
+def _opened(given, source=None, repo=None):
+    """The Repo of one row of sources.json: of the entry of sources[] at `source`, whose repository is `repo`, or, with
+    neither, of the specs repository, named by its folder. One the program cannot compare in has the word for it in its
+    row's why, sources.json's own or the one found here."""
+    row = {"source": source, "repo": repo, "clone": None, "branch": None, "commit": None, "date": None, "how": None,
+           "why": given.get("why")}
+    if row["why"] is not None:
+        return Repo(row)
+    clone, specs = given.get("clone"), source is None
+    row.update(branch=given.get("branch"), how=given["how"])
+    if not _sent(clone) or clone[0] != "/":
+        row["why"] = "specs-misplaced" if specs else "bad-path"
+        return Repo(row)
+    row["clone"] = clone
+    if specs:
+        row["repo"] = posixpath.basename(clone.rstrip("/"))
+    here = Repo(row, clone if specs else Clone(clone))
+    # A source clone is its repository's top level. The specs repository may be a folder of one, since every call below
+    # reads a path from the folder it runs in.
+    r = here.ask("rev-parse", "--is-inside-work-tree", "--show-prefix")
+    if r is None or r[0] != 0 or not (r[1].startswith(b"true\n") if specs else r[1] == b"true\n\n"):
+        row["why"] = "specs-misplaced" if specs else "bad-path"
+        return here
+    row["commit"] = here.commit(given["ref"]) if _sent(given.get("ref")) else None
+    if row["commit"] is None:
+        row["why"] = "specs-no-default" if specs else "no-default"
+        return here
+    r = here.ask("log", "-1", "--no-show-signature", "--format=%cs", row["commit"])
+    date = "" if r is None or r[0] != 0 else r[1].decode("ascii", "replace").strip()
+    row["date"] = date if BL._date(date) else None
+    return here
+
+
+def _form(entry):
+    """The word for an evidence entry out of form; None for one in it."""
+    if entry["kind"] is None:
+        return "entry-form"
+    fits = (entry["path"] is not None and BL._rel_path(entry["path"]) and entry["ref"] is not None
+            and BL.OBJECT_ID_RE.fullmatch(entry["ref"]) and (entry["repo"] is not None or entry["kind"] != "code"))
+    return None if fits else "form"
+
+
+def _where(entry, sources, repos):
+    """(the Repo an evidence entry in form is compared in, None), or (None, the word that says why it is not compared),
+    the first that applies. `repos` holds each Repo at its index in sources[], and the specs repository's at None."""
+    at = None
+    if entry["kind"] == "artifact":
+        if not is_ard(entry):
+            return None, "other-document"
+    else:
+        held = [k for k, s in enumerate(sources) if s["repo"] == entry["repo"]]
+        if len(held) != 1:
+            return None, "no-source"
+        at = held[0]
+    repo = repos.get(at)
+    why = "unlisted" if repo is None else repo.row["why"]
+    return (repo, None) if why is None else (None, why)
+
+
+def _missing(unit, surfaces, evidence):
+    """[(word, repository or None)]: what the surfaces of a unit, its own and its journey's, say the page's evidence may
+    lack. A repository one names that no entry of the page does, unless an entry's own cannot be told; and, once, that
+    what the unit takes from its surfaces cannot be read. A decision or release surface names no source repository."""
+    named = {unit["surface"], *(unit["journey"] or ())} - {None}
+    rows = [s for s in surfaces or () if s["id"] in named and s["kind"] not in SPECS_KINDS]
+    ids = {s["id"] for s in surfaces or ()}
+    names = [e["repo"] for s in rows for e in s["evidence"] or ()]
+    unread = (unit["journey"] is None or None in names or any(s["evidence"] is None for s in rows)
+              or not named <= ids and (surfaces is None or None in ids))
+    held = {e["repo"] for e in evidence if e["kind"] != "artifact"}
+    lacked = [r for r in dict.fromkeys(names) if r is not None and r not in held] if None not in held else []
+    return [("no-evidence-for", r) for r in lacked] + [("surface-form", None)] * unread
+
+
+UNREAD = ("became",)  # the causes that are a change, and one that cannot be shown
+PART = ("no-evidence-for", "surface-form")  # the causes of a page compared in part
+
+
+def _state(evidence, causes, changed, hows):
+    """A page's state, the first that applies; `hows` how each clone it was compared in was fetched."""
+    whys = {c["why"] for c in causes}
+    if changed:
+        return "read"
+    if whys & set(UNREAD):
+        return "unread"
+    if not whys <= set(PART):
+        return "not-compared"
+    if not evidence:
+        return "no-evidence"
+    if whys:
+        return "part"
+    return "unchanged-last-fetched" if hows & {"failed", "read-only"} else "unchanged"
+
+
+def _why(word, entry=None, repo=None, path=None):
+    """A cause: the word, and the position of its entry, its repository and its path, None where there is none."""
+    return {"entry": entry, "repo": repo, "path": path, "why": word}
+
+
+def _page_row(top, unit, held, repos):
+    """One row of compare's pages, less its k."""
+    got = page(top, unit)
+    row = {"id": unit["id"], "page": unit["page_path"], "priority": unit["priority"], "status": unit["status"],
+           "images": got.get("images"), "review_by": got.get("review_by"), "blob": got.get("blob")}
+    release = any(s["kind"] == "release" and s["id"] == unit["surface"] for s in held["surfaces"] or ())
+    if got["why"] is not None or release:
+        return dict(row, state="not-compared", causes=[_why(got["why"] or "release-page")], changed=[])
+    causes, changed, hows = [], [], set()
+    for entry in got["evidence"]:
+        cause = _why(_form(entry), entry["entry"], entry["repo"], entry["path"])
+        if cause["why"] is None:
+            cause["path"] = posixpath.normpath(entry["path"])
+            repo, cause["why"] = _where(entry, held["sources"], repos)
+        if cause["why"] is None:
+            cause["repo"] = repo.row["repo"]
+            hows.add(repo.row["how"])
+            found = compared(repo, cause["path"], entry["ref"])
+            if found is None:
+                continue
+            if "why" not in found:
+                changed.append(dict({"n": len(changed) + 1, "repo": cause["repo"], "clone": repo.row["clone"],
+                                     "path": cause["path"]}, **found))
+                continue
+            cause.update(found)
+        causes.append(cause)
+    causes += [_why(word, repo=repo) for word, repo in _missing(unit, held["surfaces"], got["evidence"])]
+    return dict(row, state=_state(got["evidence"], causes, changed, hows), causes=causes, changed=changed)
+
+
+WHY_TODAY = "--today is not a calendar date in the form YYYY-MM-DD"
+WHY_WORK = "--work is not a directory"
+WHY_SOURCES = "sources.json in --work is absent or unreadable, or is outside its form"
+WHY_BACKLOG = "the backlog is absent or out of shape (run pages)"
+# sources.json's words: how a clone was fetched, and why there is none to compare in, a source's and the specs
+# repository's.
+HOWS = ("now", "failed", "read-only", "no-origin")
+SOURCE_WHYS = ("no-clone", "bad-path", "specs-clone", "specs-unknown", "left-out", "no-default")
+SPECS_WHYS = ("specs-unset", "specs-misplaced", "specs-blocked", "specs-no-default")
+
+
+def _given(work, sources):
+    """(the rows of sources.json's clones, its specs) from the run's folder; NotRun where it is outside its form."""
+    def fits(row, whys):
+        if not isinstance(row, dict):
+            return False
+        why, how, branch = (row.get(key) for key in ("why", "how", "branch"))
+        return why in whys if why is not None else how in HOWS and (branch is None or isinstance(branch, str))
+    try:
+        fd = os.open(work, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            held = json.loads(BL._read_file_at(fd, "sources.json", sys.maxsize - 1, WHY_SOURCES, WHY_SOURCES)[0])
+        finally:
+            os.close(fd)
+        clones, specs = held["clones"], held["specs"]
+        at = [row.get("source") for row in clones] if isinstance(clones, list) else [None]
+        good = (all(type(k) is int and 0 <= k < len(sources) and sources[k]["repo"] is not None for k in at)
+                and len(set(at)) == len(at) and all(fits(row, SOURCE_WHYS) for row in clones)
+                and (specs is None or fits(specs, SPECS_WHYS)))
+    except (OSError, ValueError, RecursionError, KeyError, TypeError, AttributeError):
+        good = False
+    if not good:
+        raise BL.NotRun(WHY_SOURCES)
+    return clones, specs
+
+
+def cmd_compare(top, work, today, ids):
+    _require_top(top)
+    try:
+        held = backlog(top)
+    except BL.Out:
+        held = None
+    if held is None:
+        raise BL.NotRun(WHY_BACKLOG)
+    clones, specs = _given(work, held["sources"])
+    repos = {row["source"]: _opened(row, row["source"], held["sources"][row["source"]]["repo"]) for row in clones}
+    if specs is not None:
+        repos[None] = _opened(specs)
+    got = chosen(held["units"], ids)
+    head = git(top, "symbolic-ref", "--quiet", "HEAD")
+    branch = head[1].decode("utf-8", "backslashreplace").strip() if head is not None and head[0] == 0 else ""
+    try:
+        clean = _committed(top, BL.BACKLOG_PATH)
+    except BL.NotRun:
+        clean = None
+    return 0, {"schema": 1, "today": today, "branch": branch[len("refs/heads/"):] or None,
+               "commit": BL._oid(git(top, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")), "backlog_clean": clean,
+               "finished": len(got["finished"]), "stale": got["stale"], "clones": [r.row for r in repos.values()],
+               "pages": [dict({"k": k}, **_page_row(top, unit, held, repos))
+                         for k, unit in enumerate(got["finished"], 1)]}
+
+
 def _args(argv):
     """(the verb's function, its arguments), every flag checked; NotRun names the first that fails, and nothing is
     read or run before every flag has passed."""
-    if any(t.startswith("--") and "=" in t for t in argv) or argv.count("--repo") > 1:
+    if any(t.startswith("--") and "=" in t for t in argv) or any(argv.count(f) > 1 for f in (
+            "--repo", "--work", "--today")):
         raise BL.NotRun(BL.WHY_USAGE)
     ap = BL._Parser(prog="drift-compare.py", add_help=False, allow_abbrev=False)
     sub = ap.add_subparsers(dest="verb")
-    pp = sub.add_parser("pages", add_help=False, allow_abbrev=False)
-    pp.add_argument("--repo")
-    pp.add_argument("--id", action="append")
+    pages, compare = (sub.add_parser(verb, add_help=False, allow_abbrev=False) for verb in ("pages", "compare"))
+    for parser, flags in ((pages, ("--repo",)), (compare, ("--repo", "--work", "--today"))):
+        for flag in flags:
+            parser.add_argument(flag, required=True)
+        parser.add_argument("--id", action="append")
     a = ap.parse_args(argv)
     if a.verb is None or not a.repo:
         raise BL.NotRun(BL.WHY_USAGE)
-    ids = list(dict.fromkeys(a.id or ()))
-    for ok, why in ((all(map(BL._unit_id, ids)), BL.WHY_ID), (os.path.isdir(a.repo), BL.WHY_REPO)):
+    ids, more = list(dict.fromkeys(a.id or ())), a.verb == "compare"
+    for ok, why in ((all(map(BL._unit_id, ids)), BL.WHY_ID), (os.path.isdir(a.repo), BL.WHY_REPO),
+                    (not more or os.path.isdir(a.work), WHY_WORK), (not more or BL._date(a.today), WHY_TODAY)):
         if not ok:
             raise BL.NotRun(why)
-    return cmd_pages, (a.repo, ids)
+    return (cmd_compare, (a.repo, a.work, a.today, ids)) if more else (cmd_pages, (a.repo, ids))
 
 
 def main(argv):
@@ -693,7 +1144,38 @@ SAYS = {
     "page-unreadable": "the page could not be read, or git did not answer for it",
     "page-uncommitted": "the page is not committed as it stands",
     "page-id": "the page does not carry this unit's id",
+    "entry-form": "evidence entry {entry} is not written in a form this command reads: write it on one line, {{ kind: "
+                  "code, repo: …, path: …, ref: … }}",
+    "form": "evidence entry {entry} is out of form: its path is relative to its repository, and its ref holds a full "
+            "commit id",
+    "release-page": "a What's new page: not compared",
+    "other-document": "{path}: only an ard.md is compared",
+    "no-source": "evidence entry {entry} names no one repository of the backlog",
+    "unlisted": "evidence entry {entry} rests on a repository this run did not look for: run again",
+    "no-clone": "{repo}: no clone of it was found",
+    "bad-path": "{repo}: the recorded path is no clone's top level",
+    "specs-clone": "{repo}: the clone found is the specs repository",
+    "left-out": "{repo}: left out, as you chose",
+    "specs-unknown": "{repo}: it cannot be told from the specs repository while $SPECS_PATH is unset: set it, then run "
+                     "again",
+    "no-default": "{repo}: its default branch does not resolve",
+    "specs-unset": "$SPECS_PATH is not set",
+    "specs-misplaced": "$SPECS_PATH is not a specs repository's top folder",
+    "specs-blocked": "the specs repository is blocked",
+    "specs-no-default": "the specs repository's default branch does not resolve",
+    "no-evidence-for": "no evidence from {repo}, which its surface names",
+    "surface-form": "the backlog's entry for its surface cannot be read, so a repository may be missing here",
+    "absent-then": "{repo}: {path} is there today and was not at the recorded commit",
+    "unreadable": "{repo}: {path} cannot be read in this clone, which does not mean it is gone: {command}, where "
+                  "origin answers, then run again",
+    "older": "{repo}: its default branch is older than the recorded commit",
+    "no-file": "{repo}: the entry names no file, {path}",
+    "link": "{repo}: {path} is a symbolic link, whose target is not followed",
+    "became": "{repo}: {path} was a {then} and is now a {now}",
+    "renamed": "{repo}: {path} is now {paths}: correct the entry's path and ref together",
+    "no-commit": "{repo}: the recorded commit is not in this clone",
 }
+SHALLOW = ", which is shallow: {command}, then run again"  # what follows no-commit's sentence for a shallow clone
 
 
 # ==== selftest ====
@@ -702,13 +1184,20 @@ _Fail, _eq, _true = BL._Fail, BL._eq, BL._true
 OID_A, OID_B = "a" * 40, "b" * 40
 
 
+def _fx_env():
+    """The environment of a fixture's git: the program's own settings, so it asks nothing, save that it may reach a
+    repository named by a path on this machine, and fetch from it what a partial clone lacks."""
+    env = dict(BL._git_env(), GIT_ALLOW_PROTOCOL="file")
+    del env["GIT_NO_LAZY_FETCH"]
+    return env
+
+
 def _fx(where, *args):
-    """A fixture's git command in `where`, its stdout: the program's own settings, so it asks nothing, save that it may
-    reach a repository named by a path on this machine."""
+    """A fixture's git command in `where`, its stdout."""
     r = subprocess.run(["git", "-C", where, "-c", "credential.interactive=false", "-c", "user.name=selftest", "-c",
                         "user.email=selftest@example.invalid", "-c", "init.defaultBranch=main", "-c",
                         "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "gc.auto=0", "-c",
-                        "maintenance.auto=false", *args], env=dict(BL._git_env(), GIT_ALLOW_PROTOCOL="file"),
+                        "maintenance.auto=false", *args], env=_fx_env(),
                        check=True, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
     return r.stdout.decode("utf-8", "replace")
 
@@ -1098,10 +1587,11 @@ def case_front_out_of_form(tmp):
 def case_page_states(tmp):
     """Each page the program does not take, by the first word that applies, and the word's sentence. One that cannot be
     read, or git does not answer for, is that page's own state: the run goes on, and the pages beside it are read."""
-    _eq(SAYS, {"page-missing": "no file stands at its page_path",
-               "page-unreadable": "the page could not be read, or git did not answer for it",
-               "page-uncommitted": "the page is not committed as it stands",
-               "page-id": "the page does not carry this unit's id"}, "SAYS")
+    _eq({word: text for word, text in SAYS.items() if word.startswith("page-")}, {
+        "page-missing": "no file stands at its page_path",
+        "page-unreadable": "the page could not be read, or git did not answer for it",
+        "page-uncommitted": "the page is not committed as it stands",
+        "page-id": "the page does not carry this unit's id"}, "SAYS")
     top = _docs(tmp, dict({"docs/%s.md" % name: _page() for name in (
         "good", "changed", "staged", "unlisted", "gone", "in/folder", "shut/page", "filtered")}, **{
         ".gitignore": "docs/ignored.md\n", ".gitattributes": "docs/filtered.md filter=tool\n",
@@ -1292,7 +1782,19 @@ def case_bad_args(tmp):
                       (("pages", "--repo", os.path.join(tmp, "none")), BL.WHY_REPO),
                       (("pages", "--repo", os.path.join(top, "docs", "a.md")), BL.WHY_REPO),
                       (("pages", "--repo", os.path.join(top, "docs")), BL.WHY_NOT_TOP),
-                      (("pages", "--repo", tmp), BL.WHY_NOT_TOP)):
+                      (("pages", "--repo", tmp), BL.WHY_NOT_TOP),
+                      (("compare", "--repo", top), BL.WHY_USAGE),
+                      (("compare", "--repo", top, "--work", tmp), BL.WHY_USAGE),
+                      (("compare", "--repo", top, "--today", TODAY), BL.WHY_USAGE),
+                      (("compare", "--work", tmp, "--today", TODAY), BL.WHY_USAGE),
+                      (("compare", "--repo", top, "--work", tmp, "--today", TODAY, "--today", TODAY), BL.WHY_USAGE),
+                      (("compare", "--repo", top, "--work", tmp, "--work", tmp, "--today", TODAY), BL.WHY_USAGE),
+                      (("compare", "--repo", top, "--work", tmp, "--today", TODAY, "--id", "../x"), BL.WHY_ID),
+                      (("compare", "--repo", os.path.join(tmp, "none"), "--work", tmp, "--today", TODAY), BL.WHY_REPO),
+                      (("compare", "--repo", top, "--work", os.path.join(tmp, "none"), "--today", TODAY), WHY_WORK),
+                      (("compare", "--repo", top, "--work", tmp, "--today", "2026-02-30"), WHY_TODAY),
+                      (("compare", "--repo", top, "--work", tmp, "--today", "today"), WHY_TODAY),
+                      (("compare", "--repo", tmp, "--work", tmp, "--today", TODAY), BL.WHY_NOT_TOP)):
         _eq(_call(*argv), (2, "", "drift-compare: not run (%s)\n" % why), "%r" % (argv,))
         _eq(BL._IO["git"], 1 if why == BL.WHY_NOT_TOP else 0, "%r: git calls" % (argv,))
     read = BL._read_backlog
@@ -1301,6 +1803,809 @@ def case_bad_args(tmp):
         _eq(_call("pages", "--repo", top), (2, "", "drift-compare: not run (%s)\n" % BL.WHY_INTERNAL), "a defect here")
     finally:
         BL._read_backlog = read
+
+
+TODAY = "2026-12-23"
+SRC = "src/orders/new.tsx"  # the file a page rests on in most cases below
+
+
+def _ev(repo, path, ref):
+    """One code entry of a page's evidence."""
+    return "\n  - { kind: code, repo: %s, path: %s, ref: %s }" % (repo, json.dumps(path, ensure_ascii=False), ref)
+
+
+def _now(top, files=None, gone=()):
+    """The id of the commit that puts `files` into the fixture repository `top` and takes `gone` out of it; with
+    neither, the one it is at."""
+    for rel, data in (files or {}).items():
+        _put(top, rel, data)
+    if gone:
+        _fx(top, "rm", "-rq", "--", *gone)
+    if files or gone:
+        _fx(top, "add", "-A")
+        _fx(top, "commit", "-qm", "next")
+    return _fx(top, "rev-parse", "HEAD").strip()
+
+
+def _served(tmp, name, *steps):
+    """(a source repository a partial or a shallow clone can be made of, the id of each of its commits), a commit for
+    each of `steps`, _now's `files` or (`files`, `gone`)."""
+    top = _docs(tmp, {".gitattributes": "* -text\n"}, name)
+    for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+        _fx(top, "config", key, "true")
+    return top, [_now(top, *(step if isinstance(step, tuple) else (step,))) for step in steps]
+
+
+def _cloned(source, name, *how):
+    """A clone of `source` beside it, by the git protocol, a file:// path its origin, so that --filter and --depth
+    hold."""
+    top = os.path.join(os.path.dirname(source), name)
+    _fx(os.path.dirname(source), "clone", "-q", *how, "file://" + source, top)
+    return top
+
+
+def _handed(clone, **more):
+    """A row of sources.json, less its source: `clone` the path of a clone whose origin was fetched now, or the word
+    that says why there is none."""
+    row = {"clone": clone, "branch": "main", "ref": "refs/remotes/origin/main", "how": "now", "why": None}
+    return dict(row, **more) if os.path.isabs(clone) else dict(dict.fromkeys(row), why=clone)
+
+
+def _project(tmp, pages, clones, specs=None, surfaces="", units=None, sources=None):
+    """The arguments of a `compare` run over a documentation repository made here, whose `pages` are {unit id: its
+    page's evidence}, and a sources.json of `clones`, {repository: a clone's path, a word or a _handed row}, and
+    `specs`, the specs repository's. `units` holds more keys of a unit, and `sources` the backlog's sources[] where they
+    are not the names of `clones`."""
+    top = os.path.join(tmp, "docs-%d" % len(os.listdir(tmp)))
+    _docs(tmp, dict({"docs/%s.md" % uid: _page(text, unit=uid) for uid, text in pages.items()}, **{
+        BL.BACKLOG_PATH: _backlog(*(_unit(uid, page="docs/%s.md" % uid, **(units or {}).get(uid, {})) for uid in pages),
+                                  surfaces=surfaces, sources="".join("  - { repo: %s, path: /w/%s }\n" % (r, r)
+                                                                     for r in clones) if sources is None else sources)
+        }), os.path.basename(top))
+    _put(top + "-work", "sources.json", json.dumps({"clones": [
+        dict(_handed(c) if isinstance(c, str) else c, source=k) for k, c in enumerate(clones.values())],
+        "specs": _handed(specs) if isinstance(specs, str) else specs}))
+    return "compare", "--repo", top, "--work", top + "-work", "--today", TODAY
+
+
+def _ran(argv):
+    """The object a `compare` run prints, its exit 0 and its silent stderr held."""
+    code, out, err = _call(*argv)
+    _eq((code, err, out.isascii()), (0, "", True), "compare's exit, its stderr, and stdout in ASCII")
+    return json.loads(out)
+
+
+def _compare(*args, **more):
+    """What `compare` prints over a _project."""
+    return _ran(_project(*args, **more))
+
+
+def _told(got):
+    """{unit id: [its page's state, the sentence of each cause]} of what `compare` printed."""
+    return {p["id"]: [p["state"], *map(says, p["causes"])] for p in got["pages"]}
+
+
+def _cause(why, entry=1, repo="api", path=SRC, **more):
+    """A cause as `compare` prints it."""
+    return dict({"entry": entry, "repo": repo, "path": path, "why": why}, **more)
+
+
+def case_no_clone(tmp):
+    """A repository with no clone to compare in: each word of sources.json's, with its sentence, on the entry and on the
+    clone's own row; and a clone that is none after all, found here."""
+    top = _docs(tmp, {SRC: "one\n", "sub/x": ""}, "api")
+    then = _now(top)
+    words = {"no-clone": "%s: no clone of it was found", "bad-path": "%s: the recorded path is no clone's top level",
+             "specs-clone": "%s: the clone found is the specs repository", "left-out": "%s: left out, as you chose",
+             "specs-unknown": "%s: it cannot be told from the specs repository while $SPECS_PATH is unset: set it, then "
+                              "run again"}
+    got = _compare(tmp, {w: _ev(w, SRC, then) for w in words}, {w: w for w in words})
+    _eq(_told(got), {w: ["not-compared", text % w] for w, text in words.items()}, "each word of sources.json's")
+    _eq(got["pages"][0]["causes"], [_cause("no-clone", repo="no-clone")], "its cause")
+    _eq(got["clones"][0], {"source": 0, "repo": "no-clone", "clone": None, "branch": None, "commit": None, "date": None,
+                           "how": None, "why": "no-clone"}, "its row")
+    _eq([says(row) for row in got["clones"]], [text % w for w, text in words.items()], "the sentence of each row")
+    for name, path in (("a folder in one", os.path.join(top, "sub")), ("no repository", tmp),
+                       ("nothing", os.path.join(tmp, "none")), ("its .git", os.path.join(top, ".git")),
+                       ("a relative path", os.path.relpath(top)), ("no path", None), ("no text UTF-8 writes", top + "\ud800"),
+                       ("a control character", top + "\n"), ("no text", 1)):
+        got = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": dict(_handed(top, ref="main"), clone=path)})
+        _eq((_told(got), got["clones"][0]["why"]), (
+            {"U-1": ["not-compared", words["bad-path"] % "api"]}, "bad-path"), name)
+
+
+def case_no_default(tmp):
+    """A default branch that does not resolve: the command's word, and one found here, for a ref that names no commit or
+    could be read as an option."""
+    top = _docs(tmp, {SRC: "one\n"}, "api")
+    then, text = _now(top), ["not-compared", "api: its default branch does not resolve"]
+    for given in ("no-default", _handed(top), _handed(top, ref="main:" + SRC), _handed(top, ref="--all"),
+                  _handed(top, ref=""), _handed(top, ref=None), _handed(top, ref="\ud800")):
+        got = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": given})
+        _eq((_told(got), got["pages"][0]["causes"]), ({"U-1": text}, [_cause("no-default")]), "%r" % given)
+        _eq([got["clones"][0][key] for key in ("commit", "date", "why")], [None, None, "no-default"], "%r" % given)
+
+
+def case_source_twice(tmp):
+    """An entry whose repository no single entry of sources[] names: two hold the name, none does, or the one that did
+    cannot be read. A repository sources.json leaves out, as where the page changed since `pages` read it, has a word of
+    its own: nobody looked for a clone of it."""
+    top = _docs(tmp, {SRC: "one\n"}, "api")
+    then = _now(top)
+    pages = {"twice": _ev("twice", SRC, then), "nowhere": "\n  - { kind: walkthrough, id: W-1 }" + _ev(
+        "nowhere", SRC, then), "unlisted": _ev("web", SRC, then), "good": _ev("api", SRC, then)}
+    got = _compare(tmp, pages, {"api": _handed(top, ref="main")}, sources=(
+        "  - { repo: api, path: /w/a }\n  - { repo: twice, path: /w/b }\n  - { repo: twice, path: /w/c }\n"
+        "  - { repo: web, path: /w/d }\n  - { repo: [nowhere], path: /w/e }\n"))
+    _eq(_told(got), {"twice": ["not-compared", "evidence entry 1 names no one repository of the backlog"],
+                     "nowhere": ["not-compared", "evidence entry 2 names no one repository of the backlog"],
+                     "unlisted": ["not-compared", "evidence entry 1 rests on a repository this run did not look for: run "
+                                                  "again"], "good": ["unchanged"]}, "each page")
+    _eq(got["pages"][1]["causes"], [_cause("no-source", entry=2, repo="nowhere")], "its cause")
+
+
+def case_entry_form(tmp):
+    """An entry out of form, whatever state its repository is in: one page() could not read, and one whose repo, path or
+    ref is outside its class, each with its own sentence. A ref git would resolve, a branch's name or a short id, is out
+    of form too, since an entry at `main` would be compared with itself; so is one of another hash's length, which git
+    would take for a branch's name or a short id, a commit this clone does not hold."""
+    top = _docs(tmp, {SRC: "one\n"}, "api")
+    then = _now(top)
+    form = "evidence entry 1 is out of form: its path is relative to its repository, and its ref holds a full commit id"
+    unread = ("evidence entry 1 is not written in a form this command reads: write it on one line, { kind: code, repo: "
+              "\u2026, path: \u2026, ref: \u2026 }")
+    rows = {"main": (_ev("api", SRC, "main"), form), "head": (_ev("api", SRC, "HEAD"), form),
+            "short": (_ev("api", SRC, then[:7]), form), "above": (_ev("api", "../x", then), form),
+            "absolute": (_ev("api", "/abs", then), form), "option": (_ev("api", "-x", then), form),
+            "capitals": (_ev("api", SRC, then.upper()), form), "no-ref": (_ev("api", SRC, "null"), form),
+            "no-path": (_ev("api", None, then), form), "no-repo": (_ev("null", SRC, then), form),
+            "above-inside": (_ev("api", "src/../" + SRC, then), form),
+            "empty-path": (_ev("api", "", then), form), "control": (_ev("api", "src/a\u202eb", then), form),
+            "document": ("\n  - { kind: artifact, path: ../ard.md, ref: %s }" % then, form),
+            "no-clone-and-form": (_ev("gone", SRC, "main"), form),
+            "kind": ("\n  - { kind: Code, repo: api, path: x, ref: %s }" % then, unread),
+            "list": (" [%s]" % _ev("api", SRC, then)[5:], unread)}
+    got = _compare(tmp, {name: text for name, (text, _) in rows.items()}, {"api": _handed(top, ref="main"),
+                                                                           "gone": "no-clone"})
+    _eq(_told(got), {name: ["not-compared", text] for name, (_, text) in rows.items()}, "each page")
+    _eq([p["causes"] for p in got["pages"] if p["id"] in ("main", "kind")],
+        [[_cause("form")], [_cause("entry-form", repo=None, path=None)]], "the causes")
+    longer = "a" * 64
+    _fx(top, "branch", longer)
+    got = _compare(tmp, {"U-1": _ev("api", SRC, longer)}, {"api": _handed(top, ref="main")})
+    _eq(_told(got), {"U-1": ["not-compared", "api: the recorded commit is not in this clone"]}, "another hash's id")
+
+
+def _surface(uid, kind, evidence):
+    """A surface of the backlog: `evidence` the repositories it names, or what stands after its key."""
+    return "  - id: %s\n    kind: %s\n    evidence:%s\n" % (uid, kind, evidence if isinstance(evidence, str) else "".join(
+        "\n      - { repo: %s, path: x }" % r for r in evidence) or " []")
+
+
+def case_compared_in_part(tmp):
+    """A repository that a surface of the page, or of its journey, names and the page has no evidence for: compared in
+    part, one cause for each; a decision or a release surface names none. Where the surfaces, or what the unit takes
+    from them, cannot be read, a repository may be missing. The cause stays beside a stronger state's."""
+    top = _docs(tmp, {SRC: "one\n"}, "api")
+    then = _now(top)
+    missing, unread = "no evidence from %s, which its surface names", (
+        "the backlog's entry for its surface cannot be read, so a repository may be missing here")
+    form = "evidence entry 1 is out of form: its path is relative to its repository, and its ref holds a full commit id"
+    surfaces = "".join(_surface(*row) for row in (
+        ("both", "task", ("api", "web")), ("own", "service", ("api",)), ("more", "concept", ("web", "jobs", "web")),
+        ("why", "decision", ("specs",)), ("new", "release", ("specs", "web")), ("nameless", "task", ("null",)),
+        ("odd", "task", " [{ repo: api, path: x }]"), ("odd-why", "decision", " x"), ("none", "role", ())))
+    units = {"both": ("both", None), "own": ("own", None), "journey": ("own", "[both, more]"), "why": ("why", None),
+             "new-too": ("own", "[why, new]"), "odd": ("odd", None), "odd-too": ("own", "[odd]"),
+             "odd-why": ("own", "[odd-why]"), "journey-odd": ("own", "own"), "nameless": ("nameless", None),
+             "no-row": ("gone", "[gone-too]"), "none": ("none", None), "null": ("null", None),
+             "stronger": ("both", None), "no-evidence": ("more", None), "whose": ("both", None)}
+    pages = dict(dict.fromkeys(units, _ev("api", SRC, then)), stronger=_ev("api", SRC, "main"), whose=_ev(
+        "null", SRC, then), **{"no-evidence": " []"})
+    want = {"both": ["part", missing % "web"], "own": ["unchanged"], "why": ["unchanged"], "new-too": ["unchanged"],
+            "journey": ["part", missing % "web", missing % "jobs"], "odd": ["part", unread], "odd-too": ["part", unread],
+            "odd-why": ["unchanged"], "journey-odd": ["part", unread], "nameless": ["part", unread],
+            "no-row": ["unchanged"], "none": ["unchanged"], "null": ["unchanged"],
+            "stronger": ["not-compared", form, missing % "web"], "whose": ["not-compared", form],
+            "no-evidence": ["no-evidence", missing % "web", missing % "jobs"]}
+    clones, keys = {"api": _handed(top, ref="main")}, {
+        uid: dict({"surface": s}, **({} if j is None else {"journey": j})) for uid, (s, j) in units.items()}
+    got = _compare(tmp, pages, clones, surfaces=surfaces, units=keys)
+    _eq(_told(got), want, "each page")
+    _eq([p["causes"] for p in got["pages"] if p["id"] in ("both", "odd")],
+        [[_cause("no-evidence-for", None, "web", None)], [_cause("surface-form", None, None, None)]], "the causes")
+    want = {"both": ["part", unread], "no-row": ["part", unread], "null": ["unchanged"], "none": ["part", unread]}
+    for what, odd in (("surfaces not read", "  - x\n"), ("a surface whose id is not read", "  - kind: task\n")):
+        got = _compare(tmp, {uid: pages[uid] for uid in want}, clones, surfaces=odd, units=keys)
+        _eq(_told(got), want, what)
+
+
+def case_there_today_only(tmp):
+    """A path the default branch holds today and did not at the recorded commit, a file or a folder."""
+    top = _docs(tmp, {"a": ""}, "api")
+    then = _now(top)
+    _now(top, {SRC: "one\n"})
+    got = _compare(tmp, {"file": _ev("api", SRC, then), "folder": _ev("api", "src/", then)}, {
+        "api": _handed(top, ref="main")})
+    text = "api: %s is there today and was not at the recorded commit"
+    _eq(_told(got), {"file": ["not-compared", text % SRC], "folder": ["not-compared", text % "src"]}, "each page")
+    _eq(got["pages"][0]["causes"], [_cause("absent-then")], "its cause")
+
+
+def _printed_command(page):
+    """The command the one cause of a page's row prints, between the words that lead to it and those that follow."""
+    text = says(page["causes"][0])
+    for lead, tail in ((", which is shallow: ", ", then run again"),
+                       (", which does not mean it is gone: ", ", where origin answers, then run again")):
+        if lead in text and text.endswith(tail):
+            return text.split(lead, 1)[1][:-len(tail)]
+    raise _Fail("no command in %r" % text)
+
+
+def _run_printed(page):
+    """Run that command as a person would, in a shell, in an environment that asks nothing and reaches a path on this
+    machine alone."""
+    env = dict(_fx_env(), GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_1="credential.interactive", GIT_CONFIG_VALUE_1="false")
+    ran = subprocess.run(["sh", "-c", _printed_command(page)], env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                         timeout=60)
+    _eq(ran.returncode, 0, "the exit of the printed command")
+
+
+NO_COMMIT = "api: the recorded commit is not in this clone"
+
+
+def case_merged_branch_fresh_clone(tmp):
+    """A page written from a branch since merged by a squash and deleted: a clone made after that lacks its commit."""
+    top, (_, branch) = _served(tmp, "api", {"a": ""}, {SRC: "one\n"})
+    _fx(top, "reset", "-q", "--hard", "HEAD~1")
+    _now(top, {SRC: "one\n", "b": ""})
+    got = _compare(tmp, {"U-1": _ev("api", SRC, branch)}, {"api": _cloned(top, "clone")})
+    _eq(_told(got), {"U-1": ["not-compared", NO_COMMIT]}, "a clone made after the merge")
+    _eq(got["pages"][0]["causes"], [_cause("no-commit", shallow=False)], "its cause")
+
+
+def case_force_pushed_new_clone(tmp):
+    """A default branch since rewritten: a clone made after that lacks the recorded commit."""
+    top, (_, then) = _served(tmp, "api", {"a": ""}, {SRC: "one\n"})
+    _fx(top, "commit", "-q", "--amend", "-m", "another")
+    got = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": _cloned(top, "clone")})
+    _eq(_told(got), {"U-1": ["not-compared", NO_COMMIT]}, "a clone made after the push")
+
+
+def case_shallow(tmp):
+    """A commit older than a shallow clone reaches: the printed command deepens it, and the next run compares. Where the
+    clone is read-only, the sentence says where that can be run."""
+    top, (then, _) = _served(tmp, "api", {SRC: "one\n"}, {SRC: "two\n"})
+    clone = _cloned(top, "it's a clone", "--depth=1")
+    for how, lead in (("read-only", "where this repository can be written, "), ("now", "")):
+        got = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": _handed(clone, how=how)})
+        _eq(_told(got), {"U-1": ["not-compared", NO_COMMIT + ", which is shallow: %sgit -C '%s' fetch --unshallow origin,"
+                                 " then run again" % (lead, clone.replace("'", "'\\''"))]}, how)
+    _eq(got["pages"][0]["causes"], [_cause("no-commit", shallow=True, clone=clone, how="now")], "its cause")
+    _run_printed(got["pages"][0])
+    _eq(_told(_compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": clone})), {"U-1": ["read"]}, "the next run")
+
+
+UNREADABLE = ("api: %s cannot be read in this clone, which does not mean it is gone: %s, where origin answers, then "
+              "run again")
+
+
+def case_default_older(tmp):
+    """A default branch older than the recorded commit, as one not fetched since the page was written: not compared,
+    even where the file is the same. A commit on a branch beside it is no newer one."""
+    top = _docs(tmp, {SRC: "one\n"}, "api")
+    older = _now(top)
+    then = _now(top, {SRC: "two\n"})
+    same = _now(top, {"b": ""})
+    _fx(top, "branch", "older", older)
+    _fx(top, "checkout", "-q", "older")
+    beside = _now(top, {SRC: "three\n"})
+    got = _compare(tmp, {"U-1": _ev("api", SRC, then), "U-2": _ev("api", SRC, same), "U-3": _ev("api", SRC, beside)}, {
+        "api": _handed(top, ref=older)})
+    text = ["not-compared", "api: its default branch is older than the recorded commit"]
+    _eq(_told(got), dict.fromkeys(("U-1", "U-2", "U-3"), text), "each page")
+    _eq(got["pages"][0]["causes"], [_cause("older")], "its cause")
+    got = _compare(tmp, {"U-1": _ev("api", SRC, beside), "U-2": _ev("api", SRC, then)}, {
+        "api": _handed(top, ref=then)})
+    _eq(_told(got), {"U-1": ["read"], "U-2": ["unchanged"]}, "a commit beside the default branch, and today's own")
+
+
+def case_no_file(tmp):
+    """A path at neither commit; a submodule, at both commits or at one; and a path in one, today where a file was, too:
+    the entry names no file."""
+    lib = _docs(tmp, {"l.py": "l\n", "new.py": ""}, "lib")
+    top = _docs(tmp, {"lib/l.py": "l\n", "lib/own.py": "own\n", "lib/in/er.py": "er\n", SRC: "one\n"}, "api")
+    then = _now(top)
+
+    def linked(path):
+        _fx(top, "rm", "-rq", "--ignore-unmatch", "--", path)
+        _fx(top, "update-index", "--add", "--cacheinfo", "160000,%s,%s" % (_now(lib), path))
+        _fx(top, "commit", "-qm", "a submodule")
+        return _now(top)
+    today = linked("lib")
+    both = linked("other")
+    names = {"nowhere": (SRC + "x", then), "below-a-file": (SRC + "/x", then), "submodule": ("lib", then),
+             "submodule-then": ("lib", today), "in-one": ("lib/l.py", today), "in-one-today": ("lib/own.py", then),
+             "deep-in-one-today": ("lib/in/er.py", then),
+             "in-one-anew": ("lib/new.py", then), "star": ("src/*", then)}
+    got = _compare(tmp, {name: _ev("api", *at) for name, at in names.items()}, {"api": _handed(top, ref=both)})
+    _eq(_told(got), {name: ["not-compared", "api: the entry names no file, " + path] for name, (path, _) in
+                     names.items()}, "each page")
+    _eq(got["pages"][0]["causes"], [_cause("no-file", path=SRC + "x")], "its cause")
+
+
+def case_link(tmp):
+    """A symbolic link at either commit, or at both with the same target: what it points at can have changed. A path
+    that lies behind a link today is named by that link."""
+    top = _docs(tmp, {"real/a.py": "one\n", "moved/b.py": "b\n", "file.py": "real/a.py"}, "api")
+    for name, target in (("link.py", "real/a.py"), ("gone.py", "x"), ("turned.py", "real/a.py")):
+        os.symlink(target, os.path.join(top, name))
+    then = _now(top, {"x": ""})
+    shutil.rmtree(os.path.join(top, "moved"))
+    for name in ("turned.py", "gone.py", "file.py"):
+        os.remove(os.path.join(top, name))
+    os.symlink("real", os.path.join(top, "moved"))
+    os.symlink("real/a.py", os.path.join(top, "file.py"))
+    _now(top, {"turned.py": "text\n", "real/a.py": "two\n"})
+    names = ("link.py", "gone.py", "turned.py", "file.py", "moved")
+    pages = {name: _ev("api", name, then) for name in names}
+    got = _compare(tmp, dict(pages, behind=_ev("api", "moved/b.py", then)), {"api": _handed(top, ref="main")})
+    text = "api: %s is a symbolic link, whose target is not followed"
+    _eq(_told(got), dict({name: ["not-compared", text % name] for name in names},
+                         behind=["not-compared", text % "moved"]), "each page")
+    _eq(got["pages"][0]["causes"], [_cause("link", path="link.py")], "its cause")
+
+
+def case_became(tmp):
+    """A file where a folder was, or a folder where a file was: changed, and not shown."""
+    top = _docs(tmp, {"a": "x\n", "b/c": "y\n", "dir/c": "c\n"}, "api")
+    then = _now(top)
+    _now(top, gone=("a", "b", "dir"))
+    _now(top, {"a/x": "x\n", "b": "y\n"})
+    got = _compare(tmp, {"a": _ev("api", "a", then), "b": _ev("api", "b", then)}, {"api": _handed(top, ref="main")})
+    _eq(_told(got), {"a": ["unread", "api: a was a file and is now a folder"],
+                     "b": ["unread", "api: b was a folder and is now a file"]}, "each page")
+    text = _ev("api", "a", then) + _ev("api", "none", then)
+    more = _compare(tmp, {"U-1": text, "U-2": text + _ev("api", "dir/c", then)}, {"api": _handed(top, ref="main")})
+    _eq([(p["state"], len(p["causes"]), len(p["changed"])) for p in more["pages"]],
+        [("unread", 2, 0), ("read", 2, 1)], "beside a file that is nowhere, and beside one that changed too")
+    _eq(got["pages"][0]["causes"], [_cause("became", path="a", then="file", now="folder")], "its cause")
+
+
+def case_renamed(tmp):
+    """A file or a folder that stands at another path today, its content the same: named, at most three. A copy that
+    stood there at the recorded commit already is no rename, one whose content differed there is; a renamed file whose
+    content changed too is gone, and so is an empty one, which many files equal."""
+    many = {"many/%d.py" % k: "same\n" for k in range(1, 6)}
+    top = _docs(tmp, {"file.py": "one\n", "dir/a.py": "a\n", "dir/b.py": "b\n", "copied.py": "copy\n",
+                      "kept.py": "copy\n", "edited.py": "edited, line one\n", "many.py": "same\n", "empty.py": "",
+                      "taken.py": "taken\n", "other.py": "other\n"}, "api")
+    then = _now(top)
+    _now(top, gone=("file.py", "dir", "copied.py", "edited.py", "many.py", "empty.py", "taken.py"))
+    _now(top, dict({"src/a file.py": "one\n", "new/a.py": "a\n", "new/b.py": "b\n", "edited-2.py": "edited, line 1\n",
+                    "none.py": "", "other.py": "taken\n"}, **many))
+    names = ("file.py", "dir", "dir/b.py", "many.py", "taken.py", "copied.py", "edited.py", "empty.py")
+    got = _compare(tmp, {name: _ev("api", name, then) for name in names}, {"api": _handed(top, ref="main")})
+    text = "api: %s is now %s: correct the entry's path and ref together"
+    _eq(_told(got), dict({name: ["not-compared", text % (name, now)] for name, now in (
+        ("file.py", "src/a file.py"), ("dir", "new"), ("dir/b.py", "new/b.py"),
+        ("many.py", "many/1.py, many/2.py, many/3.py"), ("taken.py", "other.py"))},
+        **{name: ["read"] for name in names[5:]}), "each page")
+    _eq(got["pages"][3]["causes"], [_cause("renamed", path="many.py", paths=["many/1.py", "many/2.py", "many/3.py"])],
+        "its cause")
+    _fx(top, "rm", "-q", "--cached", "src/a file.py")  # a name no file of this machine's need have
+    _fx(top, "update-index", "--add", "--cacheinfo", "100644,%s,odd\udcff.py" % _fx(
+        top, "rev-parse", then + ":file.py").strip())
+    _fx(top, "commit", "-qm", "a name that is not UTF-8")
+    got = _compare(tmp, {"U-1": _ev("api", "file.py", then)}, {"api": _handed(top, ref="main")})
+    _eq(_told(got), {"U-1": ["not-compared", text % ("file.py", "odd\\xff.py")]}, "a name that is not UTF-8")
+
+
+def case_specs_states(tmp):
+    """An ard.md is compared in the specs repository, whose row is the last clone's: each word for one that cannot be
+    used, the command's and those found here. A document that is no ard.md, and a What's new page, are not compared,
+    whatever the specs repository's state, and an entry out of form is told first."""
+    specs, ard = "specifications/PRD-1/", "\n  - { kind: artifact, path: %s, ref: %s }"
+    top = _docs(tmp, {specs + "ard.md": "one\n", specs + "same/ard.md": "same\n", "sub/ard.md": "x\n",
+                      specs + "release-notes.md": "1.0\n"}, "example-specs")
+    then = _now(top)
+    today = _now(top, {specs + "ard.md": "two\n", specs + "release-notes.md": "1.1\n"})
+    pages = {"changed": ard % (specs + "ard.md", then), "same": ard % (specs + "same/ard.md", then),
+             "gone": ard % (specs + "none/ard.md", then), "document": ard % (specs + "release-notes.md", then),
+             "new": ard % (specs + "release-notes.md", then) + _ev("api", SRC, "main"),
+             "form": ard % (specs + "release-notes.md", "main")}
+    notes, form = specs + "release-notes.md: only an ard.md is compared", (
+        "evidence entry 1 is out of form: its path is relative to its repository, and its ref holds a full commit id")
+    always = {"document": ["not-compared", notes], "new": ["not-compared", "a What's new page: not compared"],
+              "form": ["not-compared", form]}
+
+    def run(given, how="now"):
+        if isinstance(given, str) and os.path.isabs(given):
+            given = _handed(given, ref="refs/heads/main", how=how)
+        return _compare(tmp, pages, {}, specs=given, surfaces=_surface("1.0", "release", ()),
+                        units={"new": {"surface": '"1.0"'}})
+    for how, quiet in (("now", "unchanged"), ("read-only", "unchanged-last-fetched")):
+        got = run(top, how)
+        _eq(_told(got), dict(always, changed=["read"], same=[quiet], gone=[
+            "not-compared", "example-specs: the entry names no file, %snone/ard.md" % specs]), "a specs repository")
+        _eq(got["clones"], [{"source": None, "repo": "example-specs", "clone": top, "branch": "main", "commit": today,
+                             "date": _fx(top, "log", "-1", "--format=%cs").strip(), "how": how, "why": None}], "its row")
+    _eq(got["pages"][0]["changed"][0]["repo"], "example-specs", "the repository of a change")
+    _eq([p["causes"] for p in got["pages"]][2:5], [
+        [_cause("no-file", repo="example-specs", path=specs + "none/ard.md")],
+        [_cause("other-document", repo=None, path=specs + "release-notes.md")],
+        [_cause("release-page", None, None, None)]], "the causes")
+    got = _compare(tmp, {"U-1": ard % ("ard.md", then)}, {}, specs=_handed(os.path.join(top, "sub"), ref="main"))
+    _eq((_told(got), got["clones"][0]["repo"]), ({"U-1": ["unchanged"]}, "sub"), "a folder of a repository")
+    for given, why, text in (
+            ("specs-unset", "specs-unset", "$SPECS_PATH is not set"),
+            ("specs-misplaced", "specs-misplaced", "$SPECS_PATH is not a specs repository's top folder"),
+            ("specs-blocked", "specs-blocked", "the specs repository is blocked"),
+            ("specs-no-default", "specs-no-default", "the specs repository's default branch does not resolve"),
+            (tmp, "specs-misplaced", "$SPECS_PATH is not a specs repository's top folder"),
+            (_handed(top), "specs-no-default", "the specs repository's default branch does not resolve"),
+            (None, "unlisted", "evidence entry 1 rests on a repository this run did not look for: run again")):
+        got = run(given)
+        _eq(_told(got), dict(always, **dict.fromkeys(("changed", "same", "gone"), ["not-compared", text])), "%s" % why)
+        _eq([row["why"] for row in got["clones"]], [] if given is None else [why], "%s: its row" % why)
+    _eq([says(row) for row in run("specs-unset")["clones"]], ["$SPECS_PATH is not set"], "the sentence of its row")
+
+
+def case_compare_object(tmp):
+    """The whole of what `compare` prints: the documentation repository's branch and commit and whether its backlog is
+    committed as it stands; each clone's row; and the finished pages, those asked for, in the order a run takes them,
+    one that is not taken with its word alone, one with no evidence as such."""
+    top = _docs(tmp, {SRC: "one\n", "a": "a\n"}, "api")
+    then = _now(top)
+    today = _now(top, {SRC: "two\n"})
+    date = _fx(top, "log", "-1", "--format=%cs").strip()
+    blobs = [_fx(top, "rev-parse", "%s:%s" % (c, SRC)).strip() for c in (then, today)]
+    pages = {"U-1": _page(_ev("api", "a", then) + "\n  - { kind: walkthrough, id: W-1 }" + _ev(
+        "api", "./src//orders/new.tsx", then), body="![a](a.png)\n"), "U-2": _page(unit="U-2"), "U-3": _page(
+        unit="another"), "U-4": _page(unit="U-4")}
+    docs = _docs(tmp, dict({"docs/%s.md" % uid: text for uid, text in pages.items()}, **{BL.BACKLOG_PATH: _backlog(
+        _unit("U-4", "stale", "docs/U-4.md"), _unit("U-2", "verified", "docs/U-2.md"), _unit("U-3", page="docs/U-3.md"),
+        _unit("U-1", page="docs/U-1.md", priority="1"), _unit("U-5"), sources="  - { repo: api, path: /w/api }")}))
+    work = os.path.join(tmp, "work")
+    _put(work, "sources.json", json.dumps({"clones": [dict(_handed(top, ref="main"), source=0)], "specs": None}))
+
+    def run(*ids):
+        return _ran(("compare", "--repo", docs, "--work", work, "--today", TODAY, *(
+            w for i in ids for w in ("--id", i))))
+    not_taken = {"images": None, "review_by": None, "state": "not-compared", "blob": None, "changed": []}
+    want = {"schema": 1, "today": TODAY, "branch": "main", "commit": _now(docs), "backlog_clean": True, "finished": 4,
+            "stale": 1, "clones": [{"source": 0, "repo": "api", "clone": top, "branch": "main", "commit": today,
+                                    "date": date, "how": "now", "why": None}],
+            "pages": [{"k": 1, "id": "U-1", "page": "docs/U-1.md", "priority": "1", "status": "published", "images": 1,
+                       "review_by": "2027-01-31", "state": "read", "causes": [],
+                       "blob": _fx(docs, "rev-parse", "HEAD:docs/U-1.md").strip(),
+                       "changed": [{"n": 1, "repo": "api", "clone": top, "path": SRC, "from": then, "to": today,
+                                    "kind": "changed", "then": blobs[0], "now": blobs[1]}]},
+                      {"k": 2, "id": "U-2", "page": "docs/U-2.md", "priority": None, "status": "verified", "images": 0,
+                       "review_by": "2027-01-31", "state": "no-evidence", "causes": [], "changed": [],
+                       "blob": _fx(docs, "rev-parse", "HEAD:docs/U-2.md").strip()},
+                      dict(not_taken, k=3, id="U-3", page="docs/U-3.md", priority=None, status="published",
+                           causes=[_cause("page-id", None, None, None)]),
+                      dict(not_taken, k=4, id="U-5", page=None, priority=None, status="published",
+                           causes=[_cause("page-missing", None, None, None)])]}
+    _eq(run(), want, "what it prints")
+    _eq(_told(run()), {"U-1": ["read"], "U-2": ["no-evidence"],
+                       "U-3": ["not-compared", "the page does not carry this unit's id"],
+                       "U-5": ["not-compared", "no file stands at its page_path"]}, "each page")
+    got = run("U-2", "U-4", "U-9")
+    _eq((got["finished"], got["stale"], got["pages"]), (1, 1, [dict(want["pages"][1], k=1)]), "the pages asked for")
+    _put(docs, BL.BACKLOG_PATH, _backlog(_unit("U-2", page="docs/U-2.md"), sources="  - { repo: api, path: /w/api }"))
+    _fx(docs, "checkout", "-q", "--detach")
+    got = run()
+    _eq([got[key] for key in ("branch", "commit", "backlog_clean")], [None, want["commit"], False], "a detached HEAD")
+    _fx(docs, "rm", "-q", "--cached", BL.BACKLOG_PATH)
+    _put(docs, ".git/info/exclude", BL.BACKLOG_PATH + "\n")
+    _eq(run()["backlog_clean"], False, "a backlog that git ignores")
+    _put(docs, ".git/index", "no index")
+    _eq([run()[key] for key in ("commit", "backlog_clean")], [want["commit"], None], "where git answers for no file")
+
+
+def case_docstring_words(tmp):
+    """The docstring, all the next reader has, holds every word the program can print, and each key of its objects."""
+    words = [*SAYS, *HOWS, "read", "unread", "not-compared", "no-evidence", "part", "unchanged-last-fetched", "unchanged"]
+    _eq([w for w in words if not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(w), __doc__)], [], "words left out")
+    _eq(sorted(set(SOURCE_WHYS + SPECS_WHYS) - set(SAYS)), [], "words of sources.json with no sentence")
+
+
+def case_sources_form(tmp):
+    """What sources.json must be. A file in another form ends the run with one line, since nothing in it can be
+    believed; a clone or a ref that is no path or no ref is that clone's own word (no_clone, no_default). A backlog that
+    is absent or out of shape, which `pages` says more of, ends the run too."""
+    top = _docs(tmp, {BL.BACKLOG_PATH: _backlog(_unit("U-1"), sources="  - x\n  - { repo: api, path: /w }\n")})
+    work, good = os.path.join(tmp, "work"), dict(_handed("/w/none"), source=1)
+    os.mkdir(work)
+    argv = ("compare", "--repo", top, "--work", work, "--today", TODAY)
+
+    def says_why(why, what):
+        _eq(_call(*argv), (2, "", "drift-compare: not run (%s)\n" % why), what)
+    says_why(WHY_SOURCES, "no sources.json")
+    whole = {"clones": [good], "specs": None}
+    for held in ([], None, {}, {"clones": []}, {"specs": None}, {"clones": {}, "specs": None}, {"clones": [1], "specs": None},
+                 dict(whole, specs=[]), dict(whole, specs="specs-unset"), dict(whole, clones=[good, good]),
+                 dict(whole, specs=_handed("no-clone")), dict(whole, specs=_handed("/w", how="later")),
+                 *(dict(whole, clones=[dict(good, **odd)]) for odd in (
+                     {"source": 0}, {"source": 2}, {"source": -1}, {"source": "1"}, {"source": True}, {"source": None},
+                     {"how": "fetched"}, {"how": None}, {"how": ["now"]}, {"why": "gone"}, {"why": "specs-unset"},
+                     {"why": ""}, {"why": ["no-clone"]}, {"branch": 1}))):
+        _put(work, "sources.json", json.dumps(held))
+        says_why(WHY_SOURCES, "%r" % held)
+    for text in ("", "{", b"\xff", "[" * 100000):
+        _put(work, "sources.json", text)
+        says_why(WHY_SOURCES, "%r" % text[:9])
+    _put(work, "sources.json", json.dumps(whole))
+    _eq(_call(*argv)[0], 0, "the good one")
+    os.rename(os.path.join(work, "sources.json"), os.path.join(work, "elsewhere"))
+    os.symlink("elsewhere", os.path.join(work, "sources.json"))
+    says_why(WHY_SOURCES, "a link")
+    os.rename(os.path.join(work, "elsewhere"), os.path.join(work, "sources.json"))
+    _put(top, BL.BACKLOG_PATH, "units:\n\tx\n")
+    says_why(WHY_BACKLOG, "a backlog out of shape")
+    os.remove(os.path.join(top, *BL.BACKLOG_PATH.split("/")))
+    says_why(WHY_BACKLOG, "no backlog")
+
+
+def case_gone_is_read(tmp):
+    """A file or a folder gone, content and all, is a change to read, an empty file's among them; so is one in a folder
+    where a file stands today."""
+    top = _docs(tmp, {SRC: "one\n", "dir/a": "a\n", "empty": "", "top/x": "x\n", "b": ""}, "api")
+    then = _now(top)
+    held = {name: _fx(top, "rev-parse", "HEAD:" + name).strip() for name in (SRC, "dir", "empty", "top/x")}
+    _now(top, gone=(SRC, "dir", "empty", "top"))
+    today = _now(top, {"top": "a file\n"})
+    got = _compare(tmp, {"U-%d" % k: _ev("api", name, then) for k, name in enumerate(held)}, {
+        "api": _handed(top, ref="main")})
+    for p, (name, oid) in zip(got["pages"], held.items()):
+        _eq((p["state"], p["causes"], p["changed"]), ("read", [], [{
+            "n": 1, "repo": "api", "clone": top, "path": name, "from": then, "to": today, "kind": "gone", "then": oid,
+            "now": None}]), name)
+
+
+def case_unfetched_equal(tmp):
+    """A page whose sources hold what they held, one of them in a clone not fetched or read-only: unchanged as last
+    fetched, and never plainly unchanged. A change there is read all the same, and a repository with no origin is as new
+    as it can be."""
+    top = _docs(tmp, {SRC: "one\n", "b": "b\n"}, "api")
+    then = _now(top)
+    _now(top, {SRC: "two\n"})
+    pages = {"same": _ev("api", "b", then) + _ev("web", "b", then), "changed": _ev("api", SRC, then),
+             "other": _ev("web", "b", then)}
+    for how, state in (("failed", "unchanged-last-fetched"), ("read-only", "unchanged-last-fetched"),
+                       ("no-origin", "unchanged"), ("now", "unchanged")):
+        got = _compare(tmp, pages, {"api": _handed(top, ref="main", how=how), "web": _handed(top, ref="main")})
+        _eq(_told(got), {"same": [state], "changed": ["read"], "other": ["unchanged"]}, how)
+
+
+def case_ref_on_default(tmp):
+    """A commit of the default branch, in a clone of its own: the same after other files changed, and a change after
+    this one did. A mode alone is no change."""
+    top, (then, _) = _served(tmp, "api", {SRC: "one\n", "b": "b\n", "run.sh": "x\n"}, {SRC: "two\n"})
+    os.chmod(os.path.join(top, "run.sh"), 0o755)
+    _fx(top, "update-index", "--chmod=+x", "run.sh")
+    _fx(top, "commit", "-qm", "a mode")
+    got = _compare(tmp, {"changed": _ev("api", SRC, then), "same": _ev("api", "b", then), "mode": _ev(
+        "api", "run.sh", then), "folder": _ev("api", "src", then), "whole": _ev("api", ".", then)}, {
+            "api": _cloned(top, "clone")})
+    _eq(_told(got), {"changed": ["read"], "same": ["unchanged"], "mode": ["unchanged"], "folder": ["read"],
+                     "whole": ["read"]}, "each page")
+    _eq([p["changed"][0]["path"] for p in got["pages"][3:]], ["src", "."], "the path of a folder's change")
+
+
+def case_squash_merged(tmp):
+    """A page written from a branch since merged by a squash, in the clone that made it: the content is the same though
+    no history joins the two commits."""
+    top, (_, branch) = _served(tmp, "api", {"a": ""}, {SRC: "one\n"})
+    clone = _cloned(top, "clone")
+    _fx(top, "reset", "-q", "--hard", "HEAD~1")
+    _now(top, {SRC: "one\n", "b": ""})
+    _fx(clone, "fetch", "-q", "origin", "+main:refs/remotes/origin/main")
+    _eq(_told(_compare(tmp, {"U-1": _ev("api", SRC, branch)}, {"api": clone})), {"U-1": ["unchanged"]}, "the clone")
+
+
+def case_force_pushed_seen(tmp):
+    """A default branch since rewritten, in a clone that saw the old one: compared, across the rewrite."""
+    top, (_, then) = _served(tmp, "api", {"a": ""}, {SRC: "one\n", "b": "b\n"})
+    clone = _cloned(top, "clone")
+    _fx(top, "reset", "-q", "--hard", "HEAD~1")
+    _now(top, {SRC: "another\n", "b": "b\n"})
+    _fx(clone, "fetch", "-q", "origin", "+main:refs/remotes/origin/main")
+    _eq(_told(_compare(tmp, {"U-1": _ev("api", SRC, then), "U-2": _ev("api", "b", then)}, {"api": clone})),
+        {"U-1": ["read"], "U-2": ["unchanged"]}, "each page")
+
+
+def case_odd_paths(tmp):
+    """A path that holds a space, a quote, a glob's character, a pathspec's opening, a backslash or a letter outside
+    ASCII is that one file, never a neighbour it would match; and the command printed for it, from a clone whose own
+    path holds a quote, runs in a shell."""
+    odd = ("a b.py", "it's.py", "a*.py", "[ab].py", "?.py", ":(top)x.py", ":!x.py", "caf\u00e9.py", 'say "x".py', "a\\b.py",
+           "x/-f.py", "$HOME.py", "a;b.py", "{repo}.py")
+    near = ("ab.py", "a.py", "b.py", "x.py", "xx.py", "cafe.py", "x/f.py")
+    # The neighbours change at the second commit, and the odd files at the third alone.
+    top, commits = _served(tmp, "api", *(dict(dict.fromkeys(near, "near %d\n" % n), **dict.fromkeys(odd, "odd %d\n" % o))
+                                         for n, o in ((0, 0), (1, 0), (1, 1))))
+    for then, now, state in ((*commits[:2], "unchanged"), (*commits[1:], "read")):
+        got = _compare(tmp, {"U-%d" % k: _ev("api", path, then) for k, path in enumerate(odd)}, {
+            "api": _handed(top, ref=now)})
+        _eq([(path, p["state"]) for path, p in zip(odd, got["pages"])], [(path, state) for path in odd], state)
+    for k, path in enumerate(("it's.py", "a\\b.py", "$HOME.py", "[ab].py")):
+        clone = _cloned(top, "it's clone %d" % k, "--no-checkout", "--filter=tree:0")
+        got = _compare(tmp, {"U-1": _ev("api", path, commits[0])}, {"api": clone})
+        _eq(got["pages"][0]["causes"][0]["why"], "unreadable", path)
+        _run_printed(got["pages"][0])
+        got = _compare(tmp, {"U-1": _ev("api", path, commits[0])}, {"api": clone})
+        _eq(_told(got), {"U-1": ["read"]}, path + ", the next run")
+
+
+def case_two_repositories(tmp):
+    """A page that rests on two repositories, a change in each: both, in the entries' order, each with its own clone and
+    commits; and one that also rests on something not compared is read, its cause kept."""
+    tops = [_docs(tmp, {SRC: name + "\n"}, name) for name in ("api", "web")]
+    then = [_now(top) for top in tops]
+    now = [_now(top, {SRC: "two\n"}) for top in tops]
+    text = _ev("web", SRC, then[1]) + _ev("api", SRC, then[0])
+    got = _compare(tmp, {"U-1": text, "U-2": _ev("web", SRC, then[0]) + text}, {
+        name: _handed(top, ref="main") for name, top in zip(("api", "web"), tops)})
+    want = [("web", tops[1], then[1], now[1]), ("api", tops[0], then[0], now[0])]
+    for p in got["pages"]:
+        _eq([(c["n"], c["repo"], c["clone"], c["from"], c["to"]) for c in p["changed"]],
+            [(n, *row) for n, row in enumerate(want, 1)], p["id"])
+    _eq(_told(got), {"U-1": ["read"], "U-2": ["read", "web: the recorded commit is not in this clone"]}, "each page")
+
+
+def case_source_once_per_commit(tmp):
+    """What a run asks of a source clone does not grow with the pages that share a commit: each question about a commit
+    is asked once, and each path of it once, a listing of the whole commit among them."""
+    top = _docs(tmp, {SRC: "one\n", "gone": "g\n", "gone too": "h\n", "kept": "k\n"}, "api")
+    then = _now(top)
+    _now(top, {SRC: "two\n"}, gone=("gone", "gone too"))
+    calls, own = [], globals()["git"]
+
+    def counted(where, *args, **more):
+        if isinstance(where, Clone):
+            calls.append(args)
+        return own(where, *args, **more)
+
+    def asked(pages):
+        calls.clear()
+        globals()["git"] = counted
+        try:
+            _compare(tmp, pages, {"api": _handed(top, ref="main")})
+        finally:
+            globals()["git"] = own
+        return list(calls)
+    text = _ev("api", SRC, then) + _ev("api", "gone", then)
+    one, six = asked({"U-1": text}), asked({"U-%d" % k: text for k in range(6)})
+    _eq(six, one, "six pages on one commit's two files")
+    _eq(len(set(one)), len(one), "each question once")
+    more = asked({"U-1": text, "U-2": _ev("api", "gone too", then) + _ev("api", "kept", then)})
+    _eq([c for c in more if c not in one], [("ls-tree", "-z", c, "--", ":(literal)" + path) for path in (
+        "gone too", "kept") for c in (then, _now(top))], "what two more files of that commit add")
+
+
+def case_unanswered(tmp):
+    """No page is called unchanged, and no run ends, where a call in the source clone does not finish, fails though it
+    prints the right answer, or prints what git does not: each such call of a run in turn, over a page whose file is the
+    same, and over one whose file is gone, which takes every call there is; and a listing cut short, and one of another
+    path. A date alone decides nothing."""
+    top = _docs(tmp, {SRC: "one\n", "dir/a": "a\n"}, "api")
+    then = _now(top)
+    _now(top, gone=("dir",))
+    own = globals()["git"]
+
+    def run(argv, at, answer):
+        calls = []
+
+        def odd(where, *args, **more):
+            if not isinstance(where, Clone):
+                return own(where, *args, **more)
+            calls.append(args)
+            real = own(where, *args, **more)
+            return answer(real) if len(calls) == at else real
+        globals()["git"] = odd
+        try:
+            return calls, _ran(argv)
+        finally:
+            globals()["git"] = own
+    for path, state, count in ((SRC, "unchanged", 7), ("dir/a", "read", 10)):
+        argv = _project(tmp, {"U-1": _ev("api", path, then)}, {"api": _handed(top, ref="main")})
+        calls, got = run(argv, 0, None)
+        _eq((len(calls), _told(got)), (count, {"U-1": [state]}), path + ", with every answer")
+        for at, call in enumerate(calls, 1):
+            odd = [lambda real: None, lambda real: (128, real[1]), lambda real: (0, b"x\0")]
+            if call[0] == "ls-tree":
+                odd.append(lambda real: (0, real[1][:-1] or b"\0"))
+            if call[:2] == ("ls-tree", "-z"):
+                odd.append(lambda real: (0, b"100644 blob %s\tanother\0" % OID_A.encode()))
+            for n, answer in enumerate(odd):
+                got = run(argv, at, answer)[1]
+                want = (state, 0) if call[0] == "log" else ("not-compared", 1)
+                _eq((got["pages"][0]["state"], len(got["pages"][0]["causes"])), want, "%s, %r: %d" % (
+                    path, call[:2], n))
+                _eq(got["clones"][0]["date"] is None, call[0] == "log" or got["clones"][0]["commit"] is None, "the date")
+
+
+def case_compare_writes_nothing(tmp):
+    """Run as a command runs it, `compare` answers and writes nothing: nothing in the documentation repository, its
+    index of stale times among it, in a source clone, one that lacks what the run reads and whose source is there to
+    be asked among them, in the specs repository, in the run's folder or in the working folder."""
+    source, (then, _) = _served(tmp, "api", {SRC: "one\n"}, {SRC: "two\n"})
+    clones = {"whole": _cloned(source, "whole"), "part": _cloned(source, "part", "--filter=tree:0")}
+    specs = _docs(tmp, {"x/ard.md": "one\n"}, "specs")
+    argv = _project(tmp, dict({name: _ev(name, SRC, then) for name in clones},
+                              ard="\n  - { kind: artifact, path: x/ard.md, ref: %s }" % _now(specs)), clones,
+                    specs=_handed(specs, ref="main"))
+    for top, rel in ((argv[2], "docs/ard.md"), (clones["whole"], SRC), (clones["part"], SRC), (specs, "x/ard.md")):
+        os.utime(os.path.join(top, *rel.split("/")), (1, 1))
+    before = _tree(tmp)
+    env = dict({k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}, PYTHONDONTWRITEBYTECODE="1")
+    ran = subprocess.run([sys.executable, os.path.join(HERE, "drift-compare.py"), *argv], cwd=tmp, env=env,
+                         stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+    _eq((ran.returncode, ran.stderr), (0, b""), "run as a command runs it")
+    _eq({p["id"]: p["state"] for p in json.loads(ran.stdout)["pages"]},
+        {"whole": "read", "part": "not-compared", "ard": "unchanged"}, "its answer")
+    after = _tree(tmp)
+    _eq(sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k)), [], "what the run changed")
+
+
+def case_treeless(tmp):
+    """A clone made without folders, its source gone, holds the folders of neither commit, or, made with a checkout, of
+    today's alone: git prints nothing for a path there, and that is no answer. Its commits have dates all the same. The
+    printed command, where the source answers, fetches what the next run reads."""
+    top, (then, now) = _served(tmp, "api", {SRC: "one\n"}, {SRC: "two\n"})
+    clones = [_cloned(top, "bare", "--no-checkout", "--filter=tree:0"), _cloned(top, "out", "--filter=tree:0")]
+    os.rename(top, top + "-away")
+    date, got = _fx(top + "-away", "log", "-1", "--format=%cs").strip(), {}
+    for clone in clones:
+        got[clone] = _compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": clone})
+        command = "git -C '%s' diff --stat --find-copies-harder '%s' '%s' -- ':(literal)%s'" % (clone, then, now, SRC)
+        _eq(_told(got[clone]), {"U-1": ["not-compared", UNREADABLE % (SRC, command)]}, clone)
+        _eq(got[clone]["pages"][0]["causes"], [_cause("unreadable", clone=clone, how="now", **{
+            "from": then, "to": now}, listing=[])], "its cause")
+        _eq(got[clone]["clones"], [{"source": 0, "repo": "api", "clone": clone, "branch": "main", "commit": now,
+                                    "date": date, "how": "now", "why": None}], "its row")
+        _eq(_told(_compare(tmp, {"U-1": _ev("api", ".", then)}, {"api": clone}))["U-1"][0], "not-compared", "the whole")
+    os.rename(top + "-away", top)
+    for clone in clones:
+        _run_printed(got[clone]["pages"][0])
+        _eq(_told(_compare(tmp, {"U-1": _ev("api", SRC, then)}, {"api": clone})), {"U-1": ["read"]}, "the next run")
+
+
+def case_treeless_tree2(tmp):
+    """A clone that holds its commits' first two levels of folders. For a path below them the printed command fetches
+    what the next run reads, also where today's commit is the recorded one or holds the same folder there, and a plain
+    diff would fetch nothing. For a path gone from a folder it holds, what it lacks is the listing of each whole commit,
+    without which no rename can be told, and the command fetches those."""
+    top, (then, now) = _served(tmp, "api", {SRC: "one\n", "old/a.py": "a\n", "lib/in/er/b.py": "b\n"},
+                               ({SRC: "two\n"}, ("old/a.py",)))
+    bare, checked = (_cloned(top, name, *how, "--filter=tree:2") for name, how in (("bare", ("--no-checkout",)),
+                                                                                   ("out", ())))
+    os.rename(top, top + "-away")
+    for name, clone, path, ref, listing, state in (
+            ("changed", bare, SRC, then, [], "read"), ("a folder the two share", bare, "lib/in/er/b.py", then, [],
+                                                       "unchanged"),
+            ("today's commit", bare, SRC, now, [], "unchanged"), ("gone", bare, "old/a.py", then, [then, now], "read"),
+            ("changed, a checkout", checked, SRC, then, [], "read"),
+            ("gone, a checkout", checked, "old/a.py", then, [then], "read")):
+        here = os.path.join(tmp, "a copy of it")
+        shutil.copytree(clone, here, symlinks=True)
+
+        def run(how="now"):
+            return _compare(tmp, {"U-1": _ev("api", path, ref)}, {"api": _handed(here, how=how)})
+        command = " && ".join("git -C '%s' ls-tree -r -t '%s' >/dev/null" % (here, c) for c in listing) or (
+            "git -C '%s' diff --stat --find-copies-harder '%s' '%s' -- ':(literal)%s'" % (here, ref, now, path))
+        _eq(_told(run("read-only")), {"U-1": ["not-compared", UNREADABLE % (
+            path, "where this repository can be written, " + command)]}, name + ", read-only")
+        got = run()
+        _eq(_told(got), {"U-1": ["not-compared", UNREADABLE % (path, command)]}, name)
+        os.rename(top + "-away", top)
+        _run_printed(got["pages"][0])
+        os.rename(top, top + "-away")
+        _eq(_told(run()), {"U-1": [state]}, name + ", the next run")
+        shutil.rmtree(here)
 
 
 def _tree(top):
@@ -1373,15 +2678,20 @@ def case_front_same_as_verify(tmp):
 
 
 def case_git_asks_nothing(tmp):
-    """Every git call of a run, and one git() makes in a source clone, holds the settings under which git asks a person
-    nothing and reaches no remote: a git of the case's own, first on PATH, records each call's and hands it on."""
-    top = _docs(tmp, {"docs/a.md": _page("\n  - " + FLOW_CODE), BL.BACKLOG_PATH: _backlog(_unit(
-        "U-1", page="docs/a.md"))})
+    """Every git call of each verb, in the documentation repository, in a source clone that lacks what the run reads,
+    its source there to be asked, and in the specs repository, holds the settings under which git asks a person nothing
+    and reaches no remote: a git of the case's own, first on PATH, records each call's and hands it on."""
+    source, (then, _) = _served(tmp, "api", {SRC: "one\n"}, {SRC: "two\n"})
+    clone, specs = _cloned(source, "clone", "--filter=tree:0"), _docs(tmp, {"x/ard.md": "one\n"}, "specs")
+    argv = _project(tmp, {"U-1": _ev("api", SRC, then) + "\n  - { kind: artifact, path: x/ard.md, ref: %s }" % _now(
+        specs), "U-2": _ev("api", "gone", then)}, {"api": clone}, specs=_handed(specs, ref="main"))
+    top = argv[2]
     names = ("GIT_TERMINAL_PROMPT", "GIT_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_NO_LAZY_FETCH", "GIT_OPTIONAL_LOCKS",
              "GIT_ALLOW_PROTOCOL")
     _put(tmp, "watch", "#!/bin/sh\n: >'%s'\n" % os.path.join(tmp, "watched"))
     os.chmod(os.path.join(tmp, "watch"), 0o755)
-    _fx(top, "config", "core.fsmonitor", os.path.join(tmp, "watch"))
+    for where in (top, clone, specs):
+        _fx(where, "config", "core.fsmonitor", os.path.join(tmp, "watch"))
     with contextlib.suppress(FileNotFoundError):
         os.remove(os.path.join(tmp, "watched"))
     log, path = os.path.join(tmp, "log"), os.environ["PATH"]
@@ -1390,19 +2700,18 @@ def case_git_asks_nothing(tmp):
     os.chmod(os.path.join(tmp, "bin", "git"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + path
     try:
-        _eq(_pages(top)["finished"], 1, "a run")
-        _true(git(Clone(top), "rev-parse", "HEAD")[0] == 0, "a call in a source clone")
+        _eq(_pages(top)["finished"], 2, "a run of pages")
+        _eq([p["state"] for p in _ran(argv)["pages"]], ["not-compared"] * 2, "a run of compare")
     finally:
         os.environ["PATH"] = path
     with open(log, encoding="utf-8") as fh:
         calls = fh.read().splitlines()
-    _true(len(calls) > 4 and all(c.startswith("0||never|1|0|none|") for c in calls), "each call's settings: %r" % calls)
-    asks = [c.split("|")[-1] for c in calls if " -c credential.interactive=false -c core.fsmonitor=false " not in c]
-    _eq(asks, [], "calls without credential.interactive=false and core.fsmonitor=false")
-    _true(not os.path.exists(os.path.join(tmp, "watched")), "the repository's own core.fsmonitor program did not run")
-    _eq([c.split("|")[-1] for c in calls if "safe.bareRepository=explicit" in c],
-        ["-c safe.bareRepository=explicit -C %s -c credential.interactive=false -c core.fsmonitor=false rev-parse HEAD "
-         % top], "a clone's")
+    set_to, asks = "0||never|1|0|none|", " -c credential.interactive=false -c core.fsmonitor=false "
+    opens = {where: "%s%s-C %s%s" % (set_to, "-c safe.bareRepository=explicit " if where == clone else "", where, asks)
+             for where in (top, clone, specs)}
+    _eq([c for c in calls if not c.startswith(tuple(opens.values()))], [], "calls without the settings")
+    _eq([where for where, text in opens.items() if sum(c.startswith(text) for c in calls) < 4], [], "calls in each")
+    _true(not os.path.exists(os.path.join(tmp, "watched")), "no repository's own core.fsmonitor program ran")
 
 
 def case_started_in_utf8(tmp):
@@ -1435,7 +2744,15 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_pages_specs_untold, case_pages_shape_and_schema, case_backlog_blocks, case_front_forms,
          case_front_out_of_form,
          case_front_same_as_verify, case_page_states, case_bad_args, case_writes_nothing, case_git_asks_nothing,
-         case_started_in_utf8)
+         case_started_in_utf8, case_no_clone, case_no_default, case_source_twice, case_entry_form,
+         case_compared_in_part, case_there_today_only,
+         case_merged_branch_fresh_clone, case_force_pushed_new_clone, case_shallow, case_treeless,
+         case_treeless_tree2, case_default_older, case_no_file, case_link,
+         case_became, case_renamed, case_specs_states,
+         case_compare_object, case_docstring_words, case_sources_form, case_gone_is_read, case_unfetched_equal,
+         case_ref_on_default, case_squash_merged, case_force_pushed_seen, case_odd_paths,
+         case_two_repositories, case_source_once_per_commit, case_unanswered,
+         case_compare_writes_nothing)
 
 
 def selftest():
