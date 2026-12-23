@@ -84,11 +84,13 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
    - `focus_key` — the resolved folder's `key` where §4.1 places it at Epic level, `null` where it
      places it at PRD level. Phase 3 derives `focus_items` from it.
 
-   **An address that resolves but leads to no `prd.md` the run can read stops here, and so does
-   one whose PRD folder carries no key — before anything else in this phase runs, and before Phase 1
-   asks anything — each with a stop of its own.** None of these is the `key dir not found` rule: the key resolved, so re-entering it cannot help. A
-   PRD-level or Epic-level folder whose PRD folder holds a `prd.md` and carries a key takes none of
-   them and runs on as above. **Each of these stops is a user halt** — it reports the operator's own
+   **An address that resolves but leads to no `prd.md` the run can read stops in this step, and so does
+   one whose PRD folder carries no key — before this step's lineage check, and before Phase 1
+   asks anything — each with a stop of its own.** They are the stops listed here and one more: a
+   PRD folder holding no `prd.md` is tested once `branch-check` has run, by the paragraph of that name
+   after it. None of these is the `key dir not found` rule: the key resolved, so re-entering it cannot help. A
+   PRD-level or Epic-level folder whose PRD folder holds a `prd.md` the run can read and carries a key takes
+   none of them and runs on as above. **Each of these stops is a user halt** — it reports the operator's own
    tree, not a capability this plugin lacks — **so `emit-block` does not fire** on any of them.
    - **A BRD container** — the folder §4.1's container test places — holds no PRD: a BRD's PRDs are
      authored in its `PRD-` slices. List the slices under it by the positive test §4.1 names, each
@@ -138,85 +140,99 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
      `it is one of the commit scan's tokens`; on an Epic-level run, whose scan takes the Epic's tokens
      and not the PRD's, Phase 3's handoff holds the PRD folder's `prd.md` under it, and `<why>` is
      `the run's handoff holds the PRD's prd.md under that key`.
-   - **A PRD folder holding no `prd.md`.** Where §4.1 places the resolved folder at PRD or Epic
-     level, test the PRD folder for a `prd.md`. The test is the file's presence: a `prd.md` asserting
-     no `kind: prd` is read in Phase 3, not refused. **A `prd.md` that is present and cannot be read
-     is no PRD the run can read either**: stop on this same code, a plain stop naming no command and
-     taking none of the remedies below —
+   - **A `prd.md` the run cannot read.** Where §4.1 places the resolved folder at PRD or Epic level and
+     the PRD folder holds a `prd.md` that is present and cannot be read, that is no PRD the run can
+     read either: stop, a plain stop with no `choices:`, naming no command —
      `DOCUMENT_NO_PRD: <KEY>'s folder <path> holds a prd.md this run cannot read (<error>). Make it readable, then re-run.`
-     Where there is none, stop — a plain stop with no `choices:`:
-     `DOCUMENT_NO_PRD: <KEY>'s folder <path> holds no prd.md. <the remedy>`
      `<KEY>` is `<PRD>` and `<path>` the PRD folder, on an Epic-level run as on a PRD-level one.
-     `<the remedy>` turns on what that folder carries, because `/product-workflows:create-prd`
-     refuses a BRD-route slice that fails the slice's ledger tests, as `/product-workflows:epics`' `EPICS_NO_PRD`
-     remedy table also records:
-     - **No `brd-link.md`** — an idea-route PRD folder: `Run /product-workflows:create-prd <KEY> first.` —
-       save where the folder holds the PRD under its pre-rename file name, which
-       `workflows-core:phase-handoff` §4.4's *The first missing document* tests for
-       (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), and on which
-       `/product-workflows:create-prd` would write a second PRD: there
-       `<KEY>'s PRD is <its file>, under its name from before the artifact filenames lost their keys — run '/product-workflows:specify <KEY>': it stops on that file, and its stop prints the commands that rename it to prd.md and land it.`
-       — on a specs tree that is no git repository, `and its stop says how to rename it to prd.md.` in
-       place of its last clause.
-     - **A `brd-link.md`** — a BRD-route slice. Where that `brd-link.md` names no `parent:` — on a
-       `PRD-` slice, a state no command writes — every `/product-workflows` run the rows below name
-       stops on it in its Phase 0, so read nothing more of the slice and print, in place of whichever
-       row would apply, the line `workflows-core:phase-handoff` §4.4's *The first missing document*
-       prints there, in its words, `<SLICE-KEY>` being `<KEY>`:
-       `<SLICE-KEY>'s brd-link.md names no parent:, so no run is named for it — every /product-workflows run that would be named here stops on it until it names one, and /product-workflows:brd-split writes a parent: into every slice's brd-link.md; restore that line from the ref that carried it, or report it.`
-       A legacy unprefixed folder whose `brd-link.md` names no `parent:` beside a `coverage-ledger.md`
-       or `brd/brd-inventory.md` never reaches this bullet: the BRD-container bullet above places it
-       a container first, by `workflows-core:addressing` §4.1's test. Otherwise, read the slice's
-       `brd-link.md` and `coverage-ledger.md`, and the parent's ledger the empty-gate-set row below
-       reads, as `<default-ref>` holds each — `git -C "$SPECS_PATH" show "<default-ref>:./<file>"`,
-       `<file>` its path relative to `$SPECS_PATH`, never from the working tree — as `workflows-core:phase-handoff` §4.4's *The first missing
-       document* reads them at its `prd.md` rung: that is the copy `/product-workflows:create-prd`'s
-       stops read, so what a row names is what the named run's stop will read. Then read the rows its
-       `claims:` names (its gate set) and their dispositions from that copy of the slice's own
-       `coverage-ledger.md`, never from a `ledger:` line, and take the first row that applies:
-       - The slice's `brd-link.md` or `coverage-ledger.md` in its folder and not on `<default-ref>` —
-         `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<file>" 2>/dev/null` exiting non-zero —
-         tested before every row below: no test is read, so no row below is named. Name each such
-         file by path, as in the slice's folder and not on the default branch, with its state and its
-         landing, as that rung names them in that state, any `<new-branch>` under `brd/` — never a
-         handoff assumed to have written it.
-       - `coverage-ledger.md` missing, or present and unreadable, while `claims:` names rows: report
-         `<path>/coverage-ledger.md` by path, as missing or as unreadable with the read error, and
-         name `/product-workflows:prd-ground <KEY>` as the run whose stop on this slice tells a carve
-         interrupted before the ledger was written from a file lost or damaged after it, and names
-         the repair for each — named in the stop's prose, saying that that run stops there by design.
-       - A gate-set row still `unallocated`:
-         `Allocate it with /product-workflows:brd-split <KEY>, then run /product-workflows:create-prd <KEY>.`
-         Say beside it that `/brd-split`'s own Phase 0 stops, naming `/product-workflows:prd-ground <KEY>`,
-         where this slice's grounding findings do not each carry a verifier verdict.
-       - No gate-set row `covered-here`, and the gate set **empty** — `claims:` empty, whether or not
-         its ledger file exists or can be read: a standing empty child. Name
-         `/product-workflows:brd-split <PARENT-KEY>`, which keeps or removes it, `<PARENT-KEY>` read
-         off the same `brd-link.md`'s `parent:` — with `"<how to cut it>"` where the parent's ledger
-         still holds an `unallocated` row, bare where it holds none, and neither form where it cannot be read — not on the
-         default branch among the cases: report the parent's ledger by path, as not on the default branch where that is
-         why, and say that which form applies is that ledger's to say.
-       - No gate-set row `covered-here`, and the gate set **non-empty**: name no command.
-         `This slice holds no PRD of its own — <what each claimed row resolved to> — so there is nothing here to document.`
-       - Otherwise: `Run /product-workflows:create-prd <KEY> first.`
-
-       Where `<default-ref>` holds one of the two and the folder's copy differs from it, by
-       `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test, each row between the
-       first and the last — a failing outcome of the tests, whatever it names — is followed by that rung's
-       landing line, as the rung words it, `<SLICE-KEY>` being `<KEY>`, then the landing it names,
-       any `<new-branch>` under `brd/`: the working copy may already hold what the run the row names
-       would write. **Where there is no other copy** — `$SPECS_PATH` unset or empty, a specs tree that
-       is no git repository, a slice folder outside the work tree of the repository `$SPECS_PATH`
-       stands in, or no `<default-ref>` — each file is read where it stands, the first row never
-       matches and no landing line is printed. No row prints a `Landed copy:` line.
-
-     **Where the PRD folder is above an Epic and §4.1 does not place it at PRD level** — an Epic
-     folder at the top of `specifications/`, or under a BRD container or any other folder that is
-     not PRD-level — no PRD folder stands above the Epic, and the stop reads instead:
+   - **An Epic folder with no PRD folder above it.** Where the PRD folder is above an Epic, holds no
+     `prd.md`, and §4.1 does not place it at PRD level — an Epic folder at the top of
+     `specifications/`, or under a BRD container or any other folder that is not PRD-level — stop, a
+     plain stop with no `choices:`:
      `DOCUMENT_NO_PRD: <focus_key> resolves to an Epic folder at <path> with no PRD folder above it. Move the Epic folder into its PRD folder (git mv) and re-run.`
      — `<path>` here being the Epic folder's own.
 
    **Check the branch the run stands on.** On a keyed run, once the folder is placed and none of the stops above has ended the run, execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with no `prefix`: this command hands nothing off in the specs repository. A stop it makes ends the run here. It runs after the placement stops, as §6 orders it, so a placement stop is reported rather than a stop about the branch the run stands on, and a slice entered at `DOCUMENT_BRD_NOT_SLICED` is checked once its own placement passes.
+
+   **A PRD folder holding no `prd.md`.** Once `branch-check` has let the run on — it stops first where HEAD's plugin branch is behind the default branch for this folder — test the PRD folder for a `prd.md`. The test is the file's presence: a `prd.md` asserting no `kind: prd` is read in Phase 3, not refused, and one the run cannot read has stopped it above. Where the folder holds one, the run goes on.
+
+   **Whether a commit holds the file is read from its trees, never from its text**: `GIT_NO_LAZY_FETCH=1 git -C "$SPECS_PATH" rev-parse --verify --quiet '<commit>:./<prd-path>'` exits 0 where it does, `<commit>` a commit or a ref and `<prd-path>` the path of the PRD folder's `prd.md` relative to `$SPECS_PATH`, each `'` in it written `'\''`. A partial clone can lack the text of a file a commit holds, and `cat-file -e` reads that file as absent; this read does not, so a PRD whose text was never fetched here is never answered as one that does not exist: rows 1 to 3 below need none of its text, and the commands they name fetch what the clone lacks.
+
+   Where the folder holds none, stop — a plain stop with no `choices:`:
+   `DOCUMENT_NO_PRD: <KEY>'s folder <path> holds no prd.md. <the remedy>`
+   `<KEY>` is `<PRD>` and `<path>` the PRD folder, on an Epic-level run as on a PRD-level one. **`<the remedy>` turns first on where else the PRD stands**: a PRD on any ref is brought here or landed, never answered with `/product-workflows:create-prd`, which would write a second one. Load `workflows-core:phase-handoff` whole (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), whose rules the rows below apply, and take the first row that holds. Each command is printed on a line of its own, with no `#` comment and `$SPECS_PATH` substituted, and `<re-run>` is the line `Then re-run '/docs-workflows:document <ADDRESS>'.`, `<ADDRESS>` this run's address — the slice's key where step 1 entered one at `DOCUMENT_BRD_NOT_SLICED`.
+
+   **Where there is no other copy, row 4 alone is read**, and the folder's own file decides: `$SPECS_PATH` unset or empty, a specs tree that is no git repository, a PRD folder outside the work tree of the repository `$SPECS_PATH` stands in, told as §4.4's *The first missing document* tells one, or a run whose start gave no `default_ref`, a read-only specs mount among the causes. **In a partial clone cloned with a tree filter** the read above also finds nothing under a tree the clone lacks: where a row's read finds nothing, test the trees on the way as §3.6's *A partial clone* does, and where one is missing take no row: `<the remedy>` is `Git cannot read <prd-path> on <commit> here, so this run cannot tell whether the PRD stands there.`, then the line and the command §4.4's row G gives for a read in a partial clone, then `<re-run>`. **Before the first command that switches, on a detached HEAD whose commit no ref holds** — `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes` printing nothing — comes `HEAD is detached at a commit no branch holds; this keeps it:` and §4.4's row I's rescue.
+
+   1. **HEAD's commit holds it** — the read above, `<commit>` being `HEAD`. The file was removed here and the removal never committed: `HEAD's commit holds it, so it was removed here and the removal is not committed. Restore it:`, then `git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- ':(literal)<prd-path>'`, then `<re-run>`.
+   2. **`<default-ref>` holds it** — the same read of `<default-ref>`. This checkout lacks what the default branch holds in the folder, so whatever else the run read there would come from another tree: `The default branch holds it, and this checkout does not.`, then the first of these that applies, then `<re-run>`:
+      - **The run carries `specs_git: misrooted`** → §4.4's row C's misrooted form, which names no command.
+      - **HEAD is `<default>`, and holds commits `<default-ref>` lacks** — `git -C "$SPECS_PATH" rev-list --count '<default-ref>..HEAD'` printing other than 0, so no fast-forward brings it in → the pull §4.4's row C″ names on its second finding, with the lines it prints before and after it. Where one of those commits removed the file — `git -C "$SPECS_PATH" rev-list '<default-ref>..HEAD' -- ':(literal)./<prd-path>'` printing one — no pull brings it back, so print in its place `A commit of your <default> that origin lacks removed it, and no pull brings it back. Bring back the default branch's copy:`, then `git -C "$SPECS_PATH" restore --source='<default-ref>' --staged --worktree -- ':(literal)<prd-path>'`.
+      - **Otherwise** → `Bring this checkout up to it:`, then the commands §4.4's row C names.
+   3. **A plugin branch holds it, and `<default-ref>` does not** — `workflows-core:phase-handoff` §3.3's rows D and E, found by §3.2's *Plugin branches carrying the artifact*, each ref read as above. `<branch>` is the one it finds. Of several — an `ard/` branch stacked on the PRD's own among them — it is the first that `workflows-core:specs-repo-git` §3.5's `branch-key` (`Skill(skill: "workflows-core:reference", args: "specs-repo-git")`), given every key of the run key set, resolves to `<PRD>` under the prefix `prd`, and, where none resolves so, the first: a branch the file is found on under `refs/remotes/origin/` comes before one only a local ref holds it on, then each by name. `It is on <branch>, with pull request #<n> open — land it:` or `It is on <branch>, never handed off — land it:`, the pull request found as `workflows-core:phase-handoff` §3.5 finds it, with that section's note where it could not be checked; then the commands §4.4 gives row D, or row E, for `<branch>`, and that row's line on the pull request; then `<re-run>`.
+   4. **Nowhere** — no row above holds. `<the remedy>` turns on what that folder carries, because `/product-workflows:create-prd` refuses a BRD-route slice that fails the slice's ledger tests, as `/product-workflows:epics`' `EPICS_NO_PRD` remedy table also records:
+
+      - **No `brd-link.md`** — an idea-route PRD folder: `Run /product-workflows:create-prd <KEY> first.` —
+        save where the folder holds the PRD under its pre-rename file name, which
+        `workflows-core:phase-handoff` §4.4's *The first missing document* tests for
+        (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), and on which
+        `/product-workflows:create-prd` would write a second PRD: there
+        `<KEY>'s PRD is <its file>, under its name from before the artifact filenames lost their keys — run '/product-workflows:specify <KEY>': it stops on that file, and its stop prints the commands that rename it to prd.md and land it.`
+        — on a specs tree that is no git repository, `and its stop says how to rename it to prd.md.` in
+        place of its last clause.
+      - **A `brd-link.md`** — a BRD-route slice. Where that `brd-link.md` names no `parent:` — on a
+        `PRD-` slice, a state no command writes — every `/product-workflows` run the rows below name
+        stops on it in its Phase 0, so read nothing more of the slice and print, in place of whichever
+        row would apply, the line `workflows-core:phase-handoff` §4.4's *The first missing document*
+        prints there, in its words, `<SLICE-KEY>` being `<KEY>`:
+        `<SLICE-KEY>'s brd-link.md names no parent:, so no run is named for it — every /product-workflows run that would be named here stops on it until it names one, and /product-workflows:brd-split writes a parent: into every slice's brd-link.md; restore that line from the ref that carried it, or report it.`
+        A legacy unprefixed folder whose `brd-link.md` names no `parent:` beside a `coverage-ledger.md`
+        or `brd/brd-inventory.md` never reaches this bullet: the BRD-container bullet above places it
+        a container first, by `workflows-core:addressing` §4.1's test. Otherwise, read the slice's
+        `brd-link.md` and `coverage-ledger.md`, and the parent's ledger the empty-gate-set row below
+        reads, as `<default-ref>` holds each — `git -C "$SPECS_PATH" show "<default-ref>:./<file>"`,
+        `<file>` its path relative to `$SPECS_PATH`, never from the working tree — as `workflows-core:phase-handoff` §4.4's *The first missing
+        document* reads them at its `prd.md` rung: that is the copy `/product-workflows:create-prd`'s
+        stops read, so what a row names is what the named run's stop will read. A file that ref holds and
+        whose text cannot be read there is not absent: the ledger takes its unreadable row below, and for a
+        `brd-link.md` the stop names it by path with the read error, and no command. Then read the rows its
+        `claims:` names (its gate set) and their dispositions from that copy of the slice's own
+        `coverage-ledger.md`, never from a `ledger:` line, and take the first row that applies:
+        - The slice's `brd-link.md` or `coverage-ledger.md` in its folder and not on `<default-ref>` —
+          `GIT_NO_LAZY_FETCH=1 git -C "$SPECS_PATH" rev-parse --verify --quiet '<default-ref>:./<file>'` exiting non-zero —
+          tested before every row below: no test is read, so no row below is named. Name each such
+          file by path, as in the slice's folder and not on the default branch, with its state and its
+          landing, as that rung names them in that state, any `<new-branch>` under `brd/` — never a
+          handoff assumed to have written it.
+        - `coverage-ledger.md` missing, or present and unreadable, while `claims:` names rows: report
+          `<path>/coverage-ledger.md` by path, as missing or as unreadable with the read error, and
+          name `/product-workflows:prd-ground <KEY>` as the run whose stop on this slice tells a carve
+          interrupted before the ledger was written from a file lost or damaged after it, and names
+          the repair for each — named in the stop's prose, saying that that run stops there by design.
+        - A gate-set row still `unallocated`:
+          `Allocate it with /product-workflows:brd-split <KEY>, then run /product-workflows:create-prd <KEY>.`
+          Say beside it that `/brd-split`'s own Phase 0 stops, naming `/product-workflows:prd-ground <KEY>`,
+          where this slice's grounding findings do not each carry a verifier verdict.
+        - No gate-set row `covered-here`, and the gate set **empty** — `claims:` empty, whether or not
+          its ledger file exists or can be read: a standing empty child. Name
+          `/product-workflows:brd-split <PARENT-KEY>`, which keeps or removes it, `<PARENT-KEY>` read
+          off the same `brd-link.md`'s `parent:` — with `"<how to cut it>"` where the parent's ledger
+          still holds an `unallocated` row, bare where it holds none, and neither form where it cannot be read — not on the
+          default branch among the cases: report the parent's ledger by path, as not on the default branch where that is
+          why, and say that which form applies is that ledger's to say.
+        - No gate-set row `covered-here`, and the gate set **non-empty**: name no command.
+          `This slice holds no PRD of its own — <what each claimed row resolved to> — so there is nothing here to document.`
+        - Otherwise: `Run /product-workflows:create-prd <KEY> first.`
+
+        Where `<default-ref>` holds one of the two and the folder's copy differs from it, by
+        `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test, each row between the
+        first and the last — a failing outcome of the tests, whatever it names — is followed by that rung's
+        landing line, as the rung words it, `<SLICE-KEY>` being `<KEY>`, then the landing it names,
+        any `<new-branch>` under `brd/`: the working copy may already hold what the run the row names
+        would write. **Where there is no other copy** — `$SPECS_PATH` unset or empty, a specs tree that
+        is no git repository, a slice folder outside the work tree of the repository `$SPECS_PATH`
+        stands in, or no `<default-ref>` — each file is read where it stands, the first row never
+        matches and no landing line is printed. No row prints a `Landed copy:` line.
 
    **Check the lineage under each unit — report it, never ask.** Once the folder is placed and none
    of the stops above has ended the run, execute `Skill(skill: "workflows-core:reference", args: "document-lineage upstream-check")`
@@ -310,7 +326,7 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
    - **Where `focus_key` is set** — `<EPIC>` being that key — `implement it with '/dev-workflows:implement <EPIC>'` where the Epic's `specification.md` and `design.md` are both on the default branch; and otherwise, since `/dev-workflows:implement <EPIC>` stops on arrival without them, what the Epic's first missing document needs, followed by `; '/dev-workflows:implement <EPIC>' builds it once its specification.md and design.md are both on <default>`. Where the PRD folder's `implementation.md` holds any block, the line adds, before its closing full stop, ` — or, where one of the PRD folder's implementation.md blocks is this Epic's work from before dev-workflows 4.1.2, move it into the Epic's own, as workflows-core:implementation-format §1 says, then re-run`.
    - **Otherwise**, `implement it with '/dev-workflows:implement <PRD>'` where a unit that run would build — as `Skill(skill: "workflows-core:reference", args: "next-phase-offer dev")`'s *`/dev-workflows:implement` precondition* names the unit on a PRD's address — has its `specification.md` and `design.md` on the default branch; and otherwise, for each unit that precondition names in its place — each Epic, the PRD folder's broad slice beside them where it names that slice, and the PRD folder itself where it has no Epic folder — `<UNIT>: `, `<UNIT>` the unit, and what its first missing document needs, followed by `; '/dev-workflows:implement <PRD>' builds a unit once its specification.md and design.md are both on <default>`. Whether the PRD is multi-component — which decides whether that precondition counts the PRD folder's broad slice, and whether the sentence on a multi-component PRD in *A document's state, and what each state names* applies — is `workflows-core:components` §3's test, run on the PRD folder and passed `epics_at` `<default-ref>`, the default branch as `specs-preflight` resolved it, so that it reads each Epic's `epic.md` as that branch holds it, printing its `Landed copy:` lines as that section says: `Skill(skill: "workflows-core:reference", args: "components multi-component-test")`.
 
-   **A document's state, and what each state names.** Nothing in this command has checked these documents against the default branch, so each — the unit's `specification.md` and `design.md`, and the PRD folder's `prd.md` — is read as `workflows-core:phase-handoff` §4.4's *The first missing document* reads one (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`, the whole reference). Where `$SPECS_PATH` is unset or empty — an `@<path>` run — or names a specs tree that is no git repository (`git -C "$SPECS_PATH" rev-parse --git-dir` fails), the file in its folder decides, and this paragraph's sentences below on a specs tree that is no git repository take both cases. A unit folder outside the work tree of the repository `$SPECS_PATH` stands in is read as that rule reads one — as on a specs tree that is no git repository, which this paragraph's sentences below on one take too — and a command named for it is followed by that rule's sentence. Otherwise test the ref first, `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"`, `<default-ref>` being the ref `workflows-core:specs-repo-git` §3.2 resolves for the default branch — `origin/<default>` where the specs repository has an `origin`, the local branch where it has none — which `specs-preflight` resolved where its gate passed, and `<default>` the branch it stands for; a non-zero exit is §4.4's row G, which this paragraph's sentence on a `<default-ref>` that does not exist takes, and the ref is tested first since the read after it cannot tell a missing ref from a missing file. Then a document is on the default branch where `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` relative to `$SPECS_PATH`, and otherwise on a plugin branch, by §3.2's read-only primitives, in its folder, or nowhere. What each state needs is what that rule names, printed as that rule words it, `<UNIT>` the key of the folder the document is in: one that needs its landing, `<UNIT>'s <file> at <path> is <its state> — land it, since re-running <its producing command> would author a second one rather than land it:`, `<its state>` — for a document committed on a plugin branch HEAD does not stand on (§4.4's rows D and E), `on <branch>, with pull request #<n> open` or `on <branch>, never handed off`, the branch and pull request found as §3.5 finds them; for any other, as that section's *Naming a landing* words a copy's state — then the commands that rule gives its row, any `<new-branch>` among them under `prd/`, `spec/` or `design/`, each on a line of its own with no `#` comment and `$SPECS_PATH` substituted, then, in prose, the pull request to open and merge, or the open one to merge; one that needs its producing command, `'<that command, with its key>' writes <UNIT>'s <file>: run it and merge its handoff` — `run it` on a specs tree that is no git repository; and, wherever that rule's `prd.md` rung makes `prd.md` a gap on a BRD-route slice whatever `prd.md`'s state, what the rung names there, as the rung words it, its landing line included where the rung prints one, `<SLICE-KEY>` the slice's key — that alone, never `prd.md`'s landing or the run it replaces beside it. On a multi-component PRD with no Epic folder, a missing `design.md` names `/product-workflows:epics <PRD>` first, with `/dev-workflows:design <PRD>` answered *Design across components anyway* as the alternative — `/dev-workflows:design <PRD>` alone, with that answer, where `/product-workflows:epics` would itself stop on that folder — as §4.4's *The first missing document* names on a multi-component PRD with no Epic folder. Where `<default-ref>` does not exist (§4.4's row G), that rule reads nothing: in place of `<how it is built>`, the line says the specs repository's default branch could not be read and names row G's commands, as that rule says. On a specs tree that is no git repository nothing the line prints names a handoff or a merge, and `both on <default>` reads `both in its folder`. The `prd.md` rung's pre-rename case never arises here: a run reaches this step only with a `prd.md` in the PRD folder (step 1's `DOCUMENT_NO_PRD`), so that file is never nowhere.
+   **A document's state, and what each state names.** Step 1 looks on the refs for a `prd.md` only where the PRD folder holds none, and stops there, so nothing before this step has settled where these documents stand, and each — the unit's `specification.md` and `design.md`, and the PRD folder's `prd.md` — is read as `workflows-core:phase-handoff` §4.4's *The first missing document* reads one (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`, the whole reference). Where `$SPECS_PATH` is unset or empty — an `@<path>` run — or names a specs tree that is no git repository (`git -C "$SPECS_PATH" rev-parse --git-dir` fails), the file in its folder decides, and this paragraph's sentences below on a specs tree that is no git repository take both cases. A unit folder outside the work tree of the repository `$SPECS_PATH` stands in is read as that rule reads one — as on a specs tree that is no git repository, which this paragraph's sentences below on one take too — and a command named for it is followed by that rule's sentence. Otherwise test the ref first, `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"`, `<default-ref>` being the ref `workflows-core:specs-repo-git` §3.2 resolves for the default branch — `origin/<default>` where the specs repository has an `origin`, the local branch where it has none — which `specs-preflight` resolved where its gate passed, and `<default>` the branch it stands for; a non-zero exit is §4.4's row G, which this paragraph's sentence on a `<default-ref>` that does not exist takes, and the ref is tested first since the read after it cannot tell a missing ref from a missing file. Then a document is on the default branch where `GIT_NO_LAZY_FETCH=1 git -C "$SPECS_PATH" rev-parse --verify --quiet '<default-ref>:./<path>'` exits 0, `<path>` relative to `$SPECS_PATH` — a read of trees, so one whose text a partial clone never fetched is on that branch all the same — and otherwise on a plugin branch, by §3.2's read-only primitives, in its folder, or nowhere. What each state needs is what that rule names, printed as that rule words it, `<UNIT>` the key of the folder the document is in: one that needs its landing, `<UNIT>'s <file> at <path> is <its state> — land it, since re-running <its producing command> would author a second one rather than land it:`, `<its state>` — for a document committed on a plugin branch HEAD does not stand on (§4.4's rows D and E), `on <branch>, with pull request #<n> open` or `on <branch>, never handed off`, the branch and pull request found as §3.5 finds them; for any other, as that section's *Naming a landing* words a copy's state — then the commands that rule gives its row, any `<new-branch>` among them under `prd/`, `spec/` or `design/`, each on a line of its own with no `#` comment and `$SPECS_PATH` substituted, then, in prose, the pull request to open and merge, or the open one to merge; one that needs its producing command, `'<that command, with its key>' writes <UNIT>'s <file>: run it and merge its handoff` — `run it` on a specs tree that is no git repository; and, wherever that rule's `prd.md` rung makes `prd.md` a gap on a BRD-route slice whatever `prd.md`'s state, what the rung names there, as the rung words it, its landing line included where the rung prints one, `<SLICE-KEY>` the slice's key — that alone, never `prd.md`'s landing or the run it replaces beside it. On a multi-component PRD with no Epic folder, a missing `design.md` names `/product-workflows:epics <PRD>` first, with `/dev-workflows:design <PRD>` answered *Design across components anyway* as the alternative — `/dev-workflows:design <PRD>` alone, with that answer, where `/product-workflows:epics` would itself stop on that folder — as §4.4's *The first missing document* names on a multi-component PRD with no Epic folder. Where `<default-ref>` does not exist (§4.4's row G), that rule reads nothing: in place of `<how it is built>`, the line says the specs repository's default branch could not be read and names row G's commands, as that rule says. On a specs tree that is no git repository nothing the line prints names a handoff or a merge, and `both on <default>` reads `both in its folder`. The `prd.md` rung's pre-rename case never arises here: a run reaches this step only with a `prd.md` in the PRD folder (step 1's `DOCUMENT_NO_PRD`), so that file is never nowhere.
 
    **On *Go on***, carry `nothing_built_answer: go-on` and go on to step 4. Phase 9's report records the answer under `### Assumptions & limitations`, and Phase 8.5's `pr-draft.md` in one line of its body, so pages written with no implementation found behind them say so.
 
@@ -681,7 +697,7 @@ documentation-only commits from code, so the fallback would read them as code.
 repeated inside an element. No URL and no host classification reach it, and nothing here requires `gh`: a pull request reaches `diff-summarizer` only as the commits it landed (`${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md` §4).
 
 
-The PRD folder holds a readable `prd.md` here: Phase 0 step 1's `DOCUMENT_NO_PRD` has already stopped a run whose PRD folder holds none, or holds one it cannot read. That step tests the folder's own file; the copy this phase reads is its landed copy, which the default branch may not hold yet (above). Store the handoff for downstream phases. **Every document the handoff holds carries the key of the folder it was read from, as a field of its own beside its content** — `<PRD>` (Phase 0 step 1) for the PRD folder's `prd.md` and `specification.md`, and for an Epic folder's `epic.md` and `specification.md` the `key:` that folder's frontmatter asserts, the key step 2's scan takes as a token — or `key: null` where that folder asserts none. `doc-planner` names a requirement's folder by that field and by nothing else (its step 9), so a document handed without it has no requirement a conformance entry can match.
+The PRD folder holds a readable `prd.md` here: Phase 0 step 1's `DOCUMENT_NO_PRD` has already stopped a run whose PRD folder holds none, or holds one it cannot read. That step lets a run on by the folder's own file alone, and looks on the refs only to say what a folder without one needs; the copy this phase reads is the file's landed copy, which the default branch may not hold yet (above). Store the handoff for downstream phases. **Every document the handoff holds carries the key of the folder it was read from, as a field of its own beside its content** — `<PRD>` (Phase 0 step 1) for the PRD folder's `prd.md` and `specification.md`, and for an Epic folder's `epic.md` and `specification.md` the `key:` that folder's frontmatter asserts, the key step 2's scan takes as a token — or `key: null` where that folder asserts none. `doc-planner` names a requirement's folder by that field and by nothing else (its step 9), so a document handed without it has no requirement a conformance entry can match.
 
 When `focus_key` is set (Phase 0 step 1 — the address named an Epic folder), also derive
 `focus_items` = **that `EPIC-` folder and what it holds** — its `epic.md`, `specification.md`,
