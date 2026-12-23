@@ -13,6 +13,14 @@ With `workflows-core` 1.131.0.
 
 - **On GitLab, a blocked run that only pushes its branch marks a merge request already open for it as a draft**, as it does on GitHub, where `glab`, GitLab's own client, can say that the request is open. Without `glab` the report says, as before, that it could not tell.
 
+## [4.75.5] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.57.0.
+
+### Changed
+
+- The pages on the workflow, roles, session cost, model routing and environment variables name `/docs-workflows:docs-drift`, which lists the finished documentation pages whose sources have changed.
+
 ## [4.75.4] — 2026-12-23
 
 ### Changed

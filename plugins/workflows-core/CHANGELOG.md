@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.131.0] — 2026-12-23
 
-With `docs-workflows` 1.57.0, `dev-workflows` 4.76.0 and `product-workflows` 3.105.1.
+With `docs-workflows` 1.58.0, `dev-workflows` 4.76.0 and `product-workflows` 3.105.2.
 
 ### Added
 
@@ -18,6 +18,19 @@ With `docs-workflows` 1.57.0, `dev-workflows` 4.76.0 and `product-workflows` 3.1
 
 - **A blocked run's push to an open merge request no longer says that it was marked a draft where the server takes no push options.** Nothing had marked it; the line now says so.
 - **A branch cut from another one gets a merge request with its own title and text** also where it was pushed earlier, with a commit of its own and no request, and the other branch has since been squash-merged and deleted. GitLab's own title and text were used, and a note named an earlier request that the branch never had. Within an hour of that earlier push the run still takes the careful way, since GitLab may not have caught up yet.
+
+## [1.130.1] — 2026-12-23
+
+With `docs-workflows` 1.57.0, whose new `/docs-drift` lists the finished documentation pages whose sources have changed.
+
+### Changed
+
+- **`/docs-drift`'s session cost and feedback are filed for the documentation repository it looked at**, under `$SPECS_PATH/documentation/`, as `/docs-audit`'s are.
+- The family map and the pages on roles, code grounding and session feedback name the command.
+
+### Fixed
+
+- Two lists in the shared references were short: `specs-repo-git` §4's, of the commands whose earliest stops record nothing, lacked `/docs-write`, `/docs-verify` and `/docs-capture`, and `followup-emission`'s, of its callers, lacked `/fix`. No command runs differently.
 
 ## [1.130.0] — 2026-12-23
 

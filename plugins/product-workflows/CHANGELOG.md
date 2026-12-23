@@ -5,11 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.105.1] — 2026-12-23
+## [3.105.2] — 2026-12-23
 
 ### Changed
 
 - The page of `/promote-decisions` says what `glab`, GitLab's own client, adds for an architecture repository on GitLab, with `workflows-core` 1.131.0. Nothing breaks beside an older one: the run then asks you, as before.
+
+## [3.105.1] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.57.0.
+
+### Changed
+
+- The workflow and roles pages name `/docs-workflows:docs-drift`, which lists the finished documentation pages whose sources have changed.
 
 ## [3.105.0] — 2026-12-23
 

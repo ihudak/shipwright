@@ -17,7 +17,7 @@ It writes no file. `/docs-audit` assembles what this agent returns into `.dev-wo
 
 The caller passes the structured brief `${CLAUDE_PLUGIN_ROOT}/references/handoff/ia-planner.md` fixes:
 
-- **`surfaces[]`** — `docs-auditor`'s return, verbatim. This is what units are made from.
+- **`surfaces[]`** — `docs-auditor`'s return, verbatim, save an id the caller changed. This is what units are made from.
 - **`audiences[]`** — which audiences this run plans for; both where the caller names none.
 - **`unresolved[]`** — the themes `docs-auditor` could not settle. Context, and echoed back untouched.
 - **`existing_units[]`** and **`existing_tutorial_candidates[]`** — on a `--refresh` run, what the backlog already holds. Each existing unit carries its stored `priority` **and its stored `priority_reason`**, because the refresh comparison below is a comparison of both fields and a unit supplied without the reason cannot be compared at all.
@@ -101,7 +101,7 @@ Every unit this agent returns carries the fields `backlog-format.md` §1 fixes, 
 
 So for every cell `existing_units[]` already occupies **and whose surface is in this run's `surfaces[]`**: re-derive `priority` and `priority_reason` exactly as for a mint, on this run's signals, and return the result in `priority_comparisons[]` — the stored pair beside the derived pair, keyed by the existing unit's `id`. **That is a comparison, not a mint**: no `units[]` entry is produced, no id is minted, the cell stays occupied by the unit already in it, and the one-unit-per-cell rule is untouched.
 
-**The file-level test is the caller's to apply, and deliberately so.** This agent holds neither the file nor the authority to write into it; it supplies the derived pair, the orchestrator holds the stored one in context and applies §1's comparison. A unit whose surface has left `surfaces[]` gets no comparison — there is nothing to re-derive from — and `notes` names it, because that is a unit the refresh's own `[surface-removed]` handling is about rather than a ranking question.
+**The file-level test is the caller's to apply, and deliberately so.** This agent holds neither the file nor the authority to write into it; it supplies the derived pair, the orchestrator holds the stored one in context and applies §1's comparison. A unit whose surface has left `surfaces[]` gets no comparison — there is nothing to re-derive from — and `notes` names it, because what becomes of it is the caller's to settle and no ranking question: the refresh's own `[surface-removed]` handling, or, where the caller kept that surface without reading it again (`backlog-format.md` §1), the unit left as it stands. So `notes` says that the surface is not in `surfaces[]`, never that it is gone from the product.
 
 ## Tutorial candidates
 
