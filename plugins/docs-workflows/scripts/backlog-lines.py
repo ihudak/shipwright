@@ -17911,12 +17911,13 @@ def _settle(held, copy):
     return ran.returncode, (json.loads(out) if out.strip() else None)
 
 
-def _dv_program(tail):
-    """docs-verify.md's program whose closing quote `tail` follows, read from the command's own bytes."""
-    with open(DV_PATH, encoding="utf-8") as fh:
-        dv = fh.read()
-    _eq(dv.count(tail), 1, "docs-verify.md holds %r once" % tail[:40])
-    return dv.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
+def _dv_program(tail, path=DV_PATH):
+    """The program of docs-verify.md, or of the command at `path`, whose closing quote `tail` follows, read from the
+    command's own bytes."""
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    _eq(text.count(tail), 1, "%s holds %r once" % (os.path.basename(path), tail[:40]))
+    return text.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
 
 
 SETTLE_PAGE = ("---\ntitle: Policies\n---\nAlpha beta gamma.\nRepeat me here.\nSomething else.\nRepeat me here.\n"
@@ -21148,6 +21149,63 @@ def case_release_drafts_find_args(tmp):
         _refused(code, stdout, err, WHY_DRAFTS_FIND)
 
 
+def case_release_drafts_read_by_docs_write(tmp):
+    """docs-write.md's two programs that read release-drafts' prints, each run from the command's own bytes, its
+    arguments in the command's order, over what release-drafts printed: unit test 9's over a --title --find print, and
+    Phase 5's over the body call's, given the named files and then the found. Of the files the unit names one holds the
+    version, two lack it and are doubted at heading, for a date and for a v, and one is absent; of the others one is
+    found, one is doubted since its blob is lacking, and one is counted in outside. Each program takes its print, and
+    the first gives on each member as release-drafts printed it. A forged print is refused: one doubting a named file
+    at heading that holds the version, or one lacking it by another reason; and a body call's that leaves out a lacking
+    file the held print has, or names a file that was not given."""
+    dated, vee, gone, lost = ("specifications/P-%s/release-notes.md" % k for k in ("dated", "v", "gone", "lost"))
+    specs, oid = _drafts_repo(tmp, {
+        RD_A: RD_24A, RD_B: RD_24B, dated: RD_24A.replace("# 2.4", "# 2.4 — 2026-12-01"),
+        vee: RD_24A.replace("# 2.4", "# v2.4"), lost: "# 2.4\n\n## Fixes\n\nNobody can read it.\n",
+        "specifications/a b/release-notes.md": RD_24B})
+    blob = _fx(specs, "rev-parse", oid + ":" + lost).strip()
+    os.remove(os.path.join(specs, ".git", "objects", blob[:2], blob[2:]))
+    title, body = (os.path.join(tmp, "release-%s.json" % k) for k in ("title", "body"))
+    first = _dv_program("' '<the exit release-drafts printed>' '<scratch>/<unit id>/release-title.json' '<version>' "
+                        "'<path>' …", DW_PATH)
+    second = _dv_program("' '<scratch>/<unit id>/release-body.json' '<scratch>/<unit id>/release-title.json' '<k>' "
+                         "'<path>' …", DW_PATH)
+
+    def put(path, held):
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(held, fh)
+
+    def read(program, *args):
+        """(the exit of `program` over `args`, the JSON it printed)."""
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, *args], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        return ran.returncode, _obj(ran.stdout.decode("ascii"))
+    named = [dated, RD_A, vee, gone]
+    shown = _drafts_ok(specs, oid, *named, title="2.4", find=True)
+    _eq([shown[k] for k in ("files", "lacking", "absent", "found", "outside")],
+        [[RD_A, RD_B], [dated, vee], [gone], [RD_B], 1], "the --find print")
+    doubts = [{"path": p, "reason": r} for p, r in ((dated, "heading"), (vee, "heading"), (lost, "not-read"))]
+    _eq(shown["doubtful"], doubts, "the files it doubts")
+    for forged, what in (({"path": RD_A, "reason": "heading"}, "a named file that holds the version"),
+                         ({"path": vee, "reason": "section"}, "one lacking it, by another reason")):
+        put(title, dict(shown, doubtful=[doubts[0], forged, doubts[2]]))
+        _eq(read(first, "0", title, "2.4", *named), (1, {"answer": False}), "forged, doubting " + what)
+    put(title, shown)
+    keys = ("title_index", "major", "files", "lacking", "absent", "sections", "keys_twice", "found", "doubtful",
+            "outside")
+    _eq(read(first, "0", title, "2.4", *named), (0, {k: shown[k] for k in keys}), "the --find print, taken as it is")
+
+    k, paths = str(shown["title_index"]), named + shown["found"]
+    wrote = _drafts_body(tmp, specs, oid, *paths, index=k)[0]
+    for forged, want, what in (({"lacking": [vee]}, (1, {"differs": ["lacking"]}), "a lacking file left out"),
+                               ({"files": [RD_A, lost]}, (2, {"answer": False}), "a file that was not given")):
+        put(body, dict(wrote, **forged))
+        _eq(read(second, body, title, k, *paths), want, "a forged body print, " + what)
+    put(body, wrote)
+    _eq(read(second, body, title, k, *paths), (0, {"sha256": wrote["sha256"], "files": [RD_A, RD_B]}),
+        "the body call's print, taken")
+
+
 def case_release_drafts_unreleased_set_aside(tmp):
     """F6-D2, R14: # Unreleased, in any ASCII case, is in no list and counted nowhere, --title Unreleased gives null
     and its drafts reach no body -- Unreleaſed, its s a long s, which only a Unicode case-fold takes for Unreleased,
@@ -22906,7 +22964,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
          case_release_drafts_listing, case_release_drafts_title_index, case_release_drafts_find,
-         case_release_drafts_doubtful, case_release_drafts_find_args, case_release_drafts_unreleased_set_aside,
+         case_release_drafts_doubtful, case_release_drafts_find_args, case_release_drafts_read_by_docs_write,
+         case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
          case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,
