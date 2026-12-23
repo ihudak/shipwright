@@ -1,10 +1,10 @@
 # /docs-drift
 
-Lists the finished documentation pages whose recorded sources have changed since each page was read against them, and shows the sentence beside the change.
+Lists the finished documentation pages whose recorded sources have changed since each page was read against them, and shows each sentence a change may have made wrong beside that change.
 
 ## Who runs it
 
-`/docs-drift` is for whoever keeps a documentation portal true once its pages are finished. A **finished page** is one whose unit stands at `verified` or `published` in the [documentation backlog](../reference/docs-backlog.md). Its frontmatter's `evidence:` list names each file the page rests on and the commit that file was read at. The command compares those files with what their repositories' default branches hold today, and names the pages somebody should look at again. It is step 8 of [the documentation route](../docs-workflow.md), and [Workflow overview](../workflow.md) draws it beside the backlog's other commands. Run it on a cadence, or before a release.
+`/docs-drift` is for whoever keeps a documentation portal true once its pages are finished. A **finished page** is one whose unit, its entry in the [documentation backlog](../reference/docs-backlog.md), stands at `verified` or `published`. Its frontmatter's `evidence:` list names each file the page rests on and the commit that file was read at. The command compares those files with what their repositories' default branches hold today, and names the pages somebody should look at again. It is step 8 of [the documentation route](../docs-workflow.md), and [Workflow overview](../workflow.md) draws it beside the backlog's other commands. Run it on a cadence, or before a release.
 
 **It is a list to look at, not a verdict.** The command never says that a page is right. It changes no page and moves no unit, so a page it lists comes back on every run until you set its evidence entry's `ref` ([below](#what-to-do-with-a-page-that-needs-a-look)).
 
@@ -26,14 +26,14 @@ All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phas
 
 ## What it needs
 
-- **A documentation repository with a backlog**, which [`/docs-audit`](docs-audit.md) writes. The repository is the path you give, else the working directory or `$DOCS_PATH` where either carries a documentation signal, else one found a level under `$REPOS_PATH`, else the run asks. The run reads the backlog as your checkout holds it, on whatever branch it stands, and it need not be able to write there.
+- **A documentation repository with a backlog**, which [`/docs-audit`](docs-audit.md) writes. The repository is the path you give, else the working directory or `$DOCS_PATH` where either looks like a documentation repository, as by a `mkdocs.yml` or a docs profile, else one found a level under `$REPOS_PATH`, else the run asks. The run reads the backlog as your checkout holds it, on whatever branch it stands, and it need not be able to write there, save in the one case [Outputs](#outputs) gives.
 - **Pages that record their evidence.** `/docs-write` records it on each page it drafts. A page that records none cannot be compared: the report counts it, and only its review date covers it.
 - **A clone of each code repository those pages name.** The run looks at the path the backlog records, and where nothing stands there, for a clone under `$REPOS_PATH` whose `origin` is the one the docs profile records. A clone it cannot find is a line in the report, never a question.
 - **`$SPECS_PATH`**, for a page that rests on an architecture decision record, which is read as the specs repository's default branch holds it. Without `$SPECS_PATH` those pages are not compared, and neither is a page whose code repository the run cannot then tell from the specs repository. The run also files its cost and feedback there.
 
-**Each clone is fetched once, and nothing in it moves.** The run fetches the clone's `origin`, for a minute at most, and then reads committed files alone: no branch is switched, no file changes, and your uncommitted work is neither read nor touched. A clone it cannot fetch, or may not write to, is compared as it was last fetched, and the report gives the date.
+**Each clone is fetched once, and nothing in it moves.** The run asks the clone's `origin` whether it still has the default branch the clone recorded, and takes the one `origin` names now where it has not. Then it fetches, each of the two for a minute at most, and reads committed files alone: no branch is switched, no file changes, and your uncommitted work is neither read nor touched. A clone it cannot fetch, or may not write to, is compared as it was last fetched, and the report gives the date of the newest commit it holds there. A clone with no `origin` is compared at its local `main`, or `master`.
 
-**One question, at most.** Where a clone lies outside `$REPOS_PATH`, the run names it and asks whether to read it, leave it out or cancel. Pages that rest on a clone left out are listed as not compared.
+**One question about the clones, at most.** Where a clone lies outside `$REPOS_PATH`, the run names it and asks whether to read it, leave it out or cancel. Pages that rest on a clone left out are listed as not compared.
 
 ## Phases
 
@@ -57,7 +57,7 @@ flowchart TD
 |---|---|
 | 0 — Resolve | Strip the flags; tell a path from unit ids; resolve the repository and report how; run the specs-repo preflight; classify MODERATE. |
 | 1 — Select | Read the backlog through a program and take its finished pages, or the units you named. |
-| 2 — Resolve the sources | Find the clones those pages name, ask about any outside `$REPOS_PATH`, find each default branch and fetch it once. |
+| 2 — Resolve the sources | Find the clones those pages name, ask about any outside `$REPOS_PATH`, find each default branch, `origin` asked whether it still has it, and fetch once. |
 | 3 — Compare | Compare what each evidence path held at its recorded commit with what it holds today. |
 | 4 — Read | Hand each changed page to a reader, with both versions of each changed file; test every quote; ask once more where one does not hold. |
 | 5 — Report | Print the program's report and the next step, then remove the run's temporary files. |
@@ -98,29 +98,29 @@ Read, the change does not touch the page
 Not compared — this does not mean unchanged
   U-021  docs/reference/refunds-api.md  example-api: the recorded commit is not in this clone
 
-Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run
+Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where its file is gone, or it comes back on every run
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
 ```
 
 Each page is counted once, and a group with no page is left out. The groups the sample does not show:
 
-- **Changed, not read** — a change is known and was not shown to the reader: it is too large, it is not text, or the page is past the twenty a run reads.
+- **Changed, not read** — a change is known and was not shown to the reader: it is too large, it is not text, this clone lacks the file's contents, or the page is past the twenty a run reads.
 - **Cannot tell** — the reader could not say, or gave no answer that held.
-- **Compared in part** — the page's surface names a repository the page records no evidence from. The rest of the page was compared.
+- **Compared in part** — the backlog says the page is about something another repository holds, and the page records no evidence from there. The rest of the page was compared.
 - **Past its review date** — pages counted above whose `review_by` has passed. For a page with no evidence it is the only signal.
 
-**Unchanged as last fetched** means that nothing had changed when that clone was last fetched. A run that compared nothing at all says so in its first line.
+**Unchanged as last fetched** means that nothing had changed when that clone was last fetched. A run that could compare no page in full says so in its first line.
 
 ## What to do with a page that needs a look
 
 Read the sentence and the change side by side.
 
-- **The page is still right.** Set the `ref` of the evidence entry behind the change to the full commit the report ends with, and commit the page.
-- **The page is wrong.** Correct it by hand, and set that `ref` too. Step 8 of [the documentation route](../docs-workflow.md) says what becomes of its unit.
+- **The page is still right.** Set the `ref` of the evidence entry behind the change to the full commit the report ends with, or take the entry out where its file is gone, and commit the page.
+- **The page is wrong.** Read step 8 of [the documentation route](../docs-workflow.md) before you edit: what comes first depends on the unit's `status`, and a `verified` page has to be published before you change it. Then correct the page, and set that `ref` too.
 
 Either way the page stops coming back for that change. Until you set the `ref`, every run reads the page again, and pays for the reading again.
 
-For a page that was not compared, or not read, the report says why, and where something cures it, what: a command that fetches what a clone lacks, a path to correct, or the ids to run the command with.
+For a page that was not compared, or not read, the report says why, and where something cures it, what: a command that fetches what a clone lacks, a path to correct, or the ids to run the command with. Where nothing does, read the page against its sources yourself.
 
 ## Limits
 
@@ -149,10 +149,11 @@ A clone, a commit or a page that cannot be compared never stops a run: the repor
 - `DOCS_DRIFT_NO_BACKLOG` — the repository has no `.dev-workflows/docs-backlog.yml`. [`/docs-audit`](docs-audit.md) writes one.
 - `DOCS_DRIFT_BACKLOG_UNREADABLE` — the backlog could not be read, for the reason the stop gives.
 - `DOCS_DRIFT_BACKLOG_SHAPE` — a line of the backlog is laid out as this plugin's commands do not read it, often because a formatter rewrote the file. The stop names the line and the cure.
-- `DOCS_DRIFT_UNKNOWN_SCHEMA` — the backlog declares a schema version this release does not read.
+- `DOCS_DRIFT_UNKNOWN_SCHEMA` — the backlog declares a schema version this release does not read. Update this plugin where a later release wrote the file, or write `schema_version: 1` again where a hand edit changed that line.
 - `DOCS_DRIFT_DUPLICATE_ID` — two units share an id. Give each its own.
-- `DOCS_DRIFT_NO_UNIT` — no unit has the id you named. If you meant a folder, write it `./<folder>`.
+- `DOCS_DRIFT_NO_UNIT` — no unit has the id you named. If you meant the repository's folder, put it first, written `./<folder>`.
 - `DOCS_DRIFT_NOT_FINISHED` — a unit you named is not `verified` or `published`. The stop gives its status and what comes next.
+- **A docs profile the run cannot clean**, with no code of its own — a clone is not at its recorded path, so the run has to read the profile, and it cannot take out a user part an earlier release recorded there, as where it may not write to the repository. The stop names the profile: take the user part out by hand, then run again.
 - `DOCS_DRIFT_COMPARE` — the comparing program could not run, or could not write the report. The stop gives its reason.
 
 **A stop still finishes the run's bookkeeping**: its cost entry and any feedback are recorded, and the terminal commit into `$SPECS_PATH` still happens. The first three above record nothing, since no repository is resolved yet; nor do an `--enforce-model` value that names no usable model, a Cancel where the run asks for the repository, and a start where `python3` cannot run the specs-repository script.

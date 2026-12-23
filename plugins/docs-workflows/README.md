@@ -15,7 +15,7 @@
 | Docs | [`/docs-write`](docs/commands/docs-write.md) | Draft one page per backlog unit from its evidence, build it, review it at Opus — a release page, none — and commit it with its navigation and the unit's move to drafted, on a branch. |
 | Docs | [`/docs-capture`](docs/commands/docs-capture.md) | Record a missing how-to or tutorial as you perform it, in the session or from a folder of screenshots; commit its walkthrough, its in-repo screenshots and the move to captured, on a branch. |
 | Docs | [`/docs-verify`](docs/commands/docs-verify.md) | Walk a drafted user page with you, or read an engineering page's claims in code; apply the answers, review at Opus, commit the move to verified on a branch. Or prepare a walk for outside the session. |
-| Docs | [`/docs-drift`](docs/commands/docs-drift.md) | List the finished pages whose recorded sources have changed, each sentence beside its change; judged at Opus, every quote tested. Records nothing. |
+| Docs | [`/docs-drift`](docs/commands/docs-drift.md) | List the finished pages whose recorded sources have changed, with each sentence a change may have made wrong beside that change; judged at Opus, every quote tested. Records nothing. |
 | Anytime — setup | [`/docs-profile`](docs/commands/docs-profile.md), [`/docs-brand`](docs/commands/docs-brand.md), [`/docs-serve`](docs/commands/docs-serve.md) | Write the profile `/document` reads; extract a logo and colours from the code and apply them to the site; or start, stop, or check the dev server — each a reviewable PR where it writes one. |
 
 ## Documentation workflow
