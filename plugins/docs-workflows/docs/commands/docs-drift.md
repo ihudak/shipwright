@@ -115,12 +115,12 @@ Each page is counted once, and a group with no page is left out. A page the read
 
 Read the sentence and the change side by side.
 
-- **The page is still right.** Set the `ref` of each evidence entry behind the change to the full commit the report's last lines give for its repository — of every entry in it, where the report does not name each changed file, as on a page too large to read. Where the path it names is gone, point the entry at the path that holds that code now, with that `ref`, and take it out only where nothing took its place. Then commit the page.
+- **The page is still right.** Set the `ref` of every evidence entry the page has in the repository of the change to the full commit the report's last lines give for that repository. Where the path it names is gone, point the entry at the path that holds that code now, with that `ref`, and take it out only where nothing took its place. Then commit the page.
 - **The page is wrong.** Read step 8 of [the documentation route](../docs-workflow.md) before you edit: what comes first depends on the unit's `status`, and a `verified` page has to be published before you change it. Then correct the page, and set that `ref` too.
 
 Either way the page stops coming back for that change. Until you set the `ref`, every run reads the page again, and pays for the reading again.
 
-For a page that was not compared, or not read, the report says why. Where you can cure that, do, and run the command on that unit again: run the command the line gives, make the clone that was not found, correct the path or the entry, set `$SPECS_PATH`, or, for a specs repository that is misplaced or blocked, do what the run's notice says. Where you cannot, as with a change too large to read, read the page against its sources yourself.
+For a page that was not compared, or not read, the report says why. Where you can cure that, do, and run the command on that unit again: run the command the line gives, make the clone that was not found, correct the path or the entry, set `$SPECS_PATH`, or, for a specs repository that is misplaced or blocked, do what the run's notice says. Where you cannot, as with a change too large to read, read the page against its sources yourself, and set the `ref` to the commit you read them at; where the last lines give none for that repository, `git rev-parse origin/<branch>` in its clone prints it.
 
 ## Limits
 
