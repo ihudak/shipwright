@@ -11,9 +11,9 @@ The status line alone (`/workflows-core:statusline`), under GIT-READ-CONFIG. **Y
 
 ### Fixed
 
-- **The status line runs no filter driver and no hook that a folder's `.git/config` names, whatever its name.** It draws in every folder a session opens, with no command typed, and there it still ran three: a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale; a `post-index-change` hook the configuration itself defines (`hook.<name>.command`, which recent versions of git read); and, with a git before 2.31, any filter driver beside one whose command is empty. The first two are the status line's part of 1.127.0's *Known limits*; `docs-workflows`' `backlog-lines.py` still runs a driver so named.
+- **The status line runs no filter driver and no hook that a folder's `.git/config` names, whatever its name.** It draws in every folder a session opens, with no command typed, and there it still ran three: a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale; a `post-index-change` hook the configuration itself defines (`hook.<name>.command`, which recent versions of git read); and, with a git before 2.31, any filter driver, where the last one the configuration lists has an empty command. The first two are the status line's part of 1.127.0's *Known limits*; `docs-workflows`' `backlog-lines.py` still runs a driver so named.
 - **It no longer writes the folder's index.** Its `git diff` refreshed `.git/index` where a file had been touched and not changed. The line counts it draws stay those of `git diff`, but for the case under *Known limits*.
-- **A `GIT_CONFIG` variable in your environment no longer hides the folder's filter drivers from it**, which made it run them.
+- **A `GIT_CONFIG` variable in your environment no longer hides the folder's filter drivers from it**, which made it run them. The status line now ignores that variable, and the settings of a `git -c` that Claude Code was started under.
 
 ### Known limits
 

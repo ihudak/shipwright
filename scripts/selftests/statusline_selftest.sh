@@ -561,6 +561,19 @@ check "git: a caller's count of 08 is kept and read as decimal"            '[ -z
 rm -f "$work"/ran-*; touch "$grepo/f.txt"
 GIT_CONFIG=/dev/null render_raw "$GITIN" </dev/null
 check "git: with GIT_CONFIG set, the filter driver still runs nothing"      '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# GIT_CONFIG_PARAMETERS, which `git -c` hands to what it starts, is read after GIT_CONFIG_COUNT,
+# so a driver set there would win over its override.
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+GIT_CONFIG_PARAMETERS="'filter.x.clean=$work/filter.sh'" render_raw "$GITIN" </dev/null
+check "git: nor does a driver the caller's own git -c names"                '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# A driver named * stands for itself, never for the files where the status line runs.
+srepo="$work/star"
+gt init -q -b main "$srepo" && printf 'a\n' > "$srepo/f.txt" && gt -C "$srepo" add f.txt && gt -C "$srepo" commit -q -m i
+printf 'b\n' >> "$srepo/f.txt"; : > "$srepo/filter.y.clean"; mkdir -p "$srepo/.git/info"
+gt -C "$srepo" config 'filter.*.clean' "$work/filter.sh"; printf 'f.txt filter=*\n' > "$srepo/.git/info/attributes"
+rm -f "$work"/ran-*; here_was=$PWD; cd "$srepo" || exit 2
+render_raw "$(jq -cn --arg d "$srepo" '{workspace: {current_dir: $d}}')" </dev/null; cd "$here_was" || exit 2
+check "git: a driver named * runs nothing"                                  '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
 # git matches the pattern of `config --get-regexp` in the caller's locale, and under a UTF-8 one a
 # byte that is not UTF-8 matches no `.`, so a driver whose name holds one goes unlisted there. The
 # byte is in the config and the attributes, in no file name. The plain diff shows the driver runs.

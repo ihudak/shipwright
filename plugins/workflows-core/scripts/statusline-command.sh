@@ -132,17 +132,19 @@ _dsp_clean repo_name "$repo_name"
 #   than one the repository names.
 # The filter and hook keys are listed under LC_ALL=C: git matches the pattern in the caller's
 # locale, and under a UTF-8 one a name holding a byte that is not UTF-8 matches no `.` and would
-# go unlisted. GIT_CONFIG, which moves `git config` alone to another file, is dropped, so the
-# keys listed are those the diff reads. They are set through GIT_CONFIG_COUNT, which carries a
-# key whole where -c cannot (a name holding `=`), numbered after any entries the caller already
-# set. A git before 2.31 reads no GIT_CONFIG_COUNT, so where a filter is overridden the run sets a
-# random value beside the overrides, asks git for it, and makes no diff unless git answers with
-# it: an answer for a driver's own key would not do, since the config can give any key any value.
+# go unlisted. Two of the caller's variables are dropped: GIT_CONFIG, which moves `git config`
+# alone to another file, so the keys listed are those the diff reads; and GIT_CONFIG_PARAMETERS,
+# the settings of a `git -c` this runs under, which would win over the overrides. The overrides
+# go through GIT_CONFIG_COUNT, which carries a key whole where -c cannot (a name holding `=`),
+# numbered after any entries the caller already set. A git before 2.31 reads no GIT_CONFIG_COUNT,
+# so where a filter is overridden the run sets a random value beside the overrides, asks git for
+# it, and makes no diff unless git answers with it: an answer for a driver's own key would not do,
+# since the config can give any key any value.
 # A git that old takes no hook from the config.
 # Where the keys cannot be read, no diff is made either, and no diff draws no velocity.
 # git-read.py is the family's inert read in full; this script carries what its own calls need,
 # since starting Python on every render costs too much.
-unset GIT_CONFIG
+unset GIT_CONFIG GIT_CONFIG_PARAMETERS
 _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
 
 # ── git branch (live) ─────────────────────────────────────────────────────────
@@ -171,7 +173,7 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   case $? in 0|1) ;; *) _git_ok=0 ;; esac
   # split by the shell's own word splitting: taking the first line off the rest, key by key, takes
   # seconds over a thousand keys, and a here-document is a temporary file on bash before 5.1
-  set -f; IFS=$'\n'
+  set -f; IFS=$'\n'  # -f: a driver can be named *
   for _git_k in $_git_keys; do
     case "$_git_k" in
       filter.*.required) _git_v=false ;;
