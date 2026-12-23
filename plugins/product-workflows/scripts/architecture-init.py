@@ -3,6 +3,8 @@
 
   architecture-init.py --foundation <answers.json> --root <dir> [--replace <path>]… [--ci github|gitlab]
   architecture-init.py --state --root <dir>
+  architecture-init.py --inventory <clone> [<clone>…]
+  architecture-init.py --radar <plan.json> --from <inventory.json> --root <dir> [--check]
   architecture-init.py --selftest
 
 --state: what the repository at <dir> holds already — its default branch, its remote, whether it is an architecture
@@ -10,6 +12,12 @@ repository, what else is in it, and the branches of an earlier run. Reads only.
 --foundation: writes the files bundled in ../scaffold/architecture into <dir>, with {"project", "approver", "date"}
 from the answers file in their placeholders, and an applied.yaml that already holds the one decision they record. A
 file that is there already is left as it stands and listed, unless --replace names it.
+--inventory: each technology the clones' npm, Composer, Python and container files declare, with its version and the
+line that says so, read at each clone's default branch and never from its working tree; and the package files of other
+kinds, which it does not read.
+--radar: writes radar/radar.yaml and its catalog entry from {"entries": [{"pick": [<n>, …], "name", "quadrant",
+"ring", "note"}]}, `n` being an inventory's numbers. What is in use where, at which version, is the inventory's to say
+and never the plan's. With --check it validates the plan and writes nothing.
 
 Git and the ledger are read and written through architecture-harvest.py and architecture-apply.py, loaded from beside
 this file. Python standard library only.
@@ -196,6 +204,284 @@ def state(root):
     return out
 
 
+# --- the inventory -----------------------------------------------------------------------
+
+UNREAD_RE = re.compile(r"(^|/)(go\.mod|pom\.xml|build\.gradle(\.kts)?|build\.sbt|Cargo\.toml|Gemfile|Pipfile|Podfile|Package\.swift|pubspec\.yaml"
+                       r"|mix\.exs|setup\.(py|cfg)|environment\.ya?ml|deno\.jsonc?|Chart\.yaml|[^/]+\.(cs|fs|vb)proj)$")
+DOCKER_RE = re.compile(r"^(.+\.)?(Dockerfile|Containerfile)(\.(?!dockerignore$)[^/]+)?$", re.I)
+COMPOSE_RE = re.compile(r"^(docker-)?compose[^/]*\.ya?ml$")
+REQUIREMENTS_RE = re.compile(r"(^|/)requirements([^/]*|/[^/]+)\.txt$")
+DEV_RE = re.compile(r"(^|[-_./])(dev|develop|development|test|tests|testing|lint|docs|ci)($|[-_./])", re.I)
+PIP_RE = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*\(?((?:[<>=!~][^;)]*)?)\)?\s*(?:;.*|@.*)?$")
+
+
+def _line(lines, pattern, start=0):
+    """The number, from 1, of the first line at or after index <start> that matches, or 0."""
+    return next((n + 1 for n in range(start, len(lines)) if re.search(pattern, lines[n])), 0)
+
+
+def _json(text):
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise ValueError("it holds no object")
+    return data
+
+
+def _json_section(text, data, section):
+    """(name, version, line) of each entry of a flat object at the top level of a package file."""
+    held = data.get(section)
+    for name, version in (held.items() if isinstance(held, dict) else ()):
+        if not isinstance(version, str):
+            continue
+        at = 0
+        for m in re.finditer(r'"%s"\s*:\s*\{([^{}]*)\}' % re.escape(section), text):
+            k = re.search(r"%s\s*:" % re.escape(json.dumps(name, ensure_ascii=False)), m.group(1))
+            if k:
+                at = m.start(1) + k.start()
+                break
+        yield name, version, text.count("\n", 0, at) + 1
+
+
+def _npm(text, path):
+    data = _json(text)
+    for name, version, n in _json_section(text, data, "engines"):
+        if name == "node":
+            yield name, "platform", version, n
+    for section, group in (("dependencies", "runtime"), ("optionalDependencies", "runtime"), ("devDependencies", "dev")):
+        for name, version, n in _json_section(text, data, section):
+            if not re.match(r"(workspace|file|link|portal):|\.{0,2}/", version):
+                yield name, group, version, n
+
+
+def _composer(text, path):
+    data = _json(text)
+    for section, group in (("require", "runtime"), ("require-dev", "dev")):
+        for name, version, n in _json_section(text, data, section):
+            if name == "php" or "/" in name:
+                yield name, "platform" if name == "php" else group, version, n
+
+
+def _pip(line):
+    """(name, version) of one requirement, or None for an option, a path or a URL."""
+    m = PIP_RE.match(re.sub(r"(^|\s)#.*$", "", line).strip())
+    return (m.group(1).lower(), m.group(2).strip()) if m else None
+
+
+def _requirements(text, path):
+    for n, ln in enumerate(text.split("\n"), 1):
+        got = _pip(ln)
+        if got:
+            yield got[0], "dev" if DEV_RE.search(path) else "runtime", got[1], n
+
+
+def _pyproject(text, path):
+    import tomllib  # Python 3.11's; without it the file is listed as unread
+    data, lines = tomllib.loads(text), text.split("\n")
+
+    def table(*keys):
+        at = data
+        for k in keys:
+            at = at.get(k) if isinstance(at, dict) else None
+        return at if isinstance(at, dict) else {}
+
+    def listed(held, header, group):
+        start = _line(lines, header)
+        for spec in held if isinstance(held, list) else ():
+            got = _pip(spec) if isinstance(spec, str) else None
+            if got:
+                yield got[0], group, got[1], _line(lines, r"[\"']%s[\"']" % re.escape(spec), max(start - 1, 0)) or start or 1
+
+    project = table("project")
+    if isinstance(project.get("requires-python"), str):
+        yield "python", "platform", project["requires-python"], _line(lines, r"^\s*requires-python\s*=") or 1
+    yield from listed(project.get("dependencies"), r"^\s*dependencies\s*=", "runtime")
+    for name, held in table("project", "optional-dependencies").items():
+        yield from listed(held, r"optional-dependencies", "dev" if DEV_RE.search(name) else "runtime")
+    for held in table("dependency-groups").values():
+        yield from listed(held, r"^\s*\[dependency-groups\]", "dev")
+    poetry = [("tool.poetry.dependencies", table("tool", "poetry", "dependencies"), "runtime"),
+              ("tool.poetry.dev-dependencies", table("tool", "poetry", "dev-dependencies"), "dev")]
+    poetry += [("tool.poetry.group.%s.dependencies" % g, table("tool", "poetry", "group", g, "dependencies"), "dev") for g in table("tool", "poetry", "group")]
+    for header, held, group in poetry:
+        start = _line(lines, r"^\s*\[%s\]" % re.escape(header))
+        for name, v in held.items():
+            if isinstance(v, dict) and not isinstance(v.get("version"), str):
+                continue  # a path, or a git repository
+            v = v["version"] if isinstance(v, dict) else v if isinstance(v, str) else ""
+            yield name.lower(), "platform" if name == "python" else group, v, _line(lines, r"^\s*[\"']?%s[\"']?\s*=" % re.escape(name), start) or start or 1
+
+
+def _image(ref, known):
+    """(name, tag) of an image reference, its variables filled from <known> or their own defaults; None where one has neither."""
+    def fill(m):
+        name, default = m.group(1) or m.group(3), m.group(2)
+        v = known.get(name) or default
+        if v is None:
+            raise KeyError(name)
+        return v
+    try:
+        ref = re.sub(r"\$\{(\w+)(?::?-([^}]*))?\}|\$(\w+)", fill, ref)
+    except KeyError:
+        return None
+    name, _, tag = ref.split("@", 1)[0].rpartition(":")
+    if not name or "/" in tag:
+        name, tag = ref.split("@", 1)[0], ""
+    return re.sub(r"^(docker\.io/)?(library/)?", "", name), tag
+
+
+def _dockerfile(text, path):
+    known, stages = {}, set()
+    for n, ln in enumerate(text.split("\n"), 1):
+        arg = re.match(r"^\s*ARG\s+(\w+)=[\"']?([^\"'\s]*)", ln, re.I)
+        m = re.match(r"^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", ln, re.I)
+        if arg:
+            known.setdefault(arg.group(1), arg.group(2))
+        if not m:
+            continue
+        if m.group(1).lower() not in stages | {"scratch"}:
+            got = _image(m.group(1), known)
+            yield (got[0], "platform", got[1], n) if got else (None, None, "%s names an image by a variable with no default" % m.group(1), n)
+        if m.group(2):
+            stages.add(m.group(2).lower())
+
+
+def _compose(text, path):
+    lines = text.split("\n")
+    depth = [len(ln) - len(ln.lstrip()) if ln.strip() and not ln.lstrip().startswith("#") else None for ln in lines]
+    for n, ln in enumerate(lines):
+        m = re.match(r"^\s+image:\s*[\"']?([^\"'\s#]+)", ln)
+        if not m:
+            continue
+        a = b = n
+        while a and (depth[a - 1] is None or depth[a - 1] >= depth[n]):
+            a -= 1
+        while b + 1 < len(lines) and (depth[b + 1] is None or depth[b + 1] >= depth[n]):
+            b += 1
+        if any(depth[i] == depth[n] and lines[i].lstrip().startswith("build:") for i in range(a, b + 1)):
+            continue  # built here, so the name is this project's own
+        got = _image(m.group(1), {})
+        yield (got[0], "platform", got[1], n + 1) if got else (None, None, "%s names an image by a variable with no default" % m.group(1), n + 1)
+
+
+def _reader(path):
+    base = path.rsplit("/", 1)[-1]
+    if base in ("package.json", "composer.json", "pyproject.toml"):
+        return {"package.json": ("npm", _npm), "composer.json": ("composer", _composer), "pyproject.toml": ("python", _pyproject)}[base]
+    if REQUIREMENTS_RE.search(path):
+        return "python", _requirements
+    return ("container", _dockerfile) if DOCKER_RE.match(base) else ("container", _compose) if COMPOSE_RE.match(base) else (None, None)
+
+
+def inventory(clones):
+    out, found = {"repos": [], "technologies": [], "unread": [], "problems": []}, {}
+    for clone in clones:
+        H.resolve(clone, "HEAD")
+        ref = "refs/remotes/origin/" + _default(clone, H.git(clone, "branch", "--show-current").strip())
+        sha = H.resolve(clone, ref if _has(clone, ref) else "HEAD")
+        name = (P._repo_path(clone) or os.path.basename(os.path.realpath(clone))).rsplit("/", 1)[-1]
+        if name in [r["name"] for r in out["repos"]]:
+            raise Abort("two clones are named %s" % name)
+        commit, date = H.git(clone, "log", "-1", "--format=%h %cs", sha).split()
+        out["repos"].append({"name": name, "commit": commit, "date": date})
+        for path in sorted(H.list_files(clone, sha)):
+            if any(d.startswith(".") or d in ("node_modules", "vendor") for d in path.split("/")[:-1]):
+                continue
+            eco, reader = _reader(path)
+            if not eco:
+                if UNREAD_RE.search(path):
+                    out["unread"].append({"repo": name, "path": path})
+                continue
+            try:
+                got = list(reader(H.read(clone, sha, path), path))
+            except ImportError:
+                out["unread"].append({"repo": name, "path": path})
+                continue
+            except (ValueError, Abort) as e:
+                out["problems"].append(dict(H.problem("unreadable", path, 0, " ".join(str(e).split())), repo=name))
+                continue
+            for package, group, version, n in got:
+                if package is None:
+                    out["problems"].append(dict(H.problem("unknown-image", path, n, version), repo=name))
+                    continue
+                t = found.get((eco, package))
+                if not t:
+                    t = found[eco, package] = {"n": len(found) + 1, "package": package, "ecosystem": eco, "group": group, "declared": []}
+                    out["technologies"].append(t)
+                if group == "runtime" and t["group"] == "dev":
+                    t["group"] = "runtime"
+                t["declared"].append({"repo": name, "version": version, "path": path, "line": n})
+    return out
+
+
+# --- the radar ---------------------------------------------------------------------------
+
+RADAR = "radar/radar.yaml"
+RINGS = ("adopt", "trial", "assess", "hold", "retire")
+QUADRANTS = ("languages-frameworks", "platforms", "tools", "techniques")
+MOST = 4  # versions and places an entry names before it says how many more there are
+RADAR_HEAD = """# The technologies in use, chosen or turned down, each in one ring:
+# adopt (in use, the default choice), trial (use it on one feature and report), assess (look into it, do not ship it),
+# hold (start nothing new with it), retire (remove it).
+# Supporting packages are left out: type packages, build and test helpers, and add-ons of a listed entry. Add an entry
+# for anything a design chooses between, or that a second package here already does.
+# Versions are as declared at: %s
+entries:
+"""
+RADAR_ENTRY = """  - id: RADAR
+    type: radar
+    title: "Technology radar"
+    status: active
+    path: radar/radar.yaml
+    tags: []
+"""
+
+
+def _some(values, glue):
+    values = list(dict.fromkeys(values))
+    return glue.join(values[:MOST]) + (" and %d more" % (len(values) - MOST) if len(values) > MOST else "")
+
+
+def radar(root, inv, plan, check=False):
+    known = {t["n"]: t for t in inv["technologies"]}
+    entries = plan.get("entries") if isinstance(plan, dict) else None
+    if not isinstance(entries, list) or not entries or not all(isinstance(e, dict) for e in entries):
+        raise Abort("the plan holds no entries")
+    said = lambda v: json.dumps(v, ensure_ascii=False)
+    out, names, used = [], set(), set()
+    for i, e in enumerate(entries, 1):
+        pick = e.get("pick")
+        if not isinstance(pick, list) or not pick or any(type(n) is not int or n not in known or n in used for n in pick) or len(set(pick)) != len(pick):
+            raise Abort("entry %d: pick names no technology of the inventory, or one already taken" % i)
+        used |= set(pick)
+        packages = list(dict.fromkeys(known[n]["package"] for n in pick))
+        name, ring, note = e.get("name") or (packages[0] if len(packages) == 1 else None), e.get("ring", "adopt"), e.get("note", "")
+        for what, v in (("name", name), ("note", note)):
+            if not isinstance(v, str) or not (v or what == "note") or v and not v.isprintable():
+                raise Abort("entry %d: give its %s as one line of text" % (i, what))
+        if name.casefold() in names:
+            raise Abort("entry %d: %s is there twice" % (i, name))
+        if ring not in RINGS or e.get("quadrant") not in QUADRANTS:
+            raise Abort("entry %d: its ring is one of %s, and its quadrant one of %s" % (i, ", ".join(RINGS), ", ".join(QUADRANTS)))
+        names.add(name.casefold())
+        places = sorted((d for n in pick for d in known[n]["declared"]), key=lambda d: (d["repo"], d["path"], d["line"]))
+        versions = _some([d["version"] for d in places if d["version"] not in ("", "*")], ", ")
+        others = [p for p in packages if p.casefold() != name.casefold()]
+        about = " ".join(x for x in (versions, "(%s)" % _some(others, ", ") if others else "") if x)
+        out.append("  - name: %s\n    ring: %s\n    quadrant: %s\n    components: %s\n    note: %s\n    source: %s\n" % (
+            said(name), ring, e["quadrant"], said(sorted({d["repo"] for d in places})), said(". ".join(x for x in (about, note) if x)),
+            said(_some(["%s %s:%d" % (d["repo"], d["path"], d["line"]) for d in places], "; "))))
+    with open(_regular(root, "index.yaml"), encoding="utf-8", newline="") as fh:
+        catalog = fh.read()
+    if not re.search(r"^artifacts:\s*$", catalog, re.M):
+        raise Abort("index.yaml holds no artifacts: list")
+    files = {RADAR: RADAR_HEAD % ", ".join("%s %s (%s)" % (r["name"], r["commit"], r["date"]) for r in inv["repos"]) + "".join(out)}
+    if "path: %s\n" % RADAR not in catalog:
+        files["index.yaml"] = catalog + ("" if catalog.endswith("\n") else "\n") + RADAR_ENTRY
+    if not check:
+        _write(root, files)
+    return {"written": [] if check else sorted(files), "entries": len(out)}
+
+
 def selftest():
     failures = []
     me = os.path.abspath(__file__)
@@ -367,6 +653,103 @@ def selftest():
             code, _, err = cli("--state", "--root", os.path.join(tmp, bad))
             check(code == 2 and err.count("\n") == 1, "state_refuses %s: %s" % (bad, err))
 
+    # --- the inventory
+    with tempfile.TemporaryDirectory() as tmp:
+        def scan(files, name="acme-api", origin=None):
+            r = tempfile.mkdtemp(dir=tmp)
+            r = os.path.join(r, name)
+            init(r)
+            commit(r, files)
+            if origin:
+                git(r, "remote", "add", "origin", origin)
+            code, out, err = cli("--inventory", r)
+            check(code == 0, "inventory: %s" % err)
+            return r, out
+
+        def said(out, eco=None):
+            return {t["package"]: (t["group"], [(d["version"], d["path"], d["line"]) for d in t["declared"]])
+                    for t in out.get("technologies", []) if eco in (None, t["ecosystem"])}
+
+        pkg = '{\n  "name": "react",\n  "engines": {"node": ">=22"},\n  "dependencies": {\n    "react": "^19.0.0",\n    "@mui/material": "7",\n    "own": "workspace:*",\n    "x": "file:../x",\n    "y": "link:../y"\n  },\n  "devDependencies": {\n    "vitest": "~4"\n  }\n}\n'
+        r, out = scan({"package.json": pkg, "web/package.json": '{"dependencies": {"react": "^18"}}\n'}, origin="https://u:tok@example.org/acme/shop-api.git")
+        check(said(out) == {"node": ("platform", [(">=22", "package.json", 3)]), "react": ("runtime", [("^19.0.0", "package.json", 5), ("^18", "web/package.json", 1)]),
+                            "@mui/material": ("runtime", [("7", "package.json", 6)]), "vitest": ("dev", [("~4", "package.json", 12)])}, "inv_npm: %r" % said(out))
+        check([x["name"] for x in out.get("repos", [])] == ["shop-api"] and "tok" not in json.dumps(out) and all(d["repo"] == "shop-api" for t in out["technologies"] for d in t["declared"])
+              and [t["n"] for t in out["technologies"]] == [1, 2, 3, 4], "inv_repo_is_named_by_origin: %r" % out.get("repos"))
+        r, out = scan({"composer.json": '{\n "require": {\n  "php": "^8.5",\n  "ext-json": "*",\n  "lib-icu": "*",\n  "laravel/framework": "^13.0"\n },\n "require-dev": {"laravel/pint": "^1"}\n}\n'})
+        check(said(out) == {"php": ("platform", [("^8.5", "composer.json", 3)]), "laravel/framework": ("runtime", [("^13.0", "composer.json", 6)]),
+                            "laravel/pint": ("dev", [("^1", "composer.json", 8)])}, "inv_composer: %r" % said(out))
+        with open(os.path.join(r, "composer.json"), "w") as fh:
+            fh.write('{"require": {"other/x": "1"}}')
+        check("other/x" not in said(cli("--inventory", r)[1]), "inv_ref: the work tree is not read")
+        toml = ('[project]\nname = "a"\nrequires-python = ">=3.13"\ndependencies = [\n  "fastapi",\n  "openai<3",\n  "psycopg[binary]==3.2 ; python_version > \'3\'",\n]\n'
+                '[project.optional-dependencies]\nml = ["numpy>=2"]\n[dependency-groups]\ndev = ["pytest>=9", {include-group = "x"}]\nx = ["ruff"]\n'
+                '[tool.poetry.dependencies]\npython = "^3.12"\nhttpx = "^1"\nlocal = {path = "../l"}\nredis = {version = "^6", extras = ["hiredis"]}\n[tool.poetry.group.dev.dependencies]\nmypy = "*"\n')
+        _, out = scan({"pyproject.toml": toml, "requirements.txt": "# c\nDjango==5.2  # why\nuvicorn[standard]>=0.30 ; sys_platform != 'win32'\n-r other.txt\n--index-url https://u:tok@example.org\n./local\ngit+https://example.org/x.git\nzope.interface\n",
+                       "requirements-dev.txt": "Black\n"})
+        want = {"python": ("platform", [(">=3.13", "pyproject.toml", 3), ("^3.12", "pyproject.toml", 15)]), "fastapi": ("runtime", [("", "pyproject.toml", 5)]), "openai": ("runtime", [("<3", "pyproject.toml", 6)]),
+                "psycopg": ("runtime", [("==3.2", "pyproject.toml", 7)]), "numpy": ("runtime", [(">=2", "pyproject.toml", 10)]), "pytest": ("dev", [(">=9", "pyproject.toml", 12)]),
+                "ruff": ("dev", [("", "pyproject.toml", 13)]), "httpx": ("runtime", [("^1", "pyproject.toml", 16)]), "redis": ("runtime", [("^6", "pyproject.toml", 18)]), "mypy": ("dev", [("*", "pyproject.toml", 20)]),
+                "django": ("runtime", [("==5.2", "requirements.txt", 2)]), "uvicorn": ("runtime", [(">=0.30", "requirements.txt", 3)]), "zope.interface": ("runtime", [("", "requirements.txt", 8)]),
+                "black": ("dev", [("", "requirements-dev.txt", 1)])}
+        try:
+            import tomllib  # noqa: F401 — Python 3.11 has it, and the file is unread without it
+            check(said(out) == want, "inv_python: %r" % {k: (said(out).get(k), want.get(k)) for k in set(want) | set(said(out)) if said(out).get(k) != want.get(k)})
+        except ImportError:
+            check([u["path"] for u in out.get("unread", [])] == ["pyproject.toml"] and "django" in said(out), "inv_python_without_tomllib: %r" % out)
+        compose = ("services:\n  db:\n    image: 'postgres:17.11-alpine3.24'\n  app:\n    build: .\n    image: ours/app\n  web:\n    image: ours/web\n    build:\n      context: web\n"
+                   "  cache:\n    image: ${REDIS_IMAGE:-redis:7.2}  # c\n  q:\n    image: ${Q}\n")
+        _, out = scan({"Dockerfile": "ARG V=8.5\nFROM php:${V}-cli AS vendor\nRUN x\nfrom --platform=linux/amd64 node:26 AS builder\nFROM builder\nFROM scratch\nFROM $BASE\n",
+                       "deploy/api.Dockerfile": "FROM python:3.13-slim@sha256:abc\n", "docker-compose.prod.yml": compose, "compose.yaml": "services:\n  s:\n    image: registry.example.org:5000/minio/minio\n"})
+        check(said(out, "container") == {"php": ("platform", [("8.5-cli", "Dockerfile", 2)]), "node": ("platform", [("26", "Dockerfile", 4)]), "python": ("platform", [("3.13-slim", "deploy/api.Dockerfile", 1)]),
+                                         "postgres": ("platform", [("17.11-alpine3.24", "docker-compose.prod.yml", 3)]), "redis": ("platform", [("7.2", "docker-compose.prod.yml", 12)]),
+                                         "registry.example.org:5000/minio/minio": ("platform", [("", "compose.yaml", 3)])}, "inv_container: %r" % said(out))
+        check([(p["file"], p["line"]) for p in out.get("problems", [])] == [("Dockerfile", 7), ("docker-compose.prod.yml", 14)], "inv_container_says_what_it_cannot_tell: %r" % out.get("problems"))
+        _, out = scan({"node_modules/a/package.json": pkg, "vendor/b/composer.json": "{}", ".devcontainer/Dockerfile": "FROM a:1\n", "go.mod": "module x\n", "app/pom.xml": "<x/>", "a/Cargo.toml": "",
+                       "package.json": "{broken", "composer.json": '["a list"]', "ok/package.json": '{"dependencies": {"vue": "3", "odd": null}}'})
+        check(said(out) == {"vue": ("runtime", [("3", "ok/package.json", 1)])}, "inv_folders: %r" % said(out))
+        check([u["path"] for u in out.get("unread", [])] == ["a/Cargo.toml", "app/pom.xml", "go.mod"], "inv_unread: %r" % out.get("unread"))
+        check([p["file"] for p in out.get("problems", [])] == ["composer.json", "package.json"], "inv_broken_is_said: %r" % out.get("problems"))
+        a, _ = scan({"package.json": '{"dependencies": {"react": "1"}}'}, "a")
+        b, _ = scan({"package.json": '{"dependencies": {"react": "2"}}'}, "b")
+        code, out, _ = cli("--inventory", a, b)
+        check([[d["repo"] for d in t["declared"]] for t in out.get("technologies", [])] == [["a", "b"]], "inv_two_clones: %r" % out)
+        c, _ = scan({"README.md": "x"}, "a")
+        check(cli("--inventory", a, c)[0] == 2, "inv_two_clones_of_one_name")
+
+        # --- the radar
+        inv = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}, {"name": "acme-web", "commit": "def5678", "date": "2026-12-21"}],
+               "technologies": [{"n": 1, "package": "laravel/framework", "ecosystem": "composer", "group": "runtime", "declared": [{"repo": "acme-api", "version": "^13.0", "path": "composer.json", "line": 19}]},
+                                {"n": 2, "package": "react", "ecosystem": "npm", "group": "runtime", "declared": [{"repo": "acme-web", "version": "^19", "path": "package.json", "line": 5}, {"repo": "acme-api", "version": "^18", "path": "ui/package.json", "line": 4}]},
+                                {"n": 3, "package": "php", "ecosystem": "container", "group": "platform", "declared": [{"repo": "acme-api", "version": "8.5-cli", "path": "Dockerfile", "line": 2}]},
+                                {"n": 4, "package": "php", "ecosystem": "composer", "group": "platform", "declared": [{"repo": "acme-api", "version": "^8.5", "path": "composer.json", "line": 3}]}]}
+        L, Q = {"pick": [1], "name": "Laravel", "quadrant": "languages-frameworks"}, "languages-frameworks"
+
+        def draw(entries, *more, keep=None):
+            ar = keep or os.path.join(tempfile.mkdtemp(dir=tmp), "arch")
+            if not keep:
+                put(tmp, {"a.json": json.dumps(A)})
+                cli("--foundation", os.path.join(tmp, "a.json"), "--root", ar)
+            put(tmp, {"inv.json": json.dumps(inv), "plan.json": json.dumps({"entries": entries})})
+            return (ar,) + cli("--radar", os.path.join(tmp, "plan.json"), "--from", os.path.join(tmp, "inv.json"), "--root", ar, *more)
+
+        full = [L, {"pick": [2], "quadrant": Q, "ring": "hold", "note": 'being "replaced": see ADR'}, {"pick": [3, 4], "name": "PHP", "quadrant": Q}]
+        ar, code, out, err = draw(full)
+        got = text(ar, "radar/radar.yaml") if code == 0 else ""
+        for want in ('  - name: "Laravel"\n    ring: adopt\n    quadrant: languages-frameworks\n    components: ["acme-api"]\n    note: "^13.0 (laravel/framework)"\n    source: "acme-api composer.json:19"\n',
+                     '  - name: "react"\n    ring: hold\n    quadrant: languages-frameworks\n    components: ["acme-api", "acme-web"]\n    note: "^18, ^19. being \\"replaced\\": see ADR"\n    source: "acme-api ui/package.json:4; acme-web package.json:5"\n',
+                     '    note: "8.5-cli, ^8.5"\n    source: "acme-api Dockerfile:2; acme-api composer.json:3"\n', "acme-web def5678 (2026-12-21)"):
+            check(want in got, "radar_writes: %r not in %s %s" % (want, got, err))
+        check(out.get("entries") == 3 and text(ar, "index.yaml").count("path: radar/radar.yaml") == (1 if code == 0 else 0) == 1, "radar_is_catalogued: %r" % out)
+        _, code, out, err = draw(full[:1], keep=ar)
+        check(code == 0 and text(ar, "radar/radar.yaml").count("- name:") == 1 and text(ar, "index.yaml").count("path: radar/radar.yaml") == 1, "radar_written_again_replaces: %s" % err)
+        ar, code, out, err = draw(full, "--check")
+        check(code == 0 and not os.path.exists(os.path.join(ar, "radar")), "radar_check_writes_nothing: %s" % err)
+        for what, entries in (("unknown n", [dict(L, pick=[9])]), ("no pick", [dict(L, pick=[])]), ("a ring", [dict(L, ring="keep")]), ("a quadrant", [dict(L, quadrant="x")]), ("no entry", []),
+                              ("two names", [L, dict(L, pick=[2], name="LARAVEL")]), ("one n twice", [L, dict(L, name="Other")]), ("a name", [dict(L, name="a\nb")]), ("no list", None)):
+            ar, code, out, err = draw(entries)
+            check(code == 2 and not os.path.exists(os.path.join(ar, "radar")) and "radar" not in text(ar, "index.yaml"), "radar_refuses %s: %r" % (what, out))
+
     print("architecture-init selftest: " + ("FAIL" if failures else "PASS"))
     for f in failures:
         print("  " + f)
@@ -374,25 +757,39 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Set up an architecture repository: its foundation.")
+    ap = argparse.ArgumentParser(description="Set up an architecture repository: its foundation and its radar.")
     ap.add_argument("--root", help="the repository to set up")
     ap.add_argument("--foundation", metavar="ANSWERS", help="write the bundled files, filled from an answers file")
     ap.add_argument("--state", action="store_true", help="print what the repository holds already")
     ap.add_argument("--replace", action="append", default=[], metavar="PATH", help="with --foundation: write over this file")
     ap.add_argument("--ci", choices=("github", "gitlab"), help="with --foundation: write that host's pipeline file too")
+    ap.add_argument("--inventory", nargs="+", metavar="CLONE", help="print the technologies the clones' package files declare")
+    ap.add_argument("--radar", metavar="PLAN", help="write the radar a plan file picks from an inventory")
+    ap.add_argument("--from", dest="from_", metavar="INVENTORY", help="with --radar: the file --inventory printed")
+    ap.add_argument("--check", action="store_true", help="with --radar: validate the plan and write nothing")
     ap.add_argument("--selftest", action="store_true", help="run the built-in fixtures and exit")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
-    if not a.root or bool(a.foundation) == a.state:
-        print("architecture-init: give --root and exactly one of --state, --foundation", file=sys.stderr)
+    modes = [m for m in ("state", "foundation", "inventory", "radar") if getattr(a, m)]
+    if len(modes) != 1 or not (a.root or a.inventory) or bool(a.radar) != bool(a.from_):
+        print("architecture-init: give exactly one of --state, --foundation, --inventory, --radar, with --root for all but "
+              "--inventory and --from for --radar", file=sys.stderr)
         return 2
+
+    def load(path):
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+
     try:
         if a.state:
-            print(json.dumps(state(a.root), indent=2))
-            return 0
-        with open(a.foundation, encoding="utf-8") as fh:
-            out = foundation(a.root, json.load(fh), a.replace, a.ci)
+            out = state(a.root)
+        elif a.inventory:
+            out = inventory(a.inventory)
+        elif a.radar:
+            out = radar(a.root, load(a.from_), load(a.radar), a.check)
+        else:
+            out = foundation(a.root, load(a.foundation), a.replace, a.ci)
     except Exception as e:  # anything unexpected is "could not run", never a partial result
         print("architecture-init: not run (%s: %s)" % (type(e).__name__, " ".join(str(e).split())), file=sys.stderr)
         return 2

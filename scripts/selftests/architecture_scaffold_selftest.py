@@ -20,6 +20,12 @@ STD = "standards/api/STD-API-001-lists.md"
 CHAPTER = '---\nid: STD-API-001\ntitle: "Lists: every one pages"\ntype: standard\nstatus: %s\ntags: [api]\nsources: ["Contract § 3"]\n---\n# STD-API-001: Lists: every one pages\n\n**Rule:** Every list pages (Contract § 3).\n'
 ENTRY = '  - id: STD-API-001\n    type: standard\n    title: "Lists: every one pages"\n    status: active\n    path: %s\n    tags: [api]\n' % STD
 
+INVENTORY = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}],
+             "technologies": [{"n": n, "package": p, "ecosystem": "composer", "group": "runtime", "declared": [{"repo": "acme-api", "version": v, "path": "composer.json", "line": n}]}
+                              for n, p, v in ((1, "laravel/framework", "^13.0"), (2, "php", ""))]}
+PLAN = {"entries": [{"pick": [1], "name": "Laravel", "quadrant": "languages-frameworks", "ring": "hold", "note": "say \"why\": here"},
+                    {"pick": [2], "name": "PHP", "quadrant": "languages-frameworks"}]}
+
 
 def main():
     failures = []
@@ -38,7 +44,7 @@ def main():
                 sys.exit("architecture_scaffold_selftest: %s does not hold %r" % (rel, old))
             write(root, rel, body.replace(old, new, 1))
 
-        def fresh(standard=True):
+        def fresh(standard=True, radar=True):
             made[0] += 1
             root = os.path.join(tmp, "r%d" % made[0])
             write(tmp, "answers.json", json.dumps(ANSWERS))
@@ -47,6 +53,11 @@ def main():
             if standard:
                 write(root, STD, CHAPTER % "active")
                 write(root, "index.yaml", ENTRY, "a")
+            if radar:
+                write(tmp, "inventory.json", json.dumps(INVENTORY))
+                write(tmp, "plan.json", json.dumps(PLAN))
+                subprocess.run([sys.executable, SCRIPT, "--radar", os.path.join(tmp, "plan.json"), "--from", os.path.join(tmp, "inventory.json"),
+                                "--root", root], check=True, stdout=subprocess.DEVNULL)
             return root
 
         def passes(root):
@@ -56,8 +67,9 @@ def main():
                 sys.exit("architecture_scaffold_selftest: pytest did not run:\n" + r.stdout.decode("utf-8", "replace"))
             return r.returncode == 0, r.stdout.decode("utf-8", "replace")
 
-        for what, standard in (("the foundation alone", False), ("a standard beside it", True)):
-            ok, out = passes(fresh(standard))
+        for what, standard, radar in (("the foundation alone", False, False), ("a standard beside it", True, False),
+                                      ("a radar beside it", False, True), ("both", True, True)):
+            ok, out = passes(fresh(standard, radar))
             if not ok:
                 failures.append("%s: its tests fail\n%s" % (what, out[-1500:]))
 
@@ -69,6 +81,10 @@ def main():
             ("a status outside its list", lambda r: (swap(r, STD, "status: active", "status: approved"), swap(r, "index.yaml", "type: standard\n    title: \"Lists: every one pages\"\n    status: active", "type: standard\n    title: \"Lists: every one pages\"\n    status: approved"))),
             ("a standard with no rule", lambda r: swap(r, STD, "**Rule:** ", "")),
             ("a citation of an id nothing holds", lambda r: write(r, "GLOSSARY.md", "\nSee STD-X-999.\n", "a")),
+            ("a ring that is none", lambda r: swap(r, "radar/radar.yaml", "ring: hold", "ring: keep")),
+            ("two radar names that differ in case", lambda r: swap(r, "radar/radar.yaml", '"PHP"', '"LARAVEL"')),
+            ("a radar the catalog does not list", lambda r: swap(r, "index.yaml", "  - id: RADAR\n    type: radar\n    title: \"Technology radar\"\n    status: active\n    path: radar/radar.yaml\n    tags: []\n", "")),
+            ("a radar gone, its entry left", lambda r: os.remove(os.path.join(r, "radar/radar.yaml"))),
             ("a ledger chapter that is not there", lambda r: swap(r, "applied.yaml", "README.md", "STD-X-999")),
         )
         for what, change in broken:
