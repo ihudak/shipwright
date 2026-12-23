@@ -95,7 +95,7 @@
       "ignore_lines": [
         "^\\s*[-*]\\s+\\[[ xX]\\]"
       ],
-      "label": "^\\*\\*For ((?:\\[US#\\d+\\][,&\\s]*(?:and\\s+)?)+)(?:(?!\\*\\*).)*\\*\\*",
+      "label": "^\\*\\*For (\\[US#\\d+\\](?:(?:\\*\\*|[\\s,;/&+–—-]|and|or|to|through)*\\[US#\\d+\\])*)(?:\\s*[—–:-](?:(?!\\*\\*).)*|\\s*)\\*\\*:?",
       "_source": "workflows-core/references/prd-format.md:144-147,153,162,181 (### [US#N]: headings; [AC#N] bullets under a label line; ids global, never renumbered); notes: /dev-workflows:conformance adds - [ ] notes under ## Engineering review to specification.md, prd.md, epic.md, ard.md and ard-<area>.md (conformance.md Phase 5)"
     },
     "ard": {
