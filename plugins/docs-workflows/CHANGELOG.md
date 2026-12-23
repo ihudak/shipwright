@@ -28,6 +28,7 @@ With `workflows-core` 1.122.1 and `dev-workflows` 4.73.14.
 ### Known limits that ship with this release
 
 - **A PRD on a branch this clone never fetched, or on one whose name the plugin writes into no command, is not seen**, so the stop still names `/create-prd`: fetch first where a colleague may hold it.
+- **A folder from before the `PRD-` prefix that holds an `idea.md` and no `prd.md`** is still answered with `/create-prd` where its PRD stands on another branch alone: look at the other branches first.
 - **On a read-only specs mount `/document` and `/release-notes` read the folder's own files** and look for the PRD in the folder alone.
 - **In a partial clone the lineage report can name a document git cannot read as missing or unrecorded**: `Lineage: current` is withheld, but the reason it gives is wrong.
 
