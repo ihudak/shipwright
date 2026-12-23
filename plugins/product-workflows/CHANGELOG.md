@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.103.2] — 2026-12-23
+
+Needs `workflows-core` 1.125.0: beside an older one `/specify` stops.
+
+### Fixed
+
+- **`/specify`, resumed, says which of its documents changed since the settled stages were built on them**, and goes back over what rests on them before it goes on. A PRD revised between two sessions went unnoticed.
+- **`/epics` on one Epic recommends by what that Epic covers**, so it does not send you back to a document above the Epic where the command that sent you there did not, unless that command had accepted it in its own record.
+
+### Changed
+
+- The `/epics` page says that later commands read an Epic's `## Covers` by its ids: list each story and criterion the Epic takes.
+- The pages of `/specify`, `/update-spec` and `/create-ard` say that a document that lands while you work is named; the first and the last also say in which cases revising first is always recommended.
+
 ## [3.103.1] — 2026-12-23
 
 ### Fixed
