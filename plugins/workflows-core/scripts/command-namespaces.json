@@ -52,6 +52,7 @@
     "scan"
   ],
   "workflows-core": [
+    "after-merge",
     "diagnose-session",
     "feedback",
     "frames",

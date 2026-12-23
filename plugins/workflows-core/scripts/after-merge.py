@@ -36,6 +36,9 @@ or null>}. An item is a record, its path included, its pr and url those of the p
   default, default_ref   the checkout's default branch, and the ref that stands for it
   above         true for the record of a folder above --key's
   offline       true where the fetch failed, so git's side is as old as the refs held
+  folder, unit_folder   the PRD or BRD folder of the unit key names, and the unit's own, which is the same save for an
+                Epic: relative to --specs, on its default branch as last fetched, as pointers and next take them. Null
+                without --specs or a key, and where no folder there, or more than one, asserts that key
 --key takes the records of that unit and of every unit under it, and the open ones above it. A skipped entry is a
 record that cannot be read, whose checkout is not here, or whose default branch neither the checkout's origin/HEAD nor
 origin itself names.
@@ -460,6 +463,52 @@ def _session_pr(sg, specs, capped):
     return pr["url"] if pr and pr["state"] == "OPEN" else None
 
 
+def _unit_folders(sg, specs, keys):
+    """{key: {"folder": its PRD or BRD folder, "unit_folder": its own}} for each of <keys> that one folder of the specs
+    repository <specs> asserts, as addressing §3's resolve-key finds it, but on the default branch as last fetched and
+    never in the checkout. {} where that cannot be read."""
+    try:
+        top = _origin_of(sg, specs)[0]
+        tip = sg.sb.rev(top, _full(_default(sg, top)["default_ref"])) if keys else None
+        if not tip:
+            return {}
+        trees = [path.split("/") for path in sg.sb.nul_list(
+            sg.sb.git(top, "ls-tree", "-r", "-d", "-z", "--name-only", tip, "--", "specifications/"))]
+        trees = [t for t in trees if 2 <= len(t) <= 4 and not any(n.startswith(".") or sg.RESERVED.match(n) for n in t)]
+        found = {}
+        for key in keys:
+            named = ["/".join(t) for t in trees if "-%s-" % key in t[-1]]
+            legacy = ["/".join(t) for t in trees if re.match(re.escape(key) + "[-_]+.", t[-1])]
+            for candidates in (named, legacy):
+                kinds = [(path, _kind_at(sg, top, tip, path, key)) for path in candidates]
+                kinds = [(path, kind) for path, kind in kinds if kind]
+                if kinds:
+                    break
+            if len(kinds) != 1:
+                continue
+            unit, kind = kinds[0]
+            folder = posixpath.dirname(unit) if kind == "epic" else unit
+            if folder != "specifications" and all(sg._in_class(name) for name in unit.split("/")):
+                found[key] = {"folder": folder, "unit_folder": unit}
+        return found
+    except Exception:  # what became of a pull request does not wait on its unit's folder
+        return {}
+
+
+def _kind_at(sg, root, commit, folder, key):
+    """The kind <folder>'s carrier (addressing §4) asserts beside <key> at <commit>; None where it asserts another key
+    or there is none. specs-git.py reads a carrier off the disk, so the files it would read are laid out there."""
+    with _environment(OFFLINE), tempfile.TemporaryDirectory(prefix="after-merge-") as tmp:
+        held, _ = _held(sg, root, [commit], [folder + "/", folder + "/brd/brd-inventory.md"])
+        for path, texts in held.items():
+            at = os.path.join(tmp, posixpath.relpath(path, folder))
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            with open(at, "w", encoding="utf-8") as fh:
+                fh.write(texts[0] or "")
+        carrier = sg._carrier(tmp)
+    return carrier[0] if carrier and carrier[1] == key else None
+
+
 # ---- check --fallback ----
 
 def _units(sg, specs):
@@ -582,6 +631,8 @@ def cmd_check(args):
         if args.fallback:
             items = [i for i in items if i["state"] == "merged"]
         items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
+        folders = _unit_folders(sg, args.specs, {i["key"] for i in items if i["key"]}) if args.specs else {}
+        items = [dict(i, **folders.get(i["key"], {"folder": None, "unit_folder": None})) for i in items]
         print(json.dumps({"items": items, "skipped": skipped + more, "fallback": args.fallback,
                           "session_pr": _session_pr(sg, args.specs, capped) if args.specs else None,
                           "specs_offline": offline}, indent=2))
@@ -1861,7 +1912,7 @@ def group_check(tmp):
     item = _check(tmp)["items"][0]
     check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
                        head=OID, merged_into="main", default="main", default_ref="origin/main", above=False,
-                       offline=False, host_answer="answered", merge_commit="b" * 40),
+                       offline=False, host_answer="answered", merge_commit="b" * 40, folder=None, unit_folder=None),
           "an item holds the whole record, the pull request found and its state")
     check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
           and [_check(tmp)["items"][0][f] for f in ("merged_into", "merge_commit")] == ["design/x", None],
@@ -2094,6 +2145,42 @@ def group_check_records(tmp):
           "nor is it asked for where a call for that repository reached its cap")
 
 
+def group_check_folders(tmp):
+    """after-merge.py check: the folders of an item's unit."""
+    _tools(tmp)
+    op, api, specs = _op(), _clone(tmp, "api"), _clone(tmp, "specs")
+    tree, brd = "specifications/", "specifications/BRD-ACME-9-billing"
+    for path, kind, key in (("PRD-PRD-12-orders/prd.md", "prd", "PRD-12"),
+                            ("PRD-PRD-12-orders/EPIC-PRD-12-3-intake/epic.md", "epic", "PRD-12-3"),
+                            ("BRD-ACME-9-billing/brd/brd-inventory.md", "brd", "ACME-9"),
+                            ("BRD-ACME-9-billing/PRD-ACME-9-01-slice/brd-link.md", "brd", "ACME-9-01"),
+                            ("BRD-ACME-9-billing/PRD-ACME-9-01-slice/EPIC-ACME-9-01-1-x/epic.md", "epic",
+                             "ACME-9-01-1"),
+                            ("OLD-4-legacy/prd.md", "prd", "OLD-4"),
+                            ("PRD-TWO-1-a/prd.md", "prd", "TWO-1"), ("PRD-TWO-1-b/prd.md", "prd", "TWO-1"),
+                            ("PRD-ODD-1-it's/prd.md", "prd", "ODD-1"),
+                            ("PRD-PRD-12-orders/design/PRD-HID-1-x/prd.md", "prd", "HID-1"),
+                            ("EPIC-TOP-1-x/epic.md", "epic", "TOP-1")):
+        _write(os.path.join(specs, tree, path), "---\nkind: %s\nkey: %s\n---\n" % (kind, key))
+    _git(tmp, specs, "checkout", "-qb", "design/elsewhere")
+    _commit(tmp, specs, "notes")
+    _git(tmp, specs, "push", "-q", "origin", "HEAD:main")
+    shutil.rmtree(os.path.join(specs, "specifications"))
+    orders, slice_ = tree + "PRD-PRD-12-orders", brd + "/PRD-ACME-9-01-slice"
+    want = {"PRD-12": (orders, orders), "PRD-12-3": (orders, orders + "/EPIC-PRD-12-3-intake"), "ACME-9": (brd, brd),
+            "ACME-9-01": (slice_, slice_), "ACME-9-01-1": (slice_, slice_ + "/EPIC-ACME-9-01-1-x"),
+            "OLD-4": (tree + "OLD-4-legacy",) * 2}
+    want.update(dict.fromkeys(("TWO-1", "ODD-1", "HID-1", "TOP-1", "PRD-99", None), (None, None)))
+    for n, key in enumerate(want):
+        op.write(_rec(repo_path=api, branch="feat/b%d" % n, key=key, pr=None))
+    got = {i["key"]: (i["folder"], i["unit_folder"]) for i in _check(tmp, "--specs", specs)["items"]}
+    for key in want:
+        check(got.get(key) == want[key], "the folders of %s, read on origin's default branch" % key)
+    check({(i["folder"], i["unit_folder"]) for i in _check(tmp)["items"]} == {(None, None)}, "none without --specs")
+    check({(i["folder"], i["unit_folder"]) for i in _check(tmp, "--specs", tmp)["items"]} == {(None, None)},
+          "nor where --specs is no repository")
+
+
 def group_check_fallback(tmp):
     """after-merge.py check --fallback: the known sets, and nothing else."""
     _tools(tmp)
@@ -2146,7 +2233,8 @@ def group_check_fallback(tmp):
         "feat/PRD-12-3-x": ("code", "PRD-12-3", "/dev-workflows:implement")},
           "each with its kind and the key it is known by")
     check(all(set(i) == set(_op().FIELDS) | {"path", "state", "evidence", "head", "merged_into", "default",
-                                             "default_ref", "above", "offline", "host_answer", "merge_commit"}
+                                             "default_ref", "above", "offline", "host_answer", "merge_commit",
+                                             "folder", "unit_folder"}
               and i["path"] is None
               for i in items.values()), "a fallback item has an item's shape and no path")
     check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
@@ -3375,8 +3463,8 @@ def group_next_merges(tmp):
 
 
 GROUPS = (group_records, group_record, group_skill, group_check, group_check_trouble, group_check_records,
-          group_check_fallback, group_settle, group_fetches, group_settle_trouble, group_settle_specs,
-          group_pointers, group_prune, group_next, group_next_merges)
+          group_check_folders, group_check_fallback, group_settle, group_fetches, group_settle_trouble,
+          group_settle_specs, group_pointers, group_prune, group_next, group_next_merges)
 
 
 def selftest():
