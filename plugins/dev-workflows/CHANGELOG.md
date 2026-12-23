@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.75.1] — 2026-12-23
+## [4.75.2] — 2026-12-23
 
 With `workflows-core` 1.129.0. No release breaks beside an older one of the other.
 
@@ -19,6 +19,14 @@ With `workflows-core` 1.129.0. No release breaks beside an older one of the othe
 ### Fixed
 
 - **`/implement` no longer offers to delete a submodule that a check changed inside**, which it took for a file the check had created.
+
+## [4.75.1] — 2026-12-23
+
+With `workflows-core` 1.128.2.
+
+### Changed
+
+- The `/design` page says that the comparison with the PRD's other Epics also reads the `epic.md` of an Epic nobody has specified yet.
 
 ## [4.75.0] — 2026-12-23
 

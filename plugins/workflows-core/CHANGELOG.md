@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.129.0] — 2026-12-23
 
-GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2a.md`), with `dev-workflows` 4.75.1, `docs-workflows` 1.56.10, `product-workflows` 3.104.2 and `security-workflows` 0.13.24; no release breaks beside an older one of the others. `tree-snapshot.py`, `run-folder.py` and `lineage.py` read git through the inert read 1.127.0 shipped, so a repository whose `.git/config` you did not write runs none of its programs through them. **In an ordinary clone you see no difference.** If you use git-lfs, submodules or a partial clone, read on.
+GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2a.md`), with `dev-workflows` 4.75.2, `docs-workflows` 1.56.10, `product-workflows` 3.104.3 and `security-workflows` 0.13.24; no release breaks beside an older one of the others. `tree-snapshot.py`, `run-folder.py` and `lineage.py` read git through the inert read 1.127.0 shipped, so a repository whose `.git/config` you did not write runs none of its programs through them. **In an ordinary clone you see no difference.** If you use git-lfs, submodules or a partial clone, read on.
 
 ### Added
 
@@ -31,6 +31,16 @@ GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2
 - **A git before 2.31 cannot make these reads where your configuration defines a filter or merge driver**, as `git lfs install` does: the scripts then say so, and most commands stop. Update git.
 - **In a partial clone, a working-tree comparison stops where a folder in your checkout has a `.gitignore` the clone never fetched**, as one that a command made outside the sparse paths can have; the line names the file and what to do.
 - **A further edit inside a submodule that had one already does not show**, as before.
+
+## [1.128.2] — 2026-12-23
+
+With `dev-workflows` 4.75.1 and `product-workflows` 3.104.2.
+
+### Fixed
+
+- **The comparison with a PRD's other Epics sees an Epic nobody has specified yet.** It read specifications and designs alone, so work that an Epic holds in its `epic.md` could be reported as held by nobody: on a real PRD the check of an employee's current password was, while five Epics had it in scope. Such an Epic's `epic.md` is now its document, until a specification or a design of it lands, and `sibling-reader` searches every document before it returns that nobody holds a thing, a mere mention not counting as holding it.
+- Where another Epic holds what this one expects elsewhere, or nowhere, the question offers to rest on that Epic.
+- The `Sibling Epics:` line says how many of the Epics read are not specified yet.
 
 ## [1.128.1] — 2026-12-23
 
