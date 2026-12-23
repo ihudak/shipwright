@@ -9,6 +9,10 @@ name: macOS self-tests
 # side. One job, though specs-git.py's takes far longer than the rest: GitHub's macOS runners are few, and a job none
 # takes within its limit is cancelled, "The job was not acquired by Runner of type hosted", which fails the run and says
 # nothing about the code: re-run it. Split in two jobs, none of the first four runs got a runner for both at once.
+#
+# It runs on a pull request that touches a script, and on main once a night rather than on each push: the pull request
+# has tested what a merge brings in, and after several merges in a row no runner was free, so main's run failed with
+# nothing wrong. The nightly run covers two merges that only break together, and a change in GitHub's own macOS image.
 
 on:
   pull_request:
@@ -17,13 +21,8 @@ on:
       - "plugins/*/hooks/**"
       - "scripts/selftests/**"
       - ".github/workflows/macos.yml"
-  push:
-    branches: [main]
-    paths:
-      - "plugins/*/scripts/**"
-      - "plugins/*/hooks/**"
-      - "scripts/selftests/**"
-      - ".github/workflows/macos.yml"
+  schedule:
+    - cron: "17 3 * * *"  # 03:17 UTC: off the full hour, when scheduled runs queue
   workflow_dispatch:
 
 permissions:
