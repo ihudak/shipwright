@@ -726,7 +726,7 @@ _WIDE = re.compile(r"\b(?:all|whole|entire|every\w*|each|rest|remain\w*|other\w*
 # What a Covers line says where it takes a whole set of what a PRD holds (_takes_a_set): a quantifier with a noun for such a set
 # at most three words on, the last it reaches there, or the PRD itself; a pronoun for whatever the line does not name; and one
 # set right against an id, or against the list a line opens
-_SET = re.compile(r"\b(?:(?P<many>all|every|each|any|both|whole|entire|full|complete|remaining|other|(?-i:the rest))|everything|anything)"
+_SET = re.compile(r"\b(?:(?P<many>all|every|each|any|both|whole|entire|full|complete|remaining|remainder|other|(?-i:the rest))|everything|anything)"
                   r"(?:\s+(?!its\b|their\b)[\w-]+){0,3}\s+(?P<noun>PRD(?!-?\d)|requirements?|criteri(?:a|on)|stories|story)\b"
                   r"|\b(?:(?<!of )(?<!in )(?<!from )the\s+PRD(?!-?\d)|PRD\s+scope)\b", re.I)
 _ELSE = re.compile(r"\b(?:everything|anything|all)\s+else\b|\ball\s+(?:of\s+)?(?:the\s+)?(?:rest|others)\b|\bthe\s+others\b"
@@ -736,6 +736,8 @@ _WHOSE = r"\s+(?:of|in|for|from|under|on)(?:\s+(?:the|this|user))*(?:\s+(?:stor(
 _AGAINST = re.compile(r"\ball(?:\s+of\s+(?:it|them))?\s+(?:but|except|save|bar|minus|without|not|that)\b|\b(?:everything|anything|whatever)(?!%s)"
                       r"(?:(?:\s+(?:but|except|save|bar|not|for|the|these|those|this|following))*\s*[,;:(]|(?:\s+[\w.'-]+){1,3}\s*$|(?P<next>\s*$))" % _WHOSE, re.I)
 _ITS = re.compile(_WHOSE, re.I)
+# the words by which a line that opens a list says that the list is what it leaves out
+_OPENS_LESS = re.compile(r"\b(?:but|except\w*|excluding|excluded|exclusions?|other than|apart from|aside from|without|minus|save|besides|not)\b", re.I)
 _LISTED = re.compile(r"^\s*(?::|[\u2014\u2013]|-\s)?\s*[(*_`]*$")
 _HASH_ID = re.compile(r"\b[A-Z]+#\d+")
 _LEVELS = {"U": 0, "AC": 1, "TC": 2}
@@ -786,11 +788,16 @@ def _takes_a_set(line):
     """Before which of its ids, by number, a line of Covers takes a whole set of what the PRD holds: `all stories, [US#1]
     deferred`, `[US#1] and the rest of the PRD`, `everything except [US#1]`; None where it takes none, or says whose set it is:
     `all criteria of [US#1]`, `all stories: [US#1], [US#2]`, and what is said of the story just named, `[US#1] (all criteria)`.
-    How it words what it leaves out is not read, save beside a bare `all`, `everything` or the like, which name no set."""
+    How it words what it leaves out is not read, save beside a bare `all`, `everything` or the like, which name no set, and on a
+    line with no id, which opens a list: `Every story except:` takes a set, and `All stories below:` means the list."""
     gaps, ids = _CITED.split(line), _CITED.findall(line)
+    if not ids and not _OPENS_LESS.search(line):
+        return None
     for n, gap in enumerate(gaps):
         alone = n < len(ids) and all(_BARE_LIST.match(g) for g in gaps[n + 1:])  # ids and separators to the end of the line
         for m in _SET.finditer(gap):
+            if n and m.group("noun") is None:
+                continue  # `[US#1] (see the PRD)`: after an id, the PRD alone is where the reader is sent
             many, noun, tail = m.group("many"), (m.group("noun") or "PRD").lower(), gap[m.end():]
             of_a_story = n and (noun.startswith("criteri") or noun == "story" and not re.match("every|each|any|other", many or "", re.I))
             listed = many and noun != "prd" and _LISTED.match(tail) and (":" in tail or alone)
@@ -2608,6 +2615,7 @@ TAKE_A_SET = (
     "- the rest of the PRD ([US#1] is [[PRD-1-02]]'s)", "- everything else ([US#1] goes elsewhere)", "- all functional requirements ([US#1] deferred)",
     "- [US#1]; the others follow", "- both stories ([US#1] partially)", "- the PRD without [US#1]", "Every story except:\n- [US#1]",
     "Everything but these:\n\n- [AC#1]\n- [US#1]", "The whole PRD, without:\n- [US#1]", "### All but [US#1]",
+    "- [US#1] and the remainder of the PRD", "Any requirement not listed here:\n- [US#1]", "All PRD requirements other than:\n- [US#1]",
 )
 NAME_NO_SET = (
     "- What [US#1] leaves open", "- Non-[US#1] requirements", "- Excludes [US#1]", "- Exclusions: [US#1]", "- Exceptions: [US#1]", "- Exception: [US#1]",
@@ -2635,6 +2643,18 @@ TITLES = (
     "- [US#1] \u2014 List every invoice, [AC#1]", "- PRD: [US#1]", "- REST API requirements, [US#1]", "- PRD requirements: [US#1], [AC#1]", "- [US#1] from the PRD", "- All stories: [US#1], [AC#1]",
     "- All the card stories: [US#1]", "- [US#1] with all its acceptance criteria", "- [US#1], everything but the footer", "- Everything about cards: [US#1]",
     "All of it:\n- [US#1]", "This Epic covers all criteria of:\n- [US#1]",
+    "- [US#1] (see the PRD)", "- [US#1] \u2014 as the PRD says", "- [US#1] \u2014 Pay by card (the PRD's first story)", "- [US#1] \u2014 Meet the PRD deadline",
+    # a line that opens the list its ids stand in: the list is the set it speaks of
+    "PRD requirements this Epic satisfies:\n- [US#1]", "The PRD requirements this Epic satisfies:\n- [US#1]", "The PRD stories this Epic delivers:\n- [US#1]",
+    "PRD requirement IDs this Epic satisfies:\n- [US#1]", "All PRD requirements this Epic satisfies:\n- [US#1]",
+    "This Epic covers all of the following requirements:\n- [US#1]", "Every requirement below:\n- [US#1]", "All requirements listed below:\n- [US#1]",
+    "All stories this Epic delivers:\n- [US#1]", "This Epic delivers all criteria of these stories:\n- [US#1]", "This Epic covers these stories in full:\n- [US#1]",
+    "This Epic takes these stories whole:\n- [US#1]", "The following stories, with all their criteria:\n- [US#1]", "Each story below, in full:\n- [US#1]",
+    "Stories (each with all of its acceptance criteria):\n- [US#1]", "From the PRD:\n- [US#1]", "The PRD's stories for this Epic:\n- [US#1]",
+    "Stories of the PRD covered here:\n- [US#1]", "Requirements (see the PRD for the full text):\n- [US#1]", "Requirements \u2014 full text in the PRD:\n- [US#1]",
+    "Everything below:\n- [US#1]", "Everything listed here:\n- [US#1]", "Whole stories:\n- [US#1]", "Complete stories:\n- [US#1]", "Entire stories:\n- [US#1]",
+    "This Epic covers both stories:\n- [US#1]", "Requirements not listed here belong to other stories:\n- [US#1]", "Covers the PRD requirements:\n- [US#1]",
+    "This Epic implements the PRD requirements below:\n- [US#1]",
 )
 
 
@@ -2652,7 +2672,7 @@ def test_a_line_that_takes_a_whole_set():
         _check(f"no set: {covers!r}", not got.wider and not got.beside, str(got))
     for covers, want in (("- all but [US#1]", "unsure"), ("- all stories, [US#1] deferred", "unsure"), ("- all stories, including [US#1]", "unsure"), ("Every story except:\n- [US#1]", "unsure"),
                          ("Every story except:\n- [US#2]\n### Also\n- [US#1]", "yes"),
-                         ("- [US#1] and all other stories", "yes"), ("- REST API ([US#1])", "yes"), ("- Handle card exceptions ([US#1])", "yes"),
+                         ("- [US#1] and all other stories", "yes"), ("- REST API ([US#1])", "yes"), ("The PRD requirements this Epic satisfies:\n- [US#1]", "yes"), ("- Handle card exceptions ([US#1])", "yes"),
                          ("- [US#1] \u2014 Hide every price but the total, [US#2] \u2014 Print", "yes")):
         _check(f"a criterion of the story named: {covers!r}", _reads(covers, "[AC#2]") == want, str(_reads(covers, "[AC#2]")))
     _check("a set, of the specification", _reads("- [US#1], [AC#1]\n- all stories but [U01]", "[U02]/[AC01]", kind="specification", spec=SPEC2) == "unsure")
