@@ -13,6 +13,14 @@ Install with `workflows-core` 1.133.0. Beside an older one your code is committe
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
 
+## [4.76.3] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.59.0.
+
+### Changed
+
+- The page on roles says that `/docs-workflows:docs-verify` also takes a page marked out of date, and that `/docs-workflows:docs-drift` finds the pages a change in what they rest on may have made wrong, *What's new* pages among them.
+
 ## [4.76.2] — 2026-12-23
 
 ### Fixed

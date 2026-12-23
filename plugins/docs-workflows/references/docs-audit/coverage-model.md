@@ -90,7 +90,7 @@ Five entry paths, and only the first two are automatic. The third is a report an
 |---|---|---|---|
 | 1 | `/docs-audit` — the initial run | Yes | Every unit the enumerated surfaces earn. This is where a backlog comes from on day one |
 | 2 | `/docs-audit --refresh` — a later run | Yes | Units for surfaces that did not exist before: a new route, a new role, a new integration, a new release. Existing pages are matched back to their units, and a unit still `missing` or `captured` moves to `published`, or to `drafted` where its page still carries a marked claim (`backlog-format.md` §3) |
-| 3 | `/docs-drift` — a look at the finished pages | No | No new units, and no moves. It lists the pages of `verified` and `published` units whose recorded sources changed; moving the unit of one that is out of date is a person's act (`backlog-format.md` §3) |
+| 3 | `/docs-drift` — a look back at pages already written | No | No new units, and no moves. It lists the pages of `verified` and `published` units whose recorded sources changed, and the *What's new* pages, those at `drafted` among them, whose version's drafts changed; marking the unit of one that is out of date `stale` is a person's act (`backlog-format.md` §3) |
 | 4 | Tutorial selection | No | The audit proposes candidates; a human picks, and the picks become units. The one quadrant that does not automate (§4) |
 | 5 | A human editing `docs-backlog.yml` | No | Anything the code does not imply — a page answering a question a customer actually asked, a migration guide, a policy, a comparison |
 
