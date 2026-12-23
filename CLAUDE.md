@@ -87,7 +87,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `docs-grounding.md` | `workflows-core/`: `references/*-grounding.md`, `agents/*-grounder.md`; the architecture KB's and promotion's files; and 29 command files (the rules file's `paths:` names each) | docs/architecture grounding; the architecture KB and promotion authorities |
 | `workflows-core.md` | `workflows-core/**`, `*/commands/*.md`, `*/agents/*.md` | plugin facts, authorities, map |
 | `workflows-core-model-routing.md` | as `workflows-core.md` | the model-routing authority and its callers |
-| `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py`, `tree-snapshot.py`, `run-folder.py`; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
+| `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py`, `tree-snapshot.py`, `run-folder.py`, `git-read.py`; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
 | `workflows-core-run-folder.md` | `*/scripts/run-folder.py`, `*/commands/*.md`, `*/agents/*.md`, `*/references/**` | the run-folder authority and its invariants |
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
