@@ -5,6 +5,8 @@
                         [--base <branch>] [--pr <n>] [--url <url>] [--key <KEY>]
   after-merge.py check [--key <KEY>] [--specs <path>] [--fallback] [--cwd <path>]
   after-merge.py settle --plan <file> [--specs <path>]
+  after-merge.py pointers --specs <path> --folder <folder> [--folder <folder>]...
+  after-merge.py prune --specs <path> --folder <folder> [--folder <folder>]...
   after-merge.py --selftest
 
 record writes the record of one pushed branch (opened_prs.py, which says where and in what shape). A handoff calls
@@ -69,10 +71,26 @@ A merged branch's record goes once the branch is deleted, is not here, or is kep
 In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
 session-branch mode §8.3's lift and put-back wrap the moves after the fetch.
 
-record exits 0 where the record is written, printing nothing, and check and settle where they printed their JSON. Each
-exits 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or
-"after-merge: not run (<reason>)" -- save on a usage error, a missing or unknown flag, which argparse reports in its
-own words, exit 2 too. --selftest exits 0 when every check passes and 1 otherwise. Python standard library only.
+pointers and prune read the resume pointers of each <folder>, a PRD or BRD folder relative to --specs, at the tip of
+the specs repository's default branch as last fetched, never in the checkout, and fetch nothing themselves.
+resume_pointers.py says which can go.
+
+pointers prints {"folders": [{"folder", "count", "paths"}], "due": [folder], "pending", "host_answer"}: paths are the
+files that can be deleted, the legacy resume.md among them where it can go, and count is their number; due holds the
+folders with 20 or more; pending is the url of an open cleanup pull request, or null; host_answer is as check's, and
+where it is not answered, whether one is open is not known.
+
+prune finds the same files again and opens a pull request that deletes them, from a new branch
+cleanup/resume-pointers-<YYYY-MM-DD>, the UTC day, or that name with -2, -3 and on where it is taken. Only origin gets
+the branch: no checkout, index or local branch is touched. The commit is the user's, and signed where commit.gpgSign
+is on. It prints {"branch", "pr", "url", "error"}: branch names what was pushed, null where nothing was; error, null
+where the pull request is open, says why it is not. It pushes nothing where nothing can go, where a cleanup pull
+request is open, or where the hosting service does not say.
+
+record exits 0 where the record is written, printing nothing, and the others where they printed their JSON. Each exits
+2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
+run (<reason>)" -- save on a usage error, a missing or unknown flag, which argparse reports in its own words, exit 2
+too. --selftest exits 0 when every check passes and 1 otherwise. Python standard library only.
 """
 import argparse
 import concurrent.futures
@@ -80,6 +98,8 @@ import hashlib
 import importlib.util
 import json
 import os
+import posixpath
+import random
 import re
 import shlex
 import shutil
@@ -108,6 +128,10 @@ def _sg():
 
 def _op():
     return _load("opened_prs", "opened_prs.py")
+
+
+def _rp():
+    return _load("resume_pointers", "resume_pointers.py")
 
 
 def _reason(e):
@@ -176,6 +200,7 @@ PR_FIELDS = "number,state,url,headRefOid,baseRefName,isCrossRepository"
 _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
 _BLOCK = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 (/implement|/fix)\b")  # implementation-format §1
+NO_DEFAULT = "its default branch cannot be told; run git remote set-head origin -a there"
 DOCS_PROFILE = os.path.join(".dev-workflows", "docs-profile.yml")
 
 
@@ -191,22 +216,34 @@ def _valid_pr(sg, got, host):
     return url is not None and url.group(1).lower() == host.lower() and int(url.group(2)) == got["number"]
 
 
+def _gh(sg, origin, verb, *args):
+    """gh pr <verb> <args> for <origin>'s repository, capped: a CompletedProcess."""
+    # owner_repo leaves github.com out, so a GH_HOST of the user's would send the question to another host.
+    return sg._run_capped(GH_CAP, ["gh", "pr", *verb, "-R", origin["owner_repo"], *args],
+                          {"GH_PROMPT_DISABLED": "1", "GH_HOST": origin["host"]})
+
+
+def _gh_json(sg, origin, verb, *args):
+    """("answered", the JSON gh printed), or (why the hosting service's word is missing, None)."""
+    if not origin["owner_repo"] or not origin["host"]:
+        return "no-answer", None
+    r = _gh(sg, origin, verb, *args)
+    if r.returncode != 0:
+        return "capped" if r.returncode == 124 else "no-answer", None
+    try:
+        return "answered", json.loads(r.stdout.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return "malformed", None
+
+
 def _pull_request(sg, origin, branch, number=None):
     """("answered", the pull request <number>, or else of <branch>: an open one first, else the highest number; None
     where there is none, a fork's being none), or (why the hosting service's word is missing, None): the host_answer
     values the module's docstring lists."""
-    if not origin["owner_repo"] or not origin["host"]:
-        return "no-answer", None
-    argv = ["gh", "pr"] + (["view", str(number)] if number else ["list"]) + ["-R", origin["owner_repo"]]
-    argv += [] if number else ["--head", branch, "--state", "all", "--limit", "100"]  # forks' count toward the limit
-    # owner_repo leaves github.com out, so a GH_HOST of the user's would send the question to another host.
-    r = sg._run_capped(GH_CAP, argv + ["--json", PR_FIELDS], {"GH_PROMPT_DISABLED": "1", "GH_HOST": origin["host"]})
-    if r.returncode != 0:
-        return "capped" if r.returncode == 124 else "no-answer", None
-    try:
-        got = json.loads(r.stdout.decode("utf-8"))
-    except (ValueError, RecursionError):
-        return "malformed", None
+    which = [] if number else ["--head", branch, "--state", "all", "--limit", "100"]  # forks' count toward the limit
+    said, got = _gh_json(sg, origin, ["view", str(number)] if number else ["list"], *which, "--json", PR_FIELDS)
+    if said != "answered":
+        return said, None
     found = [got] if number else got
     if not isinstance(found, list) or not all(_valid_pr(sg, p, origin["host"]) for p in found) \
             or (number and got["number"] != number):
@@ -250,7 +287,7 @@ def _item(sg, rec, at, offline, ask):
     <ask>(branch, number) its _pull_request."""
     root, branch = rec["repo_path"], rec["branch"]
     if at is None:
-        raise ValueError("its default branch cannot be told; run git remote set-head origin -a there")
+        raise ValueError(NO_DEFAULT)
     if branch == at["default"]:
         raise ValueError("it is the default branch")
     if rec["kind"] == "specs" and branch.startswith("session/"):
@@ -500,10 +537,10 @@ def _still_recorded(op, item):
 
 
 def _said(sg, r):
-    """What git printed on failing, as one line from its first fatal: or error: line on, hints left out."""
+    """What git printed on failing, as one line from its first fatal:, error: or refused-ref line on, hints left out."""
     lines = [line.strip() for line in sg.redact_text(r.stderr.decode("utf-8", "replace")).splitlines()]
     lines = [line for line in lines if line and not line.startswith("hint:")]
-    first = next((n for n, line in enumerate(lines) if line.startswith(("fatal:", "error:"))), 0)
+    first = next((n for n, line in enumerate(lines) if line.startswith(("fatal:", "error:", "! ["))), 0)
     return " ".join(lines[first:])[:500] or "git exited %d" % r.returncode
 
 
@@ -769,6 +806,178 @@ def cmd_settle(args):
     return 0
 
 
+# ---- pointers and prune ----
+
+DUE = 20  # the removable files of one folder at which a cleanup is worth a pull request
+CLEANUP = "cleanup/resume-pointers-"
+PR_LIMIT = 1000  # open pull requests read; a repository with more gives no answer
+
+
+def _now():
+    return time.time()
+
+
+def _pointers_at(sg, args):
+    """(the specs repository's top level, its origin, its _default, the commit that names, {folder: the paths that can
+    be deleted there}) for pointers' and prune's <args>. ValueError where one is unusable."""
+    folders = [posixpath.normpath(folder) for folder in args.folder]
+    for folder in folders:
+        if not sg.sb.classify(folder + "/dev-workflows/resume/x.md"):
+            raise ValueError("--folder is not a folder of the specs tree")
+    top, origin = _origin_of(sg, args.specs)
+    if not os.path.samefile(top, args.specs):
+        raise ValueError("--specs is not the top level of a repository")
+    at = _default(sg, top)
+    if at is None:
+        raise ValueError(NO_DEFAULT)
+    tip = sg.sb.rev(top, _full(at["default_ref"]))
+    return top, origin, at, tip, {folder: _removable(sg, top, tip, folder) for folder in folders}
+
+
+def _removable(sg, root, tip, folder):
+    """The paths of <folder>'s superseded pointers at the commit <tip>, the legacy file among them where it can go."""
+    base = folder + "/dev-workflows/"
+
+    def blobs(tree):
+        """{name: content} of the .md files of <tree>. A link's content is the path it holds, so it is unreadable."""
+        out = {}
+        listed = sg.sb.git(root, "ls-tree", "-z", "%s:%s" % (tip, tree), check=False)  # fails where there is no tree
+        for entry in sg.sb.nul_list(listed) if listed.returncode == 0 else []:
+            about, name = entry.split("\t", 1)
+            _, kind, oid = about.split(" ")
+            if kind == "blob" and name.endswith(".md") and not name.startswith("."):
+                out[name] = sg.sb.git(root, "cat-file", "blob", oid).stdout.decode("utf-8", "surrogateescape")
+        return out
+
+    legacy, age = blobs(base.rstrip("/")).get("resume.md"), None
+    if legacy is not None:
+        # --first-parent: a merge dates what it brought by when the default branch got it.
+        dated = sg.sb.text(sg.sb.git(root, "rev-list", "-1", "--first-parent", "--timestamp", tip, "--",
+                                     ":(literal)%sresume.md" % base))
+        age = int((_now() - int(dated.split()[0])) // 86400) if dated else None
+    got = _rp().classify(blobs(base + "resume"), legacy, age)
+    return [base + "resume/" + name for name in got["removable"]] + (
+        [base + "resume.md"] if got["legacy"] == "removable" else [])
+
+
+def _pending(sg, origin):
+    """(host_answer, the url of an open pull request from a CLEANUP branch of origin's own, or None)."""
+    said, got = _gh_json(sg, origin, ["list"], "--state", "open", "--limit", str(PR_LIMIT), "--json",
+                         PR_FIELDS + ",headRefName")
+    if said != "answered":
+        return said, None
+    if not isinstance(got, list) or len(got) >= PR_LIMIT or not all(
+            _valid_pr(sg, pr, origin["host"]) and isinstance(pr.get("headRefName"), str) for pr in got):
+        return "malformed", None
+    return said, next((pr["url"] for pr in got if pr["headRefName"].startswith(CLEANUP)
+                       and not pr["isCrossRepository"]), None)
+
+
+def cmd_pointers(args):
+    try:
+        sg = _sg()
+        _, origin, _, _, found = _pointers_at(sg, args)
+        said, url = _pending(sg, origin)
+        print(json.dumps({"folders": [{"folder": folder, "count": len(paths), "paths": paths}
+                                      for folder, paths in found.items()],
+                          "due": [folder for folder, paths in found.items() if len(paths) >= DUE],
+                          "pending": url, "host_answer": said}, indent=2))
+    except Exception as e:
+        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
+        return 2
+    return 0
+
+
+def _deleting(sg, root, tip, paths, message):
+    """A commit on <tip> that deletes <paths> and changes nothing else, on no ref. Its index is a file of its own
+    outside the repository, so no checkout is touched; the user's settings may neither split that index into a shared
+    part, which would stand in the git directory, nor run a hook on it."""
+    alone = ("-c", "core.splitIndex=false", "-c", "core.hooksPath=" + os.devnull)
+    with tempfile.TemporaryDirectory(prefix="after-merge-") as folder:
+        env = {"GIT_INDEX_FILE": os.path.join(folder, "index")}
+        sg.sb.git(root, *alone, "read-tree", tip, env=env)
+        sg.sb.git(root, *alone, "update-index", "--force-remove", "-z", "--stdin", env=env,
+                  data="".join(path + "\0" for path in paths).encode("utf-8", "surrogateescape"))
+        tree = sg.sb.text(sg.sb.git(root, *alone, "write-tree", env=env))
+    return sg.sb.commit_tree(root, tree, [tip], message + "\n")
+
+
+def _cleanup_branches(sg, root):
+    """{name: commit} of origin's CLEANUP branches, asked of origin itself."""
+    r = sg._run_capped(sg.LS_REMOTE_CAP, ["git", "-C", root, "ls-remote", "origin", "refs/heads/%s*" % CLEANUP], {})
+    if r.returncode != 0:
+        raise ValueError("origin's branches cannot be read: " + _said(sg, r))
+    lines = [line.split("\t") for line in r.stdout.decode("utf-8", "replace").splitlines()]
+    return {ref[len("refs/heads/"):]: oid for oid, ref in lines}
+
+
+def _push_new(sg, root, sha):
+    """Push <sha> to origin as a new branch and return its name: today's, or the first -2, -3 after it that neither
+    origin nor this repository has. The lease says the branch must not exist, so one made meanwhile is never moved."""
+    today = CLEANUP + time.strftime("%Y-%m-%d", time.gmtime(_now()))
+    held = _cleanup_branches(sg, root)
+    for name in [today] + ["%s-%d" % (today, n) for n in range(2, 100)]:
+        if name in held or sg.sb.rev(root, "refs/heads/" + name):
+            continue
+        r = sg._run_capped(sg.CAP, ["git", "-C", root, "push", "--no-follow-tags", "--recurse-submodules=no",
+                                    "--force-with-lease=refs/heads/%s:" % name, "origin",
+                                    "%s:refs/heads/%s" % (sha, name)], {})
+        if r.returncode != 0:  # the lease lost, or a push cut off after it landed: origin says which
+            try:
+                held = _cleanup_branches(sg, root)
+            except ValueError:
+                raise ValueError("whether the push of %s landed cannot be told: %s" % (name, _said(sg, r)))
+            if name not in held:
+                raise ValueError("%s was not pushed: %s" % (name, _said(sg, r)))
+            if held[name] != sha:
+                continue
+        if sg.sb.rev(root, "refs/heads/" + name):  # git's record of the push, where a mirror's mapping puts it there
+            sg.sb.git(root, "update-ref", "-d", "refs/heads/" + name, sha)
+        return name
+    raise ValueError("no name is free for the branch")
+
+
+def _open(sg, origin, base, branch, title, body):
+    """(number, url) of the pull request opened from <branch>, or one that stands though gh's call failed."""
+    r = _gh(sg, origin, ["create"], "--base", base, "--head", branch, "--title", title, "--body", body)
+    for line in r.stdout.decode("utf-8", "replace").splitlines() if r.returncode == 0 else []:
+        url = _PR_URL.match(line.strip())
+        if url:
+            return int(url.group(2)), line.strip()
+    pr = _pull_request(sg, origin, branch)[1]
+    if pr and pr["state"] == "OPEN":
+        return pr["number"], pr["url"]
+    raise ValueError("%s was pushed, but its pull request was not opened: %s" % (branch, _said(sg, r)))
+
+
+def cmd_prune(args):
+    try:
+        sg = _sg()
+        root, origin, at, tip, found = _pointers_at(sg, args)
+    except Exception as e:
+        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
+        return 2
+    got = {"branch": None, "pr": None, "url": None, "error": None}
+    try:
+        paths = [path for some in found.values() for path in some]
+        if not paths:
+            raise ValueError("no resume pointer there can be deleted")
+        said, url = _pending(sg, origin)
+        if said != "answered":
+            raise ValueError("whether a cleanup pull request is open cannot be told: %s" % said)
+        if url:
+            raise ValueError("a cleanup pull request is open already: %s" % url)
+        title = "chore: remove %d superseded resume pointers" % len(paths)
+        body = "Each file was read by a later resume pointer of its folder, which carries what was still open.\n\n"
+        body += "".join("- `%s`: %d\n" % (folder, len(some)) for folder, some in found.items() if some)
+        got["branch"] = _push_new(sg, root, _deleting(sg, root, tip, paths, title))
+        got["pr"], got["url"] = _open(sg, origin, at["default"], got["branch"], title, body)
+    except Exception as e:
+        got["error"] = _reason(e)
+    print(json.dumps(got, indent=2))
+    return 0
+
+
 # ---- the command line ----
 
 def parser():
@@ -789,6 +998,12 @@ def parser():
     settling.add_argument("--plan", required=True)
     settling.add_argument("--specs")
     settling.set_defaults(func=cmd_settle)
+    for verb, func, what in (("pointers", cmd_pointers, "count the superseded resume pointers"),
+                             ("prune", cmd_prune, "open a pull request that deletes them")):
+        pointing = sub.add_parser(verb, allow_abbrev=False, help=what)
+        pointing.add_argument("--specs", required=True)
+        pointing.add_argument("--folder", action="append", required=True)
+        pointing.set_defaults(func=func)
     return ap
 
 
@@ -996,7 +1211,7 @@ def group_record(tmp):
 
 
 # The fake gh answers from $HOME/gh.json: {"prs": [a pull request with its "head" branch], "fail": bool, "raw": text,
-# "hang": the -R value it never answers for}.
+# "hang": the -R value it never answers for, "refuse": whether pr create fails}. It opens pull request 77.
 FAKE_GH = """
 import json, os, sys, time
 home, a = os.environ["HOME"], sys.argv[1:]
@@ -1011,6 +1226,11 @@ if say.get("fail"):
 if "raw" in say:
     print(say["raw"])
     sys.exit()
+if a[:2] == ["pr", "create"]:
+    if say.get("refuse"):
+        sys.exit("no access to https://user:TOKEN@github.com/acme/specs")
+    print("https://github.com/%s/pull/77" % a[a.index("-R") + 1])
+    sys.exit()
 fields = a[a.index("--json") + 1].split(",")
 prs = say["prs"]
 if a[:2] == ["pr", "view"]:
@@ -1018,8 +1238,9 @@ if a[:2] == ["pr", "view"]:
     if not prs:
         sys.exit("no such pull request")
 else:
-    prs = [p for p in prs if p["head"] == a[a.index("--head") + 1]]
-got = [{f: p[f] for f in fields} for p in prs]
+    prs = [p for p in prs if "--head" not in a or p["head"] == a[a.index("--head") + 1]]
+    prs = [p for p in prs if a[a.index("--state") + 1] in ("all", p["state"].lower())]
+got = [{f: p["head" if f == "headRefName" else f] for f in fields} for p in prs]
 print(json.dumps(got[0] if a[:2] == ["pr", "view"] else got))
 """
 # The fake ssh serves $HOME/remote/<path> as git@github.com:<path>; $HOME/ssh-down makes it fail.
@@ -1676,7 +1897,7 @@ def group_settle(tmp):
 
 
 def group_fetches(tmp):
-    """after-merge.py's fetches: a configured mapping moves no local ref, and pruning reaches origin's branches alone."""
+    """after-merge.py's fetches: a configured mapping moves no local ref, and pruning spares local ones."""
     _tools(tmp)
     repo, head = _merged(tmp, "mapped")
     bare = os.path.join(tmp, "remote", "acme", "mapped.git")
@@ -1982,8 +2203,260 @@ sb.commit = commit
           "a session file not yet safe on the session branch stops the switch")
 
 
+def _pointer(read="none", without=None, twice=None, at="2026-12-20T10:00:00Z"):
+    """A resume pointer as session-hygiene §1 writes it, one template line left out or written twice."""
+    lines = [("Last completed", "/specify PRD-1-2 (again) \u2014 command complete (%s)" % at),
+             ("Artifact", "none (read-only)"), ("Next step", "/dev-workflows:design PRD-1-2"),
+             ("Carry-forward decisions", "none"), ("Read", read)]
+    return "# Resume \u2014 PRD-1 (pe)\n\n" + "".join(
+        "- **%s:** %s\n" % line * (2 if line[0] == twice else 1) for line in lines if line[0] != without)
+
+
+def _random_folder(rng):
+    """(files, legacy, age, [(name, whether it is readable, the names it lists)], the legacy file's datetime): what
+    classify is given, and the facts it was written from, which _still_open reads in place of the text."""
+    names = ["%02d.md" % n for n in range(rng.randint(1, 9))]
+    old, now = "2026-12-01T10:00:00Z", "2026-12-09T10:00:00+01:00"
+    date = rng.choice([old, now, None])
+    files, facts = {}, []
+    for n, name in enumerate(names):
+        listed = [x for x in names[:n] if rng.random() < 0.4]  # chains, and forks where two list one
+        listed += [x for x in ("gone.md", "../" + names[0], "resume.md", name) if rng.random() < 0.1]
+        listed += ["resume.md (%s)" % d for d in (old, now) if rng.random() < 0.2]
+        broken = rng.choice([{}, {}, {}, {}, {"without": "Next step"}, {"twice": "Read"}, {"without": "Read"}])
+        files[name] = _pointer(", ".join(listed) or "none", **broken)
+        facts.append((name, not broken, listed))
+    legacy = rng.choice([None, _pointer(at=date) if date else _pointer(without="Last completed")])
+    return files, legacy, rng.choice([None, 0, 13, 14, 40]), facts, date
+
+
+def _still_open(facts, legacy, date):
+    """What session-hygiene §1 calls open in a folder: each pointer, and the legacy file where <legacy>, no other
+    readable pointer lists."""
+    out = {name for name, _, _ in facts if not any(ok and name in lists for n, ok, lists in facts if n != name)}
+    return out | ({"resume.md"} if legacy and not any(ok and "resume.md (%s)" % date in lists for _, ok, lists in facts)
+                  else set())
+
+
+def group_pointers(tmp):
+    """resume_pointers.py: which pointers are open, and which can go."""
+    classify = _rp().classify
+    c = classify({"1.md": _pointer(), "2.md": _pointer("1.md"), "3.md": _pointer("2.md")}, None, None)
+    check(c == {"open": ["3.md"], "removable": ["1.md", "2.md"], "unreadable": [], "legacy": "none"},
+          "the chain's newest stays")
+    for how in ({"without": "Read"}, {"without": "Next step"}, {"without": "Last completed"}, {"twice": "Read"},
+                {"without": "Carry-forward decisions"}, {"twice": "Next step"}):
+        c = classify({"1.md": _pointer(), "2.md": _pointer("1.md", **how)}, None, None)
+        check((c["open"], c["removable"], c["unreadable"]) == (["1.md"], [], ["2.md"]),
+              "an unreadable pointer supersedes nothing: %s" % how)
+    c = classify({"1.md": _pointer(without="Read"), "2.md": _pointer("1.md")}, None, None)
+    check((c["removable"], c["unreadable"]) == (["1.md"], []), "a listed pointer goes with its lister's word")
+    c = classify({"1.md": _pointer(), "2.md": _pointer(" `1.md` ,2.md, ../1.md").replace("\n", "\r\n")}, None, None)
+    check((c["open"], c["removable"]) == (["2.md"], ["1.md"]),
+          "a name in backticks or before a CRLF is read, and a pointer that lists itself stays")
+
+    old = _pointer(at="2026-12-01T10:00:00Z")
+    two = {"1.md": _pointer("resume.md (2026-12-01T10:00:00Z)"), "2.md": _pointer("1.md")}
+
+    def of(legacy, age):
+        c = classify(two, legacy, age)
+        return c["legacy"], c["removable"]
+
+    check(of(old, 14) == ("removable", ["1.md"]), "a listed legacy file goes after 14 days")
+    check(of(old, 13) == of(old, None) == ("waiting", []), "before that, or at an unknown age, the folder waits")
+    check(of(_pointer(at="2026-12-09T10:00:00Z"), 99) == ("open", ["1.md"]), "a rewritten legacy file is open")
+    check(of(old.replace("Last completed", "Done"), 99) == ("open", ["1.md"]), "so is one with no datetime")
+    check(of(None, None) == ("none", ["1.md"]), "without one the rest goes")
+
+    seed = random.SystemRandom().randrange(1 << 32)
+    rng, seen, bad = random.Random(seed), set(), None
+    for n in range(500):
+        files, legacy, age, facts, date = _random_folder(rng)
+        c = classify(files, legacy, age)
+        gone = set(c["removable"])
+        kept = [f for f in facts if f[0] not in gone]
+        before, after = _still_open(facts, legacy, date), _still_open(kept, legacy and c["legacy"] != "removable", date)
+        said = set(c["open"]) | set(c["unreadable"]) | ({"resume.md"} if c["legacy"] == "open" else set())
+        seen |= {(c["legacy"], bool(gone))}
+        if before != after or (c["legacy"] != "waiting" and before != said):
+            bad = bad or ": folder %d of seed %d: %r" % (n, seed, (files, legacy, age, c))
+    check(bad is None, "pruning reopens nothing and deletes nothing open, over 500 random folders" + (bad or ""))
+    check(seen >= {("none", True), ("open", True), ("removable", True), ("waiting", False)},
+          "the random folders reach each state of the legacy file (seed %d)" % seed)
+
+
+def group_prune(tmp):
+    """after-merge.py pointers and prune, on real repositories."""
+    _tools(tmp)
+    specs, bare = _clone(tmp, "specs"), os.path.join(tmp, "remote", "acme", "specs.git")
+    one, two = "specifications/PRD-PRD-1-x", "specifications/BRD-B-2-y"
+    names = ["%02d \u00e9.md" % n for n in range(20)]
+    for folder in (one, two):
+        for n, name in enumerate(names):
+            read = ", ".join(names[max(n - 2, 0):n]) or "resume.md (2026-12-01T10:00:00Z)"
+            _write(os.path.join(specs, folder, "dev-workflows", "resume", name), _pointer(read))
+    os.unlink(os.path.join(specs, two, "dev-workflows", "resume", names[3]))
+    os.symlink("nowhere", os.path.join(specs, two, "dev-workflows", "resume", names[3]))
+    _write(os.path.join(specs, two, "dev-workflows", "resume", "folder.md", "x"), "")
+    _write(os.path.join(specs, one, "dev-workflows", "resume.md"), _pointer(at="2026-12-01T10:00:00Z"))
+    # Committed long before the default branch got it, by a merge.
+    _git(tmp, specs, "checkout", "-qb", "side")
+    _git(tmp, specs, "add", "-A")
+    subprocess.run(["git", "-C", specs, "commit", "-qm", "notes"], check=True,
+                   env=dict(_env(tmp), GIT_COMMITTER_DATE="2020-01-01T00:00:00Z"))
+    _git(tmp, specs, "checkout", "-q", "main")
+    _git(tmp, specs, "merge", "-q", "--no-ff", "-m", "merge", "side")
+    _git(tmp, specs, "push", "-q", "origin", "main")
+    _git(tmp, specs, "tag", "-am", "v1", "v1", "main")
+    _git(tmp, specs, "config", "push.followTags", "true")
+    tip = _out(tmp, specs, "rev-parse", "main")
+    # A checkout with work in it, whose own pointers must not be read.
+    _git(tmp, specs, "checkout", "-qb", "feat/mine", "main~1")
+    _write(os.path.join(specs, "README"), "changed\n")
+    _write(os.path.join(specs, "staged"), "")
+    _git(tmp, specs, "add", "staged")
+    _write(os.path.join(specs, one, "dev-workflows", "resume", "zz.md"), _pointer(names[-1]))
+    temp = os.path.join(tmp, "temp")
+    os.makedirs(temp)
+    later = "import os; os.environ['TMPDIR'] = %r; m._now = lambda: %s + %d * 86400\n"
+    born = int(_out(tmp, specs, "log", "-1", "--format=%ct", "main"))
+    day = "cleanup/resume-pointers-" + time.strftime("%Y-%m-%d", time.gmtime(born + 14 * 86400))
+
+    def pointers(age=14):
+        return _json(tmp, "pointers", "--specs", specs, *[x for f in (one, two, "specifications/no")
+                                                          for x in ("--folder", f)], patch=later % (temp, born, age))
+
+    def state():
+        """What prune may not touch, and the temporary directory it must leave empty."""
+        # First, since it can refresh the index, and with no hook, since a hook's run is prune's to answer for.
+        status = _out(tmp, specs, "-c", "core.hooksPath=/dev/null", "status", "--porcelain")
+        with open(os.path.join(specs, ".git", "index"), "rb") as fh:
+            index = fh.read()
+        return (_out(tmp, specs, "symbolic-ref", "HEAD"), _out(tmp, specs, "for-each-ref", "refs/heads"), index,
+                status, os.listdir(temp),
+                [n for n in os.listdir(os.path.join(specs, ".git")) if n.startswith("sharedindex")])
+
+    def remote():
+        return dict(line.split() for line in _out(tmp, bare, "for-each-ref",
+                                                  "--format=%(refname:lstrip=2) %(objectname)").splitlines())
+
+    def prune(patch="", *folders):
+        """prune's JSON, and what it pushed; the checkout must be as it was."""
+        before, held = state(), remote()
+        got = _json(tmp, "prune", "--specs", specs, *[x for f in folders or (one, two) for x in ("--folder", f)],
+                    patch=later % (temp, born, 14) + patch)
+        if state() != before:
+            raise AssertionError("prune touched the checkout: %r" % (got,))
+        return got, {k: v for k, v in remote().items() if held.get(k) != v}
+
+    _gh_says(tmp)
+    got = pointers()
+    gone = {f: ["%s/dev-workflows/resume/%s" % (f, n) for n in names[:-1]] for f in (one, two)}
+    gone[one].append(one + "/dev-workflows/resume.md")
+    check([(f["folder"], f["count"], sorted(f["paths"])) for f in got["folders"]]
+          == [(one, 20, sorted(gone[one])), (two, 19, sorted(gone[two])), ("specifications/no", 0, [])],
+          "the default branch's pointers are read, a listed link among them, never the checkout's")
+    check((got["due"], got["pending"], got["host_answer"]) == ([one], None, "answered"), "the threshold is 20")
+    check([f["count"] for f in pointers(13)["folders"]] == [0, 19, 0], "a legacy file of 13 days holds its folder back")
+
+    # HEAD's hooks and a sharing index must make no difference.
+    for name in ("pre-commit", "commit-msg", "post-index-change"):
+        hook = os.path.join(specs, ".git", "hooks", name)
+        _write(hook, "#!/bin/sh\necho ran >> \"$HOME/hooks.log\"\nexit 1\n", 0o755)
+    _git(tmp, specs, "-c", "core.hooksPath=/dev/null", "config", "core.splitIndex", "true")
+    got, pushed = prune()
+    check(got == {"branch": day, "pr": 77, "url": URL % ("specs", 77), "error": None} and list(pushed) == [day],
+          "one branch is pushed and its pull request opened")
+    check(_lines(tmp, "hooks.log") == [], "no commit hook runs")
+    sha = pushed[day]
+    changed = _out(tmp, specs, "-c", "core.quotePath=false", "diff", "--name-status", "--no-renames", tip, sha)
+    check(sorted(changed.splitlines()) == sorted("D\t" + p for p in gone[one] + gone[two]),
+          "it holds the deletions of the removable pointers alone")
+    check(_out(tmp, specs, "log", "-1", "--format=%P|%s|%an|%cn", sha)
+          == tip + "|chore: remove 39 superseded resume pointers|Tester|Tester", "on the default's tip, as the user")
+    log = json.loads(_lines(tmp, "gh.log")[-1])
+    check(log[0][:10] == ["pr", "create", "-R", "acme/specs", "--base", "main", "--head", day, "--title",
+                          "chore: remove 39 superseded resume pointers"] and log[1:] == ["1", "github.com"],
+          "gh is told everything it would ask")
+    adds = os.path.join(tmp, "adds")
+    _git(tmp, tmp, "clone", "-q", bare, adds)
+    _write(os.path.join(adds, one, "dev-workflows", "resume", "new.md"), _pointer(names[-1]))
+    _commit(tmp, adds, "more")
+    check(not raises(subprocess.CalledProcessError, _git, tmp, adds, "merge-tree", "--write-tree", "HEAD",
+                     "refs/remotes/origin/" + day), "it merges cleanly beside an added pointer")
+
+    race = """
+real = m._sg()._run_capped
+def run(seconds, argv, env):
+    if "push" in argv and not os.path.exists(%r):
+        open(%r, "w").close()
+        real(9, ["git", "-C", %r, "update-ref", "refs/heads/%s-2", "main"], {})
+    return real(seconds, argv, env)
+m._sg()._run_capped = run
+""" % (os.path.join(tmp, "raced"), os.path.join(tmp, "raced"), bare, day)
+    got, pushed = prune(race)
+    check(got["branch"] == day + "-3" and set(pushed) == {day + "-2", day + "-3"} and pushed[day + "-2"] == tip,
+          "a taken name is passed over, and so is one taken while it pushes")
+    _git(tmp, specs, "config", "remote.origin.fetch", "+refs/heads/*:refs/heads/*")
+    _git(tmp, specs, "branch", day + "-4", "main")
+    check(prune()[0]["branch"] == day + "-5", "a local branch keeps its name, and a mirror's mapping makes none")
+    lost = """
+real = m._sg()._run_capped
+def run(seconds, argv, env):
+    r = real(seconds, argv, env)
+    r.returncode = 124 if "push" in argv else r.returncode
+    return r
+m._sg()._run_capped = run
+"""
+    got = prune(lost)[0]
+    check((got["branch"], got["error"]) == (day + "-6", None), "a push that landed though its call was cut off is known")
+
+    _gh_says(tmp, refuse=True)
+    got, pushed = prune()
+    check((got["branch"], got["pr"], got["url"], list(pushed)) == (day + "-7", None, None, [day + "-7"])
+          and "no access" in got["error"] and "TOKEN" not in got["error"],
+          "a pull request that cannot be opened is an error, and the branch is named")
+    # From here nothing may be pushed.
+    head = "cleanup/resume-pointers-2026-01-01"
+    _gh_says(tmp, _pr(5, head, "OPEN", repo="specs"))
+    check(pointers()["pending"] == URL % ("specs", 5), "an open cleanup pull request is pending")
+    got, pushed = prune()
+    check((got["branch"], pushed) == (None, {}) and URL % ("specs", 5) in got["error"], "and no second one is opened")
+    _gh_says(tmp, _pr(5, head, "CLOSED", repo="specs"), _pr(6, "cleanup/other", "OPEN", repo="specs"),
+             _pr(7, head, "OPEN", repo="specs", isCrossRepository=True))
+    got = pointers()
+    check((got["pending"], got["host_answer"]) == (None, "answered"), "a closed one, another's or a fork's is not")
+    for say, why in (({"fail": True}, "no-answer"), ({"raw": "[3]"}, "malformed"), ({"raw": "{}"}, "malformed")):
+        _gh_says(tmp, **say)
+        got = pointers()
+        check((got["due"], got["pending"], got["host_answer"]) == ([one], None, why), "gh %s: pointers says so" % why)
+        got, pushed = prune()
+        check((got["branch"], pushed) == (None, {}) and why in got["error"], "and prune pushes nothing")
+    _gh_says(tmp)
+    got, pushed = prune("", "specifications/no")
+    check((got["branch"], pushed, bool(got["error"])) == (None, {}, True), "nothing removable, nothing pushed")
+    _git(tmp, specs, "-c", "core.hooksPath=/dev/null", "config", "commit.gpgSign", "true")
+    _git(tmp, specs, "config", "gpg.program", "false")
+    got, pushed = prune()
+    check((got["branch"], pushed, bool(got["error"])) == (None, {}, True), "a commit it cannot sign is not pushed")
+    _git(tmp, specs, "config", "commit.gpgSign", "false")
+    refusal = os.path.join(bare, "hooks", "pre-receive")
+    _write(refusal, "#!/bin/sh\nexit 1\n", 0o755)
+    got = prune()[0]
+    check(got["branch"] is None and "pre-receive hook declined" in got["error"], "a push origin refuses says why")
+    os.unlink(refusal)
+    _write(os.path.join(tmp, "ssh-down"), "")
+    got = prune()[0]
+    check(got["branch"] is None and got["error"] and "TOKEN" not in got["error"], "an origin that is down is an error")
+    os.unlink(os.path.join(tmp, "ssh-down"))
+    for folder in ("../x", "/etc", "a", "specifications/../..", ""):
+        r = _cli(tmp, "prune", "--specs", specs, "--folder", folder)
+        check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), "the folder %r is refused" % folder)
+
+
 GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback,
-          group_settle, group_fetches, group_settle_trouble, group_settle_specs)
+          group_settle, group_fetches, group_settle_trouble, group_settle_specs,
+          group_pointers, group_prune)
 
 
 def selftest():

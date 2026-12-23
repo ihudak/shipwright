@@ -101,9 +101,9 @@ One unmerged pull request does not stop the others' cleanup.
 
 For each repository with a merged pull request:
 
-1. **Switch** to the default branch only where the checkout stands on a merged branch from step 2. On any other branch, it stays there, and the report says so: that branch may be work in progress.
+1. **Switch** to the default branch only where the checkout stands on a merged branch from step 2 that holds no later commit. On any other branch, a merged one with later commits included, it stays there, and the report says so: that branch may be work in progress. The local default branch is brought forward (item 3) before the switch, not pulled after it.
 2. **Never switch with uncommitted changes to tracked files.** The report names the paths. In the specs repository, Shipwright's own session files (*The specs repository*, below) do not count as such changes.
-3. **Pull** with fast-forward only. A diverged default branch is reported and left alone.
+3. **Bring the default branch forward**: fetch it, then fast-forward only, never `git pull`. A diverged default branch is reported and left alone.
 4. **Delete** the local merged branch where its tip is contained in the head commit the hosting service merged. A branch with later commits is kept, and the report counts them. One checked out in another worktree is kept and named.
 5. Remove the record once its repository is done.
 
@@ -121,7 +121,7 @@ For each repository with a merged pull request:
 
 Only in the PRD and BRD folders of the work whose pull requests this run found merged.
 
-For pruning, pointers are read on the fetched default branch, never the working tree or a session branch. For the next step (step 5), a session branch's pointers are read too. A pointer is **removable** where a readable pointer lists it in its *Read* line. The removable set is closed: whatever a removable pointer lists is itself listed, so removing the whole set reopens nothing. Open and unreadable pointers always stay.
+For pruning, pointers are read on the fetched default branch, never the working tree or a session branch. For the next step (step 5), a session branch's pointers are read too. A pointer is **removable** where a readable pointer lists it in its *Read* line. The removable set is closed: whatever a removable pointer lists is itself listed, so removing the whole set reopens nothing. Open pointers always stay, and so does an unreadable one nothing lists.
 
 The old shared `resume.md` in the same folder:
 
