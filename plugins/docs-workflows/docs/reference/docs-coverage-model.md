@@ -78,7 +78,7 @@ Four things put a unit in the backlog, and only the first two happen on their ow
 |---|---|---|---|
 | 1 | The first audit run | Yes | Every unit the scanned surfaces earn — this is where a backlog comes from on day one |
 | 2 | A later `--refresh` run | Yes | Units for surfaces that did not exist before, and existing pages matched back to their units |
-| 3 | A `/docs-drift` run | No | Nothing, and it moves no unit — it lists the finished pages whose recorded sources have changed, for you to look at |
+| 3 | A [`/docs-drift`](../commands/docs-drift.md) run | No | Nothing, and it moves no unit — it lists the finished pages whose recorded sources have changed, for you to look at |
 | 4 | Tutorial selection | No | The candidates you picked by editing the backlog |
 | 5 | You, editing the backlog file | No | Anything the code does not imply: a migration guide, a policy, a comparison, a customer's actual question |
 

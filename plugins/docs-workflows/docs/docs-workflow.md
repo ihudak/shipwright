@@ -29,12 +29,14 @@ flowchart TD
     end
     subgraph CADENCE["On a cadence"]
         REFRESH["/docs-audit --refresh — the product grew a surface"]
-        ROT["re-read what review_by has aged — by hand"]
+        DRIFT["/docs-drift — which finished pages to look at again"]
+        ROT["look at those pages, and what review_by has aged — by hand"]
+        DRIFT --> ROT
     end
     AUDIT --> WRITE
     AUDIT -->|"a missing how-to or tutorial"| DCAP
     VERIFY --> REFRESH
-    VERIFY --> ROT
+    VERIFY --> DRIFT
     REFRESH --> WRITE
     ROT -->|"a page rewritten by hand — verify it again"| VERIFY
 
@@ -42,7 +44,7 @@ flowchart TD
     class INIT entry
 ```
 
-Every *by hand* in a node is a step nothing in this plugin runs for you; the verify node carries one for a page its command cannot verify, such as one holding a claim only another role can observe. The loop in the middle opens with [`/docs-write`](commands/docs-write.md), which drafts a unit's page from the product's code and specifications — or, for a how-to or a tutorial, with [`/docs-capture`](commands/docs-capture.md), which first records the process as you perform it, in the session or from a folder you prepared, for `/docs-write` to draft the page from — and goes on to a check on purpose: a drafted page has not been checked against the product, and checking its claims is what [`/docs-verify`](commands/docs-verify.md) does with you — on the screen for a user page, which it walks with you step by step, or prepares for somebody to walk outside the session, and in the code for an engineering page, which it reads. [Workflow overview](workflow.md) draws all ten of this plugin's commands and where each sits; this page draws only the ones on this route, plus the work between them.
+Every *by hand* in a node is a step nothing in this plugin runs for you; the verify node carries one for a page its command cannot verify, such as one holding a claim only another role can observe. The loop in the middle opens with [`/docs-write`](commands/docs-write.md), which drafts a unit's page from the product's code and specifications — or, for a how-to or a tutorial, with [`/docs-capture`](commands/docs-capture.md), which first records the process as you perform it, in the session or from a folder you prepared, for `/docs-write` to draft the page from — and goes on to a check on purpose: a drafted page has not been checked against the product, and checking its claims is what [`/docs-verify`](commands/docs-verify.md) does with you — on the screen for a user page, which it walks with you step by step, or prepares for somebody to walk outside the session, and in the code for an engineering page, which it reads. [Workflow overview](workflow.md) draws all eleven of this plugin's commands and where each sits; this page draws only the ones on this route, plus the work between them.
 
 ---
 
@@ -130,7 +132,7 @@ These three steps are the loop: [`/docs-write`](commands/docs-write.md) drafts a
 A page `/docs-write` does not write — one it refuses, such as a unit resting on a document it does not read — is written by hand, and these steps are then yours. Create the page under the section its surface belongs to, in the content root the profile declares for it. Then its frontmatter, and one line beneath it:
 
 - **The four reserved keys** — `type`, `audience`, `visibility` and `unit: <the unit's id>`, as above.
-- **`evidence:`** — **a `code` entry carries a `ref`, and where the evidence came from a surface this frontmatter is where that `ref` first gets written**: a surface's `evidence[]` rows carry a repository and a path and no commit, so the commit to record is that repository's entry in the backlog's own `sources[]`, which is the commit the audit's scan read. (A `surface: null` unit's own `evidence` list already carries its refs — copy them across.) A page written without one leaves step 6 nothing to read against, and step 8's `/docs-drift` nothing to compare from.
+- **`evidence:`** — **a `code` entry carries a `ref`, and where the evidence came from a surface this frontmatter is where that `ref` first gets written**: a surface's `evidence[]` rows carry a repository and a path and no commit, so the commit to record is that repository's entry in the backlog's own `sources[]`, which is the commit the audit's scan read. (A `surface: null` unit's own `evidence` list already carries its refs — copy them across.) A page written without one leaves step 6 nothing to read against, and step 8's [`/docs-drift`](commands/docs-drift.md) nothing to compare from.
 - **`review_by`** — a date. Nothing sets it on a page written by hand, so a page written without one is a page no review date ever brings back to you in step 8.
 - **The internal marker, where the page is internal.** Every file under `docs/internal/` carries `<!-- docs-visibility: internal -->` as its **first line after the frontmatter**. It is an HTML comment because it has to survive into the built output, where the CI marker gate greps for it — a frontmatter key would be consumed by the renderer and never reach the artefact. A hand-written internal page missing it fails nothing at all and silently weakens that gate, which is the only defence against an internal snippet leaking into a public page.
 
@@ -283,7 +285,7 @@ Run it after a new integration, a new role or a new release, so the denominator 
 /docs-workflows:docs-drift
 ```
 
-**Run it, and look at each page it lists.** A finished page — one whose unit is `verified` or `published` — records in its `evidence:` which files it rests on and the commit each was read at. The command compares those files with what their repositories' default branches hold today, and lists the pages a change may have made wrong, each with the sentence and the change. It is a list to look at, not a verdict, and the command changes no page and no unit's status: both are yours. Where a page it lists is still right, set the `ref` of the evidence entry behind the change to the commit the report gives and commit the page, or it comes back on every run. Where it is wrong, rewrite it as the rest of this step says.
+**Run it, and look at each page it lists.** A finished page — one whose unit is `verified` or `published` — records in its `evidence:` which files it rests on and the commit each was read at. [The command](commands/docs-drift.md) compares those files with what their repositories' default branches hold today, and lists the pages a change may have made wrong, each with the sentence and the change. It is a list to look at, not a verdict, and the command changes no page and no unit's status: both are yours. Where a page it lists is still right, set the `ref` of the evidence entry behind the change to the commit the report gives and commit the page, or it comes back on every run. Where it is wrong, rewrite it as the rest of this step says.
 
 **What it did not compare is not unchanged.** The report names each such page and why — a release version's *What's new* page is always one — and counts the pages that record no evidence at all. The review date, below, still covers both.
 
@@ -317,10 +319,11 @@ So the realistic order front-loads reference and explanation — which is also w
 - [`/docs-write`](commands/docs-write.md) — step 4: the selectors, the consent, the gates, the commit and every failure mode.
 - [`/docs-capture`](commands/docs-capture.md) — step 5 before the draft: the capture in the session and its resume, the folder convention and both its forms, the consent, the steps question, the commits and every failure mode.
 - [`/docs-verify`](commands/docs-verify.md) — step 6: the selectors, the consent, the walk and the readings, the gates, the commit and every failure mode.
+- [`/docs-drift`](commands/docs-drift.md) — step 8: what counts as a change, the report and what to do with each page it lists, its limits and every failure mode.
 - [`/document`](commands/document.md) — the two modes, and what direct mode does with the prose of a page you write yourself.
 - [The documentation backlog](reference/docs-backlog.md) — the file this route is worked through: each block, the status lifecycle, what the coverage fraction counts.
 - [The coverage model](reference/docs-coverage-model.md) — surfaces, the page types a surface earns, and what decides the order.
 - [Evidence and walkthroughs](reference/docs-evidence.md) — what a claim may rest on, what a marked claim looks like, and how a walkthrough is walked.
 - [Documentation visibility](reference/docs-visibility.md) — the two-build public/internal split behind step 4's `visibility` warning.
-- [Workflow overview](workflow.md) — all ten commands of this plugin, including the ones off this route.
+- [Workflow overview](workflow.md) — all eleven commands of this plugin, including the ones off this route.
 - [Getting started](getting-started.md) — install, the environment variables, and a first run end to end.

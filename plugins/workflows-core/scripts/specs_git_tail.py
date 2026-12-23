@@ -148,6 +148,7 @@ COST_LABELS = {
     "/prompt-grill-me": None, "/diagnose-session": None, "/docs-brand": ("docs-scaffold", "dev"),
     "/docs-init": ("docs-scaffold", "dev"), "/docs-audit": ("docs-audit", "dev"), "/docs-write": ("documenting", "dev"),
     "/docs-verify": ("documenting", "dev"), "/docs-capture": ("documenting", "dev"),
+    "/docs-drift": ("documenting", "dev"),
 }
 INFERRED = "inferred"  # the marker cost-emission §11 takes in place of an inferred row's phase and role
 # §7's inferences, each branch's pair: /release-notes by whether a specification.md or design.md stands under the
