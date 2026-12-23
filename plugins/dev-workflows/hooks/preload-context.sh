@@ -37,7 +37,9 @@ command -v python3 &>/dev/null || exit 0
 # Read prompt from stdin JSON. Claude Code's UserPromptSubmit payload uses the
 # key "prompt"; hookify's rule engine also accepts "user_prompt". Try all three
 # known names for robustness across versions.
-prompt=$(python3 -c "
+# -I on each python3 here: without it, Python imports from the working folder
+# first, and a json.py lying there would run on every prompt.
+prompt=$(python3 -I -c "
 import sys, json
 try:
     d = json.load(sys.stdin)
@@ -99,13 +101,50 @@ emit_model_routing() {
     echo "  workflows-core:model-routing/classification from the companion plugin."
 }
 
+# The status and the last commits, by git-read.py's inert read (workflows-core:read-only-repos
+# section 9; the copy in this plugin's scripts/): a plain `git status` or `git log` runs the
+# programs the repository's own configuration names. One python3 makes both reads, since each
+# call of git-read.py as a command starts its own. The status is the module's changes(), whose
+# lines are those of `git status --short`, a submodule changed inside among them (as M). A read
+# that is not made says so: nothing under `Status:` means that nothing changed.
+emit_git_reads() {
+    python3 -I -c '
+import importlib.util, json, os, subprocess, sys
+
+def name(path, base):
+    path = os.path.relpath("/" + path, "/" + base) + ("/" if path.endswith("/") else "")
+    return path if path.isprintable() and " " not in path else json.dumps(path, ensure_ascii=not path.isprintable())
+
+sys.stdout.reconfigure(errors="backslashreplace")
+print("Status:")
+try:
+    spec = importlib.util.spec_from_file_location("git_read", sys.argv[1])
+    gr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gr)
+    read = gr.inert(".")
+except Exception as e:
+    print("(not read: %s)\nRecent commits:\n(not read)" % e)
+    sys.exit()
+try:
+    changed, doubt = gr.changes(read)
+    base = os.fsdecode(gr.run(read, "rev-parse", "--show-prefix", stdout=subprocess.PIPE).stdout).rstrip("\n")
+    for xy, paths in changed[:20]:
+        note = "  (%s)" % gr.FILTERED if paths[0] in doubt else ""
+        print(xy, " -> ".join(name(p, base) for p in reversed(paths)) + note)
+except Exception as e:
+    print("(not read: %s)" % e)
+print("Recent commits:", flush=True)
+log = gr.run(read, "log", "--oneline", "-5", stderr=subprocess.PIPE)
+if log.returncode:
+    print("(not read: %s)" % (os.fsdecode(log.stderr).strip().split("\n")[-1] or "exit %d" % log.returncode))
+' "$(dirname -- "${BASH_SOURCE[0]}")/../scripts/git-read.py" 2>/dev/null \
+        || echo "(the status and the recent commits were not read in full)"
+}
+
 emit_git_full() {
     if git rev-parse --git-dir > /dev/null 2>&1; then
         echo "Branch: $(git branch --show-current 2>/dev/null || echo 'unknown')"
-        echo "Status:"
-        git status --short 2>/dev/null | head -20
-        echo "Recent commits:"
-        git log --oneline -5 2>/dev/null
+        emit_git_reads
     else
         echo "(not a git repository)"
     fi

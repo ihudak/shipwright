@@ -15,13 +15,27 @@ length, and for a password or a URL's credentials the length alone.
 Placeholders, environment-variable references and lines carrying an allowlist
 marker (`gitleaks:allow`, `pragma: allowlist secret`) are dismissed and counted.
 
-Exit 0: no hit. Exit 1: hits. Exit 2: the scan could not run (git failed, bad
-arguments, any unexpected error) -- never 1, which a caller reads as hits. `--selftest` builds its fixtures in a temporary repository at run
+Every read is git-read.py's inert read (workflows-core:read-only-repos section 9;
+the copy beside this script), so it runs no program the repository's configuration
+names and fetches nothing. A file counts as text whatever its attributes or the
+configuration say, and of one that holds a NUL the printable text is read. What the
+scan could not read as the commit will hold it prints as `in doubt: path  why`:
+a file a filter driver applies to, read as the work tree holds it, since the driver
+was not run (the second mode alone: the index holds what the driver made of it); a
+submodule, whose own commits are not read; a named path git lists no change at; and
+a file git could not read. A changed file whose old content a partial clone has not
+fetched is read whole, so a secret the history holds already can show there.
+
+Exit 0: no hit, and everything read. Exit 1: hits, whatever is in doubt. Exit 3: no
+hit, and something in doubt. Exit 2: the scan could not run (git failed, no inert
+read can be made, bad arguments, any unexpected error) -- never 1, which a caller
+reads as hits. `--selftest` builds its fixtures in a temporary repository at run
 time, so no token-shaped literal sits in this file for a host's push
 protection to trip on.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -135,7 +149,7 @@ def unquote_c(path):
     """Undo git's C-style quoting of a diff header path ("a\\tb" -> a<TAB>b)."""
     if not (path.startswith('"') and path.endswith('"')):
         return path
-    raw = path[1:-1].encode("utf-8", "surrogateescape")
+    raw = os.fsencode(path[1:-1])
     escapes = {ord("n"): 10, ord("t"): 9, ord('"'): 34, ord("\\"): 92, ord("a"): 7,
                ord("b"): 8, ord("f"): 12, ord("r"): 13, ord("v"): 11}
     out, i = bytearray(), 0
@@ -152,7 +166,7 @@ def unquote_c(path):
             continue
         out.append(c)
         i += 1
-    return out.decode("utf-8", "replace")
+    return os.fsdecode(bytes(out))
 
 
 def count(dismissed, key):
@@ -190,90 +204,315 @@ def scan_line(path, lineno, text, hits, dismissed):
                          "preview": mask(value, "secret-assignment")})
 
 
-def git(repo, *args):
-    # The hunk counter below depends on the diff's shape, which these settings in a
-    # user's config would change: merged hunks, and blank context lines printed empty.
-    r = subprocess.run(["git", "-C", repo, "-c", "core.quotePath=false", "-c", "diff.interHunkContext=0",
-                        "-c", "diff.suppressBlankEmpty=false", *args],
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if r.returncode != 0:
-        err = r.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise RuntimeError("git %s failed: %s" % (args[0], err[0] if err else "exit %d" % r.returncode))
-    return r.stdout
+def load_git_read():
+    """git-read.py, the copy beside this script, as a module."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "git-read.py")
+    spec = importlib.util.spec_from_file_location("git_read", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# The hunk counter below depends on the diff's shape, which these settings in a user's config would
+# change: merged hunks, and blank context lines printed empty. diff.relative would leave files out.
+# diff.autoRefreshIndex has git compare the content of each file that was written since, which the
+# listing below needs no content for, and write the index.
+SETTINGS = ("-c", "core.quotePath=false", "-c", "diff.interHunkContext=0", "-c", "diff.suppressBlankEmpty=false",
+            "-c", "diff.relative=false", "-c", "diff.autoRefreshIndex=false")
+# Explicit prefixes: diff.noprefix or diff.mnemonicPrefix in the user's config would otherwise change
+# what a header's path starts with. --text: a file marked `-diff`, one whose diff driver is set binary
+# and one above core.bigFileThreshold would print as `Binary files differ`, none of its lines shown.
+SHAPE = ("--no-color", "--text", "--src-prefix=a/", "--dst-prefix=b/")
+# The printable text of a file that holds a NUL, as a binary one does: runs of one byte a character, or
+# of two, as UTF-16 writes them.
+PRINTABLE = re.compile(rb"(?:[\t\x20-\x7e]\0){7,}[\t\x20-\x7e]|[\t\x20-\x7e]{8,}")
+SUBMODULE = "a submodule: what the commit it moves to holds was not read"
+UNLISTED = "git lists no change there, as for a submodule changed only inside: nothing was read"
+UNFILTERED = ("a filter driver applies to it and was not run: read as the work tree holds it, which can be other "
+              "text than the commit will hold")
 
 
 def scan(repo, paths):
+    gr = load_git_read()
+    read = gr.inert(repo)
+
+    def git(*args, out=subprocess.PIPE):
+        r = gr.run(read, *args, settings=SETTINGS, stdout=out, stderr=subprocess.PIPE)
+        if r.returncode != 0:
+            # The last line: a git that may not fetch says so first, ahead of what it could not read.
+            err = r.stderr.decode("utf-8", "replace").strip().splitlines()
+            raise RuntimeError("git %s failed: %s" % (args[0], err[-1] if err else "exit %d" % r.returncode))
+        return r.stdout
+
+    def literal(names):
+        return ["--"] + [":(literal)" + n for n in names]
+
+    empty = git("hash-object", "-t", "tree", "/dev/null").decode().strip()
     if paths:
-        head = subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", "HEAD"],
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        base = head.stdout.decode().strip() if head.returncode == 0 else \
-            git(repo, "hash-object", "-t", "tree", "/dev/null").decode().strip()
-        spec = ["--"] + [":(literal)" + p for p in paths]
-        diff_args = ["diff", base]
+        head = gr.run(read, "rev-parse", "-q", "--verify", "HEAD", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        mode, base = [], [head.stdout.decode().strip() if head.returncode == 0 else empty]
     else:
-        spec = []
-        diff_args = ["diff", "--cached"]
-    # Explicit prefixes: diff.noprefix or diff.mnemonicPrefix in the user's config would
-    # otherwise change what a header's path starts with.
-    common = ["--no-color", "--no-ext-diff", "-M", "--diff-filter=ACMRT", "--no-textconv",
-              "--src-prefix=a/", "--dst-prefix=b/"]
-    names = git(repo, *diff_args, *common, "--name-only", "-z", *spec).decode("utf-8", "replace")
-    files = [n for n in names.split("\0") if n]
-    hits, dismissed = [], {}
-    for f in files:
-        reason = key_file_reason(f)
-        if reason:
-            hits.append({"path": f, "line": None, "rule": "key-file", "preview": "(%s)" % reason})
-    out = git(repo, *diff_args, *common, "-U0", *spec).decode("utf-8", "replace")
+        mode, base = ["--cached"], []
+    hits, dismissed, lost = [], {}, {}
+
+    def listing(renames, spec):
+        """{path: (its new mode, the status letter)}, and every path a record names."""
+        fields = iter(os.fsdecode(git("diff", *mode, *base, *SHAPE, renames, "--raw", "-z", *spec)).split("\0"))
+        found, named = {}, set()
+        for head in fields:
+            if head:
+                _, new_mode, _, _, status = head.split(" ")
+                path = next(fields)
+                named.add(path)
+                if status[0] in "RC":  # the old path, then the new one
+                    path = next(fields)
+                    named.add(path)
+                found[path] = (new_mode, status[0])
+        return found, named
+
+    def patch(tree, renames, spec):
+        with tempfile.TemporaryFile() as out:
+            git("diff", *mode, *tree, *SHAPE, renames, "--diff-filter=ACMRT", "-U0", *spec, out=out)
+            out.seek(0)
+            scan_patch(out, hits, dismissed)
+
+    def text_files(found):
+        return [f for f, (new_mode, status) in found.items() if status not in "DU" and new_mode != "160000"]
+
+    spec = literal(paths) if paths else []
+    try:
+        found, named = listing("-M", spec)
+        patch(base, "-M", spec)
+    except RuntimeError as failed:
+        # A partial clone may lack one file's old content: file by file then, that file whole, as if it were
+        # new, and naming what cannot be read even so.
+        found, named = listing("--no-renames", spec)
+        for f in text_files(found):
+            for tree in base, [empty]:
+                try:
+                    patch(tree, "--no-renames", literal([f]))
+                    lost.pop(f, None)
+                    break
+                except RuntimeError as e:
+                    lost[f] = "not read (%s)" % e
+        if len(lost) == len(text_files(found)):
+            raise failed
+    names = [(f, key_file_reason(f)) for f in text_files(found)]
+    hits = [{"path": f, "line": None, "rule": "key-file", "preview": "(%s)" % why} for f, why in names if why] + hits
+    files = [f for f, _ in names if f not in lost]
+    doubt = [(f, SUBMODULE) for f, (new_mode, status) in found.items() if new_mode == "160000" and status not in "DU"]
+    doubt += [(f, "unmerged: not read") for f, (_, status) in found.items() if status == "U"] + list(lost.items())
+    for f in list(named):  # and every folder above, so a named folder is found by what it holds
+        while f:
+            named.add(f)
+            f = os.path.dirname(f)
+    doubt += [(p, UNLISTED) for p in paths if p.rstrip("/") not in named]
+    if paths:  # the index holds what the driver made of a file; the work tree does not. A link has no filter.
+        plain = [f for f in files if found[f][0] != "120000"]
+        try:
+            doubt += [(f, UNFILTERED) for f in gr.filtered(read, plain)]
+        except gr.NotRun as e:
+            doubt += [(f, "whether a filter driver changes it is not known (%s)" % e) for f in plain]
+    return {"hits": hits, "dismissed": dismissed, "files": len(files),
+            "doubt": [{"path": f, "reason": why} for f, why in doubt]}
+
+
+def scan_patch(out, hits, dismissed):
+    """Scan the lines a -U0 patch adds. `out` gives its lines, as bytes."""
     # Inside a hunk, lines are counted off its header, never parsed as headers: an
     # added line whose text begins "++ " reads "+++ " in the diff.
-    path, lineno, old_left, new_left = None, 0, 0, 0
-    for raw in out.split("\n"):
-        if raw.startswith("diff --git "):
+    path, lineno, old_left, new_left, binary = None, 0, 0, 0, False
+    for raw in out:
+        raw = raw[:-1] if raw.endswith(b"\n") else raw
+        if raw.startswith(b"diff --git "):
             old_left = new_left = 0  # a new file: whatever the last hunk left uncounted ends here
-            path = None
+            path, binary = None, False
             continue
         if old_left > 0 or new_left > 0:
-            if raw.startswith("+"):
-                if path:
-                    scan_line(path, lineno, raw[1:], hits, dismissed)
+            if raw.startswith(b"+"):
+                binary = binary or b"\0" in raw
+                if path and binary:
+                    for run in PRINTABLE.findall(raw, 1):
+                        scan_line(path, lineno, run.replace(b"\0", b"").decode("ascii"), hits, dismissed)
+                elif path:
+                    scan_line(path, lineno, raw[1:].decode("utf-8", "replace"), hits, dismissed)
                 lineno += 1
                 new_left -= 1
-            elif raw.startswith("-"):
+            elif raw.startswith(b"-"):
                 old_left -= 1
-            elif raw.startswith(" "):
+            elif raw.startswith(b" "):
                 lineno += 1
                 old_left -= 1
                 new_left -= 1
             continue  # "\ No newline at end of file" counts toward neither side
-        if raw.startswith("+++ "):
+        if raw.startswith(b"+++ "):
             # git appends a tab to a header whose path holds a space.
-            target = raw[4:].rstrip("\t")
+            target = os.fsdecode(raw[4:]).rstrip("\t")
             path = None if target == "/dev/null" else unquote_c(target)
             if path and path.startswith("b/"):
                 path = path[2:]
             continue
-        m = re.match(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", raw)
+        m = re.match(rb"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", raw)
         if m:
             old_left = int(m.group(1)) if m.group(1) is not None else 1
             lineno = int(m.group(2))
             new_left = int(m.group(3)) if m.group(3) is not None else 1
-    return {"hits": hits, "dismissed": dismissed, "files": len(files)}
 
 
 def render(result):
     n, d = len(result["hits"]), sum(result["dismissed"].values())
-    lines = ["secret-scan: %d possible secret(s) in %d file(s) scanned; %d dismissed%s" % (
+    lines = ["secret-scan: %d possible secret(s) in %d file(s) scanned; %d dismissed%s%s" % (
         n, result["files"], d,
-        " (" + ", ".join("%s %d" % kv for kv in sorted(result["dismissed"].items())) + ")" if d else "")]
+        " (" + ", ".join("%s %d" % kv for kv in sorted(result["dismissed"].items())) + ")" if d else "",
+        "; %d in doubt" % len(result["doubt"]) if result["doubt"] else "")]
     for h in result["hits"]:
         where = h["path"] if h["line"] is None else "%s:%d" % (h["path"], h["line"])
         lines.append("%s  %s  %s" % (where, h["rule"], h["preview"]))
+    for h in result["doubt"]:
+        lines.append("in doubt: %s  %s" % (h["path"], h["reason"]))
     return "\n".join(lines)
+
+
+def selftest_reads(failures):
+    """Assert the reads run nothing the configuration names, and name what they could not read."""
+    secret = "password = '%s'\n" % ("Zx9Q" + "w!Er7Ty")
+    rule = "secret-assignment"
+
+    def g(repo, *a):
+        return subprocess.run(["git", "-C", repo, *a], check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout
+
+    def put(repo, rel, text, enc="utf-8"):
+        with open(os.path.join(repo, rel), "w", encoding=enc, newline="") as fh:
+            fh.write(text)
+
+    def new_repo(path):
+        subprocess.run(["git", "init", "-q", "-b", "main", path], check=True)
+        g(path, "config", "user.email", "t@example.invalid")
+        g(path, "config", "user.name", "t")
+        return path
+
+    def answer(repo, paths):
+        try:
+            r = scan(repo, paths)
+        except Exception as e:
+            return "%s: %s" % (type(e).__name__, e), None
+        return ({(h["path"], h["line"], h["rule"]) for h in r["hits"]},
+                {(h["path"], h["reason"].split(":")[0].split(" (")[0]) for h in r.get("doubt", [])})
+
+    def expect(name, repo, paths, hits, doubt=()):
+        got = answer(repo, paths)
+        if got != (set(hits), set(doubt)):
+            failures.append("%s: got %r" % (name, got))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = os.path.realpath(tmp)
+        marks = os.path.join(tmp, "marks")
+        mark = os.path.join(tmp, "mark")
+        with open(mark, "w") as fh:
+            fh.write('#!/bin/sh\necho "$1" >> "%s"\n[ "$1" != clean ] || cat\n' % marks)
+        os.chmod(mark, 0o755)
+
+        def ran():
+            got = set()
+            if os.path.exists(marks):
+                with open(marks) as fh:
+                    got = set(fh.read().split())
+                os.remove(marks)
+            return got
+
+        # A hostile configuration, a file its filter covers, and one whose diff driver hides its text.
+        repo = new_repo(os.path.join(tmp, "hostile"))
+        for f in ("plain.py", "filtered.py", "hidden.py", "driver.py"):
+            put(repo, f, "a = 1\n")
+        put(repo, ".gitattributes", "filtered.py filter=evil\nhidden.py -diff\ndriver.py diff=evil\n")
+        g(repo, "add", "-A")
+        g(repo, "commit", "-q", "-m", "base")
+        with open(os.path.join(repo, ".git", "config"), "a") as fh:
+            fh.write(('[core]\n fsmonitor = "%s fsmonitor"\n bigFileThreshold = 1\n[filter "evil"]\n clean = "%s clean"\n'
+                      ' required = true\n[diff "evil"]\n binary = true\n textconv = "%s textconv"\n command = "%s command"\n'
+                      '[diff]\n external = "%s external"\n[hook "evil"]\n event = post-index-change\n command = "%s hook"\n') % ((mark,) * 6))
+        edited = ["driver.py", "filtered.py", "hidden.py", "plain.py"]
+        for f in edited:
+            put(repo, f, "a = 1\n" + secret)
+        g(repo, "diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", *edited)
+        if not {"fsmonitor", "clean"} <= ran():
+            failures.append("hostile: plain git ran no program, so this fixture tests nothing")
+        every = {(f, 2, rule) for f in edited}
+        expect("hostile, paths", repo, edited, every, {("filtered.py", "a filter driver applies to it and was not run")})
+        if ran():
+            failures.append("hostile, paths: a program ran")
+        g(repo, "add", "-A")
+        ran()
+        expect("hostile, staged", repo, [], every)
+        if ran():
+            failures.append("hostile, staged: a program ran")
+
+        # Text of two bytes a character, and a binary file's.
+        repo = new_repo(os.path.join(tmp, "nul"))
+        put(repo, "wide.ps1", "$a = 1\r\n" + secret, "utf-16")
+        put(repo, "data.bin", "\0\1\2\n\3" + secret + "\0")
+        put(repo, "zero.bin", "\0" * 100)
+        g(repo, "add", "-A")
+        expect("nul", repo, [], {("wide.ps1", 2, rule), ("data.bin", 2, rule)})
+
+        # A submodule changed inside, then moved to another commit; and a path git does not track.
+        repo = new_repo(os.path.join(tmp, "super"))
+        sub = new_repo(os.path.join(repo, "sub"))
+        put(sub, "a.py", "a = 1\n")
+        g(sub, "add", "-A")
+        g(sub, "commit", "-q", "-m", "base")
+        put(repo, "top.py", "a = 1\n")
+        g(repo, "add", "-A")
+        g(repo, "commit", "-q", "-m", "base")
+        put(sub, "a.py", secret)
+        put(repo, "never-added.py", secret)
+        unlisted = "git lists no change there, as for a submodule changed only inside"
+        expect("submodule changed inside", repo, ["sub", "never-added.py"], (), {("sub", unlisted), ("never-added.py", unlisted)})
+        g(sub, "commit", "-q", "-a", "-m", "secret")
+        os.remove(os.path.join(repo, "never-added.py"))
+        for name, paths in ("paths", ["sub"]), ("staged", []):
+            expect("submodule moved, " + name, repo, paths, (), {("sub", "a submodule")})
+            g(repo, "add", "-A")
+        os.remove(os.path.join(repo, "top.py"))
+        expect("a deleted path", repo, ["top.py"], ())
+
+        # A partial clone that never fetched HEAD's copy of one changed file.
+        src = new_repo(os.path.join(tmp, "src"))
+        put(src, "old.py", "a = 1\n")
+        g(src, "config", "uploadpack.allowFilter", "true")
+        g(src, "add", "-A")
+        g(src, "commit", "-q", "-m", "base")
+        part = os.path.join(tmp, "part")
+        subprocess.run(["git", "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + src, part], check=True,
+                       stderr=subprocess.DEVNULL)
+        g(part, "read-tree", "HEAD")
+        put(part, "old.py", "a = 1\n" + secret)
+        put(part, "new.py", secret)
+        g(part, "add", "-N", "--", "new.py")
+        both = {("old.py", 2, rule), ("new.py", 1, rule)}
+        expect("unfetched, paths", part, ["old.py", "new.py"], both)
+        g(part, "add", "old.py", "new.py")
+        expect("unfetched, staged", part, [], both)
+        if b"?" not in g(part, "rev-list", "--objects", "--missing=print", "HEAD"):
+            failures.append("unfetched: the old content was fetched, so this fixture tests nothing")
+
+        # The exit codes: a hit, something in doubt, neither, and no scan.
+        with open(os.path.join(tmp, "nul", ".git", "config"), "a") as fh:
+            fh.write("[broken\n")
+        clean = new_repo(os.path.join(tmp, "clean"))
+        put(clean, "a.py", "a = 1\n")
+        g(clean, "add", "-N", "a.py")
+        for want, name, *paths in (0, "clean", "a.py"), (1, "part"), (3, "super"), (2, "nul"), (2, "no-such-folder"):
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--repo", os.path.join(tmp, name), "--", *paths],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if r.returncode != want:
+                failures.append("exit code of %s: %d, not %d: %r" % (name, r.returncode, want, r.stdout + r.stderr))
 
 
 def selftest():
     """Assert every rule fires, every dismissal holds, and both modes read the right diff."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")  # none of the user's own settings
     q = '"'
     gh = "gh" + "p_" + "A1b2C3d4" * 5  # 40 chars after the prefix
     aws = "AK" + "IA" + "Q7W3E5R7T9Y1U3I5"
@@ -412,6 +651,7 @@ def selftest():
         scan(tmp, ["long.js"])
         if time.time() - started > 2:
             failures.append("long line: %.1f s, expected well under one" % (time.time() - started))
+    selftest_reads(failures)
     if failures:
         print("secret-scan selftest: FAIL")
         for f in failures:
@@ -443,7 +683,7 @@ def main():
     except Exception as e:  # anything unexpected is "not run", never "hits"
         print("secret-scan: not run (%s: %s)" % (type(e).__name__, e), file=sys.stderr)
         return 2
-    return 1 if result["hits"] else 0
+    return 1 if result["hits"] else 3 if result["doubt"] else 0
 
 
 if __name__ == "__main__":
