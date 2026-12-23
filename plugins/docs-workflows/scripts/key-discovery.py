@@ -903,6 +903,15 @@ def case_what_git_cannot_read_is_never_what_is_not_there(tmp):
     linked, sup = os.path.join(tmp, "linked"), _repo(tmp, "sup")
     _git(mono, "worktree", "add", "-q", "--detach", linked)
     _git(sup, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", mono, "sub")
+    try:  # one whose git directory lies at a path that is not UTF-8, which macOS takes for none
+        os.rename(mono, mono + "\udcff")
+    except OSError:
+        pass
+    else:
+        _git(mono + "\udcff", "worktree", "repair", linked)
+        assert _passed_over(linked) is None, _passed_over(linked)
+        os.rename(mono + "\udcff", mono)
+        _git(mono, "worktree", "repair", linked)
     named = _repo(tmp, "named")
     os.makedirs(os.path.join(named, "in"))
     os.rename(os.path.join(named, ".git"), os.path.join(named, "in", ".git"))
@@ -1934,12 +1943,13 @@ def selftest():
 
 # ---- implementation ----
 
-def _run(argv, timeout, env=None, stdin=None):
+def _run(argv, timeout, env=None, stdin=None, errors="replace"):
     """(returncode, stdout, stderr); the returncode is None where the program is missing or timed out. `stdin`, where
-    given, is the text the program reads; otherwise it reads nothing."""
+    given, is the text the program reads; otherwise it reads nothing. `errors` is what becomes of a byte that is not
+    UTF-8."""
     feed = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
     try:
-        p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors=errors,
                            timeout=timeout, env=env, **feed)
     except subprocess.TimeoutExpired:
         return None, "", "timed out after %ds" % timeout
@@ -1975,7 +1985,7 @@ def _quoted(text):
     return re.sub(r"\S*://.*@\S*|\S*(?:://|@)\S*", "<an address>", text)
 
 
-def _git_in(clone, *args, stdin=None, c_messages=False):
+def _git_in(clone, *args, stdin=None, c_messages=False, errors="replace"):
     """(returncode, stdout, stderr) of git's `args` in `clone`, under _read; the returncode is None where git cannot be
     run there. With `c_messages`, git's messages are its own untranslated ones, for a caller that tells one failure from
     another by them."""
@@ -1984,7 +1994,7 @@ def _git_in(clone, *args, stdin=None, c_messages=False):
     except GR.NotRun as e:
         return None, "", _quoted(str(e))
     env = dict(read.env, LC_ALL="C", LANGUAGE="") if c_messages else read.env
-    rc, out, err = _run(GR.argv(read, *args), GIT_TIMEOUT, env, stdin)
+    rc, out, err = _run(GR.argv(read, *args), GIT_TIMEOUT, env, stdin, errors)
     return rc, out, _quoted(err)
 
 
@@ -2489,7 +2499,7 @@ def _dot_git(folder):
 def _passed_over(folder):
     """The .git at the folder or above it that git could not read and passed over to answer from a repository further up;
     None where it passed over none, or gives no answer, whose reason is then its own."""
-    rc, out, _ = _git_in(folder, "rev-parse", "--absolute-git-dir")
+    rc, out, _ = _git_in(folder, "rev-parse", "--absolute-git-dir", errors="surrogateescape")  # a path to open
     at = _dot_git(folder) if rc == 0 else None
     if at is None:
         return None
