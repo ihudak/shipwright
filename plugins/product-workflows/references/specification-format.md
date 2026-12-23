@@ -162,7 +162,8 @@ requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` a
   overrides, narrows or widens it, or makes an exception to it or takes one away; an ID it cites that
   changed or was withdrawn; a term it uses. The test is the same, one of its cases decided otherwise.
   Saying which of two items wins settles the conflict between them, but the item narrowed does not
-  keep its ID for it: it is superseded by one that states its exception itself.
+  keep its ID for it: it is superseded by one that states its exception itself. Where an item's own
+  text already states exactly what now holds, as when an exception to it is withdrawn, it stands.
 - **An item's own cases.** An item that fires on another's outcome decides only what follows once that
   occurs: a change to when it occurs is the other item's, and naming the new ID is wording. One that
   takes over another's set, condition or value ("each returning customer", as that one defines them)

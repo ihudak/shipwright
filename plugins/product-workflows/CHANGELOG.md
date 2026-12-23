@@ -5,13 +5,48 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.104.5] — 2026-12-23
+## [3.106.0] — 2026-12-23
+
+With `workflows-core` 1.131.1; nothing breaks where one side lags.
+
+### Added
+
+- **`/update-prd` shows you the old and the new text of every requirement whose words change, before it writes.** Until now the run decided alone which requirement kept its id, so one could change its meaning under an id that Epics and specifications already cite. A change you asked for takes a new id with no further question. The run asks about a difference nobody asked for: a rewording that decides some case differently, or a requirement you did not touch that a change narrows or widens. Those that only read better are shown together and keep their ids. `prd-reviewer` checks the result against the archived copy.
+- **`/create-ard` does the same for the Rule and the Binds of each decision an existing ARD holds**, on a refine and on a fresh start over a merged ARD. Where a new decision narrows one that stays, you choose: supersede it by one that states what now holds (recommended), keep both, the new Rule opening `Read with [AD#N]`, or change the new one. `ard-reviewer` checks for one that is none of these.
+
+### Fixed
+
+- **`/update-spec`: withdrawing an exception no longer asks for a new ID for the item it was made to.** Where that item's own text already states what now holds, it stands under its ID, and `spec-reviewer` no longer blocks on it.
+
+## [3.105.2] — 2026-12-23
+
+### Changed
+
+- The page of `/promote-decisions` says what `glab`, GitLab's own client, adds for an architecture repository on GitLab, with `workflows-core` 1.131.0. Nothing breaks beside an older one: the run then asks you, as before.
+
+## [3.105.1] — 2026-12-23
 
 Pages only; no command changes. With `docs-workflows` 1.57.0.
 
 ### Changed
 
 - The workflow and roles pages name `/docs-workflows:docs-drift`, which lists the finished documentation pages whose sources have changed.
+
+## [3.105.0] — 2026-12-23
+
+Install with `workflows-core` 1.130.0: beside an older one, refining an ARD stops at Phase 2.
+
+### Fixed
+
+- **`/create-ard` tells you what changed since the ARD you refine was written.** Until now a refine said nothing of a PRD that had moved on, kept decisions that rested on its older text, and then recorded the ARD as built on the new copy, so no later command asked either. It now lists each requirement, inherited decision and finding that was changed, added or withdrawn since, holds them against the ARD before the interview goes on, asks you wherever a decision no longer fits, and says in its report what followed from each. Where the comparison fails, as in a partial clone that never fetched the older copy, it stops with `CREATE_ARD_LINEAGE_FAILED` before writing anything; an ARD with no lineage record gets a line saying that a change cannot be told. If you refined an ARD after its PRD changed with an earlier version, compare the two once by hand: the record no longer shows the difference.
+
+## [3.104.5] — 2026-12-23
+
+You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: `preload-context.sh`, the hook that reads each prompt, ran a `json.py` lying in the folder the session works in.** Python started as it was imports from the working folder first, and the hook starts it before it tests which command was typed. So any prompt in a repository that holds such a file, a cloned one included, was enough. It now passes `-I`, which leaves the folder out. `workflows-core` 1.129.2 and `dev-workflows` 4.75.4 fix the same in a hook of their own; update them together.
 
 ## [3.104.4] — 2026-12-23
 

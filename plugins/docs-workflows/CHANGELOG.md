@@ -5,9 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.58.0] — 2026-12-23
+
+Install with `workflows-core` 1.128.0 or later.
+
+### Added
+
+- **On GitLab, the *Push* answer opens the merge request too.** `/document`, `/docs-write`, `/docs-verify`, `/docs-capture`, `/docs-init`, and `/docs-profile` and `/docs-brand` on their own, pushed the branch there and left you to open the request from the printed draft. The push itself now opens it, with the draft's title and text, and needs neither `gh` nor a token. Where a request is already open for the branch, the push adds to it and leaves its title and text as people wrote them. Any other host is as before.
+
 ## [1.57.0] — 2026-12-23
 
-With `workflows-core` 1.129.2. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a capture record this one wrote, and its refresh still makes the first mistake under *Fixed*.
+With `workflows-core` 1.130.1. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a capture record this one wrote, and its refresh still makes the first mistake under *Fixed*.
 
 ### Added
 

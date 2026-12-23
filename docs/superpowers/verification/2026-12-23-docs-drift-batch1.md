@@ -1,6 +1,6 @@
 # `/docs-drift`, batch 1, the report — verification record
 
-**Design:** `docs/superpowers/specs/2026-12-23-docs-drift-design.md`, approved by the maintainer 2026-12-23 with all seven recommendations. **Plan:** `docs/superpowers/plans/2026-12-23-docs-drift-batch1.md`, revision 2 and its re-check's seven edits. **Release:** `docs-workflows` 1.57.0, `workflows-core` 1.129.2, `dev-workflows` 4.75.4, `product-workflows` 3.104.5.
+**Design:** `docs/superpowers/specs/2026-12-23-docs-drift-design.md`, approved by the maintainer 2026-12-23 with all seven recommendations. **Plan:** `docs/superpowers/plans/2026-12-23-docs-drift-batch1.md`, revision 2 and its re-check's seven edits. **Release:** `docs-workflows` 1.57.0, `workflows-core` 1.130.1, `dev-workflows` 4.75.5, `product-workflows` 3.105.1; the last three were renumbered after this record was measured (section 9).
 
 **Measured at `b448ee39f`**, the branch's head, against its merge base with `origin/main`, `423f720d1`, on 2026-12-23, after the whole-branch review's fix wave and the check of that wave. Every value below was taken on that tree for this record, save where a line names another commit or a review. The workspace `.superpowers/sdd/2026-12-23-docs-drift/` is git-ignored; its files are cited by name.
 
@@ -70,3 +70,7 @@ Traced from Phase 0 to its end on the planted project and on scratch copies, eac
 - **The reader on real pages**: its misses, its false alarms and its cost. Batch 4's decision rests on them.
 - macOS, any git but 2.56.1, a real server as `origin`, and speed on a large repository.
 - The formatter fix through a real lint-staged hook, and formatters other than Prettier.
+
+## 9. After this record: `main` at `290d82597`
+
+Pull request #297 merged while this one's checks ran, and took the numbers 1.129.2, 4.75.4 and 3.104.5. `main` was merged in at 20:55 CET. Seven files conflicted, release files all: each CHANGELOG is `main`'s with this batch's section on top, and the three releases moved to 1.130.1, 4.75.5 and 3.105.1. No text or script of the batch changed. The eight gates pass on the merged tree, and so does `main`'s new `scripts/selftests/hook_isolation_selftest.py`. Sections 1 to 8 stand for the tree they were measured on.

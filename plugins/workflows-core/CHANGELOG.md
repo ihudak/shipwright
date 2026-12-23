@@ -5,7 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.129.2] — 2026-12-23
+## [1.131.1] — 2026-12-23
+
+With `product-workflows` 3.106.0; nothing breaks where one side lags.
+
+### Changed
+
+- **The PRD format says that a requirement can change with its own text untouched**: where a new or changed one overrides, narrows or widens it, or makes an exception to it, it is superseded by one that states what now holds. The specification format has said so since `product-workflows` 3.103.1.
+
+## [1.131.0] — 2026-12-23
+
+With `docs-workflows` 1.58.0, `dev-workflows` 4.76.0 and `product-workflows` 3.105.2.
+
+### Added
+
+- **On GitLab a run can tell whether a merge request is still open, was merged or was closed.** It reads that from `glab`, GitLab's own client, where you have it installed and logged in to that host (`glab auth login --hostname <host>`). Without it, a request that was merged is still recognised, by GitLab's own merge commit, and for any other the run says, as before, that git cannot tell. A handoff that finds nothing new to push now names the open request, or says that it was merged or closed.
+- **`forge.py search`**, for `/promote-decisions`: the merge requests whose title or text holds a text, through `glab` alone. With it that command reads which waiting promotions were merged or closed, and which open requests propose to supersede an ADR, instead of asking you.
+
+### Fixed
+
+- **A blocked run's push to an open merge request no longer says that it was marked a draft where the server takes no push options.** Nothing had marked it; the line now says so.
+- **A branch cut from another one gets a merge request with its own title and text** also where it was pushed earlier, with a commit of its own and no request, and the other branch has since been squash-merged and deleted. GitLab's own title and text were used, and a note named an earlier request that the branch never had. Within an hour of that earlier push the run still takes the careful way, since GitLab may not have caught up yet.
+
+## [1.130.1] — 2026-12-23
 
 With `docs-workflows` 1.57.0, whose new `/docs-drift` lists the finished documentation pages whose sources have changed.
 
@@ -17,6 +39,22 @@ With `docs-workflows` 1.57.0, whose new `/docs-drift` lists the finished documen
 ### Fixed
 
 - Two lists in the shared references were short: `specs-repo-git` §4's, of the commands whose earliest stops record nothing, lacked `/docs-write`, `/docs-verify` and `/docs-capture`, and `followup-emission`'s, of its callers, lacked `/fix`. No command runs differently.
+
+## [1.130.0] — 2026-12-23
+
+With `product-workflows` 3.105.0.
+
+### Added
+
+- **`document-lineage built-inputs` (§10), and `lineage.py resume --built <document>`**: compares the inputs a run reads with the versions the document it rewrites was built on, as that document's own record names them, and lists the items changed, added and withdrawn since. `/product-workflows:create-ard` 3.105.0 is its one caller.
+
+## [1.129.2] — 2026-12-23
+
+You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: `test-notify.sh`, the hook that runs after every Bash call, ran a `json.py` lying in the folder the session works in.** It starts Python three times, and Python started that way imports from the working folder first. So opening a repository that holds such a file, a cloned one included, and letting one Bash command run was enough; no command of this plugin had to be typed. Each start now passes `-I`, which leaves the folder out. `product-workflows` 3.104.5 and `dev-workflows` 4.75.4 fix the same in a hook of their own; update them together.
 
 ## [1.129.1] — 2026-12-23
 
