@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.57.0] — 2026-12-23
 
-With `workflows-core` 1.129.2. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a capture record this one wrote, and its refresh still makes the first mistake under *Fixed*.
+With `workflows-core` 1.130.1. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a capture record this one wrote, and its refresh still makes the first mistake under *Fixed*.
 
 ### Added
 

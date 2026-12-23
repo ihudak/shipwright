@@ -5,13 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.75.4] — 2026-12-23
+## [4.75.5] — 2026-12-23
 
 Pages only; no command changes. With `docs-workflows` 1.57.0.
 
 ### Changed
 
 - The pages on the workflow, roles, session cost, model routing and environment variables name `/docs-workflows:docs-drift`, which lists the finished documentation pages whose sources have changed.
+
+## [4.75.4] — 2026-12-23
+
+### Changed
+
+- **SECURITY: the secret scan before a code commit, and the status and commits shown beside a typed `/implement`, `/vuln` or `/dev-workflows:upgrade`, run no program the repository's `.git/config` names.** A plain `git diff`, `git status` or `git log` runs a file-system monitor, a filter driver, a hook or gpg where that configuration says so. The commands' own git calls outside the scripts still do, so a repository you do not trust is no safer to work in yet.
+- **The secret scan says what it could not read, instead of passing over it**: a submodule, whose own commits it does not read, and, in a run that commits path by path because your tree was not clean, a file git-lfs or another filter covers, which it reads as your work tree holds it, or a path git lists no change to. Its new exit code, 3, stands for no hit with something in doubt; the commit goes ahead, and the `Code repo:` line names each path and why.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), neither read can be made: the scan is reported as not run, and the context beside your prompt says that the status was not read. Update git.
+
+### Fixed
+
+- **SECURITY: the secret scan missed every secret in a file git calls binary, and reported nothing found.** An attribute such as `*.min.js -diff`, a setting, or a byte with the value zero is enough for that. It now reads the text of such a file, UTF-16 and UTF-32 text included.
+- **SECURITY: the secret scan missed a token that touches a letter outside ASCII**, such as a Chinese character, or the byte order mark that PowerShell's `>` writes at the start of a file; and a password in the first line of a marked YAML or `.env` file.
+- **SECURITY: the secret scan did not read a file the run took out of git's index and left on disk**, which a commit made path by path records again.
+- **SECURITY: a `json.py` lying in the folder you work in ran at every prompt you typed**, whatever the prompt said: the hook's Python looked there first. A cloned repository can carry such a file. The hooks of `product-workflows` and `workflows-core` had the same fault, the second after every Bash call; `product-workflows` 3.104.5 and `workflows-core` 1.129.2 fix it, so update all three.
+- **A long line of dotted or dashed text no longer holds the secret scan up**: 100 KB of it took 16 seconds.
+- **The context beside your prompt says `(not read: <why>)` where git does not answer**, where it showed an empty status, as a clean tree does.
 
 ## [4.75.3] — 2026-12-23
 
