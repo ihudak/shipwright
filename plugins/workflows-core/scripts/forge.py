@@ -214,9 +214,9 @@ STATES = {"opened": "open", "locked": "open", "closed": "closed", "merged": "mer
 
 def _glab(at, rest):
     """GitLab's answer about origin's project, asked by glab, the user's own client, with the login it holds for that host;
-    None where it is not installed, holds none, or gave no JSON. It only reads."""
-    host = at["web"].split("://", 1)[1]
-    r = _run(["glab", "api", "--hostname", host, "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
+    None where it is not installed, holds none, or gave no JSON. It only reads. The host is given without a port, which glab
+    refuses there: a server on a port of its own is told to it once, at `glab auth login --api-host`."""
+    r = _run(["glab", "api", "--hostname", at["host"], "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
     try:
         return json.loads(r.stdout) if r and r.returncode == 0 else None
     except ValueError:
@@ -555,7 +555,7 @@ def selftest():
 
         y, _ = world("port", url="https://forge.example:8443/acme/shop.git")
         commit(y, "x/one"), sh(y, "push", "-q", "-o", "merge_request.create", "origin", "x/one", env=env), run("find", "--repo", y, "--branch", "x/one")
-        check("--hostname forge.example:8443 projects/acme%2Fshop/" in open(log).read(), "glab is asked at the origin's own port")
+        check("--hostname forge.example projects/acme%2Fshop/" in open(log).read(), "glab is given the host without its port, which it refuses")
 
         # a push opens a request, and the next one updates it
         commit(w, "design/ACME-1-x")

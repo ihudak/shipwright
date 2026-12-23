@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.27] — 2026-12-23
+
+### Fixed
+
+- **On a Mac, `/security-workflows:scan` no longer takes a finding's file for deleted where its accented name is stored in the decomposed spelling.** On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
+
 ## [0.13.26] — 2026-12-23
 
 ### Changed
