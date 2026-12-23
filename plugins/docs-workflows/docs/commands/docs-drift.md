@@ -98,7 +98,7 @@ Read, the change does not touch the page
 Not compared — this does not mean unchanged
   U-021  docs/reference/refunds-api.md  example-api: the recorded commit is not in this clone
 
-Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where its file is gone, or it comes back on every run
+Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where the path it names is gone, or it comes back on every run
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
 ```
 
@@ -115,7 +115,7 @@ Each page is counted once, and a group with no page is left out. The groups the 
 
 Read the sentence and the change side by side.
 
-- **The page is still right.** Set the `ref` of the evidence entry behind the change to the full commit the report ends with, or take the entry out where its file is gone, and commit the page.
+- **The page is still right.** Set the `ref` of the evidence entry behind the change to the full commit the report ends with, or take the entry out where the path it names is gone, and commit the page.
 - **The page is wrong.** Read step 8 of [the documentation route](../docs-workflow.md) before you edit: what comes first depends on the unit's `status`, and a `verified` page has to be published before you change it. Then correct the page, and set that `ref` too.
 
 Either way the page stops coming back for that change. Until you set the `ref`, every run reads the page again, and pays for the reading again.
