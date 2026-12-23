@@ -112,7 +112,7 @@ It takes the merged and the closed items from the file and leaves every other on
 
 ## Phase 5 — Resume pointers
 
-Where no merged item has a `folder`, go to Phase 7. Otherwise make this call, with one `--folder` for each distinct one:
+Where no merged item has a `folder`, go to Phase 6. Otherwise make this call, with one `--folder` for each distinct one:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" pointers <specs> --folder '<folder>'; printf 'exit: %s\n' "$?"
@@ -190,6 +190,7 @@ What a `none` item needs ends with `, or delete <branch> here and on origin wher
 |---|---|
 | *Stop* was taken in Phase 2 | `run /workflows-core:after-merge again to clean these up — nothing was changed` |
 | *Stop* was taken in Phase 3 | the way on of the question's first line, then `, then run /workflows-core:after-merge again — nothing was changed` |
+| no merged item has a `key`, and step 5 of *After the merge* names a step | that step |
 | no merged item has a `key`, and an item needs something | what the first of them needs, in the state table's order |
 | no item, and a `skipped` entry whose reason asks for something | what it asks for, and where, then `, then run /workflows-core:after-merge again` |
 | no item, and `elsewhere` is not empty | what the first `left for another specs repository` line says to do |

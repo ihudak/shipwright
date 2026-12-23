@@ -189,7 +189,7 @@ A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, 
 - `body`: each item with its outcome and the chapters it changed, each exception with its end, what was refused and what needs an ADR, the rows left out, the test line and the review's verdict;
 - `marks`: `none`.
 
-The commit, the consent, the push and the way back to the default branch are that section's, save its step 6's question where the review still says `BLOCK`: `choices: ["Keep the commit local — I'll look at it first (Recommended)", "Push the branch and open a pull request anyway"]`, the body then opening with the findings left.
+The commit, the consent, the push, the branch's record for `/workflows-core:after-merge` with the line that follows it, and the way back to the default branch are that section's, save its step 6's question where the review still says `BLOCK`: `choices: ["Keep the commit local — I'll look at it first (Recommended)", "Push the branch and open a pull request anyway"]`, the body then opening with the findings left.
 
 ## 10. Standards from documents
 
@@ -230,5 +230,5 @@ The repository's tests, as §8 step 1 runs them. Then §8 step 2's dispatch, wit
 - Never edits an ADR's body or status, never merges, never force-pushes.
 - Never writes a rule nobody decided: each cites its source, and a chapter takes the part of a decision it needs, no stronger and no weaker.
 - Never takes a rule from an ADR that is not `accepted` on the default branch.
-- Writes nothing before §6's *Go ahead*, and nothing outside `<root>` but temporary files; the specs repository gets the run's session bookkeeping alone.
+- Writes nothing before §6's *Go ahead*, and nothing outside `<root>` but temporary files and the record of the branch it pushed (`workflows-core:architecture-promotion` §11.1 step 6), which stands outside every repository; the specs repository gets the run's session bookkeeping alone.
 - Never reports a check as passed that did not run.

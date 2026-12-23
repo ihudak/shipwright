@@ -63,7 +63,7 @@ A record is written after every successful push of a handoff, whether the run op
 - the specs handoff: `specs_git_handoff.py`, and `workflows-core:phase-handoff` §2.5 and §2.6 for a handoff made by hand;
 - the code handoff: `dev-workflows:code-handoff` §2.5 and §2.6 (`/implement`, `/fix`, `/upgrade`, `/vuln`);
 - the docs handoff: `docs-workflows:finish-and-handoff` §3, and `/document`'s own copy of its push in Phase 8.5;
-- architecture promotion: `workflows-core:architecture-promotion` §11.1.
+- the architecture repository's branch: `workflows-core:architecture-promotion` §11.1 (`/promote-decisions`, `/apply-decisions`, `/init-architecture`).
 
 One `workflows-core` script writes, lists and removes records. Other plugins reach it through a `workflows-core` skill, as they reach `origin-url`.
 
@@ -165,6 +165,7 @@ The commit is built from the default branch's tree and pushed as `cleanup/resume
   - **It has not:** the checks belong before its merge, as `/dev-workflows:conformance <EPIC>` and `/security-workflows:scan <EPIC>` (Dev). A PRD built whole gets the scan alone there, and no word on conformance, since its conformance run traces what has merged. The unit's next step is the first of them that has not run, or else that merge.
 - **Then the step forward.** The unit's open items in the folder's open resume pointers: the *Next step* line, and the carry-forward items that name the unit, since another Epic's later run moves an item there. A command a later run of this work has run already is dropped, and so is a wait for a branch this run found merged. A scan by the unit's key works only before its code merges, so where no answer says whether that has happened, it is printed with that condition and the form that works afterwards. Any other condition stays: the command is printed with it, and is the next step only where none without a condition is left.
 - **No such item:** `next-phase-offer`'s routing for the unit's newest merged command that has one, and its key, as it stands after the merge: the remaining Epics, then the PRD-level steps. Where the routing depends on an outcome the record does not hold, print each branch with its condition ("where the verdict was SUPPORTED: …") rather than guess one.
+- **Work with no key:** the pull requests of `/init-architecture`, `/harvest-decisions`, `/promote-decisions` and `/apply-decisions`. What follows is by the recorded command, as each command's own report says it: `ARCHITECTURE_REPO_PATH` to set, the harvest, the promotion and the application in that order, `/promote-decisions` again once its ADRs are decided. Each branch that rests on what only that run's report holds is printed with its condition. It leads only where no unit has a next step.
 - **`next-phase-offer` gains an after-merge section** that holds these rules, so the routing keeps one home.
 - **Context:** `session-hygiene` §2's rule, comparing the recorded command's role with the next command's: same role `/compact`, different role `/clear`.
 - **Several units:** the most recent that has a next step leads, and the others get one line each.

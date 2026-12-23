@@ -164,7 +164,7 @@ array carries every option.
 
 What `/workflows-core:after-merge` prints as the next step, on a run that found a pull request merged. Its only sources are its own calls' JSON — `check`'s items, `next`'s answers and `settle`'s repositories — and the files the routing graph has it read. Each command is printed, with its role, for the user to type. No offer here carries a `<merge-clause>`: step 1 says which merge comes first. `<default-ref>` below is the `default_ref` of a `specs` item, or `origin/HEAD` where there is none.
 
-**A unit** is the `key` of one or more merged items whose `folder` is not null: an Epic where `folder` and `unit_folder` differ, a PRD where they are the same. Any other merged item gets no step. `check` prints its items oldest first, so **the newest** of several is the last it printed. Take the units by their newest item, the newest first. Each gets the lines of step 2, and its **step forward** from the first of steps 2, 3 and 4 that leaves one. **The lead** is the first unit that has a step forward: it gets `Next:` and what goes under it. Each other unit gets one line below, `<KEY>: <its step forward>`, or `<KEY>: nothing follows in the pipeline`.
+**A unit** is the `key` of one or more merged items whose `folder` is not null: an Epic where `folder` and `unit_folder` differ, a PRD where they are the same. Any other merged item gets no step but step 5's. `check` prints its items oldest first, so **the newest** of several is the last it printed. Take the units by their newest item, the newest first. Each gets the lines of step 2, and its **step forward** from the first of steps 2, 3 and 4 that leaves one. **The lead** is the first unit that has a step forward: it gets `Next:` and what goes under it. Each other unit gets one line below, `<KEY>: <its step forward>`, or `<KEY>: nothing follows in the pipeline`.
 
 **A unit's recorded command** is the `command` of its newest merged item whose command this table names. The lane is the `next-phase-offer` part that holds a command's routing graph, the role who runs it; a command the table does not name is printed without one:
 
@@ -179,6 +179,7 @@ What `/workflows-core:after-merge` prints as the next step, on a run that found 
 | `/dev-workflows:conformance` | `dev` | Dev on an Epic, PE on a PRD |
 | `/security-workflows:scan` | `dev` | Dev on a key, Security Engineer on a repository path |
 | `/docs-workflows:release-notes` | `dev` | PM where no `specification.md` or `design.md` stands under the PRD folder, Dev otherwise |
+| `/product-workflows:init-architecture`, `/product-workflows:harvest-decisions`, `/product-workflows:promote-decisions`, `/product-workflows:apply-decisions` | none: step 5 | PA |
 
 **1. Which merge comes first.** An unmerged item's **merge** is `merge <url>` where it is `open`, `merge <branch>` where it is `none`, or `see that <branch> is merged` where its `host_answer` is not `answered`, and `bring <merged_into> into <default>` where it is `merged-elsewhere`. Before any command below is printed, look for a `specs` item in one of these states, by its key:
 
@@ -224,7 +225,18 @@ The first command left under no condition is the step forward. Each other comman
 
 The step forward is the command under no condition that the line recommends, or else the first it lists; where every one is under a condition, the first, step 3's before step 4's. One the line calls optional is the step forward only where nothing else is left. The others go under it too, those that share a condition on one line.
 
-**`Next:`** is the lead's step forward. Where no unit has one, it is `nothing follows in the pipeline`, or, where no merged item has a `command`, `the next command cannot be told — no record names the command this work came from`.
+**5. The architecture commands' work carries no key.** For the merged items without one, the newest first and each recorded command once, what follows is, each command for the PA:
+
+| Recorded command | What follows, in this order |
+|---|---|
+| `/product-workflows:init-architecture` | `set ARCHITECTURE_REPO_PATH='<repo_path>' in your shell profile`; `where the specs repository holds an ARD:` `/product-workflows:harvest-decisions` there, then `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` in `<repo_path>` |
+| `/product-workflows:harvest-decisions` | `where there is an architecture repository, in it:` `/product-workflows:promote-decisions`, then `/product-workflows:apply-decisions` |
+| `/product-workflows:promote-decisions` | `/product-workflows:promote-decisions` again, which records what became of the ADRs; `once an ADR is accepted:` `/product-workflows:apply-decisions` |
+| `/product-workflows:apply-decisions` | `where it settled an ARD's review:` `/product-workflows:create-ard` for that ARD; `where it asked for an ADR:` `/product-workflows:promote-decisions`; `where it left rows out:` `/product-workflows:apply-decisions` again |
+
+An unmerged item comes first, in the first form of step 1: one whose branch opens `kb/` before `/product-workflows:harvest-decisions` and `/product-workflows:promote-decisions`, and one `/product-workflows:apply-decisions` recorded before that command, since each stops on it; and one `/product-workflows:promote-decisions` recorded before that command `again`. Each recorded command gets one line below the units', `after <recorded command>: <what follows>`. Where no unit leads and the command's own `Next:` table names nothing else, the first of them leads: its first step is `Next:`, and the others go under it.
+
+**`Next:`** is the lead's step forward. Where nothing leads, it is `nothing follows in the pipeline`, or, where no merged item has a `command`, `the next command cannot be told — no record names the command this work came from`.
 
 **`Context:` comes last.** Compare the role of the lead's recorded command — or else the role in the title of the pointer its step forward came from — with that of each command printed, as `session-hygiene`'s *guidance* part says (its §2): the same role takes `/compact`, another `/clear`, and where both occur, print each with its role. Print none where there is no role or no command to compare, and no `/rename` line.
 
