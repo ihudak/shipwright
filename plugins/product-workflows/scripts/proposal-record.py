@@ -1522,12 +1522,13 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
 
 def case_a_covered_proposal_priced_again_is_told_by_its_record(tmp):
     specs, folder = _slice(tmp)
-    _git(specs, "config", "filter.up.clean", "sed s/Text/TEXT/")
+    os.remove(os.path.join(folder, "grounding", "link.md"))
+    _git(specs, "config", "filter.up.clean", "sed s/Text/T/")  # what stands above the record is shorter there
     _put(os.path.join(specs, ".gitattributes"), "proposal.md filter=up\n")
     prop, rec = _stamped(tmp, specs, folder)
     head = _commit(specs)
     says = lambda ref: check(specs, prop, None, ref=ref)["working_copy"]
-    assert says(head) == "same", says(head)
+    assert says(head) == "same" and check(specs, prop, None, ref=head)["current"] is True, says(head)
     os.utime(prop, (1, 1))
     assert says(head) == "unread", "its record is the commit's, and says nothing"
     _put(os.path.join(folder, "decisions.md"), "# Decided since\n")
@@ -1539,6 +1540,11 @@ def case_a_covered_proposal_priced_again_is_told_by_its_record(tmp):
     _put(rec, record(specs, folder, None, [], ref=head))
     stamp(prop, rec)
     assert says(head) == "current", "priced again, and not landed"
+    # what git-lfs stores holds no record to compare with
+    _git(specs, "config", "filter.up.clean", "echo version https://git-lfs.github.com/spec/v1; cat >/dev/null")
+    head = _commit(specs)
+    os.utime(prop, (3, 3))
+    assert check(specs, prop, None, ref=head) == {"basis": "none", "reason": "no-record", "working_copy": "unread"}, check(specs, prop, None, ref=head)
 
 
 def case_what_a_partial_clone_lacks_is_never_read_as_not_there(tmp):
@@ -1600,7 +1606,26 @@ def case_a_repository_git_does_not_read_is_not_taken_for_none(tmp):
         refused("does not read")
         os.rename(other, os.path.join(specs, ".git", part))
     shutil.rmtree(os.path.join(specs, ".git"))
-    os.mkdir(os.path.join(specs, ".git"))  # empty, which git passes over
+    os.symlink(os.path.join(tmp, "nowhere"), os.path.join(specs, ".git"))
+    refused("does not read")
+    os.remove(os.path.join(specs, ".git"))
+    os.makedirs(os.path.join(specs, ".git", "hooks"))  # no part of a repository
+    _open.cache_clear()
+    # a damaged repository above is this one's, save past the place where git stops looking
+    _put(os.path.join(tmp, ".git", "HEAD"), "garbage")
+    os.environ["GIT_CEILING_DIRECTORIES"] = os.path.realpath(tmp)
+    _open.cache_clear()
+    assert "prd.md " in record(specs, folder, None, [], ref="HEAD")
+    del os.environ["GIT_CEILING_DIRECTORIES"]
+    refused("does not read")
+    own = globals()["_device"]
+    globals()["_device"] = lambda path: len(path) < len(os.path.realpath(specs))  # what is above is another file system
+    _open.cache_clear()
+    try:
+        assert "prd.md " in record(specs, folder, None, [], ref="HEAD")
+    finally:
+        globals()["_device"] = own
+    shutil.rmtree(os.path.join(tmp, ".git"))
     _open.cache_clear()
     # in no repository, with a filter the operator's own configuration defines, as git-lfs's is
     _put(os.path.join(specs, ".gitattributes"), "*.md filter=up\n")
@@ -1945,15 +1970,24 @@ def _in_repository(specs):
     return run.stdout.strip() == b"true"
 
 
+def _device(path):
+    return os.stat(path).st_dev
+
+
 def _dot_git(folder):
-    """The nearest .git at the folder or above it that holds anything, or None."""
+    """The nearest .git at the folder or above it that is no empty folder's: one that holds a part of a repository, or is
+    a file or a link; None where there is none before the place where git itself stops looking, another file system or a
+    folder of GIT_CEILING_DIRECTORIES."""
+    ceilings = {os.path.realpath(at) for at in os.environ.get("GIT_CEILING_DIRECTORIES", "").split(os.pathsep) if os.path.isabs(at)}
+    device = _device(folder)
     while True:
         at = os.path.join(folder, ".git")
-        if os.path.isfile(at) or os.path.isdir(at) and os.listdir(at):
+        if os.path.lexists(at) and (not os.path.isdir(at) or any(os.path.lexists(os.path.join(at, part)) for part in ("HEAD", "objects", "refs"))):
             return at
-        if os.path.dirname(folder) == folder:
+        above = os.path.dirname(folder)
+        if above == folder or above in ceilings or _device(above) != device:
             return None
-        folder = os.path.dirname(folder)
+        folder = above
 
 
 class RefTree:
@@ -2425,8 +2459,9 @@ def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
             own = _check_text(specs, os.path.dirname(proposal), mine, brd_key, commit)
         except UnicodeError:
             return rest
+        landed = parse(text, brd_key is not None)
         if own["basis"] == "content" and own["current"] and (
-                differs or parse(mine, brd_key is not None) != parse(text, brd_key is not None)):
+                differs or landed["status"] == "ok" and parse(mine, brd_key is not None)["entries"] != landed["entries"]):
             return "current"
     return rest
 

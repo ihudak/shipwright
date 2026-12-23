@@ -665,7 +665,8 @@ def inventory(clones):
         except Abort:  # it ends at the first file a partial clone lacks, so each is looked at by itself
             for p in files:
                 folders = p.split("/")[:-1]
-                if not p.endswith((".yml", ".yaml")) or _reader(p)[0] or any(d.startswith(".") for d in folders) and not _vendored(folders, held, vendors)[0]:
+                fetched, known = _vendored(folders, held, vendors)
+                if not p.endswith((".yml", ".yaml")) or _reader(p)[0] or known or not fetched and any(d.startswith(".") for d in folders):
                     continue
                 try:
                     if re.search(r"(?m)^[^a-zA-Z0-9#\s-]{0,4}services[\"']?[^\S\n]*:", _show(clone, sha, p)):
@@ -1351,7 +1352,7 @@ def selftest():
 
         # git runs nothing the configuration names, and what a clone lacks is said, never read as not there
         r, want = scan({"package.json": '{"dependencies": {"vue": "1"}}', "svc.yml": "services:\n  a:\n    image: redis:7\n", "x/a.yml": "a: 1\n", "x/b.yaml": "b: 1\n", "x/pod.yml": "spec:\n  image: nginx:1\n",
-                         "lib/vendor/z/odd.yml": "services:\n  a:\n    image: x\n", ".github/w.yml": "a: 1\n", "README.md": "x"})
+                         "lib/vendor/z/odd.yml": "services:\n  a:\n    image: x\n", ".github/w.yml": "a: 1\n", "node_modules/p/x.yml": "a: 1\n", "README.md": "x"})
         check(sorted(said(want)) == ["redis", "vue"] and want["problems"] == [] and [u["path"] for u in want["unread"]] == ["lib/vendor/"], "inv_plain: %r" % want)
         put(tmp, {"lab/x": "", "labs/x": "", "sub/f": "x"})
         clones, fetched = H.lab_partial(r, os.path.join(tmp, "labs"))

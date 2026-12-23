@@ -2252,7 +2252,7 @@ def selftest():
         shapes = ("https://u:%s@h.example/o/r.git", "https://%s@h.example/o/r", "https://u:%s@h.example", "https:/u:%s@h.example/o/r.git", "u:%s@h.example/o/r.git",
                   "u:%s@h.example:o/r.git", "%s@h.example:o/r.git", "ssh://git:%s@h.example:22/o/r.git")
         for url in [shape % ("SECRET%sSECRET%sSECRET" % (a, b)) for shape in shapes for a in odd for b in odd] + [
-                "https://h.example/o/r.git?private_token=SECRET", "https://h.example/o/r.git#SECRET", "https://h.example/o/r.git?x=a@SECRET", "ext::sh -c SECRET@h/x"]:
+                "https://h.example/o/r.git?private_token=SECRET", "https://h.example/o/r.git#SECRET", "https://h.example/o/r.git?x=a@SECRET", "https://h.example:8443", "https://h.example", "ext::sh -c SECRET@h/x"]:
             got = _path_in(url)
             check(got in (None, "o/r"), "a credential in a repository's name: %s: %s" % (url, got))
 
