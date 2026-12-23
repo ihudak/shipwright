@@ -203,7 +203,7 @@ def _default(root, branch):
     if theirs:
         return theirs[0] if len(theirs) == 1 else branch
     others = [b for b in mine if b != branch and not _set_up(root, "refs/heads/" + b)]
-    return others[0] if len(others) == 1 and _set_up(root, "HEAD") else branch
+    return others[0] if others and _set_up(root, "HEAD") else branch
 
 
 def _host(root):
@@ -251,15 +251,16 @@ def state(root):
 # --- the inventory -----------------------------------------------------------------------
 
 UNREAD_RE = re.compile(r"(^|/)(go\.mod|pom\.xml|build\.gradle(\.kts)?|build\.sbt|Cargo\.toml|Gemfile|Pipfile|Podfile|Package\.swift|pubspec\.yaml"
-                       r"|mix\.exs|setup\.(py|cfg)|environment\.ya?ml|deno\.jsonc?|Chart\.yaml|[^/]+\.(cs|fs|vb)proj)$")
-DOCKER_RE = re.compile(r"^(?!.*\.(?:py|js|ts|tsx|go|rb|rs|java|sh|md|txt|json|ya?ml|html?|orig|bak|dockerignore)$)(.+\.)?(Dockerfile|Containerfile)([._-][^/]+)?$", re.I)
+                       r"|mix\.exs|setup\.(py|cfg)|environment\.ya?ml|deno\.jsonc?|Chart\.yaml|[^/]*requirements[^/]*\.txt|[^/]+\.(cs|fs|vb)proj)$")
+DOCKER_RE = re.compile(r"^(?!.*\.(?:sh|md|txt|json|ya?ml|html?|orig|bak|dockerignore)$)(?!dockerfile[._-].*\.?(?:py|js|ts|tsx|go|rb|rs|java)$)"
+                       r"(.+\.)?([Dd]ockerfile|DOCKERFILE|[Cc]ontainerfile)([._-][^/]+)?$")  # Dockerfile.go is an image's, dockerfile.go a program's
 COMPOSE_RE = re.compile(r"^(docker-)?compose[^/]*\.ya?ml$")
 REQUIREMENTS_RE = re.compile(r"(^|/)(requirements([-_.][\w.-]+)?|(dev|develop|development|tests?|testing|lint|docs?|ci|prod|production|base|common|build"
                              r"|min|minimal|optional|extras?|local|runtime)[-_.]requirements|requirements/[^/]+)\.txt$")
 # What a name and a version look like. Anything else can hold an address with a credential in it, and is never repeated.
 NAME_RES = {"npm": re.compile(r"^(@[\w.~-]+/)?[\w.~-]+$"), "composer": re.compile(r"^(php|[\w.-]+/[\w.-]+)$"), "python": re.compile(r"^[\w.-]+$"),
             "container": re.compile(r"^([\w.-]+(:\d+)?/)?[\w.-]+(/[\w.-]+)*$")}
-VERSION_RE = re.compile(r"^[\w.*+~^<>=!|, -]*(@(dev|alpha|beta|RC|stable))?$")
+VERSION_RE = re.compile(r"^[\w.*+~^<>=!|, -]*(#[0-9a-f]{6,40}\b[\w.*+~^<>=!|, -]*)?(@(dev|alpha|beta|RC|stable))?$")
 IMAGE_RE = re.compile(r"^((?:[\w.-]+(?::\d+)?/)?[\w.-]+(?:/[\w.-]+)*)(?::([\w.-]+))?(?:@sha256:[0-9a-f]+)?$")
 DEV_RE = re.compile(r"(^|[-_./])(dev|develop|development|test|tests|testing|lint|docs|ci)($|[-_./])", re.I)
 PIP_RE = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*\(?((?:[<>=!~][^;)]*)?)\)?\s*(?:;.*|@.*)?$")
@@ -407,7 +408,7 @@ def _instructions(text):
             held = held[:-1] + " "
             continue
         if re.match(r"\s*(RUN|COPY|ADD)\s", held, re.I):
-            ends = re.findall(r"(?<!<)<<-?\s*[\"']?(\w+)[\"']?", held)
+            ends = re.findall(r"(?<!<)<<-?\s*[\"']?([A-Za-z_]\w*)[\"']?", held)
         yield at, held.strip()
         held = ""
     if held:
@@ -463,12 +464,15 @@ def _compose(text, path):
                 held.append((tuple(k for _, k in stack), n, m.group(4) or ""))
                 if re.match(r"^(?:[&!]\S+\s+)*[|>][+-]?\d*\s*(#.*)?$", m.group(4) or ""):
                     block = at
-            if re.search(r"[{\[]", bare):
+            value = (m.group(4) or "") if m else re.sub(r"^\s*(-\s+)*", "", ln)
+            if re.match(r"([&!]\S+\s+)*[{\[]", value):  # a bracket further in is text
                 flow = [n, balance, ln, stack[0][1] if stack else ""]
         if flow and flow[1] <= 0:
             if (flow[3] == "services" or flow[3].startswith("x-")) and re.search(r"[{,\s][\"']?image[\"']?\s*:", flow[2]):
                 yield None, None, "a service written as a flow map, which is not read", flow[0]
             flow = None
+    if flow:
+        yield None, None, "a bracket that is never closed: nothing after it was read", flow[0]
     paths = {p for p, _, _ in held}
     services = any(p == ("services",) for p in paths)
     for p, n, v in held:
@@ -872,6 +876,9 @@ def selftest():
         commit(r, {"README.md": "x"})
         git(r, "switch", "-q", "-c", "docs/init-4")
         commit(r, {"index.yaml": "artifacts: []\n", "applied.yaml": "applied: []\n"})
+        git(r, "branch", "another", "trunk")
+        check(look("trunk").get("pending") == ["docs/init-4"], "state_a_third_branch: %r" % look("trunk"))
+        git(r, "branch", "-q", "-D", "another")
         got = look("trunk")
         check((got.get("default"), got.get("sources"), got.get("pending")) == ("trunk", [], ["docs/init-4"]), "state_another_name_on_the_runs_branch: %r" % got)
         r = remote("gone")
@@ -1006,6 +1013,12 @@ def selftest():
         check([(p["file"], p["line"]) for p in out["problems"]] == [("compose.yaml", 16)], "inv_says_a_flow_map: %r" % out["problems"])
         _, out = scan({"package.json": '{"dependencies": {"vue": "^3"}}', "examples/a/package.json": '{"name": "vue"}', "pnpm-workspace.yaml": "\0"})
         check([(t["package"], t.get("own")) for t in out["technologies"]] == [("vue", True)], "inv_an_own_name_is_marked_and_kept: %r" % out)
+        _, out = scan({"compose.yml": "services:\n  a:\n    environment:\n      - RE=^[a-z\n      - PS1=\\[\\e[1;32m\\]$\n      - MSG=it's {x\n      - OK=[1]\n    ports: [\"80:80\"]\n    image: aa:1\n  b:\n    image: bb:2\n", "b/compose.yml": "services:\n  a:\n    ports: [80\n    image: lost:1\n",
+                       "Dockerfile.go": "FROM golang:1.23\nRUN echo $((1<<20))\nFROM alpine:3\n", "Dockerfile.java": "FROM eclipse-temurin:21\n", "dockerfile.py": "from os import path\n", "Dockerfile.md": "From x\n",
+                       "web-requirements.txt": "x\n", "composer.json": '{"require": {"a/b": "dev-master#abc123 as 3.0.x-dev"}}'})
+        check({k: v[1][0] for k, v in said(out).items()} == {"aa": ("1", "compose.yml", 9), "bb": ("2", "compose.yml", 11), "golang": ("1.23", "Dockerfile.go", 1), "alpine": ("3", "Dockerfile.go", 3), "eclipse-temurin": ("21", "Dockerfile.java", 1),
+              "a/b": ("dev-master#abc123 as 3.0.x-dev", "composer.json", 1)}, "inv_loses_nothing_after_an_odd_line: %r" % said(out))
+        check([(p["file"], p["line"]) for p in out["problems"]] == [("b/compose.yml", 3)] and [u["path"] for u in out["unread"]] == ["web-requirements.txt"], "inv_says_where_it_stopped: %r %r" % (out["problems"], out["unread"]))
         a, _ = scan({"package.json": '{"name": "vue"}'}, "a1")
         b, _ = scan({"package.json": '{"dependencies": {"vue": "^3", "z": "catalog:"}}', "pnpm-workspace.yaml": "\0"}, "b1")
         out = cli("--inventory", a, b)[1]
