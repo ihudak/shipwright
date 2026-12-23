@@ -291,16 +291,16 @@ def _open(clone):
         raise Unchecked(WHY_NO_GIT if str(e).startswith("git cannot be run") else WHY_NOT_INERT)
 
 
-def _argv(read, sub, *args):
-    return GR.argv(read, sub, *args, settings=("--literal-pathspecs",))
+def _argv(read, sub, *args, settings=()):
+    return GR.argv(read, sub, *args, settings=("--literal-pathspecs", *settings))
 
 
-def _git_run(read, sub, *args):
+def _git_run(read, sub, *args, settings=()):
     """The read's exit, stdout and stderr, from an argument list and no shell; Unchecked where git cannot start or does
     not answer in time. Its stderr is never printed: it can echo a path, or an address with a credential."""
     limit, budget = _limit()
     try:
-        return subprocess.run(_argv(read, sub, *args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        return subprocess.run(_argv(read, sub, *args, settings=settings), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, env=read.env, timeout=limit)
     except OSError:
         raise Unchecked(WHY_NO_GIT)
@@ -308,9 +308,9 @@ def _git_run(read, sub, *args):
         raise Unchecked(WHY_BUDGET if budget else WHY_GIT_SLOW)
 
 
-def _git(read, sub, *args):
+def _git(read, sub, *args, settings=()):
     """git's stdout; Unchecked on a non-zero exit too."""
-    r = _git_run(read, sub, *args)
+    r = _git_run(read, sub, *args, settings=settings)
     if r.returncode != 0:
         raise Unchecked(WHY_GIT_FAILED)
     return r.stdout
@@ -401,13 +401,18 @@ class Clone:
         per path, never several paths to one call, whose pathspecs interact -- a file under a directory one names
         lists the file in place of the directory. Unchecked where git cannot list it."""
         if path not in self.tree:
-            out = _git(self.read, "ls-tree", "-z", "--full-tree", self.commit, "--", path)
-            self.tree[path] = None
-            for item in out.split(b"\0"):
-                head, tab, name = item.partition(b"\t")
-                fields = head.split()
-                if tab and len(fields) == 3 and name.decode("utf-8", "surrogateescape") == path:
-                    self.tree[path] = (fields[0], fields[1], fields[2].decode("ascii", "replace"))
+            found = None
+            # git on macOS composes a path it is given: a tree can hold it decomposed, and a disk one the tree holds composed.
+            # So it is asked for as spelled, and where that finds nothing as the clone's own setting has it
+            for spelled in (("-c", "core.precomposeunicode=false"), ()) if not path.isascii() else ((),):
+                for item in _git(self.read, "ls-tree", "-z", "--full-tree", self.commit, "--", path, settings=spelled).split(b"\0"):
+                    head, tab, name = item.partition(b"\t")
+                    fields, name = head.split(), name.decode("utf-8", "surrogateescape")
+                    if tab and len(fields) == 3 and (name == path if spelled or path.isascii() else unicodedata.normalize("NFC", name) == unicodedata.normalize("NFC", path)):
+                        found = (fields[0], fields[1], fields[2].decode("ascii", "replace"))
+                if found:
+                    break
+            self.tree[path] = found  # only once git has answered: a call that failed is no absent file
         return self.tree[path]
 
     def filtered(self, path):
@@ -756,6 +761,23 @@ def case_a_cited_line_within_its_file_is_no_miss(tmp):
     assert got["findings"] == 1 and got["entries"] == 4 and got["checked"] == 3, got
 
 
+def case_an_accented_name_is_found_in_either_spelling_git_finds(tmp):
+    """git on macOS composes a path given to ls-tree. A tree can hold it decomposed, and a disk one the tree holds composed."""
+    spelled = "src/a\u0304da\u030c.py"
+    for held, asked in ((spelled, spelled), (unicodedata.normalize("NFC", spelled), spelled), (unicodedata.normalize("NFC", spelled),) * 2):
+        path, _ = _repo(tmp, {"x.txt": "x\n"}, "%d%d" % (len(held), len(asked)))
+        _run_git(path, "config", "core.precomposeunicode", "true")
+        _run_git(path, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (_run_git(path, "rev-parse", "HEAD:x.txt"), held))
+        _run_git(path, "commit", "-q", "-m", "two")
+        sha = _run_git(path, "rev-parse", "HEAD")
+        if held != asked and not _run_git(path, "ls-tree", sha, "--", asked):
+            continue  # a git that composes nothing, as on Linux: the two are two names there
+        got = check(parse_manifest(json.dumps(_manifest([(path, sha)], findings=[_cg("[CG#1]", sha, _e(asked, [1]))]))))
+        assert got["misses"] == [] and got["checked"] == 1, (ascii(held), ascii(asked), got)
+        got = check(parse_manifest(json.dumps(_manifest([(path, sha)], findings=[_cg("[CG#1]", sha, _e(asked + "x", [1]))]))))
+        assert [m["why"] for m in got["misses"]] == ["absent"], got
+
+
 def case_a_line_past_its_files_last_line_is_a_miss(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(10), "src/b.py": _lines_text(3, last_newline=False),
                             "src/empty.py": ""})
@@ -1063,7 +1085,9 @@ def case_a_refused_path_is_never_printed(tmp):
 
 def case_a_clone_git_refuses_is_told_apart_from_one_missing_the_commit(tmp):
     path, sha = _repo(tmp, {"src/a.py": _lines_text(2)})
-    refusing = _fake_git(tmp, "refusing", 'GIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "$GIT" "$@"\n')
+    # under no configuration of this machine's: one that trusts every folder, as GitHub's runners have, refuses none
+    refusing = _fake_git(tmp, "refusing", "GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "
+                         'exec "$GIT" "$@"\n')
     with refusing:
         got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_DUBIOUS, got

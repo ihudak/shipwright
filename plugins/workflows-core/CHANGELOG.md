@@ -5,6 +5,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.132.1] — 2026-12-23
+
+With `product-workflows` 3.106.2, `dev-workflows` 4.76.2 and `security-workflows` 0.13.27; nothing breaks where one side lags.
+
+### Changed
+
+- **`escalation-rules` lets `/design` offer its unspent re-review for a change taken in from an input after the review**, though such a change answers no finding (`dev-workflows` 4.76.2).
+
+### Fixed
+
+- **On a GitLab at a port of its own, `glab` is asked for a merge request's state at all.** It was given the host with the port, which it refuses, so the state stayed unknown. Log it in with `glab auth login --hostname <host> --api-host <host>:<port>`.
+- **`/init-architecture` no longer hands any number of short documents to one agent**: they go together up to 150 KB a dispatch, a further one takes the rest, and the check of the standards is divided the same way.
+- **On a Mac, the specs scripts find a file whose accented name the history holds in the decomposed spelling**, where they look it up in a commit. On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
+
+## [1.132.0] — 2026-12-23
+
+GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.76.1. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
+
+### Changed
+
+- **A file git-lfs covers that something wrote again, and may not have changed, is said to be so.** The preflight still ends at its notice of files that are not the plugin's, as for a changed one, and the notice now says which paths it could not tell; one `git status` of your own settles an unchanged one. A file just checked out or cloned is never named. `specs-git.py status` and `handoff-diff` list such paths under `unread`. A changed file is committed as before, as git-lfs's pointer.
+- **A document a gate checks that a filter covers, once written, stops at the gate**, with the `git status` that tells whether it changed.
+- **Where a filter covers the session files themselves**, as an encrypting filter over the whole repository does, landing them on the default branch from another branch, and the session branch's commit, stop and name the file, which stays in your working tree; a file already so when the run started is left out of the landing instead. The usual commit on the default branch still takes it.
+- **In a partial clone nothing is fetched unasked.** Where a teammate changed a session file you changed too, landing it, replaying it after a rejected push and merging it into the session branch stop, and so does the question whether a branch was squash-merged. The line prints the command that fetches what is missing, `lineage.py fetch`; run it, and the command again. The gates and the search for a key's folder print that command too, in place of a `git log -p` that ran programs the configuration names and missed what only a merge commit holds.
+
+### Fixed
+
+- **SECURITY: no line of these scripts carries a credential out of a git message.** In a partial clone whose origin's URL holds a token, `branch-merged` printed git's error whole, the token with it, while origin refused or could not be reached. Every message that quotes git now has each credential stripped before it is cut to length.
+- **A squash-merged branch is recognised under your own `diff.external`**, which made `branch-merged` answer that it was not merged.
+- **On GitLab, a push with nothing new no longer fails at random.** git died of a broken pipe writing the merge request's text to a server that does not read it then: about 4 times in 100 with a short text, always with one above 64 KB. No text is sent then, and a push that a signal ended is judged by what origin holds.
+- **A partial clone whose remote has a name that is not UTF-8 is known for one**, so a gate no longer reads a folder it lacks as absent.
+- `security-register-format` §5 says when a finding cannot be verified in a partial clone, as `security-workflows`' `register.py` decides it.
+
+### Known limits
+
+- **With a git before 2.31, where your configuration defines a filter or merge driver**, these reads cannot be made, as since 1.129.0: update git.
+
 ## [1.131.1] — 2026-12-23
 
 With `product-workflows` 3.106.0; nothing breaks where one side lags.

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.106.2] — 2026-12-23
+
+With `workflows-core` 1.132.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **`/apply-decisions`: a misspelt heading in an ARD now holds back only what stands under it.** It held back the whole ARD: a statement taken out elsewhere in it was only counted as unknown, and its chapter kept the old text; and an ARD given another name was listed without its earlier answers. A statement edited in the very change that misspells its heading is no longer taken for the earlier form of a similar one, which dropped its answer. What stands under no section, or under a second `# ` heading, is now held back too, and such a heading is named.
+- **`/apply-decisions`: an ADR that is given an `id:` keeps its earlier answer**, and what was answered about a citation of it. It was listed again as if nobody had decided it, and the old entry stayed in `applied.yaml` for good.
+- **`supersedes: "ADR-0001 #3"` means part 3 of ADR-0001.** It also marked ADR-0003 as superseded. The ADR is now read as it stands, with a line that says it is superseded in part. `ADR-0001, #3` and `ADR-0001 and #3` still name two ADRs.
+- **`/apply-decisions` is faster on a large change**: 15 seconds in place of 23 for 3,500 statements edited at once.
+- **`/init-architecture` reads the version of a package from its own workspace's catalog.** A pnpm, Yarn or Bun catalog below the top folder was not read, so a package there got no version or, where the top folder had a catalog too, that one's, which can be another. Where a pnpm workspace's own catalog does not give the version, or writes it in a form that is not read, that is now said. If you ran it on such a repository, check those entries of `radar/radar.yaml`.
+- **On a Mac, `/init-architecture` names the Compose files a partial clone has not fetched.** macOS's git answers there as where none is found, so they were passed over without a word.
+- **On a Mac, `/prd-ground` no longer reports evidence as missing, nor a proposal's record a file, where its accented name is stored in the decomposed spelling.** On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
+
 ## [3.106.1] — 2026-12-23
 
 Nothing breaks beside an older version of another plugin.

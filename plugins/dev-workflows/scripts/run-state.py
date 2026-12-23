@@ -273,9 +273,9 @@ KEYS_LINE = " ".join(k + ("{%s}" % " ".join(d) if isinstance(d, dict) else "") f
 FILLED = ("fable_escalation", "address")
 
 
-# The one redaction rule, and the credential line, as workflows-core's scripts/specs-git.py holds them: this
-# plugin cannot reach that script, so it carries the text byte for byte, as its selftest checks in a checkout of the
-# repository. CREDENTIAL_LINE is workflows-core:session-hygiene §6's credential line; <file> is the file it was found in.
+# The one redaction rule, and the credential line, as workflows-core's scripts hold them -- redact_url and the line
+# specs-git.py, redact_text session-branch.py: this plugin cannot reach those scripts, so it carries the text byte for
+# byte, as its selftest checks in a checkout of the repository. CREDENTIAL_LINE is workflows-core:session-hygiene §6's credential line; <file> is the file it was found in.
 CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
                    "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
                    "rotate it, and remove it from the history of every repository it was pushed to.")
@@ -2601,8 +2601,9 @@ def selftest():
         check("redact-text takes no argument", code == 2 and out == "")
         sg = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(me))), "workflows-core", "scripts",
                           "specs-git.py")
-        if os.path.isfile(sg):  # a checkout of the repository: specs-git.py holds the rule this script copies
+        if os.path.isfile(sg):  # a checkout of the repository: the two scripts hold what this one copies
             mine, theirs = open(me, encoding="utf-8").read(), open(sg, encoding="utf-8").read()
+            quoting = open(os.path.join(os.path.dirname(sg), "session-branch.py"), encoding="utf-8").read()
 
             def text_of(source, name):
                 at = source.find("\ndef %s(" % name)
@@ -2612,9 +2613,9 @@ def selftest():
                 at = source.find("\nCREDENTIAL_LINE = (")
                 return source[at:source.index(")\n", at)] if at >= 0 else None
 
-            check("redact_url, redact_text and CREDENTIAL_LINE are specs-git.py's, byte for byte",
-                  all(text_of(mine, n) is not None and text_of(mine, n) == text_of(theirs, n)
-                      for n in ("redact_url", "redact_text")) and line_of(mine) is not None
+            check("redact_url and CREDENTIAL_LINE are specs-git.py's and redact_text session-branch.py's, byte for byte",
+                  all(text_of(mine, n) is not None and text_of(mine, n) == text_of(source, n)
+                      for n, source in (("redact_url", theirs), ("redact_text", quoting))) and line_of(mine) is not None
                   and line_of(mine) == line_of(theirs))
 
     if failures:

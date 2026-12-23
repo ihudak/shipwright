@@ -398,6 +398,12 @@ jobs:
         # docs-workflows' changelog reminder to what a plain git status says of a page in each state.
         run: python3 scripts/selftests/hook_isolation_selftest.py
 
+      - name: Self-test the runner of the macOS job
+        # run-shipped.py runs every script's self-test on macOS. Its failure modes would pass for a green
+        # job: a test that printed nothing, or one stopped at its time limit, counted as passed, or what
+        # it started left running. This runs it on tests made for it, and none of the shipped ones.
+        run: python3 scripts/selftests/run-shipped.py --selftest
+
       - name: Self-test the acli drift check
         # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
         # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are
