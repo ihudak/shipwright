@@ -48,7 +48,7 @@ flowchart TD
     p6 --> p7["Phase 7 — Verify: public build, internal build, Vale, visibility gate — a failure is reported, never worked around"]
     p7 --> p75["Phase 7.5 — Review gate: docs-scaffold-reviewer @Opus → triage → the orchestrator applies survivors"]
     p75 -.->|"Cancel, verdict kept, or DOCS_INIT_UNRESOLVED_BLOCKER — scaffold left uncommitted"| p85
-    p75 -->|"cleared"| p8["Phase 8 — Finish: ignore test, commit, draft the PR, then one question: push and, on GitHub, open the PR — never merged"]
+    p75 -->|"cleared"| p8["Phase 8 — Finish: ignore test, commit, draft the PR, then one question: push and, on GitHub or GitLab, open the PR — never merged"]
     p8 --> p85["Phase 8.5 — Report"]
     p85 --> tail["Phases 9–11 — Maintenance & feedback, follow-ups, session cost, resume pointer, commit-artifacts"]
 ```
@@ -69,7 +69,7 @@ flowchart TD
 | 8.5 — Report | The consolidated report, including every verification outcome and the next step. |
 | 9–11 — Emitter tail | Session maintenance and feedback, follow-ups, then cost, the resume pointer, and the terminal bookkeeping commit. |
 
-Phase 2 asks for the repositories' paths directly where no directory under `$REPOS_PATH` is a clone to list. Phase 2.5 names the branch by the repository's branch convention and announces it in one line, `Branch: <name>`, without asking you to confirm it. Phase 4 brackets the product name's first letter in the vocabulary so that a sentence or heading opening with it passes Vale's case check. Phase 8's question pushes the branch and, on a GitHub-hosted repository, opens the pull request through `gh`; on any other host it pushes and prints the draft, and a repository the run `git init`ed has no remote, so there it prints the draft and asks nothing.
+Phase 2 asks for the repositories' paths directly where no directory under `$REPOS_PATH` is a clone to list. Phase 2.5 names the branch by the repository's branch convention and announces it in one line, `Branch: <name>`, without asking you to confirm it. Phase 4 brackets the product name's first letter in the vocabulary so that a sentence or heading opening with it passes Vale's case check. Phase 8's question pushes the branch and, on a GitHub-hosted repository, opens the pull request through `gh`, or on a GitLab-hosted one with the push itself; on any other host it pushes and prints the draft, and a repository the run `git init`ed has no remote, so there it prints the draft and asks nothing.
 
 ## Gates
 
@@ -85,7 +85,7 @@ Findings are triaged by the orchestrator before anything is applied: each is ver
 
 ## Outputs
 
-- **The scaffolded repository**, on a branch with one commit and a drafted pull-request message — pushed, its pull request opened on a GitHub-hosted repository, only on your *Push* answer to Phase 8's question. Nothing is merged.
+- **The scaffolded repository**, on a branch with one commit and a drafted pull-request message — pushed, its pull request opened on a GitHub- or GitLab-hosted repository, only on your *Push* answer to Phase 8's question. Nothing is merged.
 - **`.dev-workflows/docs-profile.yml`** — the output the family's other docs-repo commands read: `/docs-serve` reads its `dev_servers` block — whose two commands carry `{port}` where a port would go, so `/docs-serve` can serve either build on another port after a collision or under `--port`, and every consumer substitutes the port it serves on — `/document` reads its content roots and commands, a standalone `/docs-brand` reads its branch-naming pattern, `/docs-write` and `/docs-verify` read its content roots, its build and lint commands, its build configs and its `source_repos[]`, `/docs-capture` its content roots, its `images` block and its `source_repos[]`, `/docs-audit` reads its `source_repos[]` and content roots — and writes `source_repos[]` back where it confirmed a set the profile did not record — and the CI workflow's conditional image step is written against its `images.policy`. `/release-notes`, with diff grounding on, reads only the paths it records the documentation under, which its commit scan, as `/document`'s does, takes as documentation rather than as code.
 - **A session cost entry and any feedback**, filed under `$SPECS_PATH/documentation/<docs-repo-slug>/` — per documentation repository rather than in the pending queue, because a documentation run frequently has no PRD and never will — unless the run found `$SPECS_PATH` misplaced or its environment changed since its preflight, when the entry stays in the run's output. See [Session cost](../reference/session-cost.md).
 

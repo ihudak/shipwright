@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.76.0] — 2026-12-23
+
+With `workflows-core` 1.131.0.
+
+### Added
+
+- **On GitLab, a blocked run that only pushes its branch marks a merge request already open for it as a draft**, as it does on GitHub, where `glab`, GitLab's own client, can say that the request is open. Without `glab` the report says, as before, that it could not tell.
+
 ## [4.75.4] — 2026-12-23
 
 ### Changed

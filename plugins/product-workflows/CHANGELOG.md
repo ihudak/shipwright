@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.105.1] — 2026-12-23
+
+### Changed
+
+- The page of `/promote-decisions` says what `glab`, GitLab's own client, adds for an architecture repository on GitLab, with `workflows-core` 1.131.0. Nothing breaks beside an older one: the run then asks you, as before.
+
 ## [3.105.0] — 2026-12-23
 
 Install with `workflows-core` 1.130.0: beside an older one, refining an ARD stops at Phase 2.
