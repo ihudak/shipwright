@@ -257,24 +257,44 @@ Where neither the folder nor `own_commit` holds one, stop — a plain stop with 
 
 - **`run_phase`.** `/release-notes` runs at two points in a PRD's life, and Phase 1's diff-grounding
   question and the `${CLAUDE_PLUGIN_ROOT}/references/release-note-types.md` §4 documentation-link rule
-  both depend on which. Reuse the existing signal from `workflows-core:cost-emission` §7 — resolve the
-  PRD's specs dir by calling `resolve-address <PRD>` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), then glob it for `specification.md` and `design.md`. A `misrooted` status stops the run with §3's `SPECS_PATH_INSIDE_TREE` message, and a `misnamed` one with its `ADDRESS_FOLDER_NAME` message, and neither is ever read as *neither present*, though step 1's resolution, which runs the same checks on either address form, has already stopped any run the first would reach, and any run whose PRD folder is on the path it resolved. That entry point searches every level §3 bounds and carries §5's legacy fallback; `workflows-core:addressing` §7 records why this command is one of its adopters.
-  A flat glob alone would also be **narrower than the signal this step says it reuses**: cost-emission
-  §7 defers to the specs-dir matching `workflows-core:feedback-emission` and
-  `workflows-core:followup-emission` perform, whose pattern already spans both levels.
+  both depend on which. The signal is the one `workflows-core:cost-emission` §7 names — whether any
+  `specification.md` or `design.md` stands under the PRD's specs dir, at any level — read here as the
+  default branch holds that dir, whatever branch HEAD stands on, so a file nobody has landed decides
+  no stage.
+
+  **First, where `$SPECS_PATH` is set, call `resolve-address <PRD>`** (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), for its two stops, and for the folder it finds where there is no other copy (next). A `misrooted` status stops the run with §3's `SPECS_PATH_INSIDE_TREE` message, and a `misnamed` one with its `ADDRESS_FOLDER_NAME` message, and neither is ever read as *neither present*, though step 1's resolution, which runs the same checks on either address form, has already stopped any run the first would reach, and any run whose PRD folder is on the path it resolved. That entry point searches every level §3 bounds and carries §5's legacy fallback; `workflows-core:addressing` §7 records why this command is one of its adopters.
+
+  **Where there is no other copy**, in the cases *Where there is no other copy*, above, lists, the
+  folder's own files decide:
+  - **`$SPECS_PATH` set** → glob the folder `resolve-address` found for the two files, at every level
+    under it, and take *neither present* or *either present* below. Where it found none →
+    `run_phase: pm`, the default that fabricates no link.
+  - **`$SPECS_PATH` unset** — an `@<path>` run, which needs no specs tree, so there is no tree for
+    `resolve-address` to search → glob the PRD folder step 1 carried, and each `EPIC-` folder directly
+    under it whose name is in `workflows-core:addressing` §2's class (checked as text for a `'`, then
+    with that section's program; a folder outside it is not read), for the same two files, and take
+    the same two rows, never that default, which recommends the PRD alone.
+
+  **Everywhere else, list the PRD folder step 1 carried as `<default-ref>` holds it**, at every level:
+  `GIT_NO_LAZY_FETCH=1 git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -r --name-only '<default-ref>' -- './<P>/'`,
+  `<P>` that folder's path relative to `$SPECS_PATH`, each `'` in it written `'\''`. A line names one
+  of the two files where what follows its last `/` is, whole, `specification.md` or `design.md`,
+  whatever folder that is in: the PRD folder, an `EPIC-` folder, or a legacy Epic folder whose name
+  carries no prefix. Like the read *Whether a commit holds the file*, above, gives, it reads trees and
+  no file's text. **Where it exits other than 0** — in a partial clone that lacks one of those trees,
+  say — a line it did print still counts; where none names either file, the stage is `pm`, the same
+  default, and the run prints
+  `Stage: git could not list <P> on <default-ref> here (<error>), so this run cannot tell whether a specification or a design has landed, and drafts at the PM stage. If one has, cancel and re-run once git can read that folder.`
 
   - **neither present** → `run_phase: pm`. The feature is not built and its documentation does not
     exist yet, so the note carries no documentation link and the command never asks for one.
   - **either present** → `run_phase: dev`. The author may supply a redirect short link that will later
     point at the page `/document` publishes.
-  - **`$SPECS_PATH` unset** — an `@<path>` run, which needs no specs tree, so there is no tree for
-    `resolve-address` to search → glob the PRD folder step 1 carried, and each `EPIC-` folder directly
-    under it whose name is in `workflows-core:addressing` §2's class (checked as text for a `'`, then
-    with that section's program; a folder outside it is not read), for the same two files, and take the row above that applies.
-  - **The dir missing** → `run_phase: pm`, the default that fabricates no link. It also recommends
-    the PRD alone, which is why the row above globs the folder it has rather than fall to this one.
 
-  This is the same inference `emit-cost` applies in Phase 11 where a specs tree is set; do not add a question for it.
+  `emit-cost` applies the same inference in Phase 11, but to the folder as the working tree holds it,
+  so the two can differ: where the only specification or design is in the working tree, this run
+  drafts at the PM stage and its cost is filed as the dev's, and where the only one is on the default
+  branch, the other way round. Do not add a question for either.
   Phase 6 hands this value to the writer and never resolves it again.
 - **The conformance records.** `/dev-workflows:conformance` writes `_conformance.md` into the folder
   it checked — an Epic folder, or a PRD folder — recording, per requirement, whether the code it
@@ -471,9 +491,39 @@ here is asked, and no record is written.
    are the ones §4 names for this run's scope — the focus Epic's where `focus_key` is set, and,
    where it is null, **the PRD folder's and every `EPIC-` folder's**, since a whole-key match on the
    PRD's key does not reach the Epic keys `/product-workflows:epics` mints by extending it, and
-   never reached an Epic's `workitem_key` — each read off a folder this run resolved or listed;
+   never reached an Epic's `workitem_key` — each read off a folder this run resolved or listed, from the
+   copy the next paragraph names;
    **nothing is parsed out of a commit message.** This is what finds work the plugin did not do — a commit written by hand
    after a session ended, a colleague's push, a follow-up nobody ran a command for.
+
+   **Which copy each token is read from.** Where `focus_key` is null, the `EPIC-` folders are those
+   directly under the PRD folder in the working tree and on `<default-ref>` together — there, the ones
+   `GIT_NO_LAZY_FETCH=1 git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d --name-only '<default-ref>' -- './<P>/'`
+   lists, `<P>` the PRD folder's path relative to `$SPECS_PATH`, a line naming one only where it is,
+   whole, `<P>/` followed by one path component — each name held to `workflows-core:addressing` §2's
+   class as Phase 0 holds it. A folder's key is read off its carrier, as §4 says. Its `workitem_key` is
+   the field of that name in the frontmatter of its `prd.md`, for the PRD folder, or its `epic.md`, for
+   an Epic folder, **as the copy this run reads holds it, never as an uncommitted file does**:
+   `<default-ref>`'s, by the `git show` this phase reads a document with, or, for `prd.md` where
+   Phase 0 settled an `own_commit`, that commit's (*The PRD's own branch*, above). A folder whose file
+   that ref or commit lacks, one only the working tree holds among them, or whose copy has no such
+   field, gives its key alone. An Epic folder only `<default-ref>` holds takes its key from that ref's `epic.md`
+   too, and gives no token where the ref holds none there. Each `epic.md` read here takes this phase's
+   `Landed copy:` lines, as any document it reads does, on a run with `focus_key` null too. Where there
+   is no other copy, in the cases this phase lists above, the working tree's folders are all there are,
+   and each folder's own file is read.
+
+   **Where git cannot read one, the run says so in one line and goes on.** Whether `<default-ref>` holds
+   the file is read from its trees, by the command Phase 0's *Whether a commit holds the file* gives,
+   `<path>` in place of `<prd-path>`. Where it does and the `git show` fails — in a partial clone that
+   never fetched its text and cannot reach `origin`, say — or a tree on the way to it is missing, which
+   `workflows-core:phase-handoff` §3.6's *A partial clone* tells from an absent file, the folder's key
+   is its one token, and the run prints
+   `Scan tokens: <path> could not be read on <default-ref> (<error>), so <KEY> is that folder's one token — a commit that names only its workitem_key is not found.`
+   For an Epic folder only `<default-ref>` holds, whose key is in that same file, the line ends
+   `so that folder gives no token.` in place of what follows `(<error>), `. Where the listing of the
+   Epic folders on `<default-ref>` fails, the working tree's are taken, and the run prints
+   `Scan tokens: git could not list <P> on <default-ref> (<error>), so an Epic folder only that branch holds gives no token.`
 
    **The note boundary binds this source too** (§4): drop every commit whose SHA a block in the
    records read names, covered or not, and every commit in the read set of an earlier note covering
