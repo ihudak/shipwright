@@ -98,7 +98,7 @@ no-default, or the specs repository's specs-misplaced or specs-no-default.
 compare prints:
 
   {"schema": 1, "today": <date>, "branch": <name>|null, "commit": <id>|null, "backlog_clean": <bool>|null,
-   "finished": <n>, "drafted_release": <n>, "stale": <n>,
+   "finished": <n>, "drafted_release": <n>, "stale": <n>, "stale_units": [{"id": <id>, "release": <bool>}...],
    "clones": [{"source": <k>|null, "repo": <text>|null, "clone": <path>|null, "branch": <name>|null,
                "commit": <id>|null, "date": <YYYY-MM-DD>|null, "how": <how>|null, "why": <word>|null}...],
    "pages": [{"k": <n>, "id": <id>, "page": <text>|null, "priority": <text>|null, "status": <status>,
@@ -115,7 +115,8 @@ compare prints:
 branch and commit are the documentation repository's own: branch null where HEAD is detached, commit null where it has
 none. backlog_clean is whether git tracks the backlog and it is committed as it stands, null where git does not answer or
 cannot tell, as of a page (page(), below).
-finished, drafted_release and stale are pages'.
+finished, drafted_release and stale are pages'. stale_units holds the units that stale counts, in the backlog's order,
+release whether the unit's page is a What's new page.
 
 clones holds sources.json's, in its order, and then the specs repository's, the one whose source is null, where that is
 not null. repo is the source's name, or the last segment of the specs repository's path, null where sources.json gives
@@ -342,7 +343,9 @@ more" after the last one counts the others; the 3 are those whose sentence says 
 causes, and then those whose does not, but where causes put the page in its group, one of those is always named. A page
 read is never listed as untouched where a change of it was not shown. The first line counts the finished pages, and the
 drafted What's new pages where there is one, and says that no page could be compared in full where every page is at
-not-compared or no-evidence, or there is none. After the groups stand the pages past their review_by, or whose review_by
+not-compared or no-evidence, or there is none. The last of the counts is of stale_units, with the ids of the first 10,
+STALE_NAMED in the code, a What's new page's followed by (What's new), and how many more there are: a person has marked
+those pages and no command has corrected them yet. After the groups stand the pages past their review_by, or whose review_by
 is no date, wherever they are counted; and each repository in which a page has a change, shown or not, or a renamed
 file, and the specs repository where a What's new page that differs is not own, with today's commit, whole, since a
 person sets the entries of such pages to it. After what the reader said, or that it gave no answer that holds, with its
@@ -428,8 +431,8 @@ backslash stands in it, where its last line does not close it, or where anything
 
 chosen(units, ids, surfaces) gives a dictionary: finished, the units at verified or published, of those ids names or,
 where ids is empty, of all; drafted_release, those at drafted whose surface is, in surfaces, of kind release; looked,
-the two together; and stale, unknown and other_status, as pages prints them. The first three are in the order a run
-takes the pages: the lowest priority first, one that is no number last, then file order.
+the two together; stale, those at stale, in file order; and unknown and other_status, as pages prints them. The first
+three are in the order a run takes the pages: the lowest priority first, one that is no number last, then file order.
 
 page(top, unit) gives {"why": <word>} for a page the program does not take, by the first of these that applies, the
 words' sentences being SAYS's:
@@ -877,15 +880,15 @@ def _release(unit, surfaces):
 def chosen(units, ids, surfaces=()):
     """The units a run is asked for: every one, or, where `ids` holds any, the ones it names. looked, those whose pages
     it looks at, in the order it takes them: finished, those at a finished page's status, and drafted_release, those at
-    drafted whose page is a What's new page, each in that order; stale, how many are at stale; unknown, each id no unit
-    holds; and other_status, {id: status} of each named unit that is not looked at."""
+    drafted whose page is a What's new page, each in that order; stale, those at stale, in file order; unknown, each id no
+    unit holds; and other_status, {id: status} of each named unit that is not looked at."""
     named = [u for u in units if not ids or u["id"] in ids]
     held = {u["id"] for u in units}
     looked = sorted((u for u in named if u["status"] in FINISHED or (
         u["status"] == "drafted" and _release(u, surfaces) is not None)), key=_priority)
     return {"looked": looked, "finished": [u for u in looked if u["status"] in FINISHED],
             "drafted_release": [u for u in looked if u["status"] not in FINISHED],
-            "stale": sum(1 for u in named if u["status"] == "stale"),
+            "stale": [u for u in named if u["status"] == "stale"],
             "unknown": [i for i in ids if i not in held],
             "other_status": {u["id"]: u["status"] for u in named if ids and u not in looked}}
 
@@ -1147,7 +1150,7 @@ def cmd_pages(top, ids):
     return 0, {"shape": "ok", "schema_version": held["schema_version"],
                "duplicates": [i for i in twice if BL._unit_id(i)],
                "duplicates_outside_class": sum(1 for i in twice if not BL._unit_id(i)),
-               "finished": len(got["finished"]), "drafted_release": len(got["drafted_release"]), "stale": got["stale"],
+               "finished": len(got["finished"]), "drafted_release": len(got["drafted_release"]), "stale": len(got["stale"]),
                "unknown": got["unknown"], "other_status": got["other_status"],
                "sources": [{"source": k, "repo": s["repo"], "path": s["path"], "code": s["repo"] in code}
                            for k, s in enumerate(held["sources"]) if s["repo"] in wanted and holds[s["repo"]] == 1],
@@ -1881,7 +1884,8 @@ def cmd_compare(top, work, today, ids):
         row["causes"].append(dict(_why("past-twenty"), id=row["id"]))
     return 0, {"schema": 1, "today": today, "branch": branch[len("refs/heads/"):] or None,
                "commit": BL._oid(git(top, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")), "backlog_clean": clean,
-               "finished": len(got["finished"]), "drafted_release": len(got["drafted_release"]), "stale": got["stale"],
+               "finished": len(got["finished"]), "drafted_release": len(got["drafted_release"]), "stale": len(got["stale"]),
+               "stale_units": [{"id": u["id"], "release": _release(u, held["surfaces"]) is not None} for u in got["stale"]],
                "clones": [r.row for r in repos.values()], "pages": pages}
 
 
@@ -2348,6 +2352,18 @@ def _changed_at(row):
                                for one in cause.get("clones", [cause] if "clone" in cause else []))]
 
 
+STALE_NAMED = 10  # the units at stale that the report names; the others are counted there
+
+
+def _stale_named(units):
+    """What the counts say of the units at stale, `units` as compare gives them, after how many they are: the ids of
+    STALE_NAMED of them, a What's new page's told from the others, since another command takes it."""
+    names = [_shown(unit["id"]) + " (What's new)" * unit["release"] for unit in units]
+    if len(names) > STALE_NAMED:
+        names[STALE_NAMED:] = ["%d more" % (len(names) - STALE_NAMED)]
+    return "more already stale, not looked at: " + " and ".join(filter(None, (", ".join(names[:-1]), *names[-1:])))
+
+
 def cmd_report(work):
     got = _found(work)
     listed = {key: [] for key, *_ in GROUPS + COUNTED}
@@ -2361,7 +2377,7 @@ def cmd_report(work):
     blocks = [[_first_line(got), *_columns([(_repo_name(got, row), _fetched(row)) for row in got["clones"]])]]
     counts = [[(len(listed[key]), one if len(listed[key]) == 1 else more) for key, one, more, _ in GROUPS],
               [(len(listed[key]), text) for key, text in COUNTED],
-              [(got["stale"], "more already stale, not looked at")]]
+              [(len(got["stale_units"]), _stale_named(got["stale_units"]))]]
     counts = [["%d %s" % (n, text) for n, text in line if n] for line in counts]
     blocks.append(["  " + " \u00b7 ".join(line) for line in counts if line])
     for key, _, _, heading in GROUPS:
@@ -4601,7 +4617,8 @@ def case_compare_object(tmp):
     marks = {"indent": 4, "blocked": False, "reason_line": False}
     not_taken = dict(marks, images=None, review_by=None, state="not-compared", blob=None, changed=[])
     want = {"schema": 1, "today": TODAY, "branch": "main", "commit": _now(docs), "backlog_clean": True, "finished": 4,
-            "drafted_release": 0, "stale": 1, "clones": [{"source": 0, "repo": "api", "clone": top, "branch": "main", "commit": today,
+            "drafted_release": 0, "stale": 1, "stale_units": [{"id": "U-4", "release": False}],
+            "clones": [{"source": 0, "repo": "api", "clone": top, "branch": "main", "commit": today,
                                     "date": date, "how": "now", "why": None}],
             "pages": [{"k": 1, "id": "U-1", "page": "docs/U-1.md", "priority": "1", "status": "published", **marks, "images": 1,
                        "review_by": "2027-01-31", "state": "read", "causes": [],
@@ -4688,7 +4705,8 @@ def case_docstring_words(tmp):
     top = _docs(tmp, {SRC: "one\n"}, "api")
     then = _now(top)
     _now(top, {SRC: "two\n"})
-    argv = _project(tmp, {"U-1": _ev("api", SRC, then)}, {"api": _handed(top, ref="main")})
+    argv = _project(tmp, {"U-1": _ev("api", SRC, then), "U-2": " []"}, {"api": _handed(top, ref="main")}, units={"U-2": {
+        "status": "stale"}})
     got, work = _kept(argv)
     row, folder = got["pages"][0], _verb("copies", *argv[1:5], "--page", "1")[1]["folder"]
     specs, now, _ = _specs(tmp, {NOTES_A: NOTES})
@@ -4698,7 +4716,7 @@ def case_docstring_words(tmp):
         handed = json.load(fh)
     answer = _touched_by(([1, "---"], (1, "now", "two")))
     for keys, lead in (({*_handed(top), "source", "clones", "specs"}, "where pages' specs is true, the specs repository.\n\n"), (
-            {*got, *got["clones"][0], *row, *row["changed"][0], *drafts, *drafts["drafts"][0]}, "compare prints:\n\n"), (
+            {*got, *got["clones"][0], *got["stale_units"][0], *row, *row["changed"][0], *drafts, *drafts["drafts"][0]}, "compare prints:\n\n"), (
                 {*handed, *handed["unit"], *handed["changed"][0]}, "by its absolute\npath:\n\n"), (
                     {*answer, *answer["changes"][0]}, "kind shown:\n\n")):
         shown = __doc__.split(lead)[1].split("\n\n")[0]
@@ -5711,7 +5729,7 @@ def _by_hand(tmp, pages, clones=(), answers=None, **more):
     work = tempfile.mkdtemp(dir=tmp)
     _put(work, "compare.json", json.dumps(dict({
         "schema": 1, "today": TODAY, "branch": "main", "commit": OID_A, "backlog_clean": True, "finished": len(pages),
-        "drafted_release": 0, "stale": 0, "clones": list(clones), "pages": list(pages)}, **more)))
+        "drafted_release": 0, "stale": 0, "stale_units": [], "clones": list(clones), "pages": list(pages)}, **more)))
     for k, answer in (answers or {}).items():
         _put(work, "p%d.json" % k, json.dumps(dict(answer, unit=pages[k - 1]["id"]) if answer.get("unit") == "U-1" else answer))
         _put(work, "p%d/page.md" % k, PAGE)
@@ -5727,7 +5745,7 @@ Documentation drift — 26 finished pages and 1 drafted What's new page, backlog
 
   1 needs a look · 2 What's new pages whose drafts changed · 2 changed, not read · 1 cannot tell · 1 read, the change does not touch the page · 2 not compared · 1 compared in part
   10 unchanged · 5 unchanged as last fetched · 2 with no evidence
-  3 more already stale, not looked at
+  3 more already stale, not looked at: U-005, U-025 (What's new) and U-026
 
 Needs a look — a list to look at, not a verdict
   U-014  docs/guides/place-an-order.md  priority 1, published, 3 images not checked
@@ -5829,7 +5847,7 @@ def case_report_form(tmp):
         "example-api", 1, date="2026-11-30", how="failed", commit=held_at), _run_clone("example-worker", 2, commit=moved_at),
         _run_clone("example-specs", None, commit=today)], {
             1: answer, 5: _untouched("validation moved to a helper; same rules and messages")}, stale=3, finished=26,
-        drafted_release=1)
+        drafted_release=1, stale_units=[{"id": uid, "release": uid == "U-025"} for uid in ("U-005", "U-025", "U-026")])
     _put(work, "p1/page.md", text)
     before = _tree(tmp)
     code, out, err = _call("report", "--work", work)
@@ -5838,6 +5856,28 @@ def case_report_form(tmp):
     dead = _run_clone("example-api", clone=None, branch=None, commit=None, date=None, how=None, why="no-clone")
     none = [_run_row(1, "not-compared", [_cause("no-clone", repo="example-api")]), *(_run_row(k, "no-evidence") for k in (2, 3))]
     _eq(_drawn(_by_hand(tmp, none, [dead])), REPORT_OF_NONE, "the report of a run that compared no page in full")
+
+
+def case_report_stale_named(tmp):
+    """The pages already at stale, which no run looks at, are named after the counts, ten at most and the others counted,
+    in the backlog's order, a What's new page told from the others, since another command takes it. compare gives them,
+    for the units a run is asked for."""
+    units = [{"id": "U-%02d" % k, "release": k % 4 == 2} for k in range(1, 14)]
+    names = [unit["id"] + " (What's new)" * unit["release"] for unit in units]
+    for n, want in ((0, None), (1, "U-01"), (2, "U-01 and U-02 (What's new)"), (10, ", ".join(names[:9]) + " and " + names[9]),
+                    (11, ", ".join(names[:10]) + " and 1 more"), (13, ", ".join(names[:10]) + " and 3 more")):
+        text = _drawn(_by_hand(tmp, [_run_row(1, "unchanged")], stale=n, stale_units=units[:n]))
+        _eq([line for line in text.split("\n") if "stale" in line], [] if want is None else [
+            "  %d more already stale, not looked at: %s" % (n, want)], "%d of them" % n)
+    top = _docs(tmp, {"docs/a.md": _page(), BL.BACKLOG_PATH: _backlog(
+        _unit("U-9", "stale", priority="9", surface="new"), _unit("U-1", page="docs/a.md"), _unit(
+            "U-3", "stale", priority="1", surface="do"), _unit("U-2", "stale", surface="none"), surfaces="  - id: new\n    kind: release\n    title: x\n  - id: do\n    kind: task\n")})
+    work = os.path.join(tmp, "work")
+    _put(work, "sources.json", json.dumps({"clones": [], "specs": None}))
+    for ids, want in (((), ["U-9", "U-3", "U-2"]), (("U-3", "U-1"), ["U-3"]), (("U-1",), [])):
+        got = _ran(("compare", "--repo", top, "--work", work, "--today", TODAY, *(w for i in ids for w in ("--id", i))))
+        _eq((got["stale"], got["stale_units"]), (len(want), [{"id": uid, "release": uid == "U-9"} for uid in want]),
+            "asked for %s" % (ids,))
 
 
 def case_report_mark_lines(tmp):
@@ -6187,7 +6227,7 @@ def case_report_hostile_text(tmp):
             page_row.update(id=text, page=text, priority=text, review_by=text, status="published")
         for clone in got["clones"] + [change for page_row in got["pages"] for change in page_row["changed"]]:
             clone["repo"] = text
-        got.update(finished=4, branch=text)
+        got.update(finished=4, branch=text, stale=1, stale_units=[{"id": text, "release": True}])
         got["clones"][0]["branch"] = text
         _put(work, "compare.json", json.dumps(got))
         return _drawn(work)
@@ -7303,7 +7343,8 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_two_repositories, case_source_once_per_commit, case_unanswered,
          case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,
          case_quotes_long_line, case_quotes_spaces, case_quotes_crlf_bom, case_quotes_after_settle, case_report_form,
-         case_report_mark_lines, case_report_states, case_report_commits, case_report_names_three, case_names_taken,
+         case_report_stale_named, case_report_mark_lines, case_report_states, case_report_commits,
+         case_report_names_three, case_names_taken,
          case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
          case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
          case_planted_refactor, case_planted_comment, case_planted_corrected, case_planted_permission, case_planted_left,
