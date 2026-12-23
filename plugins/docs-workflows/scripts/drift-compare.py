@@ -370,10 +370,10 @@ never touches the page. It prints:
 
 page_sha256 is the page's bytes' as read, for a caller to test that nobody changed it since. drafts and own are compare's,
 to is --commit, and own is told also where drafts is empty. doubtful, outside, files, sections and keys_twice are what
-release-drafts --title --find prints for those paths, save that doubtful also holds, before the others and at the reason
-heading, each file the page's evidence names none of whose headings is the version while one is it but for a date, a word
-or a v: the page assembled holds none of its drafts. Every path here is in the release-artifact-path class. sha256 is that
-of the page written, null without --out.
+release-drafts --title --find prints for those paths, so that doubtful holds first, at the reason heading, each file the
+page's evidence names none of whose headings is the version while one is it but for a date, a word or a v: the page
+assembled holds none of its drafts. Every path here is in the release-artifact-path class. sha256 is that of the page
+written, null without --out.
 
 With --out, which goes together with --review-by, a calendar date, it writes the new page to the file <abs> names, which
 does not exist and whose folder does, mode 0600, through no link. That page is the old one's frontmatter, line for line
@@ -483,12 +483,12 @@ drafts_of(repo, version, entries, commit, whole=False) reads the drafts of a Wha
 repository's Repo, commit its row's: entries is [(a cause whose entry, repo and path are those of an entry in form, and
 its why None; the entry's ref, or None, by which its file is named and not read)]. It gives causes, [("then" or "now",
 the commit at which a file could not be read, or None for the folder; the cause)]; drafts, as compare prints them;
-doubtful and outside, as release-drafts --find prints them for the files that no entry names, doubtful after those that
-one names and that are told at heading, as reassemble prints it; outside_unread, whether git did not give one that
-outside counts; and then and now, the body that the recorded commits assemble, and the one that commit assembles, of the
-same paths in the page's order and then of those found, each None where nothing differs, unless whole asks for them, or
-where causes is not empty. With now it gives files, sections and keys_twice, as release-drafts prints them for those
-paths.
+doubtful and outside, as release-drafts --find prints them where --path names the entries' files, save that one of those
+files stands in doubtful only where it was opened here, as each is where whole is true; outside_unread, whether git did
+not give one that outside counts; and then and now, the body that the recorded commits assemble, and the one that commit
+assembles, of the same paths in the page's order and then of those found, each None where nothing differs, unless whole
+asks for them, or where causes is not empty. With now it gives files, sections and keys_twice, as release-drafts prints
+them for those paths.
 
 difference(repo, change) opens the file of a change, one of those or a row of a page's changed: for a row, repo is the
 Repo of the row of clones whose clone and repo are its own and whose commit is its to, since two may share a name, or a
@@ -4370,11 +4370,15 @@ def case_reassemble_says(tmp):
     before = _tree(tmp)
     code, got, err = _again(top, specs, now)
     _eq((code, err, got, list(got)), (0, "", want, list(want)), "the object, its keys in order")
-    with contextlib.redirect_stdout(io.StringIO()) as held:
-        BL.main(["release-drafts", "--specs", specs, "--commit", now, "--path", NOTES_A, "--title", "2.4", "--find"])
-    told = json.loads(held.getvalue())
-    _eq({k: told[k] for k in ("files", "sections", "keys_twice", "doubtful", "outside")}, {
-        k: got[k] for k in ("files", "sections", "keys_twice", "doubtful", "outside")}, "as release-drafts --find prints them")
+
+    def as_find(got, commit):
+        """Whether `got` holds what release-drafts --find prints for the page's own file at `commit`."""
+        with contextlib.redirect_stdout(io.StringIO()) as held:
+            BL.main(["release-drafts", "--specs", specs, "--commit", commit, "--path", NOTES_A, "--title", "2.4", "--find"])
+        told = json.loads(held.getvalue())
+        _eq({k: told[k] for k in ("files", "sections", "keys_twice", "doubtful", "outside")}, {
+            k: got[k] for k in ("files", "sections", "keys_twice", "doubtful", "outside")}, "as release-drafts --find prints them")
+    as_find(got, now)
     edited = _stale_page(tmp, page + b"\nBy hand.\n")
     code, got, err = _again(edited, specs, now)
     _eq((code, got["own"], got["drafts"]), (0, False, want["drafts"]), "an edited page")
@@ -4389,6 +4393,7 @@ def case_reassemble_says(tmp):
             _eq((code, got["own"], got["drafts"], got["files"], got["doubtful"]), (0, True, [
                 {"path": NOTES_A, "what": "gone", "from": then, "to": dated}, {"path": NOTES_B, "what": "new", "from": then, "to": dated}],
                 [NOTES_B], [{"path": NOTES_A, "reason": "heading"}, {"path": other, "reason": "before-version"}]), head + ", its own file")
+            as_find(got, dated)
         os.remove(held)
 
 

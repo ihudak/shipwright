@@ -901,12 +901,13 @@ a clone that lacks it; too-large, above 1 MiB; and too-large-total, above what t
 before it leave of 16 MiB, of which a file passed over, or doubtful, uses none. It then prints what --title prints for
 the --path files and, after them, the found ones, as if --path had named those too, so that title_index, files, lacking,
 sections and keys_twice hold for a body call given those paths in that order; and, after major, "found": [<path>...],
-the found files, "doubtful": [{"path": <path>, "reason": "<word>"}...], the doubtful ones, each list in that listing's
-order, and "outside": <n>, the candidates whose path is outside the release-artifact-path class, which it prints
-nowhere, counted where their bytes hold that text or are not read. A --path's file is refused as without --find, before
-any candidate is looked for. With --version-index <k>, a place in versions, and --out it writes entry <k>'s body to
---out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...}, "keys_twice": [...],
-"sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
+the found files, in that listing's order, "doubtful": [{"path": <path>, "reason": "<word>"}...], first each file of
+lacking that is doubtful by the reason heading, by the rule for a candidate, in --path's order, and then the doubtful
+candidates, in that listing's, and "outside": <n>, the candidates whose path is outside the release-artifact-path class,
+which it prints nowhere, counted where their bytes hold that text or are not read. A --path's file is refused as without
+--find, before any candidate is looked for. With --version-index <k>, a place in versions, and --out it writes entry
+<k>'s body to --out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...}, "keys_twice":
+[...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
 in lowercase hexadecimal. The body is, for each section in that order that holds a draft, `## <name>` and a \n, a blank
 line before it but the first, then each of its drafts -- from each file in --path's order, each of its parts under that
 heading and each of their sections of that name, in file order -- a blank line before each, and after that blank line,
@@ -8587,17 +8588,18 @@ def _rd_holds(data, version):
 
 
 def _rd_holding(rows, read, version, room, parse=None):
-    """--find's answer over its candidates, `rows` as (path, object id): (found, doubtful) -- found each one a heading
-    of `version` stands in, as _rd_entry takes a file read, (path, bytes, parts); doubtful {"path", "reason"} for each
-    that may hold a draft of it and is not read as one. `read(object id)` gives a candidate's bytes, or too-large or
-    not-read, its reason then, whether or not it holds the version's number; link is the reason of one with no object
-    id, a symbolic link; and so is too-large-total the reason of one longer than `room`, the bytes left for found files,
-    which a found one alone uses up. Any other that does not hold that number (_rd_holds) is passed over. One that does,
-    and that _rd_content refuses, has that refusal's reason; and one it reads, no heading of `version` in it, is passed
-    over too, save where a level-1 heading outside the version class holds that number as one of its own, as # 2.4 —
-    2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does not, or a version heading is it but for a v, as v2.4 and 2.4
-    are to each other: heading, since its drafts are likely the version's, under a heading that is not it. `parse(object
-    id, path, bytes)` gives what _rd_parsed does, for a caller that keeps it. It makes no git call."""
+    """--find's answer over its candidates, or over the files --path names, `rows` as (path, object id, or what `read`
+    takes for one): (found, doubtful) -- found each one a heading of `version` stands in, as _rd_entry takes a file
+    read, (path, bytes, parts); doubtful {"path", "reason"} for each that may hold a draft of it and is not read as one.
+    `read(object id)` gives a candidate's bytes, or too-large or not-read, its reason then, whether or not it holds the
+    version's number; link is the reason of one with no object id, a symbolic link; and so is too-large-total the reason
+    of one longer than `room`, the bytes left for found files, which a found one alone uses up. Any other that does not
+    hold that number (_rd_holds) is passed over. One that does, and that _rd_content refuses, has that refusal's reason;
+    and one it reads, no heading of `version` in it, is passed over too, save where a level-1 heading outside the
+    version class holds that number as one of its own, as # 2.4 — 2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does
+    not, or a version heading is it but for a v, as v2.4 and 2.4 are to each other: heading, since its drafts are likely
+    the version's, under a heading that is not it. `parse(object id, path, bytes)` gives what _rd_parsed does, for a
+    caller that keeps it. It makes no git call."""
     found, doubtful, number = [], [], _rd_number(version)
     alone = re.compile(r"(?<![0-9])(?<![0-9]\.)" + re.escape(number) + r"(?![0-9]|\.[0-9])")  # 2.4, never in 2.4.1
     for path, oid in rows:
@@ -8733,12 +8735,12 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None, f
             return 3, {"refused": "file", "path": path,
                        "reason": "too-large" if size > DRAFTS_FILE_CAP else "too-large-total"}
         sized.append((path, entry[2], size))
-    read, outside = [], 0
+    read, outside, parsed = [], 0, {}
     for path, oid, size in sized:
         data = _blob_bytes(specs, oid, size)
         if data is None:
             raise NotRun(WHY_DRAFTS_BLOB)
-        got = _rd_content(path, data)
+        got, _ = parsed[path] = _rd_parsed(path, data)
         if isinstance(got, dict):
             return 3, got
         read.append((path, data, got[0]))
@@ -8747,7 +8749,9 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None, f
     if find:
         rows, beyond = _rd_candidates(_rd_files(specs, commit), paths)
         found, doubtful = _rd_holding(rows, lambda oid: _rd_blob(specs, oid), title, DRAFTS_TOTAL_CAP - total)
-        more = {"found": [path for path, _, _ in found], "doubtful": doubtful,
+        held = {path: data for path, data, _ in read}  # each read as drafts, so heading is the one doubt there can be
+        _, near = _rd_holding(zip(held, held), held.get, title, DRAFTS_TOTAL_CAP, lambda _, path, data: parsed[path])
+        more = {"found": [path for path, _, _ in found], "doubtful": near + doubtful,
                 "outside": _rd_outside(beyond, lambda oid: _rd_blob(specs, oid), title)}
         read += found  # from here on, each is read as if --path had named it after the others
         outside += sum(_rd_outline(data)[1] for _, data, _ in found)
@@ -21025,7 +21029,8 @@ def case_release_drafts_doubtful(tmp):
     bytes lack that text; one that reads as drafts, no heading of the version in it, by the reason heading where a
     level-1 heading outside the version class holds it as a number of its own, or one in the class is it but for a v
     before the number, whichever of the two has the v, and not where a comment in a code block, the file's title, or the
-    heading of a version whose number holds it does; and, whether they hold it or not, one whose blob the clone lacks
+    heading of a version whose number holds it does, and so a file --path names too, before the others, in lacking all the
+    same; and, whether they hold it or not, one whose blob the clone lacks
     (not-read), one above 1 MiB (too-large), and one past what the named files and the found ones before it leave of
     DRAFTS_TOTAL_CAP (too-large-total), of which a file passed over, or doubtful, uses none; and a symbolic link of that
     name, whose target git does not follow (link). A path outside the class is counted in outside where its bytes hold
@@ -21061,6 +21066,11 @@ def case_release_drafts_doubtful(tmp):
     for title, held in (("2.4", "zero"), ("v2.4", "next"), ("V2.4", "z-cap")):
         _eq(_drafts_found(specs, oid, title=title), ([names[held]], [one for k, one in close.items() if k != held], 0),
             "a heading that is %s but for a date, a word or a v" % title)
+    for k in ("date", "next"):  # named for 2.4 beside one of 2.4.1: # 2.4 — 2026-12-01, and # v2.4
+        got = _drafts_ok(specs, oid, names["more"], names[k], title="2.4", find=True)
+        _eq((got["files"], got["found"], got["lacking"], [(d["path"], d["reason"]) for d in got["doubtful"]], got["outside"]), (
+            [names["zero"]], [names["zero"]], [names["more"], names[k]], [close[k], *(
+                one for j, one in close.items() if j not in (k, "zero"))], 0), "a named file lacking it, its heading that of " + k)
 
     over, gone, link = ("specifications/%s/release-notes.md" % name for name in "LGK")
     big = b"x" * DRAFTS_FILE_CAP
