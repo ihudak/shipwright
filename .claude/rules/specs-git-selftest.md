@@ -6,11 +6,12 @@ paths:
   - "plugins/workflows-core/scripts/specs_git_lines.py"
   - "plugins/workflows-core/scripts/specs_git_tail.py"
   - "plugins/workflows-core/scripts/specs_git_handoff.py"
+  - "plugins/workflows-core/scripts/session-branch.py"
 ---
 
 # `specs-git.py`'s selftest — where it lives, how it runs, the mutants
 
-Loaded when a file under `scripts/selftests/`, or `specs-git.py` or one of its modules, `specs_git_state.py`, `specs_git_lines.py`, `specs_git_tail.py` and `specs_git_handoff.py`, under `plugins/workflows-core/scripts/`, is read with the Read tool: every script the mutants name but `session-branch.py` and `run-folder.py`, the latter's one mutant breaks its copy of `specs-git.py`'s `redact_url`. Repo-wide rules are in `CLAUDE.md`; the specs-repo git authorities the script implements are in `.claude/rules/workflows-core-git.md` and its companions; evidence is in `docs/maintainers/rationale.md`.
+Loaded when a file under `scripts/selftests/`, or `specs-git.py`, one of its modules, `specs_git_state.py`, `specs_git_lines.py`, `specs_git_tail.py` and `specs_git_handoff.py`, or `session-branch.py`, which holds the git calls they all make, under `plugins/workflows-core/scripts/`, is read with the Read tool: every script the mutants name but `run-folder.py`, whose one mutant breaks its copy of `specs-git.py`'s `redact_url`. Repo-wide rules are in `CLAUDE.md`; the specs-repo git authorities the script implements are in `.claude/rules/workflows-core-git.md` and its companions; evidence is in `docs/maintainers/rationale.md`.
 
 ## Where it lives
 
