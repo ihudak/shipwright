@@ -3688,12 +3688,14 @@ def case_folder(tmp):
         os.makedirs(os.path.join(top, os.path.dirname(name)), exist_ok=True)
         os.symlink("one", os.path.join(top, name))
 
-    def commit(*modules):
+    def commit(*modules, added=()):
         _put(top, ".gitmodules", "".join('[submodule "%s"]\n\tpath = %s\n\turl = /none\n\tignore = all\n' % (path, path)
                                          for path, _ in modules))
         _fx(top, "add", "-A")
         for path, oid in modules:
             _fx(top, "update-index", "--add", "--cacheinfo", "160000,%s,%s" % (oid, path))
+        for path, oid in added:  # in the index alone: macOS writes no file whose name is not UTF-8
+            _fx(top, "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (oid, path))
         _fx(top, "commit", "-qm", "next")
         return _now(top)
     _put(top, "quiet/bytes", b"\0")
@@ -3703,14 +3705,15 @@ def case_folder(tmp):
     _put(top, "quiet/a", "a  \n")
     _put(top, "srcs/x.py", "y\n")
     _put(top, "a/x", "y\n")
-    os.rename(os.path.join(top, "src", "in", "gone.py"), os.path.join(top, "src", "in", "\nnew\udcff.py"))
+    blob = _fx(top, "rev-parse", then + ":src/in/gone.py").strip()
+    os.remove(os.path.join(top, "src", "in", "gone.py"))
     for name in ("src/link", "linked/a", "links/file"):
         os.remove(os.path.join(top, name))
         os.symlink("real" if name == "links/file" else "two", os.path.join(top, name))
     shutil.rmtree(os.path.join(top, "old"))
     for name in ("src/mode.sh", "quiet/b", "quiet/bytes"):
         os.chmod(os.path.join(top, name), 0o755)
-    today = commit(("src/lib", OID_B), ("module/lib", OID_B), ("module/new", OID_B))
+    today = commit(("src/lib", OID_B), ("module/lib", OID_B), ("module/new", OID_B), added=[("src/in/\nnew\udcff.py", blob)])
     got = _compare(tmp, dict({name: _ev("api", name, then) for name in ("src", "quiet", "old", "links", "linked", "module")},
                              brackets=_ev("api", "[a]", then)), {"api": _handed(top, ref="main")})
     link, module = "api: %s is a symbolic link, whose target is not followed", "api: the entry names no file, %s"
@@ -3723,7 +3726,7 @@ def case_folder(tmp):
         [("src/a.py", "changed", 2), ("src/in/\\x0anew\\xff.py", "added", 2), ("src/in/gone.py", "gone", 2)], [],
         [("old/ard.md/x", "gone", 2)], [], [], [], []], "their changes")
     _eq(got["pages"][0]["causes"], [_cause("no-file", path="src/lib"), _cause("link", path="src/link")], "its causes")
-    odd, blob = "src/in/\\x0anew\\xff.py", _fx(top, "rev-parse", then + ":src/in/gone.py").strip()
+    odd = "src/in/\\x0anew\\xff.py"
     _eq((got["pages"][0]["changed"][1], _differences(got)[1]), ({
         "n": 2, "repo": "api", "clone": top, "path": odd, "from": then, "to": today, "kind": "added", "then": None,
         "now": blob, "lines": 2}, "--- %s %s\n+++ %s %s\n+%s\n+g\n" % (odd, then[:7], odd, today[:7], odd)), "one of them")
