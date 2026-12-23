@@ -68,7 +68,8 @@ about which nothing is recorded because this clone cannot place their last sight
 absent and no squash found after it: one of the finding's unit, or, for a finding raised for no unit and last
 seen off the default branch, any commit of --default-ref outside the sighting's base), or because the scan is
 later but whether the
-file changed cannot be told (no blob recorded, and one of the two commits absent) -- plus the open
+file changed, or is there, cannot be told (no blob recorded, and one of the two commits absent; or a folder's tree
+this partial clone has not fetched) -- plus the open
 findings, as pending_fix each finding at fix -- which has no follow-up written -- and, given --followups, the
 --unit's follow-ups.md, each fixing finding no task line there, open or ticked and naming the register's
 repository, carries under a number held for it or as its own line, as its run wrote it, save a finding the scan
@@ -83,7 +84,9 @@ off from, or else publishing to for it; else the earliest-sorting one publishing
 else null; and held_by the reserved record whose renumbered already holds that very move, so that no run reports it
 once it is made, or null -- provisional too, since those records have not merged, and
 as origins the origin of every [SEC#n] it saw, numbered as the checkout holds it, through which commit names the findings decided on.
-Git is run on --repo, which must hold the scan's commit, for ancestry, a squash commit, the finding's
+Git is run on --repo by git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this
+script), so it runs no program the repository's configuration names and fetches nothing; REGISTER_GIT where that read
+cannot be made. --repo must hold the scan's commit. It is asked for ancestry, a squash commit, the finding's
 file blob, and, with --default-ref, the scan's base: the commit it shares with the default branch (git
 merge-base), recorded with each sighting, so the squash leg -- a [<key>] commit of the finding's unit, or, for a
 finding raised for no unit and last seen off the default branch, any commit --default-ref holds -- skips a commit
@@ -109,14 +112,15 @@ record holds yet, each marked provisional -- the moves the first run that record
 the [SEC#n] of every origin a record allocated, another name for a finding included: register.json names each finding
 by one origin only.
 verify-scope: prints, of the findings being fixed: as files, the file of each one --ref is later than the last
-sighting of, where its blob at --ref differs from the one last seen -- or, where no blob was recorded, git diff
-shows it changed between the last-seen commit and --ref; a file whose change cannot be told is not listed; as
+sighting of, where its blob at --ref differs from the one last seen -- or, where no blob was recorded, the
+trees of the last-seen commit and --ref hold different files there, the mode included; as
 gone, an entry for each one whose file is gone at a --ref later than its last sighting, marked via: moved as plan
 marks one; as unreachable, the ids --ref is not
 later than the last sighting of, which this clone holds, so a scan of it closes nothing yet, whether --ref holds
 their file or not -- a sighting on a branch whose fix --ref does not show merged, or, for a finding raised for no
 unit, one --ref has not moved on past; and, as
-unverifiable, the ids whose last sighting this clone cannot place, their file gone or not.
+unverifiable, the ids whose last sighting this clone cannot place, their file gone or not, and those whose file it
+cannot tell is there or changed.
 
 Exit 0: it ran. Exit 2: it could not run; the cause is on stderr, led by its stop code.
 Python standard library only.
@@ -4817,7 +4821,7 @@ HELP = {
             " not_reported, reopen, gone (each {id}, only where the scan is later than the finding's last sighting,"
             " marked via: moved as a closable entry is); unverifiable (the findings"
             " this scan records nothing about: their last sighting cannot be"
-            " placed in this clone, or the scan is later but whether the file changed cannot be told); open,"
+            " placed in this clone, or the scan is later but whether the file changed, or is there, cannot be told); open,"
             " pending_fix (each finding at fix, and with --followups each fixing finding no task line in that file"
             " carries under a number held for it or as its own line, as its run wrote it, save one the scan closes or"
             " proposes fixed), review_due, unconfirmed; origins (the origin of every [SEC#n] the plan saw). already_recorded comes with"
@@ -4832,12 +4836,13 @@ HELP = {
                " reports; numbers maps every origin a record allocated -- another name for a finding included, which"
                " register.json does not carry -- to its finding's [SEC#n].",
     "verify-scope": "Print {files, gone, unverifiable, unreachable}: files, of the findings being fixed at a --ref later"
-                    " than their last sighting, whose file changed by --ref (by blob, or by git diff where no blob was"
-                    " recorded); gone, an {id} entry for each whose file is gone at a --ref later than its last"
+                    " than their last sighting, whose file changed by --ref (by blob, or by the two commits' trees where no"
+                    " blob was recorded); gone, an {id} entry for each whose file is gone at a --ref later than its last"
                     " sighting, marked via: moved where, raised for no unit and last seen off --ref, only a later commit"
                     " of --ref makes it later;"
                     " unreachable, the ids --ref is not later than the last sighting of, which this clone holds, so a"
-                    " scan of it closes nothing yet, whether --ref holds their file or not; unverifiable, the ids whose last sighting this clone cannot place, their file gone or not.",
+                    " scan of it closes nothing yet, whether --ref holds their file or not; unverifiable, the ids whose last sighting this clone cannot place, their file gone or not, and"
+                    " those whose file it cannot tell is there or changed.",
 }
 
 

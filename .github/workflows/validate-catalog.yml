@@ -374,6 +374,13 @@ jobs:
         # not among them. The tests live outside the plugin.
         run: bash scripts/selftests/statusline_refresh_selftest.sh
 
+      - name: Self-test the preload hook's git reads
+        # dev-workflows' preload-context.sh puts the working folder's status and last commits beside a
+        # typed command. Its failure modes are silent: a program the folder's own git configuration
+        # names, or a json.py lying there, run at a prompt; and a read that was not made, which shows
+        # as a clean tree. The hostile case first sees plain git and plain python3 run each program.
+        run: bash scripts/selftests/preload_context_selftest.sh
+
       - name: Self-test the acli drift check
         # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
         # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are
