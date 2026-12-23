@@ -180,7 +180,7 @@ Once per run, before its first write for any unit. Every unit of the run commits
 
 ### 6.3 One commit per unit
 
-**The backlog is among a commit's paths only where that commit's own edit printed a non-empty `changed`.** An edit that wrote nothing is the gate alone, refusing a unit another writer moved, and a change `git status` then shows in the backlog is none of that edit's, which its command's report names as changed outside the run and no commit carries.
+**The backlog is among a commit's paths only where that commit's own edit printed a non-empty `changed`.** An edit that wrote nothing is the gate alone, refusing a unit another writer moved, and a change `git status` then shows in the backlog is none of that edit's, which its command's report names as changed outside the run and no commit carries. An edit that wrote its unit also wrote each `# prettier-ignore` comment the backlog lacked (`backlog-format.md` §1), and the commit carries them.
 
 At the unit's commit step, once its command's writes for the unit are made and `backlog-lines.py edit` has exited 0 on the unit's entry — on its move, or, for a commit that records why a unit does not move or that prepares its walk, on that edit:
 

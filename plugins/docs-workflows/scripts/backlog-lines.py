@@ -237,26 +237,30 @@ to another id, unset as page_path is -- or, for --walkthrough null, the one spel
 which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
 given, an entry with no blocked_by: line, or a blocked_by
 holding anything but [] or an empty value; and a backlog that changed while it read it. Where the unit already holds
-the values asked for, it writes nothing -- the file keeps its bytes and its mtime -- and prints an empty changed.
+the values asked for, it writes nothing, no comment either -- the file keeps its bytes and its mtime -- and prints
+changed and protected empty.
 Otherwise it replaces the status: value -- and the page_path value where --page-path is given and page_path is unset,
 the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null
 where walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is --
 and the blocked_by value, by [<token>],
-where --block is given -- keeping each line's indent, key, trailing comment and line ending and every other byte;
-checks that the result reads back as that edit, in shape, each of those keys holding what was asked; and writes it
-atomically, a new file beside the backlog renamed over it. Immediately before the rename it reads the backlog again
-and refuses, exit 3, one that no longer holds the bytes it read; after it, it reads the backlog back and requires the
-bytes it wrote. That narrows the window in which another writer's change is lost to the instant between the last read
-and the rename; it does not close it. Then it runs `git -C <top> diff -U0 --no-color --no-ext-diff --no-textconv --
-.dev-workflows/docs-backlog.yml`. Where the lines that diff removes and adds are not exactly the lines it changed, all
-inside the entry -- or git cannot show them -- it writes back the bytes it read, by the same rename, only where the
-file still holds what it wrote, reads them back, and exits 4; where the file no longer holds what it wrote, it writes
-nothing back and exits 2; and where its own write of those bytes fails, it exits 5 where the file, read again, holds
-what it wrote, and 2 otherwise. It prints {"first": <n>, "last": <n>, "changed": [<n>...]}, the entry's first and last
-line and the lines it changed; on exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
+where --block is given -- keeping each line's indent, key, trailing comment and line ending and every other byte; writes
+the comment `# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
+run by a hook of the commit that takes the edit, leaves the file in shape; checks that the result reads back as that
+edit, in shape, each of those keys holding what was asked; and writes it atomically, a new file beside the backlog
+renamed over it. Immediately before the rename it reads the backlog again and refuses, exit 3, one that no longer holds
+the bytes it read; after it, it reads the backlog back and requires the bytes it wrote. That narrows the window in which
+another writer's change is lost to the instant between the last read and the rename; it does not close it. Then it runs
+`git -C <top> diff -U0 --no-color --no-ext-diff --no-textconv -- .dev-workflows/docs-backlog.yml`. Where the lines that
+diff removes and adds are not exactly the lines it changed, all inside the entry, and the comments it wrote -- or git
+cannot show them -- it writes back the bytes it read, by the same rename, only where the file still holds what it wrote,
+reads them back, and exits 4; where the file no longer holds what it wrote, it writes nothing back and exits 2; and
+where its own write of those bytes fails, it exits 5 where the file, read again, holds what it wrote, and 2 otherwise.
+It prints {"first": <n>, "last": <n>, "changed": [<n>...], "protected": [<key>...]}, the entry's first and last line and
+the lines it changed, each numbered as in the file it read, and the keys it wrote the comment above, in file order; on
+exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
 shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set, no-blocked-by,
 blocked and changed-while-reading, and line, where it is not null, the line out of shape, the line refused or, for a key
-the entry lacks, the entry's first; on exit 4 {"undone": "<why>", "first": <n>, "last": <n>, "changed": [<n>...]}, <why>
+the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>" before it, <why>
 hunk-outside or diff-failed.
 
 export writes one commit of a source repository under --out as regular files, and a manifest of them, for the reader a
@@ -525,14 +529,17 @@ its shape, it puts each item that Prettier spread over lines back on one -- a fl
 the line's end, a value on the line below its key, a plain text folded -- each line end one space, or none after a [ or
 before a ], and the comma Prettier writes after a collection's last item dropped, and no other character; a comment
 inside such an item, or a blank line, ends it. Where a record is then out of its form, it writes each line again as the
-walk verbs write it for its values, so that a record Prettier quoted otherwise is in its form again. Last, and for a
+walk verbs write it for its values, so that a record Prettier quoted otherwise is in its form again -- and a
+preconditions: list a hand gave in brackets as the block list walk-new writes, every item in it. It holds what it so
+wrote to what it read, each key and each value, by a reading of the lines that is not the form's. Last, and for a
 file in its layout this alone, it writes `# prettier-ignore`, the comment by which Prettier leaves the key below it as
 it stands, directly above each top-level key lacking it. walk-new writes that comment above each key it writes, and
 walk-stamp, walk-append and walk-attest --from write it above each top-level key of the file lacking it; the other verbs
 keep it. No reader asks for it, and a record is in its form with it or without. It reads at most 16 MiB of text again as
 items grow, and past that mends nothing. It refuses, exit 3, nothing written: shape, or, for a record in its shape,
-record-form, with the line and reason of the file as it stands, where that would not bring it into both; too-large; and
-changed-while-reading. It runs no git.
+record-form, with the line and reason of the file as it stands, where that would not bring it into both, or would drop
+or change a value or a hand's comment -- a list holding a collection, a pair, an empty item or a text walk-new would
+not write among them; too-large; and changed-while-reading. It runs no git.
 
 A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> -c
 credential.interactive=false hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object
@@ -1752,6 +1759,7 @@ class _Shape:
 
 
 KEY_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]*):(?= |\Z)", re.ASCII)
+FLOW_KEY_RE = re.compile(r"[^,\[\]{}]*?:(?=[ ,\[\]{}]|\Z)")  # up to the `:` that ends a flow collection's key
 DIGITS_RE = re.compile(r"[0-9]{1,20}", re.ASCII)
 CLOSER = {"[": "]", "{": "}"}
 
@@ -2281,8 +2289,9 @@ def _hash_blob(top, data):
 # ---- check ----
 
 def _unprotected(shape):
-    """The top-level keys, less PLAIN_TOP's, whose line does not stand directly under an IGNORE_LINE, in file order."""
-    return [key for n, key in shape.tops if key not in PLAIN_TOP and not _under_ignore(shape.texts, n)]
+    """(line, key) for each top-level key, less PLAIN_TOP's, whose line does not stand directly under an IGNORE_LINE, in
+    file order."""
+    return [(n, key) for n, key in shape.tops if key not in PLAIN_TOP and not _under_ignore(shape.texts, n)]
 
 
 def cmd_check(top, forms=False):
@@ -2304,7 +2313,7 @@ def cmd_check(top, forms=False):
               "duplicates_outside_class": sum(1 for i, c in counts.items() if c > 1 and not _unit_id(i)),
               "ids_outside_class": sum(1 for e in shape.entries if not _unit_id(e.id))}
     if forms:
-        answer["unprotected"] = _unprotected(shape)
+        answer["unprotected"] = [key for _, key in _unprotected(shape)]
     return 0, answer
 
 
@@ -3281,27 +3290,36 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         if not ((bb.value.kind == "empty" and not bb.had_child) or (bb.value.kind == "flow" and bb.value.text == "[]")):
             return _refuse("blocked", bb.line)
         texts[bb.line - 1] = _replace(texts[bb.line - 1], bb.value, "[" + block + "]")
-    new_data = "\n".join(texts).encode("utf-8")
     changed = [k + 1 for k, (a, b) in enumerate(zip(shape.texts, texts)) if a != b]
-    result = {"first": entry.first, "last": entry.last, "changed": changed}
+    result = {"first": entry.first, "last": entry.last, "changed": changed, "protected": []}
     if not changed:  # the unit already holds these values: nothing is written, and the file keeps its bytes and mtime
         return 0, result
-    # What it is about to write must read back as the edit, in shape, the entry where it was, each key asked for
-    # holding what was asked.
+    # Beside the move, the comment that keeps Prettier off each top-level key lacking it: the commit that takes this
+    # edit is the one whose hook would else put the file out of shape. `now` gives a line of the file read, numbered
+    # as it was read, its number in the file written, where each comment stands directly above its key's line.
+    bare = _unprotected(shape)
+    result["protected"] = [key for _, key in bare]
+    comment, at = IGNORE_LINE + _eol(_lines_of(texts))[:-1], {n for n, _ in bare}
+    new_data = "\n".join(comment + "\n" + line if n in at else line for n, line in enumerate(texts, 1)).encode("utf-8")
+
+    def now(n):
+        return n + sum(1 for m, _ in bare if m <= n)
+    # What it is about to write must read back as the edit, in shape, the entry where it was -- up to the line before
+    # the next one's, a comment written above that one among its lines -- each key asked for holding what was asked.
     try:
         after = read_shape(new_data)
     except Out:
         raise NotRun(WHY_INTERNAL)
     back = [e for e in after.entries if e.id == uid]
     keys = back[0].keys if len(back) == 1 else {}
-    if (len(back) != 1 or (back[0].first, back[0].last) != (entry.first, entry.last)
+    if (len(back) != 1 or (back[0].first, back[0].last) != (now(entry.first), now(entry.last + 1) - 1)
             or keys["status"].value.text != status
             or (page_path is not None and _scalar_text(keys["page_path"].value) != page_path)
             or (walkthrough is not None and (not _is_unset(keys["walkthrough"]) if walkthrough == "null"
                                              else _scalar_text(keys["walkthrough"].value) != walkthrough))
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
-            or not all(entry.first <= k <= entry.last for k in changed)):
+            or not all(entry.first <= k <= entry.last for k in changed) or _unprotected(after)):
         raise NotRun(WHY_INTERNAL)
     try:
         _write_backlog(top, new_data, mode, data)
@@ -3323,7 +3341,7 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         lines = _diff_lines(r[1]) if r is not None and r[0] == 0 else None
         if lines is None:
             why = "diff-failed"
-        elif lines[0] != set(changed) or lines[1] != set(changed):
+        elif lines != (set(changed), {now(k) for k in changed} | {n + k for k, (n, _) in enumerate(bare)}):
             why = "hunk-outside"
     except Exception:  # whatever went wrong after the write, the write is undone
         why = "diff-failed"
@@ -4814,7 +4832,7 @@ class _FormOut(Exception):
 class _Form:
     """A record's lines in file order, taken one at a time by the form check. A list `written` makes the check a
     layout: each line is held to its values' class alone and given to the list as the walk verbs write it, so that
-    none is out as rewrite but one no value can be read from, or one holding a comment."""
+    none is out as rewrite but one no value can be read from, one holding a comment, and an empty list under steps:."""
 
     def __init__(self, w, written=None):
         self.texts, self.k, self.written = w.texts, 0, written
@@ -4923,10 +4941,52 @@ def _form_text(n, value, cap, empty_ok=True):
     return text
 
 
+def _flow_scalar(text, j, end):
+    """(value, the index past it) of the scalar at text[j] in a flow collection `_flow` admitted, whose closing bracket
+    is text[end], the _Value empty where the item is; None where none stands there: a collection, or a plain scalar
+    not every YAML reader takes for one -- opening with an indicator, or holding a `:` that ends it."""
+    c = text[j] if j < end else ""
+    if c in ("", ","):
+        return _Value("empty", j, j, ""), j
+    if c in "'\"":
+        k = _quoted(text, j)
+        return None if k is None or k > end else (_Value("squote" if c == "'" else "dquote", j, k, text[j:k]), k)
+    if c in "[]{}#%@`|>&*!?:" or (c == "-" and text[j + 1] in " ,[]{}"):
+        return None
+    k = j
+    while text[k] not in ",[]{}":
+        if text[k] == ":" and text[k + 1] in " ,[]{}":
+            return None
+        k += 1
+    body = text[j:k].rstrip(" ")
+    return _Value("plain", j, j + len(body), body), k
+
+
+def _flow_items(text):
+    """[_Value] of a one-level flow sequence `_flow` admitted, a comma after its last item taken; None where an item is
+    empty, or no scalar (_flow_scalar) -- a collection or a `key: value` pair among them."""
+    end, items, j = len(text) - 1, [], 1
+    while True:
+        while text[j] == " ":
+            j += 1
+        if j == end:
+            return items
+        got = _flow_scalar(text, j, end)
+        if got is None or got[0].kind == "empty":
+            return None
+        items.append(got[0])
+        j = got[1]
+        while text[j] == " ":
+            j += 1
+        if j < end and text[j] != ",":
+            return None
+        j = min(j + 1, end)
+
+
 def _flow_loose(text):
     """[(key, _Value)] of a one-level flow mapping `_flow` admitted that _flow_pairs does not read -- a key quoted, a
     `:` with no space after a quoted key, a trailing comma -- each key as its quotes give it; None where an entry has
-    no `:`, a key holds an escape YAML does not define, or a value is itself a collection."""
+    no `:`, a key holds an escape YAML does not define, or a value is no scalar (_flow_scalar)."""
     if not (text.startswith("{") and text.endswith("}")):
         return None
     end, pairs = len(text) - 1, []
@@ -4950,25 +5010,10 @@ def _flow_loose(text):
         j = skip(j)
         if key is None or j >= end or text[j] != ":":
             return None
-        j = skip(j + 1)
-        c = text[j] if j < end else ""
-        if c in ("", ","):
-            value = _Value("empty", j, j, "")
-        elif c in "'\"":
-            k = _quoted(text, j)
-            if k is None or k > end:
-                return None
-            value, j = _Value("squote" if c == "'" else "dquote", j, k, text[j:k]), k
-        elif c in "[]{}":
+        got = _flow_scalar(text, skip(j + 1), end)
+        if got is None:
             return None
-        else:
-            k = j
-            while k < end and text[k] not in ",[]{}":
-                k += 1
-            if k < end and text[k] != ",":
-                return None
-            body = text[j:k].rstrip(" ")
-            value, j = _Value("plain", j, j + len(body), body), k
+        value, j = got
         pairs.append((key, value))
         j = skip(j)
         if j == end:
@@ -5024,8 +5069,14 @@ def _record_form(w, values=None, written=None):
             f.line(n, text, "  %s: %s" % (name, _dq(got[name])))
         n, text, _, value = f.top("preconditions")
         got["preconditions"] = []
-        if value.kind == "flow" and value.text[0] == "[":  # walk-new writes [] alone in flow
-            f.line(n, text, "preconditions: []")
+        if value.kind == "flow" and value.text[0] == "[":  # walk-new writes [] alone in flow, and items as a block
+            items = _flow_items(value.text)
+            if items is None:
+                raise _FormOut(n, "rewrite")
+            got["preconditions"] = [_form_text(n, v, STEP_TEXT_CAP) for v in items]
+            f.line(n, text, "preconditions:" if items else "preconditions: []")
+            for item in got["preconditions"]:
+                f.line(n, text, "  - " + _dq(item))
         elif value.kind != "empty":
             raise _FormOut(n, "class")
         else:
@@ -5039,7 +5090,9 @@ def _record_form(w, values=None, written=None):
                 f.line(n, text, "  - " + _dq(got["preconditions"][-1]))
             if n == at:  # no item: null, which no --from holds
                 raise _FormOut(at, "class")
-        n, text, _, _ = f.top("steps")
+        n, text, _, value = f.top("steps")
+        if value.kind != "empty":  # an empty list, which the shape takes and `steps:` alone, null, is not
+            raise _FormOut(n, "rewrite")
         f.line(n, text, "steps:")
         got["steps"] = {}
         for k, s in enumerate(w.steps, 1):
@@ -6383,6 +6436,12 @@ def cmd_walk_remove(top, wid, n):
     return 0, {"removed": n, "expect_set": expect_set, "blob": blob["oid"]}
 
 
+def _opens_key(more):
+    """Whether a line inside a flow collection opens with a key: a scalar, quoted or plain, or none, and its `:`."""
+    j = _quoted(more, 0) if more[0] in "'\"" else 0
+    return j is not None and FLOW_KEY_RE.match(more, j) is not None
+
+
 def _continued(text, col, nxt):
     """The item at text[col:] with `nxt`, the line below it, put back after it, where Prettier spread the item over the
     two; None where nxt is no part of it. Prettier ends a line inside a flow collection or a quote, puts a value on the
@@ -6400,8 +6459,16 @@ def _continued(text, col, nxt):
             return None if (len(text) - len(text.rstrip("\\"))) % 2 else text + " " + more
         if o.reason != "unclosed-flow":
             return None
+        # Not every YAML reader takes a key spread over lines, a comma with no item before it, or a `-` alone that no
+        # comma follows.
+        if text[-1] not in "[{," and _opens_key(more) or more[0] == "," and text[-1] in "[{,":
+            return None
         if more[0] in "}]" and text[-1] == ",":
-            text = text[:-1]
+            text = text[:-1].rstrip(" ")
+            if text[-1] in "[{,":
+                return None
+        if text[-1] == "-" and text[-2] in " [{,":
+            return None
         return text + ("" if text[-1] == "[" or more[0] == "]" else " ") + more
     if got is None:
         return None
@@ -6445,6 +6512,58 @@ def _joined_lines(data):
     return out if bare(out) == bare(lines) else None
 
 
+def _words(texts):
+    """What the lines of a walkthrough or a record in its shape hold, read apart from its form: each key and each value,
+    in file order -- a string as YAML reads it, any other scalar as it stands, marked -- each comment but an
+    IGNORE_LINE at column 0, and each bracket of a collection but a list's own round its items, which a block list has
+    none of. Two layouts of the same values give one answer, and one that drops, cuts or moves a value gives another."""
+    got = []
+
+    def scalar(value):
+        text = _text_of(value)
+        got.append((value.kind, value.text) if text is None else text)
+
+    def flow(text):
+        i, open_list = 0, text[0] == "[" and text[1:-1].strip(" ") != ""
+        while i < len(text):
+            c = text[i]
+            if c in " ,":
+                i += 1
+            elif c in "[]{}:":
+                if not (open_list and i in (0, len(text) - 1)):
+                    got.append(("", c))
+                i += 1
+            elif c in "'\"":
+                j, i = i, _quoted(text, i)
+                scalar(_Value("squote" if c == "'" else "dquote", j, i, text[j:i]))
+            else:
+                j = i
+                while text[i] not in ",[]{}" and not (text[i] == ":" and text[i + 1] in " ,[]{}"):
+                    i += 1
+                scalar(_Value("plain", j, i, text[j:i].rstrip(" ")))
+    for n, raw in enumerate(texts, 1):
+        line = raw[:-1] if raw.endswith("\r") else raw
+        rest = line.lstrip(" ")
+        col = len(line) - len(rest)
+        if not rest or line == IGNORE_LINE:
+            continue
+        if rest[0] == "#" or line == "---":
+            got.append(("#", rest))
+            continue
+        item = _seq(n, line, col) if rest.startswith("- ") else ("map",) + _mapping(n, line, col)
+        value = item[1]
+        if item[0] == "map":
+            got += [item[1], ("", ":")]
+            value = item[2]
+        if value.kind == "flow":
+            flow(value.text)
+        elif value.kind != "empty":
+            scalar(value)
+        if line[value.end:].strip(" "):
+            got.append(("#", line[value.end:].strip(" ")))
+    return got
+
+
 def _mended(data, place):
     """The bytes walk-mend writes for `data`: a file out of its shape with each item Prettier spread put back on one
     line, a record out of its form with each line as the walk verbs write it for its values, and an IGNORE_LINE above
@@ -6462,12 +6581,12 @@ def _mended(data, place):
             w = place.read("".join(lines).encode("utf-8"))
         lines = _lines_of(w.texts)
         if place is RECORD_PLACE and _record_form(w) is not None:
-            eol, before, after, written = _eol(lines), {}, {}, []
-            if _record_form(w, before, written) is not None:
+            eol, written, held = _eol(lines), [], w.texts
+            if _record_form(w, None, written) is not None:
                 return None
             lines = [ln + eol for ln in written]
             w = place.read("".join(lines).encode("utf-8"))
-            if _record_form(w, after) is not None or after != before:
+            if _record_form(w) is not None or _words(w.texts) != _words(held):
                 return None
         new = "".join(_protected(lines, w)[0]).encode("utf-8")
         place.read(new)
@@ -9276,6 +9395,18 @@ WALK8 = "    walkthrough: null\n"
 MINI_W = MINI.replace("    page_path: null\n", "    page_path: null\n" + WALK8)  # the entry is lines 3 to 9
 
 
+def _bprot(text):
+    """`text`, a backlog, with an IGNORE_LINE directly above each top-level key but PLAIN_TOP's that lacks one."""
+    eol = "\r\n" if "\r\n" in text else "\n"
+    return re.sub(r"(?m)(?<!%s)^(?!(?:%s):)(?=[a-z_]+:)" % (re.escape(IGNORE_LINE + eol), "|".join(PLAIN_TOP)),
+                  IGNORE_LINE + eol, text)
+
+
+def _edited(first, last, changed, protected=("units", "threshold")):
+    """edit's object: over MINI and its like, which hold no comment, it writes one above each of `protected`."""
+    return {"first": first, "last": last, "changed": changed, "protected": list(protected)}
+
+
 class _Fail(Exception):
     pass
 
@@ -9481,7 +9612,9 @@ def case_formatter_form_told(tmp):
             ("quoted-folded", MINI.replace(title, "    title:\n      \"Place an\n      order\"\n"), 5, "continuation"),
             ("plain-below", MINI.replace(STATUS6, "    type:\n      how-to # user: a\n      # engineering: b\n"
                                          + STATUS6), 7, "continuation"),
-            ("top-below", MINI.replace("threshold: 2\n", "threshold:\n  2 # x\n  # y\n"), 10, "continuation")):
+            ("top-below", MINI.replace("threshold: 2\n", "threshold:\n  2 # x\n  # y\n"), 10, "continuation"),
+            # a hand's, left half written, which no YAML reader takes: the stop's *mend line <line> first*
+            ("unfinished", MINI.replace(roles, "    roles: [\n"), 5, "unclosed-flow")):
         _out(tmp, data, line, reason, name, formatter=True)
     for name, data, line, reason in (
             ("flow-by-hand", MINI.replace(roles, "    roles: [customer,\n      admin]\n"), 5, "unclosed-flow"),
@@ -9507,12 +9640,15 @@ def case_formatter_stops_pinned(tmp):
             lines = [ln for ln in fh.read().split("\n") if name + "_BACKLOG_SHAPE" in ln]
         _eq(len(lines), 1, name + "'s stop, once")
         _true('`"formatter": true`' in lines[0], name + "'s stop turns on formatter")
+        _true("; where the refresh cannot read the file either, mend line <line> first" in lines[0],
+              name + "'s stop cures a file no YAML reader takes")
         got.append(lines[0].replace(name, "<RUN>"))
     _eq(got[1:], got[:1] * 2, "the three stops")
     with open(DA_PATH, encoding="utf-8") as fh:
         phase = fh.read().split("\n## Phase 5 ", 1)[1].split("\n## Phase 5.5 ", 1)[0]
     _eq(phase.count("backlog-lines.py\" check --repo '<top>'"), 1, "/docs-audit's Phase 5 runs check, once")
-    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE):
+    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE, "each comment a person wrote",
+                 "where `units` is another number"):
         _true(word in phase, "/docs-audit's Phase 5 names " + word)
 
 
@@ -9888,7 +10024,7 @@ def case_edit_two_keys(tmp):
     _eq(_get(top).split(b"\n"), want, "every other byte")
     first = old.index(b"  - id: U-001\r") + 1
     last = next(k for k, ln in enumerate(old) if ln.startswith(b"tutorial_candidates:"))
-    _eq(res, {"first": first, "last": last, "changed": [st + 1, pp + 1]})
+    _eq(res, _edited(first, last, [st + 1, pp + 1], ()))
     _eq(_fx(top, "diff", "--numstat"), "2\t2\t%s\n" % BACKLOG_PATH, "git's own count")
 
 
@@ -9897,8 +10033,9 @@ def case_edit_tilde_null(tmp):
         top = _repo(tmp, MINI.replace("    page_path: null\n", line), name)
         code, out, err = _edit(top, "U-001", "drafted", "docs/a.md")
         _eq((code, err), (0, ""), name)
-        _eq(_obj(out), {"first": 3, "last": 8, "changed": [6, 7]}, name)
-        _eq(_get(top), DRAFTED.replace("    page_path: null\n", "    page_path: docs/a.md\n").encode("utf-8"), name)
+        _eq(_obj(out), _edited(3, 8, [6, 7]), name)
+        _eq(_get(top), _bprot(DRAFTED.replace("    page_path: null\n", "    page_path: docs/a.md\n")).encode("utf-8"),
+            name)
 
 
 def case_edit_page_path_set(tmp):
@@ -9915,8 +10052,8 @@ def case_edit_page_path_same(tmp):
     top = _repo(tmp, data)
     code, out, err = _edit(top, "U-001", "drafted", "docs/a.md")
     _eq((code, err), (0, ""))
-    _eq(_obj(out), {"first": 3, "last": 8, "changed": [6]})
-    _eq(_get(top), data.replace("status: missing", "status: drafted").encode("utf-8"))
+    _eq(_obj(out), _edited(3, 8, [6]))
+    _eq(_get(top), _bprot(data.replace("status: missing", "status: drafted")).encode("utf-8"))
 
 
 def case_edit_no_page_path_key(tmp):
@@ -10063,7 +10200,8 @@ def case_edit_undo_failed(tmp):
     _put(top, dirty)
     code, out, err = _with("_write_backlog", _undo_write_fails(), lambda: _edit(top, "U-001", "drafted"))
     _eq((code, out, err), (5, "", "backlog-lines: not run (%s)\n" % WHY_UNDO), "exit 5, stdout empty, WHY_UNDO's line")
-    _eq(_get(top), dirty.replace("status: missing", "status: drafted").encode("utf-8"), "the edit, still in place")
+    _eq(_get(top), _bprot(dirty.replace("status: missing", "status: drafted")).encode("utf-8"),
+        "the edit, still in place")
     # The edit's own first write failing is no undo: nothing was written, so exit 2 with WHY_WRITE, never a 5.
     top = _repo(tmp, MINI, "first")
     _put(top, dirty)
@@ -10203,7 +10341,7 @@ def case_edit_noop(tmp):
     for page_path in (None, "docs/a.md"):
         code, out, err = _edit(top, "U-001", "drafted", page_path)
         _eq((code, err), (0, ""), "no-op %r" % page_path)
-        _eq(_obj(out), {"first": 3, "last": 8, "changed": []}, "no-op %r" % page_path)
+        _eq(_obj(out), _edited(3, 8, [], ()), "no-op %r" % page_path)
         _eq(_IO["writes"], 0, "nothing written")
     after = os.stat(path)
     _eq((after.st_ino, after.st_mtime_ns), (before.st_ino, before.st_mtime_ns), "inode and mtime")
@@ -10225,8 +10363,78 @@ def case_edit_undo(tmp):
     _put(top, dirty)
     code, out, err = _edit(top, "U-001", "drafted")
     _eq((code, err), (4, ""))
-    _eq(_obj(out), {"undone": "hunk-outside", "first": 3, "last": 8, "changed": [6]})
+    _eq(_obj(out), dict(_edited(3, 8, [6]), undone="hunk-outside"))
     _eq(_get(top), dirty, "byte-equal to what it read")
+
+
+def case_edit_protects(tmp):
+    """An edit that changes its unit writes the comment that keeps Prettier off a key above each top-level key check
+    names in unprotected, and names those keys in protected: the backlog holds the edit's lines and those comments and
+    every other byte, in LF and in CRLF, for the last unit, whose span a comment then ends, and for one before it, and
+    git's own diff holds nothing else. The next edit finds them and writes none; one that changes nothing writes no
+    comment either, so its caller's nothing-to-commit holds; and one undone leaves none."""
+    sample = _bf_sample()
+    keys = ["sources", "surfaces", "units", "tutorial_candidates", "coverage", "threshold"]
+    unit = sample[sample.index("  - id: U-001\n"):sample.index(IGNORE_LINE + "\ntutorial_candidates:")]
+    two = sample.replace(unit, unit + unit.replace("U-001", "U-002"))
+    one = "\n%s\n" % IGNORE_LINE
+    part = two.replace(one + "units:", "\nunits:").replace(one + "coverage:", one + "# mine\ncoverage:")
+    for name, data, protected in (("bare", two.replace(IGNORE_LINE + "\n", ""), keys),
+                                  ("part", part, ["units", "coverage"]), ("whole", two, [])):
+        for eol in ("\n", "\r\n"):
+            for uid in ("U-001", "U-002"):
+                label = "%s-%d-%s" % (name, len(eol), uid)
+                text = data.replace("\n", eol)
+                top = _repo(tmp, text, label)
+                _eq(_check(top)["unprotected"], protected, label + ": before")
+                at = text.index("id: " + uid)
+                first = text.count("\n", 0, at) + 1
+                lines = text[:at].count("\n") + text[at:].split("status: missing", 1)[0].count("\n") + 1
+                last = first + unit.count("\n") - 1 + (uid == "U-002" and name != "bare")  # the comment ends its span
+                code, out, err = _edit(top, uid, "drafted", frm="missing")
+                _eq((code, err, _obj(out)), (0, "", _edited(first, last, [lines], protected)), label)
+                want = _bprot(text[:at] + text[at:].replace("status: missing", "status: drafted", 1))
+                _eq(_get(top), want.encode("utf-8"), label)
+                _eq(_fx(top, "diff", "--numstat"), "%d\t1\t%s\n" % (1 + len(protected), BACKLOG_PATH), label)
+                _eq(_check(top)["unprotected"], [], label + ": after")
+                code, out, err = _edit(top, uid, "drafted")
+                _eq((code, _obj(out)["changed"], _obj(out)["protected"], _IO["writes"]), (0, [], [], 0), label)
+                _fx(top, "commit", "-qam", "the move")
+                code, out, err = _edit(top, uid, "verified")
+                _eq((code, err, _obj(out)["protected"]), (0, "", []), label + ": again")
+                _eq(_get(top), want.replace("status: drafted", "status: verified").encode("utf-8"), label + ": again")
+    bare = two.replace(IGNORE_LINE + "\n", "")
+    top = _repo(tmp, bare, "nothing")
+    before = _stat(top)
+    code, out, err = _edit(top, "U-001", "missing")
+    _eq((code, _obj(out)["changed"], _obj(out)["protected"], _stat(top)), (0, [], [], before), "nothing to change")
+    dirty = bare.replace("threshold: 2 ", "threshold: 1 ")
+    _put(top, dirty)
+    code, out, err = _edit(top, "U-001", "drafted")
+    _eq((code, _obj(out)["undone"], _obj(out)["protected"]), (4, "hunk-outside", keys), "undone")
+    _eq(_get(top), dirty.encode("utf-8"), "undone: byte-equal to what it read")
+    _put(top, bare + "# theirs\n")
+    code, out, err = _edit(top, "U-001", "drafted")
+    _eq((code, _obj(out)["undone"]), (4, "hunk-outside"), "a line another writer added alone")
+    # What it is about to write is read back: with a comment that would protect nothing, nothing is written.
+    _put(top, bare)
+    before = _stat(top)
+    code, out, err = _with("_eol", lambda lines: " more\n", lambda: _edit(top, "U-001", "drafted"))
+    _refused(code, out, err, WHY_INTERNAL)
+    _eq((_get(top), _stat(top)), (bare.encode("utf-8"), before), "a comment written wrong: nothing written")
+    # The comments are the edit's own lines, not a cover for another writer's beside one of them.
+    real = _write_backlog
+
+    def beside(path, data, *rest):
+        if b"status: drafted" in data:
+            _put(path, bare.replace("coverage:\n", IGNORE_LINE + "\ncoverage:\n"))
+            _fx(path, "commit", "-qam", "theirs")
+            _put(path, bare)
+        return real(path, data, *rest)
+    top = _repo(tmp, bare, "beside")
+    code, out, err = _with("_write_backlog", beside, lambda: _edit(top, "U-001", "drafted"))
+    _eq((code, _obj(out)["undone"]), (4, "hunk-outside"), "a comment HEAD came to hold is no line of this diff")
+    _eq(_get(top), bare.encode("utf-8"), "beside: byte-equal to what it read")
 
 
 # HIDDEN-PAGE-PATH: the page-path class's answers, backlog-run.md section 3's class program and _page_path alike.
@@ -11300,15 +11508,15 @@ def case_edit_from_ok(tmp):
     top = _repo(tmp, DRAFTED)
     code, out, err = _edit(top, "U-001", "verified", frm="drafted")
     _eq((code, err), (0, ""))
-    _eq(_obj(out), {"first": 3, "last": 8, "changed": [6]})
-    _eq(_get(top), DRAFTED.replace("status: drafted", "status: verified").encode("utf-8"))
+    _eq(_obj(out), _edited(3, 8, [6]))
+    _eq(_get(top), _bprot(DRAFTED.replace("status: drafted", "status: verified")).encode("utf-8"))
     data = MINI_W.replace("status: missing", "status: drafted")
     top = _repo(tmp, data, "verify")
     code, out, err = _edit(top, "U-001", "verified", frm="drafted", walkthrough="U-001")
     _eq((code, err), (0, ""), "the verify move")
-    _eq(_obj(out), {"first": 3, "last": 9, "changed": [6, 8]}, "the verify move")
-    _eq(_get(top), data.replace("status: drafted", "status: verified").replace(WALK8, "    walkthrough: U-001\n")
-        .encode("utf-8"), "the verify move")
+    _eq(_obj(out), _edited(3, 9, [6, 8]), "the verify move")
+    _eq(_get(top), _bprot(data.replace("status: drafted", "status: verified").replace(
+        WALK8, "    walkthrough: U-001\n")).encode("utf-8"), "the verify move")
 
 
 def case_edit_walkthrough_unset(tmp):
@@ -11324,8 +11532,8 @@ def case_edit_walkthrough_unset(tmp):
             top = _repo(tmp, data, label)
             code, out, err = _edit(top, "U-001", "missing", walkthrough="U-001")
             _eq((code, err), (0, ""), label)
-            _eq(_obj(out), {"first": 3, "last": 9, "changed": [8]}, label)
-            _eq(_get(top), MINI_W.replace(WALK8, want).replace("\n", eol).encode("utf-8"), label)
+            _eq(_obj(out), _edited(3, 9, [8]), label)
+            _eq(_get(top), _bprot(MINI_W.replace(WALK8, want).replace("\n", eol)).encode("utf-8"), label)
 
 
 def case_edit_walkthrough_other(tmp):
@@ -11344,13 +11552,13 @@ def case_edit_walkthrough_same(tmp):
     top = _repo(tmp, data)
     code, out, err = _edit(top, "U-001", "drafted", walkthrough="U-001")
     _eq((code, err), (0, ""))
-    _eq(_obj(out), {"first": 3, "last": 9, "changed": [6]})
-    _eq(_get(top), data.replace("status: missing", "status: drafted").encode("utf-8"), "the line unchanged")
+    _eq(_obj(out), _edited(3, 9, [6]))
+    _eq(_get(top), _bprot(data.replace("status: missing", "status: drafted")).encode("utf-8"), "the line unchanged")
     data = MINI_W.replace(WALK8, "    walkthrough: U-001\n")
     top = _repo(tmp, data, "plain")
     before = _stat(top)
     code, out, err = _edit(top, "U-001", "missing", walkthrough="U-001")
-    _eq((code, out and _obj(out), err), (0, {"first": 3, "last": 9, "changed": []}, ""), "plain, nothing to change")
+    _eq((code, out and _obj(out), err), (0, _edited(3, 9, [], ()), ""), "plain, nothing to change")
     _eq((_get(top), _stat(top)), (data.encode("utf-8"), before), "plain, nothing written")
 
 
@@ -11368,15 +11576,15 @@ def case_edit_walkthrough_cleared(tmp):
         top = _repo(tmp, data, name)
         code, out, err = _edit(top, "U-001", "missing", frm="captured", walkthrough="null")
         _eq((code, err), (0, ""), name)
-        _eq(_obj(out), {"first": 3, "last": 9, "changed": [6, 8]}, name)
+        _eq(_obj(out), _edited(3, 9, [6, 8]), name)
         want = line.replace("'U-001'", "null").replace("U-001", "null")
-        _eq(_get(top), MINI_W.replace(WALK8, want).replace("\n", eol).encode("utf-8"), name)
+        _eq(_get(top), _bprot(MINI_W.replace(WALK8, want).replace("\n", eol)).encode("utf-8"), name)
     for name, line in (("null", WALK8), ("tilde", "    walkthrough: ~\n"), ("empty", "    walkthrough:\n")):
         data = captured.replace(WALK8, line)
         top = _repo(tmp, data, "unset-" + name)
         code, out, err = _edit(top, "U-001", "missing", frm="captured", walkthrough="null")
-        _eq((code, err, _obj(out)), (0, "", {"first": 3, "last": 9, "changed": [6]}), "unset " + name)
-        _eq(_get(top), data.replace("status: captured", "status: missing").encode("utf-8"), "unset " + name)
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6])), "unset " + name)
+        _eq(_get(top), _bprot(data.replace("status: captured", "status: missing")).encode("utf-8"), "unset " + name)
     for name, lines in (("child", "    walkthrough:\n      id: U-001\n"), ("escaped", "    walkthrough: \"U-\\x30\"\n")):
         data = captured.replace(WALK8, lines)
         top = _repo(tmp, data, name)
@@ -11431,21 +11639,21 @@ def case_edit_block_sets(tmp):
         top = _repo(tmp, data, name)
         code, out, err = _edit(top, "U-001", "missing", block="claims-unresolved")
         _eq((code, err), (0, ""), name)
-        _eq(_obj(out), {"first": 3, "last": 8, "changed": [8]}, name)
-        _eq(_get(top), data.replace(line, want).encode("utf-8"), name)
+        _eq(_obj(out), _edited(3, 8, [8]), name)
+        _eq(_get(top), _bprot(data.replace(line, want)).encode("utf-8"), name)
     data = MINI_W.replace("status: missing", "status: drafted")
     want = data.replace(WALK8, "    walkthrough: U-001\n").replace("blocked_by: []", "blocked_by: [claims-unresolved]")
     top = _repo(tmp, data, "record")
     code, out, err = _edit(top, "U-001", "drafted", frm="drafted", walkthrough="U-001", block="claims-unresolved")
     _eq((code, err), (0, ""), "the record move")
-    _eq(_obj(out), {"first": 3, "last": 9, "changed": [8, 9]}, "the record move")
-    _eq(_get(top), want.encode("utf-8"), "the record move")
+    _eq(_obj(out), _edited(3, 9, [8, 9]), "the record move")
+    _eq(_get(top), _bprot(want).encode("utf-8"), "the record move")
     top = _repo(tmp, data, "undone")
     dirty = data.replace("schema_version: 1\n", "schema_version: 1  # touched\n")
     _put(top, dirty)
     code, out, err = _edit(top, "U-001", "drafted", frm="drafted", walkthrough="U-001", block="claims-unresolved")
     _eq((code, err), (4, ""), "undone")
-    _eq(_obj(out), {"undone": "hunk-outside", "first": 3, "last": 9, "changed": [8, 9]}, "undone")
+    _eq(_obj(out), dict(_edited(3, 9, [8, 9]), undone="hunk-outside"), "undone")
     _eq(_get(top), dirty.encode("utf-8"), "byte-equal to what it read")
 
 
@@ -11480,7 +11688,7 @@ def case_edit_record_noop(tmp):
         before = _stat(top)
         code, out, err = _edit(top, "U-001", "drafted", frm="drafted", **flags)
         _eq((code, err), (0, ""), name)
-        _eq(_obj(out), {"first": 3, "last": 8 if name == "status" else 9, "changed": []}, name)
+        _eq(_obj(out), _edited(3, 8 if name == "status" else 9, [], ()), name)
         _eq(_IO["writes"], 0, name + ": nothing written")
         _eq((_get(top), _stat(top)), (data.encode("utf-8"), before), name + ": bytes, inode and mtime")
 
@@ -13608,8 +13816,9 @@ def case_walk_mend(tmp):
     walk-check calls each mendable; it runs no git. A walkthrough in shape it gives the comments alone, and one holding
     them it leaves as it stands. It refuses, exit 3, the file untouched, what it cannot mend, with walk-check's line and
     reason: a comment or a blank line inside a collection, a line no deeper than its item, a value below a key whose
-    line holds a comment, an escaped line end, a key or an item in a value's place, and a file past MEND_WORK, or whose
-    joined lines lack a character of it."""
+    line holds a comment, an escaped line end, a key or an item in a value's place, a comma with no item before it, a
+    key spread over lines, a `-` alone with no comma after it, a file above the cap, of which it holds a part alone, and one past MEND_WORK, or whose joined lines lack a character
+    of it."""
     _, captured, no_step, _ = _ec_files()
     folded = _spread_in(no_step, "    claim: \"A conf",
                         "    claim:\n      \"A confirmation email is sent once the order\n      is placed.\"\n")
@@ -13617,6 +13826,9 @@ def case_walk_mend(tmp):
               ("below", no_step, _spread_in(no_step, "    result: ", SPREAD_BASIS)),
               ("folded", no_step, _spread_in(no_step, "    result: ", FOLDED_BASIS)),
               ("claim", no_step, folded),
+              ("value-below", captured.replace("the empty order form", "note: the empty, form"),
+               _spread_in(captured, "  - { slot", SPREAD_CAPTURE.replace(
+                   "shows: \"the empty order form\"", "shows:\n        \"note: the empty,\n        form\""))),
               ("list", captured.replace("[]", "[\"a\", \"b\"]"),
                _spread_in(captured, "preconditions:", "preconditions:\n  [\n    \"a\",\n    \"b\",\n  ]\n")),
               ("plain", captured.replace("\"customer\"", "a customer of ours"),
@@ -13648,6 +13860,14 @@ def case_walk_mend(tmp):
                            ("escaped", "\"the empty order form\"", "\"the empty \\\n        order form\""),
                            ("item", "    target: \"/orders/new\"\n", "    target:\n      - \"/orders/new\"\n      a\n"),
                            ("key", "      slot: \"step-1\",\n", "      slot: \"step-1\", slot: \"step-2\",\n"),
+                           ("comma", "preconditions: []\n", "preconditions: [,\n  ]\n"),
+                           ("comma-first", "preconditions: []\n", "preconditions: [\n    , \"a\"\n  ]\n"),
+                           ("commas", "      after_step: 1,\n", "      after_step: 1,\n      ,\n"),
+                           ("last-dash", "    target: \"/orders/new\"\n", "    target: {\n      label: -,\n    }\n"),
+                           ("dash", "preconditions: []\n", "preconditions: [\n    -\n  ]\n"),
+                           ("pair", "preconditions: []\n", "preconditions: [\n    a\n    b: c\n  ]\n"),
+                           ("quoted-pair", "preconditions: []\n", "preconditions: [\n    a\n    \"b\": c\n  ]\n"),
+                           ("colon", "      after_step: 1,\n", "      after_step\n      : 1,\n"),
                            ("open", "    }\n", "")):
         data = capture.replace(old, new)
         _true(data != capture, name + ": the fixture")
@@ -13658,6 +13878,18 @@ def case_walk_mend(tmp):
         code, out, err = _mend(top)
         _eq((code, err, _obj(out)), (3, "", {"refused": "shape", "line": got["line"], "reason": got["reason"]}), name)
         _wuntouched(top, data, before, name)
+    # Up to one byte above the cap a whole mendable walkthrough stands, and a capture after it: a mend of those bytes
+    # alone would write the file without that capture.
+    wide = capture.replace("      after_step: 1,\n", "%safter_step: 1,\n")
+    wide = (wide % (" " * (WALK_CAP + 1 - len(wide % "")))).encode("utf-8")
+    data = wide + b"  - { slot: \"step-2\", after_step: 1, shows: \"the order\" }\n"
+    top = os.path.join(tmp, "above-the-cap")
+    _wput(top, data)
+    before = _wstat(top)
+    _eq(_wcheck(top), {"shape": "out", "line": 0, "reason": "too-large", "mendable": False}, "above the cap")
+    code, out, err = _mend(top)
+    _eq((code, err, _obj(out)), (3, "", {"refused": "shape", "line": 0, "reason": "too-large"}), "above the cap")
+    _wuntouched(top, data.decode("utf-8"), before, "above the cap")
     top = os.path.join(tmp, "work")
     _wput(top, capture)
     _eq(_with("MEND_WORK", 100, lambda: _wcheck(top))["mendable"], False, "past MEND_WORK")
@@ -13722,10 +13954,139 @@ def case_walk_mend_record(tmp):
         _eq((_rget(top), _rstat(top)), (data.encode("utf-8"), before), name + ": untouched")
 
 
+LISTED = "preconditions:\n  - \"catalog seeded\"\n"
+LONG = "it is \"the panel\" [a, {b: c}], #1 -- titled \\ Line item details, " * 3 + "\u00e9t\u00e9"
+
+
+def case_walk_mend_record_list(tmp):
+    """walk-mend --record writes a record's preconditions that a hand gave as a list in brackets -- on one line, or as
+    Prettier 2.8.8 and 3.10.3 spread one, under their defaults and under proseWrap always -- as the block list walk-new
+    writes, every item in it, whatever its quotes: never as an empty list. It gives back a long text, observed, note or
+    any other, whole. It refuses, record-form, untouched, a list holding what is no item walk-new writes, or a comment;
+    and an empty list under steps:, which `steps:` alone is not."""
+    record = _ec_files()[3]
+    _eq((record.count(LISTED), record.count(IGNORE_LINE + "\n" + LISTED)), (1, 1), "the fixture's list")
+    spread = ("  [\n    \"the catalog is seeded with the demo products\",\n    \"signed in as Anna, who may place an "
+              "order for her whole team and see the%sorders of the others\",\n  ]\n")
+    anna = ["the catalog is seeded with the demo products",
+            "signed in as Anna, who may place an order for her whole team and see the orders of the others"]
+    for name, state, flow, items in (
+            ("two", "ok", " [\"catalog seeded\", \"signed in as Anna\"]\n", ["catalog seeded", "signed in as Anna"]),
+            ("quotes", "ok", " [ 'it''s \"so\", [a]' ,signed in as Anna#1 - x:y, \"tab\\tin \\u00e9\",-x , ]\n",
+             ["it's \"so\", [a]", "signed in as Anna#1 - x:y", "tab\tin \u00e9", "-x"]),
+            ("long", "ok", " ['" + LONG + "']\n", [LONG]),
+            ("none", "ok", " [  ]\n", []),
+            ("spread", "out", "\n" + spread % " ", anna), ("folded", "out", "\n" + spread % "\n    ", anna),
+            ("opened", "out", " [\n    \"a\",\n    b\n  ]\n", ["a", "b"])):
+        want = "preconditions:\n" + "".join("  - %s\n" % _dq(i) for i in items) if items else "preconditions: []\n"
+        for eol in ("\n", "\r\n"):
+            top = os.path.join(tmp, "%s-%d" % (name, len(eol)))
+            _rput(top, _bare(record).replace(LISTED, "preconditions:" + flow).replace("\n", eol))
+            code, out, err = _rcall("walk-check", top)
+            got = _obj(out)
+            _eq((got["shape"], got["mendable"]), (state, True), name)
+            if state == "ok":
+                _eq((got["form"]["line"], got["form"]["reason"]), (6, "rewrite"), name)
+            code, out, err = _mend(top, "U-001", record=True)
+            _eq((code, err, _obj(out)), (0, "", {"changed": True}), name)
+            _eq(_rget(top).decode("utf-8"), record.replace(LISTED, want).replace("\n", eol), name)
+            _eq(_rcheck(top)["form"], WRITTEN, name)
+    observed, note = "\"the panel is titled Line item details\"", "\"that screen is not one a customer reaches\""
+    _eq((record.count(observed), record.count(note)), (1, 1), "the fixture's texts")
+    top = os.path.join(tmp, "texts")
+    _rput(top, _bare(record).replace(observed, "'%s'" % LONG).replace(note, "\"\\x41%s\"" % ("z" * 1999)))
+    code, out, err = _mend(top, "U-001", record=True)
+    _eq((code, err, _obj(out)), (0, "", {"changed": True}), "long texts")
+    _eq(_rget(top).decode("utf-8"), record.replace(observed, _dq(LONG)).replace(note, "\"A%s\"" % ("z" * 1999)),
+        "long texts")
+    top = os.path.join(tmp, "no-step")
+    _rput(top, _bare(record).split("steps:\n")[0] + "steps: []\n")
+    label = "{ label: \"Add item\" }"
+    _eq(record.count(label), 1, "the fixture's target")
+    refused = [("no-step", None, None, 8, "rewrite")] + [
+        (name, LISTED, "preconditions: [%s]%s\n" % (flow, tail), 6, reason) for name, flow, tail, reason in (
+            ("nested", "[\"a\"], \"b\"", "", "rewrite"), ("mapping", "{ a: b }, c", "", "rewrite"),
+            ("pair", "signed in: as Anna", "", "rewrite"), ("quoted-pair", "\"a\": b, c", "", "rewrite"),
+            ("bare-key", "\"a\", b:", "", "rewrite"), ("no-item", "\"a\", , \"b\"", "", "rewrite"),
+            ("no-first", ", \"a\"", "", "rewrite"), ("reserved", "\"a\", @b", "", "rewrite"),
+            ("block", "|a, b", "", "rewrite"), ("dash", "\"a\", -", "", "rewrite"),
+            ("dash-item", "- a", "", "rewrite"), ("colon", ":a", "", "rewrite"),
+            ("two-scalars", "\"a\" b", "", "rewrite"), ("escape", "\"a\\qb\"", "", "rewrite"),
+            ("null", "\"a\", null", "", "class"), ("number", "\"a\", 12", "", "class"),
+            ("line-break", "\"a\\nb\"", "", "class"), ("too-long", "\"%s\"" % ("z" * 501), "", "class"),
+            ("comment", "\"a\"", " # why", "rewrite"))] + [
+        ("target-" + name, label, "{ label: %s }" % flow, 16, "class") for name, flow in (
+            ("mapping", "a: b"), ("reserved", "@a"), ("block", "|a"), ("dash", "- a"))]
+    for name, old, new, line, reason in refused:
+        top = os.path.join(tmp, name)
+        if old is not None:
+            _rput(top, _bare(record).replace(old, new))
+        code, out, err = _rcall("walk-check", top)
+        got = _obj(out)
+        _eq((got["shape"], got["form"], got["mendable"]),
+            ("ok", {"state": "out", "line": line, "reason": reason}, False), name)
+        data, before = _rget(top), _rstat(top)
+        code, out, err = _mend(top, "U-001", record=True)
+        _eq((code, err, _obj(out)), (3, "", {"refused": "record-form", "line": line, "reason": reason}), name)
+        _eq((_rget(top), _rstat(top)), (data, before), name + ": untouched")
+
+
+def case_walk_mend_compares_values(tmp):
+    """walk-mend --record holds each key and each value it would write to those it read, by a reading of the lines that
+    is not the form's: with a writer, or a reader of the form, that cuts, drops, swaps or adds a text, the record is
+    not mendable, and the mend refuses it, untouched. With each as it is, it is mendable."""
+    record = _bare(_ec_files()[3]).replace(LISTED, "preconditions: [\"a\", \"b\"]\n").replace("\"", "'").replace(
+        "the panel is titled Line item details", LONG.replace("'", "''"))
+    top = os.path.join(tmp, "top")
+    _rput(top, record)
+    result, items, flow, dq = _result_line, _flow_items, _flow_map, _dq
+
+    def answered(key, text):
+        return lambda col, answer, eol: result(col, dict(answer, **({key: text} if key in answer else {})), eol)
+    for name, fault, by in (("cut", "_dq", lambda text: dq(text[:60])),
+                            ("case", "_dq", lambda text: dq(text.replace("Anna", "Bob").replace("customer", "admin"))),
+                            ("observed", "_result_line", answered("observed", "seen")),
+                            ("note", "_result_line", answered("note", "none")),
+                            ("item", "_flow_items", lambda text: items(text)[:-1]),
+                            ("items", "_flow_items", lambda text: []),
+                            ("order", "_flow_items", lambda text: items(text)[::-1]),
+                            ("key", "_flow_map", lambda obj: flow({k: v for k, v in obj.items() if k != "text"})),
+                            ("added", "_flow_map", lambda obj: flow(dict(obj, more="x")))):
+        before = _rstat(top)
+        code, out, err = _with(fault, by, lambda: _rcall("walk-check", top))
+        _eq((code, err, _obj(out)["mendable"]), (0, "", False), name)
+        code, out, err = _with(fault, by, lambda: _mend(top, "U-001", record=True))
+        _eq((code, err, _obj(out)["refused"]), (3, "", "record-form"), name)
+        _eq((_rget(top), _rstat(top)), (record.encode("utf-8"), before), name + ": untouched")
+    code, out, err = _rcall("walk-check", top)
+    _eq((code, err, _obj(out)["mendable"]), (0, "", True), "as it is")
+    # The reading itself: one answer for two layouts of the same values, and two for any other pair.
+    for name, one, other, same in (
+            ("a list", "k: [\"a\", 'b' , c, ]", "k:\n  - a\n  - \"b\"\n  - 'c'", True),
+            ("a mapping", "- n: 1\n  t: {\"x\": 'a',y: \"\\u0062\" , }", "  - n: 1\n    t: { x: \"a\", y: b }", True),
+            ("the comment and a CR", IGNORE_LINE + "\r\nk: a\r\n", "k: a", True),
+            ("an item", "k: [a, b]", "k:\n  - a", False), ("the order", "k: [a, b]", "k: [b, a]", False),
+            ("a pair", "k: [a: b]", "k: [a, b]", False), ("a key's colon", "k:\n  a: b", "k:\n  - a\n  - b", False),
+            ("a list in one", "k: [[a], b]", "k: [a, b]", False), ("an empty list", "k: []", "k:", False),
+            ("an empty mapping", "k: {}", "k: []", False), ("a number", "k: 12", "k: \"12\"", False),
+            ("null", "k: [~]", "k: ['~']", False), ("a comment's line", "# mine\nk: a", "k: a", False),
+            ("a comment after a value", "k: a # mine", "k: a", False), ("an opening line", "---\nk: a", "k: a", False),
+            ("the comment, indented", "k: a\n  " + IGNORE_LINE, "k: a", False)):
+        _eq(_words(one.split("\n")) == _words(other.split("\n")), same, "_words: " + name)
+
+
 def case_walk_mend_stops_pinned(tmp):
-    """Each stop on a walkthrough's shape, or a record's, gives a person walk-mend's call, whole, where walk-check's
-    answer is mendable: /docs-verify's, /docs-write's, and /docs-capture's two, a discard's and a record's."""
-    call = "python3 '${CLAUDE_PLUGIN_ROOT}/scripts/backlog-lines.py' walk-mend --repo '<top>' --id '<%s>'%s, which "
+    """Each stop on a walkthrough's shape, or a record's, gives a person walk-mend's call, whole and between a colon and
+    a dash, so that no comma or period is copied with it, where walk-check's answer is mendable: /docs-verify's,
+    /docs-write's, and /docs-capture's two, a discard's and a record's. backlog-run section 2, which the three commands
+    read whole, says once how an apostrophe in a value of such a call is written."""
+    call = ": python3 '${CLAUDE_PLUGIN_ROOT}/scripts/backlog-lines.py' walk-mend --repo '<top>' --id '<%s>'%s \u2014 "
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    rule = [s for s in br[br.index("\n## 2. "):br.index("\n## 3. ")].split(". ") if "`walk-mend`" in s]
+    _eq((len(rule), "a stop prints for a person to run" in "".join(rule), br.count("`walk-mend`")), (1, True, 1),
+        "backlog-run section 2's sentence, once")
+    _true("each `'` it holds written `'\\''`" in rule[0], "it gives the form")
     for path, calls in ((DV_PATH, [("wid", "")]), (DW_PATH, [("walkthrough id", "")]),
                         (DC_PATH, [("id", ""), ("id", " --record")])):
         with open(path, encoding="utf-8") as fh:
@@ -21980,7 +22341,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_edit_page_path_set, case_edit_page_path_same, case_edit_no_page_path_key, case_edit_refused_content,
          case_edit_changed_while_reading, case_edit_changed_after_write, case_edit_undo_blocked, case_edit_undo_failed,
          case_edit_undo_failed_over_another_writer, case_edit_undo_failed_unreadable,
-         case_edit_noop,
+         case_edit_noop, case_edit_protects,
          case_edit_not_a_repository, case_edit_undo, case_bad_args, case_page_path_hidden_segment,
          case_root_form_program,
          case_own_moves_open_draft_branch, case_own_moves_real_move, case_own_moves_no_merge_base,
@@ -22018,7 +22379,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_walk_shape_paragraph_pinned,
          case_slot_comment_pinned, case_states_definition_pinned,
          case_visibility_marker_pinned, case_walk_examples_protected, case_walk_protection_kept, case_walk_mend,
-         case_walk_mend_record, case_walk_mend_stops_pinned,
+         case_walk_mend_record, case_walk_mend_record_list, case_walk_mend_compares_values, case_walk_mend_stops_pinned,
          case_shape_paragraph_pinned, case_marker_phrase_pinned,
          case_record_new_written, case_record_append_differs_escaped, case_record_not_done_digest,
          case_record_digest_vectors, case_record_answer_rules, case_record_shape_refuses_captures_stamp,
