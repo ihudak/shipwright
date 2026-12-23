@@ -847,21 +847,45 @@ def status_records(root, *flags):
 _NO_REFRESH = ("-c", "diff.autoRefreshIndex=false")
 
 
+def _differ(root, ref, paths, *flags):
+    """Those of <paths>, each relative to <root>, that a plain diff --name-only <flags> against <ref> lists: it compares
+    what a touched file holds, binary or not, and then writes a refreshed index -- here a copy of the index, in the
+    system's temporary folder, its times kept, since git reads a file again by them."""
+    index = os.path.join(root, text(git(root, "rev-parse", "--git-path", "index")))
+    with tempfile.TemporaryDirectory(prefix="session-branch-") as td:
+        copy = os.path.join(td, "index")
+        try:
+            shutil.copy2(index, copy)
+        except FileNotFoundError:  # no index yet: git takes the missing copy for an empty one, as it does the index
+            pass
+        except OSError as e:
+            raise NotRun("the index could not be copied: %s" % (e.strerror or e))
+        return set(nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", *flags, *([ref] if ref else []), "--",
+                                *[":(literal)" + p for p in paths], env={"GIT_INDEX_FILE": copy},
+                                settings=("-c", "diff.autoRefreshIndex=true"))))
+
+
 def changed_paths(root, ref, specs, relative=False):
     """(changed, unread): the paths the pathspecs <specs> name at which the working tree differs from <ref>, or from the
     index where <ref> is None, as diff --numstat --no-renames compares them -- from the repository's top level, or, with
-    <relative>, from <root> and none outside it. For a path a filter driver applies to, that comparison is of the
-    unfiltered file: where the working copy is as the index recorded it (_as_recorded) it is compared through the index (diff --cached; with no <ref>, unchanged); any other such file that stands there is
-    unread, and counts as changed."""
-    rel = ["--relative"] if relative else []
-    paths = [x.split("\t", 2)[2] for x in nul_list(git(root, "diff", "--numstat", "-z", "--no-renames", *rel,
-                                                       *([ref] if ref else []), "--", *specs, settings=_NO_REFRESH))]
-    if not paths or not _inert(root).drivers:
-        return paths, []
+    <relative>, from <root> and none outside it. A file git takes for binary it lists once the file was touched, whatever
+    it holds, so what such a file holds is compared apart (_differ). For a path a filter driver applies to, the comparison is of the
+    unfiltered file: where the working copy is as the index recorded it (_as_recorded) it is compared through the index
+    (diff --cached; with no <ref>, unchanged); any other such file that stands there is unread, and counts as changed."""
+    rel = ("--relative",) if relative else ()
+    records = [x.split("\t", 2) for x in nul_list(git(root, "diff", "--numstat", "-z", "--no-renames", *rel,
+                                                     *([ref] if ref else []), "--", *specs, settings=_NO_REFRESH))]
+    found = {path: added != "-" for added, _deleted, path in records}  # whether git counts its lines
+    if not found or all(found.values()) and not _inert(root).drivers:
+        return list(found), []
     at = (lambda p: p) if relative else _from_top(root)
-    names = {p: at(p) for p in paths}
+    names = {p: at(p) for p in found}
     filtered = set(filtered_paths(root, [q for q in names.values() if not os.path.isdir(os.path.join(root, q))]))
-    equal = _as_recorded(root, sorted(filtered))
+    binary = {p for p, counted in found.items() if not counted and names[p] not in filtered}
+    if binary:
+        binary -= _differ(root, ref, [names[p] for p in sorted(binary)], *rel)
+    paths = [p for p in found if p not in binary]
+    equal = _as_recorded(root, sorted(filtered)) if filtered else set()
     kept = set()
     if equal and ref:
         kept = set(nul_list(git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", *rel, ref, "--",

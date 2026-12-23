@@ -3918,5 +3918,13 @@
     "old": "        ctx[\"host\"].forget()  # a configuration can include the file written or removed",
     "new": "        pass",
     "fails": "i_forget_tail:"
+  },
+  {
+    "id": "i_binary_as_text",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    paths = [p for p in found if p not in binary]",
+    "new": "    paths = list(found)",
+    "fails": "i_binary_touched:"
   }
 ]

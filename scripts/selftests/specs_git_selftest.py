@@ -30478,6 +30478,34 @@ exit 3
         sb.git(r.path, "diff", "HEAD", env={"GIT_EXTERNAL_DIFF": mark + " diffext"})
         check(marked() == [], "i_env_fixed: the caller's env reaches past the inert read")
 
+        # --- a file git takes for binary is changed only where what it holds differs ---
+        r = new_repo(base, "binary")
+        r.write(".gitattributes", "data.md -diff\n")
+        for rel in ("one.png", "two.png"):
+            with open(os.path.join(r.path, rel), "wb") as fh:
+                fh.write(b"\x89PNG\0one\n")
+        r.write("data.md", "x\n")
+        r.write("big.md", "y\n" * 100)
+        r.write("a.md", "a\n")
+        r.git("config", "core.bigFileThreshold", "50")
+        r.commit_all("c")
+        for rel in ("one.png", "two.png", "data.md", "big.md", "a.md"):
+            touch(r, rel)
+        listed = sb.git(r.path, "diff", "--numstat", "--no-renames", settings=sb._NO_REFRESH).stdout
+        check(b"\tone.png" in listed and b"\ta.md" not in listed,
+              "i_binary_fixture: --numstat lists no touched binary file that holds what it held: %r" % (listed,))
+        for ref in (None, "HEAD"):
+            check(sb.changed_paths(r.path, ref, []) == ([], []),
+                  "i_binary_touched: against %s: %r" % (ref, sb.changed_paths(r.path, ref, [])))
+        with open(os.path.join(r.path, "two.png"), "ab") as fh:
+            fh.write(b"\0")
+        os.chmod(os.path.join(r.path, "one.png"), 0o755)
+        for ref in (None, "HEAD"):
+            check(sorted(sb.changed_paths(r.path, ref, [])[0]) == ["one.png", "two.png"],
+                  "i_binary_changed: against %s: %r" % (ref, sb.changed_paths(r.path, ref, [])))
+        check(handoff_diff(r.path, ["data.md", "big.md"], "HEAD")["differ"] is False,
+              "i_binary_handoff: %r" % (handoff_diff(r.path, ["data.md", "big.md"], "HEAD"),))
+
         # --- what is kept of the configuration ends where this process may have changed it ---
         def evil_repo(name, how):
             r = new_repo(base, name)
