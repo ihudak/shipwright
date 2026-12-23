@@ -584,10 +584,16 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         about = None if src == output or _is_impl(src) else _above(specs, ref, text)
         acc += [(about, a["path"], a["blob"]) for a in _accepted_of_text(rel, text) if a.get("path") and a.get("blob")]
 
-    def accepted(downstream, path, blob):
-        """The newest copy of path accepted for downstream: blob where it is one, else by ref's history; None where none is."""
+    def accepted(downstream, path, blob, recorded=None):
+        """The copy of path accepted for downstream: blob where it is one, else the newest in ref's history of those that first
+        stood there after recorded, the copy downstream was built from -- an older one was accepted for an earlier text of
+        downstream, and says nothing of this one -- or None."""
         blobs = {b for about, p, b in acc if p == path and (about is None or downstream in about)}
-        return blob if blob in blobs else next((b for b in _held(specs, ref, path) if b in blobs), None) if blobs else None
+        if not blobs or blob in blobs:
+            return blob if blobs else None
+        held = _held(specs, ref, path)
+        since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
+        return next((b for b in held if b in blobs and recorded in since and since[b] > since[recorded]), None)
 
     res = {"stale": [], "missing": [], "absent": [], "accepted": [], "highest": None, "top_missing": None,
            "recommend": None}
@@ -632,7 +638,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 how = kinds()[kind].get("altitude"), _skip_set(specs, ref, up)
                 link = _link(specs, doc, e, up, cur, *how)
                 if link is not None:
-                    if not _since(specs, link, accepted(doc, up, cur), *how):
+                    if not _since(specs, link, accepted(doc, up, cur, e["blob"]), *how):
                         res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur})
                     else:
                         res["stale"].append(link)
@@ -1173,11 +1179,13 @@ def _at_ref(entry):
 
 
 def _held(specs, ref, path):
-    """The blobs ref's history holds at <path>, newest first, on whichever side of a merge: git leaves out by default the side
-    a merge did not take, and what a merge commit alone wrote."""
+    """The blobs ref's history holds at <path>, newest first, one put back standing at each of its places, on whichever side of a
+    merge: git leaves out by default the side a merge did not take, and what a merge commit alone wrote. -m shows the second
+    and, on git 2.54, the first too, so no test fails there without --full-history; it stays because it is the flag git
+    documents for the first, and an older git was not tried."""
     rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "-m", "--full-history", "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
     lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
-    return list(dict.fromkeys(blob for line in lines for blob in (line[3], line[2])))
+    return [blob for line in lines for blob in (line[3], line[2])]
 
 
 def _was_at(specs, ref, path, blob):
@@ -2701,7 +2709,7 @@ def test_accepted_from_covers_only_what_it_was_built_on():
 def test_a_change_after_an_accepted_one_is_judged_alone():
     """A link whose upstream moved again after an acceptance lists what the accepted copy did not hold yet, and is judged by
     that: the change accepted already asks for nothing, and one accepted and then changed again is reported like any other."""
-    MINUTE, HOUR = "within one minute", "within one hour"
+    MINUTE, HOUR, DAY = "within one minute", "within one hour", "within one day"
     CARD = ("charged once", "charged twice")
 
     def world(covers, *steps):
@@ -2731,6 +2739,15 @@ def test_a_change_after_an_accepted_one_is_judged_alone():
                     blob = r.run("rev-parse", f"main:{r.prd}")
                     os.unlink(os.path.join(r.root, ".git", "objects", blob[:2], blob[2:]))
                     continue
+                if step == "strange":  # the Epic was built from a copy that no commit of the default branch held
+                    blob = r.sp.run(["git", "-C", r.root, "hash-object", "-w", "--stdin"], input=(PRD2 + "\n").encode(), capture_output=True).stdout.decode().strip()
+                    r.write(epic, re.sub(r"(    blob: ).*", r"\g<1>" + blob, r.read(epic)))
+                    r.commit()
+                    continue
+                if step == "restamp":  # the Epic is revised against the PRD as it now stands
+                    stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd], []))
+                    r.commit()
+                    continue
                 _edit(r, r.prd, *step)
             res = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)])
             for s in res["stale"]:
@@ -2743,7 +2760,7 @@ def test_a_change_after_an_accepted_one_is_judged_alone():
     for name, covers, steps, want in (
             ("accepted", two, [(MINUTE, HOUR), "accept"], [1]),
             ("another Epic's criterion after it", two, [(MINUTE, HOUR), "accept", CARD], [(["[AC#1]"], [], [], [], [], "proceed", True), 0]),
-            ("the accepted one, changed again", two, [(MINUTE, HOUR), "accept", (HOUR, "within one day"), CARD],
+            ("the accepted one, changed again", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), CARD],
              [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", True), 0]),
             ("the accepted one, put back", two, [(MINUTE, HOUR), "accept", (HOUR, MINUTE), CARD], [(["[AC#1]"], [], [], [], [], "proceed", True), 0]),
             ("one of two accepted ones, put back", two, [(MINUTE, HOUR), CARD, "accept", (HOUR, MINUTE)], [1]),
@@ -2753,6 +2770,15 @@ def test_a_change_after_an_accepted_one_is_judged_alone():
             ("two acceptances, the later one counts", two, [(MINUTE, HOUR), "accept", CARD, "accept", ("in euro", "in dollars")], [(["[FR#1]"], [], [], [], [], "proceed", True), 0]),
             ("an accepted copy the clone lacks", two, [(MINUTE, HOUR), "accept", "forget", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
             ("an accepted copy lost from the clone", two, [(MINUTE, HOUR), "accept", "lose", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            # an acceptance of a copy older than the one the Epic was then revised at says nothing of what moved since
+            ("an acceptance the Epic outran", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", CARD], [(["[AC#1]"], [], [], [], [], "proceed", False), 0]),
+            ("an acceptance the Epic outran, its text put back", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", (DAY, HOUR), CARD],
+             [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            # accepted whatever its age: a second acceptance of one copy leaves the record as it stands, and no run could tell it
+            ("the PRD back at the outrun acceptance's very copy", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", (DAY, HOUR)], [1]),
+            ("and accepted anew", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", CARD, "accept", ("in euro", "in dollars")],
+             [(["[FR#1]"], [], [], [], [], "proceed", True), 0]),
+            ("a recorded copy its history does not show", two, [(MINUTE, HOUR), "accept", "strange", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
             ("nothing accepted", two, [(MINUTE, HOUR), CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0])):
         got = world(covers, *steps)
         _check(f"since an acceptance: {name}", got == want, f"{got} != {want}")
