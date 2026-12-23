@@ -232,6 +232,8 @@ def _done(item, got):
         said = "%s is gone here already" % it if item["pr"] else "gone here already"
         return said + ("; %s, on origin, not merged: open a pull request for them%s" % (later, gone) if item["later"]
                        else "")
+    if item.get("lacks"):  # so what is later on it is not known either; _lacking has the way on
+        return "kept %s: %s" % (it, got["kept"])
     if got["replaced"] and got["ahead"]:
         return "kept %s: %s" % (it, _unlike(item, got, gone))
     if item["later"] or got["ahead"] and origin:
@@ -386,7 +388,8 @@ def _records(plan):
     for item in plan["items"]:
         entry, got = _entry(plan, item)
         stuck = item["state"] in ("none", "merged-elsewhere") or got is not None and got["record"] == "kept" and (
-            bool(entry["finish"]) if entry["stopped"] else not (got["command"] or got["at"] or item["loose"] and item["url"]))
+            bool(entry["finish"]) if entry["stopped"] else not (
+                got["command"] or got["at"] or item.get("lacks") or item["loose"] and item["url"]))
         if stuck and item["path"] and not _unsure(item):
             out.append("  %s \u2014 %s" % (item["branch"], short(item["path"])))
     return ["To stop hearing of one, delete its record:"] + out if out else []

@@ -84,7 +84,8 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 origin did not answer, and git's side then reads that ref
   offline       true where origin did not answer or the fetch failed, so git's side is as old as the refs held
   lacks         on a partial clone, where the work is not shown on the default branch and git lacks files it takes to tell,
-                the two sides it had to compare, as git log takes them; no read here fetches. Null on any other
+                the two sides it had to compare, as git log takes them; no read here fetches. Null on any other. settle
+                sets it on a merged item too, where that is so of the branch as it stands here
   folder, unit_folder   the PRD or BRD folder of the unit key names, and the unit's own, which is the same save for an
                 Epic: relative to the specs repository, on its default branch as last fetched. Null without one or a key,
                 where the record does not say whose its key is (specs, on a record of any kind but specs), and where the
@@ -163,7 +164,8 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
                 commands that finish from there, where git would take them: no later run can. They remove a linked
                 worktree, never the main one, and way says what to do first where a file or a lock is in the way
   submodules    whether that worktree holds submodules, so that git removes it by force alone, with what they hold: finish is
-                empty while one holds an uncommitted file, one of which no read tells whether it changed, or a stash
+                empty while one holds an uncommitted file, one of which no read tells whether it changed, or a stash;
+                nor is a removal printed while a file marked assume-unchanged or skip-worktree holds other lines
   pulled, pull_error   whether the fetch succeeded and the local default branch holds what it brought, whatever became
                 of the switch; and why not. Both are null where nothing was to be pulled
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
@@ -647,11 +649,11 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
 
 
 def _lacks(sg, item):
-    """The two sides git had to compare to see that <item>'s work is on the default branch, "<default>...<branch>", where that
-    is not shown and the checkout is a partial clone that lacks what it takes; else None. The same log, made as a read, says
-    so: it fails there."""
+    """The two sides git had to compare to see that the work of <item>'s branch is on the default branch,
+    "<default>...<branch>", where the checkout is a partial clone that lacks what it takes; else None. The same log, made as a
+    read, says so: it fails there."""
     root, branch = item["repo_path"], item["branch"]
-    if item["state"] not in ("none", "merged-elsewhere") or not sg.sb.partial(root):
+    if not sg.sb.partial(root):
         return None
     side = next((side for side, ref in ((branch, "refs/heads/" + branch), ("origin/" + branch, "refs/remotes/origin/" + branch),
                                         (item["merged_head"] or item["head"],) * 2) if side and sg.sb.rev(root, ref)), None)
@@ -764,7 +766,8 @@ def _check_all(sg, recs, silent, specs=None):
         for n, rec in members:
             try:
                 out[n] = _item(sg, rec, at, offline[name], heads, ask, requests, lambda n: _fo()._page(gitlab, n))
-                out[n]["lacks"] = _lacks(sg, out[n])
+                if out[n]["state"] in ("none", "merged-elsewhere"):
+                    out[n]["lacks"] = _lacks(sg, out[n])
             except Exception as e:  # as above
                 out[n] = skipped(rec, e)
 
@@ -1180,7 +1183,8 @@ def _judge(sg, root, item, specs=False):
     was pushed, which the request got other commits for before it merged: ahead is then how many of its commits the default
     branch lacks as they were pushed, an amended one looking no other than one that was dropped, and command is for after a
     look at them. Where git alone answered, that is by _holds_work: a yes of branch_merged can rest on patch ids, which skip
-    blanks."""
+    blanks, so it is asked only what to say of a branch that stays. Where a partial clone lacks what it takes to tell,
+    nothing is said of the commits, and <item>'s lacks is set."""
     tip, ahead, kept, command, over, session, replaced = None, 0, None, None, False, False, False
     pushed = lambda: bool(item["head"] and sg.sb.rev(root, item["head"])) and sg.sb.is_ancestor(root, tip, item["head"])
     try:
@@ -1211,8 +1215,9 @@ def _judge(sg, root, item, specs=False):
                 kept = words if n else None
         elif tip:
             onto, loose = _full(item["default_ref"]), item.get("loose")
-            shown = sg.branch_merged(root, tip, onto)["test"]
-            if not loose and shown and _holds_work(sg, root, onto, tip):
+            exact = not loose and _holds_work(sg, root, onto, tip)
+            shown = exact or sg.branch_merged(root, tip, onto)["test"]
+            if exact:
                 pass  # nothing keeps it
             elif item.get("replaced") and pushed():
                 replaced, kept = True, "the merge request got other commits before it merged"
@@ -1226,6 +1231,13 @@ def _judge(sg, root, item, specs=False):
                 kept = "git does not show its lines on %s as they stand on it" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
+    if tip and kept and (over or item["evidence"] == "git"):
+        with contextlib.suppress(sg.NotRun, OSError):
+            sides = _lacks(sg, item)
+            item["lacks"] = sides if sides and _holds_work(sg, root, _full(item["default_ref"]), tip) is None else None
+        if item.get("lacks"):
+            ahead, command, over, session, replaced = 0, None, False, False, False
+            kept = "this clone lacks files that it takes to compare it"
     return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over, "session": session,
             "replaced": replaced}
 
@@ -1271,9 +1283,13 @@ def _by_hand(sg, root, other, default, merged):
         return {"way": "run git -C %s worktree repair" % words.word(root)}
     here, at = words.short(root), "git -C %s worktree " % words.word(other)
     left, untold = _changes(sg, root, "normal", commits=True)
-    first = [_tell(inside, files, here) if set(files) == doubt else
-             "commit and push what stands uncommitted in the submodule %s of %s (%s), or copy it to a place outside %s" % (
-                 name, here, _some(files), here) for name, inside, files, doubt in _in_submodules(sg, root)]
+    first = []
+    for name, inside, files, doubt, marked in _in_submodules(sg, root):
+        if files:
+            first.append(_tell(inside, files, here) if set(files) == doubt else
+                         "commit and push what stands uncommitted in the submodule %s of %s (%s), or copy it to a place outside "
+                         "%s" % (name, here, _some(files), here))
+        first += [_tell(inside, paths, here, mark) for mark, paths in marked.items()]
     for name in [name for name in _submodules(sg, root) if name in left]:
         del left[name]
         first.append("push the commit that the submodule %s of %s stands at, and take the submodule back (git -C %s submodule "
@@ -1282,6 +1298,7 @@ def _by_hand(sg, root, other, default, merged):
         first.append(_tell(root, left) if set(left) == untold else
                      "put the %s files of %s (%s) aside, or commit them on another branch" % (
                          "untracked" if set(left.values()) == {"??"} else "uncommitted", here, _some(left)))
+    first += [_tell(root, paths, mark=mark) for mark, paths in _marked(sg, root).items()]
     if any(line.startswith("locked") for line in own):
         first.append("unlock %s (%sunlock %s)" % (here, at, words.word(root)))
     if first:
@@ -1311,6 +1328,26 @@ def _changes(sg, root, untracked, commits=False):
     return dict(sorted(out.items())), {r.path for r in records if r.unread}
 
 
+def _marked(sg, root):
+    """{assume-unchanged or skip-worktree: the files at <root> that carry this mark}, by which git status passes over a file
+    whatever it holds, and git worktree remove with it: those that stand there, as one that a sparse checkout left out does
+    not, and hold something else than the index, or of which no read tells."""
+    out = {}
+    for entry in sg.sb.nul_list(sg.sb.git(root, "ls-files", "-s", "-v", "-z")):
+        about, path = entry.split("\t", 1)
+        tag, mode, oid = about.split(" ")[:3]
+        marks, full = ["assume-unchanged"] * tag.islower() + ["skip-worktree"] * (tag in "Ss"), os.path.join(root, path)
+        if not marks or not os.path.lexists(os.path.join(full, ".git") if mode == "160000" else full):
+            continue
+        try:
+            same = (sg.sb.rev(full, "HEAD") if mode == "160000" else sg.sb.worktree_blob(root, path)) == oid
+        except sg.NotRun:
+            same = False
+        for mark in [] if same else marks:
+            out.setdefault(mark, []).append(path)
+    return out
+
+
 def _submodules(sg, root, every=False):
     """{path: the commit it names} of the submodules in the index at <root>: those checked out there, or <every> one."""
     held = (entry.split("\t", 1) for entry in sg.sb.nul_list(sg.sb.git(root, "ls-files", "-s", "-z")))
@@ -1320,15 +1357,17 @@ def _submodules(sg, root, every=False):
 
 def _in_submodules(sg, root, above=""):
     """[(path, its checkout, its uncommitted files, a stash as one of them, those of which it is not told whether they
-    changed)] for each submodule checked out at <root>, at any depth, that holds any, whatever its repository's settings
-    show of them."""
+    changed, its _marked files)] for each submodule checked out at <root>, at any depth, that holds any, whatever its
+    repository's settings show of them."""
     out = []
     for path in _submodules(sg, root):
         inside = os.path.join(root, path)
         files, untold = _changes(sg, inside, "normal", commits=True)
         if sg.sb.rev(inside, "refs/stash"):
             files["a stash"] = "??"
-        out += [(above + path, inside, files, untold)] * bool(files) + _in_submodules(sg, inside, above + path + "/")
+        marked = _marked(sg, inside)
+        out += [(above + path, inside, files, untold, marked)] * bool(files or marked) + _in_submodules(
+            sg, inside, above + path + "/")
     return out
 
 
@@ -1372,15 +1411,19 @@ def _left_behind(sg, root, default):
     return lines
 
 
-def _tell(root, files, outside=None):
+def _tell(root, files, outside=None, mark=None):
     """What to do where <files>, at <root>, are written again and nothing tells whether they changed: plain git status runs
-    the filter, and records what did not change, so that the next run finds nothing there. In a submodule of the worktree
-    <outside>, which is to be removed, what did change has to leave it."""
-    many = len(files) > 1
-    it, has = ("them", "they have") if many else ("it", "it has")
-    return "run git -C %s status, which tells whether %s %s changed, and %s, where %s" % (
-        _ar().word(root), _some(files), "have" if many else "has", "commit and push %s, or copy %s to a place outside %s" % (
-            it, it, outside) if outside else "put %s aside, or commit %s on another branch" % (it, it), has)
+    the filter, and records what did not change, so that the next run finds nothing there. Where <mark>, one of _marked's,
+    hides them from it too: take that off first, NAMED of them at a time. In a submodule of the worktree <outside>, which is
+    to be removed, what did change has to leave it."""
+    files = list(files)[:NAMED] if mark else files
+    many, at = len(files) > 1, _ar().word(root)
+    have, it, has = ("have", "them", "they have") if many else ("has", "it", "it has")
+    look = "run git -C %s status, which tells whether %s %s changed" % (at, _some(files), have) if not mark else (
+        "take the %s mark off %s in %s, which hides from git status whether %s changed (git -C %s update-index --no-%s -- %s)"
+        % (mark, _some(files), _ar().short(root), has, at, mark, " ".join(map(shlex.quote, files))))
+    return "%s, and %s, where %s" % (look, "commit and push %s, or copy %s to a place outside %s" % (
+        it, it, outside) if outside else "put %s aside, or commit %s on another branch" % (it, it), has)
 
 
 def _some(paths):
@@ -1495,9 +1538,9 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
     if other:  # no later run can switch there either
         entry["stayed"] = "%s is checked out in another worktree, %s" % (at["default"], other)
         entry.update(_by_hand(sg, root, other, at["default"], merged), default_at=other)
-    if entry["stayed"] is None and sg.sb.rev(root, "HEAD") != was:
+    if entry["stayed"] is None:
         with contextlib.suppress(sg.NotRun, OSError):  # the checkout has moved, whatever can be said of it
-            entry["notes"] += _left_behind(sg, root, at["default"])
+            entry["notes"] += _left_behind(sg, root, at["default"]) if sg.sb.rev(root, "HEAD") != was else []
     return entry["stayed"] is None
 
 
@@ -1538,13 +1581,14 @@ def _untrack(sg, root, item):
         sg.sb.git(root, "update-ref", "-d", ref, tip, check=False)
 
 
-def _settle_repo(sg, op, root, specs, items):
-    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default."""
+def _settle_repo(sg, op, root, specs, items, seen):
+    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default, which
+    origin had at <seen>."""
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
              "stayed": None, "stopped": False, "way": None, "default_at": None, "finish": [], "submodules": False,
              "pulled": None, "pull_error": None, "notes": [], "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
-    seen, said = sg.sb.rev(root, _full(at["default_ref"])), []  # said: what the one fetch of this repository gave
+    said = []  # what the one fetch of this repository gave
 
     def fetch():
         said.extend([] if said else [_fetch(sg, root, at)])
@@ -1624,7 +1668,13 @@ def _settled(sg, op, plan):
             skipped.append({"path": path if isinstance(path, str) else None, "reason": name + _reason(e)})
     for (root, _), (common, members) in groups.items():
         is_specs = common == specs or any(item["kind"] == "specs" for item in members)
-        repos.append(_settle_repo(sg, op, root, is_specs, members))
+        try:
+            seen = sg.sb.rev(root, _full(members[0]["default_ref"]))
+        except Exception as e:  # its configuration can be a file of a repository just moved, and nothing here was touched
+            skipped += [{"path": item["path"], "reason": "%s in %s: %s" % (item["branch"], item["repo_path"], _reason(e))}
+                        for item in members]
+            continue
+        repos.append(_settle_repo(sg, op, root, is_specs, members, seen))
     return {"repos": repos, "skipped": skipped}
 
 
@@ -3049,6 +3099,62 @@ def group_check_partial(tmp):
         item = _check(tmp)["items"][0]
         _same((item["state"], item["lacks"]), ("none", None), "one that is not merged, and that git can compare, gets no such "
               "line")
+
+    # A clean-up there, on a GitLab and where the hosting service answers. What git can compare is cleaned up as anywhere.
+    lines = "".join("line %d\n" % n for n in range(9))
+    for name, service in (("lab", "gitlab"), ("hub", "github")):
+        whole, bare = _on_gitlab(tmp, name) if service == "gitlab" else (
+            _clone(tmp, name), os.path.join(tmp, "remote", "acme", name + ".git"))
+        for key in ("allowFilter", "allowAnySHA1InWant"):
+            _git(tmp, bare, "config", "uploadpack." + key, "true")
+        _commit(tmp, whole, "both.txt", lines)
+        _git(tmp, whole, "push", "-q", "origin", "main")
+        for n, more in enumerate((False, True), 1):
+            part, branch = os.path.join(tmp, "%s-%d" % (name, n)), "feat/%s-%d" % (name, n)
+            _git(tmp, tmp, "clone", "-q", "--filter=blob:none", _out(tmp, whole, "remote", "get-url", "origin"), part)
+            _git(tmp, part, "checkout", "-qb", branch)
+            for file in ("w1", "w2"):
+                _commit(tmp, part, file + branch[-1])
+            _git(tmp, part, "push", "-qu", *(["-o", "merge_request.create"] if service == "gitlab" else []), "origin", branch,
+                 *(["HEAD:refs/pull/%d/head" % n] if service == "github" else []))
+            head = _out(tmp, part, "rev-parse", "HEAD")
+            _git(tmp, whole, "fetch", "-q", "origin")
+            _commit(tmp, whole, "beside%d" % n, "a text that the partial clone does not have\n")
+            _git(tmp, whole, "merge", "-q", "--squash", "origin/" + branch)
+            _git(tmp, whole, "commit", "-qm", "squash")
+            if more:  # a commit made here since, whose change main got too, beside another in the same file
+                _commit(tmp, part, "both.txt", lines.replace("line 0", "line nought"))
+                _commit(tmp, whole, "both.txt", lines.replace("line 0", "line nought").replace("line 8", "line eight"))
+            _git(tmp, whole, "push", "-q", "origin", "main")
+            _git(tmp, bare, "branch", "-D", branch)
+            _no_records()
+            _op().write(_rec(repo_path=part, branch=branch, pr=n, url=None, head=head, slug="acme/" + name,
+                             host="git.example.com" if service == "gitlab" else "github.com"))
+            _gh_says(tmp, _pr(n, branch, repo=name, headRefOid=head))
+
+            def run():
+                said = _json(tmp, "settle", "--plan", _json(tmp, "check")["plan"])["report"]
+                return said, bool(_out(tmp, part, "branch", "--list", branch)), len(_op().read_all()[0])
+
+            said, there, records = run()
+            if not more:
+                _same((there, records, [x for x in said if "partial" in x or "fatal" in x]), (False, 0, []), "%s: a branch that "
+                      "git shows merged without a file it lacks is deleted" % service)
+                continue
+            command = "  git -C ~/%s-2 log -p --output=/dev/null origin/main...%s" % (name, branch)
+            _same((there, records, [x for x in said if x.startswith("  git -C")]), (True, 1, [command]), "%s: one with a later "
+                  "commit that git cannot compare there stays, its record too, and the report has the command that fetches "
+                  "what it takes" % service)
+            check(not any(word in " ".join(said) for word in ("fatal", "lineage.py", "not merged", "To stop hearing"))
+                  and "kept %s: this clone lacks files that it takes to compare it" % branch in " ".join(said), "with no word of "
+                  "git's own, and nothing said of that commit that is not known: %r" % said)
+            subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
+            said, there, _ = run()
+            delete = [x.partition(" \u2014 to delete it: ")[2] for x in said if "kept " + branch in x]
+            subprocess.run(["sh", "-ec", *delete], check=True, capture_output=True, env=_env(tmp))
+            _same((there, bool(_out(tmp, part, "branch", "--list", branch))), (True, False), "%s: after which git shows that "
+                  "main holds that commit too, and the report has the delete, which git's own -d refuses" % service)
+    _gh_says(tmp, fail=True)
 
     # The pointers of a specs repository's folder, brought by a commit whose trees or files the clone does not have.
     specs = _clone(tmp, "specs")
@@ -4770,6 +4876,59 @@ def group_settle_unread(tmp):
     _same((s["finish"], s["way"]), ([], "commit and push what stands uncommitted in the submodule lib of ~/holder-3 (in.bin, u.txt), "
                                         "or copy it to a place outside ~/holder-3"), "beside a file that is new for certain it is named with it")
 
+    def off(mark, file, at, rest):
+        """The way on for <file>, which <mark> hides at <at>; and its command."""
+        command = "git -C ~/%s update-index --no-%s -- %s" % (at, mark, file)
+        return "take the %s mark off %s in ~/%s, which hides from git status whether it has changed (%s), and %s, where it " \
+               "has" % (mark, file, at, command, rest), command
+
+    def taken(command):
+        subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
+
+    # What git was told to pass over: no status names it, and git's own look before a removal does not either.
+    aside = "put it aside, or commit it on another branch"
+    out = "commit and push it, or copy it to a place outside ~/holder-3"
+    for name in ("in.bin", "u.txt"):
+        os.unlink(os.path.join(inside, name))
+    _git(tmp, inside, "checkout", "-q", "--", "in.bin")
+    check(settle(tree, head, **kw)[0]["finish"] != [], "with the submodule as git left it the removal is there again")
+    _git(tmp, inside, "update-index", "--assume-unchanged", "in.bin")
+    s = settle(tree, head, **kw)[0]
+    _same((s["finish"], s["way"]), ([], off("assume-unchanged", "in.bin", "holder-3/lib", out)[0]), "a marked file in a "
+          "submodule, of which its filter alone could tell, is named with the mark")
+    taken(off("assume-unchanged", "in.bin", "holder-3/lib", out)[1])
+    check(settle(tree, head, **kw)[0]["finish"] != [], "and is none once the mark is off, as it had not changed")
+    _commit(tmp, inside, "own.txt")
+    _git(tmp, tree, "update-index", "--assume-unchanged", "lib")
+    s = settle(tree, head, **kw)[0]
+    _same((s["finish"], s["way"]), ([], off("assume-unchanged", "lib", "holder-3", aside)[0]), "nor does a mark hide a "
+          "submodule at a commit of its own")
+
+    repo, head = _merged(tmp, "marked")
+    _git(tmp, repo, "checkout", "-q", "main")
+    tree = os.path.join(tmp, "marked-3")
+    _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+    kw, gone = {"slug": "acme/marked"}, "git -C ~/marked worktree remove ~/marked-3"
+    for mark in ("assume-unchanged", "skip-worktree"):
+        _git(tmp, tree, "update-index", "--" + mark, "a.txt")
+        _same(settle(tree, head, **kw)[0]["finish"][:1], [gone], mark + ": a file that holds what it did is in nobody's way")
+        _write(os.path.join(tree, "a.txt"), "mine\n")
+        s = settle(tree, head, **kw)[0]
+        way, command = off(mark, "a.txt", "marked-3", aside)
+        _same((s["finish"], s["way"], _read(tree, "a.txt")), ([], way, "mine\n"), "one that holds other lines gets no removal, "
+              "which would take them without a word")
+        taken(command)
+        _same(settle(tree, head, **kw)[0]["stayed"], "uncommitted changes on %s: a.txt" % FEAT, "and the command named shows "
+              "them to git again")
+        _git(tmp, tree, "checkout", "-q", "--", "a.txt")
+    for mark in ("assume-unchanged", "skip-worktree"):
+        _git(tmp, tree, "update-index", "--" + mark, "a.txt")
+    _write(os.path.join(tree, "a.txt"), "mine\n")
+    _same(settle(tree, head, **kw)[0]["way"], ", and ".join(off(mark, "a.txt", "marked-3", aside)[0] for mark in (
+        "assume-unchanged", "skip-worktree")), "with both marks both are named, since git takes off one at a time")
+    os.unlink(os.path.join(tree, "a.txt"))
+    _same(settle(tree, head, **kw)[0]["finish"][:1], [gone], "one that is not there, as in a sparse checkout, holds nothing")
+
     # A read that cannot be made at all.
     repo, head = _merged(tmp, "blind")
     s, now, _ = settle(repo, head, patch="""
@@ -5116,6 +5275,31 @@ def group_settle_trouble(tmp):
 
     def stands(repo, branch=FEAT):
         return bool(_out(tmp, repo, "rev-parse", "-q", "--verify", "refs/heads/" + branch))
+
+    # Two clones, one configuration: "two" includes a file that "one" tracks, and main of "one" got one git cannot read.
+    def shared():
+        _write(os.path.join(tmp, "one", "shared.cfg"), "[alias]\n\tx = status\n")
+        _commit(tmp, os.path.join(tmp, "one"), "a.txt")
+
+    one, head = _merged(tmp, "one", work=shared)
+    two, other = _merged(tmp, "two")
+    _git(tmp, one, "checkout", "-q", "main")
+    _git(tmp, one, "pull", "-q", "--ff-only", "origin", "main")
+    _commit(tmp, one, "shared.cfg", "[[broken\n")
+    _git(tmp, one, "push", "-q", "origin", "main")
+    _git(tmp, one, "checkout", "-q", FEAT)
+    _git(tmp, two, "config", "include.path", os.path.join(one, "shared.cfg"))
+    items, said = [_planning(one, head), _planning(two, other)], []
+    got = _settle(tmp, *items, said=said)
+    check([(r["repo_path"], r["switched"], r["branches"][0]["deleted"]) for r in got["repos"]] == [(one, True, True)]
+          and [s["path"] for s in got["skipped"]] == [items[1]["path"]] and os.path.exists(items[1]["path"]),
+          "a repository whose configuration cannot be read any more is skipped, and what was done to the others is on file: %r"
+          % got)
+    check(any(x.startswith("Skipped: %s in ~/two: " % FEAT) for x in said) and any("deleted " + FEAT in x for x in said),
+          "and in the report: %r" % said)
+    os.unlink(os.path.join(one, "shared.cfg"))
+    check((on(two), stands(two)) == (FEAT, True), "it stands as it was")
+    _no_records()
 
     repo, head = _merged(tmp, "diverged")
     _git(tmp, repo, "checkout", "-q", "main")
