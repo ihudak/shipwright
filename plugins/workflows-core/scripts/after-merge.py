@@ -19,8 +19,8 @@ given.
 
 check asks what became of each recorded pull request, and changes nothing but the refs its fetch updates: those of
 every branch origin has, in a clone made with --single-branch too. It prints
-{"items": [...], "skipped": [{"path", "reason"}], "fallback": bool, "session_pr": <url or null>}. An item is a record,
-its path included, its pr and url those of the pull request found, and:
+{"items": [...], "skipped": [{"path", "reason"}], "fallback": bool, "session_pr": <url or null>, "specs_offline": <bool
+or null>}. An item is a record, its path included, its pr and url those of the pull request found, and:
   state         merged (into the default branch), merged-elsewhere, open, closed, or none: nothing shows it merged
   evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
                 did, on the local branch or else origin's. git answers merged or none alone
@@ -39,8 +39,9 @@ its path included, its pr and url those of the pull request found, and:
 --key takes the records of that unit and of every unit under it, and the open ones above it. A skipped entry is a
 record that cannot be read, whose checkout is not here, or whose default branch neither the checkout's origin/HEAD nor
 origin itself names.
-A fork's pull request is never taken for the branch's own. --specs names the specs repository: session_pr is its
-session branch's open pull request where session-branch mode is on.
+A fork's pull request is never taken for the branch's own. --specs names the specs repository, which is then fetched
+whether or not a record is of it: specs_offline is true where that fetch failed, and null without --specs. session_pr
+is its session branch's open pull request where session-branch mode is on.
 
 --fallback reads no record. Its items, each with a null path, are the merged branches of three known sets:
   specs   --specs' local branches with a plugin prefix
@@ -94,8 +95,9 @@ where the pull request is open, says why it is not. It pushes nothing where the 
 where nothing can go, where a cleanup pull request is open, or where the hosting service does not say.
 
 next says which checks of a merged unit have not run on its work in one repository, and what its PRD or BRD folder left
-open. It reaches no remote and writes nothing in either repository: where the specs clone's origin/HEAD is not set it
-does not run, and an object a partial clone lacks can make an answer unknown. --folder is that folder and --unit-folder
+open. It writes nothing in either repository and makes one call to a remote at most: where the specs clone's origin/HEAD
+is not set, it asks origin which its default branch is, and does not run where origin does not say. So an object a
+partial clone lacks is not fetched, and can make an answer unknown. --folder is that folder and --unit-folder
 the unit's, both relative to --specs; --repo-slug is the name the unit's files record for the repository, or its
 OWNER/REPO; --repo-path is a checkout of it; and --branch with --merge-commit are the branch and merge_commit of the
 unit's merged item.
@@ -105,7 +107,9 @@ local branch of that name, at every branch with a plugin prefix and, where sessi
 branch, each here and on origin. They are the unit's implementation.md; the _conformance.md (Code checked) of its folder
 and of each folder above it up to the PRD's, whose record covers its Epics; and, for scans, the unit's _security.md and
 the run records under security/<slug>/runs/ (security-register-format §2), in both the kinds scan and import. A scan of
-part of the repository settles nothing. Another unit's change scan counts only where the change it read holds the work.
+part of the repository settles nothing. Where a run record holds the scan a block of _security.md names, by its folder,
+that record decides and not the block, which does not say what was scanned. Another unit's change scan counts only where
+the change it read holds the work.
 
 It prints {"conformance", "scan", "open_pointers": [{"name", "source", "text"}]}:
   conformance, scan   of the commits those records name for the repository, against the commit of the unit's latest
@@ -376,11 +380,12 @@ def _common(sg, root):
     return os.path.realpath(os.path.join(root, sg.sb.text(sg.sb.git(root, "rev-parse", "--git-common-dir"))))
 
 
-def _check_all(sg, recs, capped):
-    """(the items of <recs>, in their order; {path, reason} for each that has none). Each repository is fetched once,
-    whichever of its worktrees the records name, and one that fails or is slow holds up no other. The set <capped>
-    gains the (common git directory, host, slug) of each whose gh call reached its cap."""
-    out, groups = [None] * len(recs), {}
+def _check_all(sg, recs, capped, specs=None):
+    """(the items of <recs>, in their order; {path, reason} for each that has none; whether the fetch of <specs>'
+    repository failed, None where <specs> is). Each repository is fetched once, whichever of its worktrees the records
+    name, <specs>' too where none names it, and one that fails or is slow holds up no other. The set <capped> gains the
+    (common git directory, host, slug) of each whose gh call reached its cap."""
+    out, groups, offline = [None] * len(recs), {}, {}
 
     def skipped(rec, e):
         return {"path": rec["path"], "reason": "%s in %s: %s" % (rec["branch"], rec["repo_path"], _reason(e))}
@@ -388,13 +393,21 @@ def _check_all(sg, recs, capped):
     for n, rec in enumerate(recs):
         try:
             origin, common = _checkout_of(sg, rec)
-            groups.setdefault((common, origin["host"], origin["slug"]), (origin, []))[1].append((n, rec))
+            groups.setdefault((common, origin["host"], origin["slug"]),
+                              (origin, rec["repo_path"], []))[2].append((n, rec))
         except Exception as e:  # one record's trouble is its own
             out[n] = skipped(rec, e)
+    ours = None
+    if specs:
+        try:
+            top, origin = _origin_of(sg, specs)
+            ours = (_common(sg, top), origin["host"], origin["slug"])
+            groups.setdefault(ours, (origin, top, []))
+        except Exception:  # no repository with an origin: nothing can fetch it
+            pass
 
     def repository(name):
-        origin, members = groups[name]
-        root = members[0][1]["repo_path"]
+        origin, root, members = groups[name]
 
         def ask(branch, number):
             """_pull_request, until a call reaches its cap: one that hangs is made once per repository, whatever
@@ -404,23 +417,26 @@ def _check_all(sg, recs, capped):
             return said, pr
 
         try:
-            offline = sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "--prune", "origin",
-                                              "+refs/heads/*:refs/remotes/origin/*"], {}).returncode != 0
+            offline[name] = sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "--prune", "origin",
+                                                    "+refs/heads/*:refs/remotes/origin/*"], {}).returncode != 0
         except OSError:  # the call could not start
-            offline = True
+            offline[name] = True
+        if not members:
+            return
         try:
             at = _default(sg, root)
         except Exception:  # git could not run: no default is told, and the other repositories go on
             at = None
         for n, rec in members:
             try:
-                out[n] = _item(sg, rec, at, offline, ask)
+                out[n] = _item(sg, rec, at, offline[name], ask)
             except Exception as e:  # as above
                 out[n] = skipped(rec, e)
 
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         list(pool.map(repository, groups))
-    return [x for x in out if "state" in x], [x for x in out if "state" not in x]
+    return ([x for x in out if "state" in x], [x for x in out if "state" not in x],
+            offline.get(ours, True) if specs else None)
 
 
 def _session_branch(sg, top, at):
@@ -561,12 +577,14 @@ def cmd_check(args):
 
         recs, skipped = _candidates(sg, args.specs, args.cwd or os.getcwd(), key) if args.fallback else op.read_all()
         capped = set()
-        items, more = _check_all(sg, [r for r in recs if under(r) or above(r) and not args.fallback], capped)
+        items, more, offline = _check_all(sg, [r for r in recs if under(r) or above(r) and not args.fallback], capped,
+                                          args.specs)
         if args.fallback:
             items = [i for i in items if i["state"] == "merged"]
         items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
         print(json.dumps({"items": items, "skipped": skipped + more, "fallback": args.fallback,
-                          "session_pr": _session_pr(sg, args.specs, capped) if args.specs else None}, indent=2))
+                          "session_pr": _session_pr(sg, args.specs, capped) if args.specs else None,
+                          "specs_offline": offline}, indent=2))
     except Exception as e:
         print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
@@ -1284,15 +1302,25 @@ def _ran_on(sg, root, built, merge, checked):
     return None
 
 
-def _recorded_scan(text, ours, ran):
+def _scan_folder(text):
+    """The folder of the scan a run record of the security register recorded, or None."""
+    try:
+        folder = json.loads(text)["scan"]["folder"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return None
+    return folder if isinstance(folder, str) else None
+
+
+def _recorded_scan(text, ours, ran, noted):
     """[<ran>'s answer] for a run record of the security register (security-register-format §2), or [] where it says
-    nothing of the unit, whose key <ours> knows. A change scan read what its commit has and its base has not."""
+    nothing of the unit, whose key <ours> knows and whose _security.md names the scan folders <noted>. A change scan
+    read what its commit has and its base has not."""
     try:
         record = json.loads(text)
         kind, unit, scan = record["kind"], record["unit"], record["scan"]
         if kind not in SCANS:
             return []
-        said, own = ran(scan["commit"]), isinstance(unit, str) and ours(unit)
+        said, own = ran(scan["commit"]), isinstance(unit, str) and ours(unit) or _scan_folder(text) in noted
         if scan["mode"] == "scan":
             scope = [part.rstrip("/") for part in scan["scope"]]
             whole = not scope or "" in scope or "." in scope
@@ -1338,16 +1366,23 @@ def _checks(sg, specs, unit, slug, commits, lost, root, branch, merge_commit):
             return [folder for folder in above if sg._prefixed(posixpath.basename(folder), key)] == [unit]
 
         conformed, scanned = [None] if lost else [], [None] if lost else []
+        recorded = {_scan_folder(text) for path, texts in files.items() if path.startswith(runs)
+                    for text in texts if text}
+        notes = [(entry, re.search(r"\bsecurity/%s/scans/([^/\s]+)" % re.escape(slug), entry.get("scan", "")))
+                 for text in files.get(unit + "/_security.md", []) for _, entries in _blocks(text or "", _SCAN)
+                 for entry in entries if _word(entry, "repo") == slug]
+        noted = {folder.group(1) for _, folder in notes if folder}
+        # A scan's run record says what the block leaves out, its scope: where there is one, it decides.
+        scanned += [ran(_word(entry, "commit")) for entry, folder in notes
+                    if _word(entry, "kind").rstrip(",") in SCANS and not (folder and folder.group(1) in recorded)]
         for path, texts in files.items():
             for text in texts:
                 if path.endswith("/_conformance.md"):
                     conformed += [None] if text is None else [ran(commit) for commit in _conformed(text, slug)]
                 elif path.startswith(runs) and path.endswith(".json"):
-                    scanned += [None] if text is None else _recorded_scan(text, ours, ran)
-                elif path.endswith("/_security.md"):
-                    scanned += [None] if text is None else [
-                        ran(_word(entry, "commit")) for _, entries in _blocks(text, _SCAN) for entry in entries
-                        if _word(entry, "repo") == slug and _word(entry, "kind").rstrip(",") in SCANS]
+                    scanned += [None] if text is None else _recorded_scan(text, ours, ran, noted)
+                elif path.endswith("/_security.md") and text is None:
+                    scanned.append(None)
         return _answer(conformed), _answer(scanned)
 
 
@@ -1377,8 +1412,8 @@ def cmd_next(args):
         branch, merge = args.branch or None, args.merge_commit or None
         if (branch or merge) and not (merge and _OID.match(merge) and sg.safe_branch(branch)):
             raise ValueError("--branch and --merge-commit are not a branch and its merge commit")
+        specs, _, at, folders = _specs_of(sg, args.specs, [args.folder, args.unit_folder])  # may ask origin its default
         with _environment(OFFLINE):
-            specs, _, at, folders = _specs_of(sg, args.specs, [args.folder, args.unit_folder])
             commits, session, lost = _branches(sg, specs, at)
             conformance, scan = _checks(sg, specs, folders[-1], slug, commits, lost, args.repo_path, branch, merge)
             got = {"conformance": conformance, "scan": scan,
@@ -1977,7 +2012,8 @@ def group_check_records(tmp):
     check(sorted((i["branch"], i["state"], i["evidence"]) for i in got["items"])
           == [("feat/good", "none", "host"), ("feat/local", "none", "git")],
           "the other records are still checked, a local origin by git alone")
-    check(got["fallback"] is False and got["session_pr"] is None, "no fallback and no session pull request unasked")
+    check(got["fallback"] is False and got["session_pr"] is None and got["specs_offline"] is None,
+          "no fallback, no session pull request and no word on a specs repository unasked")
 
     specs = _clone(tmp, "specs")
     _no_records()
@@ -1992,9 +2028,29 @@ def group_check_records(tmp):
     check(session_pr() == URL % ("specs", 5), "the open session pull request is reported in its mode")
     _gh_says(tmp, _pr(5, "session/me", repo="specs"))
     check(session_pr() is None, "a merged one is not")
-    check(_check(tmp, "--specs", plain)["session_pr"] is None, "nor is one of a specs folder that is no repository")
+    got = _check(tmp, "--specs", plain)
+    check((got["session_pr"], got["specs_offline"]) == (None, True),
+          "nor is one of a specs folder that is no repository, which nothing can fetch")
+
+    def fetched(*args):
+        """(specs_offline, how many fetches reached origin) of check --specs."""
+        was = len(_lines(tmp, "ssh.log"))
+        return _check(tmp, "--specs", specs, *args)["specs_offline"], len(_lines(tmp, "ssh.log")) - was
+
+    other = os.path.join(tmp, "elsewhere")
+    _git(tmp, tmp, "clone", "-q", "git@github.com:acme/specs.git", other)
+    _git(tmp, other, "commit", "-q", "--allow-empty", "-m", "news")
+    _git(tmp, other, "push", "-q", "origin", "main")
+    news = _out(tmp, other, "rev-parse", "HEAD")
+    check(fetched() == (False, 1) and _out(tmp, specs, "rev-parse", "origin/main") == news,
+          "the specs repository is fetched with no record there")
+    check(fetched("--fallback", "--cwd", tmp) == (False, 1), "and by --fallback")
+    _write(os.path.join(tmp, "ssh-down"), "")
+    check(fetched() == (True, 1), "a fetch of it that fails is said")
+    os.unlink(os.path.join(tmp, "ssh-down"))
     op.write(_rec(repo_path=specs, slug="acme/specs", owner_repo="acme/specs", kind="specs", branch="design/A-1",
                   pr=None))
+    check(fetched() == (False, 1), "it is fetched once where a record is there too")
     _gh_says(tmp, hang="acme/specs")
     before = len(_lines(tmp, "gh.log"))
     got = _check(tmp, "--specs", specs, patch="m.GH_CAP = 1")
@@ -2978,9 +3034,10 @@ def _built_at(commit, repo="api", at=None, day="2026-12-10", by="implement", bra
             % (day, by, repo, branch, commit[:7], pushed, "  at:      %s\n" % at if at else ""))
 
 
-def _scanned(commit, kind="scan", repo="api"):
+def _scanned(commit, kind="scan", repo="api", folder="20261210T090000Z-0123abc"):
     return ("## 2026-12-10 \u2014 /security-workflows:scan\n- repo:     %s\n  commit:   %s\n"
-            "  kind:     %s, role dev\n  raised:   none\n\n" % (repo, commit[:7], kind))
+            "  scan:     codebase scan, effort medium \u2014 security/%s/scans/%s/\n"
+            "  kind:     %s, role dev\n  raised:   none\n\n" % (repo, commit[:7], repo, folder, kind))
 
 
 def _checked(*lines):
@@ -2992,9 +3049,9 @@ def _at(commit):
     return _checked("api at origin/main @ " + commit)
 
 
-def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None):
+def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None, folder="another"):
     return json.dumps({"seq": 1, "kind": kind, "unit": unit, "scan": commit and {
-        "commit": commit, "mode": mode, "scope": list(scope), "base": base}})
+        "folder": folder, "commit": commit, "mode": mode, "scope": list(scope), "base": base}})
 
 
 def group_next(tmp):
@@ -3054,6 +3111,17 @@ def group_next(tmp):
             ("nor on a commit not here", _run("0" * 40, unit="PRD-12", mode="changes", base=before), "not-run"),
             ("and one with no base leaves it unknown", _run(t.review, unit="PRD-12-4", mode="changes"), "unknown")):
         check(nxt(more={runs: run, "security/api/runs/old.json/x": "a folder is no record"})[1] == want, name)
+    same = "20261210T090000Z-0123abc"
+    for name, run, want in (
+            ("the run record of the scan a block names decides: a scoped import is unknown",
+             _run(impl, "import", "PRD-12-3", scope=["src"], folder=same), "unknown"),
+            ("a whole one counts", _run(impl, "import", "PRD-12-3", folder=same), "run"),
+            ("so does a change scan recorded under another key", _run(t.review, unit="OLD-3", mode="changes",
+                                                                      folder=same), "run"),
+            ("a verify does not", _run(impl, "verify", "PRD-12-3", folder=same), "not-run"),
+            ("one of another scan leaves the block its word", _run(before, folder="another"), "run"),
+            ("and so does one with no scan", _run(None, "triage"), "run")):
+        check(nxt(None, _scanned(impl, "import"), more={runs: run})[1] == want, name)
 
     legacy = _pointer(at="2026-12-01T10:00:00Z")
     records = {UNIT + "/implementation.md": _built_at(before) + _built_at(impl),
@@ -3124,6 +3192,18 @@ def group_next(tmp):
     _git(tmp, specs, "checkout", "-q", "main")
     check(t.said()[0] == "unknown", "which of two branches' blocks of one day is the latest cannot be told")
     _git(tmp, specs, "branch", "-qD", "design/PRD-12-4-y")
+
+    _git(tmp, specs, "remote", "set-head", "origin", "-d")
+    was = len(_lines(tmp, "ssh.log"))
+    check((t.said()[0], len(_lines(tmp, "ssh.log")) - was) == ("run", 1),
+          "origin is asked which its default is where origin/HEAD is unset, by one call")
+    _write(os.path.join(tmp, "ssh-down"), "")
+    r = _cli(tmp, "next", "--specs", specs, "--folder", PRD, "--unit-folder", UNIT, "--repo-slug", "api",
+             "--repo-path", api)
+    check((r.returncode, r.stdout) == (2, "") and "set-head origin -a" in r.stderr,
+          "and where it does not say, next does not run")
+    os.unlink(os.path.join(tmp, "ssh-down"))
+    _git(tmp, specs, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 
     was = state(specs), _lines(tmp, "ssh.log")
     check(t.said()[0] == "run" and (state(specs), _lines(tmp, "ssh.log")) == was and state(api) == untouched,
