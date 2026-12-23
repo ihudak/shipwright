@@ -122,6 +122,12 @@ T = {
     # text after "Found:    " in G1, on its one line, <path> each such path, the in-progress form's Found taking
     # precedence.
     "g1.embedded.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a git repository of its own stands at <path>[, …], which this notice stages and commits nothing of, since a commit would record only a link to its commit: move it out of the specs repository, or name it in .git/info/exclude, and the preflight stops ending here for it",
+    # §5: where a listed path is one a filter driver applies to and no read could tell it changed (status's unread):
+    # g1.unread.found replaces the text after "Found:    " in G1, on its one line, and g1.unread.clause follows
+    # g1.embedded.found's after "; " where both are so; the in-progress form's Found takes precedence. <path> is each
+    # unread path; where every listed path is one, the Fix line is g1.by-hand.fix.
+    "g1.unread.found": "<N> path(s) outside the plugin's artifact area that changed, or may have: <path list>; a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
+    "g1.unread.clause": "a filter driver applies to <path>[, …] (git-lfs, say), so it is counted above whether or not it changed: a read that runs nothing could not tell, and git -C \"<SPECS_PATH>\" status once settles it",
     # §5: where a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress in the checkout
     # (session-branch.py's _in_progress, its path <path>): each replaces the text after its label ("Found:    ",
     # "Fix:      ") in G1, whatever form G1 takes, save that the mid-run form's empty Fix stands; <path list> is the Found
@@ -165,8 +171,8 @@ T = {
     "row.pushed-plugin": "Specs repo: committed <sha7> (<N> files) on <branch> — pushed",
     "row.pushed-default": "Specs repo: committed <sha7> (<N> files) on <default> — pushed straight to <default>, and no pull request was opened: this plugin lands its session files there without review; to land them through a pull request of your own instead, turn on session-branch mode (§8) with git -C \"<SPECS_PATH>\" config workflows.sessionBranch true — where a container mounts this repository's .git/config read-only, run it on the host",
     "row.pushed-session": "Specs repo: committed <sha7> (<N> files) on session/<identity> — pushed; <F> session file(s) not on <default> yet: merge its pull request, or open one with gh pr create --head session/<identity> --base <default>",
-    "row.no-identity": "Specs repo: NOT COMMITTED — session-branch mode is on and no identity names its branch; set GIT_USER_INITIALS (or git config user.initials), and the next run commits these files",
-    "row.session-not-run": "Specs repo: NOT COMMITTED — session-branch.py could not run (<the first line of its stderr>); the files stay in your working tree, and the next run commits them",
+    "row.no-identity": "Specs repo: NOT COMMITTED — session-branch mode is on and no identity names its branch; set GIT_USER_INITIALS (or git config user.initials), and the next run tries to commit these files",
+    "row.session-not-run": "Specs repo: NOT COMMITTED — session-branch.py could not run (<the first line of its stderr>); the files stay in your working tree, and the next run tries again",
     "row.not-ours": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: this plugin pushes only the default branch and the branches it creates, so <branch> is yours to push; the artifacts reach the maintainer when you push or merge it",
     "row.no-remote": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: this specs repo has no origin remote",
     "row.elsewhere": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: your git configuration pushes <branch> to <remote>, not to origin, which is the remote this plugin reads; push it where it belongs yourself",
@@ -277,8 +283,9 @@ T = {
     "app.landed.unlisted": "; its preflight could not list the uncommitted paths, so every session file uncommitted on <branch> went with them",
     # §4 step 1 (1)'s guard (P1): after the here row, after app.landed (and app.landed.unlisted, which never meets it),
     # after the pushed or replayed row of a here form, or after the there and nothing rows of the landing or the here
-    # form, the snapshot paths of a class that is not appended that the guard left out of the run's change; <branch>
-    # the stayed branch, or HEAD's in the here form.
+    # form, the snapshot paths that the guard left out of the run's change -- those of a class that is not appended, and
+    # those the snapshot holds at false (a filtered file no read could tell); <branch> the stayed branch, or HEAD's in
+    # the here form.
     "app.start-dirty-kept": "; <path>[, …] stayed out, as they stand in your working tree: uncommitted when this run started, they are left for a later commit on <branch>",
     "app.held.stuck": "; <path>[, …] could not go with them: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with 'git -C \"<SPECS_PATH>\" show <sha7>', put it on <default> yourself if you want it there, then run 'python3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>'",
 
@@ -389,7 +396,7 @@ T = {
     # §8: commit-artifacts' report of a lift or put-back around step 2, or a step 4 commit after a lift's commit made the
     # run's, that could not run; printed before the outcome line.
     "end.session-not-run": "Specs repo: session-branch.py could not run (<the first line of its stderr>)",
-    "end.stopped": "Specs repo: NOT FINISHED — the terminal step stopped early (<the error>); what it committed or pushed is as it left it, and the next run's preflight flushes the rest",
+    "end.stopped": "Specs repo: NOT FINISHED — the terminal step stopped early (<the error>); what it committed or pushed is as it left it, and the next run's preflight tries the rest again",
     # The reason a push or pull the 60 s cap ended gives in place of git's.
     "text.push-capped": "the push did not finish within 60 s",
     "text.pull-capped": "the pull did not finish within 60 s",
@@ -620,8 +627,11 @@ PH_T = {
     # I
     "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
     # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
-    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on every branch, local and origin's, and on HEAD, so git fetches what it lacks:",
-    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./<path>'",
+    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this has git fetch every version of every file under <folder>, on every branch, local and origin's, and on HEAD:",
+    "rom.stop.g.read": "python3 \"<script dir>/lineage.py\" fetch --specs \"$SPECS_PATH\" --folder '<folder>'",
+    # row G's other unread form: a filter driver applies to the path, so the gate compared nothing
+    "rom.stop.g.filter.say": "A filter driver applies to <path> (git-lfs, say), and the gate runs none; the command below runs it: where it lists <path>, the copy is changed or untracked, so commit it, restore it or move it out of the way first; where it lists nothing, the copy is unchanged and the re-run reads it:",
+    "rom.stop.g.filter": "git -C \"$SPECS_PATH\" status --short --untracked-files=all --ignored -- ':(literal)./<path>'",
     "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty --only -m 'Start the specs repository'",
     "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
     "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
@@ -878,7 +888,7 @@ PH_T = {
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
     "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
     "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
-    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This reads every version of specifications/ on every branch, local and origin's, and on HEAD, so git fetches what the clone lacks: git -C \"<SPECS_PATH>\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./specifications/'; then re-run.",
+    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications; then re-run.",
 }
 
 # The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then

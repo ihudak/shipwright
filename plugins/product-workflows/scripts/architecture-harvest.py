@@ -12,7 +12,9 @@ standard library only.
 
 <root> is the specs repository's top level. Every input — the ARDs, the files that
 cite their decisions and the records already written — is read from <ref> with git,
-never from the working tree, so an uncommitted or unmerged ARD is never harvested.
+never from the working tree, so an uncommitted or unmerged ARD is never harvested. git-read.py,
+the copy beside this file, makes each read, so none runs a program the repository's configuration
+names or fetches anything: a partial clone that lacks what a read needs stops the run.
 The plan prints as JSON; without --dry-run it is also written into
 <root>/architecture/ in the working tree, and never outside it. Nothing is ever deleted.
 --pending-kb lists the kb/ branches not yet on <ref> — neither its ancestors nor carrying an
@@ -29,6 +31,8 @@ error). --selftest builds its fixtures in temporary repositories at run time.
 
 import argparse
 import contextlib
+import functools
+import importlib.util
 import io
 import json
 import os
@@ -37,6 +41,18 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+
+
+
+def _load(name):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GR = _load("git-read")
 
 KB = "architecture"
 EXCLUDED_DIRS = {"revisions", "dev-workflows", "attachments"}  # and any *-import/ folder: a tracker export
@@ -74,37 +90,127 @@ def problem(kind, path, line, detail):
     return {"kind": kind, "file": path, "line": line, "detail": detail}
 
 
-def git(root, *args):
-    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if r.returncode != 0:
-        raise Abort("git %s: %s" % (" ".join(args), r.stderr.decode("utf-8", "replace").strip()))
-    return r.stdout.decode("utf-8", "replace")
+def quoted(text):
+    """What git said, on one line, without the addresses in it: a remote's can hold a credential."""
+    return re.sub(r"\S*://.*@\S*|\S*(?:://|@)\S*", "<an address>", " ".join(text.split()))
+
+
+@functools.cache
+def inert(root, precompose=None):
+    """The inert read of the repository at <root>, built once a run, since nothing here changes a repository's
+    configuration, HEAD or checkout. <precompose> sets core.precomposeunicode for it, "true" or "false": in the variable
+    git hands its own -c settings on in, which every version of git reads."""
+    env = dict(os.environ)
+    if precompose:
+        env["GIT_CONFIG_PARAMETERS"] = (env.get("GIT_CONFIG_PARAMETERS", "") + " 'core.precomposeunicode=%s'" % precompose).strip()
+    try:
+        return GR.inert(root, env)
+    except GR.NotRun as e:
+        raise Abort("%s: git is not run there: %s" % (root, quoted(str(e))))
+
+
+def _lacks(root):
+    """What to add to a failure in a clone that may lack what the read needed."""
+    return "; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter" if partial(root) else ""
+
+
+@functools.cache
+def partial(root):
+    """Whether the clone may lack objects it knows of. Listed whole and matched here: git matches a pattern of keys in the
+    caller's locale, and misses a name that is not in it."""
+    r = GR.run(inert(root), "config", "-z", "--name-only", "--list", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return any(k == b"extensions.partialclone" or k.startswith(b"remote.") and k.endswith(b".promisor") for k in r.stdout.split(b"\0"))
+
+
+def git_bytes(root, *args, settings=(), none=None):
+    """What `git <args>` prints in <root>, or None where it exits with <none>, the code by which that command says there is
+    nothing. Any other failure stops the run: what was not read is never taken for what is not there."""
+    r = GR.run(inert(root), *args, settings=("-c", "core.quotePath=false", *settings), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if none is not None and r.returncode == none:
+        return None
+    if r.returncode:
+        raise Abort("%s: git %s: %s%s" % (root, " ".join(args), quoted(r.stderr.decode("utf-8", "replace")) or "exit %d" % r.returncode, _lacks(root)))
+    return r.stdout
+
+
+def git(root, *args, settings=(), none=None):
+    out = git_bytes(root, *args, settings=settings, none=none)
+    return None if out is None else out.decode("utf-8", "replace")
+
+
+def changes(root, precompose=None):
+    """What a plain status lists, each new file by itself, and which of it is in doubt, as git-read.py's changes() gives them."""
+    try:
+        return GR.changes(inert(root, precompose), untracked="all")
+    except GR.NotRun as e:
+        raise Abort("%s: its status could not be read: %s%s" % (root, quoted(str(e)), _lacks(root)))
+
+
+def refs(root, *args):
+    """The refs `for-each-ref <args>` lists. git leaves out one whose content it cannot read, with a word on stderr and exit
+    0; that stops the run. One that names a branch which is not there, as a pruning fetch leaves origin/HEAD, holds nothing."""
+    r = subprocess.run(GR.argv(inert(root), "for-each-ref", "--format=%(refname)", *args), env={**inert(root).env, "LC_ALL": "C"},
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    said = r.stderr.decode("utf-8", "replace")
+    lost = re.findall(r"ignoring broken ref (\S+)", said)
+    if r.returncode or lost:
+        raise Abort("%s: git cannot read %s" % (root, "the ref " + lost[0] if lost else "its refs: " + quoted(said)))
+    return r.stdout.decode("utf-8", "replace").split()
+
+
+def commit_of(root, ref):
+    """The full sha of the commit <ref> names, or None where there is no such ref. A ref that names a commit this clone does
+    not hold, or that git cannot read, stops the run: git's exit code is the same for all three."""
+    out = git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}", none=1)
+    if out:
+        return out.strip()
+    if git(root, "rev-parse", "--verify", "--quiet", ref, none=1):
+        raise Abort("%s: %s names no commit this clone holds" % (root, ref))
+    full = (git(root, "symbolic-ref", "--quiet", ref, none=1) or "").strip() if ref == "HEAD" else ref
+    refs(root, *(at + full for at in ("", "refs/heads/", "refs/remotes/", "refs/tags/")))
+    return None
+
+
+def check_top(root):
+    """Stop where <root> is not a repository's top level."""
+    if not os.path.isdir(root):
+        raise Abort("%s is not a directory" % root)
+    inert(root)  # its own failure is not that there is no repository
+    try:
+        top = git(root, "rev-parse", "--show-toplevel").rstrip("\n")
+    except Abort as e:
+        raise Abort("%s is not a git repository this can read: %s" % (root, e))
+    if os.path.realpath(top) != os.path.realpath(root):
+        raise Abort("%s is not its repository's top level (%s is)" % (root, top))
 
 
 def resolve(root, ref):
     """The full sha <ref> names, once <root> is proven to be a repository's top level."""
-    if not os.path.isdir(root):
-        raise Abort("%s is not a directory" % root)
-    try:
-        top = git(root, "rev-parse", "--show-toplevel").strip()
-    except Abort:
-        raise Abort("%s is not a git repository" % root)
-    if os.path.realpath(top) != os.path.realpath(root):
-        raise Abort("%s is not its repository's top level (%s is)" % (root, top))
-    try:
-        return git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}").strip()
-    except Abort:
+    check_top(root)
+    sha = commit_of(root, ref)
+    if not sha:
         raise Abort("unknown ref %s" % ref)
+    return sha
 
 
 def list_files(root, sha):
     return [p for p in git(root, "ls-tree", "-r", "-z", "--name-only", sha).split("\0") if p]
 
 
+# git on macOS otherwise composes each argument, so a path a tree holds decomposed, handed back as `ls-tree` printed it,
+# names nothing. Only for a path in a tree: a call that reads the work tree needs the setting on, or every such name is
+# untracked.
+AS_SPELLED = ("-c", "core.precomposeunicode=false")
+
+
 def read(root, sha, path):
-    # git on macOS otherwise composes each argument, so a path a tree holds decomposed, handed back as `ls-tree` printed
-    # it, names nothing. Only here: a call that reads the work tree needs the setting on, or every such name is untracked.
-    return git(root, "-c", "core.precomposeunicode=false", "show", "%s:%s" % (sha, path))
+    return git(root, "show", "%s:%s" % (sha, path), settings=AS_SPELLED)
+
+
+def entry(root, rev, path):
+    """What <rev> holds at <path>, "<mode> <type> <object>", or None where it holds nothing there. ls-tree fails on a folder
+    a partial clone lacks, where git's other tests answer as they do for a path that is not there."""
+    return git(root, "ls-tree", "-z", "--full-tree", rev, "--", path, settings=AS_SPELLED).partition("\t")[0] or None
 
 
 def natural(s):
@@ -656,30 +762,28 @@ def harvest(root, ref, layout="vi", write=False):
     return plan
 
 
-def tree(root, rev):
-    r = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", "%s:%s" % (rev, KB)],
-                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    return r.stdout.decode().strip() if r.returncode == 0 else None
+def unmerged(root, sha, *patterns):
+    """The refs under <patterns> that <sha> does not contain. git leaves out of both lists, with exit 0, one whose commit
+    this clone does not hold; that stops the run."""
+    out = refs(root, "--no-merged", sha, *patterns)
+    lost = sorted(set(refs(root, *patterns)) - set(out) - set(refs(root, "--merged", sha, *patterns)))
+    if lost:
+        raise Abort("%s: %s names no commit this clone holds" % (root, lost[0]))
+    return out
 
 
 def pending_kb(root, ref):
     """The kb/ branches not yet on <ref>: neither an ancestor of it, nor carrying an architecture/ tree
     some commit of <ref> has held — a squash or rebase merge lands the tree without the ancestry."""
     sha = resolve(root, ref)
-    landed = {tree(root, c) for c in git(root, "log", "--format=%H", sha, "--", KB).split()}
+    # rev-list, not log, which under an operator's log.follow follows the folder as a file and leaves commits out
+    landed = {entry(root, c, KB) for c in git(root, "rev-list", sha, "--", KB).split()} - {None}
     pending = []
     # The full ref, read and named as such: a short name is heads/kb/... where a tag shares it, and as a revision a
     # bare name resolves to that tag. Each is printed as its branch -- kb/..., or origin/kb/... for a remote one.
-    for full in git(root, "for-each-ref", "--format=%(refname)", "refs/heads/kb", "refs/remotes/origin/kb").split("\n"):
-        if not full:
-            continue
-        b = full[len("refs/heads/"):] if full.startswith("refs/heads/") else "origin/" + full[len("refs/remotes/origin/"):]
-        if subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", full, sha],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-            continue
-        t = tree(root, full)
-        if t is None or t not in landed:
-            pending.append(b)
+    for full in unmerged(root, sha, "refs/heads/kb", "refs/remotes/origin/kb"):
+        if entry(root, full, KB) not in landed:
+            pending.append(full[len("refs/heads/"):] if full.startswith("refs/heads/") else "origin/" + full[len("refs/remotes/origin/"):])
     return pending
 
 
@@ -689,6 +793,78 @@ def summary(plan):
     counts = tuple(len(plan[k]) for k in ("create", "update", "supersede", "withdraw", "unchanged", "kept"))
     return ("%d to create, %d to update, %d to supersede, %d to withdraw, %d unchanged, %d kept; " % counts
             + "%d problems; %d live records" % (len(plan["problems"]), plan["live"]))
+
+
+# ---- for the self-tests of the scripts here that read git
+
+def _plain(repo, *args, **kw):
+    return subprocess.run(["git", "-C", repo, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+
+
+def lab_hostile(repo, tmp, clean="cat"):
+    """Makes <repo>'s configuration name a program of each kind, each of which leaves its name in one file, and signs HEAD.
+    Returns ran(), the names left there since it was last asked, once plain git has run them all: a lab whose programs do
+    not run would show nothing. <tmp> is a folder of the lab's own, <clean> what the filter does."""
+    left = os.path.join(tmp, "ran")
+
+    def program(name, then="exit 1", at=None):
+        path = at or os.path.join(tmp, "run-" + name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\necho %s >> '%s'\n%s\n" % (name, left, then))
+        os.chmod(path, 0o755)
+        return path
+
+    def ran():
+        names = []
+        if os.path.exists(left):
+            with open(left, encoding="utf-8") as fh:
+                names = sorted(set(fh.read().split()))
+            os.remove(left)
+        return names
+
+    signed = _plain(repo, "cat-file", "commit", "HEAD").stdout.replace(
+        b"\n\n", b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n", 1)
+    sha = _plain(repo, "hash-object", "-t", "commit", "-w", "--stdin", input=signed).stdout.decode().strip()
+    _plain(repo, "update-ref", "HEAD", sha)
+    program("hook", "exit 0", os.path.join(tmp, "hooks", "post-index-change"))
+    for key, value in (("core.fsmonitor", program("fsmonitor")), ("core.hooksPath", os.path.join(tmp, "hooks")),
+                       ("filter.f.clean", program("filter", clean)),
+                       ("diff.external", program("external", "exit 0")), ("diff.t.textconv", program("textconv", 'cat "$1"')),
+                       ("log.showSignature", "true"), ("gpg.program", program("gpg"))):
+        _plain(repo, "config", key, value)
+    with open(os.path.join(repo, ".git", "info", "attributes"), "w", encoding="utf-8") as fh:
+        fh.write("* filter=f diff=t\n")
+    os.utime(os.path.join(repo, _plain(repo, "ls-files", "-z").stdout.decode().split("\0")[0]), (1, 1))  # read again, by the filter
+    for args in (("status",), ("log", "-1", "-p"), ("diff", _plain(repo, "hash-object", "-t", "tree", "/dev/null").stdout.decode().strip(), "HEAD")):
+        _plain(repo, *args)
+    seen = ran()
+    if seen != ["external", "filter", "fsmonitor", "gpg", "hook", "textconv"]:
+        raise AssertionError("plain git does not run each of the lab's programs: %s" % seen)
+    return ran
+
+
+def lab_partial(source, tmp):
+    """([(name, folder)] of three clones of <source> with nothing checked out: a full one, whose answers are the ones to
+    compare with, and two that leave content out; fetched(), whether a read since ran the program each one's remote names to
+    be served by)."""
+    _plain(source, "config", "uploadpack.allowFilter", "true")
+    clones, left = [], os.path.join(tmp, "fetched")
+    for name in ("full", "blob:none", "tree:0"):
+        folder = os.path.join(tmp, "clone-" + name.replace(":", "-"))
+        _plain(tmp, "clone", "-q", "--no-checkout", *(["--filter=" + name] if ":" in name else []), "file://" + os.path.realpath(source), folder, check=True)
+        _plain(folder, "config", "remote.origin.uploadpack", "echo x >> '%s'; false" % left)
+        _plain(folder, "config", "protocol.file.allow", "always")
+        clones.append((name, folder))
+    return clones, lambda: os.path.exists(left)
+
+
+def lab_fetch(folder, *args):
+    """A plain git call in a clone of lab_partial's that may fetch."""
+    server = _plain(folder, "config", "remote.origin.uploadpack").stdout.decode().rstrip("\n")
+    _plain(folder, "config", "--unset", "remote.origin.uploadpack")  # git goes by the first one it is given
+    _plain(folder, *args, check=True)
+    _plain(folder, "config", "remote.origin.uploadpack", server)
 
 
 def selftest():
@@ -1110,6 +1286,91 @@ def selftest():
               "promotion keys are preserved; only the README changes: %s" % p["files"])
         check("| Fleet tracks by GPS — promoted to ADR-0046 |" in text(tmp, KB + "/README.md"),
               "the README marks an accepted promotion")
+
+    # ---- git runs nothing the configuration names, and what a clone lacks is never read as not there
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, lab = os.path.join(tmp, "repo"), os.path.join(tmp, "lab")
+        os.makedirs(repo), os.makedirs(lab)
+        init(repo)
+        git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+        commit(repo, {"specifications/ACME-7-x/ACME-7_ARD.md": ard("Fleet", [ad(1, "One store")])}, "ard")
+        harvest(repo, "HEAD", "vi", write=True)
+        git(repo, "checkout", "-q", "-b", "kb/harvest-a")
+        commit(repo, {}, "the harvest")
+        git(repo, "checkout", "-q", "main")
+        git(repo, "checkout", "-q", "-b", "kb/harvest-b", "main")
+        commit(repo, {KB + "/other.md": "b\n"}, "b")
+        git(repo, "checkout", "-q", "main")
+        git(repo, "merge", "-q", "--squash", "kb/harvest-a")
+        commit(repo, {}, "squash of a")
+        commit(repo, {KB + "/later.md": "l\n"}, "later")
+        asked = (("--pending-kb",), ("--dry-run",))
+        want = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
+        check(json.loads(want[0])["pending"] == ["kb/harvest-b"], "one kb/ branch waits: %r" % want[0])
+        clones, fetched = lab_partial(repo, tmp)
+        for name, folder in clones:
+            for branch in ("kb/harvest-a", "kb/harvest-b"):
+                git(folder, "branch", "-q", branch, "origin/" + branch)
+            git(folder, "update-ref", "-d", "refs/remotes/origin/kb/harvest-a"), git(folder, "update-ref", "-d", "refs/remotes/origin/kb/harvest-b")
+            for a, w in zip(asked, want):
+                r = cli("--specs", folder, "--ref", "main", *a)
+                check(r.returncode == 0 and r.stdout == w or r.returncode == 2 and b"partial clone" in r.stderr and not r.stdout,
+                      "a %s clone answers %s as a full one does, or says what it lacks: %r" % (name, a[0], (r.returncode, r.stdout[:200], r.stderr)))
+        # a squash-merged branch whose own tree the clone lacks: its architecture/ cannot be told from main's
+        repo2 = os.path.join(tmp, "two")
+        os.makedirs(repo2)
+        init(repo2)
+        commit(repo2, {KB + "/a.md": "a\n", "only-there.md": "x\n"}, "a")
+        git(repo2, "branch", "kb/a")
+        git(repo2, "checkout", "-q", "--orphan", "main")
+        git(repo2, "rm", "-q", "-f", "only-there.md")
+        commit(repo2, {}, "squash of a")
+        os.makedirs(os.path.join(tmp, "lab2"))
+        for name, folder in lab_partial(repo2, os.path.join(tmp, "lab2"))[0]:
+            lab_fetch(folder, "reset", "-q", "--hard")  # what main holds is here
+            r = cli("--specs", folder, "--ref", "main", "--pending-kb")
+            check(r.stdout and json.loads(r.stdout) == {"pending": []} if name != "tree:0" else r.returncode == 2 and b"partial clone" in r.stderr,
+                  "a branch the %s clone holds no tree of: %r" % (name, (r.returncode, r.stdout, r.stderr)))
+        was, ran = commit_of(repo, "main"), lab_hostile(repo, lab)
+        want = [w.replace(was.encode(), commit_of(repo, "main").encode()) for w in want]  # the lab signed it
+        got = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
+        names = ran()
+        check(got == want and names == [], "the same answers, and no program run: %r %r" % (got, names))
+        for where in ("refs/heads/kb/gone", "refs/remotes/origin/kb/gone", "refs/heads/lost"):
+            for held in ("1" * 40, "0" * 40, "", "garbage"):
+                path = os.path.join(repo, ".git", where)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(held + "\n" * bool(held))
+                r = cli("--specs", repo, "--ref", "main", "--pending-kb")
+                check(r.returncode == 2 and where.encode() in r.stderr if "kb" in where else r.stdout == want[0],
+                      "a kb/ branch git cannot read is said, any other is none of this: %s %r: %r" % (where, held, (r.returncode, r.stdout, r.stderr)))
+                r = cli("--specs", repo, "--ref", where, "--pending-kb")
+                check(r.returncode == 2 and b"unknown ref" not in r.stderr, "%s holding %r is a ref: %r" % (where, held, r.stderr))
+                os.remove(path)
+        check(b"unknown ref nosuch" in cli("--specs", repo, "--ref", "nosuch", "--pending-kb").stderr, "a ref that is not there")
+        # what main holds came in by a merge, and kb/m holds the same: log.follow leaves the merge out
+        repo3 = os.path.join(tmp, "three")
+        os.makedirs(repo3)
+        init(repo3)
+        git(repo3, "checkout", "-q", "-b", "side")
+        commit(repo3, {"README.md": "x\n"}, "base")
+        git(repo3, "branch", "main"), git(repo3, "checkout", "-q", "-b", "kb/m")
+        commit(repo3, {KB + "/a.md": "a\n", KB + "/b.md": "b\n"}, "both")
+        git(repo3, "checkout", "-q", "side")
+        commit(repo3, {KB + "/a.md": "a\n"}, "a")
+        git(repo3, "checkout", "-q", "main")
+        commit(repo3, {KB + "/b.md": "b\n"}, "b")
+        git(repo3, "merge", "-q", "--no-ff", "-m", "both", "side")
+        commit(repo3, {KB + "/c.md": "c\n"}, "later")
+        git(repo3, "config", "log.follow", "true")
+        r = cli("--specs", repo3, "--ref", "main", "--pending-kb")
+        check(json.loads(r.stdout) == {"pending": []}, "log.follow changes nothing: %r" % ((r.stdout, r.stderr),))
+        check(not fetched(), "nothing is fetched")
+    for said, want in (("fatal: unable to access 'https://u:p w@h.example/o/r.git/': 403", "fatal: unable to access <an address> 403"),
+                       ("fatal: u:tok@h.example:o/r not found", "fatal: <an address> not found"), ("a\nb https://h/r?token=x c", "a b <an address> c"),
+                       ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
+        check(quoted(said) == want, "no address of git's is repeated: %r" % quoted(said))
 
     # ---- an exit 2 prints one line, however many lines git's error spans: callers quote that line
     real, argv = globals()["harvest"], sys.argv

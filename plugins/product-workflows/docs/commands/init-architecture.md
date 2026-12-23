@@ -50,7 +50,7 @@ flowchart TD
 
 - **A new git repository**, clean, on its default branch, with nothing its remote lacks.
 - **`python3`** — the foundation, the inventory and the radar are the bundled script `scripts/architecture-init.py`'s. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
-- **`$REPOS_PATH`** (optional): the code clones the radar is read from, each at its default branch as last fetched.
+- **`$REPOS_PATH`** (optional): the code clones the radar is read from, each at its default branch as last fetched. The bundled script reads them, running no program a clone's own git configuration names and fetching nothing: in a partial clone, made with `--filter`, a package file that was never fetched is listed as one it could not read, YAML files that may be Compose files together in one line, and a clone that lacks a whole folder stops the run.
 - **`$SPECS_PATH`** (optional): only the session's feedback goes there. A project may set this repository up before it has any specification.
 - **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch.
 
@@ -69,7 +69,7 @@ Each of these stops the run before anything is written, and says what to do:
 - `INIT_ALREADY_SET_UP` — the repository holds a catalog or a radar already;
 - `INIT_HAS_DECISIONS` — it holds ADRs and neither of those: a code repository, or decisions kept by hand;
 - `INIT_RUN_PENDING` — an earlier run's branch is not merged: merge it, or delete it to start over;
-- `INIT_NOT_CLEAN`, `INIT_WRONG_BRANCH` — uncommitted files, or a checkout off the default branch;
+- `INIT_NOT_CLEAN`, `INIT_WRONG_BRANCH` — uncommitted files, or a checkout off the default branch. A file that git-lfs or another filter covers counts where it was written since git last looked at it, even if its content is the same, and the stop says so: your own `git status` settles it;
 - `INIT_PUSH_FIRST`, `INIT_PULL_FIRST` — the remote is empty or lacks commits of the default branch, or holds some this clone lacks;
 - `INIT_NEEDS_ORIGIN` — the remote has another name than `origin`;
 - a session not on Opus, Fable or Mythos, unless you override.
