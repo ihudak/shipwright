@@ -374,12 +374,12 @@ jobs:
       - name: Every plugin's copied scripts are the same
         # A command, agent or reference calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the
         # calling file's own plugin, and a script or hook runs or loads the one its own plugin
-        # ships, for each of bounded.py, tree-snapshot.py, run-folder.py and git-read.py; a script
-        # that uses git-read.py loads it by path, as a module. So a plugin must ship its own copy where its
-        # commands, agents or references name scripts/<name>, or where a file under its scripts/ or
-        # hooks/, other than <name> itself, names <name>. Without one, a command's call there exits
-        # 2 and reads as "skip", and a script's load fails. Every copy must equal workflows-core's,
-        # the one the self-tests above run.
+        # ships, for each of bounded.py, tree-snapshot.py, run-folder.py and git-read.py; a Python
+        # script loads git-read.py by path, as a module, and a shell hook runs it as a command. So a
+        # plugin must ship its own copy where its commands, agents or references name scripts/<name>,
+        # or where a file under its scripts/ or hooks/, other than <name> itself, names <name>.
+        # Without one, a command's call there exits 2 and reads as "skip", and a script's load
+        # fails. Every copy must equal workflows-core's, the one the self-tests above run.
         run: |
           status=0
           for name in bounded.py tree-snapshot.py run-folder.py git-read.py; do
