@@ -57,6 +57,8 @@ flowchart TD
 - **The chapters**, edited on a branch, with a pull request that lists each decision, what it changed, what was refused and what was left out. No ADR is ever edited.
 - **`applied.yaml`** at the repository's top level: one entry per decision settled — `applied` with the chapters that say it, `not-needed` or `refused` with the reason, or `needs-adr` with the ADR to supersede. You may correct it by hand; the next run says which line it cannot read rather than guessing.
 
+**Teams that share an architecture repository**, each with a specs repository of its own, share the ledger too. A run touches only what its own specs repository knows or once held; another team's entries are counted in the report and left as they are.
+
 It writes nothing in the specs repository but the session's own feedback.
 
 ## Gates
