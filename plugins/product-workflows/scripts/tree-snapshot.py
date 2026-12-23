@@ -7,25 +7,34 @@ Usage:
   tree-snapshot.py --selftest
 
 snapshot prints one JSON object: {"dir", "top", "prefix", "records": [{"xy", "paths"}],
-"fingerprints": {path: sha|"-"}, "in_head": {path: bool}}. It reads `git status --porcelain -z
---untracked-files=all` limited to --path, or to <dir> itself, and every path is relative to <dir>.
-A rename record whose other path lies outside <dir> keeps it, written with "../". A fingerprint is
-`hash-object --no-filters` of the file, the hash of the link text for a symlink, and "-" for anything else.
-in_head says whether HEAD holds the path.
+"fingerprints": {path: sha|"-"}, "in_head": {path: bool}, "notes": {path: text}}. The records are those of `git
+status --porcelain -z --untracked-files=all`, limited to --path, or to <dir> itself, and every path is relative to
+<dir>. A rename record whose other path lies outside <dir> keeps it, written with "../". A fingerprint is
+`hash-object --no-filters` of the file, the hash of the link text for a symlink, and "-" for anything else, a
+submodule among them: a further change inside a submodule that had a record before does not show. in_head says whether
+HEAD holds the path.
+
+Every read is git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this script): it runs
+no program the repository's configuration names, fetches nothing and leaves the index as it is. So a file a filter
+driver applies to, as git-lfs's does, is compared without the filter: one written since git last looked at it has a
+record even where its content is what it was. notes says so for each such path, and for a submodule whose changes are
+all of that kind.
 
 compare prints {"paths": [{"path", "before_xy", "after_xy", "before_fp", "after_fp", "in_head",
 "changed", "clean_before", "created"}]}, one entry per path in either snapshot, sorted by path.
 before_xy is null where the path had no record before; clean_before is "no record before and HEAD holds
 it"; created is "no record before, HEAD does not hold it, a record after"; changed is "the record or the
-fingerprint differs". A path with no record on either side is not listed.
+fingerprint differs". A path with no record on either side is not listed. An entry of a path either snapshot has a
+note for holds it too, as "note".
 
 Path bytes are decoded with surrogateescape and printed as UTF-8, a lone surrogate as a \\udcXX escape.
 Exit codes: 0 done; 2 cannot run (not a git work tree, bad arguments, an unreadable or malformed
-snapshot file, any other failure).
-Standard library only; every git call is `git --no-optional-locks -C <dir>` with :(literal) pathspecs.
+snapshot file, no git-read.py beside this script, a read it cannot make, any other failure).
+Standard library only; every pathspec is a :(literal) one.
 """
 
 import argparse
+import importlib.util
 import io
 import json
 import os
@@ -40,11 +49,16 @@ class CannotRun(Exception):
     pass
 
 
-def git(directory, *args, data=None):
-    return subprocess.run(
-        ["git", "--no-optional-locks", "-C", directory, *args],
-        input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
+def load_git_read():
+    """git-read.py, the copy beside this script, as a module."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "git-read.py")
+    spec = importlib.util.spec_from_file_location("git_read", path)
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as e:
+        raise CannotRun("%s, which this script reads git through, cannot be loaded: %s" % (path, e))
+    return module
 
 
 def text(raw):
@@ -58,7 +72,7 @@ def emit(obj):
     sys.stdout.buffer.flush()
 
 
-def fingerprint(directory, path):
+def fingerprint(git, directory, path):
     full = os.path.join(directory, path)
     if os.path.islink(full):
         try:
@@ -66,55 +80,51 @@ def fingerprint(directory, path):
         except OSError:
             # The link vanished or changed kind between the test and the read.
             return "-"
-        r = git(directory, "hash-object", "--stdin", data=os.fsencode(target))
+        r = git("hash-object", "--stdin", input=os.fsencode(target))
     elif os.path.isfile(full):
-        r = git(directory, "hash-object", "--no-filters", "--", path)
+        r = git("hash-object", "--no-filters", "--", path)
     else:
         return "-"
     return text(r.stdout).strip() if r.returncode == 0 and r.stdout.strip() else "-"
 
 
-def parse_status(raw):
-    parts = raw.split(b"\0")
-    if parts and parts[-1] == b"":
-        parts.pop()
-    records, i = [], 0
-    while i < len(parts):
-        rec = parts[i]
-        xy, paths = text(rec[:2]), [text(rec[3:])]
-        i += 1
-        if ("R" in xy or "C" in xy) and i < len(parts):
-            paths.append(text(parts[i]))
-            i += 1
-        records.append({"xy": xy, "paths": paths})
-    return records
-
-
 def snapshot(directory, path=None):
+    gr = load_git_read()
     directory = os.path.abspath(directory)
-    top = git(directory, "rev-parse", "--show-toplevel")
+    try:
+        return read_tree(gr, gr.inert(directory), directory, path)
+    except gr.NotRun as e:
+        raise CannotRun(str(e))
+
+
+def read_tree(gr, read, directory, path):
+    def git(*args, **kw):
+        return gr.run(read, *args, capture_output=True, **kw)
+
+    top = git("rev-parse", "--show-toplevel")
     if top.returncode != 0:
         raise CannotRun("not a git work tree: " + directory)
-    prefix = text(git(directory, "rev-parse", "--show-prefix").stdout)
+    prefix = text(git("rev-parse", "--show-prefix").stdout)
     prefix = prefix[:-1] if prefix.endswith("\n") else prefix
     spec = ":(literal)" + (path if path else ".")
-    st = git(directory, "status", "--porcelain", "-z", "--untracked-files=all", "--", spec)
-    if st.returncode != 0:
-        raise CannotRun("git status failed: " + text(st.stderr).strip())
     base = prefix.rstrip("/") or "."
-    records = parse_status(st.stdout)
-    for rec in records:
+
+    def relative(p):
         # Both sides absolute, so relpath never reads the process's working directory.
-        rec["paths"] = [posixpath.relpath("/" + p, "/" + base) for p in rec["paths"]]
+        return posixpath.relpath("/" + text(os.fsencode(p)), "/" + base)
+    changes, doubt = gr.changes(read, spec, untracked="all")
+    records = [{"xy": xy, "paths": [relative(p) for p in paths]} for xy, paths in changes]
     fps, in_head = {}, {}
     for rec in records:
         for p in rec["paths"]:
             if p in fps:
                 continue
-            fps[p] = fingerprint(directory, p)
-            in_head[p] = git(directory, "cat-file", "-e", "HEAD:./" + p).returncode == 0
+            fps[p] = fingerprint(git, directory, p)
+            # Not cat-file -e, which wants the object itself: a partial clone may not have fetched a file's content, and
+            # a submodule's commit is not in this repository. A tree HEAD lacks here has failed the status already.
+            in_head[p] = git("rev-parse", "--verify", "-q", "HEAD:./" + p).returncode == 0
     return {"dir": directory, "top": text(top.stdout).rstrip("\n"), "prefix": prefix,
-            "records": records, "fingerprints": fps, "in_head": in_head}
+            "records": records, "fingerprints": fps, "in_head": in_head, "notes": {relative(p): gr.FILTERED for p in sorted(doubt)}}
 
 
 def xy_map(snap):
@@ -129,6 +139,7 @@ def xy_map(snap):
 def compare(before, after):
     bx, ax = xy_map(before), xy_map(after)
     bf, af = before["fingerprints"], after["fingerprints"]
+    notes = {**before.get("notes", {}), **after.get("notes", {})}  # an earlier release's snapshot has none
     paths = []
     for p in sorted(set(bx) | set(ax)):
         b_xy, a_xy = bx.get(p), ax.get(p)
@@ -139,6 +150,7 @@ def compare(before, after):
             "changed": b_xy != a_xy or bf.get(p) != af.get(p),
             "clean_before": b_xy is None and head,
             "created": b_xy is None and not head and a_xy is not None,
+            **({"note": notes[p]} if p in notes else {}),
         })
     return {"paths": paths}
 
@@ -287,7 +299,11 @@ def selftest():
         sh(repo, "reset", "-q", "--hard")
 
         # A vanished path.
-        check("vanished path fp", fingerprint(repo, "never-was.txt") == "-")
+        gr = load_git_read()
+
+        def inert_git(*args, **kw):
+            return gr.run(gr.inert(repo), *args, capture_output=True, **kw)
+        check("vanished path fp", fingerprint(inert_git, repo, "never-was.txt") == "-")
         # A symlink that vanishes between the islink test and the readlink.
         real_readlink = os.readlink
 
@@ -295,7 +311,7 @@ def selftest():
             raise FileNotFoundError("vanished")
         os.readlink = gone
         try:
-            got_fp = fingerprint(repo, "link")
+            got_fp = fingerprint(inert_git, repo, "link")
         except OSError as e:
             got_fp = e
         finally:
@@ -355,7 +371,8 @@ def selftest():
                            ("paths not a list", {"records": [{"xy": " M", "paths": "ab"}], "fingerprints": {}, "in_head": {}}),
                            ("xy not a string", {"records": [{"xy": 1, "paths": ["a"]}], "fingerprints": {}, "in_head": {}}),
                            ("fingerprints not an object", {"records": [], "fingerprints": [], "in_head": {}}),
-                           ("in_head not an object", {"records": [], "fingerprints": {}, "in_head": None})):
+                           ("in_head not an object", {"records": [], "fingerprints": {}, "in_head": None}),
+                           ("notes not an object", {"records": [], "fingerprints": {}, "in_head": {}, "notes": []})):
             bad_file = os.path.join(tmp, "bad.json")
             with open(bad_file, "w", encoding="utf-8") as fh:
                 json.dump(bad, fh)
@@ -382,6 +399,109 @@ def selftest():
         e = c["made.txt"]
         check("created untracked", e["created"] and e["changed"] and not e["clean_before"], e)
         check("ignored file absent", "ignored.log" not in c, sorted(c))
+
+        # The inert read: no program the configuration names runs, and each would under plain git.
+        marks = os.path.join(tmp, "marks")
+
+        def program(tag, then):
+            put(tmp, "bin/" + tag, ("#!/bin/sh\necho %s >> '%s'\n%s\n" % (tag, marks, then)).encode())
+            os.chmod(os.path.join(tmp, "bin", tag), 0o755)
+            return "'%s'" % os.path.join(tmp, "bin", tag)
+        evil = os.path.join(tmp, "evil")
+        inner = os.path.join(evil, "sub")
+        for root, tag in ((inner, "sub-clean"), (evil, "clean")):  # the inner one first, so that evil records it
+            os.makedirs(root, exist_ok=True)
+            sh(root, "init", "-q")
+            for f in ("plain.txt", "big.bin"):
+                put(root, f, b"base\n")
+            sh(root, "add", "-A")
+            sh(root, "commit", "-q", "-m", "base")
+            put(root, ".git/info/attributes", b"*.bin filter=evil\n")
+            sh(root, "config", "filter.evil.clean", program(tag, "cat"))
+        sh(evil, "config", "core.fsmonitor", program("fsmonitor", "exit 1"))
+        program("post-index-change", "exit 0")
+        sh(evil, "config", "core.hooksPath", os.path.join(tmp, "bin"))
+
+        def ran(read):
+            """What read() returns, and the programs that ran, each index entry's times having changed."""
+            for root in (inner, evil):
+                os.utime(os.path.join(root, "big.bin"), (0, 0))
+            open(marks, "w").close()
+            got = read()
+            with open(marks) as fh:
+                return got, sorted(set(fh.read().split()))
+        _, names = ran(lambda: snapshot(evil))
+        check("nothing the configuration names runs", names == [], names)
+
+        class Plain:  # git-read.py with the inert read taken away
+            NotRun = gr.NotRun
+            inert = staticmethod(lambda directory: directory)
+
+            @staticmethod
+            def run(read, *args, **kw):
+                return real_run(["git", "-C", read, *args], **kw)
+
+            @staticmethod
+            def changes(read, *spec, untracked):
+                Plain.run(read, "status", "--untracked-files=" + untracked, "--", *spec, capture_output=True)
+                return [], ()
+        _, names = ran(lambda: read_tree(Plain, evil, evil, None))
+        check("each program runs under plain git", names == ["clean", "fsmonitor", "post-index-change", "sub-clean"], names)
+
+        # A submodule changed inside has a record, and is never "created".
+        for root in (evil, inner):
+            sh(root, "config", "filter.evil.clean", "cat")
+        b = snapshot(evil)
+        put(inner, "new.txt", b"new\n")
+        s = snapshot(evil)
+        check("a submodule changed inside", (byfile(b), byfile(s)) == ({}, {"sub": " M"}), (byfile(b), byfile(s)))
+        e = compare(b, s)["paths"][0]
+        check("it was there before", e["changed"] and e["clean_before"] and not e["created"] and "note" not in e, e)
+        os.remove(os.path.join(inner, "new.txt"))
+
+        # A file a filter changes, written again with what it held: listed, with a note that says why it can be.
+        sh(evil, "config", "core.fsmonitor", "false")
+        sh(evil, "config", "filter.evil.clean", "tr a-z A-Z")
+        os.utime(os.path.join(evil, "big.bin"), (1, 1))
+        sh(evil, "commit", "-q", "-a", "-m", "filtered")
+        b = snapshot(evil)
+        os.utime(os.path.join(evil, "big.bin"), (0, 0))
+        put(evil, "plain.txt", b"edited\n")
+        a = snapshot(evil)
+        for name, pair in (("after", (b, a)), ("before", (a, b))):
+            c = {e["path"]: e.get("note") for e in compare(*pair)["paths"]}
+            check("the note, from the snapshot " + name, c == {"big.bin": gr.FILTERED, "plain.txt": None}, c)
+        del a["notes"], b["notes"]
+        check("an earlier release's snapshots compare", len(compare(b, a)["paths"]) == 2, compare(b, a))
+
+        # A partial clone: a tracked file whose content was never fetched is in HEAD.
+        sh(repo, "config", "uploadpack.allowFilter", "true")
+        clone = os.path.join(tmp, "clone")
+        sh(repo, "clone", "-q", "--filter=blob:none", "--no-checkout", "file://" + repo, clone)
+        sh(clone, "config", "core.autocrlf", "false")  # under which git asks for no content it does not hold
+        sh(clone, "sparse-checkout", "set", "--no-cone", "/sub/", "/.gitignore")
+        sh(clone, "checkout", "-q")
+        put(clone, "tracked.txt", b"written outside the sparse paths\n")
+        put(clone, "made.txt", b"made\n")
+        got = snapshot(clone)["in_head"]
+        check("a file never fetched is in HEAD", got == {"tracked.txt": True, "made.txt": False}, got)
+
+        # A work tree whose repository is bare: the read refuses a bare repository found by itself, and not this one.
+        sh(tmp, "clone", "-q", "--bare", repo, "bare.git")
+        sh(os.path.join(tmp, "bare.git"), "worktree", "add", "-q", "--detach", os.path.join(tmp, "linked"))
+        put(tmp, "linked/new.txt")
+        s = snapshot(os.path.join(tmp, "linked"))
+        check("a worktree of a bare repository", byfile(s) == {"new.txt": "??"}, byfile(s))
+
+        # A copy of this script with no git-read.py beside it.
+        alone = os.path.join(tmp, "alone")
+        os.makedirs(alone)
+        shutil.copy2(os.path.abspath(__file__), alone)
+        r = subprocess.run([sys.executable, os.path.join(alone, os.path.basename(__file__)), "snapshot", "--dir", repo],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        said = text(r.stderr).strip()
+        check("no git-read.py exits 2", r.returncode == 2 and r.stdout == b"" and "\n" not in said
+              and os.path.join(alone, "git-read.py") in said, (r.returncode, said))
 
     if failures:
         for f in failures:
