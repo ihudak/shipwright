@@ -5,6 +5,145 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.129.1] — 2026-12-23
+
+With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: in two setups made for it, the reads 1.129.0 moved onto `git-read.py` still ran a filter driver.** Both set `core.worktree`: where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver (`tree-snapshot.py` and `run-folder.py`); and where a repository's configuration makes its own `.git` folder its work tree and names the driver in a file it includes only there (`tree-snapshot.py`, and `git-read.py`'s own command, which nothing calls yet). `git-read.py` listed the programs of one repository or folder and then read on in another. Where the configuration or the caller says where the work tree is, it now names the repository and its work tree for every read. For whom: someone who opens a folder that came with its `.git` folder and was built that way. An ordinary clone, worktree or submodule was not affected.
+- **With a relative `GIT_DIR` and `GIT_WORK_TREE` in the environment, a read made from a subfolder answers as plain git does.** It stopped with an error.
+
+## [1.129.0] — 2026-12-23
+
+GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2a.md`), with `dev-workflows` 4.75.2, `docs-workflows` 1.56.10, `product-workflows` 3.104.3 and `security-workflows` 0.13.24; no release breaks beside an older one of the others. `tree-snapshot.py`, `run-folder.py` and `lineage.py` read git through the inert read 1.127.0 shipped, so a repository whose `.git/config` you did not write runs none of its programs through them. **In an ordinary clone you see no difference.** If you use git-lfs, submodules or a partial clone, read on.
+
+### Added
+
+- **`lineage.py fetch`**: in a partial clone, has git fetch every version of the specs documents the clone lacks, and runs no program the configuration names but the remote's own transport. The error below prints the whole command.
+- **`changes()` in `git-read.py`**, for scripts: a status that lists what a plain `git status` lists, submodules included, without running anything. `read-only-repos` §9 names it.
+
+### Changed
+
+- **A specs document that a filter driver covers, as git-lfs's or an encrypting one, can no longer be captured from the working tree**, and the command that captures it stops, naming the document. The blob a commit would store is what that program makes of the file, and no program is run. Nothing changes where the driver is only set up, as `git lfs install` leaves it, and covers none of the documents.
+- **In a partial clone, the lineage check stops where it needs a document the clone never fetched**, and prints the command that fetches them all. Run it and start the command again, and once more whenever a later change on origin brings the line back. It makes one request for each commit that changed a document, so a long history takes minutes; cut short, it goes on where it stopped. Until now git fetched each document unasked.
+- **A file git-lfs covers can be listed as changed though it holds what it held**, where something wrote it again. The two scripts say so beside it, in a `note`.
+- **A writer's snapshot in a run folder no longer refreshes the repository's index.**
+
+### Fixed
+
+- **A submodule with edits inside it was reported as created** by `tree-snapshot.py`, so a command could offer it for deletion. It is reported as changed.
+- **An operator's own `log.diffMerges` setting no longer changes which earlier copies of a document the lineage check knows.**
+
+### Known limits
+
+- **A git before 2.31 cannot make these reads where your configuration defines a filter or merge driver**, as `git lfs install` does: the scripts then say so, and most commands stop. Update git.
+- **In a partial clone, a working-tree comparison stops where a folder in your checkout has a `.gitignore` the clone never fetched**, as one that a command made outside the sparse paths can have; the line names the file and what to do.
+- **A further edit inside a submodule that had one already does not show**, as before.
+
+## [1.128.2] — 2026-12-23
+
+With `dev-workflows` 4.75.1 and `product-workflows` 3.104.2.
+
+### Fixed
+
+- **The comparison with a PRD's other Epics sees an Epic nobody has specified yet.** It read specifications and designs alone, so work that an Epic holds in its `epic.md` could be reported as held by nobody: on a real PRD the check of an employee's current password was, while five Epics had it in scope. Such an Epic's `epic.md` is now its document, until a specification or a design of it lands, and `sibling-reader` searches every document before it returns that nobody holds a thing, a mere mention not counting as holding it.
+- Where another Epic holds what this one expects elsewhere, or nowhere, the question offers to rest on that Epic.
+- The `Sibling Epics:` line says how many of the Epics read are not specified yet.
+
+## [1.128.1] — 2026-12-23
+
+The status line alone (`/workflows-core:statusline`), under GIT-READ-CONFIG. **You need do nothing if you never edited the installed script**: after the update the new one is in place at the next session start, or, with `jq`, at the status line's next render. If you edited it, or have neither `shasum` nor `sha256sum`, it is not replaced and keeps the defects below: run `/workflows-core:statusline` again, which backs up your copy.
+
+### Fixed
+
+- **The status line runs no filter driver and no hook that a folder's `.git/config` names, whatever its name.** It draws in every folder a session opens, with no command typed, and there it still ran three: a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale; a `post-index-change` hook the configuration itself defines (`hook.<name>.command`, which recent versions of git read); and, with a git before 2.31, any filter driver, where the last one the configuration lists has an empty command. The first two are the status line's part of 1.127.0's *Known limits*; `docs-workflows`' `backlog-lines.py` still runs a driver so named.
+- **It no longer writes the folder's index.** Its `git diff` refreshed `.git/index` where a file had been touched and not changed. The line counts it draws stay those of `git diff`, but for the case under *Known limits*.
+- **A `GIT_CONFIG` variable in your environment no longer hides the folder's filter drivers from it**, which made it run them. The status line now ignores that variable, and the settings of a `git -c` that Claude Code was started under.
+
+### Known limits
+
+- **A folder where very many files were touched and not changed, as after a copy, draws more slowly** until a git command of yours, such as `git status`, refreshes its index: the status line compares those files again at each render, where it used to write the result down. With 5,000 such files a render took about 0.8 seconds instead of 0.1, on a busy machine.
+- **With `diff.renames=copies` in your git configuration**, a new file you have staged can count as a copy of a file that was touched and not changed, so fewer added lines are drawn than `git diff --shortstat HEAD` gives.
+- **With a git before 2.31 the added and removed line counts are not drawn** where the configuration names a filter driver, as before.
+
+## [1.128.0] — 2026-12-23
+
+For `dev-workflows` 4.75.0 and `product-workflows` 3.104.1.
+
+### Added
+
+- **On GitLab the push opens the merge request.** Every handoff in the specs repository, and `/promote-decisions`, `/apply-decisions` and `/init-architecture` in the architecture repository, now ask GitLab for the merge request in the push itself, with its title and text, and print its link. That needs no `gh`, no `glab` and no token: the right to push is enough. Until now the push landed, `gh` failed, and the outcome line said that no request was opened. Whether an origin is a GitLab is what its server says, never its name. A text longer than a push can carry, about 65,000 bytes, is cut, and the run says so.
+- **`forge`**, a skill and a script, for a command that pushes a branch of its own.
+
+### Changed
+
+- **What a person wrote on an open merge request stays**: a later push of the branch adds its commits and sends no title, text or target, nor does a push made where the open requests could not be read.
+- **`/promote-decisions` asks on GitLab which waiting merge requests were closed**, since git does not show it, and a record whose request was closed can be proposed again.
+
+## [1.127.0] — 2026-12-23
+
+GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.md`): a git read that runs no program the repository's own configuration names. A plain `git status`, `diff`, `log` or `blame` runs those programs — a file-system monitor, a filter, an external diff, a textconv, a hook or gpg among them — so a `.git/config` you did not write, an unpacked archive's or a shared folder's, has its programs run by a read. **What changes for you: nothing yet.** This release ships the script and states the rule; no command, agent, hook or other script reads through it, so every run reads as before. No other plugin changes.
+
+### Added
+
+- **`scripts/git-read.py`, the inert read**, a module other scripts can load and a command: `python3 git-read.py -C <repo> <subcommand> [<argument>…]`. The command makes only the git reads it lists, switches off each program the configuration names for them, fetches nothing a partial clone lacks, and then becomes git, so the output and the exit code are git's own. Exit 125 means nothing was read, with the reason on standard error, such as a subcommand it does not serve, an argument that would switch a program back on, a configuration git cannot list or override, or a `hash-object` of a path a filter driver applies to. The inert read does not cover a fetch, pull or push made on purpose, or a write, and it is not for a bare repository. A script that loads the module passes the git options its read needs, such as `-c core.quotePath=false`, as `settings`. Standard library only, Python 3.11 or newer. Its self-test builds repositories with hostile configurations and checks that each program runs under plain git and not under the inert read: 123 cases.
+- **`read-only-repos` §9, *The inert read***: the call, what exit 125 means, where a setting a read needs goes (the call takes no git option before the subcommand), and which differences a caller has to act on. It binds a read only where that read's own text makes the call.
+- **An inert read can answer differently from plain git, mostly without an error**: a submodule's uncommitted edits do not show in it, an unchanged file under a filter such as git-lfs's can read as changed, and in a partial clone something never fetched can look as if it did not exist. The script's docstring lists every case.
+
+### Changed
+
+- **`read-only-repos`**: its opening says it is also the authority for the inert read, and names §9's own recipe for the files that make the call.
+- **`docs/reference/references.md`**: the `read-only-repos.md` bullet describes the inert read and its differences, and says a command, or a script it runs, reads this way only where its own text calls that script.
+
+### Changed — the repository's instruction files (not shipped in any plugin)
+
+- **`.github/workflows/validate-catalog.yml`** runs `git-read.py --selftest`, and its copied-scripts step covers `git-read.py` and, for each copied script, also requires a copy where a plugin's `scripts/` or `hooks/` names it, beside the commands, agents and references it already read; `.claude/rules/workflows-core-bounded-run.md` states the rule and loads with `git-read.py`.
+- **`.claude/rules/workflows-core-read-only.md`** names §9 as the authority for the inert read and the script for what it sets; `.claude/rules/workflows-core.md` lists the script, and `CLAUDE.md` the script and the inert read.
+- **`docs/superpowers/to-fix.md`** narrows GIT-READ-CONFIG to the reads that have not moved, records two defects in what ships (below), and files GIT-FETCH-CONFIG: a fetch the family makes on purpose runs the transport program the repository's configuration names. The design and the maintainer's answers are in `docs/superpowers/specs/2026-12-23-git-read-config-design.md` and `-questions.md` beside it.
+
+### Known limits
+
+- **No read in the family goes through the script yet**, so the family's reads still run the programs a repository's configuration names. The reads move in later batches; `to-fix.md`'s GIT-READ-CONFIG lists them. Until then, read a repository's `.git/config` before you open one that came with its `.git` folder.
+- **Two reads that already switch some of these programs off still run others**, both defects, filed under GIT-READ-CONFIG. The status line (`/workflows-core:statusline`) and `docs-workflows`' `backlog-lines.py` run a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale. The status line also writes the index of a folder it only shows, and runs a `post-index-change` hook the configuration defines there (`hook.<name>.command`).
+- **A fetch, pull or push is not covered** (GIT-FETCH-CONFIG).
+- **When this release was cut, the self-test had been run on Linux alone**, not on macOS: it passed with git 2.56.1, 2.43.0 and 2.39.5. It does not pass with git 2.30.9: a git before 2.31 reads no `GIT_CONFIG_COUNT`, so there the script refuses, with exit 125, every read in a repository whose configuration names a filter, a merge driver or a hook.
+
+## [1.126.0] — 2026-12-23
+
+For `/dev-workflows:design` 4.74.0 and `/product-workflows:specify` 3.104.0.
+
+### Added
+
+- **`sibling-epics`**, a reference, a skill and a script: what the other Epics of a PRD say about one of them, merged or on a branch — the passages that name it, the files its design and theirs both change, and the threats their designs have taken. It fetches origin's `design/`, `spec/` and `epics/` branches first, reads git objects alone and judges nothing. A sibling's document nobody has committed is not seen.
+- **`sibling-reader`**, a read-only Opus agent that reads those passages and returns work a sibling hands to this Epic, what this Epic rests on that a sibling does not hold, and one thing two designs both take, each with both sides quoted.
+
+## [1.125.0] — 2026-12-23
+
+Corrects what 1.122.0 advises when a document has changed since another was built from it. With `dev-workflows` 4.73.16 and `product-workflows` 3.103.2, whose `/design` and `/specify` do not run beside an older `workflows-core`.
+
+### Added
+
+- **`document-lineage` has a new entry point, `session-inputs`**: `/specify` and `/design` keep, in their session file, the version of each document the settled stages were built on, and a resumed run says what changed since. `lineage.py` gains `keep` and `resume` for it. A session file from an earlier release cannot say, and the run tells you so once.
+
+### Fixed
+
+- **A change you accepted is not put to you again because the document changed once more.** The question is now about what changed after the copy you accepted, and says that the earlier change was accepted.
+- **A line under an Epic's `## Covers` such as `all stories but [US#1]` no longer reads as covering `[US#1]` alone.** What such a line does not name is left undecided, where *proceed* was recommended before. This is a rule of thumb about prose and can miss a wording, so list the ids an Epic takes; `document-lineage` §6 says what it reads.
+- **A run on one Epic reads the links above that Epic by its ids**, so `/epics <EPIC>` does not recommend revising a document above the Epic where the command that sent you there did not, unless that command had accepted it in its own record.
+- **While a run works**, a document that lands on the default branch for the first time, such as a first ARD, is named; an input that is gone is named whatever else changed; and a checkout that is behind a merge is noticed where it was missed.
+- **A change taken in while a run works** is written where a later session reads it only once it is built in (`document-lineage` §8). `/design` wrote it at your answer.
+
+### Changed
+
+- `lineage.py check` gives `accepted_copy` on a stale link, `moved` gives `landed`, and a capture also holds the commit the default branch stood at.
+
+## [1.124.2] — 2026-12-23
+
+### Changed
+
+- **`prd-format` § Changing a requirement** says when wording leaves a requirement's meaning unchanged: only where every case either text decides, the other decides the same way.
+
 ## [1.124.1] — 2026-12-23
 
 With `docs-workflows` 1.56.9 and `dev-workflows` 4.73.15.

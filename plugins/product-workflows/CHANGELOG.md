@@ -5,6 +5,68 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.104.4] — 2026-12-23
+
+### Fixed
+
+- **SECURITY: `scripts/git-read.py`, the same fix as `workflows-core` 1.129.1's**: `tree-snapshot.py` and `run-folder.py` no longer run a filter driver where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver; nor where a repository's configuration makes its own `.git` folder its work tree and names the driver in a file it includes only there. In 3.104.3 alone.
+
+## [3.104.3] — 2026-12-23
+
+With `workflows-core` 1.129.0. No release breaks beside an older one of the other.
+
+### Changed
+
+- **`/epics` compares the PRD folder, and the repository your session runs in, before and after its maintenance agents without running a program their `.git/config` names**, through this plugin's own copies of `tree-snapshot.py` and, new here, `git-read.py`; its copy of `run-folder.py` takes a snapshot the same way. The commands' other git calls still run what the configuration names, so a repository you do not trust is no safer to work in yet. In an ordinary clone nothing looks different.
+- **Every command that records lineage** stops on an input a filter driver covers, and, in a partial clone, on one the clone never fetched, naming the command that fetches it: `workflows-core` 1.129.0 has the details.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), every command that records or checks lineage stops, naming the setting; update git.
+
+## [3.104.2] — 2026-12-23
+
+With `workflows-core` 1.128.2.
+
+### Changed
+
+- The `/specify` page says that the comparison with the PRD's other Epics also reads the `epic.md` of an Epic nobody has specified yet.
+
+## [3.104.1] — 2026-12-23
+
+With `workflows-core` 1.128.0.
+
+### Changed
+
+- The pages say what a specs or an architecture repository on GitLab gets: the push opens the merge request, and `gh` is not needed.
+
+## [3.104.0] — 2026-12-23
+
+With `workflows-core` 1.126.0.
+
+### Added
+
+- **`/specify` reads what the PRD's other Epics say**, on a per-Epic spec: work their specifications and designs hand to this Epic is taken into the scope or put out of it by name, and anything this Epic rests on is looked for where it is said to be. Nothing stops the run.
+
+## [3.103.2] — 2026-12-23
+
+Needs `workflows-core` 1.125.0: beside an older one `/specify` stops.
+
+### Fixed
+
+- **`/specify`, resumed, says which of its documents changed since the settled stages were built on them**, and goes back over what rests on them before it goes on. A PRD revised between two sessions went unnoticed.
+- **`/epics` on one Epic recommends by what that Epic covers**, so it does not send you back to a document above the Epic where the command that sent you there did not, unless that command had accepted it in its own record.
+
+### Changed
+
+- The `/epics` page says that later commands read an Epic's `## Covers` by its ids: list each story and criterion the Epic takes.
+- The pages of `/specify`, `/update-spec` and `/create-ard` say that a document that lands while you work is named; the first and the last also say in which cases revising first is always recommended.
+
+## [3.103.1] — 2026-12-23
+
+### Fixed
+
+- **`/update-spec` asks whether an item's meaning changed once every new text stands**, with the old text and the new one together, the case they decide differently and the documents that cite the ID. It asked first, before there was a new text to compare, or inside the question about the list, so an added exception or a list closed to its named members was recorded as wording and came back from the review as a blocker. Items that are plainly wording take one question together.
+- **An item a change reaches with its own text untouched is found**: one a new criterion narrows, and one that cites a changed or withdrawn ID or uses a redefined term. Every edit up to the handoff is held to the same test, against the merged text and not the last draft.
+- `specification-format` gives the test, which `spec-reviewer` applies as well: it is wording only where both texts decide every case alike. `ard-format` says the same of a Rule.
+
 ## [3.103.0] — 2026-12-23
 
 Corrects 3.101.0's `/init-architecture`. With `workflows-core` 1.124.0.
