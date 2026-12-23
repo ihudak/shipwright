@@ -120,7 +120,7 @@ Read the sentence and the change side by side.
 
 Either way the page stops coming back for that change. Until you set the `ref`, every run reads the page again, and pays for the reading again.
 
-For a page that was not compared, or not read, the report says why, and where something cures it, what: a command that fetches what a clone lacks, a path to correct, or the ids to run the command with. Where nothing does, read the page against its sources yourself.
+For a page that was not compared, or not read, the report says why. Where you can cure that, do, and run the command on that unit again: run the command the line gives, make the clone that was not found, correct the path or the entry, set `$SPECS_PATH`, or, for a specs repository that is misplaced or blocked, do what the run's notice says. Where you cannot, as with a change too large to read, read the page against its sources yourself.
 
 ## Limits
 
