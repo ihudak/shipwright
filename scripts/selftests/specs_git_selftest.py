@@ -1495,7 +1495,7 @@ def selftest(groups=None):
                       "committed until one is set.\n"
                       "Fix:\n"
                       "If ignored: the artifacts stay in your working tree, and the first run after you set "
-                      "GIT_USER_INITIALS, or git -C \"%s\" config user.initials, to your initials commits them." % path)
+                      "GIT_USER_INITIALS, or git -C \"%s\" config user.initials, to your initials commits them, or says why it cannot." % path)
 
         r, env = mode_world("m-g2")
         r.git("switch", "-q", "-c", "feature/x")
@@ -3173,7 +3173,7 @@ def selftest(groups=None):
             refused = lines.fill("reason.land.checked-out", {"<path>": "/w2", "<default>": "main", "<the refusal>": "x",
                                                              span("reason.land.checked-out", "<the push of"): 4})
             mode_tail = ("and the next run, in session-branch mode, drops this hold and commits them as that mode "
-                         "commits session files")
+                         "commits session files, or says why it cannot")
             got = lines.fill("row.held", {"<branch>": "prd/B-2-y", "<default>": "main", "<reason clause>": refused,
                                           span("row.held", "<which no key"): 0, span("row.held", "<held for"): 1})
             check(got.endswith(", so from the next run session-branch mode takes these files; they stay in your "
@@ -6429,7 +6429,7 @@ def selftest(groups=None):
                       and detail.get("outcome") == ("refused" if alt == 4 else "refused-before") and detail.get("record")
                       and refused.get("permanent") is False and main_of(r) == old and read(r, FB) == ENTRY % "mine"
                       and want.endswith("and the next run, in session-branch mode, drops this hold and commits them as "
-                                        "that mode commits session files"),
+                                        "that mode commits session files, or says why it cannot"),
                       "e_land_held_mode_takes: alternative %d, the session-branch tail (%r, %r)" % (alt, got, entries))
 
         def e_land_kill_before_move():
