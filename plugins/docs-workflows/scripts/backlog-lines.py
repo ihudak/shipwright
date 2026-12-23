@@ -1168,6 +1168,9 @@ in the environment does not, since the command-line -X utf8 the start adds overr
 release-page's own decoding of their arguments stays, and holds those wherever it is not started again, as under
 -X utf8=0. --selftest calls main in this process and starts nothing again.
 
+drift-compare.py, beside this script, loads it as a module and takes names of it, private ones among them: its
+case_names_taken holds each of them to be here, so a name changed here is changed there too.
+
 Python standard library only.
 """
 

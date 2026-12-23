@@ -159,9 +159,9 @@ The further keys are given here:
   no-commit       the clone does not hold the commit. shallow: whether the clone is; where it is, clone and how
   no-answer       git does not say whether the clone holds the commit, or whether today's is an ancestor of it, or,
                   where the clone is no partial one, what a commit holds: it did not finish, or the clone is damaged.
-                  unread: true, where it is the contents or the difference of a file whose ids differ that git did not
-                  give; the key is absent otherwise. A clone's row has this word too, where git did not finish on the
-                  clone itself
+                  unread: true, and clone and to, where it is the contents or the difference of a file whose ids differ
+                  that git did not give; the keys are absent otherwise. A clone's row has this word too, where git did not
+                  finish on the clone itself
   older           today's commit is an ancestor of the recorded one. In a shallow clone whose history does not join the
                   two it is not seen, and a change is then given from the newer commit to the older; nor is it behind a
                   graft in .git/info/grafts, which git still reads
@@ -172,17 +172,18 @@ The further keys are given here:
   no-file         the path holds nothing at either commit, or a submodule at one; or a submodule in a folder differs
   link            it is a symbolic link at either commit; or one in a folder differs. One that does not is not named
   absent-then     it holds something today and held nothing then
-  became          a file is a folder now, or a folder a file. then and now: file or folder
+  became          a file is a folder now, or a folder a file. then and now: file or folder. clone and to
   renamed         it holds nothing today, and what it held stands at a path that did not hold it then. paths: the first
-                  three of those, written as changed's path is. clone and to, as changed's: the repository and today's
-                  commit there, for the entry's new ref. An empty file is never renamed
+                  three of those, written as changed's path is. clone and to. An empty file is never renamed
   no-file, link   it holds nothing today, and lies in a submodule or behind a link there; link's path is then the link's
   contents        the clone's configuration says it is a partial one, and git does not give what a file whose ids differ
                   holds, at either commit. from, to, clone and how
-  too-large       such a file is over the cap size. over: size. is: its bytes, the more of the two
-  not-text        such a file holds a NUL, or is not UTF-8, at either commit
+  too-large       such a file is over the cap size. over: size. is: its bytes, the more of the two. clone and to
+  not-text        such a file holds a NUL, or is not UTF-8, at either commit. clone and to
+clone and to are changed's: the repository and today's commit there, which report gives for the entry's new ref.
 The page's own two stand after those of its entries, entry, repo and path null:
-  too-large        the page is over another cap, and has no cause for size. over and is, as told above
+  too-large        the page is over another cap, and has no cause for size. over and is, as told above; and for the cap
+                   opened, clones: {repo, clone, to} of each repository that holds one of those files
   past-twenty      it is past the twentieth page at read. id: its unit's
 A surface's, of the unit's own or its journey's and no decision or release one, has entry and path null:
   no-evidence-for  repo is one it names and no entry of the page does; not told where an entry's own repo is not known
@@ -274,15 +275,18 @@ last one counts the others; the 3 are those whose sentence says what to do, in t
 those whose does not, but where causes put the page in its group, one of those is always named. A page read is never
 listed as untouched where a change of it was not shown. The first line says that no page could be compared in full where
 every page is at not-compared or no-evidence, or there is none. After the groups stand the pages past their review_by,
-or whose review_by is no date, wherever they are counted; and each repository that a row of changed, or a renamed cause,
-was found in, with today's commit, whole, since the entries of such pages need it. A change of kind gone says so beside
-its commits. The specs repository is called that where it has no name, and beside its name where a source has the same.
-A text of a page, the code, the backlog or the reader stands on one line of the report, cut after 200 characters with an
-ellipsis, and "> " before it where it opens as an agent's Untrusted-content notice does, blanks and what is not ASCII
-set aside. Each character of ODD_RE in it stands as its escape: a control character, U+2028, U+2029, a bidirectional
-control, a lone surrogate, and one that nobody sees, such as a zero-width space, a filler or a tag character. U+200C,
-U+200D and the variation selectors U+FE00 to U+FE0F, which some scripts and emoji need, stay as they are. A command in a
-sentence is whole, and its paths are as they stand, each quoted for a shell.
+or whose review_by is no date, wherever they are counted; and each repository in which a page has a change, shown or
+not, or a renamed file, with today's commit, whole, since the entries of such pages need it. After what the reader said,
+or that it gave no answer that holds, with its reason where it said that it could not work, stand the page's changed
+files, each with its repository, NAMED at most and the others counted; a page that needs a look names a file beside each
+finding, and no other. A change of kind gone says so beside its path or its commits. The specs repository is called that
+where it has no name, and beside its name where a source has the same. A text of a page, the code, the backlog or the
+reader stands on one line of the report, cut after 200 characters with an ellipsis, and "> " before it where it opens as
+an agent's Untrusted-content notice does, blanks and what is not ASCII set aside. Each character of ODD_RE in it stands
+as its escape: a control character, U+2028, U+2029, a bidirectional control, a lone surrogate, and one that nobody sees,
+such as a zero-width space, a filler or a tag character. U+200C, U+200D and the variation selectors U+FE00 to U+FE0F,
+which some scripts and emoji need, stay as they are. A command in a sentence is whole, and its paths are as they stand,
+each quoted for a shell.
 
 What the program reads, by function, for the verbs that build on it:
 
@@ -372,10 +376,10 @@ next paragraph goes through it, and runs with GIT_TERMINAL_PROMPT=0, GIT_ASKPASS
 GIT_NO_LAZY_FETCH=1, GIT_OPTIONAL_LOCKS=0, GIT_ALLOW_PROTOCOL=none, credential.interactive=false, core.fsmonitor=false
 and --no-replace-objects, and with no other GIT_ variable of the environment; so git asks nothing and reaches no remote,
 runs no file-system monitor of the repository's, reads each object as its id names it, whatever stands in refs/replace,
-and an object a partial clone lacks is a failed call. Those settings are BL.GIT_SET, BL._ENV and git()'s own three, BL
-being backlog-lines.py, which this program loads. Two things in BL would undo them: BL._hash_blob takes two out of
-BL._ENV as it ends, so a blob is hashed as page() hashes one; and BL's git drops every GIT_ variable of the environment,
-so --selftest puts its own in BL._ENV.
+and an object a partial clone lacks is a failed call. Those settings are BL.GIT_SET, ASK_NOTHING and git()'s own three,
+BL being backlog-lines.py, which this program loads. BL's git drops every GIT_ variable of the environment and takes in
+their place what stands in BL._ENV, a table that BL's moved empties and its _hash_blob takes two of them out of; so
+git() puts ASK_NOTHING there before each call, and --selftest its own.
 
 A git status runs programs that the repository's configuration names, a filter driver and a hook among them, so the one
 status this program needs, of a page and of the backlog, is git-read.py's changes(), over an inert() read that is made
@@ -433,6 +437,7 @@ if __name__ == "__main__":  # backlog-lines.py's own start: UTF-8 mode, whatever
         except OSError:  # not started again: the script runs as it is
             pass
 
+import ast
 import collections
 import contextlib
 import errno
@@ -453,8 +458,8 @@ GR = _load("git-read.py")
 # ---- git ----
 
 # With BL.GIT_SET, the settings under which git asks a person nothing and reaches no remote, on a git too old to know
-# GIT_NO_LAZY_FETCH among them. Nothing here may take one out again (git(), in the docstring).
-BL._ENV.update(BL.NO_ASK, GIT_ALLOW_PROTOCOL="none")
+# GIT_NO_LAZY_FETCH among them. Each call sets them anew (git(), in the docstring).
+ASK_NOTHING = dict(BL.NO_ASK, GIT_ALLOW_PROTOCOL="none")
 
 
 class Clone(str):
@@ -464,6 +469,7 @@ class Clone(str):
 def git(where, *args, data=None):
     """(git's exit code, its stdout) for git's `args` in `where`, a Clone or the path of the documentation or the specs
     repository; None where git cannot be started or does not finish."""
+    BL._ENV.update(ASK_NOTHING)
     run, more = BL._xgit if isinstance(where, Clone) else BL._git, {} if data is None else {"data": data}
     return run(where, "--no-replace-objects", "-c", "credential.interactive=false", "-c", "core.fsmonitor=false", *args,
                **more)
@@ -473,7 +479,7 @@ def git(where, *args, data=None):
 def _inert(top):
     """git-read.py's inert read of the documentation repository, under what git() sets, here in the environment. GR.NotRun
     where it can make none."""
-    env = dict(BL._git_env(), GIT_NO_REPLACE_OBJECTS="1")
+    env = dict(BL._git_env(), GIT_NO_REPLACE_OBJECTS="1", **ASK_NOTHING)
     n = int(env.get("GIT_CONFIG_COUNT", 0))
     env.update({"GIT_CONFIG_COUNT": str(n + 1), "GIT_CONFIG_KEY_%d" % n: "credential.interactive",
                 "GIT_CONFIG_VALUE_%d" % n: "false"})
@@ -1175,7 +1181,7 @@ def compared(repo, path, ref):
         if gone is not None:
             return gone
     elif then[0] != now[0]:
-        return {"why": "became", "then": then[0], "now": now[0]}
+        return {"why": "became", "then": then[0], "now": now[0], "clone": repo.row["clone"], "to": today}
     elif then == now:  # equal ids are the same content, a mode set aside
         return None
     if then[0] == "folder":
@@ -1390,15 +1396,18 @@ def _measured(found):
         if "why" not in one:  # what two entries give alike is one file
             files.setdefault((repo.row["clone"], one["path"], one["from"], one["then"], one["now"]), (repo, cause, one))
     if len(files) > CAPS["opened"]:  # none is opened
-        return causes + [_over("opened", len(files))], []
+        held = {repo.row["clone"]: {"repo": cause["repo"], "clone": repo.row["clone"], "to": one["to"]}
+                for repo, cause, one in files.values()}
+        return causes + [dict(_over("opened", len(files)), clones=list(held.values()))], []
     changed, totals = [], dict.fromkeys(("files", "lines", "characters"), 0)
     for repo, cause, one in files.values():
         got = repo.measured(one)
         if got is not None and "why" in got:
             # What the clone does not give is told once an entry, by the entry's path, which the command takes.
             path = cause["path"] if got["why"] in ("contents", "no-answer") else one["path"]
-            if dict(cause, path=path, **got) not in causes:
-                causes.append(dict(cause, path=path, **got))
+            hidden = {**cause, "path": path, "clone": repo.row["clone"], "to": one["to"], **got}
+            if hidden not in causes:
+                causes.append(hidden)
         elif got is not None:
             changed.append({"n": len(changed) + 1, "repo": cause["repo"], "clone": repo.row["clone"], **one,
                             "lines": got["lines"]})
@@ -1764,7 +1773,8 @@ UNTESTED = "the reader's answer could not be tested: run again"
 
 def _heard(work, got, row):
     """(what came of a page at read, what it is told by): touched and the answer, not-touched or cannot-tell and the
-    reader's reason, or lost and why there is no answer to go by. An answer is tested here again, as `quotes` does."""
+    reader's reason, or lost and why there is no answer to go by, a reader's own reason why it could not work among it.
+    An answer is tested here again, as `quotes` does."""
     name = "p%d" % row["k"]
     try:
         answer = _parsed(_in_work(work, name + ".json", WHY_ANSWER))
@@ -1778,7 +1788,8 @@ def _heard(work, got, row):
     except BL.NotRun:
         return "lost", UNTESTED
     if fault is not None:
-        return "lost", UNANSWERED
+        why = answer.get("reason") if fault[0] == "blocked" else None
+        return "lost", UNANSWERED + (": " + _shown(why) if isinstance(why, str) and not BL._blank(why) else "")
     return answer["answer"], answer if answer["answer"] == "touched" else _shown(answer["reason"])
 
 
@@ -1798,11 +1809,12 @@ COUNTED = (("unchanged", "unchanged"), ("unchanged-last-fetched", "unchanged as 
 # What the first line says before the count where every page is at not-compared or no-evidence; and the heading of the
 # commits that a person sets a ref to.
 NONE_IN_FULL = "no page could be compared in full: "
-AGAIN = ("Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where the "
-         "path it names is gone, or it comes back on every run")
+AGAIN = ("Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run; where "
+         "its path is gone, correct path and ref together, to the path that holds that code now and its commit, and take the "
+         "entry out only where nothing took its place")
 
 
-NAMED = 3  # the causes that a page's line names; the others are counted there
+NAMED = 3  # the causes, and the changed files, that a page's line names; the others are counted there
 # The words whose sentence says what to do; no-commit's does for some clones alone (_cured).
 CURED = ("page-unreadable", "entry-form", "form", "unlisted", "specs-unknown", "no-answer", "unreadable", "renamed",
          "contents", "past-twenty")
@@ -1830,10 +1842,19 @@ def _causes_named(causes, grouped):
     return lists
 
 
-def _placed(row, heard):
+def _files_named(got, row):
+    """What the line of a page that a reader was given says of its changed files, NAMED at most: those whose entries a
+    person sets a ref of. A list, empty where the page has none."""
+    names = ["%s%s in %s" % (_shown(change["path"]), " (gone today)" * (change["kind"] == "gone"), _repo_name(
+        got, _clone_of(got, change))) for change in row["changed"]]
+    more = " and %d more" % (len(names) - NAMED) if len(names) > NAMED else ""
+    return ["changed: " + ", ".join(names[:NAMED]) + more] if names else []
+
+
+def _placed(got, row, heard):
     """(the state a page ends at, one of GROUPS or COUNTED, the first that applies; what its line says of it), `heard`
-    _heard's of a page at read, None of any other. What put the page there comes first, then what the reader said, then
-    the other causes, as _causes_named gives them."""
+    _heard's of a page at read, None of any other. What put the page there comes first, then what the reader said and
+    the files it read of, then the other causes, as _causes_named gives them."""
     said, text = heard or (None, None)
     hidden, rest, part = _causes_named(row["causes"], said != "touched" and (
         said not in ("cannot-tell", "lost") or any(map(unread, row["causes"]))))
@@ -1841,18 +1862,19 @@ def _placed(row, heard):
     if said == "touched":
         priority = "priority " + _shown(row["priority"]) if row["priority"] else "no priority"
         return said, [", ".join((priority, row["status"], *images)), *hidden, *rest, *part]
-    read = [] if said is None else [text] if said == "lost" else [
-        "it cannot be told whether the change that was read touches the page: " + text] if said == "cannot-tell" else [
-            "the change that was read does not touch the page: " + text, *images]
+    files = [] if said is None else _files_named(got, row)
+    read = [] if said is None else [text, *files] if said == "lost" else [
+        "it cannot be told whether the change that was read touches the page: " + text, *files] if said == "cannot-tell" else [
+            "the change that was read does not touch the page: " + text, *images, *files]
     if hidden:
         return "unread", [*hidden, *read, *rest, *part]
     if said in ("cannot-tell", "lost"):
-        return "cannot-tell", [text, *rest, *part]
+        return "cannot-tell", [text, *files, *rest, *part]
     if rest:
         return "not-compared", [*rest, *read, *part]
     if part and row["state"] != "no-evidence":
         return "part", [*part, *read]
-    return (row["state"], []) if said is None else (said, [text, *images])
+    return (row["state"], []) if said is None else (said, [text, *images, *files])
 
 
 def _columns(rows):
@@ -1906,12 +1928,19 @@ def _touched(got, row, answer, width):
     return out
 
 
+def _changed_at(row):
+    """What names, for each change of a page, shown or not, and each file of it that is renamed, the clone it is in: the
+    rows of its changed, and its causes, that of a page none of whose files was opened by its clones."""
+    return [*row["changed"], *(one for cause in row["causes"] if cause["why"] == "renamed" or unread(cause)
+                               for one in cause.get("clones", [cause] if "clone" in cause else []))]
+
+
 def cmd_report(work):
     got = _found(work)
     listed = {key: [] for key, *_ in GROUPS + COUNTED}
     for row in got["pages"]:
         heard = _heard(work, got, row) if row["state"] == "read" else None
-        state, texts = _placed(row, heard)
+        state, texts = _placed(got, row, heard)
         listed[state].append((row, heard, "; ".join(texts)))
 
     def on(row, text):
@@ -1936,8 +1965,7 @@ def cmd_report(work):
         if due is not None and not (BL._date(due) and due >= got["today"]):
             late.append(on(row, "review_by " + _shown(due) + ("" if BL._date(due) else ", which is no date")))
     blocks.append(late and ["Past its review date", *_columns(late)])
-    found = [_clone_of(got, one) for row in got["pages"] for one in (*row["changed"], *(
-        cause for cause in row["causes"] if cause["why"] == "renamed"))]
+    found = [_clone_of(got, one) for row in got["pages"] for one in _changed_at(row)]
     found = [(_repo_name(got, row), row["commit"]) for row in got["clones"] if any(row is one for one in found)]
     blocks.append(found and [AGAIN, *_columns(found)])
     text = "\n\n".join("\n".join(lines) for lines in blocks if lines)
@@ -2048,7 +2076,8 @@ SAYS = {
     "contents": "{repo}: this clone lacks the contents of {path}: {command}, then run again",
     "not-text": "{repo}: {path} is not text, today or at the recorded commit",
     "too-large": "too large to read: ",
-    "past-twenty": "past the %d pages a run reads: /docs-workflows:docs-drift {id}" % PAGES,
+    "past-twenty": "past the %d pages a run reads: /docs-workflows:docs-drift {id}, after the repository's path where you "
+                   "gave one" % PAGES,
     "no-commit": "{repo}: the recorded commit is not in this clone",
 }
 # What follows too-large's sentence, by the cap that is passed.
@@ -2093,7 +2122,7 @@ def _alone(folder):
 def _fx_env():
     """The environment of a fixture's git: the program's own settings, so it asks nothing, save that it may reach a
     repository named by a path on this machine, and fetch from it what a partial clone lacks."""
-    env = dict(BL._git_env(), GIT_ALLOW_PROTOCOL="file")
+    env = dict(BL._git_env(), **dict(ASK_NOTHING, GIT_ALLOW_PROTOCOL="file"))
     del env["GIT_NO_LAZY_FETCH"]
     return env
 
@@ -3213,7 +3242,8 @@ def case_became(tmp):
     more = _compare(tmp, {"U-1": text, "U-2": text + _ev("api", "dir/c", then)}, {"api": _handed(top, ref="main")})
     _eq([(p["state"], len(p["causes"]), len(p["changed"])) for p in more["pages"]],
         [("unread", 2, 0), ("read", 2, 1)], "beside a file that is nowhere, and beside one that changed too")
-    _eq(got["pages"][0]["causes"], [_cause("became", path="a", then="file", now="folder")], "its cause")
+    _eq(got["pages"][0]["causes"], [_cause("became", path="a", then="file", now="folder", clone=top, to=got["clones"][0][
+        "commit"])], "its cause")
 
 
 def case_renamed(tmp):
@@ -3720,7 +3750,8 @@ def case_not_text(tmp):
     text = "api: %s is not text, today or at the recorded commit"
     _eq(_told(got), dict({name: ["unread", text % name] for name in names}, kept=["unchanged"], good=["read"],
                          both=["read", text % "nul"], folder=["unread", text % "in/one", text % "in/two"]), "each page")
-    _eq((got["pages"][0]["causes"], got["pages"][0]["changed"]), ([_cause("not-text", path="nul")], []), "its cause")
+    _eq((got["pages"][0]["causes"], got["pages"][0]["changed"]), ([_cause("not-text", path="nul", clone=top, to=got["clones"][0][
+        "commit"])], []), "its cause")
 
 
 def case_blobless(tmp):
@@ -3761,8 +3792,9 @@ def case_blobless(tmp):
         os.remove(os.path.join(whole, ".git", "objects", lost[:2], lost[2:]))
     got = _compare(tmp, pages, {"api": _handed(whole, ref="main")})
     _eq(_told(got), {"file": ["unread", NO_ANSWER], "gone": ["read"], "folder": ["read", NO_ANSWER]}, "a whole clone")
-    _eq([p["causes"] for p in got["pages"]], [[_cause("no-answer", unread=True)], [], [_cause(
-        "no-answer", path="in", unread=True)]], "its causes")
+    at = {key: got["clones"][0][of] for key, of in (("clone", "clone"), ("to", "commit"))}
+    _eq([p["causes"] for p in got["pages"]], [[_cause("no-answer", unread=True, **at)], [], [_cause(
+        "no-answer", path="in", unread=True, **at)]], "its causes")
     _eq(len(got["pages"][2]["changed"]), 3, "the files of the folder it holds")
 
 
@@ -3814,7 +3846,9 @@ def case_caps(tmp):
     causes = {p["id"]: p["causes"][-1] for p in got["pages"] if p["causes"]}
     _eq([causes["files"], causes["size"]], [
         _cause("too-large", None, None, None, over="files", **{"is": 14}),
-        _cause("too-large", 2, path="size, over", over="size", **{"is": 1048577})], "the causes")
+        _cause("too-large", 2, path="size, over", over="size", clone=top, to=today, **{"is": 1048577})], "the causes")
+    _eq(causes["opened"], _cause("too-large", None, None, None, over="opened", clones=[
+        {"repo": "api", "clone": top, "to": today}], **{"is": 202}), "of files none of which was opened")
     _eq({p["id"]: len(p["changed"]) for p in got["pages"]}, {
         "files": 14, "at-files": 10, "lines": 2, "at-lines": 1, "wide": 2, "at-wide": 1, "size": 1, "at-size": 1,
         "size-gone": 0, "opened": 0, "two": 14, "both": 15, "grown": 0}, "the changes each keeps")
@@ -3842,7 +3876,7 @@ def case_twenty_first(tmp):
     ids = ["U-%02d" % k for k in range(1, 26)]
     argv = _project(tmp, {uid: _ev("api", "kept" if k % 9 == 0 else SRC, then) for k, uid in enumerate(ids)}, {
         "api": _handed(top, ref="main")}, units={"U-24": {"priority": "1"}})
-    late = "past the 20 pages a run reads: /docs-workflows:docs-drift %s"
+    late = "past the 20 pages a run reads: /docs-workflows:docs-drift %s, after the repository's path where you gave one"
     got = _ran(argv)
     _eq(_told(got), {uid: ["unchanged"] if uid in ("U-01", "U-10", "U-19") else ["unread", late % uid] if uid in (
         "U-23", "U-25") else ["read"] for uid in ids}, "each page")
@@ -4171,14 +4205,15 @@ def case_copies_refused(tmp):
         _eq((got, _tree(work) == before), ((3, {"refused": word}, ""), True), uid)
     for k, uid in enumerate(ids, 1):
         _put(work, "p%d.json" % k, json.dumps({"refused": "not-copied" if uid == "lost" else "page-changed"}))
-    _eq(_shown_pages(work), {"Cannot tell": [(uid, texts["not-copied" if uid == "lost" else "page-changed"]) for uid in ids]},
-        "their lines")
+    files = "; changed: %s in api" % SRC
+    _eq(_shown_pages(work), {"Cannot tell": [(uid, texts["not-copied" if uid == "lost" else "page-changed"] + files) for uid in
+                                             ids]}, "their lines")
     os.mkdir(os.path.join(work, "p1"))
     shutil.copyfile(os.path.join(docs, "docs", "edited.md"), os.path.join(work, "p1", "page.md"))
-    _eq(_shown_pages(work)["Cannot tell"][0], ("edited", UNTESTED), "the words of a reader handed another page")
+    _eq(_shown_pages(work)["Cannot tell"][0], ("edited", UNTESTED + files), "the words of a reader handed another page")
     _fx(docs, "checkout", "-q", "--", "docs/edited.md")
     shutil.copyfile(os.path.join(docs, "docs", "edited.md"), os.path.join(work, "p1", "page.md"))
-    _eq(_shown_pages(work)["Cannot tell"][0], ("edited", UNANSWERED), "the words of a reader")
+    _eq(_shown_pages(work)["Cannot tell"][0], ("edited", UNANSWERED + files), "the words of a reader")
     _eq(_verb("quotes", "--work", work, "--page", "1"), _refused("shape"), "those words, tested")
 
 
@@ -4255,7 +4290,7 @@ def case_quotes_words(tmp):
     _eq(quotes(dict(second(line="}"), claims=[[n, "Click"], [n, CLAIM]])), _refused("short", 1), "and its position")
     _eq([*rows, "reason"], _doc_words("null for a word about the whole answer"), "each word, in the docstring's order")
     quotes(whole)
-    copy = os.path.join(work, "p1", "page.md")
+    copy, files = os.path.join(work, "p1", "page.md"), "; changed: %s in api" % SRC
     with open(copy, "rb") as fh:
         page_bytes = fh.read()
     for what, answer in (("touched", whole), ("not touched", _untouched())):
@@ -4264,12 +4299,12 @@ def case_quotes_words(tmp):
             if data is not None:
                 _put(work, "p1/page.md", data)
             _eq(quotes(answer), _not_run(WHY_COPY), "%s: a copy that is not the page's" % what)
-            _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNTESTED)]}, "its line in the report")
+            _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNTESTED + files)]}, "its line in the report")
             _put(work, "p1/page.md", page_bytes)
     top = os.path.join(tmp, "api")
     os.rename(top, top + "-away")
     _eq(quotes(whole), _not_run(WHY_LOST), "a clone that is gone")
-    _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNTESTED)]}, "its line in the report")
+    _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNTESTED + files)]}, "its line in the report")
     os.rename(top + "-away", top)
     os.remove(os.path.join(work, "p1.json"))
     _eq(_verb("quotes", "--work", work, "--page", "1"), _not_run(WHY_ANSWER), "no answer")
@@ -4330,7 +4365,7 @@ def case_quotes_crlf_bom(tmp):
     for line in odd.splitlines():
         _eq(quotes(_touched_by(([n, CLAIM], (1, "now", line)))), _refused("change", 1), "a part of a line")
     _eq(quotes(_touched_by(([1, first], change))), _refused("short", 1), "a line that says nothing")
-    _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNANSWERED)]}, "its line in the report")
+    _eq(_shown_pages(work), {"Cannot tell": [("U-1", UNANSWERED + "; changed: %s in api" % SRC)]}, "its line in the report")
 
 
 def case_quotes_after_settle(tmp):
@@ -4391,7 +4426,7 @@ def _by_hand(tmp, pages, clones=(), answers=None, **more):
         "schema": 1, "today": TODAY, "branch": "main", "commit": OID_A, "backlog_clean": True, "finished": len(pages),
         "stale": 0, "clones": list(clones), "pages": list(pages)}, **more)))
     for k, answer in (answers or {}).items():
-        _put(work, "p%d.json" % k, json.dumps(dict(answer, unit=pages[k - 1]["id"]) if answer["unit"] == "U-1" else answer))
+        _put(work, "p%d.json" % k, json.dumps(dict(answer, unit=pages[k - 1]["id"]) if answer.get("unit") == "U-1" else answer))
         _put(work, "p%d/page.md" % k, PAGE)
     return work
 
@@ -4402,8 +4437,8 @@ Documentation drift — 26 finished pages, backlog as on branch main
   example-api     main, 2026-11-30, NOT FETCHED: compared as of that date
   example-worker  main, 2026-12-22, fetched now
 
-  1 needs a look · 1 changed, not read · 1 cannot tell · 1 read, the change does not touch the page · 2 not compared · 1 compared in part
-  12 unchanged · 5 unchanged as last fetched · 2 with no evidence
+  1 needs a look · 2 changed, not read · 1 cannot tell · 1 read, the change does not touch the page · 2 not compared · 1 compared in part
+  11 unchanged · 5 unchanged as last fetched · 2 with no evidence
   3 more already stale, not looked at
 
 Needs a look — a list to look at, not a verdict
@@ -4419,12 +4454,13 @@ Needs a look — a list to look at, not a verdict
 
 Changed, not read
   U-017  docs/guides/import.md  too large to read: 14 changed files, and at most 10 are read
+  U-018  docs/guides/brand.md   example-api: src/logo.png is not text, today or at the recorded commit
 
 Cannot tell
-  U-019  docs/guides/refund.md  the reader gave no answer that holds, twice
+  U-019  docs/guides/refund.md  the reader gave no answer that holds, twice; changed: src/orders/new.tsx in example-webapp
 
 Read, the change does not touch the page
-  U-008  docs/reference/orders-api.md  validation moved to a helper; same rules and messages; 3 images not checked
+  U-008  docs/reference/orders-api.md  validation moved to a helper; same rules and messages; 3 images not checked; changed: src/orders/new.tsx in example-webapp, src/orders/panel.tsx (gone today) in example-webapp
 
 Not compared — this does not mean unchanged
   U-021  docs/reference/refunds-api.md  example-api: the recorded commit is not in this clone
@@ -4436,8 +4472,9 @@ Compared in part — the rest is unchanged, or read and not touched
 Past its review date
   U-003  docs/explanation/pricing.md  review_by 2026-11-30
 
-Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where the path it names is gone, or it comes back on every run
+Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run; where its path is gone, correct path and ref together, to the path that holds that code now and its commit, and take the entry out only where nothing took its place
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
+  example-api     7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b
   example-worker  0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"""
 REPORT_OF_NONE = """\
 Documentation drift — no page could be compared in full: 3 finished pages, backlog as on branch main
@@ -4455,6 +4492,7 @@ def case_report_form(tmp):
     top = _docs(tmp, {"then": "<Button onClick={add}>Add item</Button>\n", "now": (
         "<Button onClick={add}>Add a line</Button>\n")}, "example-webapp")
     today, moved_at = "9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f", "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"
+    held_at = "7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b"
     change = {"n": 1, "repo": "example-webapp", "clone": top, "path": SRC, "from": "3f6c2a7" + "0" * 33, "to": today,
               "kind": "changed", "lines": 2, **{k: _fx(top, "rev-parse", "HEAD:" + k).strip() for k in ("then", "now")}}
     gone = dict(change, n=2, path="src/orders/panel.tsx", kind="gone", now=None, lines=2)
@@ -4462,8 +4500,10 @@ def case_report_form(tmp):
     text = "\n" * 21 + claim + "\n\n" + second + "\n"
     rows = [("U-014", "docs/guides/place-an-order.md", "read", [], [change, gone], {"images": 3}),
             ("U-017", "docs/guides/import.md", "unread", [dict(_why("too-large"), over="files", **{"is": 14})], [change], {}),
+            ("U-018", "docs/guides/brand.md", "unread", [_cause("not-text", repo="example-api", path="src/logo.png",
+                                                                clone="/w/example-api", to=held_at)], [], {}),
             ("U-019", "docs/guides/refund.md", "read", [], [change], {}),
-            ("U-008", "docs/reference/orders-api.md", "read", [], [change], {"images": 3}),
+            ("U-008", "docs/reference/orders-api.md", "read", [], [change, gone], {"images": 3}),
             ("U-021", "docs/reference/refunds-api.md", "not-compared", [_cause("no-commit", repo="example-api",
                                                                                shallow=False)], [], {}),
             ("U-022", "docs/reference/stock.md", "not-compared", [_cause(
@@ -4472,7 +4512,7 @@ def case_report_form(tmp):
             ("U-024", "docs/guides/track.md", "part", [_cause("no-evidence-for", None, "example-api", None)], [], {}),
             ("U-003", "docs/explanation/pricing.md", "unchanged", [], [], {"review_by": "2026-11-30"})]
     rows += [("U-1%d" % (k + 50), "docs/x.md", state, [], [], {}) for k, state in enumerate(
-        ["unchanged"] * 11 + ["unchanged-last-fetched"] * 5 + ["no-evidence"] * 2)]
+        ["unchanged"] * 10 + ["unchanged-last-fetched"] * 5 + ["no-evidence"] * 2)]
     pages = [_run_row(k, state, causes, changed, id=uid, page=path, **more)
              for k, (uid, path, state, causes, changed, more) in enumerate(rows, 1)]
     data = text.encode("utf-8")
@@ -4482,8 +4522,8 @@ def case_report_form(tmp):
     for item, words in zip(answer["changes"], ('label "Add item" is now "Add a line"', "that file is not there any more")):
         item["says"] = words
     work = _by_hand(tmp, pages, [_run_clone("example-webapp", clone=top, commit=today), _run_clone(
-        "example-api", 1, date="2026-11-30", how="failed"), _run_clone("example-worker", 2, commit=moved_at)], {
-            1: answer, 4: _untouched("validation moved to a helper; same rules and messages")}, stale=3)
+        "example-api", 1, date="2026-11-30", how="failed", commit=held_at), _run_clone("example-worker", 2, commit=moved_at)], {
+            1: answer, 5: _untouched("validation moved to a helper; same rules and messages")}, stale=3)
     _put(work, "p1/page.md", text)
     before = _tree(tmp)
     code, out, err = _call("report", "--work", work)
@@ -4506,8 +4546,11 @@ def case_report_states(tmp):
         "no-evidence-for", None, "jobs", None)
     lines = {"not-text": "api: b is not text, today or at the recorded commit", "no-clone": "web: no clone of it was found",
              "no-evidence-for": "no evidence from jobs, which its surface names"}
-    of_rest, untold = "the change that was read does not touch the page: " + reason, (
-        "it cannot be told whether the change that was read touches the page: " + reason)
+    files = "changed: %s in api" % SRC
+    of_rest, untold = "the change that was read does not touch the page: %s; %s" % (reason, files), (
+        "it cannot be told whether the change that was read touches the page: %s; %s" % (reason, files))
+    silent, unable = UNANSWERED + "; " + files, {"status": "BLOCKED", "reason": "page.md\ncannot be read"}
+    blocked = UNANSWERED + ": page.md\\x0acannot be read; " + files
     told = [lines["not-text"], lines["no-clone"], lines["no-evidence-for"]]
     fine, unsure = _untouched(reason), _untouched(reason, "cannot-tell")
     look = "priority 1, published"
@@ -4516,16 +4559,18 @@ def case_report_states(tmp):
         (fine, (hidden, lacking, part), "Changed, not read", [told[0], of_rest, *told[1:]]),
         (fine, (hidden,), "Changed, not read", [told[0], of_rest]),
         (unsure, (hidden,), "Changed, not read", [told[0], untold]),
-        (None, (hidden,), "Changed, not read", [told[0], UNANSWERED]),
-        (unsure, (lacking, part), "Cannot tell", [reason, *told[1:]]), (unsure, (), "Cannot tell", [reason]),
-        (None, (lacking,), "Cannot tell", [UNANSWERED, told[1]]), (None, (), "Cannot tell", [UNANSWERED]),
-        (dict(touched, claims=[[n, "Test."]]), (part,), "Cannot tell", [UNANSWERED, told[2]]),
-        (dict(fine, unit="U-99"), (), "Cannot tell", [UNANSWERED]), (dict(touched, unit="U-99"), (), "Cannot tell", [
-            UNANSWERED]), (dict(fine, unit="U-99"), (hidden,), "Changed, not read", [told[0], UNANSWERED]),
+        (None, (hidden,), "Changed, not read", [told[0], silent]), (unable, (hidden,), "Changed, not read", [told[0], blocked]),
+        (unsure, (lacking, part), "Cannot tell", [reason, files, *told[1:]]), (unsure, (), "Cannot tell", [reason, files]),
+        (None, (lacking,), "Cannot tell", [silent, told[1]]), (None, (), "Cannot tell", [silent]),
+        (dict(touched, claims=[[n, "Test."]]), (part,), "Cannot tell", [silent, told[2]]),
+        (unable, (lacking,), "Cannot tell", [blocked, told[1]]), (dict(unable, reason=" "), (), "Cannot tell", [silent]),
+        (dict(unable, reason=["x"]), (), "Cannot tell", [silent]), ({"status": "BLOCKED"}, (), "Cannot tell", [silent]),
+        (dict(fine, unit="U-99"), (), "Cannot tell", [silent]), (dict(touched, unit="U-99"), (), "Cannot tell", [
+            silent]), (dict(fine, unit="U-99"), (hidden,), "Changed, not read", [told[0], silent]),
         (fine, (lacking, part), "Not compared", [told[1], of_rest, told[2]]),
         (fine, (lacking, lacking), "Not compared", [told[1], of_rest]),
         (fine, (part,), "Compared in part", [told[2], of_rest]),
-        (fine, (), "Read, the change does not touch the page", [reason]))
+        (fine, (), "Read, the change does not touch the page", [reason, files]))
     pages = [_run_row(k, "read", causes, [change]) for k, (_, causes, _, _) in enumerate(table, 1)]
     unasked = (("unread", (hidden, lacking, part), "Changed, not read", told),
                ("not-compared", (lacking, part), "Not compared", told[1:]), ("part", (part,), "Compared in part", told[2:]))
@@ -4537,8 +4582,49 @@ def case_report_states(tmp):
     _eq(_shown_pages(work), want, "each page")
     pages = [_run_row(k, "read", (part,) * (k == 2), [change], images=k) for k in (1, 2)]
     _eq(_shown_pages(_by_hand(tmp, pages, [_run_clone(clone=top)], {1: fine, 2: fine})), {
-        "Read, the change does not touch the page": [("U-1", reason + "; 1 image not checked")],
-        "Compared in part": [("U-2", "; ".join((told[2], of_rest, "2 images not checked")))]}, "their images")
+        "Read, the change does not touch the page": [("U-1", reason + "; 1 image not checked; " + files)],
+        "Compared in part": [("U-2", "; ".join((told[2], of_rest.replace(files, "2 images not checked"), files)))]}, "their images")
+    sources = [_run_clone(clone=top), _run_clone("specs", None, clone="/w/specs", commit=OID_A)]
+    many = [change, dict(change, path="b", kind="gone", now=None), dict(change, path="x/ard.md", clone="/w/specs", repo="specs",
+                                                                        to=OID_A), dict(change, path="c"), dict(change, path="d")]
+    pages = [_run_row(k, "read", (), [dict(one, n=n) for n, one in enumerate(many[:k + 2], 1)]) for k in (1, 2, 3)]
+    three = files + ", b (gone today) in api, x/ard.md in specs"
+    _eq(_shown_pages(_by_hand(tmp, pages, sources, {1: fine, 2: unsure, 3: fine})), {
+        "Read, the change does not touch the page": [("U-1", reason + "; " + three), ("U-3", reason + "; %s and 2 more" % three)],
+        "Cannot tell": [("U-2", reason + "; %s and 1 more" % three)]}, "three of their files at most")
+
+
+def case_report_commits(tmp):
+    """The report ends with today's commit of each repository in which a page it lists has a change, one that is not
+    shown too, whatever hides it and however few pages the run had; and of no other."""
+    files = {"text": "one\n", "bytes": "b\n", "large": "l\n", "file": "f\n", "many/a": "a\n", "many/b": "b\n", "lost": "x\n",
+             "same": "s\n"}
+    api, (then, *_) = _served(tmp, "api", files, {"text": "two\n", "bytes": b"\0", "large": "x" * (CAPS["size"] + 1), "lost": "y\n",
+                                                 "many/a": "aa\n", "many/b": "bb\n"}, ({}, ("file",)), {"file/x": "f\n"})
+    web = _docs(tmp, {"many/c": "c\n", "same": "s\n"}, "web")
+    old, today = _now(web), {"api": _now(api), "web": _now(web, {"many/c": "cc\n"})}
+    oid = _fx(api, "rev-parse", "HEAD:lost").strip()
+    clones = {"api": _handed(api, ref="main"), "web": _handed(web, ref="main"), "blobs": _cloned(
+        api, "blobs", "--no-checkout", "--filter=blob:none")}
+    os.remove(os.path.join(api, ".git", "objects", oid[:2], oid[2:]))
+    pages = {**{name: _ev("api", name, then) for name in ("text", "bytes", "large", "file", "lost", "same")},
+             "opened": _ev("api", "many", then) + _ev("web", "many", old) + _ev("web", "same", old),
+             "contents": _ev("blobs", "text", then) + _ev("web", "same", old)}
+    kept = CAPS["opened"]
+    CAPS["opened"] = 2
+    try:
+        got = _compare(tmp, pages, clones)
+    finally:
+        CAPS["opened"] = kept
+    _eq({p["id"]: (p["state"], *(c["why"] for c in p["causes"])) for p in got["pages"]}, {
+        "text": ("read",), "bytes": ("unread", "not-text"), "large": ("unread", "too-large"), "file": ("unread", "became"),
+        "lost": ("unread", "no-answer"), "same": ("unchanged",), "opened": ("unread", "too-large"),
+        "contents": ("unread", "contents")}, "each page")
+    for row in got["pages"]:
+        ends = _drawn(_by_hand(tmp, [dict(row, k=1)], got["clones"])).split("\n\n")[-1].split("\n")
+        names = {"same": (), "opened": ("api", "web"), "contents": ("blobs",)}.get(row["id"], ("api",))
+        _eq([line.split() for line in ends[1:]] if ends[0] == AGAIN else [], [
+            [name, today.get(name, today["api"])] for name in names], row["id"])
 
 
 def case_report_names_three(tmp):
@@ -4549,15 +4635,15 @@ def case_report_names_three(tmp):
     change = {"n": 1, "repo": "api", "clone": top, "path": SRC, "from": OID_A, "to": OID_B, "kind": "changed", "lines": 2,
               **{k: _fx(top, "rev-parse", "HEAD:" + k).strip() for k in ("then", "now")}}
     touched = _touched_by(([PAGE.split("\n").index("Text.") + 1, "Text."], (1, "now", "two")))
-    long, place = "p" * 250, {"clone": "/w/api", "how": "now"}
+    long, files = "p" * 250, "changed: %s in api" % SRC
     a, b, c, d, e = (_cause("not-text", path=path) for path in "abcde")
-    lost = _cause("contents", path=long, **place, **{"from": OID_A, "to": OID_B})
+    lost = _cause("contents", path=long, clone=top, how="now", **{"from": OID_A, "to": OID_B})
     web, old, moved = _cause("no-clone", repo="web"), _cause("older", repo="old"), _cause(
         "renamed", path="m", paths=["n"], clone=top, to=OID_B)
     deep, cut = (_cause("no-commit", repo=how, shallow=True, clone="/w/api", how=how) for how in ("now", "no-origin"))
     silent, form = _cause("no-answer"), _cause("form")
     lacks = [_cause("no-evidence-for", None, repo, None) for repo in "wxyz"]
-    fine, of_rest = _untouched("same rules"), "the change that was read does not touch the page: same rules"
+    fine, of_rest = _untouched("same rules"), "the change that was read does not touch the page: same rules; " + files
     look, unread_, not_, part = "Needs a look", "Changed, not read", "Not compared", "Compared in part"
     table = (
         (None, "unread", (a, b, c), unread_, [a, b, c]), (None, "unread", (a, b, c, d), unread_, [a, b, c, "and 1 more"]),
@@ -4566,7 +4652,7 @@ def case_report_names_three(tmp):
         (fine, "read", (a, b, web, silent, moved, form), unread_, [a, of_rest, silent, moved, "and 3 more"]),
         (touched, "read", (a, web, old, moved, lacks[0]), look, ["priority 1, published", a, moved, web, "and 2 more"]),
         (touched, "read", (a, moved, silent, form), look, ["priority 1, published", moved, silent, form, "and 1 more"]),
-        (None, "read", (web, old, lacks[0], moved), "Cannot tell", [UNANSWERED, moved, web, old, "and 1 more"]),
+        (None, "read", (web, old, lacks[0], moved), "Cannot tell", [UNANSWERED, files, moved, web, old, "and 1 more"]),
         (None, "not-compared", (web, cut, old, deep, lacks[0]), not_, [deep, web, cut, "and 2 more"]),
         (None, "unread", (silent, dict(silent, unread=True), a, b), unread_, [silent, a, b]),
         (None, "not-compared", (web, web, web, web, old), not_, [web, old]), (None, "part", lacks, part, [*lacks[:3], "and 1 more"]),
@@ -4730,7 +4816,7 @@ def case_report_hostile_text(tmp):
     causes = [_cause(why, path=path, clone=clone, how="now", listing=[], **{"from": OID_A, "to": OID_B}) for why in (
         "contents", "unreadable")] + [_cause("no-commit", clone=clone, how="now", shallow=True)]
     rows = [_run_row(k, "unread" if k == 1 else "not-compared", [cause]) for k, cause in enumerate(causes, 1)]
-    text = _drawn(_by_hand(tmp, rows))
+    text = _drawn(_by_hand(tmp, rows, [_run_clone(clone=clone)]))
     for cause, said in zip(causes, ("diff --stat --find-copies-harder '%s' '%s' -- ':(literal)it'\\''s/%s'" % (
             OID_A, OID_B, "p" * 200),) * 2 + ("fetch --unshallow origin",)):
         _true("git -C '/w/it'\\''s %s' %s, " % ("c" * 200, said) in text, "%s: its command, whole" % cause["why"])
@@ -5265,12 +5351,12 @@ Needs a look — a list to look at, not a verdict
                     app  src/checkout/steps.ts  %s
 
 Cannot tell
-  U-009  docs/explanation/sending-back.md  the rule left for shop/policy.py, which the folder does not hold
+  U-009  docs/explanation/sending-back.md  the rule left for shop/policy.py, which the folder does not hold; changed: src/orders/returns.py in app
 
 Read, the change does not touch the page
-  U-003  docs/explanation/order-totals.md  the rule moved into two helpers, and adds up as before
-  U-004  docs/reference/refunds.md         a comment was reworded; the call answers as before
-  U-011  docs/guides/add-a-note.md         an optional colour, a type, a guard and a moved import; the steps stay as they are
+  U-003  docs/explanation/order-totals.md  the rule moved into two helpers, and adds up as before; changed: src/orders/total.py in app
+  U-004  docs/reference/refunds.md         a comment was reworded; the call answers as before; changed: src/api/refunds.py in app
+  U-011  docs/guides/add-a-note.md         an optional colour, a type, a guard and a moved import; the steps stay as they are; changed: src/orders/note.tsx in app
 
 Not compared — this does not mean unchanged
   U-006  docs/reference/invoices.md  app: the recorded commit is not in this clone
@@ -5328,6 +5414,16 @@ def case_agent_contract(tmp):
                                          "what follows from it.")):
         _true(passage in sections[name] and body.count(passage) == 1, "how it reads the design's words: " + passage)
     _true(len((head + body).split()) < 2450, "its length, since a run pays for it once a page")
+
+
+def case_names_taken(tmp):
+    """Each name this program takes from backlog-lines.py and from git-read.py is there, the private ones too: some
+    stand on a path that no other case takes."""
+    with open(os.path.join(HERE, "drift-compare.py"), encoding="utf-8") as fh:
+        taken = {(node.value.id, node.attr) for node in ast.walk(ast.parse(fh.read())) if isinstance(
+            node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("BL", "GR")}
+    _eq(sorted(".".join(one) for one in taken if not hasattr({"BL": BL, "GR": GR}[one[0]], one[1])), [], "names that are not there")
+    _true({("BL", "_drop_stdout"), ("GR", "changes")} <= taken, "names it takes")
 
 
 def case_compare_writes_nothing(tmp):
@@ -5519,6 +5615,13 @@ def case_git_asks_nothing(tmp):
     os.chmod(os.path.join(tmp, "bin", "git"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + path
     try:
+        def emptied():  # as backlog-lines.py's moved, and its _hash_blob, leave the table those settings stand in
+            for name in ASK_NOTHING:
+                BL._ENV.pop(name, None)
+            _inert.cache_clear()
+        emptied()
+        _eq([_inert(top).env.get(name) for name in names[:6]], ["0", "", "never", "1", "0", "none"], "git-read.py's own")
+        emptied()
         _eq(_pages(top)["finished"], 3, "a run of pages")
         got, work = _kept(argv)
         _eq([p["state"] for p in got["pages"]], ["read", "not-compared", "unread"], "a run of compare")
@@ -5550,56 +5653,62 @@ def case_git_asks_nothing(tmp):
 
 
 def case_runs_no_program(tmp):
-    """No verb runs a program that a repository's own configuration names. A clean filter over every file, a file-system
-    monitor, a hook and an external diff, each of which leaves a mark, stand in the documentation repository, in a source
-    clone and in the specs repository. Plain git's status and diff there leave each mark, and a run of the five verbs none;
-    nor does it take a page or the backlog, written since git last looked and the same, for changed."""
-    marks, tools = os.path.join(tmp, "marks"), os.path.join(tmp, "tools")
-    names = ("clean", "external", "fsmonitor", "hook")
-    api, specs = _docs(tmp, {SRC: "one\n"}, "api"), _docs(tmp, {"x/ard.md": "one\n"}, "specs")
-    then = [_now(top) for top in (api, specs)]
-    _now(api, {SRC: "two\n"})
-    _now(specs, {"x/ard.md": "two\n"})
-    argv = _project(tmp, {"U-1": _ev("api", SRC, then[0]) + "\n  - { kind: artifact, path: x/ard.md, ref: %s }" % then[1]},
-                    {"api": _handed(api, ref="main")}, specs=_handed(specs, ref="main"))
-    held = {argv[2]: ("docs/U-1.md", BL.BACKLOG_PATH), api: (SRC,), specs: ("x/ard.md",)}
-
-    def tool(folder, name, mark, more):
-        _put(folder, name, "#!/bin/sh\n: >'%s'\n%s\n" % (os.path.join(marks, mark), more))
-        os.chmod(os.path.join(folder, name), 0o755)
-
-    def unmarked(at):
-        """Every file written again at the time `at`, as it was, and no mark."""
-        for where, rels in held.items():
-            for rel in rels:
-                os.utime(os.path.join(where, rel), (at, at))
-        shutil.rmtree(marks, ignore_errors=True)
-        os.mkdir(marks)
-    for name, more in (("clean", "cat"), ("fsmonitor", "exit 1"), ("external", "exit 0")):
-        tool(tools, name, name, more)
+    """No verb runs a program that a repository's own configuration names. The programs, the repositories and the
+    attributes are those of git-read.py's own test, whichever it holds, so that one git learns to run, once it has its row
+    there, is tried here: its repositories are the source clones, all it configures stands in the documentation and the
+    specs repository too, and each of its attributes covers a page and a record. Plain git runs each of them at that
+    test's own read, and those a status runs in the documentation repository; a run of the five verbs, none. Nor does it
+    take a page or the backlog, written since git last looked and the same, for changed."""
+    os.mkdir(os.path.join(tmp, "lab"))
+    lab = GR._Lab(os.path.join(tmp, "lab"))
+    vectors = [v for v in lab.vectors() if not v.skip]
+    _eq([v.name for v in vectors if GR._vector_case(lab, v, "plain")], [], "programs that plain git does not run")
+    more, names = b"".join(v.config for v in vectors), GR._FILES
+    specs = _docs(tmp, {"%s/ard.md" % name: "one\n" for name in names}, "specs")
+    then = _now(specs)
+    _now(specs, {"%s/ard.md" % name: "two\n" for name in names})
+    clones, evidence = {}, {name: _ev("r", name, lab.git("r", "rev-list", "--max-parents=0", "HEAD").stdout.decode().strip())
+                            for name in names}
+    places = [*dict.fromkeys(v.repo for v in vectors)]
+    for place in places:
+        name, first = place.replace("/", "-"), lab.git(place, "rev-list", "--max-parents=0", "HEAD").stdout.decode().strip()
+        clones[name], evidence["all-" + name] = _handed(lab.path(place), ref="HEAD"), _ev(name, ".", first)
+    evidence["records"] = "".join("\n  - { kind: artifact, path: %s/ard.md, ref: %s }" % (name, then) for name in names)
+    argv = _project(tmp, evidence, clones, specs=_handed(specs, ref="main"))
+    top, covers = argv[2], [line.partition(b" ") for line in GR._ATTRIBUTES.splitlines()]
+    for where, path in ((top, b"docs/%s.md"), (specs, b"%s/ard.md")):
+        lab.put(os.path.join(where, ".git", "config"), GR._HOSTILE, "ab")
+        lab.put(os.path.join(where, ".git", "info", "attributes"), b"*.yml filter=clean\n" + b"".join(
+            path % name + b" " + attribute + b"\n" for name, _, attribute in covers))
+        lab.program(os.path.join(where, ".git", "hostile", "post-index-change"), "exit 0", "hook-dir")
+    held = [top, specs, *(lab.path(place) for place in places if os.path.isdir(lab.path(place, ".git")))]
     for where in held:
-        _put(where, ".git/info/attributes", "* filter=tool\n")
-        for key, name in (("filter.tool.clean", "clean"), ("core.fsmonitor", "fsmonitor"), ("diff.external", "external")):
-            _fx(where, "config", key, os.path.join(tools, name))
-        tool(os.path.join(where, ".git", "hooks"), "post-index-change", "hook", "exit 0")
-    env = _fx_env()
-    del env["GIT_OPTIONAL_LOCKS"]  # as a person's git, which writes the index again
-    for k, where in enumerate(held, 1):
-        unmarked(k)
-        empty = _fx(where, "hash-object", "-t", "tree", os.devnull).strip()
-        for args in (("status",), ("diff", empty, "HEAD")):
-            subprocess.run(["git", "-C", where, *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
-        _eq(sorted(os.listdir(marks)), [*names], "what plain git runs in %s" % os.path.basename(where))
-    unmarked(9)
-    _eq(_pages(argv[2])["specs"], True, "a run of pages, the page taken")
-    got, work = _kept(argv)
-    _eq(([row["state"] for row in got["pages"]], len(got["pages"][0]["changed"]), got["backlog_clean"]), (["read"], 2, True),
-        "a run of compare")
-    _eq(_verb("copies", *argv[1:5], "--page", "1")[0], 0, "a run of copies")
-    _put(work, "p1.json", json.dumps(_touched_by(([_at(work, "Text."), "Text."], (2, "now", "two")))))
-    _eq(_verb("quotes", "--work", work, "--page", "1"), HELD, "a run of quotes")
-    _eq([*_shown_pages(work)], ["Needs a look"], "a run of report")
-    _eq(os.listdir(marks), [], "what the program's git ran")
+        lab.put(os.path.join(where, ".git", "config"), more, "ab")
+    lab.before(top)
+    lab.git(top, "status")
+    _eq({"clean", "process", "fsmonitor", "hook-dir"} - set(lab.marks()), set(), "what plain git's status runs there")
+    for where in held:
+        lab.before(where)
+    kept = {name: os.environ.get(name) for v in vectors for name in ("PATH", *v.env)}
+    os.environ.update({name: value for v in vectors for name, value in v.env.items()}, PATH=lab.env["PATH"])
+    try:
+        _eq((_pages(top)["finished"], lab.marks()), (len(evidence), []), "a run of pages")
+        got, work = _kept(argv)
+        read = {row["id"]: row["k"] for row in got["pages"] if row["state"] == "read"}
+        _eq((sorted({*names, "records"} - {*read}), got["backlog_clean"], lab.marks()), ([], True, []), "a run of compare")
+        for uid, k in read.items():
+            _eq(_verb("copies", *argv[1:5], "--page", str(k))[0], 0, uid + ", a run of copies")
+            with open(os.path.join(work, "p%d" % k, "page.md"), encoding="utf-8") as fh:
+                n = fh.read().split("\n").index("Text.") + 1
+            _put(work, "p%d.json" % k, json.dumps(_touched_by(([n, "Text."], (1, "now", "two")), unit=uid)))
+            _eq(_verb("quotes", "--work", work, "--page", str(k)), HELD, uid + ", a run of quotes")
+        _true({*read} <= {uid for uid, _ in _shown_pages(work)["Needs a look"]}, "a run of report")
+        _eq(lab.marks(), [], "what the program's git ran")
+    finally:
+        for name, value in kept.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
 
 
 TOKEN = "TOKEN123"  # the credential in an origin's address, in the two cases below
@@ -5775,7 +5884,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_two_repositories, case_source_once_per_commit, case_unanswered,
          case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,
          case_quotes_long_line, case_quotes_spaces, case_quotes_crlf_bom, case_quotes_after_settle, case_report_form,
-         case_report_states, case_report_names_three,
+         case_report_states, case_report_commits, case_report_names_three, case_names_taken,
          case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
          case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
          case_planted_refactor, case_planted_comment, case_planted_corrected, case_planted_permission, case_planted_left,
