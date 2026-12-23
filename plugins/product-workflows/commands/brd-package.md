@@ -59,7 +59,7 @@ reviewer**, written out with the repository and the commit substituted, so the c
 the pin against their own checkout rather than taking the package's word for it
 (`workflows-core:grounding-format` §4).
 
-**Ending early.** Every stop this run takes — each `BRD_PACKAGE_*` stop, from Phase 0's through Phase 8's scan, citation and set checks, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), Phase 8's failed `mkdir` or move, the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0 step 7a's **Stop**, an aborted disposition walk, an aborted tier choice — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 11's capture-at-block rule names the stops that do. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written — Phase 2's `depends-on:` merge, the self-review, the dispositions — stays written and uncommitted: the tail commits only the bookkeeping paths, and the handoff that would commit the rest never ran. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 7's handoff consent choice is not one of these: its *Cancel* declines the handoff and nothing else, and the run goes on through Phases 8 to 11.
+**Ending early.** Every stop this run takes — each `BRD_PACKAGE_*` stop, from Phase 0's through Phase 8's scan, citation and set checks, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), Phase 8's failed `mkdir` or move, the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0 step 7a's **Stop**, an aborted disposition walk, an aborted tier choice — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 11's capture-at-block rule names the stops that do. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written — Phase 2's `depends-on:` merge, the self-review, the dispositions — stays written and uncommitted: the tail commits only the bookkeeping paths, and the handoff that would commit the rest never ran. The stop message, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after Phase 7 recorded the handoff answer and before Phase 9 acts on that answer or records it again: the one `Phase handoff:` line `specs-git.py end` prints for it (`Phase handoff: NOT handed off — the run stopped before its handoff ran; …` after the first option, `Phase handoff: skipped at your request — …` after the second or third), which Phase 9 has not printed itself; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 7's handoff consent choice is not one of these: its *Cancel* declines the handoff and nothing else, and the run goes on through Phases 8 to 11.
 
 ---
 
@@ -1940,10 +1940,9 @@ Take all three here, in step 1 — the handoff's consent step, which the `specs-
 1. **Take the handoff's consent now.** Make the handoff's consent step —
    `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, which the `specs-git` skill runs —
    its `handoff prepare` call with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
-   resolved, the **gated — stopping** class and `--later`, since this handoff executes two phases later and its move
-   asks its own question there (§2.2's *The move asks first*) — which runs §4.3's push-target probe and returns, in its
-   `ask`, the one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the
-   array. Print that line, then present the array verbatim, and test §2.1's gate conditions — each is a read:
+   resolved and the **gated — stopping** class — which runs §4.3's push-target probe and returns, in its `ask`, the
+   one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the array.
+   Print that line, then present the array verbatim, and test §2.1's gate conditions — each is a read:
 
    ```
    choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]
@@ -1958,7 +1957,10 @@ Take all three here, in step 1 — the handoff's consent step, which the `specs-
    follow the same answer. **Options 2 and 3 decline the handoff and nothing else** (§4.3, *What
    each option means*): the run continues, the note takes the archive route below, and the
    *Handoff* phase emits the declined outcome line — `--later` keeps this call from printing it here, before the
-   bundle it names exists. `Cancel` here is not an abort of the run. Where either call exits 2 for want of a
+   bundle it names exists; where the run stops before that phase, the end prints it instead, before the run's
+   `Specs repo:` line, naming the paths this call recorded, and records them as declined
+   (`workflows-core:phase-handoff` §4.3's *Where the script records the answer*). `Cancel` here is not an abort of
+   the run. Where either call exits 2 for want of a
    session id or of the run's record, §4.3 has the run take these steps by hand: the probe, its line, the array,
    and the answer and the probe's `remote` value carried.
 2. **Settle the route from those facts.** Do not ask a question whose answer the run already holds.
@@ -2553,8 +2555,7 @@ choice array, verbatim, and recorded the answer with `--later` — the one conse
 its handoff, taken there because the note's route depends on it — the run's record holding it with
 the `remote` value its push-target probe set. This phase does not ask the consent question again,
 and does not probe again; the move asks its own question where another run of the session is open
-on HEAD's branch (§2.2's *The move asks first*), which the consent step, taken with `--later`, did
-not ask.
+on HEAD's branch (§2.2's *The move asks first*), a question no consent step asks.
 
 The handoff takes `prefix: brd` (§2.9's table, where `brd` is the prefix every `/brd-*` command
 shares), `feature_folder` as resolved in the *Resolve inputs and gate the decided BRD* phase,

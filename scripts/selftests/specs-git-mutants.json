@@ -2376,14 +2376,6 @@
     "fails": "rr_ignored_answer:"
   },
   {
-    "id": "hprep_hprep_other_open",
-    "group": "hprep",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        ask = others_open(host, g[\"top\"], session, started, list(ended), move)[0]",
-    "new": "        ask = None",
-    "fails": "hprep_other_open:"
-  },
-  {
     "id": "hprep_hprep_no_url_printed",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -2446,14 +2438,6 @@
     "old": "    if not repo and not flagged:  # PH §4.3: no repository to probe, and no flag to name",
     "new": "    if not repo:",
     "fails": "hprep_flags_not_a_repo:"
-  },
-  {
-    "id": "hprep_hprep_recorded_branch",
-    "group": "hprep",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=recorded, remote=remote,",
-    "new": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=None, remote=remote,",
-    "fails": "hprep_recorded_branch:"
   },
   {
     "id": "hact_hact_switch_other_open_after",
@@ -3196,8 +3180,64 @@
     "group": "replay",
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at}",
-    "new": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at, \"hand_pre\": _not_acted(lines, rec)}",
+    "new": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at, \"hand_pre\": _owed_lines(lines, rec)[0]}",
     "fails": "r_not_acted_once:"
+  },
+  {
+    "id": "end_end_later_declined_line",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "        elif False:",
+    "fails": "end_later_declined_line:"
+  },
+  {
+    "id": "end_end_later_declined_append",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                         list(declined) + owed, resume), tail_missing=run[\"tail_missing\"])",
+    "new": "                         list(declined), resume), tail_missing=run[\"tail_missing\"])",
+    "fails": "end_later_declined_line: the Specs repo: line ends with the declined append"
+  },
+  {
+    "id": "end_end_later_reanswered",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3):",
+    "fails": "end_later_reanswered_no_line:"
+  },
+  {
+    "id": "end_end_later_declined_unrenderable",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            paths, clause = entry.get(\"paths\"), lines.PH_T.get(\"hand.next.\" + str(entry.get(\"class\")))",
+    "new": "            paths, clause = entry.get(\"paths\"), lines.PH_T[\"hand.next.\" + str(entry.get(\"class\"))]",
+    "fails": "end_later_declined_unrenderable:"
+  },
+  {
+    "id": "end_end_later_declined_old_record",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is not False:",
+    "fails": "end_later_declined_old_record:"
+  },
+  {
+    "id": "hact_hact_recorded_branch",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                           [k for k in rec.get(\"keys\") or [] if k], recorded=recorded,",
+    "new": "                           [k for k in rec.get(\"keys\") or [] if k], recorded=None,",
+    "fails": "hact_recorded_branch:"
+  },
+  {
+    "id": "hprep_hdec_later_marked",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                 later=bool(later))",
+    "new": "                 later=False)",
+    "fails": "hdec_later: the entry's later field"
   },
   {
     "id": "midrun_t_partial_unsaved_branch",
