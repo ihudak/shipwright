@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.74.0] — 2026-12-23
+
+With `workflows-core` 1.125.0.
+
+### Added
+
+- **`/design` reads what the PRD's other Epics say**, on a per-Epic design. It asks about work they hand to this Epic, anything this one rests on that they do not hold, and one thing two designs both take, such as a default server on the same port in one nginx file: two designs that did passed their reviews apart and could not have been deployed together. It looks again before the handoff, for what others merged or pushed meanwhile. Nothing stops the run.
+- **The threat review offers another design's answer** to a deferred threat that design has taken, in place of proposing to return it to the architect.
+
 ## [4.73.15] — 2026-12-23
 
 With `workflows-core` 1.124.1 and `docs-workflows` 1.56.9.

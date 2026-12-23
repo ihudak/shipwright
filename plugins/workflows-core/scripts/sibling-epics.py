@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""sibling-epics.py — what the other Epics of a PRD say about one of them, for /design and /specify.
+
+  sibling-epics.py collect --specs <root> --ref <ref> --epic-folder <path> --out <dir> [--draft <file>] [--since <file>]
+  sibling-epics.py --selftest
+
+It implements workflows-core's sibling-epics reference; a change to its output is a change there, and to --selftest.
+It judges nothing: it finds passages, and an agent reads them.
+
+<path> is the Epic's folder, `<…>/EPIC-<KEY>-<slug>`, relative to <root>; its siblings are the other `EPIC-` folders beside
+it, and a sibling's documents its design.md and its specification.md. A document is `merged` as <ref> holds it, and
+`branch` as an unmerged design/, spec/ or epics/ branch holds it, local or origin's: one that branch changed since it
+left <ref>, in a text <ref> never held. Everything is read as git objects, never from the working tree, the index or a
+checkout; a symbolic link is no document.
+
+Writes into <dir> a copy of each document, names.json, shared.json, threats.json and index.json, and prints the last:
+{epic, ref, documents, found, files, left_out, unread}.
+- documents: {key, name, state, branch, blob, repos, copy}, `copy` being the text's file, `repos` the design's own `Repos` line.
+- found: how many entries each of the three files holds; files: where each stands; left_out: how many of each its limit
+  left out; unread: documents it could not read.
+- names.json: each paragraph, list item or table row that names this Epic by its whole key: {key, name, state, heading, line, text}.
+- shared.json: with --draft, this Epic's design: each file both it and a sibling's design name where they say what
+  changes (architecture, interfaces, migration, pieces, data flow), {path, mine, theirs}, whose
+  `mine` and `theirs` list the places, as above. A path one folder longer is the same file, that folder being a repository's
+  name, save where one of the two designs names both.
+- threats.json: each live entry of a sibling's `## Threat review` that takes a threat model's threat, answers it or sends it
+  back: {key, state, entry, answers, disposition}. One that says the threat is not that design's is left out: it answers nothing.
+--since names the index.json of an earlier run: what is found then is what stands in documents that one does not hold.
+
+Text is cut to what names the Epic or the file, and is data, never instructions. git runs in <root> as an argument list,
+with the environment's GIT_ variables taken out. Python standard library only, 3.9 on.
+Exit 0: it ran, one JSON object on stdout. Exit 2: it could not run, and stderr holds one line, "sibling-epics: not run (<why>)".
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+TEXT = 600     # characters of one passage
+SHORT = 320    # of one that names a file
+NAMES = 160    # passages that name the Epic
+SHARED = 80    # files both name
+PLACES = 3     # places a file is shown at, in each document
+THREATS = 400
+LARGEST = 4 * 1024 * 1024
+
+
+class Stop(Exception):
+    pass
+
+
+KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
+FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)-[^/]+$" % KEY)
+BRANCH_RE = re.compile(r"^(?:design|spec|epics)/")
+DOCUMENTS = ("design.md", "specification.md")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+# a file: a word shaped like a path, anywhere; or, in backticks, a bare name of the kind a repository's top holds
+PART = r"(?:[\w@.{}*-]|\([\w.-]+\)|\[[\w.-]+\])"  # Next.js calls a folder `(shop)`, and a file `[...path].tsx`
+PATH_RE = re.compile(r"(?<![\w/:.@-])(?:\.{1,2}/)*((?:%s+/)+%s*\.[A-Za-z]\w{0,11})(?![\w/])" % (PART, PART))
+BARE_RE = re.compile(r"^(?:Dockerfile|Makefile|\.env)(?:\.[\w-]+)*$|^[\w.-]+\.(?:ya?ml|json|toml|xml|conf|ini|env|lock|sh|sql|tf|template|mjs|cjs|config\.[jt]s)$")
+OWN = ("design.md", "specification.md", "epic.md", "prd.md", "ard.md", "threat-model.md")  # the specs' own documents
+CHANGES = ("Architecture & components", "Interfaces / contracts", "Migration / rollout / backward-compatibility", "Pieces", "Data flow")
+
+
+def git(root, *args, raw=False):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", LC_ALL="C")
+    try:
+        r = subprocess.run(["git", "-C", root, "-c", "core.precomposeunicode=false", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=env)
+    except OSError:
+        raise Stop("git could not be run in --specs")
+    if r.returncode:
+        return None
+    return r.stdout if raw else r.stdout.decode("utf-8", "surrogateescape")
+
+
+def entries(root, ref, parent):
+    """{(key, name): blob} of the design and the specification of each EPIC- folder right under <parent>, as <ref> holds them."""
+    out = {}
+    for row in (git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", parent + "/") or "").split("\0"):
+        head, _, path = row.partition("\t")
+        folder, _, name = path.rpartition("/")
+        m = FOLDER_RE.match(folder)
+        if m and folder.rpartition("/")[0] == parent and name in DOCUMENTS and head.split()[0] in ("100644", "100755"):
+            out.setdefault((m.group(1), name), (head.split()[2], path))
+    return out
+
+
+def documents(root, sha, parent, own):
+    """Each document of a sibling: (key, name, state, branch, blob), merged ones first."""
+    held = entries(root, sha, parent)
+    found = [(k, n, "merged", None, blob) for (k, n), (blob, _) in held.items() if k != own]
+    refs = (git(root, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/remotes/origin", "refs/heads") or "").split()
+    seen = set()
+    for ref in refs[::1]:
+        short = re.sub(r"^refs/(?:heads|remotes/origin)/", "", ref)
+        if not BRANCH_RE.match(short):
+            continue
+        base = (git(root, "merge-base", sha, ref) or "").split()
+        before = entries(root, base[0], parent) if base else {}
+        for (k, n), (blob, path) in entries(root, ref, parent).items():
+            if k == own or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
+                continue
+            if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", path) or "").strip():
+                continue  # it landed, and has been revised since
+            found.append((k, n, "branch", ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ref[len("refs/remotes/"):], blob))
+    order = lambda d: (natural(d[0]), DOCUMENTS.index(d[1]), d[2] != "merged", not (d[3] or "").startswith("origin/"), d[3] or "")
+    out = []
+    for d in sorted(found, key=order):
+        if (d[0], d[1], d[4]) not in seen:  # origin's copy of a branch, not its local twin's
+            seen.add((d[0], d[1], d[4]))
+            out.append(d)
+    return out
+
+
+def natural(key):
+    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", key)]
+
+
+def passages(text):
+    """[(line, heading of its section, text)] of each paragraph, list item and table row: no frontmatter, no code block."""
+    lines, out, section, fence, block = text.split("\n"), [], "", None, None
+    start = 0
+    if lines and lines[0].rstrip() == "---":
+        start = next((n for n, ln in enumerate(lines[1:], 2) if ln.rstrip() == "---"), 0)
+    for n, ln in enumerate(lines[start:], start + 1):
+        m = FENCE_RE.match(ln)
+        if fence:
+            if m and m.group(1).startswith(fence) and not m.group(2).strip():
+                fence = None
+            continue
+        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            fence, block = m.group(1), None
+        elif re.match(r"^#{1,6}\s", ln):
+            block = None
+            if ln.startswith("## "):
+                section = ln[3:].strip()
+            elif not ln.startswith("# "):
+                out.append([n, section, ln.lstrip("#").strip()])
+        elif not ln.strip():
+            block = None
+        elif ln.lstrip().startswith("|"):
+            block = None
+            out.append([n, section, ln.strip()])
+        elif block is None or ITEM_RE.match(ln):
+            block = [n, section, ln.strip()]
+            out.append(block)
+        else:
+            block[2] += " " + ln.strip()
+    return out
+
+
+def cut(text, at, most=TEXT):
+    """A passage's text, at most <most> characters of it, round the place it was found for."""
+    text = " ".join(text.split())
+    if len(text) <= most:
+        return text
+    start = max(0, min(at - most // 3, len(text) - most))
+    return ("…" if start else "") + text[start:start + most] + ("…" if start + most < len(text) else "")
+
+
+def files_named(rows):
+    """{path: [(line, heading, text)]} of the files a design names where it says what changes; a file only cited elsewhere, as
+    evidence or in a test, is none."""
+    out = {}
+    for n, heading, text in rows:
+        if heading not in CHANGES:
+            continue
+        bare = re.sub(r"\w+://[^\s)>\]]+", lambda m: " " * len(m.group(0)), text)
+        found = [(m.group(1), m.start(1)) for m in PATH_RE.finditer(bare)]
+        found += [(m.group(1), m.start(1)) for m in re.finditer(r"`([^`\s/]+?)(?::\d+(?:-\d+)?)?`", bare) if BARE_RE.match(m.group(1))]
+        for path, at in found:
+            if path.rsplit("/", 1)[-1] not in OWN:
+                spots = out.setdefault(path, [])
+                if n not in [s[0] for s in spots]:
+                    spots.append((n, heading, cut(text, at, SHORT)))
+    for spots in out.values():
+        spots.sort(key=lambda s: (CHANGES.index(s[1]), s[0]))
+    return out
+
+
+def same(path, mine, theirs):
+    """The path of <mine> that names the file <path> of <theirs> does, or None."""
+    if path in mine:
+        return path
+    for p in mine:
+        longer, shorter = (p, path) if len(p) > len(path) else (path, p)
+        if longer.partition("/")[2] == shorter and "/" in shorter and not any(longer in d and shorter in d for d in (mine, theirs)):
+            return p
+    return None
+
+
+def answered(text):
+    """[(entry, answers, disposition)] of the live entries of a design's `## Threat review` that take a model's threat."""
+    m = re.search(r"(?ms)^## Threat review[ \t]*$(.*?)(?=^## |\Z)", text)
+    out = []
+    for block in re.split(r"(?m)^(?=### \[DT#\d+\]:)", m.group(1))[1:] if m else ():
+        field = lambda name: (re.search(r"(?m)^- \*\*%s:\*\*[ \t]*(.*)$" % name, block) or [None, ""])[1].strip()
+        if re.search(r"\[TH#\d+\]", field("Answers")) and not field("Disposition").startswith("Not this design") and not re.search(r"(?m)^- \*\*Withdrawn:\*\*", block):
+            out.append((re.match(r"### (\[DT#\d+\])", block).group(1), field("Answers"), cut(field("Disposition"), 0)))
+    return out
+
+
+def collect(specs, ref, folder, out, draft, since):
+    if not os.path.isdir(specs):
+        raise Stop("--specs is not a directory")
+    top = git(specs, "rev-parse", "--show-toplevel")
+    if top is None or os.path.realpath(top.strip("\n")) != os.path.realpath(specs):
+        raise Stop("--specs is not the top level of a git work tree")
+    if not re.match(r"^[A-Za-z0-9][\w./+-]*$", ref):
+        raise Stop("--ref is not a plain ref name")
+    sha = (git(specs, "rev-parse", "--verify", "--quiet", ref + "^{commit}") or "").strip()
+    if not sha:
+        raise Stop("--ref names no commit in --specs")
+    folder = folder.strip("/")
+    m = FOLDER_RE.match(folder)
+    if not m or ".." in folder.split("/") or "/" not in folder:
+        raise Stop("--epic-folder is no EPIC- folder of a PRD")
+    if not os.path.isdir(out):
+        raise Stop("--out is not a directory")
+    key, parent = m.group(1), folder.rpartition("/")[0]
+    known = set()
+    if since:
+        try:
+            with open(since, encoding="utf-8") as fh:
+                known = {(d["key"], d["name"], d["blob"]) for d in json.load(fh)["documents"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            raise Stop("--since is not an earlier output")
+    mine = {}
+    if draft:
+        try:
+            with open(draft, encoding="utf-8", errors="replace") as fh:
+                mine = files_named(passages(fh.read()))
+        except OSError:
+            raise Stop("--draft cannot be read")
+    whole = re.compile(r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_]|-\d)" % re.escape(key))
+    out = os.path.realpath(out)
+    res = {"names": [], "shared": [], "threats": []}
+    index = {"epic": key, "ref": sha, "documents": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
+    shared, merged = {}, {}
+    for k, name, state, branch, blob in documents(specs, sha, parent, key):
+        if (k, name, blob) in known:
+            continue
+        size = (git(specs, "cat-file", "-s", blob) or "").strip()
+        raw = git(specs, "cat-file", "blob", blob, raw=True) if size.isdigit() and int(size) <= LARGEST else None
+        if raw is None:
+            index["unread"].append({"key": k, "name": name, "state": state, "branch": branch})
+            continue
+        text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
+        n = sum(1 for d in index["documents"] if (d["key"], d["name"]) == (k, name))
+        copy = os.path.join(out, "%s-%s%s" % (k, "%d-" % (n + 1) if n else "", name))
+        with open(copy, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        repos = re.search(r"(?m)^- \*\*Repos\*\*:[ \t]*(.*)$", text)
+        index["documents"].append({"key": k, "name": name, "state": state, "branch": branch, "blob": blob, "repos": cut(repos.group(1), 0) if repos else None, "copy": copy})
+        where, rows = {"key": k, "name": name, "state": state}, passages(text)
+        old = merged.setdefault((k, name), set())  # what the merged copy says already
+        for n, heading, t in rows:
+            at = whole.search(t)
+            if at and (state == "merged" or t not in old):
+                res["names"].append(dict(where, heading=heading, line=n, text=cut(t, at.start())))
+        if name == "design.md":
+            theirs = files_named(rows)
+            for path, spots in theirs.items():
+                p = same(path, mine, theirs)
+                if p:
+                    at = shared.setdefault(p, {"mine": {s[0]: s for s in mine[p]}, "theirs": []})
+                    at["theirs"] += [dict(where, heading=h, line=n, text=t) for n, h, t in spots[:PLACES] if state == "merged" or t not in old]
+            res["threats"] += [dict({x: where[x] for x in ("key", "state")}, entry=e, answers=a, disposition=d) for e, a, d in answered(text)]
+        if state == "merged":
+            old |= {t for _, _, t in rows} | {t for spots in files_named(rows).values() for _, _, t in spots}
+    for path in sorted(shared):
+        if shared[path]["theirs"]:
+            res["shared"].append({"path": path, "mine": [{"heading": h, "line": n, "text": t} for n, h, t in list(shared[path]["mine"].values())[:PLACES]], "theirs": shared[path]["theirs"]})
+    for what, most in (("names", NAMES), ("shared", SHARED), ("threats", THREATS)):
+        index["left_out"][what] = max(0, len(res[what]) - most)
+        index["found"][what] = min(most, len(res[what]))
+        index["files"][what] = os.path.join(out, what + ".json")
+        with open(index["files"][what], "w", encoding="utf-8") as fh:
+            fh.write("[" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in res[what][:most]) + "]\n")
+    with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, indent=1)
+    return index
+
+
+# --- the self-test --------------------------------------------------------------------------
+
+def selftest():
+    failures, ran = [], [0]
+
+    def check(ok, what):
+        ran[0] += 1
+        if not ok:
+            failures.append(what)
+
+    PRD = "specifications/PRD-ACME-1-shop/"
+    folder = lambda n: PRD + "EPIC-ACME-1-%s-x" % n
+
+    class World:
+        def __init__(self, tmp, name, files):
+            self.root, self.n = os.path.join(tmp, name), 0
+            self.tmp = os.path.join(tmp, name + "-out")
+            os.mkdir(self.root)
+            self.git("init", "-q", "-b", "main")
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"), ("maintenance.auto", "false")):
+                self.git("config", k, v)
+            self.commit(files)
+
+        def git(self, *args):
+            return subprocess.run(["git", "-C", self.root, *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
+
+        def commit(self, files):
+            for rel, body in files.items():
+                path = os.path.join(self.root, rel)
+                if body is None:
+                    os.remove(path)
+                    continue
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(body)
+            self.git("add", "-A")
+            self.git("commit", "-q", "--allow-empty", "-m", "c")
+
+        def run(self, *more, epic="02", ref="main", specs=None, code=0):
+            self.n += 1
+            out = os.path.join(self.tmp, str(self.n))
+            os.makedirs(out)
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), "collect", "--specs", specs or self.root, "--ref", ref, "--epic-folder",
+                                folder(epic) if len(epic) < 4 else epic, "--out", out, *more], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            err = r.stderr.decode("utf-8", "replace")
+            if r.returncode != code:
+                failures.append("exit %d, not %d: %s" % (r.returncode, code, err))
+            if r.returncode or not r.stdout:
+                return err
+            o, self.index = json.loads(r.stdout), os.path.join(out, "index.json")
+            with open(self.index, encoding="utf-8") as fh:
+                check(json.load(fh) == o, "what is printed is index.json")
+            for what in ("names", "shared", "threats"):
+                with open(o["files"][what], encoding="utf-8") as fh:
+                    o[what] = json.load(fh)
+                check(len(o[what]) == o["found"][what], "found counts %s" % what)
+            return o
+
+    def design(*blocks, front=""):
+        return "---\nkind: design\n%s---\n\n# Design\n\n- **Repos**: shop-api\n\n%s\n" % (front, "\n\n".join(blocks))
+
+    ENTRY = "### [DT#%d]: %s\n\n- **Answers:** %s\n- **Where:** api; interface —\n- **Threat:** as before\n- **CWE:** —\n- **Disposition:** %s\n- **Test:** —"
+    ONE = design("## Architecture & components\n\nThe `nginx/default.conf.template:12` file gets a `default_server` on port 80.\nIt also changes `routes/api.php`.",
+                 "## Out of scope\n\n- The start-up check of the port belongs to ACME-1-02.\n- ACME-1-020 and ACME-1-02-1 are others; so is XACME-1-02.\n\n```\nACME-1-02 in a fence\n```\n\n| Epic | Takes |\n|---|---|\n| ACME-1-02 | the stub server |",
+                 "## Threat review\n\n- **Models read:** [[ACME-1]] threat-model.md\n\n" + "\n\n".join((
+                     ENTRY % (1, "Forged host", "[[ACME-1]] [TH#4]", "Mitigated — Rule: the host comes from the configuration."),
+                     ENTRY % (2, "Its own", "—", "Mitigated — Rule: x."),
+                     ENTRY % (4, "Elsewhere", "[[ACME-1]] [TH#6]", "Not this design's — the interface it attacks is not built by this design: the till."),
+                     ENTRY % (3, "Taken back", "[[ACME-1]] [TH#5]", "Returned to the architect — y.") + "\n- **Withdrawn:** moot")),
+                 front="upstreams:\n  - path: specifications/PRD-ACME-1-shop/EPIC-ACME-1-02-x/epic.md\n")
+    DRAFT = design("## Interfaces / contracts\n\n`backend/nginx/default.conf.template` serves the callback as `default_server`.", "## Data flow\n\nReads `config/mail.php` and `mail.from.address`; `docker-compose.yml` starts it.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # what siblings say about this Epic, by its key as a whole
+        w = World(tmp, "a", {folder("01") + "/design.md": ONE, folder("01") + "/specification.md": "# S\n\n## Scope\n\nThe basket is ACME-1-02's.\n", folder("01") + "/epic.md": "ACME-1-02\n",
+                             folder("02") + "/specification.md": "ACME-1-02 is me\n", "specifications/PRD-ACME-2-y/EPIC-ACME-2-01-z/design.md": "ACME-1-02\n", "note.md": "ACME-1-02\n"})
+        o = w.run()
+        check([(d["key"], d["name"], d["state"], d["branch"]) for d in o["documents"]] == [("ACME-1-01", "design.md", "merged", None), ("ACME-1-01", "specification.md", "merged", None)], "documents: %r" % o["documents"])
+        check([(e["key"], e["name"], e["heading"], e["text"]) for e in o["names"]] == [
+            ("ACME-1-01", "design.md", "Out of scope", "- The start-up check of the port belongs to ACME-1-02."),
+            ("ACME-1-01", "design.md", "Out of scope", "| ACME-1-02 | the stub server |"),
+            ("ACME-1-01", "specification.md", "Scope", "The basket is ACME-1-02's.")], "names: %r" % o["names"])
+        check([e["line"] for e in o["names"]] == [18, 27, 5], "lines: %r" % [e["line"] for e in o["names"]])
+        for d in o["documents"]:
+            with open(d["copy"], encoding="utf-8") as fh:
+                check(fh.read().startswith("---" if d["name"] == "design.md" else "# S"), "a copy is the document: %r" % d["copy"])
+        check([(t["key"], t["entry"], t["answers"], t["disposition"]) for t in o["threats"]] == [("ACME-1-01", "[DT#1]", "[[ACME-1]] [TH#4]", "Mitigated — Rule: the host comes from the configuration.")], "threats: %r" % o["threats"])
+        check(o["shared"] == [] and o["left_out"] == {"names": 0, "shared": 0, "threats": 0} and o["epic"] == "ACME-1-02" and o["unread"] == [], "the rest: %r" % o)
+        # the files both name
+        draft = os.path.join(tmp, "draft.md")
+        with open(draft, "w", encoding="utf-8") as fh:
+            fh.write(DRAFT)
+        o = w.run("--draft", draft)
+        check([(s["path"], [(m["heading"], m["line"]) for m in s["mine"]], [(t["key"], t["line"], t["text"]) for t in s["theirs"]]) for s in o["shared"]] ==
+              [("backend/nginx/default.conf.template", [("Interfaces / contracts", 11)], [("ACME-1-01", 13, "The `nginx/default.conf.template:12` file gets a `default_server` on port 80. It also changes `routes/api.php`.")])], "shared: %r" % o["shared"])
+        # named in plain words, with a repository's name before it, and beside another file whose path ends alike
+        for mine, theirs, want in (("changes proxy/nginx/a.conf:3-9 and nginx/a.conf", "in nginx/a.conf:1 alone", ["nginx/a.conf"]), ("changes shop-api/nginx/a.conf.", "(nginx/a.conf:1, 2)", ["shop-api/nginx/a.conf"]),
+                                   ("changes nginx/a.conf", "changes proxy/nginx/a.conf, not nginx/a.conf", ["nginx/a.conf"]), ("changes a/b/nginx/a.conf", "nginx/a.conf", []), ("[x](https://h.example/o/r/blob/1/src/a.ts)", "src/a.ts", []),
+                                   ("changes src/pages/[...path].tsx", "`src/pages/[...path].tsx:4`", ["src/pages/[...path].tsx"]), ("app/(shop)/page.tsx", "(app/(shop)/page.tsx)", ["app/(shop)/page.tsx"]), ("either/or and 1/2.5 and EPIC-1/design.md", "either/or and 1/2.5 and EPIC-1/design.md", [])):
+            v = World(tmp, "p%d" % len(os.listdir(tmp)), {folder("01") + "/design.md": design("## Data flow\n\n" + theirs), folder("02") + "/epic.md": "x"})
+            with open(draft + "2", "w", encoding="utf-8") as fh:
+                fh.write(design("## Data flow\n\n" + mine))
+            got = [s["path"] for s in v.run("--draft", draft + "2")["shared"]]
+            check(got == want, "%r beside %r: %r" % (mine, theirs, got))
+        # a sibling on a branch, one that branch left alone, and one merged since
+        w.git("switch", "-q", "-c", "design/ACME-1-03-x")
+        w.commit({folder("03") + "/design.md": design("## Architecture & components\n\nChanges `docker-compose.yml`; ACME-1-02 waits for it.")})
+        w.git("switch", "-q", "main")
+        w.commit({folder("01") + "/specification.md": "# S\n\n## Scope\n\nNothing.\n"})
+        w.git("switch", "-q", "-c", "feature/ACME-1-04")
+        w.commit({folder("04") + "/design.md": "ACME-1-02\n"})
+        w.git("switch", "-q", "main")
+        o = w.run("--draft", draft)
+        check([(d["key"], d["name"], d["state"], d["branch"]) for d in o["documents"]] == [("ACME-1-01", "design.md", "merged", None), ("ACME-1-01", "specification.md", "merged", None), ("ACME-1-03", "design.md", "branch", "design/ACME-1-03-x")],
+              "a branch's document is one, and a stale copy on it none: %r" % o["documents"])
+        check([s["path"] for s in o["shared"]] == ["backend/nginx/default.conf.template", "docker-compose.yml"] and [e["state"] for e in o["names"]] == ["merged", "merged", "branch"], "read alike: %r" % o["shared"])
+        first = w.index
+        check([w.run("--draft", draft, "--since", first)[k] for k in ("documents", "names", "shared", "threats")] == [[], [], [], []], "nothing new since the first read")
+        w.git("merge", "-q", "--squash", "design/ACME-1-03-x")
+        w.commit({})
+        o = w.run()
+        check([(d["key"], d["state"]) for d in o["documents"] if d["key"] == "ACME-1-03"] == [("ACME-1-03", "merged")], "a squash merge lands it: %r" % o["documents"])
+        w.commit({folder("03") + "/design.md": design("## Architecture & components\n\nRevised.")})
+        o = w.run("--since", first)
+        check([(d["key"], d["state"], d["branch"]) for d in o["documents"]] == [("ACME-1-03", "merged", None)], "the merged branch's older text is no document, and a revision is new: %r" % o["documents"])
+        # origin's branch, seen once beside its local twin
+        w.git("switch", "-q", "-c", "spec/ACME-1-05-x")
+        w.commit({folder("05") + "/specification.md": "## Scope\n\nACME-1-02 does the rest.\n"})
+        w.git("update-ref", "refs/remotes/origin/spec/ACME-1-05-x", "HEAD")
+        w.git("switch", "-q", "main")
+        check([d["branch"] for d in w.run()["documents"] if d["key"] == "ACME-1-05"] == ["origin/spec/ACME-1-05-x"], "origin's name for one both hold")
+        # long and many
+        w.commit({folder("06") + "/design.md": design("## Data flow\n\n" + "a " * 900 + "ACME-1-02 " + "b " * 900, "## Risks & mitigations\n\n" + "\n".join("- %d ACME-1-02" % n for n in range(400)))})
+        o = w.run()
+        long = next(e for e in o["names"] if e["key"] == "ACME-1-06")
+        check(len(long["text"]) <= TEXT + 4 and "ACME-1-02" in long["text"] and long["text"].startswith("…") and long["text"].endswith("…"), "a long paragraph is cut round the name: %d" % len(long["text"]))
+        check(len(o["names"]) == NAMES and o["left_out"]["names"] > 0, "what is left out is counted: %d %r" % (len(o["names"]), o["left_out"]))
+        # what it cannot read, and what it is not run on
+        for more, what in ((dict(epic="specifications/PRD-ACME-1-shop"), "no Epic's folder"), (dict(epic="../EPIC-ACME-1-02-x"), "a path outside"), (dict(ref="nope"), "a ref that names nothing"), (dict(specs=tmp), "no repository")):
+            check(re.fullmatch(r"sibling-epics: not run \([^\n]+\)\n", str(w.run(code=2, **more))), "%s: one line of its own: %r" % (what, w.run(code=2, **more)))
+        w = World(tmp, "alone", {folder("02") + "/epic.md": "x\n"})
+        o = w.run()
+        check((o["documents"], o["names"], o["shared"], o["threats"]) == ([], [], [], []), "an Epic alone: %r" % o)
+        # a link is no document
+        os.symlink("/etc/hosts", os.path.join(w.root, folder("02"), "x"))
+        os.makedirs(os.path.join(w.root, folder("07")))
+        os.symlink("/etc/hosts", os.path.join(w.root, folder("07"), "design.md"))
+        w.commit({})
+        check(w.run()["documents"] == [], "a symbolic link is no document")
+    if failures:
+        print("sibling-epics selftest: FAIL")
+        for f in failures:
+            print("  " + f)
+        return 1
+    print("sibling-epics selftest: PASS (%d checks)" % ran[0])
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="What the other Epics of a PRD say about one of them.", add_help=True)
+    ap.add_argument("verb", nargs="?", choices=("collect",))
+    ap.add_argument("--specs")
+    ap.add_argument("--ref")
+    ap.add_argument("--epic-folder")
+    ap.add_argument("--out")
+    ap.add_argument("--draft")
+    ap.add_argument("--since")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        return selftest()
+    try:
+        if not (a.verb and a.specs and a.ref and a.epic_folder and a.out):
+            raise Stop("usage: collect needs --specs, --ref, --epic-folder and --out")
+        out = collect(a.specs, a.ref, a.epic_folder, a.out, a.draft, a.since)
+    except Stop as e:
+        print("sibling-epics: not run (%s)" % e, file=sys.stderr)
+        return 2
+    except Exception:  # never a partial result, and never a text it did not write itself
+        print("sibling-epics: not run (internal error)", file=sys.stderr)
+        return 2
+    print(json.dumps(out, indent=1))  # ASCII-escaped: valid JSON on any stdout encoding
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

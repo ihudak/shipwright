@@ -287,6 +287,12 @@ jobs:
         # recurring. Fixtures are built at run time.
         run: python3 plugins/workflows-core/scripts/weakness-classes.py --selftest
 
+      - name: Self-test the sibling Epics' reader
+        # It finds what the other Epics of a PRD say about one of them, for the specification and
+        # the design. Its failure modes are silent: ACME-1-020 taken for ACME-1-02, a file both
+        # designs change that neither run shows, or a branch's stale copy read as news.
+        run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
+
       - name: Self-test the key discovery
         # /document and /release-notes run the whole-key commit scan, its probe and the optional
         # GitHub pull-request search with it. A boundary that matches a longer key, or a search

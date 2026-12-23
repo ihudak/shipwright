@@ -10,7 +10,7 @@ flowchart TD
         loader["skills/reference — the loader a sibling reads the corpus through"]:::core
         skill["skills/model-routing"]:::core
         specsgit["skills/specs-git — runs a run's specs-repository start, gates, handoff and end"]:::core
-        agents["agents/ — adr-drafter · answer-applier · architecture-grounder · chapter-planner · chapter-reviewer · code-scanner · defect-reporter · doc-fixer · docs-grounder · frame-describer · impl-maintenance · overlap-reader · promotion-scout · question-planner · session-analyst"]:::core
+        agents["agents/ — adr-drafter · answer-applier · architecture-grounder · chapter-planner · chapter-reviewer · code-scanner · defect-reporter · doc-fixer · docs-grounder · frame-describer · impl-maintenance · overlap-reader · promotion-scout · question-planner · session-analyst · sibling-reader"]:::core
     end
     subgraph CROSS["Cross-cutting commands"]
         setup["/workflows-core:statusline — install the status line"]:::core
