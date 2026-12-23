@@ -722,15 +722,20 @@ _OPEN_LAST = re.compile(r"^[\s,;(—–-]*(?:through\b|to the\b|up to\b|until\b|
 _BETWEEN = re.compile(r"\b(?:between|from)\s*$", re.I)
 _BARE_LIST = re.compile(r"^(?:\s*(?:[-*+]|\d+[.)])\s)?(?:[\s,;:/&|()*_`.+—–-]|and\b)*$")  # a line with its ids taken out
 _WIDE = re.compile(r"\b(?:all|whole|entire|every\w*|each|rest|remain\w*|other\w*|story|stories)\b", re.I)
-# words that leave out what follows them, and the ways the text before an id, or a line that opens a list, says all but something
-_LESS = r"(?:but|except\w*|exclud\w+|other than|apart from|aside from|without|minus|less|save(?: for)?|besides)"
-_ALL_BUT = re.compile(r"%s.*\b%s\b" % (_WIDE.pattern, _LESS), re.I)
-_BUT_THIS = re.compile(r"\b(?:except\w*|exclud\w+|other than|apart from|aside from)\b|\b(?:not|than|outside|beyond|bar(?:ring)?|%s)\s*"
-                       r"(?:(?:for|the|in|of|under|part|covered by|those)\s+|these\s*|following\s*|stor(?:y|ies)\s+|criteri(?:on|a)\s+)*[\s:(\[*_`]*$" % _LESS, re.I)
-_UNBOUND = r"^(?!.*(?:\b(?:of|in|for|from)|:)\s*[(*_`]*$).*"  # the text before an id does not say that the id is what it speaks of
-_REST = re.compile(_UNBOUND + r"\b(?:everything|anything|whatever|rest|remain\w*|else|others)\b", re.I)
-_ALL_LESS = re.compile(_UNBOUND + _WIDE.pattern, re.I)
-_LEFT_OUT = re.compile(r"^[\s,;:(\u2014\u2013-]*(?:is\s+|are\s+)?(?:excluded|excepted|aside|apart|omitted|left out|out of scope|not (?:included|covered))\b", re.I)
+# What a Covers line says where it takes a whole set of what a PRD holds (_takes_a_set): a quantifier with a noun for such a set
+# at most three words on, the last it reaches there, or the PRD itself; a pronoun for whatever the line does not name; and one
+# set right against an id, or against the list a line opens
+_SET = re.compile(r"\b(?:(?P<many>all|every|each|any|both|whole|entire|full|complete|remaining|other|(?-i:the rest))|everything|anything)"
+                  r"(?:\s+(?!its\b|their\b)[\w-]+){0,3}\s+(?P<noun>PRD(?!-?\d)|requirements?|criteri(?:a|on)|stories|story)\b"
+                  r"|\b(?:(?<!of )(?<!in )(?<!from )the\s+PRD(?!-?\d)|PRD\s+scope)\b", re.I)
+_ELSE = re.compile(r"\b(?:everything|anything|all)\s+else\b|\ball\s+(?:of\s+)?(?:the\s+)?(?:rest|others)\b|\bthe\s+others\b"
+                   r"|(?-i:\bthe rest\b)(?=\s*(?:[(,;:.\u2014\u2013]|$))|^[\s,(+&]*(?:and|among)\s+others\b", re.I)
+# and where the words after the set say whose it is: `of [US#1]`, or `: [US#1], [US#2]`, the ids it is made of
+_WHOSE = r"\s+(?:of|in|for|from|under|on)(?:\s+(?:the|this|user))*(?:\s+(?:stor(?:y|ies)|requirements?|criteri(?:a|on)))?\s*[:(*_`]*$"
+_AGAINST = re.compile(r"\ball(?:\s+of\s+(?:it|them))?\s+(?:but|except|save|bar|minus|without|not|that)\b|\b(?:everything|anything|whatever)(?!%s)"
+                      r"(?:(?:\s+(?:but|except|save|bar|not|for|the|these|those|this|following))*\s*[,;:(]|(?:\s+[\w.'-]+){1,3}\s*$|(?P<next>\s*$))" % _WHOSE, re.I)
+_ITS = re.compile(_WHOSE, re.I)
+_LISTED = re.compile(r"^\s*(?::|[\u2014\u2013]|-\s)?\s*[(*_`]*$")
 _HASH_ID = re.compile(r"\b[A-Z]+#\d+")
 _LEVELS = {"U": 0, "AC": 1, "TC": 2}
 
@@ -776,22 +781,30 @@ def _line_ids(line, covers=False):
     return [p for ids in found for p in ids]
 
 
-def _takes_all_but(line):
-    """Whether a line of Covers takes all but what it names, and so says nothing of whose any other item is: an exception
-    before its first id, `everything except [US#1]`, or more than it names taken there, `the rest ([US#1] is another's)`; one
-    made of a story after another id, `[US#2] and every story but [US#1]`; or an id it says is left out of all it takes, `all
-    stories, [US#1] excluded`. One made of a story it names, `[US#1], all but [AC#2]`, leaves only the rest of that story
-    undecided (_vague)."""
+def _takes_a_set(line):
+    """Before which of its ids, by number, a line of Covers takes a whole set of what the PRD holds: `all stories, [US#1]
+    deferred`, `[US#1] and the rest of the PRD`, `everything except [US#1]`; None where it takes none, or says whose set it is:
+    `all criteria of [US#1]`, `all stories: [US#1], [US#2]`, and what is said of the story just named, `[US#1] (all criteria)`.
+    How it words what it leaves out is not read, save beside a bare `all`, `everything` or the like, which name no set."""
     gaps, ids = _CITED.split(line), _CITED.findall(line)
-    return bool(_ALL_BUT.search(gaps[0]) or _BUT_THIS.search(gaps[0])
-                or ids and (_REST.search(gaps[0]) or _ALL_LESS.search(gaps[0]) and any(_LEFT_OUT.match(g) for g in gaps[1:]))
-                or any(re.match(r"\[(?:US#|U)\d+\]$", i) and _ALL_BUT.search(g) for i, g in zip(ids[1:], gaps[1:])))
+    for n, gap in enumerate(gaps):
+        alone = n < len(ids) and all(_BARE_LIST.match(g) for g in gaps[n + 1:])  # ids and separators to the end of the line
+        for m in _SET.finditer(gap):
+            many, noun, tail = m.group("many"), (m.group("noun") or "PRD").lower(), gap[m.end():]
+            of_a_story = n and (noun.startswith("criteri") or noun == "story" and not re.match("every|each|any|other", many or "", re.I))
+            listed = many and noun != "prd" and _LISTED.match(tail) and (":" in tail or alone)
+            if not of_a_story and not listed and not _ITS.match(tail):
+                return n
+        m = _AGAINST.search(gap) if not n or n < len(ids) and re.match(r"\[(?:US#|U)\d+\]$", ids[n]) else None
+        if _ELSE.search(gap) or m and not (alone and m.group("next") is not None):
+            return n
+    return None
 
 
-_Epic = collections.namedtuple("_Epic", "ids covers out loose wide but", defaults=(frozenset(), frozenset(), frozenset()))
+_Epic = collections.namedtuple("_Epic", "ids covers out loose wide beside wider", defaults=(frozenset(), frozenset(), frozenset(), False))
 _Epic.__doc__ = """The id paths an Epic cites outside its Out of scope, those its Covers cites, and those its Out of scope names; of its
 Covers', those on a line that says anything beside its ids (loose), those beside a word such as `all` or `rest` (wide), and those
-on a line that takes all but what it names, or in the list such a line opens (but)."""
+after a whole set its line takes, or in the list such a line opens (beside); and whether any line of it takes one (wider)."""
 
 
 def _epic_ids(text):
@@ -811,6 +824,7 @@ def _epic_ids(text):
             if depth <= 2:
                 section = name.rstrip(":").lower()
             if not _CITED.search(name):
+                lines.append(["head", ""])  # it ends the list a line above it opened
                 continue
         elif not line.strip():
             continue
@@ -819,8 +833,11 @@ def _epic_ids(text):
             lines[-1][1] += " " + line.strip()
         else:
             lines.append([where, line])
-    ids, but, opened = {"out": set(), "covers": set(), "text": set()}, set(), False
+    ids, beside, opened, wider = {"out": set(), "covers": set(), "text": set()}, set(), False, False
     for where, line in lines:
+        if where == "head":
+            opened = False
+            continue
         got = _line_ids(line, where == "covers")
         if where == "out":  # what it names in a form that cannot be read is no evidence either way
             ids["out"].update(got or ())
@@ -829,9 +846,11 @@ def _epic_ids(text):
             return None
         ids[where].update(got)
         if where == "covers":
-            opened = opened and bool(got) or not got and _takes_all_but(line)  # "Every story except:", and the list under it
-            if opened or _takes_all_but(line):
-                but.update(got)
+            at = _takes_a_set(line)
+            wider = wider or at is not None
+            opened = opened and bool(got) or not got and at is not None  # "Every story except:", and the list under it
+            if opened or at is not None:
+                beside.update(p for c in _CITED.findall(line)[at or 0:] for p in _id_paths(c))
         said = _CITED.sub(" ", line)
         if where == "covers" and not _BARE_LIST.match(said):
             loose.update(got)
@@ -840,7 +859,7 @@ def _epic_ids(text):
     cited = ids["covers"] | ids["text"]
     if not ids["covers"] or any("#" not in i[0] and not i[0].startswith("U") or len(i) == 2 and i[1].startswith("TC") for i in cited):
         return None
-    return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide), frozenset(but))
+    return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide), frozenset(beside), wider)
 
 
 def epic_cites(text):
@@ -899,8 +918,9 @@ class _Up:
 
 
 def _whole(epic, stories):
-    """The PRD stories an Epic covers whole: its Covers cites them beside none of their own criteria, and not as what it leaves out."""
-    heads = {i[0] for i in epic.covers - epic.but}
+    """The PRD stories an Epic covers whole: its Covers cites them beside none of their own criteria, and not after a set its line takes,
+    where the line may leave them out."""
+    heads = {i[0] for i in epic.covers - epic.beside}
     return {h for h in heads if h.startswith("US#") and not any(h in stories.get(x, ()) for x in heads)}
 
 
@@ -916,7 +936,7 @@ def _bears(key, added, epic, up, also=frozenset()):
     specification items the Epic cites, name the item, one above it or one beneath it -- a PRD story being above each of
     its criteria -- or where the Epic covers its story whole; "no" where something written shows it is another's: the Epic's
     Out of scope, its Covers taking the item's story in part or not at all, a specification story it does not cite; else
-    "unsure", an item in no story that names none among them, and every other item where its Covers takes all but some."""
+    "unsure", an item in no story that names none among them, and every other item where its Covers takes a whole set."""
     path = _id_path(key)
     head = path[0]
     cited = epic.ids | {(x,) for x in up.linked} | {(_part(x),) for x in also}
@@ -936,7 +956,7 @@ def _bears(key, added, epic, up, also=frozenset()):
     if head.startswith("AD#"):
         return "unsure"  # a decision binds a requirement that does not name it
     if "#" not in head:
-        if not both or epic.but or added and head in heads:
+        if not both or epic.wider or added and head in heads:
             return "unsure"
         # a specification names the criteria and requirements it serves, and has no reason to name a use case or a metric
         takes = {h for h in prd if h.startswith(("AC#", "FR#"))} | {c for c, its in stories.items() if its & whole}
@@ -957,7 +977,7 @@ def _bears(key, added, epic, up, also=frozenset()):
         return "unsure"
     if mine and not mine & above and all((m,) in epic.out for m in mine):
         return "no"
-    if serves or epic.but:
+    if serves or epic.wider:
         return "unsure"
     if not both:
         return "no" if mine or of or head.startswith("US#") else "unsure"
@@ -2271,7 +2291,7 @@ def test_highest_is_a_link_that_matters():
 
 def test_the_epic_a_run_rewrites_is_the_epic_it_is_read_for():
     """`/epics <EPIC>` checks what stands above the Epic and passes the Epic as its output: the links are read by that
-    Epic's ids, so the run that sent the user there to revise the Epic, and this one, name the same document to fix first."""
+    Epic's ids, so where the run that sent the user there to revise the Epic did not recommend revising what stands above it, this one does not."""
     def body(r):
         epic, _ = _epic_chain(r)
         _edit(r, r.prd, "within one minute", "within two minutes")   # the specification's link: nothing the Epic cites
@@ -2554,26 +2574,90 @@ def test_a_story_taken_in_part_is_read_from_a_plain_list_alone():
         _check(f"no list, a neighbour's: {covers!r}", _reads(covers, "[AC#3]") == "no", str(_reads(covers, "[AC#3]")))
 
 
-def test_a_line_that_takes_all_but_something():
-    """A Covers line that takes everything but what it names says nothing of whose the rest is: an item it does not name is
-    undecided, a criterion of the story it leaves out too, and only an Out of scope that names the item gives it away."""
-    for covers in ("- all but [US#1]", "- everything except [US#1]", "- Every requirement except [US#1]", "- all stories other than [US#1]", "- the PRD without [US#1]",
-                   "- everything but the card story ([US#1])", "- the whole PRD, not [US#1]", "- [[PRD-1]] apart from paying by card, [US#1]", "- all but [AC#1]", "- all but [AC#1] of [US#1]",
-                   "- everything, [US#1] excluded", "- all stories ([US#1] is out of scope)", "- every requirement not in [US#1]", "- all stories outside [US#1]", "- every other story than [US#1]",
-                   "- the rest of the PRD ([US#1] is [[PRD-1-02]]'s)", "- everything else ([US#1] goes elsewhere)", "- whatever [US#1] leaves", "- [FR#4], and every other story but [US#1]",
-                   "Every story except:\n- [US#1]", "Everything but these:\n\n- [AC#1]\n- [US#1]", "### All but [US#1]"):
+# What people write beside an id in a Covers line: words that take a whole set of the PRD, whatever is said of the id; words that
+# speak of more than the id and name no such set, which are read as the id alone; and titles
+TAKE_A_SET = (
+    "- all except [US#1]", "- everything bar [US#1]", "- all of the PRD minus [US#1]", "- all stories save [US#1]", "- The whole PRD except card payments ([US#1])",
+    "- The whole PRD except for card payments, which is [US#1]", "- Entire PRD, excluding the card flow: [US#1]", "- all stories but not [US#1]",
+    "- everything not covered by [US#1]", "- everything in the PRD not listed in [[PRD-1-02]], i.e. not [US#1]", "- all requirements ([US#1] belongs to [[PRD-1-02]])",
+    "- all stories; [US#1] is delivered by [[PRD-1-02]]", "- all stories; [US#1] is another Epic's", "- all stories; [US#1] goes to [[PRD-1-02]]",
+    "- all stories ([US#1] is covered by [[PRD-1-02]])", "- the whole PRD ([US#1] deferred)", "- the whole PRD, [US#1] deferred", "- All PRD requirements; not [US#1]",
+    "- All PRD requirements. Not [US#1].", "- Full PRD except [US#1]", "- Full PRD scope, minus [US#1]", "- PRD scope without [US#1]", "- PRD scope less [US#1]",
+    "- Complete PRD (not [US#1])", "- Complete PRD ([US#1] excluded)", "- The PRD, [US#1] excluded", "- The PRD ([US#1] is out of scope)",
+    "- The PRD in full, [US#1] apart", "- The PRD in full. [US#1] is not included.", "- Both PRD halves; [US#1] is not part of this Epic",
+    "- All stories; [US#1] is not part of this Epic", "- All stories. [US#1] is not in this Epic", "- All stories. [US#1] is handled in [[PRD-1-02]].",
+    "- All stories. [US#1]: see [[PRD-1-02]].", "- All stories (see [[PRD-1-02]] for [US#1])", "- All stories, [US#1] being [[PRD-1-02]]'s",
+    "- All stories, with [US#1] left to [[PRD-1-02]]", "- All stories, with the exception of [US#1]", "- All stories, omitting [US#1]",
+    "- All stories, leaving out [US#1]", "- All stories, skipping [US#1]", "- All stories, ignoring [US#1]", "- All stories, dropping [US#1]",
+    "- All stories, no [US#1]", "- All stories (no [US#1])", "- All stories, never [US#1]", "- All the stories not in [[PRD-1-02]] ([US#1])",
+    "- All stories after [US#1]", "- All stories beyond [US#1]", "- All stories following [US#1]", "- Everything after [US#1]",
+    "- Everything that [US#1] does not cover", "- Everything [US#1] does not cover", "- All that is not [US#1]", "- Anything but [US#1]",
+    "- Every story except [US#1] and [AC#1]", "- All stories unless listed in [[PRD-1-02]]: [US#1]", "- All remaining requirements ([US#1] done already)",
+    "- remaining requirements after [US#1]", "- [US#1] excluded, everything else included", "- [US#1] excluded; all other stories",
+    "- [US#1] is not covered; all other stories are", "- Not [US#1]; all the others", "- Not covered: [US#1]. Everything else is.", "- all but ~~[US#1]~~",
+    "- All stories -[US#1]", "- All stories != [US#1]", "- all PRD ids ≠ [US#1]", "- [US#1] \u2014 and everything else", "- [US#1] and all other stories",
+    "- [US#1] and the rest of the PRD", "- [US#1], plus every other story", "- [US#1] (and all the other stories)", "- [US#1] + all of the rest", "- [US#1] and others",
+    "- [US#1] among others", "- all stories, including [US#1]", "- all stories (including [US#1])", "- the whole PRD, [US#1] included",
+    "- the whole PRD, starting with [US#1]", "- the whole PRD, first [US#1]", "- all requirements, notably [US#1]", "- All stories incl. [US#1]",
+    "- everything, e.g. [US#1]", "- the entire PRD: [US#1] first", "- everything except [US#1] and its criteria", "- all but [AC#1]", "- all but [AC#1] of [US#1]",
+    "- everything but the card story ([US#1])", "- [FR#4], and every other story but [US#1]", "- every requirement not in [US#1]",
+    "- the rest of the PRD ([US#1] is [[PRD-1-02]]'s)", "- everything else ([US#1] goes elsewhere)", "- all functional requirements ([US#1] deferred)",
+    "- [US#1]; the others follow", "- both stories ([US#1] partially)", "- the PRD without [US#1]", "Every story except:\n- [US#1]",
+    "Everything but these:\n\n- [AC#1]\n- [US#1]", "The whole PRD, without:\n- [US#1]", "### All but [US#1]",
+)
+NAME_NO_SET = (
+    "- What [US#1] leaves open", "- Non-[US#1] requirements", "- Excludes [US#1]", "- Exclusions: [US#1]", "- Exceptions: [US#1]", "- Exception: [US#1]",
+    "- Exempt: [US#1]", "- **Except:** [US#1]", "- All \\ [US#1]", "- Alle Anforderungen außer [US#1]", "- alles ausser [US#1]", "- Todas las historias salvo [US#1]",
+    "- все истории, кроме [US#1]", "- [US#1], and more", "- [US#1], for example", "- e.g. [US#1]", "- such as [US#1]", "- including [US#1]",
+    "- [[PRD-1]] apart from paying by card, [US#1]",
+)
+TITLES = (
+    "- [US#1] \u2014 Pay by card", "- [US#1]: Pay for all items", "- REST API ([US#1])", "- REST endpoint for card payments ([US#1])", "- REST API \u2014 [US#1]",
+    "- REST API: [US#1]", "- **REST API** [US#1]", "- The payment API over REST ([US#1])", "- Data at rest is encrypted ([US#1])",
+    "- Everything a buyer needs to pay ([US#1])", "- Pay without an account ([US#1])", "- Pay without registering \u2014 [US#1]",
+    "- Checkout without signing in ([US#1])", "- All payments except by invoice: [US#1]", "- Every page less than 2 s ([US#1])", "- Less typing at checkout ([US#1])",
+    "- Anything but slow: [US#1]", "- Save for later ([US#1])", "- Save [US#1]", "- User story [US#1]", "- User stories [US#1], [US#2]", "- Story [US#1]",
+    "- Stories: [US#1]", "- All of [US#1]", "- all criteria under [US#1]", "- everything under [US#1]", "- everything in [US#1] and [AC#1]", "- Everything [US#1]",
+    "- All [US#1]", "- Whole story [US#1]", "- The whole of story [US#1]", "- Remaining card work ([US#1])", "- Remaining card work \u2014 [US#1]",
+    "- remaining criteria: [US#1]", "- The remainder of [US#1]", "- Notify others ([US#1])", "- Share with others \u2014 [US#1]", "- Sharing with others [US#1]",
+    "- Card payment, everything on one page ([US#1])", "- Whatever the card brand ([US#1])", "- Outside opening hours ([US#1])", "- Payments under [US#1]",
+    "- criteria not in [US#1]", "- The part of checkout in [US#1]", "- Payment beyond borders ([US#1])", "- Pay other than by card ([US#2])",
+    "- Payment apart from shipping ([US#1])", "- [US#1], [US#2] (all but the footer)", "- [US#1] \u2014 all orders but drafts, [US#2]",
+    "- [US#1] every order except drafts; [US#2] numbering", "- [US#1] Pay for all but gift items\n- [US#2]", "- [US#1] \u2014 Hide every price but the total, [AC#1]",
+    "- [US#1] \u2014 Hide every price but the total, [US#2] \u2014 Print", "- [US#1] \u2014 Lock all accounts except admins; [US#2] \u2014 Unlock",
+    "- For all buyers except guests ([US#1])", "- [[PRD-1]] \u2014 [US#1]", "- Not in scope of others ([US#1])", "- Exclude refunds ([US#1])",
+    "- Excluding refunds: [US#1]", "- Exceptional payments ([US#1])", "- Exceptions are logged ([US#1])", "- Exclusive offers ([US#1])",
+    "- Error handling and exceptions: [US#1]", "- Handle card exceptions ([US#1])", "- Exclude expired cards \u2014 [US#1]",
+    "- [US#1] \u2014 List every invoice, [AC#1]", "- PRD: [US#1]", "- REST API requirements, [US#1]", "- PRD requirements: [US#1], [AC#1]", "- [US#1] from the PRD", "- All stories: [US#1], [AC#1]",
+    "- All the card stories: [US#1]", "- [US#1] with all its acceptance criteria", "- [US#1], everything but the footer", "- Everything about cards: [US#1]",
+    "All of it:\n- [US#1]", "This Epic covers all criteria of:\n- [US#1]",
+)
+
+
+def test_a_line_that_takes_a_whole_set():
+    """A Covers line that takes a whole set of the PRD says nothing of whose any other item is, however it words what it leaves
+    out: an item no id names is undecided, and a criterion of a story named after the set too, which may be left out or
+    singled out; only an Out of scope that names the item gives it away. A title changes nothing the ids say."""
+    for covers in TAKE_A_SET:
         for key in ("[US#2]", "[AC#3]", "[FR#2]", "[SM#1]"):
-            _check(f"all but, not named: {covers!r} {key}", _reads(covers, key) == "unsure", str(_reads(covers, key)))
-        _check(f"all but, a criterion of the story left out: {covers!r}", _reads(covers, "[AC#2]") == "unsure", str(_reads(covers, "[AC#2]")))
-        _check(f"all but, given away: {covers!r}", _bears("[AC#3]", False, _epic_ids(_epic2(covers).replace("- Refunds.", "- Invoices ([AC#3]).")),
-                                                         _says("prd", (PRD2, PRD2), PRD2, "", _epic_ids(_epic2(covers)))) == "no")
-    _check("all but, of the specification", _reads("- [US#1], [AC#1]\n- all but [U01]", "[U02]/[AC01]", kind="specification", spec=SPEC2) == "unsure")
-    for covers in ("- [US#1], all but [AC#2]", "- every criterion of [US#1] but [AC#2]", "- [US#1] without [AC#2]", "- Every card payment: [US#1]", "- all criteria of [US#1]", "- [US#1] \u2014 all but refunds",
-                   "- Pay without an account ([US#1])", "- [AC#1], not [US#1]", "- [US#1], everything but the footer", "- everything in [US#1]", "- the rest of [US#1]", "- Everything about cards: [US#1]", "- The pay-by-card story ([US#1])",
-                   "All of it:\n- [US#1]"):
-        _check(f"a story named, less a part of it: {covers!r}", _reads(covers, "[AC#3]") == "no", str(_reads(covers, "[AC#3]")))
-    got = _advice(_epic2("- all but [US#1]"), "prd", ("within one minute", "within two minutes"))
-    _check("all but: the advice", got == ([], ["[AC#3]"], "neither"), str(got))
+            _check(f"a set, not named: {covers!r} {key}", _reads(covers, key) == "unsure", str(_reads(covers, key)))
+        out = _epic_ids(_epic2(covers).replace("- Refunds.", "- Invoices ([AC#3])."))
+        _check(f"a set, given away: {covers!r}", _bears("[AC#3]", False, out, _says("prd", (PRD2, PRD2), PRD2, "", out)) == "no")
+    for covers in NAME_NO_SET + TITLES:
+        got = _epic_ids(_epic2(covers))
+        _check(f"no set: {covers!r}", not got.wider and not got.beside, str(got))
+    for covers, want in (("- all but [US#1]", "unsure"), ("- all stories, [US#1] deferred", "unsure"), ("- all stories, including [US#1]", "unsure"), ("Every story except:\n- [US#1]", "unsure"),
+                         ("Every story except:\n- [US#2]\n### Also\n- [US#1]", "yes"),
+                         ("- [US#1] and all other stories", "yes"), ("- REST API ([US#1])", "yes"), ("- Handle card exceptions ([US#1])", "yes"),
+                         ("- [US#1] \u2014 Hide every price but the total, [US#2] \u2014 Print", "yes")):
+        _check(f"a criterion of the story named: {covers!r}", _reads(covers, "[AC#2]") == want, str(_reads(covers, "[AC#2]")))
+    _check("a set, of the specification", _reads("- [US#1], [AC#1]\n- all stories but [U01]", "[U02]/[AC01]", kind="specification", spec=SPEC2) == "unsure")
+    for covers, edit, want in (
+            ("- All stories ([US#1] is covered by [[PRD-1-02]])", ("within one minute", "within two minutes"), ([], ["[AC#3]"], "neither")),
+            ("- [US#1] and the rest of the PRD", ("within one minute", "within two minutes"), ([], ["[AC#3]"], "neither")),
+            ("- REST API ([US#1])", ("shows the reason", "shows nothing"), (["[AC#2]"], [], "stop"))):
+        got = _advice(_epic2(covers), "prd", edit)
+        _check(f"the advice: {covers!r}", got == want, str(got))
 
 
 def test_prose_beside_an_id_is_no_list():
