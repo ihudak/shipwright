@@ -1473,14 +1473,29 @@ def keep(session, captured):
     return {"kept": session, "inputs": len(captured)}
 
 
-def resume(specs, ref, session, captured, doc=None):
+def built(doc):
+    """The upstreams a document's own record names, or None where it carries none, and the place in the record, counting from
+    1, of each whose path is outside its class, which is never read (document-lineage §1). A blob outside its class stands: no
+    call hands it to git, and it compares as a copy the clone lacks (_cat_blob)."""
+    found, has = read_record(_read(doc))
+    ups = [(n, e, _path_in_class(e["path"])) for n, e in enumerate(found["upstreams"], 1)]
+    return [e for _, e, ok in ups if ok] if has else None, [n for n, _, ok in ups if not ok]
+
+
+def resume(specs, ref, session, captured, doc=None, refined=None):
     """What differs between the inputs a session file keeps and captured, those the session that goes on from it reads, and the
     capture that session goes on with (document-lineage §9). changed: each input read in another copy than the kept one, with
     the items that differ, by the altitude of doc's kind; new and gone: each only captured, or only the file, names; behind:
     each this checkout holds in an older copy of ref's than the kept one, whose kept entry stands, `taken`, to be read by its
-    blob. recorded is false where the file keeps none."""
-    was = kept(session)
-    res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": []}
+    blob. recorded is false where the file keeps none.
+    With refined, a document the run rewrites, in place of the session file, the inputs are those its own record names (§10),
+    doc is that document, and unchecked holds what built names by its place."""
+    if refined is None:
+        was, res = kept(session), {}
+    else:
+        (was, unchecked), doc = built(refined), refined
+        res = {"unchecked": unchecked}
+    res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": [], **res}
     if was is None:
         return res, captured
     was, out = {e["path"]: e for e in was}, []
@@ -1494,7 +1509,7 @@ def resume(specs, ref, session, captured, doc=None):
             held = _held(specs, ref, path)
             if e["blob"] in held and old["blob"] in held[:held.index(e["blob"])]:
                 res["behind"].append(path)
-                out[-1] = dict(old, taken=True)
+                out[-1] = {**e, **old, "taken": True}  # a document's record holds no at_ref and no ref_commit: this capture's stand
                 continue
             text = _cat_blob(specs, e["blob"])
             link = _link(specs, ref, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
@@ -3913,6 +3928,69 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
     _with_repo(altitude)
 
 
+def test_a_refined_document_compares_with_the_versions_it_was_built_on():
+    """resume --built reads the versions out of the record of the document a run rewrites, as it reads a session file's; an upstream
+    whose recorded path is outside its class is named by its place alone, and a document with no record says so."""
+    def call(r, doc, *paths):
+        a, b = os.path.join(r.root, "a.json"), os.path.join(r.root, "b.json")
+        base = ("--specs", r.root, "--ref", "main")
+        c = _cli("capture", *base, "--from-disk", *paths, "--out", a)
+        _check("capture", c.returncode == 0, c.stderr)
+        p = _cli("resume", *base, "--built", doc, "--capture", a, "--out", b)
+        _check("resume --built", p.returncode == 0, p.stderr)
+        return json.loads(p.stdout), _load_json(a), _load_json(b)
+
+    def body(r):
+        r.chain()
+        ard, dec = f"{r.dir}/ard.md", f"{r.dir}/decisions.md"
+        doc = os.path.join(r.root, ard)
+        r.write(dec, "- id: [VD#1]\n  altitude: product\n  text: a\n- id: [VD#2]\n  altitude: architecture\n  text: b\n")
+        r.write(ard, ARD.replace("upstreams: []\n", ""))
+        r.commit()
+        got, now, out = call(r, doc, r.prd, dec)
+        _check("a draft with no record", got["recorded"] is False and got["changed"] == [] and out == now, json.dumps(got))
+        stamp(r.root, "main", doc, capture(r.root, "main", [], [r.prd, dec]))
+        r.commit()
+        got, now, out = call(r, doc, r.prd, dec)
+        _check("nothing changed", got == {"recorded": True, "changed": [], "new": [], "gone": [], "behind": [], "unchecked": []} and out == now, json.dumps(got))
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        _edit(r, dec, "text: a", "text: c")
+        got, now, out = call(r, doc, r.prd, dec)
+        _check("the PRD moved; a product decision is no change for an ARD", [(c["path"], c["changed"]) for c in got["changed"]] == [(r.prd, ["[AC#4]"])] and out == now, json.dumps(got))
+        got, now, out = call(r, doc, r.prd, r.spec)
+        _check("one new, one gone", (got["new"], got["gone"]) == ([r.spec], [dec]), json.dumps(got))
+        stamp(r.root, "main", doc, capture(r.root, "main", [], [r.prd, dec]))
+        r.write(r.prd, old)
+        got, now, out = call(r, doc, r.prd, dec)
+        _check("a checkout behind the copy the ARD took in", got["behind"] == [r.prd] and got["changed"] == [] and out[0]["taken"] is True
+               and out[0]["blob"] == r.run("rev-parse", f"main:{r.prd}") and all(k in out[0] for k in ("at_ref", "ref_commit")), json.dumps([got, out]))
+        _check("which the later check does not name again", moved(r.root, "main", out)["moved"] == [])
+        r.run("checkout", "-q", "--", r.prd)
+        text = r.read(ard)
+        r.write(ard, text.replace(f"path: {dec}", "path: $(touch x)/decisions.md"))
+        got, now, out = call(r, doc, r.prd, dec)
+        _check("a path outside its class is named by its place", got["unchecked"] == [2] and got["new"] == [dec] and got["gone"] == [] and "touch" not in json.dumps(got), json.dumps(got))
+        r.write(ard, re.sub(r"(path: %s\n    blob: )[0-9a-f]+" % re.escape(r.prd), r"\1main:x", text))
+        got, now, out = call(r, doc, r.prd, dec)
+        _check("a blob that is no blob id has no items to list", [(c["path"], c["unavailable"]) for c in got["changed"]] == [(r.prd, True)], json.dumps(got))
+    _with_repo(body)
+
+    def empty(r):
+        r.chain()
+        ard = f"{r.dir}/ard.md"
+        r.write(ard, ARD)
+        doc = os.path.join(r.root, ard)
+        stamp(r.root, "main", doc, [])
+        got, _, _ = call(r, doc, r.prd)
+        _check("an empty record is a record", got["recorded"] is True and got["new"] == [r.prd], json.dumps(got))
+        a = os.path.join(r.root, "a.json")
+        for extra in ((), ("--built", doc, "--session", doc)):
+            p = _cli("resume", "--specs", r.root, "--ref", "main", *extra, "--capture", a, "--out", a)
+            _check("one of --session and --built", p.returncode == 2, p.stderr)
+    _with_repo(empty)
+
+
 def test_session_command_line():
     """Both as a command calls them, on a specs folder that is no git repository too, where a changed input's items cannot be listed."""
     import tempfile
@@ -4639,7 +4717,9 @@ def main(argv):
     g = sub.add_parser("resume")
     g.add_argument("--specs", required=True)
     g.add_argument("--ref", required=True)
-    g.add_argument("--session", required=True)
+    b = g.add_mutually_exclusive_group(required=True)
+    b.add_argument("--session")
+    b.add_argument("--built")
     g.add_argument("--capture", required=True, action="append")
     g.add_argument("--doc")
     g.add_argument("--out", required=True, action="append")
@@ -4673,7 +4753,7 @@ def main(argv):
         elif args.cmd == "resume":
             if len(args.out) != len(args.capture):
                 raise LineageError("one --out for each --capture, in the same order")
-            result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc)
+            result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc, args.built)
             now, files = {e["path"]: e for e in out}, [[e["path"] for e in _load_json(f)] for f in args.capture]
             for name, paths in zip(args.out, files):
                 with open(name, "w", encoding="utf-8") as fh:

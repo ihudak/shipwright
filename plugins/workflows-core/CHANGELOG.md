@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.130.0] — 2026-12-23
+
+With `product-workflows` 3.105.0.
+
+### Added
+
+- **`document-lineage built-inputs` (§10), and `lineage.py resume --built <document>`**: compares the inputs a run reads with the versions the document it rewrites was built on, as that document's own record names them, and lists the items changed, added and withdrawn since. `/product-workflows:create-ard` 3.105.0 is its one caller.
+
 ## [1.129.1] — 2026-12-23
 
 With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.

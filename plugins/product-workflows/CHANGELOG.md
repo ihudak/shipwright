@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.105.0] — 2026-12-23
+
+Install with `workflows-core` 1.130.0: beside an older one, refining an ARD stops at Phase 2.
+
+### Fixed
+
+- **`/create-ard` tells you what changed since the ARD you refine was written.** Until now a refine said nothing of a PRD that had moved on, kept decisions that rested on its older text, and then recorded the ARD as built on the new copy, so no later command asked either. It now lists each requirement, inherited decision and finding that was changed, added or withdrawn since, holds them against the ARD's decisions before it asks you anything else about them, and says in its report what followed from each. If you refined an ARD after its PRD changed with an earlier version, compare the two once by hand: the record no longer shows the difference.
+
 ## [3.104.4] — 2026-12-23
 
 ### Fixed
