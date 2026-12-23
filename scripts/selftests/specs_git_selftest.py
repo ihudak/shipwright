@@ -22242,7 +22242,7 @@ def selftest(groups=None):
         HOSTILE = "a $(touch pwned) `touch pwned2` \"q\" 'b c.md"
         NEW = D + "/notes/update.md"  # the deliverable ha_world has the run write: in no branch, so no move meets it
         OUT_KEYS = {"row", "print", "ask", "label", "branch", "intended", "how", "substituted", "head", "moved",
-                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error", "committed", "pushed", "sha",
+                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error", "committed", "pushed", "sha", "asked",
                     "paths", "nothing_at", "unaccounted", "unreadable", "ignored", "next"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
@@ -24205,6 +24205,26 @@ exit 3
             held = open(os.path.join(r.bare, "requests", "1"), encoding="utf-8").read().split("\n", 3)
             say("hgl_opened: into <default>, the message's first line its title, the body file its text",
                 (held[1:3] == ["main", "ACME-1 Update the PRD"] and held[3] == open(BODY, encoding="utf-8").read().rstrip("\n").replace("\\n", "\\\u2060n"), repr(held)))
+            check(got.get("asked", {}).get("request", {}).get("number") == 1 and got["asked"]["request"]["open"] is True, "hgl_opened: act returns what the server answered (%r)" % got.get("asked"))
+            # the record that cannot be saved: act's JSON still says what was opened, so the run can print it
+            r, env, s, _ = gl_world("gl-record")
+            with in_env(env):
+                kept = os.path.dirname(state.path(env["CLAUDE_CODE_SESSION_ID"], "/create-prd"))
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "chmod -R a-w '%s'\nexit 0\n" % kept)
+            got = gl_act(env, s, "--body-file=" + BODY)
+            subprocess.run(["chmod", "-R", "u+w", kept], check=True)
+            say("hgl_record: the disk refuses the outcome's record: no pr call is named, and asked holds the open request",
+                (got.get("row") == "pushed" and (got.get("next") or {}).get("run", 0) is None and (got.get("asked") or {}).get("request", {}).get("url") == MR + "1", repr(got)))
+            # a server that says 403, and one that is no GitLab after all
+            r, env, s, _ = gl_world("gl-refused")
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "echo 'GitLab: You are not allowed to push. HTTP 403' >&2\nexit 1\n")
+            got = gl_act(env, s, "--body-file=" + BODY)
+            say("hgl_refused: refused for access, as a plain push is", (got.get("row") == "push-refused", repr(got.get("print"))))
+            r, env, s, _ = gl_world("gl-not")
+            hook(os.path.join(r.bare, "hooks", "post-receive"), "echo 'Create a pull request' >&2\n")
+            got = gl_act(env, s, "--body-file=" + BODY)
+            run_next(got, env)
+            say("hgl_not: an answer that is no GitLab's leaves the pull request to gh", (got.get("row") == "pushed" and got["asked"]["forge"] == "other", repr(got.get("asked"))))
             r, env, s, _ = gl_world("gl-plain")
             got = gl_act(env, s)
             out = run_next(got, env)

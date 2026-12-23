@@ -11,17 +11,20 @@ merge request from a push that carries options, with the right the push already 
 self-managed GitLab on 2026-12-23, and what it printed there is what the self-test's stand-in prints.
 
 which: {"forge": "github" | "gitlab" | "other", "host", "slug"}. gitlab only where the server says so: the host is
-  gitlab.com, or its ssh greeting opens "Welcome to GitLab", or origin holds a refs/merge-requests/ ref. A host's name proves
-  nothing. Every probe is read-only and capped.
+  gitlab.com, its ssh greeting opens "Welcome to GitLab", or, over https, where nothing greets, origin holds a
+  refs/merge-requests/ ref, which the answer to a push then settles. A host's name proves nothing. Read-only and capped.
 push: pushes <branch> with a merge request asked for into <target>, for a gitlab origin alone:
-  {"pushed", "why", "request": {"number", "url", "existed", "open"} | null, "draft", "note", "new": <url>}.
-  why: git's first error line where nothing was pushed. note: why no request came, in the server's words, or what to know of
-  the one that did. new: the page that opens one, its title filled in. open: true, or null where git cannot tell. The options
-  are sent once; where the server takes none, the branch is pushed plainly. A branch that already has an open request keeps
-  it, with the title, text and target it has: the push only adds the commits, and under --draft marks it a draft. Nothing is
-  pushed twice, forced or deleted.
+  {"pushed", "why", "request": {"number", "url", "existed", "open"} | null, "draft", "note", "new": <url>, "forge"}.
+  why: git's or the server's first line where nothing was pushed. note: why no request came, or what to know of the one that
+  did. new: the page that opens one, its title filled in. existed: null where origin's requests could not be read before the
+  push. open: true, or null where git cannot tell. forge: other where the answer was no GitLab's: the branch is pushed, and
+  its pull request is another tool's to open.
+  A branch that may have an open request keeps the title, text and target a person gave it: the push then adds its commits
+  alone, and under --draft the draft mark. So it is too where origin's requests cannot be read. A text no push option can
+  carry is cut, and note says so. A server that takes no options gets the branch. Nothing is pushed twice, forced or deleted.
 find: {"number", "url"} of the request whose head is the commit origin holds <branch> at, or nulls. Whether it is open, merged
   or closed cannot be told from git.
+The specs handoff makes the push itself, with plan()'s options, and reads the answer with answer().
 
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not, one line on stderr. No URL printed holds a credential, and
 what a server says is printed as data, one line of it. Python standard library only, 3.9 on.
@@ -42,7 +45,9 @@ import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROBE_CAP, PUSH_CAP = 20, 300
+PROBE_CAP, GREET_CAP, PUSH_CAP = 20, 10, 300
+OPTION = 65000  # bytes of the longest push option git sends whole
+TITLE = 255     # characters of the longest title GitLab takes
 SHORT = 300  # of a server's line
 
 
@@ -75,11 +80,11 @@ def git(root, *args, cap=PROBE_CAP):
     return _run(["git", "-C", root, *args], cap)
 
 
-def _ssh(root, *args):
+def _ssh(root, *args, cap=PROBE_CAP):
     """ssh as git would run it for <root>: the command its settings name, else ssh."""
     r = git(root, "config", "--get", "core.sshCommand")
     own = os.environ.get("GIT_SSH_COMMAND") or (r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else "")
-    return _run(["sh", "-c", own + ' "$@"', "ssh", *args] if own else ["ssh", *args])
+    return _run(["sh", "-c", own + ' "$@"', "ssh", *args] if own else ["ssh", *args], cap)
 
 
 def _core():
@@ -102,48 +107,56 @@ def _line(raw, *starts):
 
 
 def origin(root):
-    """(origin's URL as configured, the host ssh or https reaches, its path without `.git`), Nones where it has none."""
+    """(origin's URL, the host ssh or https reaches, its path without `.git`, its port), Nones where it has none: as git expands
+    it, and as it is written where that names no host."""
     r = git(root, "rev-parse", "--git-dir")
     if r is None or r.returncode:
         raise Stop("--repo is no git repository")
-    r = git(root, "config", "--get", "remote.origin.url")
-    url = r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else ""
-    m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", url, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//)([^\\].*)$", url)
-    if not m or re.match(r"^[A-Za-z]:[\\/]", url) or "@" in m.group(4):
-        return url, None, None, None
-    return url, m.group(2), m.group(3) or None, re.sub(r"\.git$", "", m.group(4).strip("/"))
+    first = None
+    for ask in (("remote", "get-url", "origin"), ("config", "--get", "remote.origin.url")):
+        r = git(root, *ask)
+        url = r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else ""
+        first = url if first is None else first
+        m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", url, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//)([^\\].*)$", url)
+        if m and not re.match(r"^[A-Za-z]:[\\/]", url) and "@" not in m.group(4):
+            return url, m.group(2), re.sub(r"\.git$", "", m.group(4).strip("/")), m.group(3) or None
+    return first, None, None, None
 
 
 def which(root):
-    url, host, port, slug = origin(root)
-    out = {"forge": "other", "host": host, "slug": slug}
+    return {k: v for k, v in _which(root).items() if k != "web"}
+
+
+def _which(root):
+    url, host, slug, port = origin(root)
+    out = {"forge": "other", "host": host, "slug": slug, "web": None}
     if not host:
         return out
-    web = re.match(r"https?://", url, re.I)
+    web = re.match(r"(https?)://", url, re.I)
     if not web:  # an alias of ~/.ssh/config names another host
         r = _ssh(root, "-G", host)
         real = re.search(r"(?m)^hostname (\S+)$", r.stdout.decode("utf-8", "replace")) if r and r.returncode == 0 else None
         out["host"] = {"ssh.github.com": "github.com", "altssh.gitlab.com": "gitlab.com"}.get(real.group(1), real.group(1)) if real else host
+    out["web"] = "%s://%s%s" % (web.group(1).lower() if web else "https", out["host"], ":" + port if web and port else "")
     if out["host"].lower() == "github.com":
         return dict(out, forge="github")
     if out["host"].lower() == "gitlab.com":
         return dict(out, forge="gitlab")
-    if not web:
-        user = re.match(r"^(?:ssh://)?([^/@:]+)@", url)
-        r = _ssh(root, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", *(["-p", port] if port else []), "-T", (user.group(1) + "@" if user else "") + host)
-        if r and re.match(rb"\s*Welcome to GitLab\b", r.stdout):
-            return dict(out, forge="gitlab")
-    r = git(root, "ls-remote", "origin", "refs/merge-requests/*/head")
-    return dict(out, forge="gitlab") if r and r.returncode == 0 and b"refs/merge-requests/" in r.stdout else out
+    if web:  # nothing greets: what origin holds is a sign, and the answer to a push settles it
+        r = git(root, "ls-remote", "origin", "refs/merge-requests/*/head")
+        return dict(out, forge="gitlab") if r and r.returncode == 0 and b"refs/merge-requests/" in r.stdout else out
+    user = re.match(r"^(?:ssh://)?([^/@:]+)@", url)
+    r = _ssh(root, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", *(["-p", port] if port else []), "-T", (user.group(1) + "@" if user else "") + host, cap=GREET_CAP)
+    return dict(out, forge="gitlab") if r and re.match(rb"\s*Welcome to GitLab\b", r.stdout) else out
 
 
 def _page(at, rest):
-    return "https://%s/%s/-/merge_requests/%s" % (at["host"], at["slug"], rest)
+    return "%s/%s/-/merge_requests/%s" % (at["web"], at["slug"], rest)
 
 
 def page(root, branch, target, title):
     """The page that opens a merge request for <branch>, its title filled in."""
-    at = which(root)
+    at = _which(root)
     if not at["host"]:
         raise Stop("origin names no host")
     return _new(at, branch, target, title)
@@ -153,66 +166,138 @@ def _new(at, branch, target, title):
     return _page(at, "new?" + urllib.parse.urlencode([("merge_request[source_branch]", branch), ("merge_request[target_branch]", target), ("merge_request[title]", title)]))
 
 
-def heads(root):
-    """{commit: number} of the merge requests origin holds, the latest of a commit's."""
-    r = git(root, "ls-remote", "origin", "refs/merge-requests/*/head", cap=60)
-    found = re.findall(r"(?m)^([0-9a-f]+)\s+refs/merge-requests/(\d+)/head$", r.stdout.decode()) if r and r.returncode == 0 else []
-    return {c: int(n) for c, n in sorted(found, key=lambda x: int(x[1]))}
+def held(root, branch, target=None):
+    """(every merge request's number origin holds, those that may be <branch>'s, origin's tip of it): their head is that tip,
+    or, with <target>, a commit of the branch that is not in it -- a server moves a request's head some time after the push.
+    None where origin could not be read: that is not the same as holding none."""
+    r = git(root, "ls-remote", "origin", "refs/heads/" + branch, "refs/merge-requests/*/head", cap=60)
+    if r is None or r.returncode:
+        return None
+    said = r.stdout.decode("utf-8", "replace")
+    tip = (re.findall(r"(?m)^([0-9a-f]+)\trefs/heads/%s$" % re.escape(branch), said) or [None])[0]
+    every = {int(n): c for c, n in re.findall(r"(?m)^([0-9a-f]+)\trefs/merge-requests/(\d+)/head$", said)}
+    mine = {tip} if tip else set()
+    if target and every:
+        r = git(root, "rev-list", "--max-count=5000", "refs/heads/" + branch, "--not", "refs/remotes/origin/" + target)
+        if r is None or r.returncode:
+            r = git(root, "rev-list", "--max-count=500", "refs/heads/" + branch)
+        mine |= set(r.stdout.decode().split()) if r and r.returncode == 0 else set()
+    return sorted(every), sorted(n for n, c in every.items() if c in mine), tip
 
 
-def tip(root, branch):
-    r = git(root, "ls-remote", "origin", "refs/heads/" + branch)
-    return r.stdout.decode().split("\t")[0].strip() or None if r and r.returncode == 0 else None
-
-
-def find(root, branch, at=None):
-    at = at or which(root)
+def find(root, branch):
+    at = _which(root)
     if at["forge"] != "gitlab":
         raise Stop("origin is no GitLab")
-    n = heads(root).get(tip(root, branch))
+    got = held(root, branch)
+    if got is None:
+        raise Stop("origin's merge requests could not be read")
+    n = got[1][-1] if got[1] else None
     return {"number": n, "url": _page(at, n) if n else None}
 
 
-def push_request(root, branch, target, title, body_file, draft=False):
-    at = which(root)
-    if at["forge"] != "gitlab":
-        raise Stop("origin is no GitLab")
+def read(body_file):
     try:
         with open(body_file, encoding="utf-8") as fh:
-            body = fh.read().rstrip("\n")
+            return fh.read().replace("\r", "").rstrip("\n")
     except (OSError, ValueError):
         raise Stop("--body-file cannot be read")
-    title = " ".join(title.split())
-    before = heads(root).get(tip(root, branch))  # the request this branch had, open or not
-    out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None}
+
+
+def plan(root, branch, target, title, body, draft=False):
+    """What a push asks for: its options, and what answer() reads the server's words against. No title, text or target is sent
+    where a request may be open for the branch, or where that could not be read: an option writes over what a person gave it."""
+    seen = held(root, branch, target)
+    title = ("Draft: " if draft else "") + " ".join(title.split())
+    out = {"branch": branch, "target": target, "title": title, "draft": draft, "note": None, "careful": seen is None or bool(seen[1]),
+           "known": seen and seen[0], "held": seen[1] if seen else []}
+    if out["careful"]:
+        out["options"] = ["merge_request.create"] + (["merge_request.draft"] if draft else [])
+        if seen is None:
+            out["note"] = "origin's merge requests could not be read before the push, so it sent no title, text or target; a new one carries GitLab's own"
+        return out
     # a push option holds no line break: GitLab makes one of every \n, a text's own too, so an invisible word joiner keeps
     # that one apart; it leaves every other backslash alone (both read off a real server)
-    ask = ["merge_request.create", "merge_request.target=" + target, "merge_request.title=" + ("Draft: " if draft else "") + title,
-           "merge_request.description=" + body.replace("\r", "").replace("\\n", "\\\u2060n").replace("\n", "\\n")]
-    if before:  # it may be open, and an option would write over the title, the text or the target a person gave it
-        ask = ["merge_request.create"] + (["merge_request.draft"] if draft else [])
-    plain = ["push", "-u", "origin", branch]
-    r = git(root, *plain, *[x for o in ask for x in ("-o", o)], cap=PUSH_CAP)
-    if r is not None and r.returncode and b"does not support push options" in r.stderr:
-        out["note"] = "origin takes no push options"
-        r = git(root, *plain, cap=PUSH_CAP)
-    if r is None:
-        return dict(out, why="git push did not finish within %d s" % PUSH_CAP)
-    if r.returncode:
-        said = r.stderr + r.stdout
-        return dict(out, why=_line(b"\n".join(x for x in said.splitlines() if x.startswith(b"remote:") and x[7:].strip(b" =")), "gitlab:", "error", "fatal") or _line(said, "!", "error:", "fatal:"))
-    out["pushed"] = True
-    said = " ".join(x[7:].strip() for x in (r.stderr + r.stdout).decode("utf-8", "replace").splitlines() if x.startswith("remote:"))
-    m = re.search(r"View merge request for \S+:\s+(https?://\S+/-/merge_requests/(\d+))(?=\s|$)", said)
-    n = int(m.group(2)) if m else before if b"up-to-date" in r.stderr + r.stdout else None
-    if n:
-        own = "an earlier merge request of this branch is closed, so this one carries GitLab's own title, text and target" if before and n != before else None
-        return dict(out, request={"number": n, "url": m.group(1) if m else _page(at, n), "existed": n == before, "open": True if m else None},
-                    draft=bool(draft and m and not out["note"]), note=own if m else "nothing new was pushed, so GitLab did not say whether it is still open")
-    warned = re.search(r"WARNINGS:\s*(.*?)\s*={10,}", said)
-    out["note"] = out["note"] or _line(warned.group(1) if warned else "", "\0") or "origin's answer named no merge request"
-    out["new"] = _new(at, branch, target, title)
+    lines = [ln.replace("\\n", "\\\u2060n") for ln in body.split("\n")]
+    size, keep = len(b"merge_request.description="), 0
+    for ln in lines:
+        size += len(ln.encode()) + 2
+        if size > OPTION - 40:
+            break
+        keep += 1
+    text = "\\n".join(lines[:keep])
+    if keep < len(lines):
+        text += "\\n\\n[cut here]"
+        out["note"] = "its text was cut, since a push carries no longer one"
+    out["options"] = ["merge_request.create", "merge_request.target=" + target, "merge_request.title=" + (title if len(title) <= TITLE else title[:TITLE - 1] + "…"),
+                      "merge_request.description=" + text]
     return out
+
+
+def answer(root, plan, said, at=None):
+    """What the server said to a push that landed, git's output <said>: {forge, request, draft, note, new}."""
+    at = at or _which(root)
+    said = _core().redact_text(said)
+    out = {"forge": "gitlab", "request": None, "draft": False, "note": plan["note"], "new": None}
+    words = " ".join(x[7:].strip() for x in said.splitlines() if x.startswith("remote:"))
+    m = re.search(r"View merge request for \S+:\s+(https?://\S+/-/merge_requests/(\d+))(?=\s|$)", words)
+    warned = re.search(r"WARNINGS:\s*(.*?)\s*(?:={4,}|$)", words)
+    warned = _line(warned.group(1)) if warned else None
+    if m:
+        n, known = int(m.group(2)), plan["known"]
+        existed = None if known is None else n in known
+        own = "an earlier merge request of this branch is closed, so this one carries GitLab's own title, text and target" if plan["careful"] and existed is False else None
+        out["request"] = {"number": n, "url": m.group(1), "existed": existed, "open": True}
+        out["draft"] = bool(plan["draft"] and not warned)
+        out["note"] = "; ".join(x for x in (warned, own, None if existed else out["note"]) if x) or None
+        return out
+    out["new"] = _new(at, plan["branch"], plan["target"], plan["title"])
+    if "up-to-date" in said and plan["held"]:
+        n = plan["held"][-1]
+        return dict(out, new=None, request={"number": n, "url": _page(at, n), "existed": True, "open": None}, note="nothing new was pushed, so GitLab did not say whether it is still open")
+    if "up-to-date" not in said and not warned and "merge request" not in words and "/merge_requests" not in words:
+        return dict(out, forge="other", new=None, note="origin did not answer as a GitLab does")
+    out["note"] = warned or "origin's answer named no merge request"
+    return out
+
+
+NO_OPTIONS = "does not support push options"
+
+
+def push_request(root, branch, target, title, body_file, draft=False):
+    at = _which(root)
+    if at["forge"] != "gitlab":
+        raise Stop("origin is no GitLab")
+    p, core = plan(root, branch, target, title, read(body_file), draft), _core()
+    out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab"}
+
+    def go(options):
+        """(git's exit status, or None where the call was ended; what it said)"""
+        try:
+            r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", branch, *[x for o in options for x in ("-o", o)])
+        except core.NotRun as e:
+            return None, _line(str(e)) or "git push was ended"
+        said = (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace")
+        return (None, "git push did not finish within %d s" % PUSH_CAP) if r.returncode == 124 else (r.returncode, said)
+    code, said = go(p["options"])
+    if code and NO_OPTIONS in said:
+        code, said = go(())
+        if code == 0:
+            return dict(out, pushed=True, note="origin takes no push options", new=_new(at, branch, target, p["title"]))
+    if code is None:  # ended, not refused: origin may have taken it
+        seen, ours = held(root, branch), git(root, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch)
+        if seen is None:
+            return dict(out, why=said + ", and whether origin took it could not be read")
+        if not seen[2] or not ours or seen[2] != ours.stdout.decode().strip():
+            return dict(out, why=said)
+        n = seen[1][-1] if seen[1] else None
+        return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if n else _new(at, branch, target, p["title"]),
+                    request={"number": n, "url": _page(at, n), "existed": p["known"] and n in p["known"], "open": None} if n else None)
+    if code:
+        lines = said.splitlines()
+        return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
+                    or _line(said, "!", "error:", "fatal:") or "git exited %d" % code)
+    return dict(out, pushed=True, **{k: v for k, v in answer(root, p, said, at).items()})
 
 
 # --- the self-test --------------------------------------------------------------------------
@@ -340,7 +425,7 @@ def selftest():
         push = lambda b, *more, **k: run("push", "--repo", w, "--branch", b, "--target", "main", "--title", title, "--body-file", body, *more, **k)
         got = push("design/ACME-1-x")
         url = "https://git.example.com/acme/shop/-/merge_requests/1"
-        check(got == {"pushed": True, "why": None, "request": {"number": 1, "url": url, "existed": False, "open": True}, "draft": False, "note": None, "new": None}, "opened: %r" % got)
+        check(got == {"pushed": True, "why": None, "request": {"number": 1, "url": url, "existed": False, "open": True}, "draft": False, "note": None, "new": None, "forge": "gitlab"}, "opened: %r" % got)
         said = open(os.path.join(bare, "requests", "1"), encoding="utf-8").read().split("\n", 3)
         check(said[:3] == ["design/ACME-1-x open", "main", title] and said[3] == text.rstrip("\n").replace("\\n", "\\\u2060n") and "\\new" not in said[3], "its target, title and text arrive whole: %r" % said)
         check(sh(w, "rev-parse", "--abbrev-ref", "design/ACME-1-x@{upstream}", env=env) == "origin/design/ACME-1-x", "the branch follows origin's")
@@ -397,6 +482,66 @@ def selftest():
         check(_run(["git", "-C", o, "ls-remote", "origin"], 1) is None and time.monotonic() - t0 < 15, "a call that hangs is ended")
         left = subprocess.run(["pgrep", "-f", os.path.join(tmp, "own-ssh")], stdout=subprocess.PIPE).stdout.split()
         check(not left, "with all it started: %r" % left)
+        # what a person wrote stays, also where origin's requests cannot be read, or where the server has not moved a head yet
+        def person(bare, n, target="release"):
+            f = os.path.join(bare, "requests", n)
+            words = "\n".join([open(f, encoding="utf-8").read().split("\n")[0], target, "A person's title", "A person's text"])
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(words)
+            return lambda: open(f, encoding="utf-8").read() == words
+        q, qbare = world("unread")
+        commit(q, "x/four")
+        pushq = lambda *more: run("push", "--repo", q, "--branch", "x/four", "--target", "main", "--title", "Mine", "--body-file", body, *more)
+        pushq()
+        old = sh(qbare, "rev-parse", "refs/merge-requests/1/head", env=env)
+        kept = person(qbare, "1")
+        commit(q, "x/four"), pushq()
+        sh(qbare, "update-ref", "refs/merge-requests/1/head", old, env=env)
+        commit(q, "x/four")
+        got = pushq()
+        check(kept() and got.get("request", {}).get("existed") is True, "a head the server has not moved yet: %r" % got)
+        sh(q, "config", "--unset", "url.%s.insteadOf" % qbare, env=env), sh(q, "config", "remote.origin.pushurl", qbare, env=env)
+        commit(q, "x/four")
+        got = pushq()
+        check(kept() and got.get("request") == {"number": 1, "url": "https://git.example.com/acme/shop/-/merge_requests/1", "existed": None, "open": True} and "could not be read" in (got.get("note") or ""), "requests that cannot be read: %r" % got)
+        check("could not be read" in run("find", "--repo", q, "--branch", "x/four", code=2), "find says so too")
+        # refs carried over from a GitLab prove nothing
+        for name, url in (("mirror", "git@github.corp.example:acme/shop.git"), ("mirrorhttp", "https://github.corp.example/acme/shop.git")):
+            z, zbare = world(name, url=url, hook="#!/bin/sh\necho 'Create a pull request' >&2\n")
+            sh(zbare, "update-ref", "refs/merge-requests/7/head", "refs/heads/main", env=env)
+            commit(z, "x/five")
+            if name == "mirror":
+                check(run("which", "--repo", z).get("forge") == "other", "ssh greets as another forge")
+            else:
+                got = run("push", "--repo", z, "--branch", "x/five", "--target", "main", "--title", "T", "--body-file", body)
+                check(got.get("pushed") is True and got.get("forge") == "other" and got.get("request") is None, "an answer that is no GitLab's: %r" % got)
+        # a text longer than a push option can be, and a title longer than GitLab takes
+        big = os.path.join(tmp, "big.md")
+        with open(big, "w", encoding="utf-8") as fh:
+            fh.write("ü \\n line\n" * 20000)
+        commit(w, "x/six")
+        got = run("push", "--repo", w, "--branch", "x/six", "--target", "main", "--title", "T" * 400, "--body-file", big, "--draft")
+        held = open(os.path.join(bare, "requests", str((got.get("request") or {}).get("number"))), encoding="utf-8").read().split("\n", 3) if got.get("request") else ["", "", "", ""]
+        check(got.get("pushed") is True and "cut" in (got.get("note") or "") and len(held[2]) == 255 and held[2].startswith("Draft: T") and 40000 < len(held[3].encode()) < 65516, "a long text is cut, and pushed: %r" % str(got)[:300])
+        # a push the cap ends, which origin took
+        os.environ.update(env)
+        commit(w, "x/seven")
+        with open(os.path.join(bare, "hooks", "post-receive"), "a") as fh:
+            fh.write("\nimport time; time.sleep(30)\n")
+        t0, was = time.monotonic(), globals()["PUSH_CAP"]
+        globals()["PUSH_CAP"] = 4
+        got = push_request(w, "x/seven", "main", "Seven", body)
+        globals()["PUSH_CAP"] = was
+        check(got["pushed"] is True and "did not finish" in (got["note"] or "") and (got["request"] or {}).get("open", 0) is None and time.monotonic() - t0 < 25, "a push the cap ended, and that landed: %r" % got)
+        # what a server's answer is read as
+        p = {"options": [], "known": [4], "held": [4], "note": None, "draft": True, "careful": True, "branch": "b", "target": "main", "title": "T"}
+        view = "remote: View merge request for b:\nremote:   https://u:tok@git.example.com/acme/shop/-/merge_requests/%d\n"
+        at = {"forge": "gitlab", "host": "git.example.com", "slug": "acme/shop", "web": "https://git.example.com"}
+        got = answer(w, p, view % 4 + "remote: ====\nremote:   WARNINGS: Error encountered with push options 'merge_request.draft': no such option\nremote: ==========\n", at)
+        check(got["request"]["existed"] is True and got["draft"] is False and "no such option" in got["note"] and "tok" not in json.dumps(got), "a warning beside an open request: %r" % got)
+        got = answer(w, p, view % 5, at)
+        check(got["request"]["existed"] is False and got["draft"] is True and "GitLab's own title" in got["note"], "another number is a new one: %r" % got)
+        check(_new(dict(at, web="http://git.example.com:8080"), "b", "main", "T").startswith("http://git.example.com:8080/acme/shop/-/merge_requests/new?"), "the page keeps the origin's scheme and port")
         # what it is not run on
         sh(w, "remote", "set-url", "origin", "git@github.com:acme/shop.git", env=env)
         check(re.fullmatch(r"forge: not run \([^\n]+\)\n", push("spec/ACME-2-x", code=2)), "an origin that is no GitLab")
@@ -422,6 +567,7 @@ def main():
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    os.environ.update(GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="")
     need = {"which": ("repo",), "find": ("repo", "branch"), "push": ("repo", "branch", "target", "title", "body_file")}.get(a.verb)
     try:
         if not need or not all(getattr(a, n) for n in need):

@@ -2473,13 +2473,13 @@ def _ha_out(**kw):
     step's probe, carried); acted and error; committed and pushed; sha, the commit §2.4 made, or the tip a re-publish
     pushed; paths, the paths the commit carried, in the order §2.3 staged them; nothing_at, where nothing was
     committed, where §2.3's two tests place the deliverable -- default, branch-unmerged, changed-after-cut, behind, or
-    unplaced where a test could not run; unaccounted and unreadable, §2.3 step 4's; ignored, {path, rule, staged} for
+    unplaced where a test could not run; unaccounted and unreadable, §2.3 step 4's; asked, what a GitLab server answered the push (§2.6.2), else null; ignored, {path, rule, staged} for
     each declared path an ignore rule hides [M7]; next, {run, timeout_ms, line, reason}, the handoff pr call that runs
     §2.6 (_ha_pr_call) -- run null and reason set where the disk refused the record of the branch -- or null."""
     out = {"row": None, "print": [], "ask": None, "label": None, "branch": None, "intended": None, "how": None,
            "substituted": False, "head": None, "moved": False, "cut_at": None, "stacked": None, "clauses": [],
            "remote": None, "noted": None, "acted": False, "error": None, "committed": False, "pushed": False,
-           "sha": None, "paths": [], "nothing_at": None, "unaccounted": [], "unreadable": [], "ignored": [],
+           "sha": None, "paths": [], "nothing_at": None, "unaccounted": [], "unreadable": [], "ignored": [], "asked": None,
            "next": None}
     out.update(kw)
     return out
@@ -2747,7 +2747,7 @@ def _ha_hidden(ctx):
     return read
 
 
-def _ha_push(ctx, branch):
+def _ha_push(ctx, branch, options=(), none_taken=None):
     """§2.5's push as the script runs it: a fetch of <default>, capped at FETCH_CAP, its exit and output never read --
     origin's <default> may have moved since the run's last fetch, and git, holding none of the commits origin names, would
     then send the whole history -- and push -u origin <branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
@@ -2758,19 +2758,25 @@ def _ha_push(ctx, branch):
     pulled, merged or pushed again (PH §1 rule 4). A signal that ends either (git_bounded raising, the harness
     stopping the call) is read from refs/remotes/origin/<branch>: (pushed, None) where it names refs/heads/<branch>'s
     commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>", or "git fetch …") -- so the call goes
-    on to its JSON past its first write (§2.5's *Where the script runs the push*)."""
+    on to its JSON past its first write (§2.5's *Where the script runs the push*). <options>, §2.6.2's push options: where
+    git says, in the words <none_taken>, that origin takes none, the push is made once more without them. ctx.push_said:
+    what a push that landed printed, redacted, "" where a signal ended it."""
+    ctx.push_said = ""
     host, sb, lines = ctx.host, ctx.sb, ctx.lines
     with _as_called(ctx):
         try:
             if ctx.default:
                 sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "origin", ctx.default)
-            p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
+            p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch, *options)
+            if options and p.returncode not in (0, 124) and none_taken.encode() in (p.stderr or b""):
+                p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
         except host.not_run as e:
             with _no_lazy_fetch():
                 landed = sb.rev(ctx.root, "refs/remotes/origin/" + branch)
                 ours = sb.rev(ctx.root, "refs/heads/" + branch)
             return ("pushed", None) if landed and landed == ours else ("failed", _ha_first(str(e)) or "git push")
     if p.returncode == 0:
+        ctx.push_said = host.redact_text(b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace"))
         return "pushed", None
     if p.returncode == 124:
         return "failed", lines.T["text.push-capped"]
@@ -2785,22 +2791,22 @@ def _ha_push(ctx, branch):
 
 def _ha_push_asking(ctx, branch):
     """_ha_push on a GitLab origin the consent step found, the merge request asked for in the push itself (§2.6.2): the
-    commit message's first line its title, the run's body file its text, <default> its target. (outcome, reason, asked),
-    asked what the server answered, for handoff pr: {request, note, new}."""
-    host, sb = ctx.host, ctx.sb
-    forge = host.forge()
+    commit message's first line its title, the run's body file its text, <default> its target, by the options forge.py's plan
+    makes. (outcome, reason, asked), asked what its answer read in the server's words, for handoff pr and for act's JSON:
+    {forge, request, note, new}. Where no options could be made, the plain push."""
+    forge = ctx.host.forge()
     try:
         with open(ctx.given["message_file"], encoding="utf-8") as fh:
             title = fh.readline().strip()
         with _as_called(ctx):
-            sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "origin", ctx.default)
-            got = forge.push_request(ctx.root, branch, ctx.default, title, ctx.given["body_file"])
-    except (forge.Stop, host.not_run, OSError, ValueError):  # it did nothing: the plain push
+            plan = forge.plan(ctx.root, branch, ctx.default, title, forge.read(ctx.given["body_file"]))
+    except (forge.Stop, OSError, ValueError):
         return _ha_push(ctx, branch) + (None,)
-    if not got["pushed"]:
-        why = got["why"] or "git push"
-        return ("refused" if _ACCESS.search(why) else "failed"), why, None
-    return "pushed", None, {k: got[k] for k in ("request", "note", "new")}
+    outcome, reason = _ha_push(ctx, branch, [x for o in plan["options"] for x in ("-o", o)], forge.NO_OPTIONS)
+    if outcome != "pushed":
+        return outcome, reason, None
+    got = forge.answer(ctx.root, plan, ctx.push_said)
+    return "pushed", None, {k: got[k] for k in ("forge", "request", "note", "new")}
 
 
 def _ha_switch_back(ctx, name, head):
@@ -2972,7 +2978,7 @@ def _ha_finish(ctx, done, created, refused):
         if error is not None and (more.get("next") or {}).get("run"):  # pr reads that outcome: name no call (§2.2)
             more["next"] = dict(more["next"], run=None, timeout_ms=None, reason=lines.PH_T["hand.pr.outcome-unrecorded"])
         out = dict(done, row=row, print=printed, clauses=clauses, paths=list(paths), unaccounted=st["unaccounted"],
-                   unreadable=st["unreadable"], ignored=hidden, error=error or done.get("error"), **more)
+                   unreadable=st["unreadable"], ignored=hidden, error=error or done.get("error"), asked=asked, **more)
         return _ha_out(**out)
 
     def gate(tid, slot, text):
@@ -3369,8 +3375,8 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         notes = list(misrooted)
         first = next((x.strip() for x in misrooted if x.strip()), "specs_git: misrooted")
         return cannot(lines.fill("hand.pr.misrooted", {"<that notice's first line>": first}))
-    if consent.get("forge") == "gitlab":  # §2.6.2: the server answered the push, and gh has nothing to say
-        asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
+    asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
+    if consent.get("forge") == "gitlab" and asked.get("forge") != "other":  # §2.6.2: gh has nothing to say there
         got = asked.get("request")
         if isinstance(got, dict) and got.get("open"):
             url = _hr_printable(lines, str(got["url"]))
