@@ -9,10 +9,6 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 With `workflows-core` 1.122.1 and `dev-workflows` 4.73.14.
 
-### Added
-
-- **`DOCS_AUDIT_SPECS_UNREADABLE`**: `/docs-audit` stops, naming each file and the command that fetches it, where a partial clone lacks an ARD, a release-notes draft or a folder of the default branch and git cannot fetch it. Nothing told it such a file from one the branch does not hold.
-
 ### Fixed
 
 - **A PRD that stands on another branch is no longer answered with `/create-prd`.** Where the PRD folder holds no `prd.md`, `/document` and `/release-notes` look for it in the branch you stand on, on the default branch and on every other branch the clone holds, and name the command that restores it, brings it in or lands it. Where the default branch once held it, they name the commit that removed or moved it. `/release-notes` runs on where the PRD's own `prd/` branch, on which your checkout stands, holds it.
@@ -21,12 +17,20 @@ With `workflows-core` 1.122.1 and `dev-workflows` 4.73.14.
 - **The lineage report of the two commands** no longer withholds `current` over an edit neither the check nor the run read. It says where the acceptances came from your checkout's copy, and, in `/release-notes`, where the note is drafted from the PRD's own branch. The PRD itself is now checked wherever no other check reached it, and a failed check never ends in `current`.
 - **`/docs-write`, `/docs-verify` and `/docs-audit` read the specs repository on a read-only mount**, at the default branch as last fetched, and say so. They took the branch for one that could not be named, and refused or skipped every ARD and release-notes draft.
 - **An ARD the clone cannot read is not one that is gone.** `/docs-write` and `/docs-verify` refuse a `$SPECS_PATH` that is set inside the `specifications/` folder, or names a folder without one, and stop on an ARD a partial clone lacks, with the command that fetches it.
-- **`/document` and `/release-notes` tell a document git cannot read from one the default branch does not hold**, and neither they nor the three commands above print git's message on a failed read of a specs document, which can quote `origin`'s URL with a credential in it.
+- **`/document` and `/release-notes` tell a document git cannot read from one the default branch does not hold**, and neither they nor the three commands above, in their own reads, print git's message on a failed read of a specs document, which can quote `origin`'s URL with a credential in it.
 - **A docs profile git does not track**: where a pull fails and the remote commits the same redacted profile, `/document`, `/docs-brand` and `/docs-profile` stage it and pull again, as they do for a tracked one; where the two differ, the question says git will not pull over an untracked file.
+- **`DOCS_AUDIT_SPECS_UNREADABLE`**: `/docs-audit` stops, naming each file and the command that fetches it, where a partial clone lacks an ARD, a release-notes draft or a folder of the default branch and git cannot fetch it. Nothing told it such a file from one the branch does not hold.
 
 ### Changed
 
 - The pages of these commands, the roles page, and the environment and references pages say the above; `/document`'s has a section on a folder that holds no PRD.
+
+### Known limits that ship with this release
+
+- **A PRD on a branch this clone never fetched, or on one whose name the plugin writes into no command, is not seen**, so the stop still names `/create-prd`: fetch first where a colleague may hold it.
+- **On a read-only specs mount `/document` and `/release-notes` read the folder's own files** and look for the PRD in the folder alone.
+- **In a partial clone the lineage report can name a document git cannot read as missing or unrecorded**: `Lineage: current` is withheld, but the reason it gives is wrong.
+
 ## [1.56.7] — 2026-12-23
 
 With `workflows-core` 1.122.0.

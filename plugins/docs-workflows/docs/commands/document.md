@@ -80,7 +80,7 @@ A PRD folder can be there without its `prd.md` while the PRD stands somewhere el
 
 **Where the default branch once held the PRD**, and it is now nowhere, the stop first names the commit that removed or moved it. Look at that commit before you write anything: where the folder only moved, bring your checkout up to date and write no PRD; where the removal was a mistake, revert it.
 
-**An old copy does not count.** A branch that has been merged is passed over, and so is one that only carries the copy it was cut with after the default branch removed it. Where a commit of yours removed the PRD from a branch whose copy on the remote still holds it, the stop restores the file rather than have you push the removal.
+**An old copy does not count.** A branch that has been merged is passed over, and so is one that only carries the copy it was cut with after the default branch removed it. Where a commit of yours removed the PRD from a branch whose copy on the remote still holds it, the stop gives the command that brings the file back, in place of a landing that would push the removal.
 
 **The stop says so where it cannot tell.** In a partial clone (one made with `--filter`), or where the default branch could not be read, git may be unable to say whether a commit holds the file. The stop then names what git could not read and the commands that fetch it, and does not name `/create-prd`. Where git cannot read the default branch's history, the stop still names `/create-prd`, and tells you to look at that history first.
 

@@ -31,7 +31,7 @@ The companion `dev-workflows` plugin's own Roles and phases page describes the r
 - **Consumes:** the PRD as its own unmerged `prd/` branch holds it, where your specs checkout stands there as `/create-prd`'s handoff leaves it, and as the specs repository's default branch holds it otherwise: an uncommitted PRD — a handoff you declined — is not read, and the run says so.
 - **Produces:** the release-notes draft, appended to `release-notes.md` in the PRD folder. Nothing is built yet, so the diff-grounding question recommends the PRD alone, and the note carries no documentation link and never asks for one.
 - **Hands over:** the draft, by the same consented pull request into the specs repository's default branch, to whoever publishes release notes.
-- **Cost phase:** `prd-creation`, role `pm`.
+- **Cost phase:** `prd-creation`, role `pm` (the cost label follows your checkout: see [`/release-notes`](commands/release-notes.md)).
 
 The companion `product-workflows` plugin's own Roles and phases page describes the PM role in full.
 

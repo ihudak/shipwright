@@ -937,7 +937,7 @@ then works from the text without this run's note:
   entry names, which a note leaves as they are, so an annotated one gives its offer no clause.
 
 Neither takes its content from an `ard.md` or an `ard-<area>.md`, which gives neither offer a clause. And
-where `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` exits non-zero, as on a specs tree
+where `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>" 2>/dev/null` exits non-zero, as on a specs tree
 that is no git repository, both read each document as it stands in its folder, so neither offer carries a
 clause.
 
