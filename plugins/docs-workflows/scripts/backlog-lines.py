@@ -8586,7 +8586,7 @@ def _rd_holds(data, version):
     return text in data or (b"\0" in data and text in data.replace(b"\0", b""))
 
 
-def _rd_holding(rows, read, version, room):
+def _rd_holding(rows, read, version, room, parse=None):
     """--find's answer over its candidates, `rows` as (path, object id): (found, doubtful) -- found each one a heading
     of `version` stands in, as _rd_entry takes a file read, (path, bytes, parts); doubtful {"path", "reason"} for each
     that may hold a draft of it and is not read as one. `read(object id)` gives a candidate's bytes, or too-large or
@@ -8596,8 +8596,8 @@ def _rd_holding(rows, read, version, room):
     and that _rd_content refuses, has that refusal's reason; and one it reads, no heading of `version` in it, is passed
     over too, save where a level-1 heading outside the version class holds that number as one of its own, as # 2.4 —
     2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does not, or a version heading is it but for a v, as v2.4 and 2.4
-    are to each other: heading, since its drafts are likely the version's, under a heading that is not it. It makes no
-    git call."""
+    are to each other: heading, since its drafts are likely the version's, under a heading that is not it. `parse(object
+    id, path, bytes)` gives what _rd_parsed does, for a caller that keeps it. It makes no git call."""
     found, doubtful, number = [], [], _rd_number(version)
     alone = re.compile(r"(?<![0-9])(?<![0-9]\.)" + re.escape(number) + r"(?![0-9]|\.[0-9])")  # 2.4, never in 2.4.1
     for path, oid in rows:
@@ -8606,14 +8606,12 @@ def _rd_holding(rows, read, version, room):
         if reason is None:
             if not _rd_holds(data, version):
                 continue
-            got = _rd_content(path, data)
+            got, heads = _rd_parsed(path, data) if parse is None else parse(oid, path, data)
             if not isinstance(got, dict):
                 if version in got[0]:
                     found.append((path, data, got[0]))
                     room -= len(data)
                     continue
-                heads = []
-                _rd_outline(data, heads)
                 if not (any(alone.search(head) for head in heads) or got[0].keys() & {number, "v" + number, "V" + number}):
                     continue
                 reason = "heading"
@@ -8625,7 +8623,7 @@ def _rd_holding(rows, read, version, room):
 
 def _rd_outside(beyond, read, version):
     """How many of `beyond`, _rd_candidates' object ids of the files at a path never printed, may hold a draft of the
-    version: their bytes hold its text, or `read` does not give them, or they are symbolic links."""
+    version: their bytes hold its number (_rd_number), or `read` does not give them, or they are symbolic links."""
     count = 0
     for oid in beyond:  # one file's bytes held at a time
         data = "link" if oid is None else read(oid)
@@ -8633,9 +8631,16 @@ def _rd_outside(beyond, read, version):
     return count
 
 
-def _rd_content(path, data):
+def _rd_parsed(path, data):
+    """(what _rd_content gives of a drafts file, the text of each heading _rd_outline counts in outside_class)."""
+    heads = []
+    return _rd_content(path, data, heads), heads
+
+
+def _rd_content(path, data, heads=None):
     """A drafts file's bytes read: exit 3's object where they are not strict UTF-8 (not-utf8), hold a control
-    character RN_CONTROL_RE names (control) or are out of the outline (outline); otherwise _rd_outline's answer."""
+    character RN_CONTROL_RE names (control) or are out of the outline (outline); otherwise _rd_outline's answer, `heads`
+    as it takes it."""
     try:
         data.decode("utf-8")
     except UnicodeDecodeError:
@@ -8643,7 +8648,7 @@ def _rd_content(path, data):
     if RN_CONTROL_RE.search(data):
         return {"refused": "file", "path": path, "reason": "control"}
     try:
-        return _rd_outline(data)
+        return _rd_outline(data, heads)
     except _Outline as o:
         return {"refused": "outline", "path": path, "line": o.line, "reason": o.reason}
 
