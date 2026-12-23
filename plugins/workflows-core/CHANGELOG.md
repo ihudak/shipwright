@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.126.0] — 2026-12-23
+## [1.127.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.md`): a git read that runs no program the repository's own configuration names. A plain `git status`, `diff`, `log` or `blame` runs those programs — a file-system monitor, a filter, an external diff, a textconv, a hook or gpg among them — so a `.git/config` you did not write, an unpacked archive's or a shared folder's, has its programs run by a read. **What changes for you: nothing yet.** This release ships the script and states the rule; no command, agent, hook or other script reads through it, so every run reads as before. No other plugin changes.
 
@@ -32,6 +32,15 @@ GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.
 - **Two reads that already switch some of these programs off still run others**, both defects, filed under GIT-READ-CONFIG. The status line (`/workflows-core:statusline`) and `docs-workflows`' `backlog-lines.py` run a filter driver whose name holds a byte that is not UTF-8, under a UTF-8 locale. The status line also writes the index of a folder it only shows, and runs a `post-index-change` hook the configuration defines there (`hook.<name>.command`).
 - **A fetch, pull or push is not covered** (GIT-FETCH-CONFIG).
 - **When this release was cut, the self-test had been run on Linux alone**, not on macOS: it passed with git 2.56.1, 2.43.0 and 2.39.5. It does not pass with git 2.30.9: a git before 2.31 reads no `GIT_CONFIG_COUNT`, so there the script refuses, with exit 125, every read in a repository whose configuration names a filter, a merge driver or a hook.
+
+## [1.126.0] — 2026-12-23
+
+For `/dev-workflows:design` 4.74.0 and `/product-workflows:specify` 3.104.0.
+
+### Added
+
+- **`sibling-epics`**, a reference, a skill and a script: what the other Epics of a PRD say about one of them, merged or on a branch — the passages that name it, the files its design and theirs both change, and the threats their designs have taken. It fetches origin's `design/`, `spec/` and `epics/` branches first, reads git objects alone and judges nothing. A sibling's document nobody has committed is not seen.
+- **`sibling-reader`**, a read-only Opus agent that reads those passages and returns work a sibling hands to this Epic, what this Epic rests on that a sibling does not hold, and one thing two designs both take, each with both sides quoted.
 
 ## [1.125.0] — 2026-12-23
 
