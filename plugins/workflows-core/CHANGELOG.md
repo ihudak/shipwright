@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.129.1] — 2026-12-23
+
+With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104.4 and `security-workflows` 0.13.25, whose copies of the script change with it. You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: in two setups made for it, the reads 1.129.0 moved onto `git-read.py` still ran a filter driver.** Both set `core.worktree`: where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver (`tree-snapshot.py` and `run-folder.py`); and where a repository's configuration makes its own `.git` folder its work tree and names the driver in a file it includes only there (`tree-snapshot.py`, and `git-read.py`'s own command, which nothing calls yet). `git-read.py` listed the programs of one repository or folder and then read on in another. Where the configuration or the caller says where the work tree is, it now names the repository and its work tree for every read. For whom: someone who opens a folder that came with its `.git` folder and was built that way. An ordinary clone, worktree or submodule was not affected.
+- **With a relative `GIT_DIR` and `GIT_WORK_TREE` in the environment, a read made from a subfolder answers as plain git does.** It stopped with an error.
+
 ## [1.129.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2a.md`), with `dev-workflows` 4.75.2, `docs-workflows` 1.56.10, `product-workflows` 3.104.3 and `security-workflows` 0.13.24; no release breaks beside an older one of the others. `tree-snapshot.py`, `run-folder.py` and `lineage.py` read git through the inert read 1.127.0 shipped, so a repository whose `.git/config` you did not write runs none of its programs through them. **In an ordinary clone you see no difference.** If you use git-lfs, submodules or a partial clone, read on.

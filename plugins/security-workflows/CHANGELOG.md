@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.25] — 2026-12-23
+
+### Fixed
+
+- **SECURITY: `scripts/git-read.py`, the same fix as `workflows-core` 1.129.1's**: `run-folder.py` no longer runs a filter driver where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver. In 0.13.24 alone.
+
 ## [0.13.24] — 2026-12-23
 
 No command changes (`workflows-core` 1.129.0).
