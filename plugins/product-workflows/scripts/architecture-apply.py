@@ -26,6 +26,7 @@ Exit 0: it ran — problems are listed in the JSON. Exit 2: it could not run.
 """
 
 import argparse
+import concurrent.futures
 import hashlib
 import importlib.util
 import json
@@ -34,6 +35,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -1134,6 +1136,18 @@ def selftest():
         if not ok:
             failures.append(what)
 
+    parts = []  # each in a folder of its own, reading nothing another one makes, so that they can run side by side
+
+    def part(f):
+        parts.append(f)
+
+    def run_part(f):
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                f(tmp)
+        except Exception:  # a part that breaks off fails, and the others still say what they find
+            failures.append("%s broke off: %s" % (f.__name__, traceback.format_exc()))
+
     def git(tmp, *args):
         subprocess.run(["git", "-C", tmp, *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -1200,7 +1214,8 @@ def selftest():
     check(parse_ledger(render_ledger(E).replace("\n", "\r\n")) == (E, []) and [x["kind"] for x in parse_ledger("applied:\r  - x")[1]] == ["ledger"],
           "ledger_crlf_is_read, and a bare carriage return is said")
 
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_1(tmp):
         init(tmp)
         commit(tmp, {"standards/data/STD-DATA-002-x.md": "---\nid: STD-DATA-002\ntype: standard\nstatus: active\n---\n# X\n",
                      "GLOSSARY.md": "# G\n", "radar/radar.yaml": "entries: []\n", "decisions/ADR-0002-y.md": "# ADR-0002: y\n"})
@@ -1316,7 +1331,8 @@ def selftest():
             "GLOSSARY.md": "# G\n", "CONTRIBUTING.md": "Write `docs: propose ADR-0001 ...`, citing ACME-17-AD7.\n", "README.md": "ADR-0001\n",
             "templates/ADR-template.md": "Origin: ACME-17-AD1\n"}
 
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_2(tmp):
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
         os.mkdir(sp), os.mkdir(ar), init(sp), init(ar)
         commit(sp, SPECS), commit(ar, ARCH)
@@ -1462,7 +1478,8 @@ def selftest():
         check(code == 2 and err.count("\n") == 1, "bad_ref")
 
     # --- where an architecture repository keeps things
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_3(tmp):
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
         os.mkdir(sp), os.mkdir(ar), init(sp), init(ar)
         git(ar, "remote", "add", "origin", "git@h:o/r.git")
@@ -1489,7 +1506,8 @@ def selftest():
     check(_citations([("a.md", "AB-17 ARD § Contracts")], {}, {"B-17"}) == {}, "a key is matched whole")
 
     # --- the two reads other commands make
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_4(tmp):
         ar = os.path.join(tmp, "arch")
         os.mkdir(ar), init(ar), commit(ar, ARCH)
         ard = os.path.join(tmp, "ard.md")
@@ -1559,7 +1577,8 @@ def selftest():
 
     DEC = ("Architecture decisions", "### [AD#1]: T1\n\n**Rule:** rule 1.\n")
     KB = {"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD1.md": rid(1)}
-    with tempfile.TemporaryDirectory() as tmp:
+    @part
+    def part_5(tmp):
         # an ADR asked for comes back once it is there, once it is turned down, and never while it is open
         w = World(tmp, "wait", dict({ARD_AT: doc(DEC, ("Contracts", "- Stmt."))}, **KB),
                   {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "decisions/ADR-0002-b.md": adr(2, "accepted", "New.")})
@@ -1582,6 +1601,8 @@ def selftest():
         check(len([i for i in out["items"] if i.get("waited_for")]) == 3 and "ADR-0001" not in [i["source"] for i in out["items"]] and w.needs() == []
               and [p["kind"] for p in out["problems"]] == ["not-updated"], "superseded by an accepted ADR, whatever its own status still says: %r" % out["problems"])
 
+    @part
+    def part_6(tmp):
         # turned down before anybody asked: the request stands, and is passed on
         w = World(tmp, "before", {ARD_AT: doc(("Contracts", "- Stmt."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."),
                   "decisions/ADR-0003-c.md": adr(3, "rejected", "No.").replace("## Context", "Proposes to supersede: ADR-0001\n\n## Context"), "GLOSSARY.md": "# G\n"})
@@ -1609,6 +1630,8 @@ def selftest():
         got = (cli("--arch", w.ar, "--arch-ref", "main", "--reviews", ard)[1] or {}).get("reviews", [])
         check([(r["adr_live"], r["rejected"]) for r in got] == [(True, ["ADR-0003"]), (False, [])], "reviews say what was turned down, and that an ADR is gone: %r" % got)
 
+    @part
+    def part_7(tmp):
         # which ADR replaces which
         def both(new, old="Status: Accepted", first="0001-a.md", second="0002-b.md"):
             w = World(tmp, "sup%d" % len(os.listdir(tmp)), {ARD_AT: doc(("Contracts", "- Stmt."))}, {
@@ -1663,6 +1686,8 @@ def selftest():
         out = w.out()
         check([i["source"] for i in out["items"] if i["kind"] == "adr"] == ["ADR-10"] and [c["successor"] for c in out["stale_citations"]] == ["ADR-10"], "a chain, whatever order it is read in: %r" % out["stale_citations"])
 
+    @part
+    def part_8(tmp):
         # one dead id on two lines alike, and every way to write a list of decisions
         w = World(tmp, "twice", dict({ARD_AT: doc(DEC)}, **{"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD1.md": rid(1, "withdrawn")}),
                   {"decisions/ADR-0001-a.md": adr(1, "deprecated", "Old."), "standards/a.md": "# A\n\nSource: ADR-0001\n\nb\n\nSource: ADR-0001\n",
@@ -1670,10 +1695,14 @@ def selftest():
         c = [x for x in w.out()["stale_citations"] if x["id"] == "ADR-0001"]
         check(len(c) == 1 and c[0]["lines"] == [3, 7] and w.record([ent(x, "applied", chapters=["standards/a.md"], note="on docs/x") for x in c])[0] == 0, "one row for lines alike: %r" % c)
         check([x["line"] for x in w.out()["stale_citations"] if x["id"] == "ACME-17-AD1"] == [3, 4, 5], "lists of decisions: %r" % [x["line"] for x in w.out()["stale_citations"] if x["id"] == "ACME-17-AD1"])
+    @part
+    def part_9(tmp):
         # another repository's ADR 1, in words, is no sign that this one is carried
         w = World(tmp, "words", {ARD_AT: doc(DEC)}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "standards/a.md": "# A\n\nThe billing repository keeps its own ADR 1.\n"})
         check([i["cited_in"] for i in w.out()["items"] if i["kind"] == "adr"] == [[]], "ADR 1 in words is no citation of a live one")
 
+    @part
+    def part_10(tmp):
         # what the harvest itself writes, with and without the field that came later; and one decision replacing another PRD's
         def two(first, second=None):
             w = World(tmp, "real%d" % len(os.listdir(tmp)), dict({ARD_AT: doc(("Architecture decisions", first))}, **({"specifications/PRD-ACME-18-y/ard.md": doc(("Architecture decisions", second), key="ACME-18")} if second else {})),
@@ -1696,6 +1725,26 @@ def selftest():
         commit(w.sp, {"specifications/PRD-ACME-18-y/ard.md": doc(("Architecture decisions", other.split("\n\n**Supersedes")[0] + "\n"), key="ACME-18")})
         check(seen(w) == (["ACME-18-AD1"], [{"id": "ACME-17-AD1", "why": "live again in its ARD"}], []), "live again: %r" % (seen(w),))
 
+        # a whole ARD taken away, its record left
+        w = two(bare)
+        commit(w.sp, {ARD_AT: None, "specifications/PRD-ACME-18-y/ard.md": doc(DEC, key="ACME-18")})
+        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a record whose ARD is gone is said: %r" % w.out()["problems"])
+
+        # a claim the harvest refuses replaces nothing, and a decision taken out of its ARD is said
+        carrier = "### [AD#1]: E1\n\n**Rule:** two.\n\n**Supersedes:** [ACME-17-AD1 T1](x) — for all\n"
+        w = two(bare)
+        commit(w.sp, {"specifications/PRD-ACME-17-x/EPIC-ACME-17-01-e/ard.md": doc(("Architecture decisions", carrier), key="ACME-17-01")})
+        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
+        check(seen(w) == (["ACME-17-01-AD1", "ACME-17-AD1"], [], []), "claimed from within its own PRD: %r" % (seen(w),))
+        w = two(bare)
+        commit(w.sp, {"specifications/PRD-ACME-%d-y/ard.md" % n: doc(("Architecture decisions", carrier), key="ACME-%d" % n) for n in (18, 19)})
+        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
+        check(seen(w) == (["ACME-17-AD1", "ACME-18-AD1", "ACME-19-AD1"], [], []), "claimed by two: %r" % (seen(w),))
+        w = two(bare)
+        commit(w.sp, {ARD_AT: doc(("Architecture decisions", bare.replace("AD#1", "AD#2")))})
+        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a decision taken out of its ARD is said: %r" % w.out()["problems"])
+    @part
+    def part_11(tmp):
         # what is left of a decision that is gone, and of a statement that moved
         w = World(tmp, "left", dict({ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed\n- [ ] radar: Kafka not listed"))}, **KB),
                   {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n\nTwo (ACME-17 ARD § Contracts).\n"})
@@ -1718,6 +1767,8 @@ def selftest():
             commit(w.sp, {ARD_AT: doc(DEC, ("Open questions", "- [x] radar: Kafka not listed%s\n- [x] radar: Redis not listed%s" % (end, end)))})
             check(w.out()["unbacked"] == [], "a review ticked by hand is there: %r: %r" % (end, w.out()["unbacked"]))
 
+    @part
+    def part_12(tmp):
         # what a request waits for ends with its review
         w = World(tmp, "tick", {ARD_AT: doc(DEC, ("Open questions", "- [ ] radar: Redis not listed"))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         w.record([ent(i, "needs-adr", adr="ADR-0001") for i in w.out()["items"] if i["kind"] == "review"])
@@ -1725,11 +1776,15 @@ def selftest():
         for end in ("", " — no longer departs: [AD#1]"):
             commit(w.sp, {ARD_AT: doc(DEC, ("Open questions", "- [x] radar: Redis not listed" + end))})
             check(w.needs("--specs", w.sp, "--specs-ref", "main") == [] and [o["why"] for o in w.out()["over"]] == ["its review is ticked"], "a request whose review is ticked is over: %r: %r" % (end, w.out()["over"]))
+    @part
+    def part_13(tmp):
         # an outcome that still stands is nobody's earlier form
         w = World(tmp, "near", {ARD_AT: doc(DEC, ("Contracts", "- Lists use a cursor of 50."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["kind"] == "statement"])
         commit(w.sp, {ARD_AT: doc(DEC, ("Contracts", "- Exports use a cursor of 50."), ("Stack & invariants", "- Lists use a cursor of 50."))})
         check([i["prior"] for i in w.out()["items"] if i["kind"] == "statement"] == [None], "a statement that moved is no earlier form of what took its place")
+    @part
+    def part_14(tmp):
         # a review is one ARD's, and goes with it where the file is given another name
         two_areas = lambda a, b: {ARD_AT.replace("ard.md", "ard-%s.md" % n): doc(DEC, ("Open questions", "- [%s] radar: Redis not listed" % x)) for n, x in (("billing", a), ("shop", b))}
         w = World(tmp, "areas", two_areas(" ", " "), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
@@ -1742,6 +1797,8 @@ def selftest():
         commit(w.sp, {ARD_AT: None, new: doc(DEC, ("Open questions", "- [ ] radar: Redis not listed"))})
         got = (cli("--arch", w.ar, "--arch-ref", "main", "--reviews", os.path.join(w.sp, new))[1] or {}).get("reviews", [{}])
         check([i for i in w.out()["items"] if i["kind"] == "review"] == [] and [r.get("outcome") for r in got] == ["refused"], "a review of an ARD given another name keeps its outcome, for both who read it: %r" % got)
+    @part
+    def part_15(tmp):
         # a decision handed to another ARD, or a folder given another key, is the same decision
         w = World(tmp, "handed", {ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n\nOne (ACME-17 ARD § Contracts).\n"})
         its = {i["text"]: i for i in w.out()["items"]}
@@ -1752,16 +1809,15 @@ def selftest():
             out = w.out()
             check(out["orphans"] == [] and out["over"] == [] and [i for i in out["items"] if i["kind"] == "statement"] == [] and [m["was"] for m in out["moved"]] == ["ACME-17 ARD § Contracts"],
                   "handed on, not gone: %r %r %r" % (out["orphans"], out["items"], out["moved"]))
+    @part
+    def part_16(tmp):
         # an exception that holds without its review
         w = World(tmp, "holds", {ARD_AT: doc(DEC, ("Open questions", "- [ ] radar: Redis not listed"))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         i = next(i for i in w.out()["items"] if i["kind"] == "review")
         w.record([ent(i, "applied", chapters=["ADR-0001"])]), commit(w.sp, {ARD_AT: doc(DEC)})
         check(len(w.out()["unbacked"]) == 1 and w.record([ent(i, "applied", chapters=["ADR-0001"], note="holds without its review")])[0] == 0 and w.out()["unbacked"] == [], "answered once: %r" % w.out()["unbacked"])
-        # a whole ARD taken away, its record left
-        w = two(bare)
-        commit(w.sp, {ARD_AT: None, "specifications/PRD-ACME-18-y/ard.md": doc(DEC, key="ACME-18")})
-        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a record whose ARD is gone is said: %r" % w.out()["problems"])
-
+    @part
+    def part_17(tmp):
         # two teams, each with a specs repository of its own, and one architecture repository
         w = World(tmp, "team-a", dict({ARD_AT: doc(DEC, ("Contracts", "- One.\n- Two."), ("Open questions", "- [ ] radar: Redis not listed"))}, **KB), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
         its = {i["text"]: i for i in w.out()["items"]}
@@ -1794,19 +1850,8 @@ def selftest():
         commit(w.sp, {ARD_AT.replace("ard.md", "ard-billing.md"): None, ARD_AT.replace("ard.md", "ARD.md"): doc(DEC, ("Contracts", "- One."))})
         out = w.out()
         check(out["orphans"] == [] and [p["kind"] for p in out["problems"]] == ["unparseable"], "ARD.md is said, and orphans nothing: %r" % out["problems"])
-        # a claim the harvest refuses replaces nothing, and a decision taken out of its ARD is said
-        carrier = "### [AD#1]: E1\n\n**Rule:** two.\n\n**Supersedes:** [ACME-17-AD1 T1](x) — for all\n"
-        w = two(bare)
-        commit(w.sp, {"specifications/PRD-ACME-17-x/EPIC-ACME-17-01-e/ard.md": doc(("Architecture decisions", carrier), key="ACME-17-01")})
-        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
-        check(seen(w) == (["ACME-17-01-AD1", "ACME-17-AD1"], [], []), "claimed from within its own PRD: %r" % (seen(w),))
-        w = two(bare)
-        commit(w.sp, {"specifications/PRD-ACME-%d-y/ard.md" % n: doc(("Architecture decisions", carrier), key="ACME-%d" % n) for n in (18, 19)})
-        H.harvest(w.sp, "main", "prd", write=True), commit(w.sp, {})
-        check(seen(w) == (["ACME-17-AD1", "ACME-18-AD1", "ACME-19-AD1"], [], []), "claimed by two: %r" % (seen(w),))
-        w = two(bare)
-        commit(w.sp, {ARD_AT: doc(("Architecture decisions", bare.replace("AD#1", "AD#2")))})
-        check([p["kind"] for p in w.out()["problems"]] == ["decision-missing"], "a decision taken out of its ARD is said: %r" % w.out()["problems"])
+    @part
+    def part_18(tmp):
         # moved and edited at once
         w = World(tmp, "both", {ARD_AT: doc(DEC, ("Contracts", "- The api owns every total."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         w.record([ent(i, "applied", chapters=["ADR-0001"]) for i in w.out()["items"] if i["kind"] == "statement"])
@@ -1814,6 +1859,8 @@ def selftest():
         out = w.out()
         check([(i["prior"] or {}).get("text") for i in out["items"] if i["kind"] == "statement"] == ["The api owns every total."] and out["orphans"] == [], "moved and edited: %r" % out["orphans"])
 
+    @part
+    def part_19(tmp):
         # a slip in a heading takes nothing out of the chapters
         w = World(tmp, "slip", {ARD_AT: doc(DEC, ("Stack & invariants", "- One."), ("Contracts", "- Two."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
         w.record([ent(i, "applied", chapters=["GLOSSARY"]) for i in w.out()["items"] if i["kind"] == "statement"])
@@ -1843,6 +1890,8 @@ def selftest():
         commit(w.ar, {"decisions/ADR-0002-b.md": None})
         check([i["waited_for"] for i in w.out()["items"] if i["kind"] == "statement"] == [{"adr": "ADR-0002", "status": "gone", "successor": None, "rejected": []}], "an ADR waited for that is gone")
 
+    @part
+    def part_20(tmp):
         # headings as people write them, a section given twice, and one no ARD has
         w = World(tmp, "heads", {ARD_AT: doc(("Stack & Invariants", "- One."), ("Contracts (PRD level)", "- Two."), ("Cross-repo/component approach", "- Three."),
                                              ("6. Edge cases and risks", "- Four."), ("**Contracts**", "- Five."), ("Risk and edges", "- Six."),
@@ -1855,6 +1904,8 @@ def selftest():
         check(len([i for i in out["items"] if i["kind"] == "review"]) == 2, "an open review under a ticked entry is one")
         check([(p["kind"], "Risk and edges" in p["detail"]) for p in out["problems"] if p["kind"] == "section"] == [("section", True)], "a section nobody knows is said: %r" % out["problems"])
 
+    @part
+    def part_21(tmp):
         # a decision the ARD withdrew, replaced or reworded since the harvest is not offered as live
         ads = ("### [AD#1]: T1\n\n**Rule:** rule 1.\n\n**Withdrawn:** gone\n\n### [AD#2]: T2\n\n**Rule:** rule 2.\n\n**Superseded by:** [AD#3]\n\n"
                "### [AD#3]: T3\n\n**Rule:** rule 3, and more.\n\n### [AD#4]: T4\n\n**Rule:** rule\n4.\n")
@@ -1864,6 +1915,8 @@ def selftest():
         check([i["source"] for i in out["items"]] == ["ADR-0001", "ACME-17-AD4"] and [(u["ids"], [c["id"] for c in u["changed"]]) for u in out["unharvested"]]
               == [([], ["ACME-17-AD1", "ACME-17-AD2", "ACME-17-AD3"])], "changed since the harvest: %r %r" % ([i["source"] for i in out["items"]], out["unharvested"]))
 
+    @part
+    def part_22(tmp):
         # what a review asks for reaches whoever drafts the ADR
         q1 = "[`ADR-0001` Every interface is versioned by a header](https://h/o/r/blob/%s/decisions/ADR-0001-a.md)" % ("a" * 40)
         long = "the partner export cannot send a version header, " + "and says so at length " * 20 + "END"
@@ -1889,6 +1942,8 @@ def selftest():
         commit(w.sp, {ARD_AT: doc(("Open questions", "- [ ] %s: %s, still\n" % (q1, long.replace("cannot", "can not"))))})
         check([(i["prior"] or {}).get("outcome") for i in w.out()["items"] if i["kind"] == "review"] == ["refused"], "a refused review reworded is the same one")
 
+    @part
+    def part_23(tmp):
         # dead decisions, however a chapter names them
         w = World(tmp, "dead", dict({ARD_AT: doc(("Architecture decisions", "### [AD#1]: T1\n\n**Rule:** rule 1.\n\n**Withdrawn:** x\n\n### [AD#2]: T2\n\n**Rule:** rule 2.\n"))},
                                     **{"architecture/index.yaml": "artifacts: []\n", "architecture/decisions/ACME-17-AD1.md": rid(1, "withdrawn"),
@@ -1907,6 +1962,8 @@ def selftest():
         code, err = w.record([ent(c, "applied", chapters=["standards/a.md"])])
         check(code == 0 and len(w.out()["stale_citations"]) == 5, "a citation moved and written again is stale again: %s" % err)
 
+    @part
+    def part_24(tmp):
         # what a chapter was given and nothing decides any more, cited or not
         w = World(tmp, "gone", dict({ARD_AT: doc(DEC, ("Contracts", "- Stmt.\n- Moves."))}, **KB), {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old."), "GLOSSARY.md": "# G\n"})
         w.record([ent(i, "applied", chapters=["GLOSSARY"]) for i in w.out()["items"]])
@@ -1923,6 +1980,8 @@ def selftest():
         check("ADR-0001" not in [o["source"] for o in out["orphans"]] and [c["entries"] for c in out["stale_citations"]] == [[{"source": "ADR-0001", "digest": next(
               e["digest"] for e in parse_ledger(text(os.path.join(w.ar, LEDGER)))[0] if e["source"] == "ADR-0001")}]], "one cited is a stale citation alone, naming its entry: %r" % out["stale_citations"])
 
+    @part
+    def part_25(tmp):
         # an earlier run, whatever it changed
         w = World(tmp, "pend", {ARD_AT: doc(("Contracts", "- Stmt.\n- Two."))}, {"decisions/ADR-0001-a.md": adr(1, "accepted", "Old.")})
         its = w.out()["items"]
@@ -1974,6 +2033,8 @@ def selftest():
                        ("- a\n\n  para of a\n  1. of a\n", [(1, "a para of a 1. of a")])):
         check(statements(body) == want, "governance and indented lists: %r: %r" % (body, statements(body)))
 
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(6, os.cpu_count() or 2))) as pool:
+        list(pool.map(run_part, parts))
     if failures:
         print("architecture-apply selftest: FAIL")
         for f in failures:
