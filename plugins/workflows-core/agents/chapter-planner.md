@@ -17,7 +17,7 @@ Say what an architecture repository has to change so that it states what has bee
 - `code_repos` — absolute paths of code clones, or `none`.
 - `documents` — absolute paths of the documents that state the project's rules, or `none`: passed in place of `items_file`, `numbers`, `specs_root` and `specs_ref`, by a run that sets a repository up.
 
-- `drafted` — with `documents`: a file with the standards an earlier dispatch drafted from other documents, or `none`.
+- `drafted` — with `documents`: a file with the standards an earlier dispatch drafted from other documents, and the conflicts it found, or `none`. A rule of yours that speaks to one of those conflicts goes into `conflicts` too, never into a standard.
 - `suggestions` — with `documents`: `yes` where step 7 there is yours, `no` where another dispatch has done it.
 
 Where `arch_root` cannot be read, `items_file` is not that JSON, or no file of `documents` can be read → `status: ERROR`, naming it. One document of several that cannot be read is no error: it gets one `coverage` row, `not-read`, with what failed.

@@ -59,7 +59,7 @@ Then record its fingerprint: write the SHA-256 of the installed script
 `~/.claude/dev-workflows/statusline-command.sh.sha256`. The plugin's
 `statusline-refresh` hook replaces the installed script after a plugin update — at
 session start, or, where the session did not restart, when the status line itself
-runs the new version's hook at its next render — only while it still matches this fingerprint, or is, byte for byte, a script an earlier version
+runs the new version's hook at its next render — only while it still matches this fingerprint, or, with none recorded, is, byte for byte, a script an earlier version
 shipped — so a copy the user later edits by hand is never overwritten. Where neither tool is present, skip the
 record and say in Phase 5 that the status line will not follow plugin updates.
 

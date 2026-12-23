@@ -5,6 +5,7 @@
   architecture-init.py --state --root <dir>
   architecture-init.py --inventory <clone> [<clone>…]
   architecture-init.py --radar <plan.json> --from <inventory.json> --root <dir> [--check]
+  architecture-init.py --headings <document.md>
   architecture-init.py --selftest
 
 --state: what the repository at <dir> holds already — its default branch, its remote, whether it is an architecture
@@ -15,11 +16,13 @@ file that is there already is left as it stands and listed, unless --replace nam
 lacks.
 --inventory: each technology the clones' npm, Composer, Python and container files declare, with its version and the
 line that says so, one marked `own` where the clone gives a package of its own that name; read at each clone's default
-branch and never from its working tree; and the package files of other kinds, which it does not read.
+branch and never from its working tree; and the package files of other kinds, which it does not read, one entry for a kind with how many `more` there are. Each
+clone's `branch` is the one read, `guessed` where nothing says it is the default.
 --radar: writes radar/radar.yaml and its catalog entry from {"entries": [{"pick": [<n>, …], "name", "quadrant",
 "ring", "note"}]}, `n` being an inventory's numbers; an entry for what no file declares gives "components" and "source"
 in place of "pick". What is in use where, at which version, is the inventory's to say
 and never the plan's. With --check it validates the plan and writes nothing.
+--headings: [line, heading] of each heading of a Markdown document, code, comments and frontmatter left out.
 
 Git and the ledger are read and written through architecture-harvest.py and architecture-apply.py, loaded from beside
 this file. Python standard library only.
@@ -36,6 +39,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,7 +200,7 @@ def _set_up(root, ref):
     return {"index.yaml", P.LEDGER} <= set(H.list_files(root, ref))
 
 
-RUN_BRANCH_RE = re.compile(r"(^|/)init-\d{4}-\d{2}-\d{2}$")  # what this command calls the branch it cuts
+RUN_BRANCH_RE = re.compile(r"(^|/)init-\d{4}-\d{2}-\d{2}(-[0-9a-z]+)?$")  # what this command calls the branch it cuts
 
 
 def _default(root, branch):
@@ -215,9 +219,9 @@ def _default(root, branch):
         return branch
     if usual:
         return usual[0]
-    if theirs or not branch:
+    if theirs or not branch or branch not in mine:  # the last, a branch with no commit yet
         return held[0] if len(held) == 1 else branch
-    others = [b for b in mine if b != branch and not _set_up(root, "refs/heads/" + b)]
+    others = [b for b in mine if b != branch and not RUN_BRANCH_RE.search(b) and not _set_up(root, "refs/heads/" + b)]
     # a run's branch, committed to or stopped before that
     ours = RUN_BRANCH_RE.search(branch) or _set_up(root, "HEAD") or all(os.path.isfile(os.path.join(root, p)) for p in ("index.yaml", P.LEDGER))
     return others[0] if others and ours else branch
@@ -536,7 +540,7 @@ def _compose(text, path):
             continue
         if len(p) == 3 and p[0] == "services" or p[0].startswith("x-") and len(p) in (2, 3) or not services and len(p) == 2:
             ref = _scalar(v)
-            if ref:
+            if ref and not re.search(r"\.(png|jpe?g|gif|svg|webp|avif)$", ref, re.I):  # a picture, in a file that only looks like one of Compose's
                 yield _found(_expand(ref, {}), n)
 
 
@@ -610,7 +614,13 @@ def _reader(path):
     return ("container", _dockerfile) if DOCKER_RE.match(base) else ("container", _compose) if COMPOSE_RE.match(base) else (None, None)
 
 
-def _vendored(folders, held):
+def _own_vendors(files):
+    """The folders called `vendor` that hold a package file themselves. A CMakeLists.txt is none: it only adds what stands
+    below it."""
+    return {p[:p.rindex("/") + 1] for p in files if re.search(r"(^|/)vendor/[^/]+$", p) and not p.endswith("/CMakeLists.txt") and (_reader(p)[0] or UNREAD_RE.search(p))}
+
+
+def _vendored(folders, held, own):
     """(the folder of fetched packages a path stands in or None, whether a tool's file there or beside it explains it). A tool puts each
     package it fetches in a folder of its own below `vendor`, so a `vendor` that holds a package file itself is somebody's
     own application, unless the file Composer or Go leaves there says otherwise."""
@@ -621,7 +631,7 @@ def _vendored(folders, held):
         if d == "vendor":
             if any(at + f in held for f in ("autoload.php", "modules.txt", "composer/installed.json", "composer/autoload_real.php")):
                 return at, True
-            if not any(p.startswith(at) and "/" not in p[len(at):] and (_reader(p)[0] or UNREAD_RE.search(p)) for p in held):
+            if at not in own:
                 return at, any(at[:-len("vendor/")] + f in held for f in ("composer.json", "go.mod", "Gemfile", "Cargo.toml"))
     return None, False
 
@@ -632,8 +642,12 @@ ONE_NAME = {"go.mod", "CMakeLists.txt", "conanfile.txt", "conanfile.py", "vcpkg.
 
 def _guessed(clone, default):
     """Says so where the branch read is only the one checked out: nothing tells the clone's default."""
-    told = default in ("main", "master") or _branches(clone, "refs/remotes/origin/") or len(_branches(clone, "refs/heads/")) < 2
-    return {} if told else {"guessed": True}
+    try:
+        told = bool(H.git(clone, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").strip())
+    except Abort:
+        told = False
+    held = _branches(clone, "refs/remotes/origin/") or _branches(clone, "refs/heads/")
+    return {} if told or default in ("main", "master") or len(held) < 2 else {"guessed": True}
 
 
 def inventory(clones):
@@ -652,7 +666,7 @@ def inventory(clones):
         commit, date = H.git(clone, "log", "-1", "--no-show-signature", "--format=%h %cs", sha).split()
         out["repos"].append(dict({"name": name, "commit": commit, "date": date, "branch": default}, **_guessed(clone, default)))
         files, catalogs = sorted(H.list_files(clone, sha)), None
-        held = set(files)
+        held, vendors = set(files), _own_vendors(files)
         try:  # a Compose file can have any name: one with services at its top, and an image or a build under them
             named = set(H.git(clone, "grep", "--no-color", "-lzE", "^[^a-zA-Z0-9#[:space:]-]{0,4}services[\"']?[[:space:]]*:", sha, "--", "*.yml", "*.yaml").split("\0"))
         except Abort:
@@ -674,7 +688,7 @@ def inventory(clones):
         for path in files:
             folders = path.split("/")[:-1]
             eco, reader = _reader(path)
-            fetched, known = _vendored(folders, held)
+            fetched, known = _vendored(folders, held, vendors)
             if fetched:
                 if not known and (eco or path in named or UNREAD_RE.search(path)):
                     unread(fetched, fetched)
@@ -682,7 +696,7 @@ def inventory(clones):
             if not eco and path in named and not any(d.startswith(".") for d in folders):
                 try:
                     said = _show(clone, sha, path)
-                    if re.search(r"(?m)(^\s+|[{,]\s*)[\"']?(image|build)[\"']?\s*:", said) and not re.search(r"(?mi)image[\"']?\s*:.*\.(png|jpe?g|gif|svg|webp|avif)\b", said):
+                    if re.search(r"(?m)(^\s+|[{,]\s*)[\"']?(image|build)[\"']?\s*:", said):
                         eco, reader = "container", _compose
                 except ValueError:
                     pass
@@ -937,6 +951,10 @@ def selftest():
         put(tmp, {"a.md": "# One\n\n```one-line``` opens a line\n\n## Two\n\n````md\n```\n# no\n```\n~~~\n````\n\n##### five\n### Three\n<!-- # no -->\n~~~sh\n# no\n~~~\n#### Four ##\n"})
         code, out, err = cli("--headings", os.path.join(tmp, "a.md"))
         check(out.get("headings") == [[1, "# One"], [5, "## Two"], [15, "### Three"], [20, "#### Four ##"]], "headings: %s %r" % (err, out))
+    with tempfile.TemporaryDirectory() as tmp:
+        put(tmp, {"a.md": "---\n# no\ntitle: x\n---\nTitle\n=====\n\n<!-- one\n# no\n-->\nPart\n---\n\n- item\n---\n\n| a |\n|---|\n\ntext\n\n---\n# Last\n"})
+        out = cli("--headings", os.path.join(tmp, "a.md"))[1]
+        check(out.get("headings") == [[5, "Title"], [11, "Part"], [23, "# Last"]], "headings_underlined: %r" % out)
     # --- the state of the target
     with tempfile.TemporaryDirectory() as tmp:
         def look(name):
@@ -1069,6 +1087,16 @@ def selftest():
         git(r, "switch", "-q", "trunk")
         git(r, "switch", "-q", "-c", "me/docs/init-2026-12-23")
         check(look("alone").get("default") == "trunk", "state_the_runs_branch_with_nothing_written: %r" % look("alone").get("default"))
+        for name in ("me/docs/init-2026-12-23-ab12cd3", "docs/init-2026-12-23-2"):
+            git(r, "switch", "-q", "trunk")
+            git(r, "switch", "-q", "-c", name)
+            check(look("alone").get("default") == "trunk", "state_the_runs_branch_with_a_suffix: %r" % look("alone").get("default"))
+        git(r, "switch", "-q", "trunk")
+        for b in ("me/docs/init-2026-12-23", "me/docs/init-2026-12-23-ab12cd3", "docs/init-2026-12-23-2"):
+            git(r, "branch", "-q", "-D", b)
+        git(r, "switch", "-q", "--orphan", "odd")
+        got = look("alone")
+        check((got.get("default"), got.get("branch"), bool(got.get("commit"))) == ("trunk", "odd", True), "state_a_stray_branch_beside_trunk: %r" % got)
         r = os.path.join(tmp, "stray")
         init(r)
         commit(r, {"README.md": "x"})
@@ -1263,6 +1291,13 @@ def selftest():
         _, out = scan(tree)
         check(sorted(said(out)) == ["yes1", "yes2"], "inv_vendor: %r" % sorted(said(out)))
         check(sorted((u["path"], u.get("more") or 0) for u in out["unread"]) == [("Cargo.toml", 0), ("cpp/vendor/", 0), ("infra/m0/main.tf", 8), ("rb/Gemfile", 0)], "inv_unread_is_grouped: %r" % out["unread"])
+        _, out = scan({"vendor/CMakeLists.txt": "add_subdirectory(fmt)\n", "vendor/fmt/doc/requirements.txt": "sphinx\n", "vendor/grpc/Dockerfile": "FROM no4:1\n"})
+        check(said(out) == {} and [u["path"] for u in out["unread"]] == ["vendor/"], "inv_vendor_built_by_cmake: %r" % out)
+        t = time.monotonic()
+        scan(dict({"vendor/x%d/src/f%d.rs" % (n % 200, n): "" for n in range(6000)}, **{"Cargo.toml": "x\n"}))
+        check(time.monotonic() - t < 30, "inv_vendor_is_read_once: %.0f s" % (time.monotonic() - t))
+        _, out = scan({"stack.yml": "services:\n  a:\n    image: caddy:2\n    environment:\n      HERO_IMAGE: /img/hero.png\n  b:\n    image: logo.png\n"})
+        check(sorted(said(out)) == ["caddy"] and out["problems"] == [], "inv_a_picture_beside_an_image: %r" % out)
         # git's own colours, and a Compose file as people write it
         r, _ = scan({"stack.yml": "\ufeff\"services\":\n  a:\n    image: caddy:2\n", "flow.yaml": "services:\n  a: {image: redis:7}\n", "site/data.yml": "services:\n  consulting:\n    image: consulting.png\n    image_alt: x\n",
                      "p/pyproject.toml": '[tool.poetry]\nname = "p"\n[tool.poetry.dependencies]\nmine = {git = "https://u:tok@h.example/x.git", tag = "1"}\nwheel = {url = "https://u:tok@h.example/y.whl"}\nlocal = {path = "../l"}\n',
@@ -1283,6 +1318,9 @@ def selftest():
         git(r, "switch", "-q", "-c", "feature/x")
         out = cli("--inventory", r)[1]
         check([(x.get("branch"), x.get("guessed")) for x in out["repos"]] == [("feature/x", True)], "inv_says_which_branch_it_read: %r" % out["repos"])
+        git(r, "update-ref", "refs/remotes/origin/feature/x", "HEAD")
+        git(r, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        check([(x.get("branch"), x.get("guessed")) for x in cli("--inventory", r)[1]["repos"]] == [("feature/x", True)], "inv_says_so_with_two_odd_branches_on_origin")
         # versions that stand in a catalog
         _, out = scan({"package.json": json.dumps({"workspaces": {"packages": ["a"], "catalog": {"bun": "^1"}, "catalogs": {"t": {"vite": "^7"}}},
                        "dependencies": {"next": "catalog:", "vue": "catalog:v3", "bun": "catalog:", "vite": "catalog:t", "lost": "catalog:x"}}),
@@ -1352,13 +1390,19 @@ def selftest():
 
 
 def headings(path):
-    """[line, heading] of each heading of a Markdown file, of the first four levels, none from a code block: a fence is closed
-    by its own character, at least as many of them and nothing after, and a line of code that opens with three backticks and
-    holds another is none."""
+    """[line, heading] of each heading of a Markdown file, of the first four levels or underlined, none from its frontmatter, a
+    comment or a code block: a fence is closed by its own character, at least as many of them and nothing after, and a line
+    of code that opens with three backticks and holds another is none."""
     with open(path, encoding="utf-8-sig", errors="replace") as fh:
         lines = fh.read().split("\n")
-    out, fence = [], None
+    out, fence, comment = [], None, False
+    ends = next((n for n, ln in enumerate(lines[1:], 2) if ln.rstrip() in ("---", "...")), 0) if lines[0].rstrip() == "---" else 0
     for n, ln in enumerate(lines, 1):
+        if n <= ends:
+            continue
+        if comment or not fence and re.match(r"^ {0,3}<!--", ln):
+            comment = "-->" not in ln
+            continue
         m = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", ln)
         if fence:
             if m and m.group(1).startswith(fence) and not m.group(2).strip():
@@ -1367,6 +1411,8 @@ def headings(path):
             fence = m.group(1)
         elif re.match(r"^ {0,3}#{1,4}[ \t]", ln):
             out.append([n, ln.strip()])
+        elif re.match(r"^ {0,3}(=+|-+)\s*$", ln) and n > ends + 1 and re.match(r"^ {0,3}(?![#>|<]|[-*+] |\d+[.)] |[`~]{3}|(?:[-*_] *){3,}$|=+\s*$)\S", lines[n - 2]):
+            out.append([n - 1, lines[n - 2].strip()])
     return {"headings": out}
 
 
