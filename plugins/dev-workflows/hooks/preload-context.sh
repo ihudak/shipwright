@@ -130,8 +130,8 @@ except Exception as e:
 try:
     changed, doubt = gr.changes(read)
     base = os.fsdecode(gr.run(read, "rev-parse", "--show-prefix", stdout=subprocess.PIPE).stdout).rstrip("\n")
-    # changes() puts a submodule changed inside last: ahead of the untracked files, as git has it, the cut spares it.
-    for xy, paths in sorted(changed, key=lambda entry: entry[0] == "??")[:20]:
+    # changes() puts a submodule changed inside last: in git order, it is among the tracked paths, by its name.
+    for xy, paths in sorted(changed, key=lambda entry: (entry[0] == "??", entry[1][0]))[:20]:
         note = "  (%s)" % gr.FILTERED if paths[0] in doubt else ""
         print(xy, " -> ".join(name(p, base) for p in reversed(paths)) + note)
 except Exception as e:

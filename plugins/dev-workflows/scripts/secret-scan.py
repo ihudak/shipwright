@@ -223,9 +223,12 @@ SETTINGS = ("-c", "core.quotePath=false", "-c", "diff.interHunkContext=0", "-c",
 # what a header's path starts with. --text: a file marked `-diff`, one whose diff driver is set binary
 # and one above core.bigFileThreshold would print as `Binary files differ`, none of its lines shown.
 SHAPE = ("--no-color", "--text", "--src-prefix=a/", "--dst-prefix=b/")
-# The printable text of a line that holds a NUL, as a binary file's do: runs of UTF-8, or of ASCII in
-# two bytes a character, as UTF-16 writes it. Every rule over all of it took 13 s for 20 MB.
-PRINTABLE = re.compile(rb"(?:[\t\x20-\x7e]\0){7,}[\t\x20-\x7e]|(?:[\t\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]{1,3}){8,}")
+# The printable text of a line that holds a NUL, as a binary file's do: runs of eight characters or more,
+# ASCII or UTF-8. Every rule over all of it took 13 s for 20 MB. Its form is for the memory: one group
+# repeated over a whole run took 100 bytes a character.
+PRINTABLE = re.compile(rb"(?:[\t\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]{1,3}){8}(?:[\t\x20-\x7e]+|[\xc2-\xf4][\x80-\xbf]{1,3})*")
+# Text of two bytes a character, or of four, as UTF-16 and UTF-32 write it, told by four ASCII ones.
+WIDE = ((2, re.compile(rb"(?:[\t\x20-\x7e]\0){4}")), (4, re.compile(rb"(?:[\t\x20-\x7e]\0{3}){4}")))
 SUBMODULE = "a submodule: what the commit it moves to holds was not read"
 UNLISTED = ("git lists no change to it by this name, as for a submodule changed only inside, or a folder: what "
             "changed there may not have been read")
@@ -302,18 +305,23 @@ def scan(repo, paths):
         if len(lost) == len(text_files(found)):
             raise failed
     asked = [os.path.normpath(p) for p in paths]
-    kept = [p for p in asked if p in named and found.get(p, ("", "D"))[1] == "D"  # left the index, not the work tree
-            and os.path.lexists(os.path.join(repo, p)) and (os.path.islink(os.path.join(repo, p))
-                                                            or not os.path.isdir(os.path.join(repo, p)))]
-    for f in kept:
+    kept, modules = [], [f for f, (new_mode, status) in found.items() if new_mode == "160000" and status not in "DU"]
+    for f in asked:
+        full = os.path.join(repo, f)
+        if f not in named or found.get(f, ("", "D"))[1] != "D" or not os.path.lexists(full):
+            continue
+        if os.path.isdir(full) and not os.path.islink(full):  # what stands in a plain folder has names of its own
+            modules += [f] if os.path.lexists(os.path.join(full, ".git")) else []
+            continue
+        kept.append(f)  # it left the index and not the work tree
         try:
-            scan_file(os.path.join(repo, f), f, hits, dismissed)
+            scan_file(full, f, hits, dismissed)
         except OSError as e:
             lost[f] = "not read (%s)" % (e.strerror or e)
     names = [(f, key_file_reason(f)) for f in text_files(found) + kept]
     hits = [{"path": f, "line": None, "rule": "key-file", "preview": "(%s)" % why} for f, why in names if why] + hits
     files = [f for f, _ in names if f not in lost]
-    doubt = [(f, SUBMODULE) for f, (new_mode, status) in found.items() if new_mode == "160000" and status not in "DU"]
+    doubt = [(f, SUBMODULE) for f in modules]
     doubt += [(f, "unmerged: not read") for f, (_, status) in found.items() if status == "U"] + list(lost.items())
     doubt += [(p, UNLISTED) for p in asked if p not in named]
     if paths:  # the index holds what the driver made of a file; the work tree does not. A link has no filter.
@@ -327,25 +335,25 @@ def scan(repo, paths):
 
 
 def scan_file(full, path, hits, dismissed):
-    """Scan the whole of one file in the work tree, or a link's text."""
+    """Scan the whole of one file in the work tree, or a link's text; OSError where it is neither."""
+    if not os.path.islink(full) and not os.path.isfile(full):  # opening a pipe would wait for its writer
+        raise OSError("not a regular file")
     with io.BytesIO(os.fsencode(os.readlink(full))) if os.path.islink(full) else open(full, "rb") as lines:
         for lineno, raw in enumerate(lines, 1):
             scan_bytes(path, lineno, raw.removesuffix(b"\n"), hits, dismissed)
 
 
 def scan_bytes(path, lineno, raw, hits, dismissed):
-    """Scan one line as git prints it. Where it holds a NUL, its printable text; and where so many that its characters
-    take two bytes or four, the line without them too, for a value that is not ASCII."""
+    """Scan one line as git prints it; where it holds a NUL, its printable text."""
     if b"\0" not in raw:
-        scan_line(path, lineno, raw.decode("utf-8", "replace"), hits, dismissed)
-        return
-    texts = [run.replace(b"\0", b"") for run in PRINTABLE.findall(raw)]
-    if 5 * raw.count(b"\0") >= 2 * len(raw):
-        texts.append(raw.replace(b"\0", b""))
-    found = []
+        texts = [raw.decode("utf-8", "replace")]
+    else:
+        texts = [run.decode("utf-8", "replace") for run in PRINTABLE.findall(raw)]
+        for size, pattern in WIDE:
+            if pattern.search(raw):  # each character's low byte: Latin text whole, whatever else the line holds
+                texts += [raw[i::size].decode("latin-1") for i in range(size)]
     for text in texts:
-        scan_line(path, lineno, text.decode("utf-8", "replace"), found, dismissed)
-    hits += [h for i, h in enumerate(found) if h not in found[:i]]
+        scan_line(path, lineno, text, hits, dismissed)
 
 
 def scan_patch(out, hits, dismissed):
@@ -483,19 +491,26 @@ def selftest_reads(failures):
         accented = secret.replace("9", "\u00e9")
         put(repo, "wide.txt", "a = 1\n" + accented, "utf-16")
         put(repo, "wider.txt", accented, "utf-32")
+        put(repo, "mixed.txt", accented.rstrip() + "  # " + "\u0439" * 80 + "\n", "utf-16")
         put(repo, "late.py", "a = 1\n\0" + accented + accented)  # git reads a file's first 8000 bytes for a NUL
         g(repo, "add", "-A")
-        expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1),
+        expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1), ("mixed.txt", 1),
                                                            ("late.py", 2), ("late.py", 3))})
 
         # A named file that left the index and not the work tree, which a commit of its path records: by rm --cached,
         # and by a move with another file in its place. One that is gone from both, and one only written again.
         repo = new_repo(os.path.join(tmp, "left"))
-        for f in ("untracked.py", "moved.py", "gone.py", ".env"):
+        sub = new_repo(os.path.join(repo, "sub"))
+        put(sub, "a.py", secret)
+        g(sub, "add", "-A")
+        g(sub, "commit", "-q", "-m", "base")
+        for f in ("untracked.py", "moved.py", "gone.py", "pipe", ".env"):
             put(repo, f, "".join("%s%d = 1\n" % (f[:2], i) for i in range(20)))
         g(repo, "add", "-A")
         g(repo, "commit", "-q", "-m", "base")
-        g(repo, "rm", "-q", "--cached", "untracked.py")
+        g(repo, "rm", "-q", "--cached", "untracked.py", "pipe", "sub")
+        os.remove(os.path.join(repo, "pipe"))
+        os.mkfifo(os.path.join(repo, "pipe"))
         g(repo, "mv", "moved.py", "to.py")
         g(repo, "rm", "-q", "gone.py")
         put(repo, "untracked.py", "a = 1\n" + secret)
@@ -505,6 +520,7 @@ def selftest_reads(failures):
         os.utime(os.path.join(repo, ".env"), (1, 1))
         expect("left the index", repo, ["untracked.py", "moved.py", "./to.py", "gone.py", "link"],
                {("untracked.py", 2, rule), ("moved.py", 1, rule)})
+        expect("left the index, no file", repo, ["sub", "pipe"], (), {("sub", "a submodule"), ("pipe", "not read")})
         unlisted = "git lists no change to it by this name, as for a submodule changed only inside, or a folder"
         expect("written again, not changed", repo, [".env"], (), {(".env", unlisted)})
         expect("a folder", repo, ["."], (), {(".", unlisted)})

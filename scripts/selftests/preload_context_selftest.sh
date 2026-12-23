@@ -54,6 +54,8 @@ r="$work/super"; repo "$r"; repo "$r/sub"; g "$r" add sub 2>/dev/null; g "$r" co
 ask "$r"; check "a submodule changed inside is listed" '[ "$(status)" = " M sub" ]'
 for i in $(seq 30); do echo new > "$r/new$i"; done
 ask "$r"; check "twenty lines at most, and the submodule ahead of the untracked files" '[ "$(status | wc -l)" -eq 20 ] && [ "$(status | head -1)" = " M sub" ]'
+for i in $(seq 30); do echo base > "$r/t$i"; done; g "$r" add "t*"; g "$r" commit -q -m tracked; for i in $(seq 30); do echo more >> "$r/t$i"; done
+ask "$r"; check "and among the changed files by its name" '[ "$(status | head -1)" = " M sub" ] && [ "$(status | sed -n 2p)" = " M t1" ]'
 git init -q --bare "$work/bare.git"
 ask "$work/bare.git"; check "a status that cannot be made is named" '[ "$RC" = 0 ] && status | grep -q "^(not read: "'
 r="$work/odd"; git init -q -b main "$r"
