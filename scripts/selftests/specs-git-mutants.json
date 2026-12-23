@@ -4259,7 +4259,7 @@
     "id": "i_filter_command",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if not re.search(r\"(?:external filter|subprocess) '|(?:clean|smudge) filter '\", text):",
+    "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND):",
     "new": "    if True:",
     "fails": "i_filter_command:"
   },
@@ -4318,5 +4318,13 @@
     "old": "                and config(root, \"remote.origin.promisor\", as_bool=True) != \"true\":",
     "new": "                and False:",
     "fails": "i_bring_promisor:"
+  },
+  {
+    "id": "i_filter_killed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    re.compile(r\"((?:error|fatal|warning): )(.*)( died of signal \\d+)\", re.DOTALL),",
+    "new": "",
+    "fails": "i_filter_killed:"
   }
 ]

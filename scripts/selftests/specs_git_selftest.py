@@ -31088,6 +31088,25 @@ exit 3
             check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True) + _first_line(r) + sb.quoted(r.stderr),
                   "i_filter_command_quoted: (%r, %r)" % (r.stderr, _first_line(r)))
 
+        # nor where a signal ended the filter, which git says in another message, alone or beside those; the number stays
+        for key in ("clean", "process"):
+            for command in ("kill -9 $$; : --pass=hunter2", "exec 0<&-; kill -13 $$\n: --pass=hunter2"):
+                up, origin, c = covered("filter-killed-%s-%d" % (key, len(command)))
+                c.git("config", "--unset", "filter.up.clean")
+                c.git("config", "filter.up." + key, command)
+                c.write(fu, "- [ ] one\n" * 5000)
+                r = subprocess.run(["git", "-C", c.path, "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                said = sb.quoted(r.stderr) + repr(went(lambda: sb.store_blob(c.path, fu)))
+                check(b"hunter2" in r.stderr and "hunter2" not in said, "i_filter_killed: a filter's command line is printed (%r, %r)" % (r.stderr[-400:], said))
+        for text, want in (("error: enc -k x died of signal 9\n", "error: '...' died of signal 9"),
+                           ("error: cannot run enc -k x: No such file or directory\n", "error: cannot run '...': No such file or directory"),
+                           ("fatal: cannot exec 'enc -k x': Permission denied\n", "fatal: cannot exec '...': Permission denied"),
+                           ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", "error: cannot fork() for '...': Cannot allocate memory"),
+                           ("error: cannot spawn enc -k x\n", "error: cannot spawn '...'"), ("error: waitpid for enc -k x failed: No child processes\n",
+                           "error: waitpid for '...' failed: No child processes"), ("error: cannot run gpg: No such file or directory\nfatal: no\n",
+                           "error: cannot run gpg: No such file or directory\nfatal: no"), ("a: b\nfatal: none of these\n", "a: b\nfatal: none of these")):
+            check(sb.quoted(text) == want, "i_filter_killed_words: %r, not %r" % (sb.quoted(text), want))
+
         # a local commit origin refused, over a filtered file: on the branch, and its remedy is safe to run
         up, origin, c = covered("filter-stranded")
         c.write(fu, "- [ ] one\n- [ ] two\n")

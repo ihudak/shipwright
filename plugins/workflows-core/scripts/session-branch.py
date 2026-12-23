@@ -282,15 +282,35 @@ def redact_text(text):
 QUOTE_CAP = 300  # characters of a git message a message of this script quotes
 
 
+# Where git's own messages name a command it ran, a filter's as the configuration has it, whole: the words before it, and
+# after it git's own again -- a system error's text, a signal's number.
+_SYSTEM_ERROR = "|".join(re.escape(os.strerror(n)) for n in sorted(errno.errorcode))
+_NAMES_COMMAND = (
+    re.compile(r"((?:external filter|subprocess|cannot exec) )'(.*)'()", re.DOTALL),
+    re.compile(r"(cannot (?:run|spawn|fork\(\) for) )(.*)(: (?:%s))" % _SYSTEM_ERROR, re.DOTALL),
+    re.compile(r"(cannot (?:run|spawn|fork\(\) for) )(?!.*: (?:%s))(.*)()" % _SYSTEM_ERROR, re.DOTALL),
+    re.compile(r"((?:error|fatal|warning): )(.*)( died of signal \d+)", re.DOTALL),
+    re.compile(r"(waitpid for )(.*)( failed)", re.DOTALL),
+    re.compile(r"(waitpid is confused \()(.*)(\))", re.DOTALL),
+)
+
+
 def without_commands(text):
     """<text>, what git printed, without the command of a filter it says failed, since a command line can hold a password:
-    of git's own messages, each of which opens with fatal:, error:, warning: or hint: at a line's start, what stands in the
-    quotes after `external filter` or `subprocess` goes, to the message's last quote, over the lines a command runs; and
-    what else stands between two of them, the shell's line that names the command among it, goes whole."""
-    if not re.search(r"(?:external filter|subprocess) '|(?:clean|smudge) filter '", text):
+    of git's own messages, each of which opens with fatal:, error:, warning: or hint: at a line's start, the command one
+    names goes (_NAMES_COMMAND), over the lines it runs, save a name that is one plain word, as gpg or ssh; and what else
+    stands between two of them, the shell's line that names the command among it, goes whole."""
+    def masked(m):
+        return m[1] + (m[2] if re.fullmatch(r"[\w./+-]+", m[2]) and "filter" not in m[1] else "'...'") + m[3]
+
+    if not re.search(r"(?:clean|smudge) filter '", text) and not any(shape.search(text) for shape in _NAMES_COMMAND):
         return text
-    said = re.split(r"^(?=(?:fatal|error|warning|hint): )", text, flags=re.MULTILINE)
-    return "\n".join(re.sub(r"(external filter|subprocess) '.*'", r"\1 '...'", m, flags=re.DOTALL).split("\n")[0] for m in said[1:])
+    out = []
+    for said in re.split(r"^(?=(?:fatal|error|warning|hint): )", text, flags=re.MULTILINE)[1:]:
+        for shape in _NAMES_COMMAND:
+            said = shape.sub(masked, said)
+        out.append(said.split("\n")[0])
+    return "\n".join(out)
 
 
 def quoted(said):
