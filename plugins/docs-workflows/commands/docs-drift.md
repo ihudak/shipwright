@@ -109,7 +109,7 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
    1. **`origin`**, by §4's origin test. `origin test 1` says that the clone has none.
    2. **The branch, before the fetch.** With no `origin`, it is the local `main`, then `master`, each tested as §4's opening tests it. Otherwise it is the name `read-only-repos` §3's chain gives, tested as that section says; an exhausted chain takes no local branch in its place.
    3. **No fetch**, and `how` says why: with no `origin`, `no-origin`; where `test -w '<clone>' && test -w '<clone>/.git'` fails (`read-only-repos` §1), `read-only`; where the origin test printed neither `origin test 0` nor `origin test 1`, `failed`.
-   4. **Otherwise ask `origin` for its branch, then fetch**, each in one Bash call a clone with a timeout of 65000 ms. The chain gives the name this clone recorded, which `origin` may have renamed since, so this call asks, writing nothing; `<branch>` is the chain's name, or nothing where it gave none:
+   4. **Otherwise ask `origin` for its branch, then fetch**, each in one Bash call a clone with a timeout of 65000 ms. The clone may have recorded no default branch, or one that `origin` has renamed since, so this call asks, writing nothing; `<branch>` is the name the chain's rung 1 gave, the one the clone recorded, and is nothing where rung 2 or 3 gave the name, which is a guess, or where the chain gave none:
 
       ```bash
       r=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 60 git -c credential.interactive=false -c safe.bareRepository=explicit -C '<clone>' ls-remote --symref origin HEAD 'refs/heads/<branch>' 2>/dev/null) && printf '%s\n' "$r" | python3 -I -X utf8 -c 'if 1:
@@ -122,7 +122,7 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
           print("branch " + h if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", h, re.ASCII) else "no branch")' '<branch>'
       ```
 
-      `branch <name>` gives the name: the chain's, where `origin` still has it, else the one its HEAD names. After `no branch` the clone has none. On anything else `origin` did not answer, and the chain's name stands. Where that leaves a name, make §4 step 2's fetch: `fetch exit 0` is `now`; any other exit, or no such line, is `failed`.
+      `branch <name>` gives the name: the recorded one, where `origin` still has it, else the one its HEAD names. After `no branch` the clone has none. On anything else `origin` did not answer, and the chain's name stands. Where that leaves a name, make §4 step 2's fetch: `fetch exit 0` is `now`; any other exit, or no such line, is `failed`.
 
    A clone these leave with no name is `no-default`. `branch` is the name, and `ref` is `refs/heads/<name>` with no `origin`, else `refs/remotes/origin/<name>`.
 

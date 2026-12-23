@@ -31,7 +31,7 @@ All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phas
 - **A clone of each code repository those pages name.** The run looks at the path the backlog records, and where nothing stands there, for a clone under `$REPOS_PATH` whose `origin` is the one the docs profile records. A clone it cannot find is a line in the report, never a question.
 - **`$SPECS_PATH`**, for a page that rests on an architecture decision record, which is read as the specs repository's default branch holds it. Without `$SPECS_PATH` the run leaves such a record uncompared, and a code repository it cannot then tell from the specs repository; it still compares the rest of each page's evidence, and says so on that page's line of the report. The run also files its cost and feedback there.
 
-**Each clone is fetched once, and nothing in it moves.** The run asks the clone's `origin` whether it still has the default branch the clone recorded, and takes the one `origin` names now where it has not. Then it fetches, each of the two for a minute at most, and reads committed files alone: no branch is switched, no file changes, and your uncommitted work is neither read nor touched. A clone it cannot fetch, or may not write to, is compared as it was last fetched, and the report gives the date of the newest commit it holds there. A clone with no `origin` is compared at its local `main`, or `master`.
+**Each clone is fetched once, and nothing in it moves.** The run asks the clone's `origin` whether it still has the default branch the clone recorded, and takes the one `origin` names now where it has not, or where the clone recorded none. Then it fetches, each of the two for a minute at most, and reads committed files alone: no branch is switched, no file changes, and your uncommitted work is neither read nor touched. A clone it cannot fetch, or may not write to, is compared as it was last fetched, and the report gives the date of the newest commit it holds there. A clone with no `origin` is compared at its local `main`, or `master`.
 
 **One question about the clones, at most.** Where a clone lies outside `$REPOS_PATH`, the run names it and asks whether to read it, leave it out or cancel. What rests on a clone left out is not compared, and the line of each page that names one says so.
 
@@ -130,6 +130,7 @@ For a page that was not compared, or not read, the report says why, and where so
 - **Images are not looked at.** A page's alt texts are read as sentences, and the page's line says how many images it holds.
 - **A run reads at most 20 pages**, in the backlog's priority order, the same ones first each time. Name unit ids to read others.
 - **A page is not read** where its change passes 10 files, 400 lines or 60,000 characters, where more than 200 files would have to be opened to tell, or where one file is above 1 MiB.
+- **Where a repository took another default branch and kept the old one, a clone made before that is compared at the old one.** The report names the branch each clone was compared at. `git remote set-head origin --auto`, run in that clone, brings its record up to date.
 
 ## Outputs
 
