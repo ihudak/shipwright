@@ -29,15 +29,15 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `overflow rule` → `overflow`
 - `After the merge` → `after-merge`
 - `Not pipeline nodes` → `not-pipeline`
-- `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `rule 3` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `Adaptive to outcome` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `rule 6` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `Surface` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `universal minimum` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `The routing graph (role-aware)` → `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `epics-precondition` or `after-merge`
-- `The remaining Epics are named` → `dev` or `after-merge`
+- `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `rule 3` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `Adaptive to outcome` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `rule 6` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `Surface` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `universal minimum` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `The routing graph (role-aware)` → `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `epics-precondition`
+- `The remaining Epics are named` → `dev`
 
 ## Parts of `next-phase-offer`
 
@@ -51,7 +51,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `dev` — needs `contract`, `routing-graph`, `epics-precondition`, `remaining-epics`
 - `epics-precondition` — needs `routing-graph`
 - `overflow` — needs `rule-3`, `surface`
-- `after-merge` — needs `contract`, `routing-graph`, `remaining-epics`
+- `after-merge`
 - `not-pipeline` — needs `rule-1`, `rule-3`, `rule-6`, `surface`
 
 Helper parts, each with no file of its own and never requested, come only with a part that brings them: `rule-1`, `rule-3`, `rule-6`, `surface`, `routing-graph` and `remaining-epics`.

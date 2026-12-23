@@ -33,15 +33,15 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `overflow rule` → `overflow`
 - `After the merge` → `after-merge`
 - `Not pipeline nodes` → `not-pipeline`
-- `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `rule 3` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `Adaptive to outcome` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `rule 6` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `Surface` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `universal minimum` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `The routing graph (role-aware)` → `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `epics-precondition` or `after-merge`
-- `The remaining Epics are named` → `dev` or `after-merge`
+- `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `rule 3` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `Adaptive to outcome` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `rule 6` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `Surface` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `universal minimum` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `The routing graph (role-aware)` → `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `epics-precondition`
+- `The remaining Epics are named` → `dev`
 
 ---
 

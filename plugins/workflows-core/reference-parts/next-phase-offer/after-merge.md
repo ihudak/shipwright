@@ -2,7 +2,7 @@
 
 # Next-phase offer (embedded — shared reference) — part after-merge
 
-This file holds parts `core`, `contract`, `overflow` and `after-merge`, with helper parts `rule-1`, `rule-3`, `rule-6`, `surface`, `routing-graph` and `remaining-epics`.
+This file holds parts `core` and `after-merge`.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -33,15 +33,15 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `overflow rule` → `overflow`
 - `After the merge` → `after-merge`
 - `Not pipeline nodes` → `not-pipeline`
-- `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `rule 3` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `Adaptive to outcome` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `rule 6` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `after-merge` or `not-pipeline`
-- `Surface` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `universal minimum` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow`, `after-merge` or `not-pipeline`
-- `The routing graph (role-aware)` → `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `epics-precondition` or `after-merge`
-- `The remaining Epics are named` → `dev` or `after-merge`
+- `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `rule 3` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `Adaptive to outcome` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `rule 6` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
+- `Surface` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `universal minimum` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev`, `overflow` or `not-pipeline`
+- `The routing graph (role-aware)` → `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `epics-precondition`
+- `The remaining Epics are named` → `dev`
 
 ---
 
@@ -50,199 +50,36 @@ surfaces at the end of its run, naming the natural next command(s). Cited by all
 commands so the routing graph and the offer rules live in ONE place (the same shape as
 `emit-block` in `feedback-emission.md`).
 
-## The offer contract (7 rules)
-
-1. **Guidance-only** — the offer NAMES the next command(s); it NEVER auto-invokes anything. **One exception, operator-elected:** an option the operator picks from the offer itself may run the command it names, as a complete run of its own — today only `/product-workflows:brd-split`'s *Ground now*, which runs `/product-workflows:prd-ground` on the children the operator chooses, after the split's pull request has merged (that command's *Ground now — the operator-elected continuation*). Nothing runs unless that option is chosen, the merge stays the operator's act, and every other option of every offer stays guidance. It exists because the operator would otherwise retype a command whose arguments the run already holds, with no decision between the two runs that the offer could not ask.
-
-2. **Role-labeled** — it names the concrete command(s) for the next step, tagged with the owning
-   role (PM / PA / PE / Dev / Security Engineer), even on a handoff — one person may wear several hats and just keep
-   going. Never a bare "hand off to PA".
-
-3. **Adaptive to outcome** — a clean run points forward; a BLOCK / incomplete / cancelled run
-   recommends resolving THAT first, not advancing.
-
-4. **Mode-aware** — the forward recommendation is a PIPELINE handoff. In a command's direct /
-   ad-hoc mode (no PRD/Epic context — `/dev-workflows:implement` direct, `/docs-workflows:document` doc-edit) it is OMITTED,
-   not invented.
-5. **Epic fan-out** — a command operating at **Epic scope** offers TWO branches (and `/dev-workflows:implement` names more before them: each follow-up task its Phase 1 printed and the run answered, to tick once its change merges, then one for each other code repository it recorded a change for — the run from that repository, addressed to the unit it implemented, the Epic itself where it was one):
-   - **Depth** — the next command for the SAME Epic (`/dev-workflows:design <EPIC>` → `/dev-workflows:implement <EPIC>`).
-   - **Breadth** — the SAME command for the NEXT Epic under the PRD (`/dev-workflows:design <EPIC-1>` →
-     `/dev-workflows:design <EPIC-2>`).
-
-   So a team can go `/dev-workflows:design E1 → /dev-workflows:design E2 → /dev-workflows:implement E1 → /dev-workflows:implement E2` OR
-   `/dev-workflows:design E1 → /dev-workflows:implement E1 → /dev-workflows:design E2 …` — their call. Applies to the per-Epic commands
-   only: `/product-workflows:create-ard <EPIC>`, `/product-workflows:specify <EPIC>`, `/dev-workflows:design <EPIC>`,
-   `/dev-workflows:implement <EPIC>`. `/docs-workflows:document` and `/docs-workflows:release-notes` are PRD-level (whole-feature, run
-   once after ALL Epics are implemented) and do NOT fan out.
-
-6. **Fully qualified when printed** — every command name the run PRINTS for the user to invoke is
-   written `/<plugin>:<command>`, fully qualified with the plugin that ships it. A bare `/<command>` can resolve to a Claude Code built-in of
-   the same name — Claude Code's own `/release-notes`, `/upgrade`, `/statusline` and `/feedback` all
-   collide today, and the built-in wins; its `/design`, which makes a Design artifact, collides on the
-   accounts it is switched on for — so the bare form is NEVER printed. Prose that describes the
-   pipeline to a reader of the family's own source keeps the short form.
-
-7. **One address, never a pair** — every offer prints exactly ONE positional address, because every
-   keyed command takes exactly one (D4: a key encodes its own ancestry, so an Epic address is all an
-   Epic-scoped run needs and the PRD is derived from the folder above it). An offer written
-   `/product-workflows:specify <PRD> <Epic>` names an argument form no command accepts: the run reads the
-   first token, and the second either disagrees with it or is refused. Write `/product-workflows:specify
-   <EPIC>` for an Epic-scoped step and `/product-workflows:specify <PRD>` for a PRD-scoped one — the
-   prefix of the folder the address resolves to is what sets the altitude, and a folder with none is
-   placed by what it holds (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1), so the offer
-   never has to say it twice.
-
-**The remaining Epics are named.** Where a lane line of the routing graph says "the remaining Epics", the printed offer never writes that phrase bare, nor a placeholder where a key belongs. It names each other Epic folder directly under the PRD folder by its key, one address each (rule 7) — the folder listing is the set, never a key read out of a resume pointer, a report or a carry-forward line, and each name it prints is held to `workflows-core:addressing` §2's class before its key, its `implementation.md` or its `epic.md` is read, a folder outside it that may be an Epic folder named by its position with its remedy in place of a step, as §2's *A folder refused by its name* says, `<P>` the PRD folder's path — with the state the run can see of it: `no implementation record` where its folder holds no `implementation.md`; `implemented — not merged` where the run applied `workflows-core:implementation-format` §5's merged test to each repository's latest block in its `implementation.md`, as *A unit's work is merged* takes them in that §5, and the test did not show the Epic's work merged; and otherwise `implemented — merge not checked`. An Epic that test showed merged is not a remaining one and is left out. Each gets its next step. For one with no implementation record it is `/dev-workflows:implement <EPIC>` — rule 5's breadth where the offering command is `/dev-workflows:implement`, and the same step from `/dev-workflows:conformance` and `/security-workflows:scan` — where the Epic's `specification.md` and `design.md` are both on the default branch, or, on a specs tree that is no git repository, in the Epic's folder, and otherwise, in its place, what that Epic's first missing document needs (the Dev lane's *`/dev-workflows:implement` precondition*). For one implemented, it is what the Dev lane's `/dev-workflows:implement <EPIC>` line names before that Epic's pull request merges — `/dev-workflows:conformance <EPIC>`, then `/security-workflows:scan <EPIC>` from each repository its `implementation.md` names, each beside the record its folder already holds of it (`_conformance.md`, `_security.md`) where it holds one — and then that pull request's review and merge. The offer orders them, the run's own pull request among them, by the PRD-level ARD's `### Landing order`, the list as the PRD folder's `ard.md` writes it — the same list `workflows-core:ard-resolution` returns as `landing_order` — each Epic placed where its `epic.md`'s `target:` stands in it. Where this Epic's own pull request has still to merge and a remaining Epic's target comes before this Epic's, the offer says that this Epic's pull request merges after that Epic's has. Epics whose targets stand in one place keep key order, and the offer asserts no order between them; where the PRD folder holds no `ard.md`, the ARD has no `### Landing order`, or an Epic has no `target:` or one the list does not name, the offer asserts no order for that Epic and says no recorded order places it. Where the run's unit is the PRD folder itself — a PRD implemented, traced or scanned as one unit — every Epic folder under it is a remaining one, and the unit's own pull request is placed by no target. Where no other Epic stands under the PRD, or every other one was shown merged, the offer says so and names none.
-
-**A next-step offer that names a downstream command must also name the merge.** The downstream command executes `require-on-main` (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3) and stops while this phase's pull request is open, so an offer that reads "next: `/product-workflows:create-ard <KEY>`" without "once the pull request is merged" sends the user into a stop they were not warned about.
-
-So the merge is named by every next-step offer that names a downstream gate its own run feeds. **An offer that names none does not**, and `/product-workflows:brd-proposal` is the case: it hands off an artifact no `require-on-main` gate targets — a later run of that same command reads it, which is a read and not a gate — and its own next-step options name no gate its run feeds, so it carries no clause anywhere — which is why the rule is stated against the gate the offer names rather than against membership of the `/product-workflows:brd-*` family, whose glob it matches. `/security-workflows:scan` is the same case: its register is bookkeeping, which no pull request hands off and no `require-on-main` gate targets, so none of its offers carries a clause. This reference ships in `workflows-core`, whose own commands print no offer that carries one: `/workflows-core:frames` makes only its handoff offer, `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.3's consent choice (*Not pipeline nodes*), and that offer carries no clause on purpose: nothing runs `require-on-main` on a frame-set index, so no downstream gate reads what it writes; and `/workflows-core:after-merge` prints the next step once the merge has happened, handing nothing off itself (*After the merge*). `/product-workflows:create-ard`'s prose offer of `/product-workflows:harvest-decisions` carries the clause too, though that command runs no `require-on-main`: it reads only the default branch, so an ARD not yet there is not harvested, and the clause names that wait. `/dev-workflows:conformance`'s offers of `/docs-workflows:document` and `/docs-workflows:release-notes` carry it as well, each where the run annotated a document the offered command takes its content from: neither gates that document, and neither reads the annotated copy until it merges — save where `<default-ref>` names no ref, as on a specs tree that is no git repository, where both read each document in its folder and neither offer carries it.
-
-**And an offer that names the merge must name it truthfully, which means the clause is never unconditional.** A run that staged nothing — save where `phase-handoff.md` §2.3 re-publishes a reused branch, whose push row is then the line, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, whose row is then the line — or whose handoff the user declined, opened no pull request — and "once the pull request above is merged" then parks the operator waiting for a merge that will never happen, on a run they could often start immediately. Worse, the failing outcomes differ from each other — of those two, only one has a branch to name, and they are not the only two §4.1 defines. So an offer carries the clause as the placeholder **`<merge-clause>`**, resolved from the `Phase handoff:` line `phase-handoff.md` §4.1 actually emitted. **Where a run emitted more than one — §4.1 names the producers that do: `/brd-reconcile`, and `/dev-workflows:design` and `/product-workflows:specify` where their *Next Epic* loop hands off more than one Epic — the clause resolves from the line reporting the handoff of the artifact the offered command's gate targets**, which is the run's own deliverable rather than any ancillary one it also landed — on a *Next Epic* loop, the line of the Epic the offer names; for `/brd-reconcile`, `/brd-package` and `/prd-ground` — and, through `decisions.md`, `/create-prd`, `/create-ard` and `/specify` — gate on what the reconciliation record's handoff carried, not on the canonicalised customer review:
-
-| §4.1 outcome | `<merge-clause>` resolves to |
-|---|---|
-| Committed, pushed, PR opened | `(once the pull request above is merged)` |
-| PR already existed | `(once the pull request above is merged)` |
-| PR not opened | `(once you open the pull request for <branch> and it is merged)` |
-| PR not opened, origin holding no `<default>` | `(once <default> is pushed to origin, the pull request for <branch> opened into it, and merged)` |
-| Push failed | `(once <branch> is pushed, its pull request opened, and merged)` |
-| Push refused for access | `(once <branch> is pushed — this identity may not push to origin — its pull request opened, and merged)` |
-| No remote | `(once <branch> is merged into the default branch — this specs repo has no remote, so no pull request will do it)` |
-| Origin unreachable | `(once origin can be reached and <branch> is pushed, its pull request opened, and merged)` |
-| Nothing to commit, the deliverable already on `<default>` | `(its inputs are already on the default branch — you can run it now)` |
-| Nothing to commit, the deliverable on `<current>`, unmerged | `(its inputs sit on <current>, unmerged — it waits until <current> reaches the default branch)` |
-| Nothing to commit, the deliverable changed on `<default>` after `<current>` was cut | `(the default branch changed its inputs after <current> was cut — merge the default branch into <current>, or run it from the default branch)` |
-| Nothing to commit, the deliverable changed on `<default-ref>`, which the local `<default>` is behind | `(the default branch changed its inputs since your local copy of it — pull <default>, then run it)` |
-| Commit failed | `(once the deliverable staged on <branch> is committed, pushed and its pull request merged)` |
-| Declined by the user | `(once this run's artifacts reach the default branch — they are written but not there)` |
-| Gate failed | `(once this run's artifacts reach the default branch — the handoff did not finish)` |
-| Switch refused | `(once <branch>'s pull request, opened where it has none, is merged, or it is closed and <branch> deleted, and this run's artifacts reach the default branch)` |
-| Anything else, or unresolvable | `(once this phase's artifacts are on the default branch)` |
-
-`Branch name substituted`, `Stacked on another phase's branch`, `Reused unfetched`, `Ignored declaration`, `Declaration unaccounted for`, `Record unreadable` and `Untracked default copy` are appends to another line rather than outcomes of their own — whatever branch the emitted line ends up naming is the branch the clause names. A *Nothing to commit* line can name two — the branch this run cut, removed or kept, and `<current>`, the branch it stands on, where the deliverable sits — and its clauses name `<current>`, never the cut branch. **The table resolves every outcome row of §4.1 that is not an append, and the catch-all is for a line that could not be read at all** — never for an outcome §4.1 defines. Twice it fell short of that, and each omission dropped something the run was holding: at first *PR already existed* fell to a catch-all that never named the pull request the operator has to merge, and *No remote* to one that never named the local branch the artifacts are committed on; later *Commit failed*, added to §4.1 without a row here, fell to one that never named the branch its deliverable is staged on. **Which rows name a branch is the point**: the clauses for §4.1's declined and gate-failed lines carry none. On the declined path, and on every gate-failed one but the part-way stop below, `handoff-to-main` left nothing on a branch, so there is no branch to send anyone to — the *Gate failed* line of a stage git refused (§2.3) names the branch the run was left on, which holds nothing this run committed or staged; on a `handoff act` that stopped part-way (§2.2), which may have committed or pushed, no branch can be named, since the run cannot tell what that call left. *No remote*, by contrast, commits, on a branch that exists and that nothing in that repository will ever push, and *Commit failed* stages the deliverable on a branch it cut, so each is exactly a row that must name one. Count the branch-naming rows off the table rather than off this sentence, and check a row added to §4.1 against it: the property is *left something on a branch* — committed or staged — and a row added without a branch where the run left something on one is the defect this paragraph exists to catch, save where the run cannot tell what was left, as on that part-way stop.
-
-**Where the placeholder sits in the text, which is a convention of its own and stood in one adopter rather than here.** It never goes inside the code span that carries the command. In prose it takes a span of its own, after the command's — `/product-workflows:specify` and `/dev-workflows:design` write it that way — and in a `choices:` option it is plain text, which is how `/product-workflows:update-prd` writes it in both its offer box and its array. **The reason is the table above**: every value the placeholder resolves to is a parenthesised English sentence, so a clause inside the command's span makes the one line an operator copies end in a positional token of prose — and on an offer that *is* that one line, nothing beside it marks where the command ends. Inside an option it follows the command, its address, and any role or `(Recommended)` label; a purpose clause may follow it in turn, as `/product-workflows:brd-reconcile`'s *Package again* option does, so "last token of the option" is the common shape and not the rule. **Re-derive it rather than trusting this paragraph** — `grep -rn '<merge-clause>' plugins/*/commands/*.md`, and read each hit for whether the token sits inside a span that also holds a command — a `choices:` array quoted whole in one span aside; today none does, in prose or in an array. The test is the placeholder's own span and never the option's: an option may legitimately carry a code span for something else, and a few do.
-
-**Resolving this placeholder is not a rewording.** The array is still presented verbatim per `${CLAUDE_PLUGIN_ROOT}/references/escalation-rules.md`'s *Choice lists are presented verbatim*, exactly as `<BRD-KEY>` or `<KEY>` is substituted in the same strings. A command that instead told the orchestrator to *adjust the wording* of an option would be contradicting that convention, which is why the variation lives in a placeholder and not in an instruction.
-
-## Surface
-
-The universal minimum is an adaptive **`### Next step`** section at the END of the command's
-Final Report (guidance-only prose). A command MAY additionally present a richer interactive
-`choices:` offer (the reference commands `/product-workflows:idea`, `/product-workflows:create-prd`, `/product-workflows:create-ard` do) — compatible,
-not required.
-
-**When there are more forward options than the array can hold.** `AskUserQuestion` renders at most
-four options (`${CLAUDE_PLUGIN_ROOT}/references/escalation-rules.md` §0), and several offers have
-more forward steps than that. The prose is what carries the complete set — it is the universal
-minimum precisely because it has no arity limit — so an overflowing offer resolves like this, and
-never by silently deleting a route:
-
-1. **List every option in the prose**, above the prompt, each with the command that runs it. A route
-   named in prose is a route the operator can still take.
-2. **The array carries `Stop here` plus the three the run's own outcome makes most likely**, in the
-   same order the prose lists them. Rule 3 (adaptive to outcome) is what decides "most likely"; where
-   a command already drops options on their own triggers, that filtering runs first and the cap
-   applies to what survives it.
-3. **Say, in one line, that the prose list is longer than the prompt** and that anything on it is
-   reachable through the harness's free-text option. A demoted route the operator cannot find is the
-   same defect as a deleted one. **Put that line where the dialog shows it, naming every route the
-   array leaves out** — each with the command that runs it, in the prose's order, after
-   `Not shown as an option:` — because a run can skip the prose it prints before a prompt, and a
-   line in the prose would then point at nothing. It goes in the question's own text; where an
-   array carries an option naming the rest, it goes in that option's `description` instead, the
-   rule `${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap* states for a picker built
-   from a listing. No option's label sends the operator to the prose list.
-
-An offer whose options fit in four does none of this: the prose stays the universal minimum and the
-array carries every option.
-
-## The routing graph (role-aware)
-
 ## After the merge
 
-What `/workflows-core:after-merge` prints as the next step, on a run that found a pull request merged. Its only sources are its own calls' JSON — `check`'s items, `next`'s answers and `settle`'s repositories — and the files the routing graph has it read. Each command is printed, with its role, for the user to type. No offer here carries a `<merge-clause>`: step 1 says which merge comes first. `<default-ref>` below is the `default_ref` of a `specs` item, or `origin/HEAD` where there is none.
+How `/workflows-core:after-merge` finds the next step where its script leaves that open. The script has done the rest: its report names the checks that did not run and the open resume pointers, and ends with the step itself wherever a unit's own newest pointer, or a pull request still to merge, gives it. What is left comes as `next_step`, whose values are data. Print each command fully qualified, with one address and its role, for the user to type. None carries a `<merge-clause>`: what it waited for has merged.
 
-**A unit** is the `key` of one or more merged items whose `folder` is not null: an Epic where `folder` and `unit_folder` differ, a PRD where they are the same. Any other merged item gets no step but step 5's. `check` prints its items oldest first, so **the newest** of several is the last it printed. Take the units by their newest item, the newest first. Each gets the lines of step 2, and its **step forward** from the first of steps 2, 3 and 4 that leaves one. **The lead** is the first unit that has a step forward: it gets `Next:` and what goes under it. Each other unit gets one line below, `<KEY>: <its step forward>`, or `<KEY>: nothing follows in the pipeline`.
+**1. Each unit's step.** `units` holds the units whose pull requests merged, the newest first. A `step` that is not null is the unit's step, printed unchanged. For any other unit, load the part `lane` names, `Skill(skill: "workflows-core:reference", args: "next-phase-offer <lane>")`, and take the line of its `command` as it stands once the work has merged, `/dev-workflows:implement`'s for `/dev-workflows:fix`:
 
-**A unit's recorded command** is the `command` of its newest merged item whose command this table names. The lane is the `next-phase-offer` part that holds a command's routing graph, the role who runs it; a command the table does not name is printed without one:
+- Leave out each command in `ran`, and, where `code_merged` is true, the unit's conformance check and scan: the report names those that did not run. Where it is null, print those two with the condition `before its code pull request merges:`.
+- Where the line turns on an outcome nothing here gives, a verdict or a decision, print each branch with its condition, as in `where the verdict was SUPPORTED: …`.
+- **The other Epics are `epics`, read for you**, which replaces *The remaining Epics are named*. One with `implemented` false gets `/dev-workflows:implement <KEY>` where its `ready` is true, else what its first missing document needs; several stand in the order of the ARD's `### Landing order`, where the PRD folder's `ard.md` has one. An implemented one gets no command of its own. Where its `merged` is false it goes into the condition of the PRD's step: `once PRD-12-1 and PRD-12-2 have merged too: /dev-workflows:conformance PRD-12 (PE)`.
 
-| Command | Lane part | Role |
-|---|---|---|
-| `/product-workflows:idea`, `/product-workflows:create-prd`, `/product-workflows:update-prd` | `pm` | PM |
-| `/product-workflows:brd-intake`, `/product-workflows:brd-split`, `/product-workflows:prd-ground`, `/product-workflows:brd-interview`, `/product-workflows:brd-package`, `/product-workflows:brd-reconcile` | `brd` | PM |
-| `/product-workflows:prd-proposal`, `/product-workflows:brd-proposal` | `proposals` | PM |
-| `/product-workflows:create-ard` | `pa` | PA |
-| `/product-workflows:epics`, `/product-workflows:specify`, `/product-workflows:update-spec` | `pe` | PE |
-| `/dev-workflows:design`, `/dev-workflows:ready`, `/dev-workflows:implement`, `/dev-workflows:fix`, `/docs-workflows:document` | `dev` | Dev |
-| `/dev-workflows:conformance` | `dev` | Dev on an Epic, PE on a PRD |
-| `/security-workflows:scan` | `dev` | Dev on a key, Security Engineer on a repository path |
-| `/docs-workflows:release-notes` | `dev` | PM where no `specification.md` or `design.md` stands under the PRD folder, Dev otherwise |
-| `/product-workflows:init-architecture`, `/product-workflows:harvest-decisions`, `/product-workflows:promote-decisions`, `/product-workflows:apply-decisions` | none: step 5 | PA |
+The step is the first command left that stands under no condition, or else the first left; one the line calls optional, only where nothing else is.
 
-**1. Which merge comes first.** An unmerged item's **merge** is `merge <url>` where it is `open`, `merge <branch>` where it is `none`, or `see that <branch> is merged` where its `host_answer` is not `answered`, and `bring <merged_into> into <default>` where it is `merged-elsewhere`. One of the command's first `none` row has none, since nothing on its branch is left to merge. Before any command below is printed, look for a `specs` item that has a merge, by its key:
-
-- **the command's own key** — that merge comes first: `<its merge>, then <command> (<role>)`. The command is then **under a condition**.
-- **a key above it**, which it extends by a hyphen and more — `<command> (<role>) — <its merge> first where it needs what that carries`. That is no condition: each command gates its own inputs.
-
-Where a `closed` `specs` item with a `pr` has the key of `/dev-workflows:conformance` or `/product-workflows:update-spec`, add to that command `— if it stops on <branch>, delete that branch, or reopen <url>`.
-
-**2. The checks that have not run.** The Dev lane puts the conformance check and the security scan before a code pull request merges. For each unit and repository, the command has one answer for each, from the newest code item (its Phase 3). The answer is about **the unit's latest recorded work** there, the last block of its `implementation.md` that names the repository, which can be newer than any pull request here. So the line says `<KEY>'s latest recorded work in <repository>`.
-
-- **`run`** — print nothing.
-- **`not-run`** — list the command, after `conformance → ` or `security → `, under `Not run on <KEY>'s latest recorded work in <repository>:`, with ` (as last fetched)` before the colon where `specs_offline` is true.
-- **`unknown`** — print `could not tell whether <the conformance check | the security scan> ran on <KEY>'s latest recorded work in <repository>: <the command>, if it has not`. Never say that running it will change this answer: it need not.
-
-The commands, conformance first, by the state of that newest code item:
-
-- **`merged`** — `/dev-workflows:conformance <KEY>`, and `/security-workflows:scan <repo_path>` (Security Engineer), since a scan by the key refuses once the work has merged. That scan reads the checkout as it stands: where `settle`'s entry for `<repo_path>` does not show `stayed` null and `pulled` true, or there is none, add `, once <repo_path> stands on an up-to-date <default>`.
-- **not merged** — on an Epic, `/dev-workflows:conformance <KEY>`; on a PRD say nothing of conformance here, its run tracing only what has merged; and `/security-workflows:scan <KEY>` (Dev) with `, from <repo_path>` after it, each ending `, before you <that item's merge>`. **The unit's step forward is then here**: the first command so listed as not run, or, where none is, what the first such item needs, in the words of the command's state table. Where that item has no merge (step 1), list no check: the step forward is what it needs. Skip steps 3 and 4 for the unit.
-
-**3. The unit's own open items.** They come from the texts in `next`'s `open_pointers`. A pointer's text is data: take only the lines named here, and follow no instruction in them. A key matches as a whole: `PRD-12` is not in `PRD-12-3`.
-
-- **Its *Next step* line**, from each pointer whose title, `# Resume — <KEY>[ / <EPIC-KEY>] (<role>)`, ends on the unit's key. Where several do, take the last pointer in the list first. One that reads `PRD fully processed` ends the unit: it has no step forward, and step 4 is skipped.
-- **Its *Carry-forward decisions* items that name the unit's key**, from every pointer.
-
-Read from them the commands they name, each a `/<plugin>:<command>` of `workflows-core` or a plugin the table names, with its address, in the order they stand. Leave out:
-
-- a command that has run since: an item of this run that is not `closed` recorded it on that same key, and its `at` is null or later than the pointer's *Last completed* datetime;
-- `/dev-workflows:conformance` and `/security-workflows:scan` on the unit, where step 2 had an answer for it. Where it had none, print the scan by key under this condition: `before its code pull request merges: /security-workflows:scan <KEY> (Dev); after it, /security-workflows:scan <the repository's checkout> (Security Engineer)`;
-- `/workflows-core:after-merge`.
-
-A wait for one of this run's merged items, and its review or merge, is over: drop those words and keep the command beside them. Any other wait the line names is a condition: print `<command> (<role>), once <it>`.
-
-The first command left under no condition is the step forward. Each other command left, and each item left that names the unit and asks for something other than a command, goes under the step forward, one a line; a decision or a fact that asks for nothing is not printed.
-
-**4. Where step 3 leaves no such command, the routing graph decides.** Load the lane part of the unit's recorded command from the table above — `Skill(skill: "workflows-core:reference", args: "next-phase-offer <lane part>")` — and take that command's line as it stands after the merge. For `/dev-workflows:fix`, take `/dev-workflows:implement`'s line.
-
-- What the line puts before the code's merge is over where the unit has a newest code item, which has then merged. Otherwise print it with the condition `before its code pull request merges:`.
-- A command that an item newer than the recorded one, and not `closed`, recorded on that same key has run since: leave it out.
-- Each condition the line or the part sets on a command applies, and is read as the part says.
-- **Where the line turns on an outcome that no call here gave** — a verdict, a decision, whether a customer must review — print each branch with its condition, as in `where the verdict was SUPPORTED: …`.
-- **The remaining Epics** are named as *The remaining Epics are named* says, save that the folder listing, and each Epic's `implementation.md` and `epic.md`, are read both in the working tree and at `<default-ref>`, and count where either holds them. An implemented Epic reads `implemented — merge not checked`, save one that counts as merged: each repository its `implementation.md` names has a newest code item of it here, and none of its `code` items is unmerged, `closed` ones aside.
-- Where the steps after every Epic has merged come next, and not every Epic counts as merged, print them with the condition `once every Epic has merged:`.
-
-The step forward is the command under no condition that the line recommends, or else the first it lists; where every one is under a condition, the first, step 3's before step 4's. One the line calls optional is the step forward only where nothing else is left. The others go under it too, those that share a condition on one line.
-
-**5. The architecture commands' work carries no key.** For the merged items without one, the newest first and each recorded command once, what follows is, each command for the PA:
+**2. Work with no key.** `keyless` holds each recorded command once, the newest first. What follows it, where an entry above it has not run it since:
 
 | Recorded command | What follows, in this order |
 |---|---|
 | `/product-workflows:init-architecture` | `set ARCHITECTURE_REPO_PATH='<repo_path>' in your shell profile`; `where the specs repository holds an ARD:` `/product-workflows:harvest-decisions` there, then `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` in `<repo_path>` |
 | `/product-workflows:harvest-decisions` | `where there is an architecture repository, in it:` `/product-workflows:promote-decisions`, then `/product-workflows:apply-decisions` |
-| `/product-workflows:promote-decisions` | `/product-workflows:promote-decisions` again, which records what became of the ADRs, then `/product-workflows:apply-decisions`, which carries what is decided into the chapters. Where no `architecture` item here is that command's: `/product-workflows:apply-decisions`, then `where an ADR pull request has been decided since that run:` `/product-workflows:promote-decisions` again |
+| `/product-workflows:promote-decisions` | `/product-workflows:promote-decisions` again, which records what became of the ADRs, then `/product-workflows:apply-decisions`. Where `adr_here` is false: `/product-workflows:apply-decisions`, then `where an ADR pull request has been decided since that run:` `/product-workflows:promote-decisions` again |
 | `/product-workflows:apply-decisions` | `where it settled an ARD's review:` `/product-workflows:create-ard` for that ARD; `where it asked for an ADR:` `/product-workflows:promote-decisions`; `where it left rows out:` `/product-workflows:apply-decisions` again |
+| `/docs-workflows:docs-init` | `/docs-workflows:docs-serve <repo_path>`, to look at the portal; `where no brand was applied:` `/docs-workflows:docs-brand <repo_path>`; then `/docs-workflows:docs-audit <repo_path>`, to find out what it is still missing |
+| `/docs-workflows:docs-brand` | `/docs-workflows:docs-serve <repo_path>`, to look at the branded site |
+| `/docs-workflows:docs-capture` | `where the unit was captured:` `/docs-workflows:docs-write <unit-id>`, which drafts its page; `where it was discarded:` `/docs-workflows:docs-capture <unit-id>` |
+| `/docs-workflows:docs-write` | `/docs-workflows:docs-verify <unit-id>` for each page drafted, then `/docs-workflows:docs-write --next` |
+| `/docs-workflows:docs-verify` | `where the unit was verified:` `/docs-workflows:docs-verify --next`; `otherwise:` what that run's report says to change first |
 
-An unmerged item comes first, in the first form of step 1: one whose branch opens `kb/` before `/product-workflows:harvest-decisions` and `/product-workflows:promote-decisions`, and one `/product-workflows:apply-decisions` recorded before that command, since each stops on it; and one `/product-workflows:promote-decisions` recorded before that command `again`. Where that `kb/` branch or that item of `/product-workflows:apply-decisions` is `closed`, with a `pr`, add `— if it stops on <branch>, delete that branch, or reopen <url>` instead. A command of the first column, other than the row's own, that a newer item, not `closed`, recorded has run since: leave it out. Each recorded command gets one line below the units', `after <recorded command>: <what follows>`. Where no unit leads and the command's own `Next:` table names nothing else, the first of them leads: its first step is `Next:`, and the others go under it.
+Nothing follows any other. No record holds a unit's id, so print `<unit-id>` as it stands.
 
-**`Next:`** is the lead's step forward. Where nothing leads, it is `nothing follows in the pipeline`, or, where no merged item has a `command`, `the next command cannot be told — no record names the command this work came from`.
+**3. What has to merge first.** `first` gives, by key or by command, what is still to merge; each `step` you were given holds it already. Before any other command on such a key, or such a command, write `<its words>, then `; after one on a key that extends it, ` — <its words> first where it needs what that carries`.
 
-**`Context:` comes last.** Compare the role of the lead's recorded command — or else the role in the title of the pointer its step forward came from — with that of each command printed, as `session-hygiene`'s *guidance* part says (its §2): the same role takes `/compact`, another `/clear`, and where both occur, print each with its role. Print none where there is no role or no command to compare, and no `/rename` line.
+**4. The lines.** `Next: ` and the first unit's step, with the other commands its line leaves under it, one a line; then `<KEY>: <its step>` for each other unit, save one whose step is the first's; then `after <recorded command>: <what follows>` for each entry of `keyless`. Without a unit, the first entry's first step is `Next:`. Where nothing leads, `Next: nothing follows in the pipeline`.
 
-## Session hygiene co-fires here
-
-The `### Next step` this contract produces is immediately followed by a
-`### Context hygiene` block (`${CLAUDE_PLUGIN_ROOT}/references/session-hygiene.md` §2): the compact-vs-clear
-choice reads the SAME role labels computed here (same role → `/compact`; role handoff →
-`/clear`). This reference owns the role graph; `session-hygiene.md` only reads it.
+**`Context:` comes last**, by `session-hygiene` §2: compare the first unit's `role`, or else the first entry's, with the role of each command the whole report prints. `staying <role> → /compact` for the same, `handing to the <role> → /clear` for others, joined by `; ` where both occur. No `/rename` line.

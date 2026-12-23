@@ -3,42 +3,44 @@
 
   after-merge.py record --repo <path> --branch <branch> --kind <specs|code|docs|architecture> --command <command>
                         [--pr <n>] [--url <url>] [--key <KEY>]
-  after-merge.py check [--key <KEY>] [--specs <path>] [--fallback] [--cwd <path>]
-  after-merge.py settle --plan <file> [--specs <path>]
-  after-merge.py pointers --specs <path> --folder <folder> [--folder <folder>]...
-  after-merge.py prune --specs <path> --folder <folder> [--folder <folder>]...
-  after-merge.py next --specs <path> --folder <folder> --unit-folder <folder> --repo-slug <slug> --repo-path <path>
-                        [--branch <branch> --merge-commit <commit>]
+  after-merge.py check [--key <KEY>] [--specs <path>] [--cwd <path>]
+  after-merge.py settle --plan <file>
+  after-merge.py prune --plan <file>
   after-merge.py --selftest
 
 record writes the record of one pushed branch (opened_prs.py, which says where and in what shape). A handoff calls
 it after its push; a later record of the same branch of the same origin replaces the earlier one. host and slug are read
 from <path>'s origin by specs-git.py's owner_repo_of, never its URL; --url is kept through specs-git.py's redact_url. An
 empty --pr, --url or --key counts as not given. specs says whose the key is: the specs repository $SPECS_PATH names, as
-opened_prs.py's specs_name gives it, or null where that is no repository's top level. head is the commit that was pushed: the
-local branch's, which is what a push sends, or origin's where that one holds it, as it does where the handoff pushed
+opened_prs.py's specs_name gives it, or null where that is no repository's top level. head is the commit that was pushed:
+the local branch's, which is what a push sends, or origin's where that one holds it, as it does where the handoff pushed
 nothing and an earlier push went further. Origin's alone would not do: in a clone of one branch no push moves that ref.
 It is null where neither is here. Neither null fails a record. In a specs handoff made by hand that pushed nothing, a
 commit of session files that is here alone is taken for the pushed one: merged by hand without it, the branch reads as
 not merged.
 
-check asks what became of each recorded pull request, and changes nothing but the refs its fetch updates: the default
-branch's and the recorded branches', and in the specs repository those of the plugin's branches and the session branch,
-which next reads. No call deletes a tracking ref but settle, and it the ref of a branch it has finished with. It prints
-{"items": [...], "skipped": [{"path", "reason"}], "elsewhere": [{"specs", "records"}], "fallback": bool, "session_pr":
-<url or null>, "specs_offline": <bool or null>}. The items stand oldest at first; with --fallback, the specs set's
-first, then the code set's, the oldest block's first. An item is a record, its path included, its pr and url those of
-the pull request found, null where the hosting service has none, and the fields below. A record that names a number is
-asked about by it. Any other is asked about by its branch's name, which can have had a pull request before. One whose
-head holds the record's is this push's. Of the others, one whose merge the record's head was cut from is passed over,
-and so is one that had closed when the record was written, give or take five minutes for two clocks: of a clock that is
-hours behind, one closed without merging can still be taken for this push's. A number is the record's own push's: where
+The other three are one run of the command. check asks what became of each recorded pull request and what the merged work
+left open; settle cleans up; prune opens the pull request that deletes superseded resume pointers. What the run knows is
+its plan, a file in the temporary directory (TMPDIR's) that check makes and the next calls read and add to; EMPTY names
+its fields. after_merge_report.py puts it in words. check prints {"plan": <the file>, "asks"}, the others {"asks",
+"report", "next_step"}: the questions to ask now, the whole report so far, and what the caller needs where it has to find
+the next step itself, else null.
+
+check changes nothing but the refs its fetch updates: the default branch's and the recorded branches', and in the specs
+repository those of the plugin's branches and the session branch, which can hold a unit's records. No call deletes a
+tracking ref but settle, and it the ref of a branch it has finished with. --specs names the specs repository, $SPECS_PATH
+where it is not given. The plan's items stand oldest at first. An item is a record, its path included, its pr and url
+those of the pull request found, null where the hosting service has none, and the fields below. A record that names a
+number is asked about by it. Any other is asked about by its branch's name, which can have had a pull request before. One
+whose head holds the record's is this push's. Of the others, one whose merge the record's head was cut from is passed
+over, and so is one that had closed when the record was written, give or take five minutes for two clocks: of a clock that
+is hours behind, one closed without merging can still be taken for this push's. A number is the record's own push's: where
 the record of a later push could not be written, the earlier one stands and speaks for its own push alone, and settle
 keeps the branch for the commits that are on no default branch yet.
   state         merged (into the default branch, or into another while the default branch holds the work too),
                 merged-elsewhere, open, closed, or none: nothing shows it merged. closed with a null pr is a recorded
-                branch with no pull request that stands neither here nor on origin, by a fetch that succeeded:
-                nothing is left to check, and nothing shows that it was merged
+                branch with no pull request that stands neither here nor on origin, as origin itself says: nothing is
+                left to check, and nothing shows that it was merged
   evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
                 did, on the local branch or else origin's, or, where neither is here, the record's head did. git
                 answers merged or none alone. It is git too, with host_answer answered, where there is no pull request
@@ -52,6 +54,7 @@ keeps the branch for the commits that are on no default branch yet.
                 not asked again), malformed (not what was asked for) or unsafe-base (it did answer, but the pull
                 request's base is a branch name no command may hold)
   merged_head   the head commit the hosting service merged; null in any other case
+  merged_at     when it merged, by the hosting service; null in any other case
   later         on a branch with no pull request, how many commits it has, here or on origin, that the default branch
                 lacks; where it was merged by hand, those whose content is there, and head's own, aside. 0 on any other
   merged_into   the branch it merged into, or null. Where that is not the default branch, state is merged only where
@@ -67,59 +70,81 @@ keeps the branch for the commits that are on no default branch yet.
                 origin did not answer, and git's side then reads that ref
   offline       true where origin did not answer or the fetch failed, so git's side is as old as the refs held
   folder, unit_folder   the PRD or BRD folder of the unit key names, and the unit's own, which is the same save for an
-                Epic: relative to --specs, on its default branch as last fetched, as pointers and next take them. Null
-                without --specs or a key, where the record does not say whose its key is (specs, on a record of any
-                kind but specs), and where the unit's folder could not be placed on that branch: no folder asserts the
-                key, or several do, or the one that does has a name no command may hold, or is an Epic's under no
-                other folder, or git failed there
-With --specs, a record of another specs repository is no item: nothing is asked or fetched for it, and it stays. Two
-names that differ in case alone are one repository's; a repository renamed on its host is another by its new name.
-elsewhere names those there are, by specs, that repository's host/slug, or its path where its origin is one, each with
-its records, {"branch", "path"}; with --key, that unit's and those under it alone.
---key takes the records of that unit and of every unit under it, and the open ones above it. A skipped entry is a
-record that cannot be read, whose checkout is not here, or whose default branch neither the checkout's origin/HEAD nor
-origin itself names.
-A fork's pull request is never taken for the branch's own. --specs names the specs repository, which is then fetched
-whether or not a record is of it: specs_offline is true where that fetch failed, and null without --specs. session_pr
-is its session branch's open pull request where session-branch mode is on.
+                Epic: relative to the specs repository, on its default branch as last fetched. Null without one or a key,
+                where the record does not say whose its key is (specs, on a record of any kind but specs), and where the
+                unit's folder could not be placed on that branch: no folder asserts the key, or several do, or the one
+                that does has a name no command may hold, or is an Epic's under no other folder, or git failed there
+Beside the items: a record of another specs repository is none, and nothing is asked or fetched for it; it stays, and
+elsewhere names it, by specs, that repository's host/slug, or its path where it has no hosted origin, with its records,
+{"branch", "path"}; with --key, that unit's and those under it alone. Two names that differ in case alone are one
+repository's; a repository renamed on its host is another by its new name. --key takes the records of that unit and of
+every unit under it, and the open ones above it. skipped holds {"path", "reason"} for each record that cannot be read,
+whose checkout is not here (gone is true then), or whose default branch neither the checkout's origin/HEAD nor origin
+itself names (fix is the command that sets it). A fork's pull request is never taken for the branch's own. The specs
+repository is fetched whether or not a record is of it: specs_offline is true where that failed, and null where there is
+none, or none with an origin. session_pr is its session branch's open pull request where session-branch mode is on.
 
---fallback takes no record. Its items, each with a null path, are the merged branches of three known sets, save a branch
-whose record is another specs repository's:
-  specs   --specs' local branches with a plugin prefix
-  code    the local branches of --cwd's repository (default: the working directory) that an implementation.md under
-          --specs names for it
+Where no record of the run's own can be checked, the items are the merged branches of three known sets instead, in the
+order they merged, each with a null path, save a branch whose record is another specs repository's; fallback is true then:
+  specs   the specs repository's local branches with a plugin prefix
+  code    the local branches of --cwd's repository (default: the working directory) that an implementation.md in the
+          specs repository names for it, on its default branch or in its checkout
   docs, architecture   the branch checked out in $DOCS_PATH (default /workspace/docs), in --cwd where it holds a docs
           profile, and in $ARCHITECTURE_REPO_PATH, save the default branch
 A branch whose tip is on the default branch is skipped where git alone answered: a merge leaves it so, and so does a
-branch with no commit of its own.
-Nothing proves Shipwright made one, so the caller asks before it acts on them. A branch cut again under the name of a
-merged pull request is among them too, since no record says when it was pushed: settle keeps it for its commits. at is
-null, and so is command save in the code set. specs is --specs' own, where its keys and records were read.
+branch with no commit of its own. Nothing proves Shipwright made one, so the caller asks before it acts on them. A branch
+cut again under the name of a merged pull request is among them too, since no record says when it was pushed: settle keeps
+it for its commits. at is null, and so is command save in the code set. specs is the specs repository's own name.
 
-settle takes check's JSON from <file> and brings each repository with a merged item back. Where the checkout stands on
-the default branch, or on a merged branch it can leave, settle fetches, fast-forwards the local default branch and
-switches to it; then it deletes the merged branches and removes their records. A closed item loses its record alone,
-and any other item changes nothing. The file is data: an item that check would not print, whose record or checkout is no
-longer the one checked, or whose default branch origin/HEAD contradicts, is skipped. It prints {"repos": [...],
-"skipped": [{"path", "reason"}]}, a repo being:
-  repo_path, kind   repo_path is as the plan first spells it; kind is specs for any checkout of --specs' repository
+looked holds what the merged units left open, read before anything is cleaned up, since settle uses up the records by
+which a later run would find them: their folders' open resume pointers, the Epics of those folders, and which checks have
+not run on a unit's work in one repository. It writes nothing and fetches nothing, so an object a partial clone lacks can
+make an answer unknown. The records are read where a run can have left them: at the specs repository's default branch, at
+the local branch of that name, at every branch with a plugin prefix and, where session-branch mode is set, at the session
+branch, each here and on origin where origin still has it. They are the unit's implementation.md; the _conformance.md
+(Code checked) of its folder and of each folder above it up to the PRD's, whose record covers its Epics; and, for scans,
+the unit's _security.md and the run records under security/<slug>/runs/ (security-register-format §2), in both the kinds
+scan and import. A scan of part of the repository settles nothing. Where a run record holds the scan a block of
+_security.md names, by its folder, that record decides and not the block, which does not say what was scanned. Another
+unit's change scan counts only where the change it read holds the work. For each unit and repository, conformance and scan
+are, of the commits those records name for the repository, against the commit of the unit's latest implementation.md block
+there:
+  run      one of them holds that commit; or the merge commit; or the unit's work, by content, as a squash or a rebase does
+  not-run  none is named, or each is shown to be of older code: an ancestor of that commit, or of what the default branch
+           was before the merge commit; or a commit whose work that commit's parent holds and which lacks that commit's own
+           change
+  unknown  git cannot tell; or no block names the repository, or the latest one cannot be told; or a record cannot be read,
+           or session-branch mode is set and its branch is not here, where the answer would be not-run
+The merge commit is used where it is here, the latest block's branch is the merged one, and that block was pushed and
+written before the merge. A pointer written and not yet committed is not seen.
+
+settle brings each repository with a merged item back. Where the checkout stands on the default branch, or on a merged
+branch it can leave, settle fetches, fast-forwards the local default branch and switches to it; then it deletes the merged
+branches and removes their records. A closed item loses its record alone, and any other item changes nothing. The plan is
+data: an item that check would not have put there, whose record or checkout is no longer the one checked, or whose default
+branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skipped": [{"path", "reason"}]}, a repo being:
+  repo_path, kind   repo_path is as the plan first spells it; kind is specs for any checkout of the specs repository
   switched      whether the checkout was moved to the default branch
   stayed        why it was not, or null where it stands on the default branch
   stopped       false where it stays by choice, on a branch that is not merged or holds commits the merge did not take,
                 or on none: nothing is pulled, and the merged branches beside it still go. True where something
                 stopped it (an operation in progress, uncommitted changes, another run open there, git's refusal):
                 nothing there is deleted, and every record of a merged branch stays
+  way           where something stopped it, what the user does about that before a later run
+  default_at, finish   the other worktree the default branch is checked out in, where that stopped the switch, and the
+                commands that finish from there, where git would take them: no later run can
   pulled, pull_error   whether the fetch succeeded and the local default branch holds what it brought, whatever became
                 of the switch; and why not. Both are null where nothing was to be pulled
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
                 record or configuration left behind, a session file's trouble
-  branches      {"branch", "deleted", "kept", "ahead", "command", "record"} each: kept says why the branch is still
-                here, null where it was deleted or was not here at all; ahead counts the commits that keep it: those
-                neither the merged head nor the default branch holds, or that the default branch lacks where git
-                alone answered. It is 0 where those together change nothing that branch lacks, as after a squash or
-                for a merge commit of no work, and where check could not fetch that branch: kept says which. command
-                is the git branch -D to offer for a branch that stays in the first of these two, or that git shows
-                merged and branch -d refused; record is removed or kept, or null where there was none
+  branches      {"branch", "deleted", "kept", "ahead", "session", "command", "at", "record"} each: kept says why the
+                branch is still here, null where it was deleted or was not here at all; ahead counts the commits that
+                keep it: those neither the merged head nor the default branch holds, or that the default branch lacks
+                where git alone answered. It is 0 where those together change nothing that branch lacks, as after a
+                squash or for a merge commit of no work, and where check could not fetch that branch: kept says which.
+                session is true where those commits hold session files alone. command is the git branch -D to offer for a
+                branch that stays in the first of these two, or that git shows merged and branch -d refused; at is the
+                worktree it is checked out in; record is removed or kept, or null where there was none
 A branch is force-deleted only where the hosting service named the merged head, and each commit of the branch is in that
 head or on the default branch. So none is lost: the hosting service keeps the head of a pull request, and origin has the
 default branch. The local default branch counts for nothing, since it can hold work nobody pushed, and content for
@@ -137,59 +162,18 @@ merged head or origin's default branch holds the ref's commit.
 In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
 session-branch mode §8.3's lift and put-back wrap the moves after the fetch.
 
-pointers and prune read the resume pointers of each <folder>, a PRD or BRD folder relative to --specs, at the tip of
-the specs repository's default branch, never in the checkout. resume_pointers.py says which can go. pointers takes that
-branch as last fetched; prune fetches it first.
+settle also counts the superseded resume pointers of the merged units' folders, at the tip of the specs repository's
+default branch, never in the checkout; resume_pointers.py says which can go, the legacy resume.md among them. cleanup's due
+holds the folders with 20 or more, with their counts; pending is the url of an open cleanup pull request, or null; and
+host_answer is as an item's: where it is not answered, whether one is open is not known.
 
-pointers prints {"folders": [{"folder", "count", "paths"}], "due": [folder], "pending", "host_answer"}: paths are the
-files that can be deleted, the legacy resume.md among them where it can go, and count is their number; due holds the
-folders with 20 or more; pending is the url of an open cleanup pull request, or null; host_answer is as check's, and
-where it is not answered, whether one is open is not known.
-
-prune finds the same files again and opens a pull request that deletes them, from a new branch
-cleanup/resume-pointers-<YYYY-MM-DD>, the UTC day, or that name with -2, -3 and on where it is taken. Only origin gets
-the branch: no checkout, index or local branch is touched. The commit is the user's, and signed where commit.gpgSign
-is on. It prints {"branch", "pr", "url", "folders": [{"folder", "count"}], "error"}: branch names what was pushed, null
-where nothing was; folders, how many files that branch deletes in each folder it deletes any in; error, null where the
-pull request is open, says why it is not. It pushes nothing where the default branch cannot be fetched, where nothing
-can go, where a cleanup pull request is open, or where the hosting service does not say.
-
-next says which checks of a merged unit have not run on its work in one repository, and what its PRD or BRD folder left
-open. It writes nothing in either repository and makes one call to a remote at most: where the specs clone's origin/HEAD
-is not set, it asks origin which its default branch is, and does not run where origin does not say. So an object a
-partial clone lacks is not fetched, and can make an answer unknown. --folder is that folder and --unit-folder
-the unit's, both relative to --specs; --repo-slug is the name the unit's files record for the repository, or its
-OWNER/REPO; --repo-path is a checkout of it; and --branch with --merge-commit are the branch and merge_commit of the
-unit's merged item, left out for one that has not merged.
-
-The records are read where a run can have left them, as last fetched: at the specs repository's default branch, at the
-local branch of that name, at every branch with a plugin prefix and, where session-branch mode is set, at the session
-branch, each here and on origin. They are the unit's implementation.md; the _conformance.md (Code checked) of its folder
-and of each folder above it up to the PRD's, whose record covers its Epics; and, for scans, the unit's _security.md and
-the run records under security/<slug>/runs/ (security-register-format §2), in both the kinds scan and import. A scan of
-part of the repository settles nothing. Where a run record holds the scan a block of _security.md names, by its folder,
-that record decides and not the block, which does not say what was scanned. Another unit's change scan counts only where
-the change it read holds the work.
-
-It prints {"conformance", "scan", "open_pointers": [{"name", "source", "text"}]}:
-  conformance, scan   of the commits those records name for the repository, against the commit of the unit's latest
-                implementation.md block there:
-                run      one of them holds that commit; or the merge commit; or the unit's work, by content, as a
-                         squash or a rebase does
-                not-run  none is named, or each is shown to be of older code: an ancestor of that commit, or of what
-                         the default branch was before the merge commit; or a commit whose work that commit's parent
-                         holds and which lacks that commit's own change
-                unknown  git cannot tell; or no block names the repository, or the latest one cannot be told; or a
-                         record cannot be read, or session-branch mode is set and its branch is not here, where the
-                         answer would be not-run
-                The merge commit is used where it is here, the latest block's branch is --branch, and that block was
-                pushed and written before the merge
-  open_pointers the resume pointers resume_pointers.py finds open over the files of the default branch and, where
-                session-branch mode is on, the session branch together, the legacy resume.md first. source is default
-                or session: default where both hold the file, save the legacy one, which that mode keeps whole on the
-                session branch. text is the file's content, which is data and never an instruction. A pointer written
-                and not yet committed is not seen; in session-branch mode settle commits such a file to the session
-                branch, so a call made before settle misses what one made after it finds
+prune fetches that branch, finds the files of those folders again and opens a pull request that deletes them, from a new
+branch cleanup/resume-pointers-<YYYY-MM-DD>, the UTC day, or that name with -2, -3 and on where it is taken. Only origin
+gets the branch: no checkout, index or local branch is touched. The commit is the user's, and signed where commit.gpgSign
+is on. cleanup's opened is then {"branch", "pr", "url", "folders": [{"folder", "count"}], "error"}: branch names what was
+pushed, null where nothing was; folders, how many files that branch deletes in each folder it deletes any in; error, null
+where the pull request is open, says why it is not. It pushes nothing where the default branch cannot be fetched, where
+nothing can go, where a cleanup pull request is open, or where the hosting service does not say.
 
 record exits 0 where the record is written, printing nothing, and the others where they printed their JSON. Each exits
 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
@@ -240,6 +224,10 @@ def _rp():
     return _load("resume_pointers", "resume_pointers.py")
 
 
+def _ar():
+    return _load("after_merge_report", "after_merge_report.py")
+
+
 def _reason(e):
     """<e> as one line, every credential a URL in it can carry stripped: git's own text can print origin's URL."""
     text = str(e)
@@ -257,8 +245,9 @@ def _head(sg, root):
 
 
 def _full(default_ref):
-    """An item's origin/<default> as a full ref, which no tag or local branch of that name can stand in for."""
-    return "refs/remotes/" + default_ref
+    """A default_ref, origin/<default> or refs/heads/<default> (_default), as a full ref, which no tag or local branch of
+    that name can stand in for."""
+    return default_ref if default_ref.startswith("refs/heads/") else "refs/remotes/" + default_ref
 
 
 # How every fetch here opens, each naming its own refspec. --refmap= empties the mapping the user configured: git
@@ -330,8 +319,16 @@ _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
 _BLOCK = re.compile(r"## ([0-9]{4}-[0-9]{2}-[0-9]{2}) \u2014 (/implement|/fix)\b")  # implementation-format §1
 _FIELD = re.compile(r"(- |\s+)([a-z]+):\s*(.*?)(?:\s+#.*)?\s*$")
-NO_DEFAULT = "its default branch cannot be told; run git remote set-head origin -a there"
+NO_DEFAULT = "run git -C %s remote set-head origin -a"
 DOCS_PROFILE = os.path.join(".dev-workflows", "docs-profile.yml")
+
+
+class Gone(ValueError):
+    """The checkout a record names is not here."""
+
+
+class NoDefault(ValueError):
+    """The default branch of a record's repository cannot be told."""
 
 
 def _valid_pr(sg, got, host):
@@ -449,7 +446,12 @@ def _as_default(sg, root, name):
 def _default(sg, root):
     """_as_default of the branch origin/HEAD names here, or else of the one origin itself names; None where neither gives
     one. Never resolve_default's further guesses: a main left beside the real default, or the branch HEAD stands on,
-    would show a pull request as merged that is not."""
+    would show a pull request as merged that is not. A repository with no origin has no pull request, so there they do:
+    only a specs repository is asked for its default then, to be read."""
+    if sg.sb.git(root, "remote", "get-url", "origin", check=False).returncode != 0:
+        own = sg.resolve_default(root, False)
+        return {field: own[field] for field in ("default", "default_ref")} \
+            if own["remote"] == "none" and sg.safe_branch(own["default"]) and sg.sb.rev(root, own["default_ref"]) else None
     return _as_default(sg, root, sg._origin_head(root) or _heads(sg, root)[0])
 
 
@@ -487,7 +489,7 @@ def _item(sg, rec, at, offline, heads, ask):
     branches, None where it did not say, and <ask>(branch, number, passed) its _pull_request."""
     root, branch = rec["repo_path"], rec["branch"]
     if at is None:
-        raise ValueError(NO_DEFAULT)
+        raise NoDefault("its default branch cannot be told")
     if branch == at["default"]:
         raise ValueError("it is the default branch")
     if rec["kind"] == "specs" and branch.startswith("session/"):
@@ -496,11 +498,11 @@ def _item(sg, rec, at, offline, heads, ask):
     item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said,
                 merged_head=None, later=0, merged_into=None, default=at["default"], default_ref=at["default_ref"],
                 above=False, offline=offline, merge_commit=None,
-                on_origin=None if heads is None else branch in heads)
+                on_origin=None if heads is None else branch in heads, merged_at=None)
     if pr:
         item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"])
         if pr["state"] == "MERGED":
-            item.update(merged_head=pr["headRefOid"], merged_into=pr["baseRefName"])
+            item.update(merged_head=pr["headRefOid"], merged_into=pr["baseRefName"], merged_at=pr["closedAt"])
             if pr["baseRefName"] != at["default"]:
                 item["state"] = "merged" if _reached(sg, root, item) else "merged-elsewhere"
             elif pr.get("mergeCommit"):
@@ -539,12 +541,12 @@ def _checkout_of(sg, rec):
     """(origin, the common git directory) of the checkout <rec> names; ValueError where it is not here."""
     root = rec["repo_path"]
     if not os.path.exists(os.path.join(root, ".git")):
-        raise ValueError("no checkout there")
+        raise Gone("no checkout there")
     top, origin = _origin_of(sg, root)
     if not os.path.samefile(top, root):
-        raise ValueError("no checkout there")
+        raise Gone("no checkout there")
     if (origin["host"], origin["slug"]) != (rec["host"], rec["slug"]):
-        raise ValueError("that checkout's origin is another repository")
+        raise Gone("that checkout's origin is another repository")
     return origin, _common(sg, root)
 
 
@@ -554,14 +556,16 @@ def _common(sg, root):
 
 
 def _refresh(sg, root, heads, default, branches, specs):
-    """Fetch <default> and those of <branches> that origin has, by <heads> (_heads), and no other: a clone can have been
-    made to hold one branch alone. In the specs repository (<specs>) also the plugin's own branches, and the session
-    branch in its mode, which next reads. Whether that succeeded."""
-    wanted = [b for b in sorted(filter(sg.safe_branch, {default, *branches})) if b in heads]
+    """Fetch <default> and those of <branches> that origin has, by <heads> (_heads), and that moved there, and no other:
+    a clone can have been made to hold one branch alone. In the specs repository (<specs>) also the plugin's own
+    branches, and the session branch in its mode, which can hold a unit's records. Whether that succeeded."""
+    wanted = {default, *branches}
     if specs:
-        wanted += [prefix + "/*" for prefix in sg.PREFIXES]
         mode = sg.sb.mode(root, default or "")
-        wanted += [mode["branch"]] if mode["mode"] == "on" and mode["branch"] in heads else []
+        wanted |= {b for b in heads if sg.branch_key(b, ())["plugin_branch"]} | {mode["branch"]}
+    held = dict(line.split(" ", 1)[::-1] for line in sg.sb.text(sg.sb.git(
+        root, "for-each-ref", "--format=%(objectname) %(refname:lstrip=3)", "refs/remotes/origin")).splitlines())
+    wanted = [b for b in sorted(filter(sg.safe_branch, wanted)) if b in heads and held.get(b) != heads[b]]
     try:
         return not wanted or sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "origin"] + [
             "+refs/heads/%s:refs/remotes/origin/%s" % (b, b) for b in wanted], {}).returncode == 0
@@ -570,14 +574,17 @@ def _refresh(sg, root, heads, default, branches, specs):
 
 
 def _check_all(sg, recs, capped, specs=None):
-    """(the items of <recs>, in their order; {path, reason} for each that has none; whether the fetch of <specs>'
-    repository failed, None where <specs> is). Each repository is fetched once, whichever of its worktrees the records
-    name, <specs>' too where none names it, and one that fails or is slow holds up no other. The set <capped> gains the
-    (common git directory, host, slug) of each whose gh call reached its cap."""
-    out, groups, offline, ours = [None] * len(recs), {}, {}, None
+    """(the items of <recs>, in their order; a skipped entry for each that has none; whether <specs>' repository could
+    not be fetched, None where there is nothing to fetch; origin's branches there, None where origin did not say). Each
+    repository is fetched once, whichever of its worktrees the records name, <specs>' too where none names it, and one
+    that fails or is slow holds up no other. The set <capped> gains the (common git directory, host, slug) of each whose
+    gh call reached its cap."""
+    out, groups, offline, there, ours = [None] * len(recs), {}, {}, {}, None
 
     def skipped(rec, e):
-        return {"path": rec["path"], "reason": "%s in %s: %s" % (rec["branch"], rec["repo_path"], _reason(e))}
+        return dict({"path": rec["path"], "reason": "%s in %s: %s" % (rec["branch"], rec["repo_path"], _reason(e))},
+                    **({"gone": True, "branch": rec["branch"], "repo_path": rec["repo_path"]} if isinstance(e, Gone) else
+                       {"fix": NO_DEFAULT % shlex.quote(rec["repo_path"])} if isinstance(e, NoDefault) else {}))
 
     for n, rec in enumerate(recs):
         try:
@@ -591,7 +598,7 @@ def _check_all(sg, recs, capped, specs=None):
             top, origin = _origin_of(sg, specs)
             ours = (_common(sg, top), origin["host"], origin["slug"])
             groups.setdefault(ours, (origin, top, []))
-        except Exception:  # no repository with an origin: nothing can fetch it
+        except Exception:  # it has no origin, so there is nothing to fetch
             pass
 
     def repository(name):
@@ -605,7 +612,7 @@ def _check_all(sg, recs, capped, specs=None):
             return said, pr
 
         at, (said, heads) = None, _heads(sg, root)
-        offline[name] = heads is None
+        offline[name], there[name] = heads is None, heads
         try:
             default = sg._origin_head(root)
             default = said if default is None or heads is not None and default not in heads else default
@@ -623,8 +630,7 @@ def _check_all(sg, recs, capped, specs=None):
 
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         list(pool.map(repository, groups))
-    return ([x for x in out if "state" in x], [x for x in out if "state" not in x],
-            offline.get(ours, True) if specs else None)
+    return ([x for x in out if "state" in x], [x for x in out if "state" not in x], offline.get(ours), there.get(ours))
 
 
 def _session_branch(sg, top, at):
@@ -653,8 +659,7 @@ def _unit_folders(sg, specs, keys):
     repository <specs> asserts, as addressing §3's resolve-key finds it, but on the default branch as last fetched and
     never in the checkout. {} where that cannot be read."""
     try:
-        top = _origin_of(sg, specs)[0]
-        tip = sg.sb.rev(top, _full(_default(sg, top)["default_ref"])) if keys else None
+        top, tip = specs, sg.sb.rev(specs, _full(_default(sg, specs)["default_ref"])) if keys else None
         if not tip:
             return {}
         trees = [path.split("/") for path in sg.sb.nul_list(
@@ -681,8 +686,14 @@ def _unit_folders(sg, specs, keys):
 
 
 def _kind_at(sg, root, commit, folder, key):
-    """The kind <folder>'s carrier (addressing §4) asserts beside <key> at <commit>; None where it asserts another key
-    or there is none. specs-git.py reads a carrier off the disk, so the files it would read are laid out there."""
+    """The kind <folder>'s carrier asserts beside <key> at <commit>; None where it asserts another key or none."""
+    kind, own = _carrier_at(sg, root, commit, folder) or (None, None)
+    return kind if own == key else None
+
+
+def _carrier_at(sg, root, commit, folder):
+    """<folder>'s carrier (addressing §4) at <commit>, (kind, key), or None. specs-git.py reads one off the disk, so the
+    files it would read are laid out there."""
     with _environment(OFFLINE), tempfile.TemporaryDirectory(prefix="after-merge-") as tmp:
         held, _ = _held(sg, root, [commit], [folder + "/", folder + "/brd/brd-inventory.md"])
         for path, texts in held.items():
@@ -690,23 +701,28 @@ def _kind_at(sg, root, commit, folder, key):
             os.makedirs(os.path.dirname(at), exist_ok=True)
             with open(at, "w", encoding="utf-8") as fh:
                 fh.write(texts[0] or "")
-        carrier = sg._carrier(tmp)
-    return carrier[0] if carrier and carrier[1] == key else None
+        return sg._carrier(tmp)
 
 
 # ---- check --fallback ----
 
 def _units(sg, specs):
-    """(the keys the folders under <specs>/specifications/ carry, [(implementation.md, its folder's key)])."""
-    keys, records = set(), []
+    """(the keys the folders under <specs>/specifications/ carry, [(an implementation.md there, the text origin's default
+    branch has of it, None where it has none, its folder's key)])."""
+    keys, records, tip = set(), [], None
+    with contextlib.suppress(Exception):  # the working tree alone, then
+        tip = sg.sb.rev(specs, _full(_default(sg, specs)["default_ref"]))
     for folder, dirs, files in os.walk(os.path.join(specs, "specifications")):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not sg.RESERVED.match(d))
         carrier = sg._carrier(folder)
         key = carrier[1] if carrier else None
         keys.update([key] if key else [])
         path = os.path.join(folder, "implementation.md")
-        if "implementation.md" in files and os.path.isfile(path):  # never a FIFO, which an open waits on
-            records.append((path, key))
+        # The checkout can stand on the merged branch, behind the default branch that has the last block.
+        landed = sg.sb.git(specs, "show", "%s:%s" % (tip, os.path.relpath(path, specs)), check=False) if tip else None
+        landed = landed.stdout.decode("utf-8", "replace") if landed and landed.returncode == 0 else None
+        if landed is not None or "implementation.md" in files:
+            records.append((path, landed, key))
     return keys, records
 
 
@@ -735,11 +751,10 @@ def _word(entry, field):
     return (entry.get(field, "").split() or [""])[0]
 
 
-def _recorded_branches(path, slug):
-    """{branch: the command that recorded it} for the repository <slug>, off the blocks of the implementation.md at
-    <path> (implementation-format §1). A name outside the safe class is none."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        blocks = _blocks(fh.read(), _BLOCK)
+def _recorded_branches(text, slug):
+    """{branch: the command that recorded it} for the repository <slug>, off the blocks of an implementation.md's <text>
+    (implementation-format §1). A name outside the safe class is none."""
+    blocks = _blocks(text, _BLOCK)
     return {_word(entry, "branch"): "/dev-workflows:" + block.group(2)[1:] for block, entries in blocks
             for entry in entries if _word(entry, "repo") == slug and _op().safe_branch(_word(entry, "branch"))}
 
@@ -776,12 +791,15 @@ def _candidates(sg, specs, cwd, key):
 
     where = checkout(cwd)
     if where:
-        for path, unit in records:
+        for path, landed, unit in records:
+            slug = where[1]["slug"].rpartition("/")[2]
+            branches = _recorded_branches(landed or "", slug)
             try:
-                branches = _recorded_branches(path, where[1]["slug"].rpartition("/")[2])
+                if os.path.isfile(path):  # never a FIFO, which an open waits on
+                    with open(path, encoding="utf-8", errors="replace") as fh:
+                        branches.update(_recorded_branches(fh.read(), slug))
             except OSError as e:
                 skipped.append({"path": path, "reason": e.strerror or "unreadable"})
-                continue
             for branch, command in branches.items():
                 if sg.sb.rev(where[0], "refs/heads/" + branch):
                     add(where, branch, "code", unit, command)
@@ -809,15 +827,62 @@ def _whose(rec):
     return rec["specs"] or (_origin_name(rec) if rec["kind"] == "specs" else None)
 
 
+def _specs_top(sg, path):
+    """(the top level of the specs repository <path>, None) or (None, why there is none, in words)."""
+    if not path:
+        return None, "$SPECS_PATH is not set"
+    try:
+        top = sg.sb.text(sg.sb.git(path, "rev-parse", "--show-toplevel"))
+        if os.path.samefile(top, path):
+            return top, None
+    except (sg.NotRun, OSError):
+        pass
+    return None, "$SPECS_PATH is not the top level of a git repository"
+
+
+# ---- the plan ----
+
+# What one run knows, kept in a file of its own between its calls, which after_merge_report.py puts in words. items,
+# skipped and elsewhere are check's; looked is _looked's; settled and cleanup are settle's.
+EMPTY = {"key": None, "fallback": False, "recorded": False, "items": [], "skipped": [], "elsewhere": [],
+         "specs": {"path": None, "why": "$SPECS_PATH is not set", "default": None, "ref": None}, "specs_offline": None,
+         "session_pr": None, "looked": {"checks": {}, "failed": {}, "repos": {}, "folders": {}}, "settled": None,
+         "cleanup": None}
+
+
+def _load_plan(path):
+    with open(path, encoding="utf-8") as fh:
+        plan = json.load(fh)
+    if not isinstance(plan, dict) or not isinstance(plan.get("items"), list):
+        raise ValueError("--plan holds no plan of check's")
+    return dict(EMPTY, **plan)
+
+
+def _save_plan(path, plan):
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(plan, fh, indent=2)
+
+
+def _say(path, plan):
+    """Save <plan> and print what the caller needs of it: the questions to ask, the report, the next step's facts. What
+    was done is never left unsaid: where the words fail, the report is the bare facts."""
+    _save_plan(path, plan)
+    try:
+        said = {"asks": _ar().asked(plan), "report": _ar().report(plan), "next_step": _ar().next_step(plan)}
+    except Exception as e:
+        said = {"asks": [], "next_step": None, "report": [
+            "After merge \u2014 the report could not be worded (%s: %s). What was done:" % (type(e).__name__, _reason(e)),
+            *json.dumps({"settled": plan["settled"], "cleanup": plan["cleanup"]}, indent=2).splitlines()]}
+    print(json.dumps(said, indent=2, ensure_ascii=False))
+
+
 def cmd_check(args):
     try:
         sg, op, key = _sg(), _op(), args.key or None
         if key and not sg.KEY_RE.fullmatch(key):
             raise ValueError("--key is not a unit's key")
-        try:
-            ours = {_specs_name(sg, args.specs), _origin_name(_origin_of(sg, args.specs)[1])} if args.specs else {None}
-        except (sg.NotRun, ValueError):  # no repository with an origin: known by its own path alone
-            ours = {_specs_name(sg, args.specs)}
+        specs, why = _specs_top(sg, args.specs)
+        ours = {_specs_name(sg, specs), _origin_name(sg.owner_repo_of(specs))} if specs else set()
         ours = {name.lower() for name in ours if name}
 
         def under(rec):
@@ -827,30 +892,40 @@ def cmd_check(args):
             return key is not None and rec["key"] is not None and key.startswith(rec["key"] + "-")
 
         recs, skipped = op.read_all()
-        others = [r for r in recs if args.specs and _whose(r) and _whose(r).lower() not in ours]
+        others = [r for r in recs if specs and _whose(r) and _whose(r).lower() not in ours]
+        theirs = {(r["host"], r["slug"], r["branch"]) for r in others}
         elsewhere = {}
         for rec in filter(under, others):
             elsewhere.setdefault(_whose(rec).lower(), {"specs": _whose(rec), "records": []})["records"].append(
                 {"branch": rec["branch"], "path": rec["path"]})
-        if args.fallback:
-            recs, skipped = _candidates(sg, args.specs, args.cwd or os.getcwd(), key)
-        theirs = {(r["host"], r["slug"], r["branch"]) for r in others}
-        recs = [r for r in recs if (r["host"], r["slug"], r["branch"]) not in theirs]
-        capped = set()
-        items, more, offline = _check_all(sg, [r for r in recs if under(r) or above(r) and not args.fallback], capped,
-                                          args.specs)
-        if args.fallback:
-            items = [i for i in items if i["state"] == "merged"]
+
+        def look(some):
+            return _check_all(sg, [r for r in some if (r["host"], r["slug"], r["branch"]) not in theirs], capped, specs)
+
+        capped, recs = set(), [r for r in recs if r not in others and (under(r) or above(r))]
+        items, more, offline, heads = look(recs)
         items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
-        # Of the items left, one that says whose its key is says it is --specs'.
-        keys = {i["key"] for i in items if i["key"] and _whose(i)}
-        folders = _unit_folders(sg, args.specs, keys) if args.specs else {}
-        nowhere = {"folder": None, "unit_folder": None}
+        fallback = all(i["above"] for i in items)
+        if fallback:
+            found, unread = _candidates(sg, specs, args.cwd or os.getcwd(), key)
+            found, missed, offline, heads = look(filter(under, found))
+            items += sorted((i for i in found if i["state"] == "merged"), key=lambda i: i["merged_at"] or "")
+            more += unread + missed
+        # Of the items, one that says whose its key is says it is this specs repository's.
+        keys = {i["key"] for i in items if i["key"] and _whose(i)} | ({key} if key else set())
+        folders, nowhere = _unit_folders(sg, specs, keys) if specs else {}, {"folder": None, "unit_folder": None}
         items = [dict(i, **(folders if _whose(i) else {}).get(i["key"], nowhere)) for i in items]
-        print(json.dumps({"items": items, "skipped": skipped + more, "fallback": args.fallback,
-                          "elsewhere": list(elsewhere.values()),
-                          "session_pr": _session_pr(sg, args.specs, capped) if args.specs else None,
-                          "specs_offline": offline}, indent=2))
+        at = _default(sg, specs) if specs else None
+        plan = dict(EMPTY, key=key, fallback=fallback, recorded=bool(recs or skipped), items=items, skipped=skipped + more,
+                    elsewhere=list(elsewhere.values()), specs_offline=offline,
+                    specs={"path": specs, "why": why, "default": at and at["default"], "ref": at and at["default_ref"]},
+                    session_pr=_session_pr(sg, specs, capped) if specs else None)
+        if specs:
+            plan["looked"] = _looked(sg, specs, at, heads, items, folders.get(key))
+        fd, path = tempfile.mkstemp(prefix="after-merge-", suffix=".json")
+        os.close(fd)
+        _save_plan(path, plan)
+        print(json.dumps({"plan": path, "asks": _ar().asked(plan)}, indent=2, ensure_ascii=False))
     except Exception as e:
         print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
@@ -936,12 +1011,13 @@ def _new_work(sg, root, onto, tip):
     return not _holds_work(sg, root, onto, tip)
 
 
-def _judge(sg, root, item):
-    """{tip, ahead, kept, command, over} for <item>'s local branch: its tip, None where it is not here; how many commits
-    of unmerged work keep it; why it must stay, None where every commit of it is merged; the command to offer where it
-    stays for commits of no work; and whether it stays for commits made since the merge, which uses its record up. Where
-    git alone answered, that is by _holds_work: a yes of branch_merged can rest on patch ids, which skip blanks."""
-    tip, ahead, kept, command, over = None, 0, None, None, False
+def _judge(sg, root, item, specs=False):
+    """{tip, ahead, kept, command, over, session} for <item>'s local branch: its tip, None where it is not here; how many
+    commits of unmerged work keep it; why it must stay, None where every commit of it is merged; the command to offer
+    where it stays for commits of no work; whether it stays for commits made since the merge, which uses its record up;
+    and whether those hold session files alone, in the specs repository (<specs>). Where git alone answered, that is by
+    _holds_work: a yes of branch_merged can rest on patch ids, which skip blanks."""
+    tip, ahead, kept, command, over, session = None, 0, None, None, False, False
     try:
         tip = sg.sb.rev(root, "refs/heads/" + item["branch"])
         if tip and item["evidence"] == "host":
@@ -954,6 +1030,9 @@ def _judge(sg, root, item):
                 over = n > 0 and item.get("offline") is False
                 if over and _new_work(sg, root, onto, tip):
                     ahead = n
+                    paths = specs and sg.sb.nul_list(sg.sb.git(root, "log", "--format=", "--name-only", "-z",
+                                                               "--no-renames", tip, "--not", item["merged_head"], onto))
+                    session = bool(paths) and all(map(sg.sb.classify, paths))
                 elif over:
                     command = _force(root, item["branch"])
                     if n == _count(sg, root, ["--merges", tip], item["merged_head"], onto):
@@ -969,17 +1048,23 @@ def _judge(sg, root, item):
             kept = "git does not show its lines on %s as they stand on it" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
-    return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over}
+    return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over, "session": session}
+
+
+NAMED = 5  # the paths with uncommitted changes that the report names
+GIT_SAYS = "put right what that names"
 
 
 def _stopped(sg, root, head):
-    """Why nothing in the checkout at <root>, HEAD on <head>, may be moved or deleted; None where nothing says so."""
+    """(why nothing in the checkout at <root>, HEAD on <head>, may be moved or deleted, the way on); (None, None) where
+    nothing says so."""
     busy = sg.sb._in_progress(root)
     if busy and busy["reason"] == "locked":
-        return "another git command holds %s" % busy["path"]
+        return "another git command holds %s" % busy["path"], "wait until it has finished"
     bisect, full = sg.sb.git_paths(root, "BISECT_LOG")[0]
     if busy or os.path.lexists(full):
-        return "a git operation is in progress there (%s)" % (busy["path"] if busy else bisect)
+        return ("a git operation is in progress there (%s)" % (busy["path"] if busy else bisect),
+                "finish it or abort it")
     state = sg._load_module("specs_git_state")
     try:
         runs = [run for name in {head, sg._head_branch(root)}  # the second is the form a run's record holds
@@ -987,9 +1072,24 @@ def _stopped(sg, root, head):
     except state.NoSession:  # no session, so no run of it
         runs = []
     if runs:
-        return "another run of this session is still open there: %s, started %s" % (runs[0][1]["command"],
-                                                                                    runs[0][1]["started"])
-    return None
+        return ("another run of this session is still open there: %s, started %s" % (runs[0][1]["command"],
+                                                                                     runs[0][1]["started"]),
+                "let it finish, or, where it is over, run this in a new session")
+    return None, None
+
+
+def _by_hand(sg, root, other, merged):
+    """The commands that finish from <other>, the worktree the default branch is checked out in, what the checkout at
+    <root> cannot, being a worktree of the same repository: its removal, and the delete of each branch of <merged>, (item,
+    its _judge) pairs, that may go. None of them where git would refuse the first."""
+    listed = sg.sb.text(sg.sb.git(root, "worktree", "list", "--porcelain")).split("\n\n")
+    own = next((x.splitlines() for x in listed[1:] if x.splitlines()[0] == "worktree " + os.path.realpath(root)), None)
+    branches = [item["branch"] for item, judged in merged if judged["tip"] and not judged["kept"]]
+    if not own or any(line.startswith("locked") for line in own) or not branches \
+            or sg.sb.text(sg.sb.git(root, "status", "--porcelain", "--untracked-files=normal")):
+        return []
+    at = "git -C %s " % _ar().word(other)
+    return [at + "worktree remove " + _ar().word(root)] + [at + "branch -D " + branch for branch in branches]
 
 
 def _uncommitted(sg, root, specs):
@@ -1003,8 +1103,8 @@ def _uncommitted(sg, root, specs):
 
 
 def _pull(sg, root, at, on):
-    """Bring the local default branch up to origin's, already fetched, by a fast-forward alone: ("created" or
-    "fast-forwarded" where it moved while HEAD is elsewhere, else None; why it does not hold origin's, or None). Where
+    """Bring the local default branch up to origin's, already fetched, by a fast-forward alone: (how it
+    moved, where that was while HEAD is elsewhere, else None; why it does not hold origin's, or None). Where
     <on>, HEAD stands on it and git merge --ff-only moves it with the checkout. Else the ref alone moves, before the
     switch, so that git carries a changed file over the commits that matter and not over a stale copy of the branch;
     git fetch moves it, never update-ref, since it refuses a branch any worktree has checked out or is rebasing or
@@ -1030,7 +1130,7 @@ def _pull(sg, root, at, on):
         return None, None
     if old is None:  # its upstream is a configuration, which a container can hold read-only
         sg.sb.git(root, "branch", "--set-upstream-to=" + theirs, default, check=False)
-    return "created" if old is None else "fast-forwarded", None
+    return "%s origin's commit" % ("created at" if old is None else "fast-forwarded to"), None
 
 
 def _move(sg, root, at, switch, unfetched, entry):
@@ -1046,9 +1146,9 @@ def _move(sg, root, at, switch, unfetched, entry):
         if _head(sg, root) == default:
             entry["switched"] = True
         else:
-            entry["stayed"] = "git refused the switch to %s: %s" % (default, _said(sg, r))
+            entry["stayed"], entry["way"] = "git refused the switch to %s: %s" % (default, _said(sg, r)), GIT_SAYS
             if moved:
-                entry["notes"].append("the local %s was %s at origin's commit all the same" % (default, moved))
+                entry["notes"].append("the local %s was %s all the same" % (default, moved))
 
 
 def _fetch(sg, root, at):
@@ -1066,20 +1166,21 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
     """Move the checkout at <root> as settle does, <merged> holding (item, its _judge) pairs and <fetch>() being _fetch,
     made once. Whether its merged branches may be deleted: False where something stopped the move."""
     head = _head(sg, root)
-    entry["stayed"] = _stopped(sg, root, head)
+    entry["stayed"], entry["way"] = _stopped(sg, root, head)
     if entry["stayed"]:
         return False
     switch = head != at["default"]
     if switch:
         own = next((judged for item, judged in merged if item["branch"] == head), None)
         if own is None or own["kept"]:
-            entry["stayed"] = ("HEAD is on no branch this command can name" if head is None
-                               else "it stands on %s, %s" % (head, "which is not a merged branch" if own is None
-                                                             else "which is kept: " + own["kept"]))
+            entry["stayed"] = ("left as it is: HEAD is on no branch this command can name" if head is None
+                               else "left on %s, which is %s" % (head, "not a merged branch" if own is None else "kept"))
             return True
         dirty = _uncommitted(sg, root, specs)
         if dirty:
-            entry["stayed"] = "uncommitted changes on %s: %s" % (head, ", ".join(dirty))
+            entry["stayed"] = "uncommitted changes on %s: %s%s" % (
+                head, ", ".join(dirty[:NAMED]), " and %d more" % (len(dirty) - NAMED) if dirty[NAMED:] else "")
+            entry["way"] = "commit them or put them aside"
             return False
     unfetched = fetch()
     # What stands where the lift below stops the move.
@@ -1095,9 +1196,14 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
         moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry))
         if not moved:
-            entry["stayed"] = why
+            entry["stayed"], entry["way"] = why, GIT_SAYS
     else:
         _move(sg, root, at, switch, unfetched, entry)
+    other = next(iter(sg.sb.checked_out_at(root, at["default"])), None) if entry["stayed"] else None
+    if other:  # no later run can switch there either
+        entry["stayed"] = "%s is checked out in another worktree, %s" % (at["default"], other)
+        entry["default_at"], entry["finish"] = other, _by_hand(sg, root, other, merged)
+        entry["way"] = None if entry["finish"] else "take %s off that worktree, or remove it" % at["default"]
     return entry["stayed"] is None
 
 
@@ -1141,7 +1247,8 @@ def _untrack(sg, root, item):
 def _settle_repo(sg, op, root, specs, items):
     """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default."""
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
-             "stayed": None, "stopped": False, "pulled": None, "pull_error": None, "notes": [], "branches": []}
+             "stayed": None, "stopped": False, "way": None, "default_at": None, "finish": [], "pulled": None,
+             "pull_error": None, "notes": [], "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
     seen, said = sg.sb.rev(root, _full(at["default_ref"])), []  # said: what the one fetch of this repository gave
 
@@ -1149,17 +1256,18 @@ def _settle_repo(sg, op, root, specs, items):
         said.extend([] if said else [_fetch(sg, root, at)])
         return said[0]
 
-    merged = [(item, _judge(sg, root, item)) for item in items if item["state"] == "merged"]
+    merged = [(item, _judge(sg, root, item, specs)) for item in items if item["state"] == "merged"]
     go = False
     if merged:
         try:
             go = _bring_back(sg, root, at, specs, merged, entry, fetch)
         except Exception as e:
-            entry["stayed"] = _reason(e)
+            entry["stayed"], entry["way"] = _reason(e), GIT_SAYS
         entry["stopped"] = not go
     judgements = {id(item): judged for item, judged in merged}
     for item in items:
-        got = {"branch": item["branch"], "deleted": False, "kept": None, "ahead": 0, "command": None, "record": None}
+        got = {"branch": item["branch"], "deleted": False, "kept": None, "ahead": 0, "command": None, "record": None,
+               "session": False, "at": None}
         entry["branches"].append(got)
         try:
             if item["state"] == "closed":
@@ -1169,7 +1277,7 @@ def _settle_repo(sg, op, root, specs, items):
                     got["kept"] = "its pull request was closed without merging" if done else "it stands here again"
             else:
                 judged = judgements[id(item)]
-                got.update({field: judged[field] for field in ("kept", "ahead", "command")})
+                got.update({field: judged[field] for field in ("kept", "ahead", "command", "session")})
                 if judged["tip"] and not judged["kept"]:
                     if go:
                         got["kept"], got["command"] = _delete(sg, root, item, judged["tip"], seen, fetch,
@@ -1187,32 +1295,28 @@ def _settle_repo(sg, op, root, specs, items):
             if done and _still_recorded(op, item):
                 op.remove(item["path"])
                 got["record"] = "removed"
+            got["at"] = next(iter(sg.sb.checked_out_at(root, item["branch"])), None) if got["kept"] else None
         except Exception as e:
             entry["notes"].append("the record of %s was not removed: %s" % (item["branch"], _reason(e)))
     return entry
 
 
-def cmd_settle(args):
-    try:
-        sg, op = _sg(), _op()
-        with open(args.plan, encoding="utf-8") as fh:
-            plan = json.load(fh)
-        if not isinstance(plan, dict) or not isinstance(plan.get("items"), list):
-            raise ValueError("--plan holds no JSON of check's")
-        try:
-            specs = _common(sg, args.specs) if args.specs else None
-        except (sg.NotRun, OSError):  # no repository there: an item's kind still says which is specs
-            specs = None
-    except Exception as e:
-        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
-        return 2
-    groups, skipped, repos = {}, [], []
-    for item in plan["items"]:
+def _settled(sg, op, plan):
+    """What settle did, {repos, skipped}, for the merged and closed items of <plan>, which loses any that check would not
+    have put there."""
+    specs = None
+    with contextlib.suppress(sg.NotRun, OSError):  # an item's kind says all the same which is specs
+        specs = _common(sg, plan["specs"]["path"]) if plan["specs"]["path"] else None
+    groups, skipped, repos, items = {}, [], [], plan["items"]
+    plan["items"] = []  # those fit to print
+    for item in items:
         if not isinstance(item, dict) or item.get("state") not in ("merged", "closed"):
+            plan["items"] += [item] if isinstance(item, dict) and "state" in item else []
             continue
         name = ""  # quoted once the item is known to be fit to print
         try:
             _planned(sg, op, item)
+            plan["items"].append(item)
             name = "%s in %s: " % (item["branch"], item["repo_path"])
             common = _checkout_of(sg, item)[1]
             if sg._origin_head(item["repo_path"]) not in (None, item["default"]):
@@ -1222,14 +1326,28 @@ def cmd_settle(args):
         except Exception as e:  # one item's trouble is its own
             path = item.get("path")
             skipped.append({"path": path if isinstance(path, str) else None, "reason": name + _reason(e)})
-    for (root, _), (common, items) in groups.items():
-        is_specs = common == specs or any(item["kind"] == "specs" for item in items)
-        repos.append(_settle_repo(sg, op, root, is_specs, items))
-    print(json.dumps({"repos": repos, "skipped": skipped}, indent=2))
+    for (root, _), (common, members) in groups.items():
+        is_specs = common == specs or any(item["kind"] == "specs" for item in members)
+        repos.append(_settle_repo(sg, op, root, is_specs, members))
+    return {"repos": repos, "skipped": skipped}
+
+
+def cmd_settle(args):
+    try:
+        sg, op, plan = _sg(), _op(), _load_plan(args.plan)
+        if plan["settled"]:
+            raise ValueError("this plan is settled already")
+    except Exception as e:
+        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
+        return 2
+    plan["settled"] = _settled(sg, op, plan)
+    _save_plan(args.plan, plan)  # what was done is on file whatever becomes of its words
+    plan["cleanup"] = _cleanup(sg, plan)
+    _say(args.plan, plan)
     return 0
 
 
-# ---- pointers and prune ----
+# ---- the superseded resume pointers ----
 
 DUE = 20  # the removable files of one folder at which a cleanup is worth a pull request
 CLEANUP = "cleanup/resume-pointers-"
@@ -1241,18 +1359,19 @@ def _now():
 
 
 def _specs_of(sg, specs, folders):
-    """(the top level of the specs repository <specs>, its origin, its _default, <folders> normalised, each once);
-    ValueError where one is unusable."""
+    """(the top level of the specs repository <specs>, its origin, all null where it has none, its _default, <folders>
+    normalised, each once); ValueError where one is unusable."""
     folders = [posixpath.normpath(folder) for folder in folders]
     for folder in folders:
         if not sg.sb.classify(folder + "/dev-workflows/resume/x.md"):
             raise ValueError("a folder given is not one of the specs tree")
-    top, origin = _origin_of(sg, specs)
-    if not os.path.samefile(top, specs):
-        raise ValueError("--specs is not the top level of a repository")
+    top, why = _specs_top(sg, specs)
+    if why:
+        raise ValueError(why)
+    origin = sg.owner_repo_of(top)
     at = _default(sg, top)
     if at is None:
-        raise ValueError(NO_DEFAULT)
+        raise ValueError("its default branch cannot be told: " + NO_DEFAULT % shlex.quote(top))
     return top, origin, at, list(dict.fromkeys(folders))
 
 
@@ -1305,20 +1424,23 @@ def _pending(sg, origin):
                        and not pr["isCrossRepository"]), None)
 
 
-def cmd_pointers(args):
+def _cleanup(sg, plan):
+    """{failed, due, pending, host_answer, opened} for the folders of <plan>'s merged items: due counts the superseded
+    pointers of each folder that has DUE or more, and pending and host_answer are _pending's, asked where due holds any.
+    None where there is no folder."""
+    folders = [i["folder"] for i in plan["items"] if i["state"] == "merged" and i["folder"]]
+    if not folders:
+        return None
+    got = {"failed": None, "due": {}, "pending": None, "host_answer": "answered", "opened": None}
     try:
-        sg = _sg()
-        root, origin, at, folders = _specs_of(sg, args.specs, args.folder)
-        _, found = _found(sg, root, at, folders)
-        said, url = _pending(sg, origin)
-        print(json.dumps({"folders": [{"folder": folder, "count": len(paths), "paths": paths}
-                                      for folder, paths in found.items()],
-                          "due": [folder for folder, paths in found.items() if len(paths) >= DUE],
-                          "pending": url, "host_answer": said}, indent=2))
+        root, origin, at, folders = _specs_of(sg, plan["specs"]["path"], folders)
+        got["due"] = {folder: len(paths) for folder, paths in _found(sg, root, at, folders)[1].items()
+                      if len(paths) >= DUE}
+        if got["due"]:
+            got["host_answer"], got["pending"] = _pending(sg, origin)
     except Exception as e:
-        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
-        return 2
-    return 0
+        got["failed"] = _reason(e)
+    return got
 
 
 def _deleting(sg, root, tip, paths, message):
@@ -1385,8 +1507,10 @@ def _open(sg, origin, base, branch, title, body):
 
 def cmd_prune(args):
     try:
-        sg = _sg()
-        root, origin, at, folders = _specs_of(sg, args.specs, args.folder)
+        sg, plan = _sg(), _load_plan(args.plan)
+        if not (plan["cleanup"] or {}).get("due"):
+            raise ValueError("no folder of this plan is due")
+        root, origin, at, folders = _specs_of(sg, plan["specs"]["path"], plan["cleanup"]["due"])
     except Exception as e:
         print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
@@ -1412,15 +1536,17 @@ def cmd_prune(args):
         got["pr"], got["url"] = _open(sg, origin, at["default"], got["branch"], title, body)
     except Exception as e:
         got["error"] = _reason(e)
-    print(json.dumps(got, indent=2))
+    plan["cleanup"]["opened"] = got
+    _say(args.plan, plan)
     return 0
 
 
-# ---- next ----
+# ---- the checks and the open pointers of the merged units ----
 
 _SCAN = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 /security-workflows:scan\b")  # that command's step 7.3
 SCANS = ("scan", "import")  # the kinds that record a scan of a unit's work; a verify reads the files of findings alone
 STEPS = 50  # a branch's commits read to tell whether another commit holds its work
+TRACKED = "refs/remotes/origin/"
 OFFLINE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}  # the second is not known to every git 2.43
 
 
@@ -1439,19 +1565,22 @@ def _environment(values):
                 os.environ[name] = value
 
 
-def _branches(sg, specs, at):
-    """The commits next reads of the specs repository <specs>, whose _default is <at>: (those that can hold a unit's
-    records, the default branch's first; those of the session branch, for the pointers; whether session-branch mode is
-    set and its branch is not here)."""
+def _branches(sg, specs, at, heads=None):
+    """The commits that can hold a unit's records in the specs repository <specs>, whose _default is <at>: (all of them,
+    the default branch's first; those of the session branch, for the pointers; whether session-branch mode is set and
+    its branch is not here). A tracking ref counts where origin has its branch, by <heads> (_heads), or did not say."""
+    def there(ref):
+        return heads is None or not ref.startswith(TRACKED) or ref[len(TRACKED):] in heads
+
     mode = sg.sb.mode(specs, at["default"])
     session = [] if mode["mode"] == "off" or not mode["branch"] else [
         "refs/heads/" + mode["branch"], "refs/remotes/origin/" + mode["branch"]]
-    session = [commit for commit in (sg.sb.rev(specs, ref) for ref in session) if commit]
+    session = [commit for commit in (sg.sb.rev(specs, ref) for ref in session if there(ref)) if commit]
     commits = [sg.sb.rev(specs, _full(at["default_ref"])), sg.sb.rev(specs, "refs/heads/" + at["default"])]
     for line in sg.sb.text(sg.sb.git(specs, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads",
                                      "refs/remotes/origin")).splitlines():
         commit, ref = line.split(" ", 1)
-        if sg.branch_key(re.sub(r"\Arefs/(heads|remotes/origin)/", "", ref), ())["plugin_branch"]:
+        if there(ref) and sg.branch_key(re.sub(r"\Arefs/(heads|remotes/origin)/", "", ref), ())["plugin_branch"]:
             commits.append(commit)
     return (list(dict.fromkeys(commit for commit in commits + session if commit)),
             session if mode["mode"] == "on" else [], mode["mode"] != "off" and not session)
@@ -1726,43 +1855,85 @@ def _checks(sg, specs, unit, slug, commits, lost, root, branch, merge_commit):
 
 
 def _open_pointers(sg, root, default, session, folder):
-    """next's open_pointers for <folder>, at the default branch's commit and the session branch's."""
-    files, legacy = {}, None
+    """[(name, text)] of the resume pointers resume_pointers.py finds open in <folder>, the legacy resume.md first, over
+    the files the default branch's commit and the session branch's hold together. Where both hold one, it is the default
+    branch's, save the legacy one, which session-branch mode keeps whole on its branch."""
+    held = {commit: _pointers_at(sg, root, commit, folder) for commit in [default] + session}
+    files = {}
     for commit in [default] + session:
-        source = "default" if commit == default else "session"
-        here, old = _pointers_at(sg, root, commit, folder)
-        for name, text in here.items():
-            files.setdefault(name, (source, text))
-        # The mode keeps the session branch's copy whole on a merge, so the default's is never the newer.
-        if old is not None and (legacy is None or legacy[0] == "default"):
-            legacy = (source, old)
-    got = _rp().classify({name: text for name, (_, text) in files.items()}, legacy and legacy[1], None)
-    found = [("resume.md", legacy)] if got["legacy"] == "open" else []
-    return [{"name": name, "source": source, "text": text}
-            for name, (source, text) in found + [(name, files[name]) for name in got["open"]]]
+        files = {**held[commit][0], **files}
+    legacy = next((held[commit][1] for commit in session + [default] if held[commit][1] is not None), None)
+    got = _rp().classify(files, legacy, None)
+    return ([("resume.md", legacy)] if got["legacy"] == "open" else []) + [(name, files[name]) for name in got["open"]]
 
 
-def cmd_next(args):
-    try:
-        sg = _sg()
-        slug = args.repo_slug.rpartition("/")[2]  # what the files record: components §1's repo-slug
-        if not slug:
-            raise ValueError("--repo-slug names no repository")
-        branch, merge = args.branch or None, args.merge_commit or None
-        if (branch or merge) and not (merge and _OID.match(merge) and sg.safe_branch(branch)):
-            raise ValueError("--branch and --merge-commit are not a branch and its merge commit")
-        sg.sb.git(args.repo_path, "rev-parse", "--git-dir")  # NotRun where it is no repository
-        specs, _, at, folders = _specs_of(sg, args.specs, [args.folder, args.unit_folder])  # may ask origin its default
-        with _environment(OFFLINE):
-            commits, session, lost = _branches(sg, specs, at)
-            conformance, scan = _checks(sg, specs, folders[-1], slug, commits, lost, args.repo_path, branch, merge)
-            got = {"conformance": conformance, "scan": scan,
-                   "open_pointers": _open_pointers(sg, specs, commits[0], session, folders[0])}
-        print(json.dumps(got, indent=2))
-    except Exception as e:
-        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
-        return 2
-    return 0
+def _folder(sg, specs, at, commits, session, folder, items):
+    """What the PRD or BRD folder <folder> says at <commits> and <session> (_branches): {failed, pointers: its open ones,
+    in resume_pointers.py's words (about), built: whether a specification.md or a design.md stands under it, epics: each
+    Epic folder directly in it, {key, implemented, ready: whether its specification.md and design.md are on the default
+    branch, merged: whether <items> show every code branch it recorded merged}}."""
+    with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
+        commands = {"/%s:%s" % (plugin, name) for plugin, names in json.load(fh).items() for name in names}
+    keys = {i["key"] for i in items if i["folder"] == folder}
+    pointers = [dict(_rp().about(text, commands, keys), name=name if name == "resume.md" else "resume/" + name)
+                for name, text in _open_pointers(sg, specs, commits[0], session, folder)]
+    files = sg.sb.nul_list(sg.sb.git(specs, "ls-tree", "-r", "-z", "--name-only", commits[0], "--", folder + "/"))
+    written = {posixpath.dirname(f) for f in files if f.endswith("/implementation.md")}
+    papers = {name: {posixpath.dirname(f) for f in files if f.endswith("/" + name)}
+              for name in ("specification.md", "design.md")}
+    epics, depth = [], folder.count("/") + 2
+    for unit in sorted({"/".join(f.split("/")[:depth]) for f in files if f.count("/") >= depth}):
+        name = posixpath.basename(unit)
+        carrier = None if name.startswith(".") or sg.RESERVED.match(name) else _carrier_at(sg, specs, commits[0], unit)
+        if carrier and carrier[0] == "epic":
+            repos, own = _repos_of(sg, specs, commits, unit), [i for i in items if i["key"] == carrier[1]
+                                                               and i["kind"] == "code" and i["state"] != "closed"]
+            epics.append({"key": carrier[1], "implemented": bool(repos) or unit in written,
+                          "ready": all(unit in some for some in papers.values()),
+                          "merged": bool(repos) and all(i["state"] == "merged" for i in own)
+                          and set(repos) <= {i["slug"].rpartition("/")[2] for i in own}})
+    return {"failed": None, "pointers": pointers, "built": any(papers.values()), "epics": epics}
+
+
+def _repos_of(sg, specs, commits, unit):
+    """The repositories the implementation.md of the unit at <unit> names, at any of <commits>."""
+    texts = _held(sg, specs, commits, [unit + "/implementation.md"])[0].get(unit + "/implementation.md", [])
+    return list(dict.fromkeys(_word(entry, "repo") for text in texts if text for _, entries in _blocks(text, _BLOCK)
+                              for entry in entries if _word(entry, "repo")))
+
+
+def _looked(sg, specs, at, heads, items, asked):
+    """What the units of <items>' merged ones left open, read in the specs repository <specs>, whose _default is <at> and
+    origin's branches <heads>, or in <asked>, the {folder, unit_folder} of the key the run was given: {folders: {folder:
+    _folder's}, repos: {key: the repositories its implementation.md names}, checks: {"<key> <slug>": _checks' answers for
+    its newest code item there}, failed: {the same: why there are none}}. It writes nothing and fetches nothing, so an
+    object a partial clone lacks can leave an answer unknown."""
+    out = {"checks": {}, "failed": {}, "repos": {}, "folders": {}}
+    units = {i["key"]: i for i in items if i["state"] == "merged" and i["folder"]} or ({None: asked} if asked else {})
+    blank = {"pointers": [], "built": False, "epics": []}
+    with _environment(OFFLINE):
+        try:
+            commits, session, lost = _branches(sg, specs, at, heads)
+        except Exception as e:
+            commits, trouble = [], _reason(e)
+        for folder in dict.fromkeys(unit["folder"] for unit in units.values()):
+            try:
+                out["folders"][folder] = _folder(sg, specs, at, commits, session, folder, items) if commits \
+                    else dict(blank, failed=trouble)
+            except Exception as e:  # one folder's trouble is its own
+                out["folders"][folder] = dict(blank, failed=_reason(e))
+        for key, unit in units.items():
+            for item in _ar().newest_code(items, key) if key and commits else []:
+                name, merged = "%s %s" % (key, item["slug"]), item["state"] == "merged" and item["merge_commit"]
+                try:
+                    said = _checks(sg, specs, unit["unit_folder"], item["slug"].rpartition("/")[2], commits, lost,
+                                   item["repo_path"], *((item["branch"], merged) if merged else (None, None)))
+                    out["checks"][name] = dict(zip(("conformance", "scan"), said))
+                except Exception as e:  # as above
+                    out["failed"][name] = _reason(e)
+            with contextlib.suppress(Exception):
+                out["repos"][key] = _repos_of(sg, specs, commits, unit["unit_folder"]) if key else []
+    return out
 
 
 # ---- the command line ----
@@ -1777,26 +1948,15 @@ def parser():
         record.add_argument(flag)
     record.set_defaults(func=cmd_record)
     checking = sub.add_parser("check", allow_abbrev=False, help="what became of the recorded pull requests")
-    for flag in ("--key", "--specs", "--cwd"):
-        checking.add_argument(flag)
-    checking.add_argument("--fallback", action="store_true")
+    checking.add_argument("--key")
+    checking.add_argument("--cwd")
+    checking.add_argument("--specs", default=os.environ.get("SPECS_PATH"))
     checking.set_defaults(func=cmd_check)
-    settling = sub.add_parser("settle", allow_abbrev=False, help="bring the repositories of merged pull requests back")
-    settling.add_argument("--plan", required=True)
-    settling.add_argument("--specs")
-    settling.set_defaults(func=cmd_settle)
-    for verb, func, what in (("pointers", cmd_pointers, "count the superseded resume pointers"),
-                             ("prune", cmd_prune, "open a pull request that deletes them")):
-        pointing = sub.add_parser(verb, allow_abbrev=False, help=what)
-        pointing.add_argument("--specs", required=True)
-        pointing.add_argument("--folder", action="append", required=True)
-        pointing.set_defaults(func=func)
-    following = sub.add_parser("next", allow_abbrev=False, help="the checks a merged unit missed, and what is open")
-    for flag in ("--specs", "--folder", "--unit-folder", "--repo-slug", "--repo-path"):
-        following.add_argument(flag, required=True)
-    for flag in ("--branch", "--merge-commit"):
-        following.add_argument(flag)
-    following.set_defaults(func=cmd_next)
+    for verb, func, what in (("settle", cmd_settle, "bring the repositories of merged pull requests back"),
+                             ("prune", cmd_prune, "open a pull request that deletes the superseded resume pointers")):
+        doing = sub.add_parser(verb, allow_abbrev=False, help=what)
+        doing.add_argument("--plan", required=True)
+        doing.set_defaults(func=func)
     return ap
 
 
@@ -2230,12 +2390,23 @@ def _json(tmp, *args, patch=None, **kw):
     else:
         r = _cli(tmp, *args, **kw)
     if r.returncode != 0:
-        raise AssertionError("%s exited %d: %s" % (args[0], r.returncode, r.stderr))
+        raise AssertionError("%s exited %d: %s" % (args[:1], r.returncode, r.stderr[-1500:]))
     return json.loads(r.stdout)
 
 
 def _check(tmp, *args, **kw):
-    return _json(tmp, "check", *args, **kw)
+    """The plan check made, and the questions it printed beside it, as asks."""
+    said = _json(tmp, "check", *args, **kw)
+    with open(said["plan"], encoding="utf-8") as fh:
+        plan = json.load(fh)
+    os.unlink(said["plan"])
+    return dict(plan, asks=said["asks"])
+
+
+def _call(tmp, code, patch=""):
+    """What the expression <code> gives in a child, m being this script and sg specs-git.py."""
+    return _json(tmp, patch="import json, os\nsg = m._sg()\n%s\nprint(json.dumps(%s))\nraise SystemExit(0)" % (
+        patch, code))
 
 
 def _lines(tmp, name):
@@ -2278,6 +2449,7 @@ def group_check(tmp):
     check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
                        merged_head=OID, later=0, merged_into="main", default="main", default_ref="origin/main",
                        above=False, offline=False, host_answer="answered", merge_commit="b" * 40, on_origin=True,
+                       merged_at="2026-12-22T12:00:00Z",
                        folder=None, unit_folder=None),
           "an item holds the whole record, the pull request found and its state")
     check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
@@ -2338,9 +2510,9 @@ def group_check(tmp):
     _git(tmp, api, "branch", "-qD", branch)
     check(state(fail=True) == ("merged", "git"), "without the local branch git's tests read origin's")
     _write(os.path.join(tmp, "ssh-down"), "")
-    out = _cli(tmp, "check")
-    item = json.loads(out.stdout)["items"][0]
-    check((item["state"], item["offline"]) == ("merged", True) and "TOKEN" not in out.stdout + out.stderr,
+    got = _check(tmp)
+    item = got["items"][0]
+    check((item["state"], item["offline"]) == ("merged", True) and "TOKEN" not in json.dumps(got),
           "a fetch that fails leaves the refs held, and is said")
     os.unlink(os.path.join(tmp, "ssh-down"))
     _git(tmp, os.path.join(tmp, "remote", "acme", "api.git"), "branch", "-D", branch)
@@ -2367,14 +2539,14 @@ m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-
         """(the state, the default) of feat/a's item, its pull request merged into <base>; else the skip reasons."""
         _gh_says(tmp, _pr(1, "feat/a", base=base, repo="dev"), **say)
         got = _check(tmp, patch=patch)
-        return [(i["state"], i["default"]) for i in got["items"]] or [x["reason"] for x in got["skipped"]]
+        return [(i["state"], i["default"]) for i in got["items"]] or [x["fix"] for x in got["skipped"]]
 
     check(of("main") == [("merged-elsewhere", "develop")], "a main left beside the real default is not the default")
     check(of("develop") == [("merged", "develop")], "origin is asked which its default is")
     check(of("feat/b") == [("merged-elsewhere", "develop")], "HEAD's branch is never taken for the default")
     for name, say in (("gh's", {}), ("git's", {"fail": True})):
         got = [of(base, deaf, **say) for base in ("main", "develop", "feat/b")]
-        check(all(len(x) == 1 and "remote set-head origin -a" in x[0] for x in got),
+        check(all(x == ["run git -C %s remote set-head origin -a" % dev] for x in got),
               "where origin does not say, the record is skipped, on %s word" % name)
     _git(tmp, dev, "remote", "set-head", "origin", "-a")
     check(of("main", deaf) == [("merged-elsewhere", "develop")],
@@ -2382,9 +2554,13 @@ m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-
 
     _no_records()
     api, web = _clone(tmp, "api"), _clone(tmp, "web")
-    for branch in ("feat/one", "feat/two"):
-        op.write(_rec(repo_path=api, branch=branch, pr=None))
-    op.write(_rec(repo_path=web, slug="acme/web", branch="feat/three", pr=None))
+
+    def three():
+        for branch in ("feat/one", "feat/two"):
+            op.write(_rec(repo_path=api, branch=branch, pr=None))
+        op.write(_rec(repo_path=web, slug="acme/web", branch="feat/three", pr=None))
+
+    three()
     _gh_says(tmp, _pr(3, "feat/three", repo="web"), hang="acme/api")
     before = len(_lines(tmp, "gh.log"))
     got = {i["branch"]: (i["state"], i["evidence"], i.get("host_answer"))
@@ -2397,23 +2573,26 @@ m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-
         _git(tmp, specs, "branch", "design/A-1-" + name)
     _gh_says(tmp, hang="acme/specs")
     before = len(_lines(tmp, "gh.log"))
-    got = _check(tmp, "--fallback", "--specs", specs, "--cwd", tmp, patch="m.GH_CAP = 1")
+    _no_records()
+    got = _check(tmp, "--specs", specs, "--cwd", tmp, patch="m.GH_CAP = 1")
     check((got["items"], len(got["skipped"]), len(_lines(tmp, "gh.log"))) == ([], 3, before + 1),
           "nor is it where the capped call's own branch was skipped")
 
+    three()
     _gh_says(tmp, _pr(3, "feat/three", repo="web"))
     try:
         got = {i["branch"]: i["offline"] for i in _check(tmp, patch="""
 real = m._sg()._run_capped
 def run(seconds, argv, env):
-    if "fetch" in argv and argv[2].endswith("api"):
+    if argv[2].endswith("api"):
         raise OSError("no more processes")
     return real(seconds, argv, env)
 m._sg()._run_capped = run
 """)["items"]}
     except AssertionError as e:
         got = str(e)
-    check(got == {"feat/one": True, "feat/two": True, "feat/three": False}, "a fetch that cannot start stops nothing")
+    check(got == {"feat/one": True, "feat/two": True, "feat/three": False},
+          "a call to origin that cannot start stops nothing")
 
 
 def group_check_records(tmp):
@@ -2429,7 +2608,7 @@ def group_check_records(tmp):
     _gh_says(tmp, _pr(1, "feat/b1", "OPEN"))
     before = len(_lines(tmp, "ssh.log"))
     check(len(_check(tmp)["items"]) == 5, "without a key every record is taken")
-    check(len(_lines(tmp, "ssh.log")) == before + 2, "one repository is asked for its branches once and fetched once")
+    check(len(_lines(tmp, "ssh.log")) == before + 1, "one repository is asked once, and nothing fetched that is here")
     check(keys("--key", "PRD-12") == {("PRD-12", False), ("PRD-12-3", False), ("PRD-12-3-1", False)},
           "a PRD covers its Epics, not PRD-120")
     check(keys("--key", "PRD-12-3") == {("PRD-12", True), ("PRD-12-3", False), ("PRD-12-3-1", False)},
@@ -2483,8 +2662,10 @@ def group_check_records(tmp):
     _gh_says(tmp, _pr(5, "session/me", repo="specs"))
     check(session_pr() is None, "a merged one is not")
     got = _check(tmp, "--specs", plain)
-    check((got["session_pr"], got["specs_offline"]) == (None, True),
-          "nor is one of a specs folder that is no repository, which nothing can fetch")
+    check((got["session_pr"], got["specs_offline"], got["specs"]["path"], got["specs"]["why"])
+          == (None, None, None, "$SPECS_PATH is not the top level of a git repository"),
+          "a specs folder that is no repository is as none")
+    check(_check(tmp)["specs"]["why"] == "$SPECS_PATH is not set", "and none is said to be none")
 
     def fetched(*args):
         """(specs_offline, how many calls reached origin) of check --specs."""
@@ -2496,15 +2677,14 @@ def group_check_records(tmp):
     _git(tmp, other, "commit", "-q", "--allow-empty", "-m", "news")
     _git(tmp, other, "push", "-q", "origin", "main")
     news = _out(tmp, other, "rev-parse", "HEAD")
-    check(fetched() == (False, 2) and _out(tmp, specs, "rev-parse", "origin/main") == news,
+    check(fetched()[0] is False and _out(tmp, specs, "rev-parse", "origin/main") == news,
           "the specs repository is fetched with no record there")
-    check(fetched("--fallback", "--cwd", tmp) == (False, 2), "and by --fallback")
     _write(os.path.join(tmp, "ssh-down"), "")
-    check(fetched() == (True, 1), "a fetch of it that fails is said")
+    check(fetched()[0] is True, "a call to it that fails is said")
     os.unlink(os.path.join(tmp, "ssh-down"))
     op.write(_rec(repo_path=specs, slug="acme/specs", kind="specs", branch="design/A-1",
                   pr=None))
-    check(fetched() == (False, 2), "it is fetched once where a record is there too")
+    check(fetched() == (False, 1), "it is asked once where a record is there too")
     _gh_says(tmp, hang="acme/specs")
     before = len(_lines(tmp, "gh.log"))
     got = _check(tmp, "--specs", specs, patch="m.GH_CAP = 1")
@@ -2546,8 +2726,7 @@ def group_check_folders(tmp):
         check(got.get(key) == want[key], "the folders of %s, read on origin's default branch" % key)
     check({(i["folder"], i["unit_folder"]) for i in _check(tmp)["items"]} == {(None, None)}, "none without --specs")
     got = _check(tmp, "--specs", tmp)
-    check((got["items"], [x["specs"] for x in got["elsewhere"]]) == ([], ["github.com/acme/specs"]),
-          "where --specs is no repository, a record of one is another's")
+    check((len(got["items"]), got["elsewhere"]) == (len(want), []), "where --specs is no repository, every record is taken")
 
 
 def group_check_specs(tmp):
@@ -2587,7 +2766,7 @@ def group_check_specs(tmp):
           == ({"feat/mine": folder, "design/PRD-12-y": folder, "feat/whose": None}, []),
           "another specs repository's record is no item, and one that names none has no folder")
     check(names(got) == {(other, tuple(sorted(keyed + ("feat/keyless",))))} and all(map(os.path.exists, left))
-          and len(_lines(tmp, "ssh.log")) == calls + 4, "it is named, kept, and its repository not asked")
+          and len(_lines(tmp, "ssh.log")) == calls + 2, "it is named, kept, and its repository not asked")
     check(names(_check(tmp, "--specs", mine, "--key", "PRD-12")) == {(other, keyed)}, "with a key, the unit's are")
     got = _check(tmp, "--specs", mine, "--key", "PRD-12-3")
     check((got["items"], got["elsewhere"]) == ([], []), "and none of a unit above it")
@@ -2608,11 +2787,14 @@ def group_check_specs(tmp):
     got = _check(tmp)
     check((len(got["items"]), got["elsewhere"], {i["folder"] for i in got["items"]}) == (7, [], {None}),
           "without --specs every record is taken")
-    got = _check(tmp, "--specs", mine, "--fallback", "--cwd", tmp, DOCS_PATH=docs)
+    for rec in op.read_all()[0]:
+        if rec["path"] not in left:
+            op.remove(rec["path"])
+    got = _check(tmp, "--specs", mine, "--cwd", tmp, DOCS_PATH=docs)
     check((got["items"], names(got)) == ([], {(other, tuple(sorted(keyed + ("feat/keyless",))))}),
           "the fallback leaves out a branch whose record is another specs repository's")
     _no_records()
-    got = _check(tmp, "--specs", mine, "--fallback", "--cwd", tmp, DOCS_PATH=docs)
+    got = _check(tmp, "--specs", mine, "--cwd", tmp, DOCS_PATH=docs)
     check([(i["branch"], i["folder"]) for i in got["items"]] == [("docs/PRD-12-page", folder)],
           "and takes it where it has none")
     local = _repo(tmp, "bylocal", os.path.join(tmp, "remote", "acme", "specs.git"))
@@ -3052,11 +3234,10 @@ def group_check_fallback(tmp):
     prs += [_pr(20, "docs/PRD-12-page", repo="docs"), _pr(21, "docs/not-stood-on", repo="docs"),
             _pr(22, "adr/proposal", repo="arch")]
     _gh_says(tmp, *prs)
-    _op().write(_rec(repo_path=api, branch="feat/recorded"))
     env = {"DOCS_PATH": docs, "ARCHITECTURE_REPO_PATH": arch}
 
     def found(*args, **kw):
-        got = _check(tmp, "--fallback", "--specs", specs, *args, **kw)
+        got = _check(tmp, "--specs", specs, *args, **kw)
         return {i["branch"]: i for i in got["items"]}, got
 
     items, got = found("--cwd", api, **env)
@@ -3072,7 +3253,7 @@ def group_check_fallback(tmp):
     check(all(set(i) == set(_op().FIELDS) | {"path", "state", "evidence", "merged_head", "later",
                                              "merged_into", "default",
                                              "default_ref", "above", "offline", "host_answer", "merge_commit", "on_origin",
-                                             "folder", "unit_folder"}
+                                             "folder", "unit_folder", "merged_at"}
               and i["path"] is None
               for i in items.values()), "a fallback item has an item's shape and no path")
     check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
@@ -3096,7 +3277,7 @@ def group_check_fallback(tmp):
     _git(tmp, os.path.join(tmp, "remote", "acme", "dev.git"), "symbolic-ref", "HEAD", "refs/heads/nowhere")
     _gh_says(tmp, _pr(30, "docs/page", base="develop", repo="dev"))
     items, got = found("--cwd", tmp, DOCS_PATH=dev)
-    check(items == {} and [dev in x["reason"] and "set-head" in x["reason"] for x in got["skipped"]] == [True],
+    check(items == {} and [x["fix"] for x in got["skipped"]] == ["run git -C %s remote set-head origin -a" % dev],
           "a checkout whose default cannot be told is named")
 
     _branch(tmp, specs, "design/PRD-12-squashed", merged=True)
@@ -3157,9 +3338,16 @@ def _planning(repo, head, **kw):
                             **({"merge_commit": OID} if head else {}), **kw))  # a plan an earlier check made has none
 
 
-def _settle(tmp, *items, specs=None, **kw):
-    _write(os.path.join(tmp, "plan.json"), json.dumps({"items": items}))
-    return _json(tmp, "settle", "--plan", os.path.join(tmp, "plan.json"), *(["--specs", specs] if specs else []), **kw)
+def _settle(tmp, *items, specs=None, said=None, **kw):
+    """What settle did with a plan of <items>, off the plan it saved; its report goes into the list <said>."""
+    path = os.path.join(tmp, "plan.json")
+    plan = {"items": [dict({"folder": None, "unit_folder": None}, **i) if isinstance(i, dict) else i for i in items]}
+    _write(path, json.dumps(dict(plan, specs=dict(EMPTY["specs"], path=specs))))
+    report = _json(tmp, "settle", "--plan", path, **kw)["report"]
+    if said is not None:
+        said += report
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)["settled"]
 
 
 def _worded(entry):
@@ -3190,9 +3378,10 @@ def group_settle(tmp):
           == ("main", True, "", True, True, "", False)
           and _out(tmp, repo, "rev-parse", "main") == _out(tmp, repo, "rev-parse", "origin/main"),
           "off the merged branch, pulled, deleted, and the record gone; an untracked file does not stop it")
-    check(s == {"repo_path": repo, "kind": "code", "switched": True, "stayed": "", "stopped": False, "pulled": True,
-                "pull_error": "", "notes": [], "branches": [{"branch": FEAT, "deleted": True, "kept": "", "ahead": 0,
-                                                             "command": None, "record": "removed"}]},
+    check(s == {"repo_path": repo, "kind": "code", "switched": True, "stayed": "", "stopped": False, "way": None,
+                "default_at": None, "finish": [], "pulled": True, "pull_error": "", "notes": [], "branches": [
+                    {"branch": FEAT, "deleted": True, "kept": "", "ahead": 0, "command": None, "record": "removed",
+                     "session": False, "at": None}]},
           "a repo's entry has its shape")
     check(len(_lines(tmp, "ssh.log")) == calls + 1, "a repository is pulled once, and nothing else is asked of it")
     s, b, on, tip, rec = settle(repo, head)
@@ -3269,6 +3458,35 @@ def group_settle(tmp):
     check((s["pulled"], b["kept"], bool(tip), rec) == (True, "it is checked out at " + repo, True, True),
           "a branch checked out in another worktree is kept, and the worktree named")
 
+    # A branch made in a linked worktree, the main checkout on the default branch: no run there can ever switch to it.
+    repo, head = _merged(tmp, "linked")
+    _git(tmp, repo, "checkout", "-q", "main")
+    tree = os.path.join(tmp, "it's a tree")
+    _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+    kw = {"slug": "acme/linked"}
+    s, b, on, tip, rec = settle(repo, head)
+    check((s["stayed"], s["finish"], b["kept"]) == ("", [], "it is checked out at " + tree), "the main checkout is done")
+    s, b, on, tip, rec = settle(tree, head, **kw)
+    check((s["stopped"], s["default_at"], s["stayed"], s["way"], rec, bool(tip))
+          == (True, repo, "main is checked out in another worktree, " + repo, None, True, True)
+          and s["finish"] == ["git -C ~/linked worktree remove ~/'it'\"'\"'s a tree'", "git -C ~/linked branch -D " + FEAT],
+          "the reason is said, and the commands that finish")
+    _write(os.path.join(tree, "untracked"), "mine\n")
+    s = settle(tree, head, **kw)[0]
+    check((s["finish"], s["way"]) == ([], "take main off that worktree, or remove it"),
+          "but no command that git would refuse, or that takes a file away")
+    os.unlink(os.path.join(tree, "untracked"))
+    _git(tmp, repo, "worktree", "lock", tree)
+    check(settle(tree, head, **kw)[0]["finish"] == [], "nor on a locked one")
+    _git(tmp, repo, "worktree", "unlock", tree)
+    for command in settle(tree, head, **kw)[0]["finish"]:
+        subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp), cwd=tmp)
+    check((os.path.exists(tree), _out(tmp, repo, "rev-parse", "-q", "--verify", "refs/heads/" + FEAT)) == (False, ""),
+          "and the commands do what they say")
+    repo, head = _merged(tmp, "mainaway")
+    _git(tmp, repo, "worktree", "add", "-q", os.path.join(tmp, "mainaway-main"), "main")
+    s = settle(repo, head)[0]
+    check((s["finish"], s["way"]) == ([], "take main off that worktree, or remove it"), "the main worktree is not removed")
 
     def rebasing(where, base):
         _out(tmp, where, "rebase", "--exec", "false", base)  # stops there, HEAD detached
@@ -3557,6 +3775,8 @@ def group_fetches(tmp):
     _git(tmp, outer, "submodule", "--quiet", "add", "git@github.com:acme/inner.git", "inner")
     _git(tmp, outer, "config", "fetch.recurseSubmodules", "true")
     _op().write(_rec(repo_path=outer, slug="acme/outer"))
+    bare = os.path.join(tmp, "remote", "acme", "outer.git")
+    _git(tmp, bare, "update-ref", "refs/heads/main", _out(tmp, bare, "commit-tree", "-p", "main", "-m", "x", "main^{tree}"))
     calls = len(_lines(tmp, "ssh.log"))
     _check(tmp)
     check(len(_lines(tmp, "ssh.log")) == calls + 2, "no fetch reaches into a submodule")
@@ -3569,8 +3789,9 @@ def group_foreign_refs(tmp):
     specs, api = _clone(tmp, "specs"), _clone(tmp, "api")
     folder = "specifications/PRD-PRD-12-orders"
     _write(os.path.join(specs, folder, "prd.md"), "---\nkind: prd\nkey: PRD-12\n---\n")
-    for n in range(20):
-        _write(os.path.join(specs, folder, "dev-workflows", "resume", "%02d.md" % n), _pointer("%02d.md" % (n - 1) if n else "none"))
+    for n in range(21):
+        _write(os.path.join(specs, folder, "dev-workflows", "resume", "%02d.md" % n),
+               _pointer("%02d.md" % (n - 1) if n else "none"))
     _commit(tmp, specs, "notes")
     _git(tmp, specs, "push", "-q", "origin", "main")
     _branch(tmp, specs, "design/PRD-12-x", merged=True)
@@ -3591,20 +3812,18 @@ def group_foreign_refs(tmp):
     heads = {name: _out(tmp, repo, "rev-parse", name) for repo, name in ((specs, "design/PRD-12-x"), (api, "feat/PRD-12-x"))}
     _gh_says(tmp, _pr(1, "design/PRD-12-x", repo="specs", headRefOid=heads["design/PRD-12-x"]),
              _pr(2, "feat/PRD-12-x", headRefOid=heads["feat/PRD-12-x"]))
-    _check(tmp, "--fallback", "--specs", specs, "--cwd", api)
-    check(len(before) == 6 and refs() == before, "a teammate's deleted branch keeps its ref through the fallback")
+    got = _check(tmp, "--specs", specs, "--cwd", api)
+    check((got["fallback"], len(before), refs()) == (True, 6, before), "a teammate's deleted branch keeps its ref through "
+          "a check of the known sets")
     for repo, kind, branch in ((specs, "specs", "design/PRD-12-x"), (api, "code", "feat/PRD-12-x")):
         name = os.path.basename(repo)
         _op().write(_rec(repo_path=repo, slug="acme/" + name, branch=branch, kind=kind, key="PRD-12", pr=None, url=None))
-    items = _check(tmp, "--specs", specs)["items"]
-    check((sorted(i["state"] for i in items), refs()) == (["merged"] * 2, before), "and through a check of the records")
-    r = _cli(tmp, "next", "--specs", specs, "--folder", folder, "--unit-folder", folder, "--repo-slug", "api", "--repo-path", api)
-    check((r.returncode, refs()) == (0, before), "and through next")
-    _json(tmp, "pointers", "--specs", specs, "--folder", folder)
-    _json(tmp, "prune", "--specs", specs, "--folder", folder)
-    check(refs() == before, "and through pointers and prune")
-    got = _settle(tmp, *items, specs=specs)
-    check(([b["deleted"] for r in got["repos"] for b in r["branches"]], refs()) == ([True] * 2, before), "and through settle")
+    path = _json(tmp, "check", "--specs", specs)["plan"]
+    check((len(json.loads(_read(path))["looked"]["checks"]), refs()) == (1, before), "through a check of the records")
+    got = _json(tmp, "settle", "--plan", path)
+    check((sum("deleted" in line for line in got["report"]), refs()) == (2, before), "through settle")
+    _json(tmp, "prune", "--plan", path)
+    check((json.loads(_read(path))["cleanup"]["opened"]["error"], refs()) == (None, before), "and through prune")
 
     one = os.path.join(tmp, "one")
     _git(tmp, tmp, "clone", "-q", "--single-branch", "git@github.com:acme/api.git", one)
@@ -3884,8 +4103,20 @@ def group_settle_specs(tmp):
     s, on, rec = run(repo, head)
     check((on, "/specify" in s["stayed"], s["branches"][0]["deleted"], rec) == (FEAT, True, False, True),
           "an open run's checkout is not moved")
+    check(s["way"] == "let it finish, or, where it is over, run this in a new session", "and the way on is said")
     s, on, rec = run(repo, head, CLAUDE_CODE_SESSION_ID="session-2")
     check((on, s["branches"][0]["deleted"]) == ("main", True), "another session's run is not this one's")
+
+    for name, more, want in (("late", {}, True), ("lateother", {"notes.md": "x"}, False)):
+        repo, head = specs_repo(name)
+        for path, text in more.items():
+            _write(os.path.join(repo, path), text)
+        _git(tmp, repo, "add", "-A")
+        _git(tmp, repo, "commit", "-qm", "chore: session files")
+        s, on, rec = run(repo, head)
+        b = s["branches"][0]
+        check((on, b["ahead"], b["session"], b["at"], rec) == (FEAT, 1, want, repo, False),
+              "a commit made while the pull request merged is known to hold session files alone, or not: " + name)
 
     def session_mode(repo):
         _git(tmp, repo, "config", "user.initials", "me")
@@ -4023,7 +4254,7 @@ def group_pointers(tmp):
 
 
 def group_prune(tmp):
-    """after-merge.py pointers and prune, on real repositories."""
+    """after-merge.py prune, and what makes it due, on real repositories."""
     _tools(tmp)
     specs, bare = _clone(tmp, "specs"), os.path.join(tmp, "remote", "acme", "specs.git")
     one, two = "specifications/PRD-PRD-1-x", "specifications/BRD-B-2-y"
@@ -4060,8 +4291,18 @@ def group_prune(tmp):
     day = "cleanup/resume-pointers-" + time.strftime("%Y-%m-%d", time.gmtime(born + 14 * 86400))
 
     def pointers(age=14):
-        return _json(tmp, "pointers", "--specs", specs, *[x for f in (one, two, "specifications/no")
-                                                          for x in ("--folder", f)], patch=later % (temp, born, age))
+        return _call(tmp, "dict(m._cleanup(sg, plan), found=m._found(sg, *m._specs_of(sg, specs, folders)[::2], folders)[1])",
+                     later % (temp, born, age) + """
+specs, folders = %r, %r
+plan = {"specs": {"path": specs}, "items": [{"state": "merged", "folder": folder} for folder in folders]}
+""" % (specs, (one, two, "specifications/no")))
+
+    def planned(*folders):
+        path = os.path.join(tmp, "plan.json")
+        _write(path, json.dumps({"items": [], "specs": dict(EMPTY["specs"], path=specs), "settled": {
+            "repos": [], "skipped": []}, "cleanup": {"failed": None, "due": dict.fromkeys(folders, 20), "pending": None,
+                                                    "host_answer": "answered", "opened": None}}))
+        return path
 
     def state():
         """What prune may not touch, and the temporary directory it must leave empty."""
@@ -4078,10 +4319,11 @@ def group_prune(tmp):
                                                   "--format=%(refname:lstrip=2) %(objectname)").splitlines())
 
     def prune(patch="", *folders):
-        """prune's JSON, and what it pushed; the checkout must be as it was."""
+        """What prune did, off the plan it saved, and what it pushed; the checkout must be as it was."""
         before, held = state(), remote()
-        got = _json(tmp, "prune", "--specs", specs, *[x for f in folders or (one, two) for x in ("--folder", f)],
-                    patch=later % (temp, born, 14) + patch)
+        path = planned(*(folders or (one, two)))
+        _json(tmp, "prune", "--plan", path, patch=later % (temp, born, 14) + patch)
+        got = json.loads(_read(path))["cleanup"]["opened"]
         if state() != before:
             raise AssertionError("prune touched the checkout: %r" % (got,))
         return got, {k: v for k, v in remote().items() if held.get(k) != v}
@@ -4090,11 +4332,14 @@ def group_prune(tmp):
     got = pointers()
     gone = {f: ["%s/dev-workflows/resume/%s" % (f, n) for n in names[:-1]] for f in (one, two)}
     gone[one].append(one + "/dev-workflows/resume.md")
-    check([(f["folder"], f["count"], sorted(f["paths"])) for f in got["folders"]]
-          == [(one, 20, sorted(gone[one])), (two, 19, sorted(gone[two])), ("specifications/no", 0, [])],
+    check({folder: sorted(paths) for folder, paths in got["found"].items()}
+          == {one: sorted(gone[one]), two: sorted(gone[two]), "specifications/no": []},
           "the default branch's pointers are read, a listed link among them, never the checkout's")
-    check((got["due"], got["pending"], got["host_answer"]) == ([one], None, "answered"), "the threshold is 20")
-    check([f["count"] for f in pointers(13)["folders"]] == [0, 19, 0], "a legacy file of 13 days holds its folder back")
+    check((got["due"], got["pending"], got["host_answer"]) == ({one: 20}, None, "answered"), "the threshold is 20")
+    was = len(_lines(tmp, "gh.log"))
+    got = pointers(13)
+    check(([len(paths) for paths in got["found"].values()], got["due"], len(_lines(tmp, "gh.log")))
+          == ([0, 19, 0], {}, was), "a legacy file of 13 days holds its folder back, and nothing due asks nothing")
 
     # HEAD's hooks and a sharing index must make no difference.
     for name in ("pre-commit", "commit-msg", "post-index-change"):
@@ -4167,7 +4412,7 @@ m._sg()._run_capped = run
     for say, why in (({"fail": True}, "no-answer"), ({"raw": "[3]"}, "malformed"), ({"raw": "{}"}, "malformed")):
         _gh_says(tmp, **say)
         got = pointers()
-        check((got["due"], got["pending"], got["host_answer"]) == ([one], None, why), "gh %s: pointers says so" % why)
+        check((got["due"], got["pending"], got["host_answer"]) == ({one: 20}, None, why), "gh %s: that is said" % why)
         got, pushed = prune()
         check((got["branch"], pushed) == (None, {}) and why in got["error"], "and prune pushes nothing")
     _gh_says(tmp)
@@ -4195,7 +4440,7 @@ m._sg()._run_capped = run
     got, pushed = prune()
     check((pushed, "can be deleted" in got["error"]) == ({}, True), "a cleanup merged since the last fetch is not redone")
     for folder in ("../x", "/etc", "a", "specifications/../..", ""):
-        r = _cli(tmp, "prune", "--specs", specs, "--folder", folder)
+        r = _cli(tmp, "prune", "--plan", planned(folder))
         check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), "the folder %r is refused" % folder)
 
 
@@ -4204,7 +4449,7 @@ UNIT, RESUME = PRD + "/EPIC-PRD-12-3-intake", PRD + "/dev-workflows/resume/"
 
 
 class _Next:
-    """The specs and api checkouts next is asked about, and api's history: the unit's branch FEAT, its recorded commit
+    """A specs and an api checkout, and api's history: the unit's branch FEAT, its recorded commit
     and a review commit, both squashed onto a main that had moved."""
 
     def __init__(self, tmp):
@@ -4241,19 +4486,26 @@ class _Next:
         if push != (None,):
             _git(self.tmp, self.specs, "push", "-q", "origin", *(push or ("main",)))
 
-    def ask(self, *flags, slug="acme/api", specs=None, api=None):
-        return _json(self.tmp, "next", "--specs", specs or self.specs, "--folder", PRD, "--unit-folder", UNIT,
-                     "--repo-slug", slug, "--repo-path", api or self.api, *flags)
+    def ask(self, *merged, specs=None, api=None):
+        """What the unit left open: _checks' answers on its work in <api>, <merged> being its merged branch and the
+        merge commit, and the folder's open pointers."""
+        return _call(self.tmp, "dict(zip(('conformance', 'scan'), said), open_pointers=found)", """
+specs, at = %r, m._default(sg, %r)
+with m._environment(m.OFFLINE):
+    commits, session, lost = m._branches(sg, specs, at)
+    said = m._checks(sg, specs, m.UNIT, "api", commits, lost, %r, *%r)
+    found = m._open_pointers(sg, specs, commits[0], session, m.PRD)
+""" % (specs or self.specs, specs or self.specs, api or self.api, merged or (None, None)))
 
-    def said(self, *flags, **kw):
-        got = self.ask(*flags, **kw)
+    def said(self, *merged, **kw):
+        got = self.ask(*merged, **kw)
         return got["conformance"], got["scan"]
 
     def nxt(self, conf=None, scan=None, record=None, merged=None, **files):
-        """next's two answers for records on the default branch alone, told of the pull request merged at <merged>."""
+        """The two answers for records on the default branch alone, told of the pull request merged at <merged>."""
         self.put({UNIT + "/implementation.md": _built_at(self.impl) if record is None else record,
                   UNIT + "/_conformance.md": conf, UNIT + "/_security.md": scan, **files.get("more", {})})
-        return self.said(*(("--branch", FEAT, "--merge-commit", merged) if merged else ()))
+        return self.said(*((FEAT, merged) if merged else ()))
 
 
 def _built_at(commit, repo="api", at=None, day="2026-12-10", by="implement", branch=FEAT, pushed="true"):
@@ -4283,7 +4535,7 @@ def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None, folde
 
 
 def group_next(tmp):
-    """after-merge.py next: how each file is read."""
+    """What a unit left open: how each file is read."""
     t = _Next(tmp)
     api, specs, nxt = t.api, t.specs, t.nxt
     impl, before = t.impl, t.before
@@ -4295,8 +4547,6 @@ def group_next(tmp):
 
     untouched = state(api)
     check(nxt() == ("not-run", "not-run"), "no record: not run")
-    check(t.ask() == t.ask(slug="api") == {"conformance": "not-run", "scan": "not-run", "open_pointers": []},
-          "the slug is the recorded name or OWNER/REPO")
     check(nxt(_at(impl), _scanned(impl)) == ("run", "run"), "checked at the implementation commit")
     check(nxt(_at(t.review), _scanned(before) + _scanned(t.review)) == ("run", "run"), "or after it, by any scan")
     check(nxt(_at(before), _scanned(before)) == ("not-run", "not-run"), "a check of older code does not count")
@@ -4358,9 +4608,7 @@ def group_next(tmp):
                RESUME + "3.md": _pointer(without="Read")}
     t.put(records)
     got = t.ask()["open_pointers"]
-    check(got == [{"name": "resume.md", "source": "default", "text": legacy},
-                  {"name": "2.md", "source": "default", "text": _pointer("1.md")}],
-          "the default branch's open pointers")
+    check(got == [["resume.md", legacy], ["2.md", _pointer("1.md")]], "the default branch's open pointers")
     _git(tmp, specs, "checkout", "-qb", "session/tt")
     rewritten = _pointer(at="2026-12-22T10:00:00Z")
     more = {RESUME + "2.md": _pointer("1.md", at="2026-12-21T10:00:00Z"),
@@ -4382,14 +4630,12 @@ def group_next(tmp):
     check(t.said() == ("unknown", "unknown"), "nor is it where the session branch is not here")
     _git(tmp, specs, "config", "user.initials", "tt")
     got = t.ask()
-    check([(p["name"], p["source"], p["text"]) for p in got["open_pointers"]]
-          == [("resume.md", "session", rewritten), ("2.md", "default", _pointer("1.md")),
-              ("5.md", "session", _pointer("4.md"))],
+    check(got["open_pointers"] == [["resume.md", rewritten], ["2.md", _pointer("1.md")], ["5.md", _pointer("4.md")]],
           "its pointers are read beside the default's, whose files come first, the legacy one's aside")
     check((got["conformance"], got["scan"]) == ("run", "not-run"),
           "and so are its records, a block both branches hold being one")
     _git(tmp, specs, "update-ref", "-d", "refs/remotes/origin/session/tt")
-    check([p["name"] for p in t.ask()["open_pointers"]] == ["resume.md", "2.md", "4.md"],
+    check([name for name, _ in t.ask()["open_pointers"]] == ["resume.md", "2.md", "4.md"],
           "origin's copy may be missing")
     _git(tmp, specs, "config", "workflows.sessionBranch", "false")
 
@@ -4425,33 +4671,15 @@ def group_next(tmp):
     was = len(_lines(tmp, "ssh.log"))
     check((t.said()[0], len(_lines(tmp, "ssh.log")) - was) == ("run", 1),
           "origin is asked which its default is where origin/HEAD is unset, by one call")
-    _write(os.path.join(tmp, "ssh-down"), "")
-    r = _cli(tmp, "next", "--specs", specs, "--folder", PRD, "--unit-folder", UNIT, "--repo-slug", "api",
-             "--repo-path", api)
-    check((r.returncode, r.stdout) == (2, "") and "set-head origin -a" in r.stderr,
-          "and where it does not say, next does not run")
-    os.unlink(os.path.join(tmp, "ssh-down"))
     _git(tmp, specs, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 
     was = state(specs), _lines(tmp, "ssh.log")
     check(t.said()[0] == "run" and (state(specs), _lines(tmp, "ssh.log")) == was and state(api) == untouched,
-          "next writes nothing and reaches no remote")
-    for name, bad in (("an absolute folder", {"--folder": "/etc"}), ("one that climbs out", {"--folder": "../x"}),
-                      ("an absolute unit folder", {"--unit-folder": "/etc"}),
-                      ("an empty slug", {"--repo-slug": "acme/"}),
-                      ("one that climbs out", {"--unit-folder": "specifications/../../x"}),
-                      ("a merge commit with no branch", {"--merge-commit": OID}),
-                      ("one that is no commit's id", {"--branch": FEAT, "--merge-commit": "--all"}),
-                      ("an unsafe branch", {"--branch": "a;b", "--merge-commit": OID}),
-                      ("a path that is no repository", {"--repo-path": tmp})):
-        flags = dict({"--specs": specs, "--folder": PRD, "--unit-folder": UNIT, "--repo-slug": "api",
-                      "--repo-path": api}, **bad)
-        r = _cli(tmp, "next", *["%s=%s" % flag for flag in flags.items()])
-        check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), name + " is refused")
+          "that writes nothing and reaches no remote")
 
 
 def group_next_merges(tmp):
-    """after-merge.py next: which commits hold the unit's work, by how it was merged."""
+    """What a unit left open: which commits hold its work, by how it was merged."""
     t = _Next(tmp)
     api, nxt = t.api, t.nxt
     impl, squash = t.impl, t.squash
@@ -4540,9 +4768,9 @@ def group_next_merges(tmp):
     was = _lines(tmp, "ssh.log")
     check((t.said(api=part)[0], _lines(tmp, "ssh.log") == was) == ("unknown", True),
           "a partial clone's missing objects are not fetched")
-    check(t.said("--branch", FEAT, "--merge-commit", squash, api=part)[0] == "run", "its commits answer all the same")
+    check(t.said(FEAT, squash, api=part)[0] == "run", "its commits answer all the same")
     nxt(_at(undone), None, _built_at(impl, at="2026-12-10T10:00:00Z"))
-    check((t.said(api=shallow)[0], t.said("--branch", FEAT, "--merge-commit", undone, api=shallow)[0])
+    check((t.said(api=shallow)[0], t.said(FEAT, undone, api=shallow)[0])
           == ("unknown", "run"), "a shallow clone answers only what it holds")
 
     def pushed(branch, **files):
@@ -4567,7 +4795,397 @@ def group_next_merges(tmp):
     check(t.said(specs=specs) == ("unknown", "unknown"), "and so does an implementation.md, both")
 
 
-GROUPS = (group_records, group_record, group_skill, group_check, group_check_trouble, group_check_records,
+def _same(got, want, name):
+    """A check that shows what it got where that is not <want>."""
+    check(got == want, name if got == want else "%s: %r" % (name, got))
+
+
+def _worded_item(state="merged", **kw):
+    """An item as check gives one: pull request 97 of acme/api's feat/x, for the Epic PRD-12-3."""
+    home = os.path.expanduser("~")
+    item = dict(_rec(repo_path=home + "/api", branch="feat/x", pr=97, url=URL % ("api", 97), key="PRD-12-3"),
+                path=home + "/r/97.json", state=state, evidence="host", host_answer="answered", merged_head=None, later=0,
+                merged_into="main" if state == "merged" else None, merge_commit=None, merged_at=None, on_origin=True,
+                default="main", default_ref="origin/main", above=False, offline=False, folder=PRD, unit_folder=UNIT)
+    item.update(kw)
+    if not item["pr"] and "url" not in kw:
+        item["url"] = None
+    return item
+
+
+def _worded_plan(*items, repo=None, branch=None, **kw):
+    """check's plan of <items>; with <repo> or <branch>, settled: what they say differs from a clean one."""
+    folders = {PRD: {"failed": None, "pointers": [], "built": True, "epics": []}}
+    plan = json.loads(json.dumps(dict(EMPTY, key="PRD-12-3", recorded=True, items=items, specs={
+        "path": "/specs", "why": None, "default": "main", "ref": "origin/main"})))
+    plan["looked"]["folders"] = folders
+    if repo is not None or branch is not None:
+        plan["settled"] = {"repos": [], "skipped": []}
+        for path in dict.fromkeys(i["repo_path"] for i in items if i["state"] in ("merged", "closed")):
+            plan["settled"]["repos"].append(dict({
+                "repo_path": path, "kind": "code", "switched": True, "stayed": None, "stopped": False, "way": None,
+                "default_at": None, "finish": [], "pulled": True, "pull_error": None, "notes": [], "branches": [
+                    dict({"branch": i["branch"], "deleted": i["state"] == "merged", "kept": None, "ahead": 0,
+                          "command": None, "record": "removed", "session": False, "at": None}, **(branch or {}))
+                    for i in items if i["repo_path"] == path]}, **(repo or {})))
+    plan.update(kw)
+    return plan
+
+
+def group_report_items(tmp):
+    """after_merge_report.py: the words for a repository and for each state of an item, exactly."""
+    report, home = _ar().report, os.path.expanduser("~")
+
+    def said(plan):
+        """The block of the repositories."""
+        text = "\n".join(report(plan)).split("\n\n")
+        return text[1].split("\n")
+
+    def one(want, item, name, repo=None, header="code  ~/api \u2014 on main, up to date", **branch):
+        settled = item["state"] in ("merged", "closed")
+        _same(said(_worded_plan(item, **(dict(repo=repo or {}, branch=branch) if settled else {}))),
+              [header if item["state"] == "merged" else "code  ~/api", "  " + want], name)
+
+    i = _worded_item
+    by_hand, kept = dict(pr=None, evidence="git"), dict(deleted=False, kept="x")
+    one("#97  merged \u2014 deleted feat/x", i(), "merged and deleted")
+    one("#97  merged \u2014 feat/x is gone here already", i(), "merged, its branch gone", deleted=False)
+    one("#97  merged into develop, and its work is on main \u2014 deleted feat/x", i(merged_into="develop"),
+        "merged into another branch whose work the default has")
+    one("#97  merged \u2014 kept feat/x: 2 later commits on it, not merged \u2014 push it and open a pull request for them "
+        "(not named again)", i(), "later commits are told once", ahead=2, **kept)
+    one("#97  merged \u2014 kept feat/x: 1 later commit on it, session files only \u2014 push it and open a pull request to "
+        "keep them (not named again)", i(), "and called session files where that is all they are", ahead=1, session=True,
+        **kept)
+    delete = "git -C ~/api branch -D feat/x"
+    one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks \u2014 to delete it: " + delete, i(),
+        "commits of no work: the command", command="y", **kept)
+    one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks \u2014 to delete it: git -C ~/api "
+        "switch main && " + delete, i(), "which leaves the branch first where the checkout stands on it", command="y",
+        at=home + "/api", **kept)
+    one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks; it is checked out at ~/b", i(),
+        "and is none where another worktree does", command="y", at=home + "/b", **kept)
+    one("#97  merged \u2014 kept feat/x: it is checked out at ~/b", i(), "any other reason as settle gives it", deleted=False,
+        kept="it is checked out at %s/b" % home, record="kept")
+    one("feat/x  merged, as git shows it: there is no pull request \u2014 deleted", i(**by_hand), "merged by hand")
+    one("feat/x  merged, as git shows it: there is no pull request \u2014 kept it: 1 later commit on it, not merged \u2014 "
+        "push it and open a pull request for them", i(later=1, **by_hand), "with a commit since", ahead=2, record="kept", **kept)
+    one("feat/x  merged, as git shows it: there is no pull request \u2014 gone here already; 1 later commit on it, on "
+        "origin, not merged: open a pull request for them (not named again)", i(later=1, **by_hand), "which is on origin "
+        "alone", deleted=False)
+    one("#97  merged, as git shows it, on refs as last fetched \u2014 deleted feat/x", i(
+        evidence="git", host_answer="no-answer", offline=True), "merged, on git's word and old refs")
+    one("#97  merged, as git shows it \u2014 kept feat/x: git shows it merged but would not delete it \u2014 to delete it: "
+        + delete, i(evidence="git", host_answer="no-answer"), "a delete git refused", command="y", record="kept", **kept)
+    one("#97  OPEN \u2014 " + URL % ("api", 97), i("open"), "open")
+    one("#97  closed without merging \u2014 %s (not named again). If its work is still wanted, reopen it or open a new one, "
+        "and once that has merged delete feat/x here yourself; if not, delete feat/x here and on origin" % (URL % ("api", 97)),
+        i("closed"), "closed")
+    one("feat/x  stands neither here nor on origin, and has no pull request: nothing is left to check (not named again)",
+        i("closed", pr=None), "given up")
+    one("#97  merged into develop, but its work is not on main yet \u2014 " + URL % ("api", 97),
+        i("merged-elsewhere", merged_into="develop"), "merged into another branch")
+    one("#97  merged into develop; whether its work is on main by now is not known, since origin did not answer \u2014 "
+        + URL % ("api", 97), i("merged-elsewhere", merged_into="develop", offline=True), "the same, offline")
+    one("feat/x  no pull request, and no commit that main lacks: git cannot tell whether its work was merged or given up. "
+        "Delete it here and on origin, which loses no commit", i("none", pr=None), "nothing to merge, nothing to see")
+    one("feat/x  no pull request \u2014 open one and merge it, or delete the branch here and on origin where its work is not "
+        "wanted", i("none", pr=None, later=3), "no pull request")
+    for answer in ("no-answer", "capped", "malformed"):
+        one("#97  git does not show it merged \u2014 look at " + URL % ("api", 97), i("none", host_answer=answer,
+            evidence="git"), "no merge shown, with the link: " + answer)
+    one("feat/x  git does not show it merged, on refs as last fetched", i("none", pr=None, host_answer="no-answer",
+        evidence="git", offline=True), "and with none")
+    one("#97  its pull request goes into a branch whose name this command does not handle \u2014 look at " + URL % ("api", 97),
+        i("none", host_answer="unsafe-base", evidence="git"), "a base no command may name")
+    adr = said(_worded_plan(i("closed", kind="architecture", command="/product-workflows:promote-decisions"), branch={}))[1]
+    check(adr.endswith("delete feat/x here and on origin; then, once its kb/ pull request has merged, run "
+                       "/product-workflows:promote-decisions again, which unmarks its team records"),
+          "a closed ADR pull request says how its records are unmarked")
+    got = said(_worded_plan(i("open", key="PRD-12", above=True)))[1]
+    check(got == "  #97  OPEN \u2014 %s \u2014 for PRD-12, above PRD-12-3" % (URL % ("api", 97)), "one of a folder above says so")
+
+    def header(want, name, more=(), **repo):
+        got = said(_worded_plan(i(), repo=repo, branch=dict(deleted=False, kept="x", record="kept") if repo.get("stopped") else {}))
+        _same([got[0]] + got[2:], ["code  ~/api \u2014 " + want, *more], name)
+        return got[1]
+
+    header("on main, not brought up to date: main has diverged from origin's", "a default that was not pulled", pulled=False,
+           pull_error="main has diverged from origin's")
+    header("left on feat/other, which is not a merged branch", "a checkout left where it stands", pulled=None,
+           stayed="left on feat/other, which is not a merged branch")
+    for why, way in (("uncommitted changes on feat/x: a.txt", "commit them or put them aside"),
+                     ("a git operation is in progress there (MERGE_HEAD)", "finish it or abort it"),
+                     ("another git command holds .git/index.lock", "wait until it has finished"),
+                     ("another run of this session is still open there: /design, started now",
+                      "let it finish, or, where it is over, run this in a new session"),
+                     ("git refused the switch to main: error: x", "put right what that names")):
+        line = header("nothing cleaned up: %s; %s" % (why, way), "stopped, with its own way on: " + why, stayed=why, way=way,
+                      stopped=True, pulled=None)
+        check(line == "  #97  merged", "and the item says no more: " + why)
+    header("nothing cleaned up: main is checked out in another worktree, ~/api-main",
+           "main in another worktree: the two commands", ["  To finish by hand:", "    git -C ~/a worktree remove ~/api",
+                                                          "    git -C ~/a branch -D feat/x"],
+           stayed="main is checked out in another worktree, %s/api-main" % home, stopped=True,
+           finish=["git -C ~/a worktree remove ~/api", "git -C ~/a branch -D feat/x"])
+    header("on main, up to date", "a note stands under its repository", ["  the local main was created all the same"],
+           notes=["the local main was created all the same"])
+    two = said(_worded_plan(i(), i(branch="feat/y", pr=98), i("open", repo_path=home + "/web", slug="acme/web"), repo={}))
+    check(two == ["code  ~/api \u2014 on main, up to date", "  #97  merged \u2014 deleted feat/x",
+                  "  #98  merged \u2014 deleted feat/y", "code  ~/web", "  #97  OPEN \u2014 " + URL % ("api", 97)],
+          "a repository is said once, with its items under it")
+    check(said(_worded_plan(i()))[1] == "  #97  merged", "before the clean-up nothing is said of it")
+    check(_ar().word(home + "/it's") == "~/'it'\"'\"'s'" and _ar().word("/x y") == "'/x y'", "a path is one shell word")
+
+
+def group_report_rest(tmp):
+    """after_merge_report.py: the title, what is left, the questions and the next step, exactly."""
+    report, home, i = _ar().report, os.path.expanduser("~"), _worded_item
+
+    def blocks(plan, *args):
+        return "\n".join(report(plan, *args)).split("\n\n")
+
+    def has(plan, want, name):
+        got = blocks(plan)
+        _same(want if want in got else got, want, name)
+
+    check(blocks(dict(EMPTY)) == [
+        "After merge \u2014 every unit",
+        "No pull request is recorded on this machine, and no merged branch was found: nothing to clean up.",
+        "Next: nothing newly merged was found, so no next step is named"], "nothing recorded at all")
+    has(dict(EMPTY, key="PRD-12"), "No pull request is recorded on this machine for PRD-12, and no merged branch was found: "
+        "nothing to clean up.", "nothing recorded for a key")
+    gone = {"path": home + "/r/1.json", "reason": "x", "gone": True, "branch": "feat/x", "repo_path": home + "/old"}
+    odd = {"path": home + "/r/2.json", "reason": "key is not a unit's key"}
+    alone = dict(EMPTY, recorded=True, skipped=[gone, dict(gone, branch="feat/y"), odd], elsewhere=[
+        {"specs": "github.com/acme/theirs", "records": [{"branch": "a", "path": "b"}, {"branch": "c", "path": "d"}]}])
+    check(blocks(alone)[1:3] == [
+        "No recorded pull request could be checked, and no merged branch was found: nothing to clean up.",
+        "Not checked, since no checkout of theirs is here: most often another container's, which cleans up its own. Where "
+        "one is gone for good, delete its record:\n  feat/x in ~/old \u2014 ~/r/1.json\n  feat/y in ~/old \u2014 ~/r/1.json\n"
+        "Skipped: key is not a unit's key (~/r/2.json)\nLeft for another project, github.com/acme/theirs: 2 recorded "
+        "branches \u2014 run /workflows-core:after-merge where $SPECS_PATH is its specs repository."],
+          "what was left alone, one line for each project")
+    check(blocks(_worded_plan(i(), fallback=True, key=None))[0] == "After merge \u2014 every unit, from merged branches no "
+          "record names", "the title says where the items come from")
+
+    again = "Run /workflows-core:after-merge again once "
+    done, away = {"repo": {}}, dict(repo_path=home + "/web")
+    has(_worded_plan(i(), i("open", **away), **done), again + "#97 has merged.", "what is open is waited for")
+    has(_worded_plan(i(), i("open", **away), i("open", pr=98, **away), **done), again + "#97 and #98 have merged.", "each of it")
+    has(_worded_plan(i(), i("none", pr=None, **away), **done), again + "what stands above is settled.", "and anything else")
+    has(_worded_plan(i(), repo={"stopped": True, "stayed": "x", "way": "y"}, branch={"kept": "z", "deleted": False}),
+        again + "what stands above is settled.", "and a stopped clean-up")
+    for state, kw, want in (("open", {}, "merge #97"), ("none", {"pr": None}, "delete feat/x here and on origin"),
+                            ("none", {"pr": None, "later": 1}, "open a pull request for feat/x and merge it"),
+                            ("none", {"host_answer": "capped"}, "look at #97"),
+                            ("merged-elsewhere", {"merged_into": "develop"}, "bring develop into main")):
+        got = blocks(_worded_plan(i(state, **kw)))
+        check((got[-1], any(b.startswith(again) for b in got)) == (
+            "Next: %s, then run /workflows-core:after-merge again" % want, False), "with nothing merged that is Next: " + want)
+    has(_worded_plan(i(host_answer="no-answer", evidence="git"), i("none", host_answer="no-answer"), **done),
+        "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status", "said once")
+    has(_worded_plan(i(), i("none", pr=None, branch="feat/y", **away), i(branch="feat/z", pr=98), **done),
+        "To stop hearing of one, delete its record:\n  feat/y \u2014 ~/r/97.json", "the way out, for what no run may finish")
+    stuck = {"stopped": True, "stayed": "x", "way": None, "finish": ["cd"]}
+    has(_worded_plan(i(), repo=stuck, branch={"kept": "z", "deleted": False, "record": "kept"}),
+        "To stop hearing of one, delete its record:\n  feat/x \u2014 ~/r/97.json", "a worktree's among it")
+
+    # What could not be looked at, and the question about it.
+    looked = lambda **kw: dict(EMPTY["looked"], folders={PRD: {"failed": None, "pointers": [], "built": False, "epics": []}}, **kw)
+    unset = {"path": None, "why": "$SPECS_PATH is not set", "default": None, "ref": None}
+    nowhere = dict(folder=None, unit_folder=None)
+    blind = _worded_plan(i(**nowhere), specs=unset, looked=EMPTY["looked"])
+    asked = _ar().asked(blind)
+    check([(q["ask"], q["text"]) for q in asked] == [("unseen", "Not looked at, and a clean-up can remove the record and the "
+          "branch by which a later run would find it:\n  PRD-12-3 (feat/x): missed checks in api and resume pointers \u2014 "
+          "$SPECS_PATH is not set")] and asked[0]["stop"][-1] == "Next: set $SPECS_PATH to the top level of "
+          "github.com/acme/specs, then run /workflows-core:after-merge again \u2014 nothing was changed"
+          and "  #97  merged" in asked[0]["stop"], "no specs repository: stop, and the way on")
+    got = blocks(dict(blind, settled=_worded_plan(i(), repo={})["settled"]))
+    check(got[2:] == ["PRD-12-3: missed checks in api and resume pointers not looked at \u2014 $SPECS_PATH is not set",
+                      "Next: cannot be told: $SPECS_PATH is not set"], "cleaned up anyway: said once, and no advice that fails")
+    asked = _ar().asked(_worded_plan(i(specs=None, **nowhere)))
+    check((asked[0]["ask"], asked[0]["text"].split("\n")[1:]) == ("unseen-for-good", [
+        "  PRD-12-3 (feat/x): missed checks in api and resume pointers \u2014 its record does not say which specs repository "
+        "PRD-12-3 is in, and no later run can tell", "Stopping would not help: no later run can tell either."]),
+          "a record that can never say: the question recommends going on")
+    asked = _ar().asked(_worded_plan(i(**nowhere)))
+    check(asked[0]["ask"] == "unseen" and asked[0]["text"].endswith("no one folder on the specs repository's default branch "
+                                                                    "carries PRD-12-3"), "a folder nobody can place")
+    failed = looked(failed={"PRD-12-3 acme/api": "git failed"})
+    check(_ar().asked(_worded_plan(i(), looked=failed))[0]["text"].endswith(
+        "PRD-12-3 (feat/x): missed checks in api \u2014 git failed"), "a look that failed")
+    check(_ar().asked(_worded_plan(i(), looked=looked(checks={"PRD-12-3 acme/api": {"conformance": "run", "scan": "run"}}))) == []
+          and _ar().asked(_worded_plan(i(key=None, kind="docs", **nowhere))) == [], "nothing blind, nothing asked")
+    found = _worded_plan(i(kind="specs", pr=27, branch="design/a", command=None), i(
+        kind="specs", pr=None, evidence="git", branch="spec/b", command=None), i(kind="docs", key=None, command=None, **away),
+        fallback=True, key=None)
+    check(_ar().asked(found)[0]["text"] == "No recorded pull request could be checked. These branches have merged, and nothing "
+          "proves that a workflow command made them:\n  ~/api: #27 design/a, spec/b\n  ~/web: #97 feat/x\nCleaning up brings "
+          "each repository to its up-to-date default branch and deletes these branches here."
+          and _ar().asked(found)[0]["stop"][-1] == "Next: run /workflows-core:after-merge again to clean these up \u2014 "
+          "nothing was changed", "the branches found without a record: numbers, and each repository once")
+
+    # The superseded resume pointers.
+    def cleaned(**kw):
+        return _worded_plan(i(), repo={}, cleanup=dict({"failed": None, "due": {PRD: 22}, "pending": None,
+                                                        "host_answer": "answered", "opened": None}, **kw))
+
+    has(cleaned(), "Resume pointers: 22 superseded ones in %s left for now" % PRD, "a clean-up not taken")
+    check(_ar().asked(cleaned())[0]["ask"] == "pointers" and "\n  %s: 22\n" % PRD in _ar().asked(cleaned())[0]["text"],
+          "which is asked about")
+    has(cleaned(opened={"url": "U", "error": None, "branch": "b", "folders": [{"folder": PRD, "count": 22}]}),
+        "Resume pointers: U deletes 22 superseded ones in %s \u2014 merge it when you like, nothing waits for it" % PRD, "taken")
+    has(cleaned(opened={"url": None, "error": "no access", "branch": "b", "folders": []}),
+        "Resume pointers: not cleaned up: no access (b was pushed)", "failed")
+    has(cleaned(pending="U"), "Resume pointers: a cleanup pull request is open already \u2014 U", "open already")
+    has(cleaned(host_answer="capped"), "Resume pointers: 22 superseded ones in %s could be deleted; none is offered, since "
+        "whether a cleanup pull request is open already could not be told" % PRD, "not known to be open")
+    check(not any("Resume pointers" in b for b in blocks(cleaned(due={}))) and _ar().asked(cleaned(due={})) == []
+          and _ar().asked(cleaned(pending="U")) == [], "fewer than are worth it: no line and no question")
+
+
+def group_report_next(tmp):
+    """after_merge_report.py: the checks that did not run, the open pointers, and the next step, exactly."""
+    home, i, ar = os.path.expanduser("~"), _worded_item, _ar()
+    commands = {"/dev-workflows:%s" % n for n in ("implement", "conformance", "design")} | {
+        "/security-workflows:scan", "/workflows-core:after-merge", "/docs-workflows:release-notes"}
+
+    def pointer(title="PRD-12 / PRD-12-3 (dev)", ahead="/dev-workflows:implement PRD-12-4 (Dev)", at="2026-12-20", items="none",
+                name="resume/2.md"):
+        text = "# Resume \u2014 %s\n\n- **Last completed:** /x \u2014 command complete (%sT10:00:00Z)\n- **Next step:** %s\n" \
+            "- **Carry-forward decisions:** %s\n- **Read:** none\n" % (title, at, ahead, items)
+        return dict(_rp().about(text, commands, {"PRD-12-3", "PRD-12"}), name=name)
+
+    def plan(*items, pointers=(), said=("run", "run"), epics=(), repo=None, **kw):
+        got = _worded_plan(*items, **dict({"repo": repo or {}}, **kw))
+        got["looked"]["folders"][PRD].update(pointers=list(pointers), epics=list(epics))
+        got["looked"]["checks"] = {"%s %s" % (x["key"], x["slug"]): dict(zip(("conformance", "scan"), said))
+                                   for x in items if x["kind"] == "code"}
+        return got
+
+    def end(p, *after):
+        """The blocks after the repositories' and the line that says when to run this again."""
+        text = "\n".join(ar.report(p)).split("\n\n")
+        return [b for b in text[2:] if not b.startswith(("Run /", "To stop", "The hosting"))]
+
+    where = "Open resume pointers in %s/dev-workflows:\n" % PRD
+    step = "/dev-workflows:implement PRD-12-4 (Dev)"
+    _same(end(plan(i(), pointers=[pointer()])), [
+        where + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: its next step stands below",
+        "Next: %s \u2014 from the resume pointer of 2026-12-20\nContext: staying Dev \u2192 /compact" % step],
+          "the next step is the unit's own newest open pointer's")
+    long = "decide, " * 40
+    got = end(plan(i(), pointers=[
+        pointer(at="2026-12-18", ahead="/dev-workflows:design PRD-12-9", name="resume/1.md"), pointer(
+            items="\n  - merge the ARD (PRD-12-3)\n  - PRD-12-3 waits on it\n  - nothing on PRD-12-33"),
+        pointer("PRD-12 (pm)", "/docs-workflows:release-notes PRD-12", "2026-12-19", "for PRD-12-3 alone", "resume.md"),
+        pointer("PRD-12 / PRD-12-4 (dev)", long, "2026-12-21", name="resume/3.md")]))
+    _same(got[0], where + "  resume/3.md \u2014 PRD-12 / PRD-12-4 (dev), 2026-12-21: next step: %s\u2026\n" % long[:159].rstrip()
+          + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: its next step stands below; 2 open items name PRD-12-3: "
+          "read them there first\n  resume.md \u2014 PRD-12 (pm), 2026-12-19: next step: /docs-workflows:release-notes PRD-12; "
+          "1 open item names PRD-12-3: read it there first\n"
+          "  resume/1.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-18: next step: /dev-workflows:design PRD-12-9",
+          "each open pointer is named, the PRD's too, the newest first, and its items counted and never copied")
+    _same(end(plan(i("open", kind="specs", pr=51), i(), pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")]))[-1],
+          "Next: merge #51, then /dev-workflows:design PRD-12-3 \u2014 from the resume pointer of 2026-12-20\n"
+          "Context: staying Dev \u2192 /compact", "a merge its key waits for is named first")
+    _same(end(plan(i("open", kind="specs", key="PRD-12", pr=50), i(), pointers=[pointer()]))[-1].split("\n")[0],
+          "Next: %s \u2014 merge #50 first where it needs what that carries \u2014 from the resume pointer of 2026-12-20" % step,
+          "one a key above it waits for, after it")
+    since = [i(), i("open", command="/dev-workflows:design", kind="specs", pr=98, at="2026-12-21T10:00:00Z")]
+    p = plan(*since, pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])
+    check(ar.next_step(p)["units"][0]["step"] is None and "its next step has run since" in end(p)[0] and len(end(p)) == 1,
+          "a command that has run since is no step: the routing graph decides, and the report ends before it")
+    check(ar.next_step(plan(i(), i("closed", command="/dev-workflows:design", kind="specs", at="2026-12-21T10:00:00Z"),
+                            pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])) is None, "a closed one has not")
+    check(ar.next_step(plan(i(), pointers=[pointer(ahead="merge, then /workflows-core:after-merge")]))["units"][0]["step"]
+          is None, "nor is this command a step")
+    free = "decide the retry limit, then build"
+    _same(end(plan(i(), pointers=[pointer(ahead=free)]))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20" % free,
+          "a line that names no command is printed as it is written")
+    _same(end(plan(i(), pointers=[pointer(ahead="PRD fully processed")]))[-1], "Next: nothing follows in the pipeline",
+          "the pipeline is done")
+    waits = "once every Epic has merged: /dev-workflows:conformance PRD-12 (PE)"
+    _same(end(plan(i(), pointers=[pointer(ahead=waits)]))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20\n"
+          "Context: handing to the PE \u2192 /clear" % waits, "a condition stands with its command")
+
+    # The checks.
+    conform, scan = "/dev-workflows:conformance PRD-12-3 (Dev)", "/security-workflows:scan "
+    neither = dict(said=("not-run", "not-run"))
+    head = "Not run on PRD-12-3's latest recorded work:\n  "
+    p = plan(i(), pointers=[pointer(ahead="/dev-workflows:conformance PRD-12-3, then merge")], **neither)
+    _same(end(p), [head + conform + "\n  " + scan + home + "/api (Security Engineer)", where + "  resume/2.md \u2014 PRD-12 / "
+                   "PRD-12-3 (dev), 2026-12-20: its next step is a check, named above"], "merged work: its checks, and the "
+          "graph says what comes after")
+    check(ar.next_step(p)["units"][0]["step"] is None, "and that is left to the routing graph")
+    _same(end(plan(i(), pointers=[pointer()], **neither))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20\nContext: "
+          "staying Dev \u2192 /compact; handing to the Security Engineer \u2192 /clear" % step, "each role gets its context line")
+    unsure = plan(i(), pointers=[pointer()], said=("unknown", "run"), specs_offline=True)
+    _same(end(unsure)[0], "Could not tell whether these ran on PRD-12-3's latest recorded work (as last fetched):\n  " + conform,
+          "not known is said to be not known")
+    _same(end(unsure)[2], "The specs repository could not be fetched: checks and resume pointers are as last fetched.", "once")
+    for repo, tail in ((dict(stayed="left", pulled=None), "/api (Security Engineer), once it is on an up-to-date main"),
+                       (dict(pulled=False, pull_error="x"), "/api (Security Engineer), once main there is up to date"),
+                       (dict(stayed="x", stopped=True, default_at=home + "/m"),
+                        "/m (Security Engineer), once main there is up to date")):
+        _same(end(plan(i(), pointers=[pointer()], repo=repo, **neither))[0].split("\n")[2], "  " + scan + home + tail,
+              "a scan reads the checkout as it stands: " + tail)
+    opened = i("open", repo_path=home + "/web", slug="acme/web", pr=98)
+    p = plan(i(), opened, pointers=[pointer()], **neither)
+    _same(end(p)[::2], [head + conform + " for api and web, before you merge #98\n  " + scan + home + "/api (Security Engineer)"
+                        "\n  " + scan + "PRD-12-3 (Dev), from ~/web, before you merge #98",
+                        "Next: %s for api and web, before you merge #98\nContext: staying Dev \u2192 /compact; handing to the "
+                        "Security Engineer \u2192 /clear" % conform], "an Epic in two repositories: one conformance run, before "
+          "the merge that is left")
+    _same(end(plan(i(kind="specs", command="/dev-workflows:design"), i("open")))[-1], "Next: merge #97", "checked: the merge")
+    _same(end(plan(i(kind="specs", command="/dev-workflows:design"), i("none", pr=None), **neither)), [
+        "Next: delete feat/x here and on origin"], "nothing left to merge: no check, and what it needs")
+    broad = dict(key="PRD-12", unit_folder=PRD)
+    _same(end(plan(i(**broad), pointers=[pointer("PRD-12 (dev)", free)], **neither))[0].split("\n")[1],
+          "  /dev-workflows:conformance PRD-12 (PE)", "a PRD built whole: the PE's")
+    _same(end(plan(i(kind="specs", **broad), i("open", **broad), **neither))[0], "Not run on PRD-12's latest recorded work:\n  "
+          + scan + "PRD-12 (Dev), from ~/api, before you merge #97", "whose conformance run traces merged work alone")
+    p = plan(i(kind="specs", command="/dev-workflows:design"), pointers=[pointer()])
+    p["looked"]["repos"] = {"PRD-12-3": ["api", "web"]}
+    _same(end(p)[0], "No code pull request of PRD-12-3 was looked at here, though it has code in api and web.", "no code item")
+
+    # Several units, no key, and a key with nothing merged.
+    other = dict(key="PRD-12-2", unit_folder=PRD + "/EPIC-PRD-12-2-e", pr=96, slug="acme/web", repo_path=home + "/web")
+    both = [i(**other), i()]
+    mine = pointer("PRD-12-2 (dev)", at="2026-12-19", name="resume/1.md")
+    _same(end(plan(*both, pointers=[mine, pointer()]))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20\n"
+          "Context: staying Dev \u2192 /compact" % step, "a unit whose step is the lead's is not repeated")
+    mine = pointer("PRD-12-2 (dev)", "/dev-workflows:design PRD-12-5", "2026-12-19", name="resume/1.md")
+    _same(end(plan(*both, pointers=[mine, pointer()]))[-1].split("\n")[1], "  PRD-12-2: /dev-workflows:design PRD-12-5 \u2014 "
+          "from the resume pointer of 2026-12-19", "another step gets one line")
+    _same(end(_worded_plan(i(key=None, folder=None, command="/dev-workflows:upgrade"), repo={})), [
+        "Next: nothing follows in the pipeline"], "code with no key")
+    for kw in (dict(key=None, folder=None), {}):
+        _same(end(plan(i(kind="specs", command=None, **kw)))[-1], "Next: cannot be told: no record names the command this work "
+              "came from", "no command recorded: %r" % kw)
+    facts = ar.next_step(_worded_plan(i(key=None, folder=None, kind="docs", command="/docs-workflows:docs-write"), i(
+        "open", key=None, folder=None, kind="architecture", command="/product-workflows:promote-decisions", pr=3), repo={}))
+    _same((facts["units"], facts["keyless"], facts["first"]), ([], [
+        {"command": "/docs-workflows:docs-write", "role": "Dev", "repo_path": home + "/api", "adr_here": False}],
+        {"/product-workflows:promote-decisions": "merge #3"}), "work with no key goes to the table of its commands")
+    left = {"key": "PRD-12-1", "implemented": True, "ready": True, "merged": False}
+    facts = ar.next_step(plan(i(), i("open", kind="specs", key="PRD-12-4", pr=50), epics=[left, dict(left, key="PRD-12-3")]))
+    _same(facts, {"units": [{"key": "PRD-12-3", "step": None, "command": "/dev-workflows:implement", "lane": "dev",
+                             "role": "Dev", "folder": PRD, "code_merged": True, "ran": [], "epics": [left]}],
+                  "first": {"PRD-12-4": "merge #50"}, "specs": "/specs", "default_ref": "origin/main", "keyless": []},
+          "the facts the routing graph is read by")
+    p = _worded_plan(i("open"), session_pr="U")
+    p["looked"]["folders"][PRD]["pointers"] = [pointer()]
+    _same("\n".join(ar.report(p)).split("\n\n")[2:], [where + "  resume/2.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: next "
+          "step: %s\nNew resume pointers reach main only once U has merged." % step,
+          "Next: merge #97, then run /workflows-core:after-merge again"], "with nothing merged the key's pointers are named, "
+          "and no step is made up")
+
+
+GROUPS = (group_report_items, group_report_rest, group_report_next, group_records, group_record, group_skill,
+          group_check, group_check_trouble, group_check_records,
           group_check_folders, group_check_specs, group_check_reached, group_check_no_pull_request,
           group_check_reused_name, group_check_fallback, group_settle, group_settle_held,
           group_fetches, group_foreign_refs, group_settle_trouble, group_settle_specs, group_pointers,

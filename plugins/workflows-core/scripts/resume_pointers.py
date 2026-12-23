@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""resume_pointers.py — which resume pointers of one folder are open, and which can be deleted.
+"""resume_pointers.py — which resume pointers of one folder are open, which can be deleted, and what one says.
 
 The rules are session-hygiene §1's (*Read the folder's open pointers first*). A folder holds one pointer per run,
 dev-workflows/resume/<name>.md, and perhaps the legacy dev-workflows/resume.md. A pointer is readable where it holds
@@ -7,11 +7,13 @@ each of NEEDED's lines exactly once. A run finds that out only for a pointer it 
 lists; classify says what follows. This module takes file contents and gives back names: it reads no file and knows no
 git. after-merge.py calls it, and holds its selftest.
 """
+import datetime
 import re
 
 NEEDED = ("Last completed", "Next step", "Carry-forward decisions", "Read")
 LEGACY_DAYS = 14  # how long the legacy file must have stood unchanged: an older release's open branch may still edit it
 _LEGACY = re.compile(r"resume\.md \((.*)\)\Z")
+_WHOSE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9_]*(?:-[0-9]+)+(?![A-Za-z0-9_-])")  # a key, whole
 
 
 def _lines(text, name):
@@ -29,11 +31,48 @@ def _entries(text):
     return {entry.strip().strip("`") for line in _lines(text, "Read") for entry in line.split(",")}
 
 
-def _datetime(legacy):
-    """The datetime the legacy file's one *Last completed* line ends with, as it reads, or None."""
-    lines = _lines(legacy, "Last completed")
+def _datetime(text):
+    """The datetime a pointer's one *Last completed* line ends with, as it reads, or None."""
+    lines = _lines(text, "Last completed")
     found = re.findall(r"\(([^()]*)\)", lines[0]) if len(lines) == 1 else []
     return found[-1] if found else None
+
+
+def _block(text, name):
+    """The lines of a pointer's template line <name>: what stands beside it, and each line down to the next one."""
+    lines, opening = text.replace("\r\n", "\n").split("\n"), "- **%s:**" % name
+    at = next((n for n, line in enumerate(lines) if line.startswith(opening)), None)
+    if at is None:
+        return []
+    end = next((n for n in range(at + 1, len(lines)) if lines[n].startswith(("- **", "#"))), len(lines))
+    return [line.strip() for line in [lines[at][len(opening):]] + lines[at + 1:end] if line.strip()]
+
+
+def _instant(stamp):
+    """An ISO datetime as UTC, YYYY-MM-DDTHH:MM:SSZ, one without an offset read as UTC; None where it is none."""
+    try:
+        when = datetime.datetime.fromisoformat((stamp or "").strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    when = when if when.tzinfo else when.replace(tzinfo=datetime.timezone.utc)
+    return when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def about(text, commands, keys):
+    """What a report says of the pointer <text>: {title, key: the last its title names, at: its Last completed instant,
+    None where that cannot be read, day: that line's date as it reads, or "", next: its Next step line, commands: [each
+    of <commands>, a set of full names, that this line names, the key after it or None], items: {each of <keys> that its
+    Carry-forward decisions name: how many of those lines do}}."""
+    title = re.match(r"# Resume \u2014 (.+)", text)
+    title = title.group(1).strip() if title else ""
+    named, ahead = _WHOSE.findall(title.partition("(")[0]), " ".join(_block(text, "Next step"))
+    stamp = _datetime(text) or ""
+    ran = [("/" + m.group(1), _WHOSE.match(ahead, m.end())) for m in re.finditer(r"/([a-z0-9-]+:[a-z0-9-]+)[ \t`']*", ahead)]
+    items = [_WHOSE.findall(line) for line in _block(text, "Carry-forward decisions")]
+    return {"title": title or "no title", "key": named[-1] if named else None, "at": _instant(stamp),
+            "day": stamp[:10] if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp) else "", "next": ahead,
+            "commands": [(name, key.group(0) if key else None) for name, key in ran if name in commands],
+            "items": {key: n for key in sorted(keys) for n in [sum(key in found for found in items)] if n}}
 
 
 def classify(files, legacy, legacy_age_days):
