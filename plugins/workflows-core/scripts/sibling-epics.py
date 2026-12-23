@@ -8,7 +8,7 @@ It implements workflows-core's sibling-epics reference; a change to its output i
 It judges nothing: it finds passages, and an agent reads them.
 
 <KEY> is the Epic's key as its caller holds it, <path> its folder, relative to <root>; its siblings are the other `EPIC-`
-folders beside it, each by the key its carrier says, and a sibling's documents its design.md and its specification.md, or, where it has neither, its epic.md: an Epic nobody has
+folders beside it, each by the key its carrier says, and a sibling's documents its design.md and its specification.md, or, where <ref> holds neither, its epic.md: an Epic not
 specified yet still says what it will do. A document is `merged` as <ref> holds it, and
 `branch` as an unmerged design/, spec/ or epics/ branch holds it, local or origin's: one that branch changed since it
 left <ref>, in a text <ref> never held. Those branches of origin are fetched first, best-effort. Everything is read as git objects, never from the working tree, the index or a
@@ -67,7 +67,7 @@ FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)(?:-[^/]+)?$" % KEY)
 FOUND_IN = "+refs/heads/%s/*:refs/remotes/origin/%s/*"
 KINDS = ("epic", "prd", "brd")  # what a folder's carrier may say it is
 BRANCH_RE = re.compile(r"^(?:design|spec|epics)/")
-DOCUMENTS = ("design.md", "specification.md", "epic.md")  # the last only where the Epic has neither of the others
+DOCUMENTS = ("design.md", "specification.md", "epic.md")  # the last only until one of the others has landed
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # a file: a word shaped like a path whose last part has an ending or is a file's name without one, anywhere; or, in backticks, a
@@ -181,7 +181,7 @@ def documents(root, sha, parent, own, folder):
         base = (git(root, "merge-base", sha, ref) or "").split()
         before = (entries(root, base[0], parent, own) if base else {}) or {}
         for (k, n), (blob, path) in now.items():
-            if ours(k, path) or past(now, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
+            if ours(k, path) or past(now, k, n) or past(held, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
             if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", parent) or "").strip():
                 continue  # it landed, and has been revised or moved since
@@ -676,6 +676,13 @@ def selftest():
         o = y.run()
         check([(d["key"], d["name"], d["state"], d["branch"]) for d in o["documents"]] == [("ACME-1-03", "specification.md", "branch", "spec/three"), ("ACME-1-03", "epic.md", "merged", None), ("ACME-1-04", "specification.md", "merged", None), ("ACME-1-05", "epic.md", "branch", "epics/more")],
               "a drafted Epic on a branch, and a specification that has not landed beside the epic.md that has: %r" % o["documents"])
+        # a branch cut before the specification landed brings no older scope back
+        z = World(tmp, "stale", dict({folder("04") + "/epic.md": epic("ACME-1-04", "What ACME-1-02 said before.")}, **ME))
+        z.git("switch", "-q", "-c", "epics/refine")
+        z.commit({folder("04") + "/epic.md": epic("ACME-1-04", "Refined for ACME-1-02.")})
+        z.git("switch", "-q", "main")
+        z.commit({folder("04") + "/specification.md": "# S\n\n## Scope\n\nACME-1-02 comes first.\n"})
+        check([(d["key"], d["name"], d["state"]) for d in z.run()["documents"]] == [("ACME-1-04", "specification.md", "merged")], "an epic.md on an old branch, its Epic specified since: %r" % z.run()["documents"])
         # what one index read, the next one's reader passes on
         x.run()
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 eight.")})

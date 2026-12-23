@@ -11,7 +11,7 @@ With `dev-workflows` 4.75.1 and `product-workflows` 3.104.2.
 
 ### Fixed
 
-- **The comparison with a PRD's other Epics sees an Epic nobody has specified yet.** It read specifications and designs alone, so work that an Epic holds in its `epic.md` could be reported as held by nobody: on a real PRD the check of an employee's current password was, while five Epics had it in scope. Such an Epic's `epic.md` is now its document, until it has a specification or a design, and `sibling-reader` searches every document before it returns that nobody holds a thing.
+- **The comparison with a PRD's other Epics sees an Epic nobody has specified yet.** It read specifications and designs alone, so work that an Epic holds in its `epic.md` could be reported as held by nobody: on a real PRD the check of an employee's current password was, while five Epics had it in scope. Such an Epic's `epic.md` is now its document, until a specification or a design of it lands, and `sibling-reader` searches every document before it returns that nobody holds a thing, a mere mention not counting as holding it.
 - The `Sibling Epics:` line says how many of the Epics read are not specified yet.
 
 ## [1.128.0] — 2026-12-23
