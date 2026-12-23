@@ -293,8 +293,12 @@ def entry(read, commit, path):
     """What commit's tree holds at path, "<mode> <type> <object>", "" where it holds nothing there, and None where this
     partial clone cannot tell: it fetches no folder's tree it lacks, and ls-tree alone fails on one, where git's other
     tests answer as they do for a path that is not there. In a clone that is not partial, that failure stops the run. A
-    file's content is never needed."""
-    r = _git(read, "ls-tree", "-z", "--full-tree", commit, "--", path)
+    file's content is never needed. git on macOS composes a path it is given: a tree can hold it decomposed, and a disk one
+    the tree holds composed. So it is asked for as spelled, and where that finds nothing as the clone's own setting has it."""
+    for settings in (("-c", "core.precomposeunicode=false"), ()) if not path.isascii() else ((),):
+        r = _git_read().run(read, "ls-tree", "-z", "--full-tree", commit, "--", path, settings=settings, capture_output=True, text=True)
+        if r.returncode != 0 or r.stdout:
+            break
     if r.returncode == 0:
         return r.stdout.partition("\t")[0]
     # Listed whole and matched here: git matches --get-regexp in the caller's locale, and misses a name not in it.
@@ -1690,6 +1694,22 @@ def case_new_findings_allocated_and_suggested(tmp):
     assert fs[1]["units"] == ["ACME-1-01"]
     md = open(os.path.join(specs, "security", "code", "register.md"), encoding="utf-8").read()
     assert "[SEC#1]" in md and "Never edit it by hand" in md
+
+
+def case_an_accented_name_is_found_in_either_spelling_git_finds(tmp):
+    """git on macOS composes a path given to ls-tree. A tree can hold it decomposed, and a disk one the tree holds composed: a
+    finding's file would read as deleted, and the finding as gone."""
+    import unicodedata
+    repo, _ = _repo(tmp)
+    _g(repo, "config", "core.precomposeunicode", "true")
+    one, two = "src/a\u0304da\u030c.py", "src/e\u0301.py"
+    for held in (one, unicodedata.normalize("NFC", two)):
+        _g(repo, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (_g(repo, "rev-parse", "HEAD:src/b.py"), held))
+    _g(repo, "commit", "-q", "-m", "c2")
+    head = _g(repo, "rev-parse", "HEAD")
+    for asked in (one, unicodedata.normalize("NFC", two)) + ((two,) if _g(repo, "ls-tree", head, "--", two) else ()):  # the last where git composes
+        assert file_exists(_open(repo), head, asked) is True and file_changed(_open(repo), head + "^", head, asked) is True, ascii(asked)
+    assert file_exists(_open(repo), head, "src/o\u0308.py") is False
 
 
 def case_reported_again_keeps_status(tmp):

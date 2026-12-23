@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.131.2] — 2026-12-23
+
+With `product-workflows` 3.106.1, `dev-workflows` 4.76.1 and `security-workflows` 0.13.27; nothing breaks where one side lags.
+
+### Changed
+
+- **`escalation-rules` lets `/design` offer its unspent re-review for a change taken in from an input after the review**, though such a change answers no finding (`dev-workflows` 4.76.1).
+
+### Fixed
+
+- **`/init-architecture` no longer hands any number of short documents to one agent**: they go together up to 150 KB a dispatch, a further one takes the rest, and the check of the standards is divided the same way.
+- **On a Mac, the specs scripts find a file whose accented name the history holds in the decomposed spelling**, where they look it up in a commit. On macOS, git changes the spelling of an accented letter in some of the names it is given, and then finds nothing at a name that a repository holds spelled the other way (`e` and an accent as two characters). Such a name comes from some Mac and archive tools; an ordinary one, typed or created by git, was read rightly before.
+
 ## [1.131.1] — 2026-12-23
 
 With `product-workflows` 3.106.0; nothing breaks where one side lags.

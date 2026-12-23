@@ -665,7 +665,7 @@ def inventory(clones):
             raise Abort("two clones are named %s" % name)
         commit, date = H.git(clone, "log", "-1", "--no-show-signature", "--format=%h %cs", sha).split()
         out["repos"].append(dict({"name": name, "commit": commit, "date": date, "branch": default}, **_guessed(clone, default)))
-        files, catalogs = sorted(H.list_files(clone, sha)), None
+        files, catalogs = sorted(H.list_files(clone, sha)), {}
         held, vendors = set(files), _own_vendors(files)
         try:  # a Compose file can have any name: one with services at its top, and an image or a build under them
             named = set(H.git(clone, "grep", "--no-color", "-lzE", "^[^a-zA-Z0-9#[:space:]-]{0,4}services[\"']?[[:space:]]*:", sha, "--", "*.yml", "*.yaml").split("\0"))
@@ -675,6 +675,27 @@ def inventory(clones):
 
         def lost(kind, path, line, why):
             out["problems"].append(dict(H.problem(kind, path, line, why), repo=name))
+
+        def catalogued(path, text, name, package):
+            """The version a package file's `catalog:` stands for: of its own folder's workspace, or of the nearest above it
+            that gives one, and none above the folder of a pnpm-workspace.yaml, where pnpm's workspace ends. text is the
+            file's own, read already."""
+            folder = path.rsplit("/", 1)[0] + "/" if "/" in path else ""
+            while True:
+                if folder not in catalogs:
+                    texts = {}
+                    for f in ("pnpm-workspace.yaml", ".yarnrc.yml", "package.json"):
+                        try:
+                            texts[f] = text if folder + f == path else _show(clone, sha, folder + f) if folder + f in held else ""
+                        except ValueError as e:
+                            texts[f] = ""
+                            if f != "package.json":  # that one is read, and said, for itself
+                                lost("unreadable", folder + f, 0, str(e))
+                    catalogs[folder] = _catalogs((texts["pnpm-workspace.yaml"], texts[".yarnrc.yml"]), texts["package.json"])
+                version = catalogs[folder].get(name, {}).get(package, "")
+                if version or not folder or folder + "pnpm-workspace.yaml" in held:
+                    return version
+                folder = folder[:folder.rstrip("/").rfind("/") + 1]
 
         skipped = {}  # kind -> its one entry in `unread`
 
@@ -723,16 +744,7 @@ def inventory(clones):
                     lost("unknown-image" if eco == "container" else "unknown-package", path, n, version if package is None else "a name that is none, not repeated here")
                     continue
                 if version.startswith("catalog:"):
-                    if catalogs is None:
-                        said = {}
-                        for f in ("pnpm-workspace.yaml", ".yarnrc.yml", "package.json"):
-                            try:
-                                said[f] = _show(clone, sha, f) if f in held else ""
-                            except ValueError as e:
-                                said[f] = ""
-                                lost("unreadable", f, 0, str(e))
-                        catalogs = _catalogs((said["pnpm-workspace.yaml"], said[".yarnrc.yml"]), said["package.json"])
-                    version = catalogs.get(version[len("catalog:"):] or "default", {}).get(package, "")
+                    version = catalogued(path, text, version[len("catalog:"):] or "default", package)
                     version = re.sub(r"^npm:(?=[^@/]*$)", "", version)
                     if not version:
                         lost("unknown-version", path, n, "its version stands in a catalog of the workspace, and none read here gives it")
@@ -1327,6 +1339,20 @@ def selftest():
                        "pnpm-workspace.yaml": 'catalog:\n  next: ">=18 <20"\ncatalogs:\n  v3:\n    vue: ^3.5  # c\n', ".yarnrc.yml": "catalog:\n  other: 1\n"})
         got = {k: v[1][0][0] for k, v in said(out).items()}
         check(got == {"next": ">=18 <20", "vue": "^3.5", "bun": "^1", "vite": "^7", "lost": ""} and [p["kind"] for p in out["problems"]] == ["unknown-version"], "inv_catalogs: %r %r" % (got, out["problems"]))
+        # a workspace below the top: each package's own, the nearest that gives the version, and never one beside it
+        ask = lambda *more: json.dumps({"dependencies": dict({"next": "catalog:"}, **{m: "catalog:" for m in more})})
+        _, out = scan({"package.json": ask("top"), "pnpm-workspace.yaml": "catalog:\n  next: ^13\n  top: ^1\n",
+                       "shop/pnpm-workspace.yaml": "catalog:\n  next: ^14\n", "shop/ui/package.json": ask("only-till"), "plain/package.json": ask("top"),
+                       "bad/package.json": "{", "bad/in/package.json": ask(), "flow/pnpm-workspace.yaml": "catalog: {next: ^17}\n", "flow/package.json": ask(),
+                       "till/.yarnrc.yml": "catalog:\n  next: ^15\n  only-till: ^3\n", "till/a/b/package.json": ask("only-till"),
+                       "bun/package.json": json.dumps({"workspaces": {"catalog": {"next": "^16"}}, "dependencies": {"next": "catalog:"}}),
+                       "odd/pnpm-workspace.yaml": "\0", "odd/package.json": ask()})
+        got = {(t["package"], d["path"]): d["version"] for t in out["technologies"] for d in t["declared"]}
+        check({k: v for k, v in got.items() if k[0] == "next"} == {("next", "package.json"): "^13", ("next", "shop/ui/package.json"): "^14", ("next", "till/a/b/package.json"): "^15", ("next", "bun/package.json"): "^16", ("next", "plain/package.json"): "^13", ("next", "bad/in/package.json"): "^13",
+                                                                   ("next", "odd/package.json"): "", ("next", "flow/package.json"): ""}
+              and [got[k] for k in (("top", "package.json"), ("top", "plain/package.json"), ("only-till", "till/a/b/package.json"), ("only-till", "shop/ui/package.json"))] == ["^1", "^1", "^3", ""],
+              "inv_catalogs_below_the_top: %r" % got)
+        check(sorted((p["kind"], p["file"]) for p in out["problems"]) == [("unknown-version", p) for p in ("flow/package.json", "odd/package.json", "shop/ui/package.json")] + [("unreadable", p) for p in ("bad/package.json", "odd/pnpm-workspace.yaml")], "inv_catalogs_below_the_top, what is said: %r" % out["problems"])
         # a signed commit where the user shows signatures; a clone with no origin that stands on another branch; origin's branch, not the checkout's
         r, _ = scan({"package.json": '{"dependencies": {"old": "1"}}'})
         git(r, "config", "log.showSignature", "true")

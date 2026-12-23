@@ -373,13 +373,17 @@ class Clone:
         per path, never several paths to one call, whose pathspecs interact -- a file under a directory one names
         lists the file in place of the directory. Unchecked where git cannot list it."""
         if path not in self.tree:
-            out = _git(self.path, "ls-tree", "-z", "--full-tree", self.commit, "--", path)
             self.tree[path] = None
-            for item in out.split(b"\0"):
-                head, tab, name = item.partition(b"\t")
-                fields = head.split()
-                if tab and len(fields) == 3 and name.decode("utf-8", "surrogateescape") == path:
-                    self.tree[path] = (fields[0], fields[1], fields[2].decode("ascii", "replace"))
+            # git on macOS composes a path it is given: a tree can hold it decomposed, and a disk one the tree holds composed.
+            # So it is asked for as spelled, and where that finds nothing as the clone's own setting has it
+            for spelled in (("-c", "core.precomposeunicode=false"), ()) if not path.isascii() else ((),):
+                for item in _git(self.path, *spelled, "ls-tree", "-z", "--full-tree", self.commit, "--", path).split(b"\0"):
+                    head, tab, name = item.partition(b"\t")
+                    fields, name = head.split(), name.decode("utf-8", "surrogateescape")
+                    if tab and len(fields) == 3 and (name == path if spelled or path.isascii() else unicodedata.normalize("NFC", name) == unicodedata.normalize("NFC", path)):
+                        self.tree[path] = (fields[0], fields[1], fields[2].decode("ascii", "replace"))
+                if self.tree[path]:
+                    break
         return self.tree[path]
 
     def filtered(self, path):
@@ -713,6 +717,23 @@ def case_a_cited_line_within_its_file_is_no_miss(tmp):
         _cg("[CG#1]", sha, _e("src/a.py", [1, 10]), _e("src/b.py", [3]), _e("src/a.py"), _e())]))
     assert got["misses"] == [] and got["unchecked"] == [] and got["emptied"] == [], got
     assert got["findings"] == 1 and got["entries"] == 4 and got["checked"] == 3, got
+
+
+def case_an_accented_name_is_found_in_either_spelling_git_finds(tmp):
+    """git on macOS composes a path given to ls-tree. A tree can hold it decomposed, and a disk one the tree holds composed."""
+    spelled = "src/a\u0304da\u030c.py"
+    for held, asked in ((spelled, spelled), (unicodedata.normalize("NFC", spelled), spelled), (unicodedata.normalize("NFC", spelled),) * 2):
+        path, _ = _repo(tmp, {"x.txt": "x\n"}, "%d%d" % (len(held), len(asked)))
+        _run_git(path, "config", "core.precomposeunicode", "true")
+        _run_git(path, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (_run_git(path, "rev-parse", "HEAD:x.txt"), held))
+        _run_git(path, "commit", "-q", "-m", "two")
+        sha = _run_git(path, "rev-parse", "HEAD")
+        if held != asked and not _run_git(path, "ls-tree", sha, "--", asked):
+            continue  # a git that composes nothing, as on Linux: the two are two names there
+        got = check(parse_manifest(json.dumps(_manifest([(path, sha)], findings=[_cg("[CG#1]", sha, _e(asked, [1]))]))))
+        assert got["misses"] == [] and got["checked"] == 1, (ascii(held), ascii(asked), got)
+        got = check(parse_manifest(json.dumps(_manifest([(path, sha)], findings=[_cg("[CG#1]", sha, _e(asked + "x", [1]))]))))
+        assert [m["why"] for m in got["misses"]] == ["absent"], got
 
 
 def case_a_line_past_its_files_last_line_is_a_miss(tmp):

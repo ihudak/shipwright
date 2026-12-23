@@ -53,5 +53,8 @@ jobs:
           brew install bash
           bash -c '[ "${BASH_VERSINFO[0]}" -ge 5 ]'
 
+      - name: Self-test the runner
+        run: python3 scripts/selftests/run-shipped.py --selftest
+
       - name: Run the self-tests
         run: python3 scripts/selftests/run-shipped.py

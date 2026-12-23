@@ -804,6 +804,14 @@ def selftest(groups=None):
         check(got["_rc"] == 0 and got["_raw"] == b"" and got["_err"] == "" and back == head_bytes
               and r.git("status", "--porcelain") == "",
               "redact-url: --undo writes back the file HEAD holds where the redaction is its only change (%r)" % got)
+        # and one in a folder whose accented name some Mac tool wrote decomposed, which git there holds composed
+        r.write("specifications/K-2-cafe\u0301/_session.md", "# S\n\n## Run environment\n\n- specs_origin: https://usr7:FAKE0000@h.example/s.git\n")
+        r.commit_all("accented")
+        accented = os.path.join(r.path, "specifications", "K-2-cafe\u0301", "_session.md")
+        cli("redact-url", "--session-file", accented)
+        got = cli("redact-url", "--session-file", accented, "--undo")
+        with open(accented, "rb") as fh:
+            check(got["_rc"] == 0 and b"FAKE0000" in fh.read() and r.git("status", "--porcelain") == "", "redact-url: --undo under an accented name (%r)" % got)
         cli("redact-url", "--session-file", held)
         with open(held, "a", encoding="utf-8") as fh:
             fh.write("- stage: settled\n")

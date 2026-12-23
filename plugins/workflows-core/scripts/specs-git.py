@@ -1056,8 +1056,7 @@ def _undo_session_file(path):
         return 0
     root = top.stdout.decode("utf-8", "surrogateescape").rstrip("\n")
     rel = os.path.relpath(target, os.path.realpath(root))
-    head = subprocess.run(["git", "-C", root, "cat-file", "blob", "HEAD:" + rel.replace(os.sep, "/")],
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    head = sb.git(root, "cat-file", "blob", "HEAD:" + rel.replace(os.sep, "/"), check=False)
     if head.returncode != 0:
         return 0
     try:
