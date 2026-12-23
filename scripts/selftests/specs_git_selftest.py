@@ -2724,7 +2724,8 @@ def selftest(groups=None):
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
-                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded")]
+                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
+                                          "mr.none", "mr.not-asked")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -21453,7 +21454,7 @@ def selftest(groups=None):
         T = lines.T
         D = "specifications/PRD-ACME-1-x"
         OWN = "prd/ACME-1-x"
-        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "label", "error"}
+        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "forge", "label", "error"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
@@ -21689,7 +21690,7 @@ def selftest(groups=None):
             entry = consent(env) or {}
             say("hprep_records_consent: the handoff's entry under no label -- class, remote, noted, no answer, not "
                 "acted, at -- in the record --started names",
-                (set(entry) == {"class", "remote", "noted", "answer", "acted", "at"} and entry.get("class") == "advisory"
+                (set(entry) == {"class", "remote", "noted", "forge", "answer", "acted", "at"} and entry.get("class") == "advisory"
                  and entry.get("remote") == "origin" and entry.get("noted") is None and entry.get("answer") is None
                  and entry.get("acted") is False and bool(state.STARTED_RE.fullmatch(entry.get("at") or "")),
                  repr(entry)))
@@ -22241,7 +22242,7 @@ def selftest(groups=None):
         HOSTILE = "a $(touch pwned) `touch pwned2` \"q\" 'b c.md"
         NEW = D + "/notes/update.md"  # the deliverable ha_world has the run write: in no branch, so no move meets it
         OUT_KEYS = {"row", "print", "ask", "label", "branch", "intended", "how", "substituted", "head", "moved",
-                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error", "committed", "pushed", "sha",
+                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error", "committed", "pushed", "sha", "asked",
                     "paths", "nothing_at", "unaccounted", "unreadable", "ignored", "next"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
@@ -24070,7 +24071,7 @@ exit 3
                 state.save(session, "/create-prd", rec, at=at)
 
         def pr_world(name, mode, cls="gated-stopping", noted=None, url=GH_URL, clauses=(), session_commit=False,
-                     label=""):
+                     label="", near=False):
             """world: prd/ACME-1-x cut from main, a deliverable commit on it pushed to origin, so
             refs/remotes/origin/prd/ACME-1-x names it, then, where <session_commit>, a session-file commit on the local
             branch alone; origin's URL set to <url> (None keeps the bare path); /create-prd's record seeded, its consent
@@ -24088,6 +24089,8 @@ exit 3
                 r.commit_all("NOISSUE the run's session files")
             if url is not None:
                 r.git("remote", "set-url", "origin", url)
+            if near:  # what origin's URL names is the bare origin beside it
+                r.git("config", "url.%s.insteadOf" % r.bare, url)
             seed(env, "/create-prd", keys=["ACME-1"], branch=OWN)
             s = (record(env, "/create-prd") or {}).get("started")
             consent(env, s, cls, noted, label)
@@ -24119,17 +24122,17 @@ exit 3
         with open(MSG, "w", encoding="utf-8") as fh:
             fh.write("ACME-1 Update the PRD\n\nCo-Authored-By: A Model <noreply@example.invalid>\n")
 
-        def act_world(name, setup=None, wrote=True, cls="gated-stopping", noted=None):
-            """world: <setup>(r) run, the deliverable NEW written where <wrote>, origin's URL set to github.com/acme/specs
-            with every push to it sent to the bare origin (url.<bare>.pushInsteadOf), /create-prd's record seeded and its
+        def act_world(name, setup=None, wrote=True, cls="gated-stopping", noted=None, url=GH_URL, how="pushInsteadOf"):
+            """world: <setup>(r) run, the deliverable NEW written where <wrote>, origin's URL set to <url>, github.com/acme/specs,
+            with every push to it sent to the bare origin (url.<bare>.<how>), /create-prd's record seeded and its
             consent entry answered 1. (r, env, started)."""
             r, env = world(tmp, "hpr-" + name)
             if setup is not None:
                 setup(r)
             if wrote:
                 r.write(NEW, "this run's update\n")
-            r.git("config", "url.%s.pushInsteadOf" % r.bare, GH_URL)
-            r.git("remote", "set-url", "origin", GH_URL)
+            r.git("config", "url.%s.%s" % (r.bare, how), url)
+            r.git("remote", "set-url", "origin", url)
             seed(env, "/create-prd", keys=["ACME-1"])
             env = dict(env, GIT_TERMINAL_PROMPT="0")
             s = (record(env, "/create-prd") or {}).get("started")
@@ -24160,6 +24163,103 @@ exit 3
         def ran_nothing(*dirs):
             return [x for x in (os.path.join(d, n) for d in dirs for n in ("pwned", "pwned2", "pwned3", "pwned4",
                                                                            "pwned5")) if os.path.exists(x)]
+
+        # hgl: a GitLab origin (§2.6.2), its server forge.py's own stand-in, which answers as a real one did: prepare says
+        # so and names no notice; act, given the body file, pushes with the merge request asked for; pr prints the row from
+        # what act recorded, no gh called; act with no body file, and the two cases that push nothing, say what git cannot tell
+        def on_gitlab():
+            forge = importlib.util.spec_from_file_location("dw_forge_stand_in", os.path.join(HERE, "forge.py"))
+            mod = importlib.util.module_from_spec(forge)
+            forge.loader.exec_module(mod)
+            GL, MR = "git@git.example.com:acme/team/specs.git", "https://git.example.com/acme/team/specs/-/merge_requests/"
+            ssh = os.path.join(tmp, "hgl-ssh")
+            os.makedirs(ssh, exist_ok=True)
+            hook(os.path.join(ssh, "ssh"), mod.SSH.split("\n", 1)[1])
+
+            def gl_world(name, url=GL, how="insteadOf"):
+                r, env, _ = act_world(name, url=url, how=how)
+                with open(os.path.join(r.bare, "hooks", "post-receive"), "w", encoding="utf-8") as fh:
+                    fh.write(mod.HOOK.replace("/acme/shop/", "/acme/team/specs/"))
+                os.chmod(os.path.join(r.bare, "hooks", "post-receive"), 0o755)
+                subprocess.run(["git", "-C", r.bare, "config", "receive.advertisePushOptions", "true"], check=True)
+                env = dict(env, **gh())
+                env["PATH"] = ssh + os.pathsep + env["PATH"]
+                env["SSH_LOG"] = os.path.join(tmp, "hgl-ssh.log")
+                got = cli("--specs", env["SPECS_PATH"], "handoff", "prepare", "--command", "/create-prd", "--started", (record(env, "/create-prd") or {}).get("started"),
+                          "--class", "gated-stopping", "--prefix", "prd", "--folder=" + D, env=env)
+                s = (record(env, "/create-prd") or {}).get("started")
+                cli("--specs", env["SPECS_PATH"], "handoff", "answer", "--command", "/create-prd", "--started", s, "--option", "1", "--path=" + DECL, "--path=" + NEW, env=env)
+                return r, env, s, got
+
+            def gl_act(env, s, *more):
+                return cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
+                           "--path=" + DECL, "--path=" + NEW, "--message-file=" + MSG, *more, env=env)
+            r, env, s, asked = gl_world("gl")
+            say("hgl_prepare: a GitLab origin of a nested group: forge gitlab, and no notice above the array",
+                (asked.get("forge") == "gitlab" and (asked.get("ask") or {}).get("print") == [], repr(asked)))
+            got = gl_act(env, s, "--body-file=" + BODY)
+            out = run_next(got, env)
+            say("hgl_opened: act pushes with the merge request asked for, pr prints PR opened from its record, no gh called",
+                (got.get("row") == "pushed" and out.get("row") == "pr-opened" and out.get("pr") == 1 and out.get("url") == MR + "1"
+                 and out.get("print") == [sub(OPENED, {"<branch>": OWN, "<n>": 1, "<url>": MR + "1", "<downstream-clause>": DOWN["gated"]})] + beneath([NEW]) and logged(env) == [], repr((got.get("row"), out, logged(env)))))
+            held = open(os.path.join(r.bare, "requests", "1"), encoding="utf-8").read().split("\n", 3)
+            say("hgl_opened: into <default>, the message's first line its title, the body file its text",
+                (held[1:3] == ["main", "ACME-1 Update the PRD"] and held[3] == open(BODY, encoding="utf-8").read().rstrip("\n").replace("\\n", "\\\u2060n"), repr(held)))
+            check(got.get("asked", {}).get("request", {}).get("number") == 1 and got["asked"]["request"]["open"] is True, "hgl_opened: act returns what the server answered (%r)" % got.get("asked"))
+            # the record that cannot be saved: act's JSON still says what was opened, so the run can print it
+            r, env, s, _ = gl_world("gl-record")
+            with in_env(env):
+                kept = os.path.dirname(state.path(env["CLAUDE_CODE_SESSION_ID"], "/create-prd"))
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "chmod -R a-w '%s'\nexit 0\n" % kept)
+            got = gl_act(env, s, "--body-file=" + BODY)
+            subprocess.run(["chmod", "-R", "u+w", kept], check=True)
+            say("hgl_record: the disk refuses the outcome's record: no pr call is named, and asked holds the open request",
+                (got.get("row") == "pushed" and (got.get("next") or {}).get("run", 0) is None and (got.get("asked") or {}).get("request", {}).get("url") == MR + "1", repr(got)))
+            # a server that says 403, and one that is no GitLab after all
+            r, env, s, _ = gl_world("gl-refused")
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "echo 'GitLab: You are not allowed to push. HTTP 403' >&2\nexit 1\n")
+            got = gl_act(env, s, "--body-file=" + BODY)
+            say("hgl_refused: refused for access, as a plain push is", (got.get("row") == "push-refused", repr(got.get("print"))))
+            r, env, s, _ = gl_world("gl-not")
+            hook(os.path.join(r.bare, "hooks", "post-receive"), "echo 'Create a pull request' >&2\n")
+            got = gl_act(env, s, "--body-file=" + BODY)
+            run_next(got, env)
+            say("hgl_not: an answer that is no GitLab's leaves the pull request to gh", (got.get("row") == "pushed" and got["asked"]["forge"] == "other", repr(got.get("asked"))))
+            # over https a ref carried over from a GitLab is a sign alone: where nothing was pushed, gh is asked as ever
+            r, env, s, at = pr_world("gl-sign", "reused", url="https://github.corp.example/acme/specs.git", near=True)
+            subprocess.run(["git", "-C", r.bare, "update-ref", "refs/merge-requests/7/head", at], check=True)
+            env = dict(env, **gh([pull(9, "OPEN", at)]))
+            with in_env(env):
+                p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                rec["handoff_consent"][""]["forge"] = "gitlab"
+                state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+            got = pr(env, s, "reused")
+            text = "\n".join(got.get("print") or [])  # the URL stands for a local path here, which gh cannot be asked about
+            say("hgl_sign: an https host that only holds such refs: the reused branch goes gh's way", (got.get("_rc") == 0 and "no gh target for origin" in text and "merge" not in text.replace("unmerged", ""), repr(got)))
+            r, env, s, _ = gl_world("gl-plain")
+            got = gl_act(env, s)
+            out = run_next(got, env)
+            say("hgl_no_body: act given no body file pushes plainly, and pr says how to open one, with the page that does",
+                (out.get("row") == "pr-not-opened" and "new?merge_request" in "\n".join(out.get("print") or []) and logged(env) == [], repr(out)))
+            r, env, s, asked = gl_world("gl-github", GH_URL, "pushInsteadOf")
+            say("hgl_github: a github.com origin is github, with no probe over ssh", (asked.get("forge") == "github", repr(asked)))
+            for mode in ("reused", "earlier"):
+                r, env, s, at = pr_world("gl-" + mode, mode, url=GL, near=True)
+                env = dict(env, **gh())
+                env["PATH"] = ssh + os.pathsep + env["PATH"]
+                env["SSH_LOG"] = os.path.join(tmp, "hgl-ssh.log")
+                with in_env(env):
+                    p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                    rec["handoff_consent"][""]["forge"] = "gitlab"
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                none = pr(env, s, mode)
+                subprocess.run(["git", "-C", r.bare, "update-ref", "refs/merge-requests/7/head", at], check=True)
+                one = pr(env, s, mode)
+                a, b = "\n".join(none.get("print") or []), "\n".join(one.get("print") or [])
+                say("hgl_%s: nothing pushed: no merge request for the commit, and one, whose state git cannot tell; no gh called" % mode,
+                    ("new?merge_request" in a and MR + "7" in b and "!7" in b and logged(env) == [] and none.get("_rc") == one.get("_rc") == 0, repr((none, one))))
+
+        case("hgl", on_gitlab)
 
         # hpr_opened: act's next, run as it stands with the run's title and body file: B78's probe finds none, gh auth
         # status, gh pr create with -R and GH_PROMPT_DISABLED: PR opened, the committed path beneath; next's line null

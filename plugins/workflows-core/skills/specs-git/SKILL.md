@@ -138,7 +138,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" ha
 - `--not-offered='<reason>'` — where your command's text names a reason to make no offer: its `print` is that line, and no other call follows.
 - `--misrooted-stdin` — as *Gates* passes it.
 
-Its JSON: `ask`, the consent question, kind `consent`, whose `on` names no call — its answer goes to `handoff answer` — and `print`, `offered`, `remote`, `noted`, `label` and `error`. **Present the consent question** as *The question at the start* does, the question rules loaded: your command's own lines above its array, then `ask.print`, then `ask.choices` verbatim, three options, a free-text answer normalised into one or asked again. Where your command puts it through `run-gate`, its shown text is those lines and that array, and the answer it returns, asked or recorded, is the one you record.
+Its JSON: `ask`, the consent question, kind `consent`, whose `on` names no call — its answer goes to `handoff answer` — and `print`, `offered`, `remote`, `noted`, `forge`, `label` and `error`. **Present the consent question** as *The question at the start* does, the question rules loaded: your command's own lines above its array, then `ask.print`, then `ask.choices` verbatim, three options, a free-text answer normalised into one or asked again. Where your command puts it through `run-gate`, its shown text is those lines and that array, and the answer it returns, asked or recorded, is the one you record.
 
 ### `handoff answer`
 
@@ -165,22 +165,23 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" ha
 - `--path='<path>'` and `--paths-from='<file>'` — as for `handoff answer`.
 - `--inputs-from='<file>'` — a file of the handoff's `inputs_read`, each path ended by a NUL byte: `printf '%s\0' '<path>' …`, each `'` a path holds written `'\''`.
 - `--message-file='<file>'` — a file holding the handoff's `title`, a blank line and `Co-Authored-By: <the session model's name> <noreply@anthropic.com>` (§2.4).
+- `--body-file='<file>'` — where `prepare`'s `forge` is `gitlab`: *`handoff pr`*'s body, written before this call.
 - `--misrooted-stdin` — as *Gates* passes it; `--ended <stamp>`, never yours to add.
 
-Its JSON: `ask`, the moving question, by *The question at the start* — on *Still in progress* nothing moves, and your end prints the handoff's line, §4.1's *Stopped before the handoff ran*; `print`; `branch`; `next`, null or the call below; and `row`, `committed`, `pushed`, `sha`, `paths`, `clauses`, `nothing_at`, `acted` and `error`.
+Its JSON: `ask`, the moving question, by *The question at the start* — on *Still in progress* nothing moves, and your end prints the handoff's line, §4.1's *Stopped before the handoff ran*; `print`; `branch`; `next`, null or the call below; `asked`, GitLab's answer; and `row`, `committed`, `pushed`, `sha`, `paths`, `clauses`, `nothing_at`, `acted` and `error`.
 
-Once `act` returns no `ask`, set your command's branch fact, where it passes one, to a non-null `branch` (`run-folder.md`'s `fact`), and `command rm -f --` the message and inputs files, which an `ask`'s answer call reads. Where `act` exits 2 on a line that is neither a usage error nor one naming `no session id` or `no record of this run`, exits 128 or more, or the harness stops it at its timeout, it stopped part-way: print `Phase handoff: NOT handed off — handoff act stopped part-way (<the first line of its stderr>) — what it did stands as it left it`, `handoff act did not finish` where it printed none, labelled as the call was, and neither make it again nor undo anything. Its other exits are *Where python3 cannot run the script*'s.
+Once `act` returns no `ask`, set your command's branch fact, where it passes one, to a non-null `branch` (`run-folder.md`), and `command rm -f --` the message and inputs files, which an `ask`'s answer call reads. Where `act` exits 2 on a line that is neither a usage error nor one naming `no session id` or `no record of this run`, exits 128 or more, or the harness stops it at its timeout, it stopped part-way: print `Phase handoff: NOT handed off — handoff act stopped part-way (<the first line of its stderr>) — what it did stands as it left it`, `handoff act did not finish` where it printed none, labelled as the call was, and neither make it again nor undo anything. Its other exits are *Where python3 cannot run the script*'s.
 
 ### `handoff pr`
 
-Where `act`'s `next` is not null, write the body — by §2.7's rules and §2.7.1's template fill, which `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/handoff.md` holds, read unless its text is in this conversation word for word — to a file, and, where `next.run` is not null, make the call `next.run` with these added, one Bash call with `next.timeout_ms` as its timeout:
+Where `act`'s `next` is not null, write the body, unless `act` took it — by §2.7 and §2.7.1's template fill, which `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/handoff.md` holds, read unless its text is in this conversation word for word — to a file, and, where `next.run` is not null, make the call `next.run` with these added, one Bash call, `next.timeout_ms` its timeout:
 
 - `--title '<title>'` — the handoff's `title`, each `'` written `'\''`.
 - `--body-file '<file>'` — that file.
 - `--misrooted-stdin` — as *Gates* passes it.
-- `--command`, `--started`, `--branch`, `--mode` and `--label` — never yours to add: `next.run` carries them.
+- `--command`, `--started`, `--branch`, `--mode`, `--label` — `next.run`'s, never yours to add.
 
-Its JSON: `print`, printed as for `handoff act`, and `row`, `pr` and `url`. Remove the body file once the call returns, save where a line you printed names it. Where `next.run` is null, or the call exits other than 0 — save a usage error naming `--title` or `--body-file`, which you correct and make again — or the harness stops it, print the line §2.6's *Where `handoff pr` exits other than 0, or is never made* builds from the `handoff act` JSON, `next.line` and `next.reason` among it, read with the §4.1 and §4.2 texts it names from `${CLAUDE_PLUGIN_ROOT}/reference-parts/phase-handoff/handoff-to-main.md` as *The handoff by hand* reads it, unless in this conversation word for word.
+Its JSON: `print`, printed as for `handoff act`, and `row`, `pr` and `url`. Remove the body file after it, save where a printed line names it. Where `next.run` is null, or the call exits other than 0 — save a usage error naming `--title` or `--body-file`, which you correct and make again — or the harness stops it, print the line §2.6's *Where `handoff pr` exits other than 0, or is never made* builds from the `handoff act` JSON, `next.line`, `next.reason` and GitLab's answer among it, read with the §4.1 and §4.2 texts it names from `${CLAUDE_PLUGIN_ROOT}/reference-parts/phase-handoff/handoff-to-main.md` as *The handoff by hand* reads it, unless in this conversation word for word.
 
 ## Where the script cannot start
 
@@ -199,4 +200,4 @@ Any other exit with no JSON — neither 0 nor 2, and not the harness stopping th
 
 ## Citations
 
-Which citations of `workflows-core:specs-repo-git`, by name or by its file's path, this text and the script's output serve, and which still read the reference, is the `reference` loader's paragraph on `specs-repo-git`; how a citation of `workflows-core:phase-handoff` is served is its paragraph on `phase-handoff` and its entry-point rules. `gates.md`, `stops.md`, `stops-missing.md`, `handoff.md` and `handoff-register.md`, beside this file, hold `workflows-core:phase-handoff`'s text word for word, each naming in the line under its title what it holds; they are generated from that reference and never edited.
+Which citations of `workflows-core:specs-repo-git`, by name or by its file's path, this text and the script's output serve, and which still read the reference, is the `reference` loader's paragraph on `specs-repo-git`; how one of `workflows-core:phase-handoff` is served is its paragraph on `phase-handoff` and its entry-point rules. The other files here but `run-key-set.md` hold `workflows-core:phase-handoff`'s text word for word, each naming under its title what it holds; never edit them.

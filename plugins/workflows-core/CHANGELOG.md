@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.127.1] — 2026-12-23
+## [1.128.1] — 2026-12-23
 
 The status line alone (`/workflows-core:statusline`), under GIT-READ-CONFIG. **You need do nothing if you never edited the installed script**: after the update the new one is in place at the next session start, or, with `jq`, at the status line's next render. If you edited it, or have neither `shasum` nor `sha256sum`, it is not replaced and keeps the defects below: run `/workflows-core:statusline` again, which backs up your copy.
 
@@ -20,6 +20,20 @@ The status line alone (`/workflows-core:statusline`), under GIT-READ-CONFIG. **Y
 - **A folder where very many files were touched and not changed, as after a copy, draws more slowly** until a git command of yours, such as `git status`, refreshes its index: the status line compares those files again at each render, where it used to write the result down. With 5,000 such files a render took about 0.8 seconds instead of 0.1, on a busy machine.
 - **With `diff.renames=copies` in your git configuration**, a new file you have staged can count as a copy of a file that was touched and not changed, so fewer added lines are drawn than `git diff --shortstat HEAD` gives.
 - **With a git before 2.31 the added and removed line counts are not drawn** where the configuration names a filter driver, as before.
+
+## [1.128.0] — 2026-12-23
+
+For `dev-workflows` 4.75.0 and `product-workflows` 3.104.1.
+
+### Added
+
+- **On GitLab the push opens the merge request.** Every handoff in the specs repository, and `/promote-decisions`, `/apply-decisions` and `/init-architecture` in the architecture repository, now ask GitLab for the merge request in the push itself, with its title and text, and print its link. That needs no `gh`, no `glab` and no token: the right to push is enough. Until now the push landed, `gh` failed, and the outcome line said that no request was opened. Whether an origin is a GitLab is what its server says, never its name. A text longer than a push can carry, about 65,000 bytes, is cut, and the run says so.
+- **`forge`**, a skill and a script, for a command that pushes a branch of its own.
+
+### Changed
+
+- **What a person wrote on an open merge request stays**: a later push of the branch adds its commits and sends no title, text or target, nor does a push made where the open requests could not be read.
+- **`/promote-decisions` asks on GitLab which waiting merge requests were closed**, since git does not show it, and a record whose request was closed can be proposed again.
 
 ## [1.127.0] — 2026-12-23
 
