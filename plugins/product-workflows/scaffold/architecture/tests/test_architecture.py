@@ -71,7 +71,7 @@ def test_every_artifact_matches_its_catalog_entry(catalog):
         assert meta["type"] == kind, f"{path}: type {meta['type']}, expected {kind}"
         assert re.fullmatch(IDS[kind], meta["id"]), f"{path}: id {meta['id']} does not fit its type"
         assert path.split("/")[-1].startswith(meta["id"] + "-"), f"{path}: file name does not start with {meta['id']}-"
-        if kind != "decision":
+        if kind not in {"decision", "reference-architecture"}:
             assert re.search(r"^\*\*Rule:\*\* \S", body, re.M), f"{path}: no **Rule:** line"
 
 
@@ -107,7 +107,9 @@ def test_cited_ids_exist(catalog):
     # Another document can number its sections REF-012: a kind this repository holds nothing of yet is not looked for.
     kinds = {"decision", "standard"} | {entry["type"] for entry in catalog} & set(CITED)
     for path in artifacts() + ["README.md", "CONTRIBUTING.md", "GLOSSARY.md"] + ([RADAR] if (ROOT / RADAR).exists() else []):
-        text = re.sub(r"§\s*\S+", "", read(path))  # a section of another document can be numbered like an artifact here
+        # a section of another document can be numbered like an artifact here, and so can another repository's file
+        text = re.sub(r"((?:[A-Z]+-)+\d+)/(?=(?:[A-Z]+-)+\d+\b)", r"\1 ", read(path))
+        text = re.sub(r"§\s*\S+|/[\w.-]+", "", text)
         lost = sorted({ref for kind in kinds for ref in CITED[kind].findall(text)} - known)
         assert not lost, f"{path} cites {lost}, which index.yaml does not hold"
 

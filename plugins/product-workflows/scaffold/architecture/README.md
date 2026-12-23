@@ -14,7 +14,7 @@ A folder appears with its first file.
 | Patterns | `patterns/` | Solutions already built and reviewed here, to reuse, from [`templates/PAT-template.md`](templates/PAT-template.md) |
 | Principles | `principles/` | How to decide where no standard answers, from [`templates/PRI-template.md`](templates/PRI-template.md) |
 | Reference architectures | `reference-architectures/` | How the parts of the system fit together |
-| Radar | `radar/radar.yaml` | The technologies in use, chosen or turned down, each in one ring |
+| Radar | `radar/radar.yaml` | The technologies in use, chosen or turned down, each in one ring, in the shape of [`templates/radar.yaml`](templates/radar.yaml) |
 | Glossary | [`GLOSSARY.md`](GLOSSARY.md) | The terms the artifacts use |
 | Ledger | [`applied.yaml`](applied.yaml) | What each decision changed in the chapters, or why it needed none. Written by `/product-workflows:apply-decisions` |
 | Tests | [`tests/`](tests/) | Checks that all of these agree with one another |

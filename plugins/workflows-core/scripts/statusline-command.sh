@@ -400,7 +400,7 @@ rate_bar_segment() {
     if [ "$diff" -gt 0 ]; then
       h=$(( diff / 3600 ))
       m=$(( (diff % 3600) / 60 ))
-      if [ "$h" -ge 48 ]; then
+      if [ "$h" -ge 24 ]; then
         reset_in=" $(dim)$(rgb 140 140 140)resets $(( h / 24 ))d$(( h % 24 ))h$(reset)"
       else
         reset_in=" $(dim)$(rgb 140 140 140)resets ${h}h${m}m$(reset)"
@@ -482,7 +482,7 @@ if [ -f "$_sr_reg" ] && [ -f "$_id_rec" ] && [ "$_sr_reg" -nt "$_id_rec" ] && ty
     *[!A-Za-z0-9\ ._+@/-]*) ;;
     /*)
       if [ "$_sr_new" != "$_sr_root" ] && [ -f "$_sr_new/hooks/statusline-refresh.sh" ]; then
-        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" </dev/null >/dev/null 2>&1
+        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" "$_sr_reg" </dev/null >/dev/null 2>&1
       fi ;;
   esac
 fi

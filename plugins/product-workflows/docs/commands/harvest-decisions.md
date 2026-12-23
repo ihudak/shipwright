@@ -65,7 +65,13 @@ The first shows what would change and every problem (an unparseable decision, a 
 
 ## What it offers next
 
-It asks no next-step question. The final report ends with one line: the next [`/create-ard`](create-ard.md), [`/specify`](specify.md) or `/dev-workflows:design` run grounds on the harvested records once they are on the default branch, which a declined handoff leaves to you. A `--dry-run`, a run with nothing to harvest and a run that finds the knowledge base up to date end after their report and the terminal commit's `Specs repo:` line, and name nothing.
+It asks no next-step question. The report ends with the steps that follow, also when the knowledge base was up to date, but not after a `--dry-run` or with nothing to harvest:
+
+1. Merge the harvest's pull request. The next [`/create-ard`](create-ard.md), [`/specify`](specify.md) or `/dev-workflows:design` run then grounds on the harvested records, which a declined handoff leaves for you to bring there.
+2. Run [`/promote-decisions`](promote-decisions.md) in the architecture repository: it proposes the decisions worth an ADR.
+3. Run [`/apply-decisions`](apply-decisions.md) there: it carries what is decided into the chapters.
+
+A project with no architecture repository yet gets one from [`/init-architecture`](init-architecture.md).
 
 ## See also
 

@@ -61,7 +61,7 @@ The status lines are printed in the command's configure or plan step; the off sw
   - `/docs-verify` — for a drafted engineering page, always, over the repositories its evidence names, read at their default branch and exported at that commit for its claim reader; a clone outside `$REPOS_PATH` is read only once you agree. A user page is walked, and no code is read for it.
   - `/docs-capture` — always, over the repositories a unit's evidence names, read at their default branch and exported at that commit for its skeleton planner; a clone outside `$REPOS_PATH` is read only once you agree.
   - `/document` (keyed mode) — the repositories the implementation record and the commit scan name, always.
-  - `/release-notes` — only when you turn diff grounding on in Phase 1, which it recommends once a specification or design exists and not before.
+  - `/release-notes` — only when you turn diff grounding on in Phase 1, which it recommends once a specification or design is on the specs repository's default branch, and not before.
 - **Status line:** none of its own — the run shows the repository set it resolved or proposes.
 - **Off switch:** omit `--ground-code` (`/idea`), answer no at the code question (`/epics`), leave diff grounding off (`/release-notes`). The other commands have none: a repository can only be descoped, and the run records what it could not ground. `/prd-ground --no-code` is a run mode that adds design grounding over code grounding already on file, not a way to skip code. Reference: [Environment](environment.md#repos_path).
 

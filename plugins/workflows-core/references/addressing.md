@@ -555,8 +555,8 @@ once one has, later runs find folders only in that nested tree.
 
 **Why an `@<path>` is tested too.** A set-but-misrooted variable is a misconfiguration on every run,
 whichever form the operator typed. An `@<path>` run that passed Phase 0 untested would meet the same
-stop later, at a key resolution taken after its expensive work: `ard-resolution.md`'s, `/release-notes`
-Phase 6's, or `/epics` Phase 2.6's. A caller that mapped every status but `found` onto "none" would
+stop later, at a key resolution taken after its expensive work: `ard-resolution.md`'s, or
+`/epics` Phase 2.6's. A caller that mapped every status but `found` onto "none" would
 instead go on silently without the ARD or specification it should have read.
 
 **What it tests, and where.** It tests only where `$SPECS_PATH` is set. Two signals are tested, (a)
@@ -1395,7 +1395,7 @@ The eleven rows:
 | `/design` | *Map onto the specs repo + require the spec on main*, Phase 0 — Resolve input | the merged spec it takes over |
 | `/ready` | *Map onto the specs repo (PRD dir + optional Epic subdir)*, Phase 0 — Resolve input | every artifact it judges |
 | `/idea` | *Resolve the address*, Phase 0 step 1 | the folder `idea.md` is written into on the first write |
-| `/release-notes` | *`run_phase`*, under *Resolve the run's stage*, Phase 0 — Load | the `run_phase` signal |
+| `/release-notes` | *`run_phase`*, under *Resolve the run's stage*, Phase 0 — Load | its two stops alone; the stage is read in the PRD folder step 1 carried |
 | `/document` | *Resolve the address*, Phase 0 step 1 | the `specs` files it grounds documentation in |
 | `/frames` | *The address (mandatory)*, Phase 0 step 1 | the folder whose `design/*/` frame sets it indexes |
 
