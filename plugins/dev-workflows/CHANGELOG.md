@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.13] — 2026-12-23
+
+With `workflows-core` 1.122.0.
+
+### Fixed
+
+- **`/ready`** no longer caps an Epic at `PARTIAL` for a change that concerns only other Epics; it lists that as a note.
+- **`/design`** runs on a specs folder that is no git repository, where the lineage check stopped it; reads an input it took in while it worked by the copy it took, on a resumed run too; and, where the next Epic of its loop cannot start on the previous Epic's branch, says to switch to the default branch and start that Epic afresh, rather than to merge into a branch under review.
+
 ## [4.73.12] — 2026-12-23
 
 Pages only; no command changes.
