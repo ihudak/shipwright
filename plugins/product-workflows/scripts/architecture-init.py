@@ -14,7 +14,7 @@ from the answers file in their placeholders, and an applied.yaml that already ho
 file that is there already is left as it stands and listed, unless --replace names it; a .gitignore gets the lines it
 lacks.
 --inventory: each technology the clones' npm, Composer, Python and container files declare, with its version and the
-line that says so, read at each clone's default branch and never from its working tree; and the package files of other
+line that says so, one marked `own` where the clone gives a package of its own that name; read at each clone's default branch and never from its working tree; and the package files of other
 kinds, which it does not read.
 --radar: writes radar/radar.yaml and its catalog entry from {"entries": [{"pick": [<n>, …], "name", "quadrant",
 "ring", "note"}]}, `n` being an inventory's numbers; an entry for what no file declares gives "components" and "source"
@@ -175,17 +175,35 @@ def _has(root, ref):
                           stderr=subprocess.DEVNULL).returncode == 0
 
 
+def _branches(root, at):
+    return [r[len(at):] for r in H.git(root, "for-each-ref", "--format=%(refname)", at).split() if r != "refs/remotes/origin/HEAD"]
+
+
+def _set_up(root, ref):
+    """Whether <ref> holds what a run of this command writes first and no other work is likely to add."""
+    return {"index.yaml", P.LEDGER} <= set(H.list_files(root, ref))
+
+
 def _default(root, branch):
-    """Origin's HEAD branch; where nothing recorded it, main or master, whichever origin holds, or this clone where it has
-    no origin; else the one checked out."""
+    """Origin's HEAD branch; where nothing recorded it, the branch of origin that can only be it; with no branch on origin,
+    the same of this clone's own, a run's branch never being it."""
     try:
         name = H.git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").strip()[len("origin/"):]
         if _has(root, "refs/remotes/origin/" + name):
             return name
     except Abort:
         pass
-    held = [b for at in ("refs/remotes/origin/", "refs/heads/") for b in ("main", "master") if _has(root, at + b)]
-    return branch if branch in held or not held else held[0]
+    theirs, mine = _branches(root, "refs/remotes/origin/"), _branches(root, "refs/heads/")
+    held = theirs or mine
+    usual = [b for b in ("main", "master") if b in held]
+    if branch in usual or not held:
+        return branch
+    if usual:
+        return usual[0]
+    if theirs:
+        return theirs[0] if len(theirs) == 1 else branch
+    others = [b for b in mine if b != branch and not _set_up(root, "refs/heads/" + b)]
+    return others[0] if len(others) == 1 and _set_up(root, "HEAD") else branch
 
 
 def _host(root):
@@ -217,7 +235,7 @@ def state(root):
            "sources": [], "other": [], "other_count": 0, "pending": []}
     if not _has(root, "HEAD"):
         return out
-    at = local if _has(root, local) else "HEAD"
+    at = next((r for r in (local, theirs) if _has(root, r)), "HEAD")
     files = H.list_files(root, H.resolve(root, at))
     other = [p for p in files if not HOUSEKEEPING_RE.match(p) and p not in _sources(files)]
     out.update(commit=H.git(root, "rev-parse", "--short", at).strip(), sources=_sources(files), other=other[:20], other_count=len(other))
@@ -225,7 +243,7 @@ def state(root):
         out["behind"], out["ahead"] = (int(n) for n in H.git(root, "rev-list", "--left-right", "--count", "%s...%s" % (theirs, local)).split())
     for ref in H.git(root, "for-each-ref", "--format=%(refname)", "--no-merged", at, "refs/heads", "refs/remotes/origin").split():
         # a run's branch holds both files from its first commit, and a branch that only adds an ADR is somebody's work
-        if ref not in ("refs/remotes/origin/HEAD", theirs) and {"index.yaml", P.LEDGER} <= set(H.list_files(root, ref)) - set(files):
+        if ref not in ("refs/remotes/origin/HEAD", theirs) and _set_up(root, ref) and not {"index.yaml", P.LEDGER} & set(files):
             out["pending"].append(re.sub(r"^refs/(heads|remotes)/", "", ref))
     return out
 
@@ -234,10 +252,15 @@ def state(root):
 
 UNREAD_RE = re.compile(r"(^|/)(go\.mod|pom\.xml|build\.gradle(\.kts)?|build\.sbt|Cargo\.toml|Gemfile|Pipfile|Podfile|Package\.swift|pubspec\.yaml"
                        r"|mix\.exs|setup\.(py|cfg)|environment\.ya?ml|deno\.jsonc?|Chart\.yaml|[^/]+\.(cs|fs|vb)proj)$")
-DOCKER_RE = re.compile(r"^(.+\.)?(Dockerfile|Containerfile)([._-](?!(dockerignore|md|txt|sh)$)[^/]+)?$", re.I)
+DOCKER_RE = re.compile(r"^(?!.*\.(?:py|js|ts|tsx|go|rb|rs|java|sh|md|txt|json|ya?ml|html?|orig|bak|dockerignore)$)(.+\.)?(Dockerfile|Containerfile)([._-][^/]+)?$", re.I)
 COMPOSE_RE = re.compile(r"^(docker-)?compose[^/]*\.ya?ml$")
-REQUIREMENTS_RE = re.compile(r"(^|/)([^/]*requirements[^/]*|requirements/[^/]+)\.txt$")
-IMAGE_RE = re.compile(r"^\w[\w./:-]*$")
+REQUIREMENTS_RE = re.compile(r"(^|/)(requirements([-_.][\w.-]+)?|(dev|develop|development|tests?|testing|lint|docs?|ci|prod|production|base|common|build"
+                             r"|min|minimal|optional|extras?|local|runtime)[-_.]requirements|requirements/[^/]+)\.txt$")
+# What a name and a version look like. Anything else can hold an address with a credential in it, and is never repeated.
+NAME_RES = {"npm": re.compile(r"^(@[\w.~-]+/)?[\w.~-]+$"), "composer": re.compile(r"^(php|[\w.-]+/[\w.-]+)$"), "python": re.compile(r"^[\w.-]+$"),
+            "container": re.compile(r"^([\w.-]+(:\d+)?/)?[\w.-]+(/[\w.-]+)*$")}
+VERSION_RE = re.compile(r"^[\w.*+~^<>=!|, -]*(@(dev|alpha|beta|RC|stable))?$")
+IMAGE_RE = re.compile(r"^((?:[\w.-]+(?::\d+)?/)?[\w.-]+(?:/[\w.-]+)*)(?::([\w.-]+))?(?:@sha256:[0-9a-f]+)?$")
 DEV_RE = re.compile(r"(^|[-_./])(dev|develop|development|test|tests|testing|lint|docs|ci)($|[-_./])", re.I)
 PIP_RE = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*\(?((?:[<>=!~][^;)]*)?)\)?\s*(?:;.*|@.*)?$")
 
@@ -277,7 +300,7 @@ def _npm(text, path):
     for section, group in (("dependencies", "runtime"), ("optionalDependencies", "runtime"), ("devDependencies", "dev")):
         for name, version, n in _json_section(text, data, section):
             alias = re.match(r"npm:(@?[^@]+)(?:@(.*))?$", version)
-            if alias:
+            if alias and NAME_RES["npm"].match(alias.group(1)) and VERSION_RE.match(alias.group(2) or ""):
                 name, version = alias.group(1), alias.group(2) or ""
             if not re.match(r"(workspace|file|link|portal):|\.{0,2}/", version):
                 yield name, group, version, n
@@ -293,7 +316,7 @@ def _composer(text, path):
 
 def _pip(line):
     """(name, version) of one requirement, or None for an option, a path or a URL."""
-    m = PIP_RE.match(re.sub(r"(^|\s)#.*$|\s--\w.*$|\\$", "", line.rstrip()).strip())
+    m = PIP_RE.match(re.sub(r"(^|\s)#.*$|\s--?[A-Za-z].*$|\\$", "", line.rstrip()).strip())
     return (m.group(1).lower(), m.group(2).strip()) if m else None
 
 
@@ -341,43 +364,50 @@ def _pyproject(text, path):
             yield name.lower(), "platform" if name == "python" else group, v, _line(lines, r"^\s*[\"']?%s[\"']?\s*=" % re.escape(name), start) or start or 1
 
 
-def _image(ref, known):
-    """(name, tag) of an image reference, its variables filled from <known> or their own defaults; None where one has
-    neither, or where what is left is no image's name."""
-    def fill(m):
+def _expand(ref, known):
+    """An image reference with its variables filled from <known> or their own defaults; None where one has neither."""
+    def value(m):
         v = known.get(m.group(1) or m.group(4)) or (m.group(3) if m.group(2) == "-" else None)
         if v is None:
             raise KeyError
         return v
     try:
-        ref = re.sub(r"\$\{(\w+)(?::?([-?+])([^}]*))?\}|\$(\w+)", fill, ref).split("@", 1)[0]
+        return re.sub(r"\$\{(\w+)(?::?([-?+])([^}]*))?\}|\$(\w+)", value, ref)
     except KeyError:
         return None
-    if not IMAGE_RE.match(ref):
-        return None
-    name, _, tag = ref.rpartition(":")
-    if not name or "/" in tag:
-        name, tag = ref, ""
-    return re.sub(r"^(docker\.io/)?(library/)?", "", name), tag
 
 
-def _found(ref, known, n):
-    """One image as a reader yields it, or what could not be told. The reference itself is not repeated: it may hold anything."""
-    got = _image(ref, known)
-    return (got[0], "platform", got[1], n) if got else (None, None, "an image named by a variable with no default, or by no image's name", n)
+def _found(ref, n):
+    """One image as a reader yields it, or that none could be told. The reference is not repeated: it may hold anything."""
+    m = IMAGE_RE.match(ref or "")
+    if not m:
+        return None, None, "an image named by a variable with no default, or by no image's name", n
+    return re.sub(r"^(docker\.io/)?(library/)?", "", m.group(1)), "platform", m.group(2) or "", n
 
 
 def _instructions(text):
-    """(line, instruction) of a Dockerfile, a continued one joined and its comments left out."""
-    held, at = "", 0
-    for n, ln in enumerate(text.split("\n"), 1):
+    """(line, instruction) of a Dockerfile: a continued one joined, its comments and the bodies of its heredocs left out."""
+    lines, held, at, ends = text.split("\n"), "", 0, []
+    escape = "\\"
+    for ln in lines:
+        m = re.match(r"^#\s*(\w+)\s*=\s*(\S+)\s*$", ln)
+        if not m:
+            break
+        escape = "`" if m.group(1).lower() == "escape" and m.group(2) == "`" else escape
+    for n, ln in enumerate(lines, 1):
+        if ends:
+            if ln.strip() == ends[0]:
+                ends.pop(0)
+            continue
         if ln.lstrip().startswith("#") or held and not ln.strip():
             continue
         at = at if held else n
         held += ln.rstrip()
-        if held.endswith("\\"):
+        if held.endswith(escape):
             held = held[:-1] + " "
             continue
+        if re.match(r"\s*(RUN|COPY|ADD)\s", held, re.I):
+            ends = re.findall(r"(?<!<)<<-?\s*[\"']?(\w+)[\"']?", held)
         yield at, held.strip()
         held = ""
     if held:
@@ -392,50 +422,71 @@ def _dockerfile(text, path):
         copied = re.match(r"^COPY\s+(?:--\S+\s+)*?--from=(\S+)", ln, re.I)
         if arg:
             known.setdefault(arg.group(1), arg.group(2))
-        ref = (m or copied).group(1) if m or copied else None
-        if ref and ref.lower() not in stages and not (copied and ref.isdigit()):
-            yield _found(ref, known, n)
+        if m or copied:
+            ref = _expand((m or copied).group(1), known)
+            if (ref or "").lower() not in stages and not (copied and (ref or "").isdigit()):
+                yield _found(ref, n)
         if m and m.group(2):
-            stages.add(m.group(2).lower())
+            stages.add((_expand(m.group(2), known) or m.group(2)).lower())
+
+
+COMPOSE_KEY_RE = re.compile(r"^(\s*(?:-\s+)*)([\"']?)([^\"'#:{}\[\],&*!|>\s-][^\"':]*?)\2\s*:(?:\s+(.*))?$")
 
 
 def _scalar(v):
-    """A YAML value written on its key's line, its anchor's name off; None for an alias, whose anchor is read where it stands."""
-    v = re.sub(r"^&\S+\s*", "", v.strip())
+    """A YAML value written on its key's line, its anchor and tag off; None for an alias, whose anchor is read where it stands."""
+    v = re.sub(r"^([&!]\S+(\s+|$))+", "", v.strip())
     if v[:1] == "*" or not v:
         return None
     return v[1:].split(v[0], 1)[0] if v[0] in "\"'" else re.split(r"\s+#", v, maxsplit=1)[0].strip()
 
 
 def _compose(text, path):
-    lines = text.split("\n")
-    depth = [len(ln) - len(ln.lstrip()) if ln.strip() and not ln.lstrip().startswith("#") else None for ln in lines]
-    for n, ln in enumerate(lines):
-        if depth[n] is None:
+    """The images of the services, and of the top-level x- blocks services are made from. `image` anywhere else — a variable, a
+    label, a script's text — names none. What stands in a flow map is not read, and is said."""
+    held, stack, block, flow = [], [], None, None
+    for n, ln in enumerate(text.split("\n"), 1):
+        depth = len(ln) - len(ln.lstrip())
+        if not ln.strip() or block is not None and depth > block:
             continue
-        flow = re.search(r"\{(.*[\s,])?[\"']?image[\"']?:\s*([^,{}]*(?:\$\{[^}]*\}[^,{}]*)*)", ln)
-        m = re.match(r"^\s+[\"']?image[\"']?:\s*(.+)$", ln)
-        if not (flow or m):
+        block = None
+        bare = re.sub(r"\"[^\"]*\"|'[^']*'|\$\{[^}]*\}|(^|\s)#.*$", "", ln)
+        balance = len(re.findall(r"[{\[]", bare)) - len(re.findall(r"[}\]]", bare))
+        if flow:
+            flow[1] += balance
+            flow[2] += "\n" + ln
+        elif not ln.lstrip().startswith("#"):
+            m = COMPOSE_KEY_RE.match(ln)
+            if m:
+                at = len(m.group(1))
+                stack = [x for x in stack if x[0] < at] + [(at, m.group(3).strip())]
+                held.append((tuple(k for _, k in stack), n, m.group(4) or ""))
+                if re.match(r"^(?:[&!]\S+\s+)*[|>][+-]?\d*\s*(#.*)?$", m.group(4) or ""):
+                    block = at
+            if re.search(r"[{\[]", bare):
+                flow = [n, balance, ln, stack[0][1] if stack else ""]
+        if flow and flow[1] <= 0:
+            if (flow[3] == "services" or flow[3].startswith("x-")) and re.search(r"[{,\s][\"']?image[\"']?\s*:", flow[2]):
+                yield None, None, "a service written as a flow map, which is not read", flow[0]
+            flow = None
+    paths = {p for p, _, _ in held}
+    services = any(p == ("services",) for p in paths)
+    for p, n, v in held:
+        if p[-1] != "image" or p[:-1] + ("build",) in paths:  # built here, so the name is this project's own
             continue
-        a = b = n
-        while not flow and a and (depth[a - 1] is None or depth[a - 1] >= depth[n]):
-            a -= 1
-        while not flow and b + 1 < len(lines) and (depth[b + 1] is None or depth[b + 1] >= depth[n]):
-            b += 1
-        if re.search(r"[{,\s]build:", ln) if flow else any(depth[i] == depth[n] and re.match(r"\s*[\"']?build[\"']?:", lines[i]) for i in range(a, b + 1)):
-            continue  # built here, so the name is this project's own
-        ref = _scalar(flow.group(2) if flow else m.group(1))
-        if ref:
-            yield _found(ref, {}, n + 1)
+        if len(p) == 3 and p[0] == "services" or p[0].startswith("x-") and len(p) in (2, 3) or not services and len(p) == 2:
+            ref = _scalar(v)
+            if ref:
+                yield _found(_expand(ref, {}), n)
 
 
 def _version(v):
-    """A version as it may be shown. A package can be asked for by a URL, which can hold a credential: only its kind is kept."""
+    """A version as it may be shown: what looks like one, or the kind of address a package is asked for by, never the address."""
     v = v.strip()
-    url = re.match(r"([A-Za-z][A-Za-z0-9+.-]*)://", v)
-    if url:
-        return url.group(1) + " URL"
-    return "git URL" if re.match(r"[^\s@/]+@[^\s:]+:", v) else v if v.isprintable() else ""
+    if VERSION_RE.match(v):
+        return v
+    kind = re.match(r"((?:git\+)?(?:https?|ssh|file)|git|github|gitlab|bitbucket):", v)
+    return kind.group(1) + " URL" if kind else "URL" if re.search(r"[:/@]", v) else ""
 
 
 def _text(raw):
@@ -453,11 +504,19 @@ def _show(root, sha, path):
 
 
 def _own(eco, text):
-    """The name a package file gives its own package, which is no technology this project chose."""
+    """The name a package file gives its own package, or None."""
     if eco in ("npm", "composer"):
-        return _json(text).get("name")
+        name = _json(text).get("name")
+        return name if isinstance(name, str) else None
     m = re.search(r"(?ms)^\[(?:project|tool\.poetry)\]\s*$(?:(?!^\[).)*?^name\s*=\s*[\"']([^\"']+)", text)
     return m.group(1).lower() if m else None
+
+
+def _catalog(text, name):
+    """The version pnpm's default catalog gives a package, or an empty one."""
+    held = re.search(r"(?m)^catalog:[ \t]*\n((?:[ \t]+.*\n?|[ \t]*\n)*)", text)
+    m = re.search(r"(?m)^\s+[\"']?%s[\"']?:\s*[\"']?([^\s\"'#]+)" % re.escape(name), held.group(1)) if held else None
+    return m.group(1) if m else ""
 
 
 def _reader(path):
@@ -470,7 +529,7 @@ def _reader(path):
 
 
 def inventory(clones):
-    out, rows, own = {"repos": [], "technologies": [], "unread": [], "problems": []}, [], set()
+    out, rows, own = {"repos": [], "technologies": [], "unread": [], "problems": []}, [], set()  # own: (clone, ecosystem, name)
     for clone in clones:
         try:
             H.resolve(clone, "HEAD")
@@ -502,7 +561,7 @@ def inventory(clones):
                 text = _show(clone, sha, path)
                 got = list(reader(text, path))
                 if eco != "container" and not REQUIREMENTS_RE.search(path):
-                    own.add((eco, _own(eco, text)))
+                    own.add((name, eco, _own(eco, text)))
             except ImportError:
                 out["unread"].append({"repo": name, "path": path})
                 continue
@@ -510,19 +569,20 @@ def inventory(clones):
                 lost("unreadable", path, 0, " ".join(str(e).split()))
                 continue
             for package, group, version, n in got:
-                if package is None:
-                    lost("unknown-image", path, n, version)
+                if package is None or not NAME_RES[eco].match(package):
+                    lost("unknown-image" if eco == "container" else "unknown-package", path, n, version if package is None else "a package whose name is none")
                     continue
                 if version.startswith("catalog:"):
                     if catalog is None:
-                        catalog = _show(clone, sha, "pnpm-workspace.yaml") if "pnpm-workspace.yaml" in files else ""
-                    m = re.search(r"(?m)^\s+[\"']?%s[\"']?:\s*[\"']?([^\s\"'#]+)" % re.escape(package), catalog)
-                    version = m.group(1) if m else ""
+                        try:
+                            catalog = _show(clone, sha, "pnpm-workspace.yaml") if "pnpm-workspace.yaml" in files else ""
+                        except ValueError as e:
+                            catalog = ""
+                            lost("unreadable", "pnpm-workspace.yaml", 0, str(e))
+                    version = _catalog(catalog, package) if version in ("catalog:", "catalog:default") else ""
                 rows.append((eco, package, group, {"repo": name, "version": _version(version), "path": path, "line": n}))
     found = {}
     for eco, package, group, place in rows:
-        if (eco, package) in own:
-            continue
         t = found.get((eco, package))
         if not t:
             t = found[eco, package] = {"n": len(found) + 1, "package": package, "ecosystem": eco, "group": group, "declared": []}
@@ -530,6 +590,9 @@ def inventory(clones):
         if group == "runtime" and t["group"] == "dev":
             t["group"] = "runtime"
         t["declared"].append(place)
+    for t in out["technologies"]:
+        if all((d["repo"], t["ecosystem"], t["package"]) in own for d in t["declared"]):
+            t["own"] = True  # named like a package of the clone that asks for it: most often it is that one
     return out
 
 
@@ -804,6 +867,25 @@ def selftest():
         git(r, "remote", "add", "upstream", "https://u:tok@example.org/x.git")
         got = look("local")
         check(got.get("origin") == "none" and got.get("remotes") == ["upstream"] and "tok" not in json.dumps(got), "state_a_remote_of_another_name: %r" % got)
+        r = os.path.join(tmp, "trunk")
+        init(r, "trunk")
+        commit(r, {"README.md": "x"})
+        git(r, "switch", "-q", "-c", "docs/init-4")
+        commit(r, {"index.yaml": "artifacts: []\n", "applied.yaml": "applied: []\n"})
+        got = look("trunk")
+        check((got.get("default"), got.get("sources"), got.get("pending")) == ("trunk", [], ["docs/init-4"]), "state_another_name_on_the_runs_branch: %r" % got)
+        r = remote("gone")
+        git(r, "switch", "-q", "-c", "docs/init-5")
+        commit(r, {"index.yaml": "artifacts: []\n", "applied.yaml": "applied: []\n"})
+        git(r, "branch", "-q", "-D", "main")
+        got = look("gone")
+        check((got.get("default"), got.get("sources"), got.get("pending")) == ("main", [], ["docs/init-5"]), "state_no_local_default: %r" % got)
+        for theirs in ("master", "develop"):
+            r = remote("other-" + theirs, theirs)
+            git(r, "remote", "set-head", "origin", "-d")
+            git(r, "switch", "-q", "-c", "main" if theirs == "master" else "work")
+            got = look("other-" + theirs)
+            check((got.get("default"), got.get("origin")) == (theirs, "ok"), "state_origin_says_its_default %s: %r" % (theirs, got))
         r = os.path.join(tmp, "again")
         for url, host in (("git@github.com:o/r.git", "github"), ("https://u:tok@gitlab.example.org/g/r", "gitlab"), ("https://example.org/github/r", None),
                           ("ssh://git@gitlab.example.org:22/g/r.git", "gitlab")):
@@ -881,11 +963,19 @@ def selftest():
 
         # what a version can carry
         r, out = scan({"package.json": json.dumps({"name": "shop", "workspaces": ["ui"], "dependencies": {"ui": "git+https://x:ghp_S@github.com/a/ui.git#v1", "tar": "https://bob:hunter2@npm.example.org/t.tgz",
-                       "ssh": "git@github.com:a/b.git", "react": "npm:@preact/compat@^17", "vue": "catalog:", "own-lib": "*", "odd": "1\x7f"}}), "ui/package.json": '{"name": "own-lib", "dependencies": {"shop": "*"}}',
-                       "pnpm-workspace.yaml": "packages:\n  - ui\ncatalog:\n  vue: ^3.5.0\n"}, origin="https://u:tok@host.example")
+                       "ssh": "git@github.com:a/b.git", "react": "npm:@preact/compat@^17", "vue": "catalog:", "next": "catalog:n19", "own-lib": "*", "odd": "1\x7f"}}), "ui/package.json": '{"name": "own-lib", "dependencies": {"shop": "*"}}',
+                       "pnpm-workspace.yaml": "packages:\n  - ui\ncatalogs:\n  n17:\n    next: ^17\n    vue: ^2\n  n19:\n    next: ^19\ncatalog:\n  vue: ^3.5.0\n"}, origin="https://u:tok@host.example")
         got = said(out)
+        _, odd = scan({"package.json": json.dumps({"dependencies": {"a": "^1 || https://u:tok7@h/x", "b": "user:tok8@host/repo", "c": "npm:https://u:tok6@host/x.tgz", "d": "github:acme/d#v1", "k": "npm:tok9@h:r", "e": ">=1.2.3 <2 || ~3.x", "https://u:tok5@h/x": "1"}}),
+                       "composer.json": json.dumps({"require": {"acme/f": "^1.0@beta", "acme/g": "dev-main as 1.x"}}), "requirements.txt": "h==1 -i https://user:tok2@host/simple\ni @ https://u:tok3@h/i.whl\nj>=1,<2\n",
+                       "Dockerfile": "ARG REG=bob:tok1@reg.example.org\nFROM https://bob:tok4@reg.example.org/x\nFROM ${REG}/x:1\nFROM reg.example.org:5000/y/z:1.2@sha256:abc\n"})
+        check("tok" not in json.dumps(odd) and "bob" not in json.dumps(odd), "inv_no_credential_in_odd_places: %r" % odd)
+        check({k: v[1][0][0] for k, v in said(odd).items()} == {"a": "URL", "b": "URL", "c": "URL", "k": "URL", "d": "github URL", "e": ">=1.2.3 <2 || ~3.x", "acme/f": "^1.0@beta", "acme/g": "dev-main as 1.x", "h": "==1", "i": "", "j": ">=1,<2",
+              "reg.example.org:5000/y/z": "1.2"}, "inv_versions_and_names: %r" % said(odd))
+        check(sorted((p["file"], p["line"]) for p in odd["problems"]) == [("Dockerfile", 2), ("Dockerfile", 3), ("package.json", 1)], "inv_says_which_names_it_refused: %r" % odd["problems"])
         check(not re.search("ghp_S|hunter2|tok", json.dumps(out)) and out["repos"][0]["name"] == "acme-api", "inv_no_credential: %r" % out)
-        check({k: v[1][0][0] for k, v in got.items()} == {"ui": "git+https URL", "tar": "https URL", "ssh": "git URL", "@preact/compat": "^17", "vue": "^3.5.0", "odd": ""}, "inv_versions: %r" % got)
+        check([t["package"] for t in out["technologies"] if t.get("own")] == ["own-lib", "shop"], "inv_own_packages_are_marked: %r" % out["technologies"])
+        check({k: v[1][0][0] for k, v in got.items() if k not in ("own-lib", "shop")} == {"ui": "git+https URL", "tar": "https URL", "ssh": "URL", "@preact/compat": "^17", "vue": "^3.5.0", "next": "", "odd": ""}, "inv_versions: %r" % got)
         check([scan({"README.md": "x"}, origin="https://h.example/r.git?token=tok")[1]["repos"][0]["name"], scan({"README.md": "x"}, origin="git@h:acme/shop.git")[1]["repos"][0]["name"]] == ["acme-api", "shop"], "inv_repo_name_is_a_name")
         # text as people's tools write it
         r = os.path.join(tmp, "enc")
@@ -893,7 +983,7 @@ def selftest():
         put(r, {"dev-requirements.txt": "black==24\n", "a/requirements.txt": "\ufeffdjango==5.2\nflask==3.0 --hash=sha256:cccc\nuvicorn==0.30 \\\n    --hash=sha256:aa \\\n    --hash=sha256:bb\nredis\n",
                 "Dockerfile": "\ufeffFROM \\\n  # why\n  golang:1.25 AS b\nRUN psql -c \"SELECT 1 \\\n  FROM users\"\nCOPY --from=composer:2 /a /b\nCOPY --from=b /a /b\nCOPY --from=0 /a /b\n", "Dockerfile.md": "From the root run it\n",
                 "Dockerfile-dev": "FROM node:26\n", "package.json": '\ufeff{"dependencies": {"vue": "3"}}', "x/pyproject.toml": '[project]\nname = "mypkg"\n[project.optional-dependencies]\nall = ["mypkg[dev]", "attrs"]\n',
-                "compose.yml": "x: &i\n  image: &img postgres:16\nservices:\n  a:\n    image: *img\n  b: {image: \"redis:7\", restart: always}\n  c: {image: ours, build: .}\n  d:\n    image: \"mysql:${TAG:?set it}\"\n  e:\n    \"image\": 'nats:2'\n  f:\n    image: a^b\n"})
+                "compose.yml": "x-i: &i\n  image: &img postgres:16\nservices:\n  a:\n    image: *img\n  b: {image: \"redis:7\", restart: always}\n  c: {image: ours, build: .}\n  d:\n    image: \"mysql:${TAG:?set it}\"\n  e:\n    \"image\": 'nats:2'\n  f:\n    image: a^b\n"})
         with open(os.path.join(r, "requirements.txt"), "wb") as fh:
             fh.write("celery==5\n".encode("utf-16"))
         commit(r, {})
@@ -902,9 +992,24 @@ def selftest():
         check({k: got.get(k) for k in ("black", "django", "flask", "uvicorn", "redis", "vue")} == {"black": [("==24", "dev-requirements.txt", 1)], "django": [("==5.2", "a/requirements.txt", 1)],
               "flask": [("==3.0", "a/requirements.txt", 2)], "uvicorn": [("==0.30", "a/requirements.txt", 3)], "redis": [("", "a/requirements.txt", 6)], "vue": [("3", "package.json", 1)]}, "inv_text: %s %r" % (err, got))
         check({k: v[1] for k, v in said(out, "container").items()} == {"golang": [("1.25", "Dockerfile", 1)], "composer": [("2", "Dockerfile", 6)], "node": [("26", "Dockerfile-dev", 1)],
-              "postgres": [("16", "compose.yml", 2)], "redis": [("7", "compose.yml", 6)], "nats": [("2", "compose.yml", 11)]}, "inv_images: %r" % said(out, "container"))
-        check(sorted((p["file"], p["line"]) for p in out.get("problems", [])) == [("compose.yml", 9), ("compose.yml", 13), ("requirements.txt", 0)], "inv_says_what_it_lost: %r" % out.get("problems"))
-        check("mypkg" not in got and ("attrs" in got or bool(out["unread"])), "inv_own_python_package: %r" % got)
+              "postgres": [("16", "compose.yml", 2)], "nats": [("2", "compose.yml", 11)]}, "inv_images: %r" % said(out, "container"))
+        check(sorted((p["file"], p["line"]) for p in out.get("problems", [])) == [("compose.yml", 6), ("compose.yml", 7), ("compose.yml", 9), ("compose.yml", 13), ("requirements.txt", 0)], "inv_says_what_it_lost: %r" % out.get("problems"))
+        check([t["package"] for t in out["technologies"] if t.get("own")] == (["mypkg"] if "attrs" in got else []), "inv_own_python_package: %r" % got)
+        _, out = scan({"compose.yaml": "services:\n  image:\n    image: !!str rabbit:4\n    environment:\n      image: envimg\n    labels:\n      - image: listed\n    build_note: x\n  app:\n    command: >-\n      run\n      image: folded\n    configs:\n      - content: |\n          image: inside\n"
+                       "  g: {\n    image: redis:7,\n    restart: always }\n  h:\n    # image: commented\n    image: 'last:1'\nconfigs:\n  c:\n    image: nosvc\n",
+                       "Dockerfile": "# syntax=docker/dockerfile:1\nARG ENV=dev\nFROM node:26 AS base-dev\nRUN --mount=type=x <<EOF\nfrom accounts\nEOF\nRUN cat <<< word\nFROM base-${ENV} AS final\nCOPY --chown=a --from=busybox:1 --chmod=1 /a /b\n",
+                       "win/Dockerfile": "# escape=`\nFROM mcr.example.org/nano:1 AS a\nCOPY x C:\\app\\\nRUN a `\n  b\nFROM alpine:3\n", "tools/dockerfile_parser.py": "from os import path\n", "docs/business-requirements.txt": "overview\nlogin\n",
+                       "requirements/prod.txt": "gunicorn\n", "requirements_dev.txt": "mypy\n", "bad/package.json": '{"name": ["x"], "dependencies": {"ok": "1"}}'})
+        check({k: v[1] for k, v in said(out).items()} == {"rabbit": [("4", "compose.yaml", 3)], "last": [("1", "compose.yaml", 21)], "node": [("26", "Dockerfile", 3)], "busybox": [("1", "Dockerfile", 9)],
+              "mcr.example.org/nano": [("1", "win/Dockerfile", 2)], "alpine": [("3", "win/Dockerfile", 6)], "gunicorn": [("", "requirements/prod.txt", 1)], "mypy": [("", "requirements_dev.txt", 1)], "ok": [("1", "bad/package.json", 1)]},
+              "inv_only_what_names_one: %r" % said(out))
+        check([(p["file"], p["line"]) for p in out["problems"]] == [("compose.yaml", 16)], "inv_says_a_flow_map: %r" % out["problems"])
+        _, out = scan({"package.json": '{"dependencies": {"vue": "^3"}}', "examples/a/package.json": '{"name": "vue"}', "pnpm-workspace.yaml": "\0"})
+        check([(t["package"], t.get("own")) for t in out["technologies"]] == [("vue", True)], "inv_an_own_name_is_marked_and_kept: %r" % out)
+        a, _ = scan({"package.json": '{"name": "vue"}'}, "a1")
+        b, _ = scan({"package.json": '{"dependencies": {"vue": "^3", "z": "catalog:"}}', "pnpm-workspace.yaml": "\0"}, "b1")
+        out = cli("--inventory", a, b)[1]
+        check([(t["package"], t.get("own")) for t in out.get("technologies", [])] == [("vue", None), ("z", None)] and [(p["repo"], p["file"]) for p in out["problems"]] == [("b1", "pnpm-workspace.yaml")], "inv_an_own_name_stays_in_its_clone: %r" % out)
         init(os.path.join(tmp, "hollow"))
         code, _, err = cli("--inventory", r, os.path.join(tmp, "hollow"))
         check(code == 2 and "hollow" in err, "inv_names_the_clone_it_cannot_read: %s" % err)

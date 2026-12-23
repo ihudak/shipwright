@@ -16,7 +16,7 @@ STATUSES = {"decision": {"proposed", "accepted", "rejected", "deprecated", "supe
             "principle": CHAPTER, "pattern": CHAPTER, "reference-architecture": CHAPTER, "radar": {"active"}}
 IDS = {"decision": r"ADR-\d{4}", "standard": r"STD-[A-Z0-9]+-\d{3}", "principle": r"PRI-\d{3}", "pattern": r"PAT-\d{3}",
        "reference-architecture": r"REF-\d{3}"}
-CITED = re.compile(r"(?<![\w-])(%s)(?![\w-])" % "|".join(IDS.values()))
+CITED = {kind: re.compile(r"(?<![\w-])%s(?![\w-])" % pattern) for kind, pattern in IDS.items()}
 RADAR = "radar/radar.yaml"
 RINGS = {"adopt", "trial", "assess", "hold", "retire"}
 QUADRANTS = {"languages-frameworks", "platforms", "tools", "techniques"}
@@ -104,9 +104,11 @@ def test_radar(catalog):
 
 def test_cited_ids_exist(catalog):
     known = {entry["id"] for entry in catalog}
+    # Another document can number its sections REF-012: a kind this repository holds nothing of yet is not looked for.
+    kinds = {"decision", "standard"} | {entry["type"] for entry in catalog} & set(CITED)
     for path in artifacts() + ["README.md", "CONTRIBUTING.md", "GLOSSARY.md"] + ([RADAR] if (ROOT / RADAR).exists() else []):
         text = re.sub(r"§\s*\S+", "", read(path))  # a section of another document can be numbered like an artifact here
-        lost = sorted(set(CITED.findall(text)) - known)
+        lost = sorted({ref for kind in kinds for ref in CITED[kind].findall(text)} - known)
         assert not lost, f"{path} cites {lost}, which index.yaml does not hold"
 
 

@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SCRIPT = os.path.join(ROOT, "plugins", "product-workflows", "scripts", "architecture-init.py")
 ANSWERS = {"project": "Müller & Søn's: \"One\"", "approver": "The architect", "date": "2026-12-23"}
 STD = "standards/api/STD-API-001-lists.md"
-CHAPTER = '---\nid: STD-API-001\ntitle: "Lists: every one pages"\ntype: standard\nstatus: %s\ntags: [api]\nsources: ["Contract § REF-012", "Contract § 3"]\n---\n# STD-API-001: Lists: every one pages\n\n**Rule:** Every list pages (Contract § 3, § PRI-104).\n'
+CHAPTER = '---\nid: STD-API-001\ntitle: "Lists: every one pages"\ntype: standard\nstatus: %s\ntags: [api]\nsources: ["Contract § REF-012", "Contract § 3"]\n---\n# STD-API-001: Lists: every one pages\n\n**Rule:** Every list pages (Contract § 3, PRI-104, § 3.2 REF-012).\n'
 ENTRY = '  - id: STD-API-001\n    type: standard\n    title: "Lists: every one pages"\n    status: active\n    path: %s\n    tags: [api]\n' % STD
 
 INVENTORY = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}],
@@ -85,6 +85,9 @@ def main():
             ("two radar names that differ in case", lambda r: swap(r, "radar/radar.yaml", '"PHP"', '"LARAVEL"')),
             ("a radar the catalog does not list", lambda r: swap(r, "index.yaml", "  - id: RADAR\n    type: radar\n    title: \"Technology radar\"\n    status: active\n    path: radar/radar.yaml\n    tags: []\n", "")),
             ("a radar gone, its entry left", lambda r: os.remove(os.path.join(r, "radar/radar.yaml"))),
+            ("a pattern cited beside another that is there", lambda r: (write(r, "patterns/PAT-001-x.md", CHAPTER.replace("STD-API-001", "PAT-001").replace("type: standard", "type: pattern") % "active"),
+                                                                        write(r, "index.yaml", ENTRY.replace("STD-API-001", "PAT-001").replace("type: standard", "type: pattern").replace(STD, "patterns/PAT-001-x.md").replace("standards/api/PAT-001-lists.md", "patterns/PAT-001-x.md"), "a"),
+                                                                        write(r, "GLOSSARY.md", "\nSee PAT-002.\n", "a"))),
             ("a ledger chapter that is not there", lambda r: swap(r, "applied.yaml", "README.md", "STD-X-999")),
         )
         for what, change in broken:
