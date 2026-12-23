@@ -8,7 +8,8 @@ It implements workflows-core's sibling-epics reference; a change to its output i
 It judges nothing: it finds passages, and an agent reads them.
 
 <KEY> is the Epic's key as its caller holds it, <path> its folder, relative to <root>; its siblings are the other `EPIC-`
-folders beside it, each by the key its carrier says, and a sibling's documents its design.md and its specification.md. A document is `merged` as <ref> holds it, and
+folders beside it, each by the key its carrier says, and a sibling's documents its design.md and its specification.md, or, where <ref> holds neither, its epic.md: an Epic not
+specified yet still says what it will do. A document is `merged` as <ref> holds it, and
 `branch` as an unmerged design/, spec/ or epics/ branch holds it, local or origin's: one that branch changed since it
 left <ref>, in a text <ref> never held. Those branches of origin are fetched first, best-effort. Everything is read as git objects, never from the working tree, the index or a
 checkout; a symbolic link is no document.
@@ -66,7 +67,7 @@ FOLDER_RE = re.compile(r"^(?:[^/]+/)*EPIC-(%s)(?:-[^/]+)?$" % KEY)
 FOUND_IN = "+refs/heads/%s/*:refs/remotes/origin/%s/*"
 KINDS = ("epic", "prd", "brd")  # what a folder's carrier may say it is
 BRANCH_RE = re.compile(r"^(?:design|spec|epics)/")
-DOCUMENTS = ("design.md", "specification.md")
+DOCUMENTS = ("design.md", "specification.md", "epic.md")  # the last only until one of the others has landed
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # a file: a word shaped like a path whose last part has an ending or is a file's name without one, anywhere; or, in backticks, a
@@ -125,7 +126,7 @@ def carrier(texts):
 
 
 def entries(root, ref, parent, own):
-    """{(key, name): (blob, path)} of the design and the specification of each EPIC- folder right under <parent>, as <ref> holds
+    """{(key, name): (blob, path)} of the design, the specification and the epic.md of each EPIC- folder right under <parent>, as <ref> holds
     them, or None where git could not list it. A folder's key is the one its carrier says; only where none does is it read
     off the folder's name, taking as many numbers as <own>, this Epic's key, has -- or all there are, where that reads as <own>."""
     listed = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", parent + "/")
@@ -159,8 +160,12 @@ def documents(root, sha, parent, own, folder):
     held = entries(root, sha, parent, own)
     if held is None:
         raise Stop("git could not list --specs at --ref")
-    ours = lambda k, path: k == own or path.rpartition("/")[0] == folder  # whatever that folder's name reads as
-    found = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in held.items() if not ours(k, path)]
+    def ours(k, path):  # whatever that folder's name reads as
+        return k == own or path.rpartition("/")[0] == folder
+
+    def past(docs, k, n):  # an epic.md whose Epic has been specified or designed there
+        return n == "epic.md" and any((k, x) in docs for x in DOCUMENTS[:2])
+    found = [(k, n, "merged", None, blob, False) for (k, n), (blob, path) in held.items() if not ours(k, path) and not past(held, k, n)]
     refs = (git(root, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/remotes/origin", "refs/heads") or "").split()
     for ref in refs:
         short = re.sub(r"^refs/(?:heads|remotes/origin)/", "", ref)
@@ -176,7 +181,7 @@ def documents(root, sha, parent, own, folder):
         base = (git(root, "merge-base", sha, ref) or "").split()
         before = (entries(root, base[0], parent, own) if base else {}) or {}
         for (k, n), (blob, path) in now.items():
-            if ours(k, path) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
+            if ours(k, path) or past(now, k, n) or past(held, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
             if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", parent) or "").strip():
                 continue  # it landed, and has been revised or moved since
@@ -657,6 +662,27 @@ def selftest():
         own = PRD + "EPIC-ACME-1-02-2-factor"
         y = World(tmp, "own", {own + "/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 is me.\n", own + "/epic.md": "no carrier\n", PRD + "EPIC-ACME-1-05/design.md": "---\nkind: design\n---\n\n## Data flow\n\nACME-1-02 five.\n", PRD + "EPIC-ACME-1-05/epic.md": "no carrier\n"})
         check([(e["key"], e["text"]) for e in y.run(epic=own)["names"]] == [("ACME-1-05", "ACME-1-02 five.")], "its own folder, and one with no slug: %r" % y.run(epic=own)["names"])
+        # an Epic nobody has specified yet speaks by its epic.md; one with a specification or a design speaks by that
+        epic = lambda k, t: "---\nkey: %s\nkind: epic\n---\n\n# E\n\n## Scope\n\n### In scope\n\n- %s\n" % (k, t)
+        y = World(tmp, "drafted", dict({folder("03") + "/epic.md": epic("ACME-1-03", "The password check ACME-1-02 leaves out."), folder("04") + "/epic.md": epic("ACME-1-04", "What ACME-1-02 said before."), folder("04") + "/specification.md": "# S\n\n## Scope\n\nACME-1-02 comes first.\n"}, **ME))
+        o = y.run()
+        check([(d["key"], d["name"]) for d in o["documents"]] == [("ACME-1-03", "epic.md"), ("ACME-1-04", "specification.md")] and [(e["key"], e["name"], e["heading"], e["text"]) for e in o["names"]] == [
+            ("ACME-1-03", "epic.md", "Scope / In scope", "- The password check ACME-1-02 leaves out."), ("ACME-1-04", "specification.md", "Scope", "ACME-1-02 comes first.")], "an Epic with an epic.md alone: %r %r" % (o["documents"], o["names"]))
+        y.git("switch", "-q", "-c", "epics/more")
+        y.commit({folder("05") + "/epic.md": epic("ACME-1-05", "New, after ACME-1-02."), folder("04") + "/epic.md": epic("ACME-1-04", "Changed for ACME-1-02.")})
+        y.git("switch", "-q", "-c", "spec/three", "main")
+        y.commit({folder("03") + "/specification.md": "# S\n\n## Scope\n\nACME-1-02 waits for this.\n"})
+        y.git("switch", "-q", "main")
+        o = y.run()
+        check([(d["key"], d["name"], d["state"], d["branch"]) for d in o["documents"]] == [("ACME-1-03", "specification.md", "branch", "spec/three"), ("ACME-1-03", "epic.md", "merged", None), ("ACME-1-04", "specification.md", "merged", None), ("ACME-1-05", "epic.md", "branch", "epics/more")],
+              "a drafted Epic on a branch, and a specification that has not landed beside the epic.md that has: %r" % o["documents"])
+        # a branch cut before the specification landed brings no older scope back
+        z = World(tmp, "stale", dict({folder("04") + "/epic.md": epic("ACME-1-04", "What ACME-1-02 said before.")}, **ME))
+        z.git("switch", "-q", "-c", "epics/refine")
+        z.commit({folder("04") + "/epic.md": epic("ACME-1-04", "Refined for ACME-1-02.")})
+        z.git("switch", "-q", "main")
+        z.commit({folder("04") + "/specification.md": "# S\n\n## Scope\n\nACME-1-02 comes first.\n"})
+        check([(d["key"], d["name"], d["state"]) for d in z.run()["documents"]] == [("ACME-1-04", "specification.md", "merged")], "an epic.md on an old branch, its Epic specified since: %r" % z.run()["documents"])
         # what one index read, the next one's reader passes on
         x.run()
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 eight.")})
