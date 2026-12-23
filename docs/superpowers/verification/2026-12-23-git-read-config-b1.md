@@ -1,4 +1,4 @@
-# GIT-READ-CONFIG B1 — the shared inert-read file — `workflows-core` 1.125.0 — verification record
+# GIT-READ-CONFIG B1 — the shared inert-read file — `workflows-core` 1.126.0 — verification record
 
 **Plan:** `docs/superpowers/plans/2026-12-23-git-read-config-b1.md`, six tasks, with rulings R1 to R10. **Spec:** `docs/superpowers/specs/2026-12-23-git-read-config-design.md`, with the maintainer's answers in the `-questions.md` beside it.
 
@@ -263,9 +263,10 @@ From the final review at `d8bbb11a3` and the task reviews, each checked against 
 
 ## The landing (2026-12-23)
 
-Written last, by the main controller, before the push.
+Written last, by the main controller, before the push. **It supersedes every version, head, base and figure above that the merge it describes moved**: above, `workflows-core` 1.125.0 is this batch's number before that merge.
 
-- **What lands:** `35bfab1a1` and this record's own commit, straight to `main`, with `origin/main` at `511745ce8`, the commit already merged. The push is made only where a fetch just before it still finds `main` there.
-- **What was checked again, by the maintainer's lighter rule (§7):** the controller's figures there — `final2-chain.log` holds 46 `=== step` lines, no line that starts with `FAIL`, and ends `CHAIN_EXIT=0 SECONDS=3773` at `b91670c37`; `git diff --name-only b91670c37 35bfab1a1` prints the 11 files §7 lists.
-- **What runs on the tree that lands**, this record in it: the six quick gates (`validate-catalog.py`; `check-id-grammar.sh --root .` and `--baseline`; `check-mermaid.mjs --root .`; `check-docs.sh --root .`; `reference-parts.py check-parts`), `git-read.py --selftest`, which the rule does not ask for and takes seconds, and, once committed, `check-docs.sh --root .` with `ASSERT_PUBLISHED=1`. The landing script pushes only if each exits 0; their output is not copied here, since writing it here would change the tree they read.
+- **`main` moved once more**, to `5ec234de6` (PR #293, the lineage advice), after a first landing try had committed this record at `fdf973e85` and passed the six quick gates; nothing was pushed. PR #293 released `workflows-core` 1.125.0, so this batch is **1.126.0**, in `plugin.json`, `marketplace.json`, the `CHANGELOG.md` heading and `to-fix.md`.
+- **The merge's conflicts:** `plugins/workflows-core/CHANGELOG.md`, where both sections stand, this one on top; and `CLAUDE.md`, two neighbouring lines of *Shared authorities* of which each side changed one, both kept. The second is a file the lighter rule (§7) does not name, so more than the rule asks for was run, as below.
+- **`to-fix.md` re-counted by its recipes on the merged tree:** the fetch lines are 87 in 37 files (86 before); 464 prose lines in 87 files, 31 files by the script recipe, 16 and 23 are as before.
+- **What runs on the tree that lands**, this record in it, before the push: every `run:` step of `validate-catalog.yml` except two self-tests, the docs gate's (`check-docs.sh --selftest`) and the specs-repo git primitives' (`specs-git.py --selftest`), and `check-docs.sh --root .` with `ASSERT_PUBLISHED=1`. Those two passed in the full chain on `b91670c37`, and nothing they read has changed since: `git diff --name-only b91670c37 HEAD` names no file under `scripts/`, `.github/` or `.gitattributes`, and neither `specs-git.py`, a `specs_git_*.py` module nor `session-branch.py`. The steps run side by side, each in a shell of its own as in CI. The push is made only if each exits 0 and a fetch just before it still finds `main` at `5ec234de6`; their output is not copied here, since writing it here would change the tree they read.
 - **Left to CI:** the full set on `main` after the push. No macOS run has seen the self-test (§11).
