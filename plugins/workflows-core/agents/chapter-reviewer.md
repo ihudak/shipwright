@@ -15,6 +15,7 @@ Review the edits a run made to an architecture repository before anyone is asked
 - `code_repos` — code clones, or `none`. Without the clone a citation names, or where it lacks the commit cited, the ARD's or the ADR's own finding is evidence enough, and what neither settles is no finding.
 - `specs_root`, `specs_ref` — the specs repository, and the ref to read it at: `git -C '<specs_root>' show '<specs_ref>:./<path>'`.
 - `documents` — passed in place of `ledger_plan`, `specs_root` and `specs_ref` by a run that sets a repository up: the documents its new standards were drawn from, each the *decision* of the questions below. `plan_file` then holds the approved standards, the planner's `coverage` of every section with its `notes`, and the architect's answers. Where a document gives its text in two languages, the one it says prevails is the source.
+- `other_documents` — optional, beside `documents`: the run's other documents, which another review of the same standards is given. A rule whose source, as its standard or `coverage` names it, is one of these is checked there: it is no finding here for want of a source or for being stronger or weaker than one, and only the `coverage` rows of `documents` are yours. Two standards that contradict each other are a finding whichever documents they come from. Do not read these files.
 
 Where any of the first three cannot be read → `status: ERROR`. A file of `documents` you cannot read costs itself alone: return one MINOR finding naming it, its rules unchecked, and go on with the others.
 

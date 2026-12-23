@@ -87,6 +87,10 @@ class _Unread(Exception):
     (phase-handoff §3.6, *A partial clone*). Its text is git's first line, redacted."""
 
 
+class _Filtered(_Unread):
+    """A copy the gate did not read because a filter driver applies to it: row G, in that form of its Fix."""
+
+
 @contextlib.contextmanager
 def _no_lazy_fetch():
     """GIT_NO_LAZY_FETCH=1 in the environment every git call inherits, for the gate's reads: a partial clone fetches
@@ -123,15 +127,14 @@ def _spec(path):
 def _partial(host, root):
     """Whether the repository at <root> is a partial clone, which fetches an object only when a read needs it:
     extensions.partialClone set, or a remote's promisor or partialclonefilter key (§3.6)."""
-    r = host.sb.git(root, "config", "--get-regexp",
-                    r"^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$", check=False)
-    return r.returncode == 0 and bool(host.sb.text(r))
+    return host.sb.partial(root)
 
 
 def _holds(host, root, ref, path, partial=False):
     """Whether <ref> holds an entry at <path>: §3.2's on-default and branch-scan primitives, read with rev-parse, which
     reads trees and no blob, so a clone that lacks the blob answers as cat-file -e does where it is there (§3.6). Where
-    that read finds none in a partial clone (<partial>), each tree on the way to the path is read, from <ref>'s commit
+    that read finds none in a partial clone (<partial>), each tree on the way to the path is read (session-branch.py's
+    missing_tree), from <ref>'s commit
     down -- the repository's top level first, so SPECS_PATH's own prefix too -- and a tree the clone lacks is _Unread,
     git's line its cat-file -t's: a tree-filtered clone answers a path under a tree it lacks as absent, and the gate
     would fall to row F, D or E on a path <ref> may hold."""
@@ -140,20 +143,9 @@ def _holds(host, root, ref, path, partial=False):
     if not partial:
         return False
     sb = host.sb
-    dirs = (sb.text(sb.git(root, "rev-parse", "--show-prefix")) + path).split("/")[:-1]
-    commit = sb.git(root, "log", "-1", "--format=%T", ref, "--", check=False)
-    if commit.returncode != 0:
-        raise _Unread(host.first_line(commit, error=True))
-    tree = sb.text(commit)
-    for k in range(len(dirs) + 1):
-        if sb.git(root, "cat-file", "-e", tree, check=False).returncode != 0:
-            raise _Unread(host.first_line(sb.git(root, "cat-file", "-t", tree, check=False), error=True))
-        if k == len(dirs):
-            return False
-        r = sb.git(root, "rev-parse", "--verify", "--quiet", "%s:%s" % (ref, "/".join(dirs[:k + 1])), check=False)
-        if r.returncode != 0:
-            return False  # the tree above is here, and holds no such entry: absent
-        tree = sb.text(r)
+    failed = sb.missing_tree(root, ref, sb.text(sb.git(root, "rev-parse", "--show-prefix")) + path)
+    if failed is not None:
+        raise _Unread(host.first_line(failed, error=True))
     return False
 
 
@@ -226,15 +218,31 @@ def _oid(host, root, *args):
     return host.sb.text(r)
 
 
+def _changed(host, root, ref, paths, relative=False):
+    """session-branch.py's changed_paths of the working tree against <ref>, a failed read _Unread with git's first
+    line, as every read of a gate that cannot answer."""
+    try:
+        return host.sb.changed_paths(root, ref, paths, relative=relative)
+    except host.not_run as e:
+        r = getattr(e, "result", None)
+        raise _Unread(host.first_line(r, error=True) if r is not None else host.redact_text(str(e))) from None
+
+
 def _matches(host, root, ref, path):
     """§3.2's worktree primitive: (identical, untracked). An untracked copy, ignored or not, is compared by
-    hash-object, a link always differing; any other by diff against <ref>."""
+    hash-object, a link always differing; any other by changed_paths against <ref>. A copy a filter driver applies to
+    that no read can compare -- an untracked one, or a tracked one unread -- is _Unread: no filter is run."""
     if _listed(host, root, path):
         if os.path.islink(os.path.join(root, path)):
             return False, True
+        if host.sb.filtered_paths(root, [path]):
+            raise _Filtered(host.redact_text(host.sb.UNREAD % path))
         return _oid(host, root, "hash-object", "--", path) == _oid(host, root, "rev-parse", "--verify", "--quiet",
                                                                     _obj(ref, path)), True
-    return _answer(host, root, "diff", "--quiet", ref, "--", _spec(path)) == 0, False
+    changed, unread = _changed(host, root, ref, [_spec(path)])
+    if unread:
+        raise _Filtered(host.redact_text(host.sb.UNREAD % path))
+    return not changed, False
 
 
 def _default_bytes(host, root, ref, path):
@@ -281,9 +289,13 @@ def _blocking(host, root, default, ref, remote, mode):
     """§3.3 row C′'s dirt: the paths dirty here -- a change to a tracked one against HEAD, staged or not, and an
     untracked one no ignore rule hides; in session-branch mode not the session files, which the repair lifts -- that
     the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
-    overwrite. Read from SPECS_PATH (--relative), sorted."""
-    dirty = (_names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD")
-             | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z"))
+    overwrite. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
+    there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
+    changed, unread = _changed(host, root, "HEAD", [], relative=True)
+    staged = _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if unread else set()
+    # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
+    # one and that refusal is reported
+    dirty = (set(changed) - (set(unread) - staged)) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
     if mode == "on":
         dirty = {p for p in dirty if not host.sb.classify(p)}
     target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
@@ -456,7 +468,7 @@ def _require_on_main(ctx):
         if _holds(host, ctx.root, ctx.ref, ctx.path, partial):
             return _on_ref(ctx)
         carrier = _carrier(host, ctx.root, ctx.path, partial)
-    except _Unread as e:  # G: a read failed in a partial clone -- a copy compared, or a tree on the way (§3.6)
+    except _Unread as e:  # G: a read failed in a partial clone, or a filter driver applies to the copy (§3.6)
         return _unread(ctx, e)
     if carrier is None:  # F
         return done("F", on_main="absent")
@@ -473,9 +485,11 @@ def _require_on_main(ctx):
 
 
 def _unread(ctx, e):
-    """Row G on a read that failed in a partial clone (§3.6), its finding naming git's line."""
+    """Row G on a read that failed in a partial clone (§3.6), its finding naming git's line, or on a copy a filter
+    driver applies to, its finding naming that."""
     finding = ctx.lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": str(e)}))
-    return ctx.done("G", finding, [ctx.path], form=lambda: _form_g(ctx, unread=True))
+    unread = "filtered" if isinstance(e, _Filtered) else "partial"
+    return ctx.done("G", finding, [ctx.path], form=lambda: _form_g(ctx, unread=unread))
 
 
 def _on_ref(ctx):
@@ -503,7 +517,7 @@ def _on_ref(ctx):
             return done("B′", lines.fill("rom.finding.bprime.no-base", values), [path], branch=ctx.head,
                         form=lambda: _form_bprime(ctx, "no-base"))
         if _answer(host, root, "diff", "--quiet", base, ref, "--", _spec(path)) == 1:
-            first = (_answer(host, root, "diff", "--quiet", base, "--", _spec(path)) == 0
+            first = (not _changed(host, root, base, [_spec(path)])[0]
                      and not _listed(host, root, path))
             tid = "rom.finding.bprime.first" if first else "rom.finding.bprime.last"
             return done("B′", lines.fill(tid, values), [path], branch=ctx.head,
@@ -548,7 +562,7 @@ def _on_ref(ctx):
 def _dirty(ctx):
     """Whether the gated path holds an uncommitted change here: a working copy that is not HEAD's, staged or not, or an
     untracked copy, an ignored one included (§3.3, row B's and C′'s reads)."""
-    return (_answer(ctx.host, ctx.root, "diff", "--quiet", "HEAD", "--", _spec(ctx.path)) == 1
+    return (bool(_changed(ctx.host, ctx.root, "HEAD", [_spec(ctx.path)])[0])
             or _listed(ctx.host, ctx.root, ctx.path))
 
 
@@ -695,7 +709,7 @@ def _moves(ctx):
                 sb.git(root, "branch", "--set-upstream-to=" + ref, default, check=False)
         r = sb.git(root, "switch", "--no-guess", default, check=False)
         if r.returncode != 0:
-            return "switch", host.first_line(r, error=True), True
+            return "switch", _refused_over(ctx, r), True
         ctx.switched = before != default
         if origin:
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
@@ -706,7 +720,7 @@ def _moves(ctx):
                     ahead = sb.git(root, "merge-base", "--is-ancestor", "refs/heads/" + default, ref, check=False)
                 if ahead.returncode == 1:
                     return "diverged", None, False
-                return "pull", host.first_line(p, error=True), True
+                return "pull", _refused_over(ctx, p), True
         return None
 
     with _as_called(ctx):
@@ -715,6 +729,23 @@ def _moves(ctx):
             return move()
         moved, got = sess.wrap(move)
     return got if moved else ("switch", got, False)
+
+
+def _refused_over(ctx, r):
+    """git's first error line of the refused switch or pull <r>, redacted, and, where it opens a list of files, those of
+    them that are changed or untracked here: none is taken out of git's words alone."""
+    host, root = ctx.host, ctx.root
+    line = host.first_line(r, error=True)
+    said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
+    if not said or not line.endswith(":"):
+        return line
+    try:
+        with _no_lazy_fetch():
+            here = (set(_changed(host, root, "HEAD", [])[0])
+                    | _names(host, root, "ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"))
+    except (_Unread, host.not_run, OSError):
+        return line
+    return "%s %s" % (line, ctx.lines.shown_list(sorted(here & said))) if here & said else line
 
 
 def _session_of(ctx, tid="rom.repair.session-not-run"):
@@ -816,7 +847,7 @@ def _render(ctx, tid, extra=None, tree=None):
         t = t.replace('"<SPECS_PATH>"', "'<worktree>'")
         values["<worktree>"] = tree
     values["<SPECS_PATH>"] = WRITABLE if ctx.read_only else ctx.root
-    for span in ("<path>", "<file>", "<worktree>"):
+    for span in ("<path>", "<file>", "<worktree>", "<folder>"):
         if span in t and values.get(span) is not None:
             v = values[span]
             many = list(v) if isinstance(v, (list, tuple)) else [v]
@@ -1032,14 +1063,19 @@ def _form_i(ctx):
     return fix
 
 
-def _form_g(ctx, unread=False):
-    """§4.4's G: on a read that failed in a partial clone, the read that fetches what it lacks, over every ref the gate
+def _form_g(ctx, unread=None):
+    """§4.4's G: on a copy a filter driver applies to (<unread> "filtered"), the status that runs it; on a read that
+    failed in a partial clone ("partial"), the read that fetches what it lacks, over every ref the gate
     reads -- every branch, local and origin's, and HEAD -- since the read that failed may be the plugin-branch scan's;
     else, where <default-ref> does not exist, the first cause that holds -- <default> with no commit here (an empty
     commit, --only, so it takes nothing the index holds); origin never fetched, or the start's fetch failed;
     origin/HEAD unset and <default> neither main nor master; origin not holding <default>."""
+    if unread == "filtered":
+        return [_say(ctx, "rom.stop.g.filter.say"), _cmd(ctx, "rom.stop.g.filter")]
     if unread:
-        return [_say(ctx, "rom.stop.g.read.say"), _cmd(ctx, "rom.stop.g.read")]
+        folder = ctx.path.split("/")[0] if ctx.path.startswith("specifications/") else posixpath.dirname(ctx.path) or "."
+        extra = {"<folder>": folder, "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
+        return [_say(ctx, "rom.stop.g.read.say", extra), _cmd(ctx, "rom.stop.g.read", extra)]
     sb, root, origin = ctx.sb, ctx.root, ctx.remote == "origin"
     on = sb.git(root, "symbolic-ref", "--short", "-q", "HEAD", check=False)
     if (on.returncode == 0 and sb.text(on) == ctx.default
@@ -1984,7 +2020,8 @@ def _loc_none(ctx, out, unread):
     sentence and takes loc.misrooted in place of the rest; on a read-only mount, one that names a command stands under
     the read-only line."""
     lines = ctx.lines
-    v = {"<K>": ctx.key, "<kind>": ctx.kind}
+    v = {"<K>": ctx.key, "<kind>": ctx.kind,
+         "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
     if unread:
         out["unread"] = [s for s, _ in unread]
         v.update({"<ref list>": lines.Shown(", ".join(lines.shown_path(s) for s, _ in unread)),
@@ -2692,17 +2729,17 @@ def _ha_listed(ctx, r, target):
     known set -- the paths dirty here (a change to a tracked one against HEAD, staged or not, and an untracked one no
     ignore rule hides; in session-branch mode not the session files, which the lift takes and puts back) that <target>
     changes against HEAD -- each kept where a line of git's opening with a tab names it, so no path is taken out of
-    git's words alone. Sorted; none where git named no file, or a read fails."""
+    git's words alone. A path a filter driver applies to is changed where git names it, since git ran the filter first. Sorted; none where git named no file, or a read fails."""
     host, sb, root = ctx.host, ctx.sb, ctx.root
     said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
     if not said:
         return []
     try:
         with _no_lazy_fetch():
-            dirty = (_names(host, root, "diff", "--name-only", "-z", "--no-renames", "HEAD")
-                     | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z"))
+            changed, _untold = _changed(host, root, "HEAD", [])
+            dirty = set(changed) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
             moves = _names(host, root, "diff", "--name-only", "-z", "--no-renames", "HEAD", target)
-    except (host.not_run, OSError):
+    except (_Unread, host.not_run, OSError):
         return []
     if _mode(ctx)[0] == "on":
         dirty = {p for p in dirty if not sb.classify(p)}
@@ -2768,7 +2805,9 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     pulled, merged or pushed again (PH §1 rule 4). A signal that ends either (git_bounded raising, the harness
     stopping the call) is read from refs/remotes/origin/<branch>: (pushed, None) where it names refs/heads/<branch>'s
     commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>", or "git fetch …") -- so the call goes
-    on to its JSON past its first write (§2.5's *Where the script runs the push*). <options>, §2.6.2's push options: where
+    on to its JSON past its first write (§2.5's *Where the script runs the push*). A push git ended by a signal of its
+    own, as SIGPIPE ends one, is judged by what origin holds (_ha_origin_holds, else refs/remotes/origin/<branch>):
+    (pushed, None) where that is our commit, else (failed, "git push ended by signal <n>"). <options>, §2.6.2's push options: where
     git says, in the words <none_taken>, that origin takes none, the push is made once more without them. ctx.push_said:
     what a push that landed printed, as git printed it, never shown so; None where a signal ended it."""
     ctx.push_said = None
@@ -2785,6 +2824,13 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
                 landed = sb.rev(ctx.root, "refs/remotes/origin/" + branch)
                 ours = sb.rev(ctx.root, "refs/heads/" + branch)
             return ("pushed", None) if landed and landed == ours else ("failed", _ha_first(str(e)) or "git push")
+    if p.returncode < 0:  # git ended by a signal of its own: the exit says nothing about what origin took
+        with _as_called(ctx):
+            seen = _ha_origin_holds(ctx, branch)
+            if seen is None:
+                seen = sb.rev(ctx.root, "refs/remotes/origin/" + branch) or ""
+            ours = sb.rev(ctx.root, "refs/heads/" + branch)
+        return ("pushed", None) if ours and seen == ours else ("failed", "git push ended by signal %d" % -p.returncode)
     if p.returncode == 0:
         ctx.push_said = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
         return "pushed", None
@@ -2797,6 +2843,20 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         return "refused", access
     why = next((x for x in said if x.startswith("!") or x.lower().startswith(("error:", "fatal:"))), None)
     return "failed", why or (said[0] if said else "git exited %d" % p.returncode)
+
+
+def _ha_origin_holds(ctx, branch):
+    """The commit origin's <branch> names now, asked of origin (ls-remote, capped at LS_REMOTE_CAP): "" where origin has
+    no such branch, None where that could not be read."""
+    ref = "refs/heads/" + branch
+    try:
+        r = ctx.sb.git_bounded(ctx.root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", ref)
+    except ctx.host.not_run:
+        return None
+    if r.returncode == 2:
+        return ""
+    found = [x.split("\t")[0] for x in r.stdout.decode("utf-8", "replace").splitlines() if x.split("\t")[1:] == [ref]]
+    return found[0] if r.returncode == 0 and found else None
 
 
 def _ha_push_asking(ctx, branch):
@@ -2856,10 +2916,10 @@ _PLACES = ("default", "branch-unmerged", "changed-after-cut", "behind", "unplace
 
 def _ha_place(ctx):
     """§2.3's two tests over the declared paths on the branch the run now stands on (host.handoff_diff, read with
-    GIT_NO_LAZY_FETCH=1): (default, None) where diff --quiet <default-ref> finds no difference; (branch-unmerged,
-    None) where diff --quiet <default-ref>...HEAD finds one; otherwise (behind, None) on <default> itself, and
-    (changed-after-cut, None) on any other branch -- or (unplaced, the reason) where either test could not run, and is
-    read as passing neither."""
+    GIT_NO_LAZY_FETCH=1): (default, None) where the working tree differs in none of them from <default-ref>, an unread
+    path counting as differing; (branch-unmerged, None) where diff --quiet <default-ref>...HEAD finds one; otherwise
+    (behind, None) on <default> itself, and (changed-after-cut, None) on any other branch -- or (unplaced, the reason)
+    where either test could not run, and is read as passing neither."""
     host, root = ctx.host, ctx.root
     with _no_lazy_fetch():
         try:

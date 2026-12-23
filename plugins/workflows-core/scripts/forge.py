@@ -85,6 +85,8 @@ def _run(argv, cap=PROBE_CAP):
 
 
 def git(root, *args, cap=PROBE_CAP):
+    """Plain git: each read here is of refs, commits or settings, with no signature asked for, which runs nothing the clone's
+    configuration names, or asks origin and means to."""
     return _run(["git", "-C", root, *args], cap)
 
 
@@ -212,9 +214,9 @@ STATES = {"opened": "open", "locked": "open", "closed": "closed", "merged": "mer
 
 def _glab(at, rest):
     """GitLab's answer about origin's project, asked by glab, the user's own client, with the login it holds for that host;
-    None where it is not installed, holds none, or gave no JSON. It only reads."""
-    host = at["web"].split("://", 1)[1]
-    r = _run(["glab", "api", "--hostname", host, "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
+    None where it is not installed, holds none, or gave no JSON. It only reads. The host is given without a port, which glab
+    refuses there: a server on a port of its own is told to it once, at `glab auth login --api-host`."""
+    r = _run(["glab", "api", "--hostname", at["host"], "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
     try:
         return json.loads(r.stdout) if r and r.returncode == 0 else None
     except ValueError:
@@ -230,7 +232,7 @@ def state(root, at, branch, n, head):
     if isinstance(got, dict) and got.get("iid") == n and got.get("state") in STATES:
         own = got.get("source_branch") in (None, branch) and got.get("source_project_id") == got.get("target_project_id")
         return STATES[got["state"]], got["draft"] if isinstance(got.get("draft"), bool) else None, own
-    r = git(root, "show", "-s", "--no-show-signature", "--format=%ct", head)
+    r = git(root, "log", "-1", "--no-show-signature", "--format=%ct", head, "--")  # `show -s` wants the commit's tree, which a partial clone can lack
     when = r.stdout.decode().strip() if r and r.returncode == 0 else ""
     named = "See merge request %s!%d" % (at["slug"], n)
     r = git(root, "log", "--no-show-signature", "--remotes=origin", "--since=" + when, "--fixed-strings", "--grep=" + named, "--format=%B", "--not", head) if when.isdigit() else None
@@ -290,13 +292,23 @@ def read(body_file):
         raise Stop("--body-file cannot be read")
 
 
+def _ours(root, branch):
+    """The commit <branch> stands at here, or None."""
+    r = git(root, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch)
+    return r.stdout.decode().strip() if r and r.returncode == 0 else None
+
+
 def plan(root, branch, target, title, body, draft=False):
     """What a push asks for: its options, and what answer() reads the server's words against. No title, text or target is sent
-    where a request may be open for the branch, or where that could not be read: an option writes over what a person gave it."""
+    where a request may be open for the branch, or where that could not be read: an option writes over what a person gave it.
+    No option at all is sent where origin already holds the branch at our commit: a server reads none where no ref is to
+    change, and git, still writing them as the server hangs up, can die of it with nothing said."""
     seen = held(root, branch, target)
     title = ("Draft: " if draft else "") + " ".join(title.split())
     out = {"branch": branch, "target": target, "title": title, "draft": draft, "note": None, "careful": seen is None or bool(seen[1]),
            "known": seen and seen[0], "held": seen[1] if seen else {}}
+    if seen and seen[2] and seen[2] == _ours(root, branch):
+        return dict(out, options=[])
     if out["careful"]:
         out["options"] = ["merge_request.create"] + (["merge_request.draft"] if draft else [])
         if seen is None:
@@ -351,7 +363,7 @@ def answer(root, plan, said, at=None):
                     request={"number": n, "url": _page(at, n), "existed": True, "open": None if now is None else now == "open"})
     if "up-to-date" not in said and not warned and "merge request" not in words and "/merge_requests" not in words:
         return dict(out, forge="other", new=None, note="origin did not answer as a GitLab does")
-    out["note"] = warned or "origin's answer named no merge request"
+    out["note"] = warned or ("nothing new was pushed, so no merge request was asked for" if "up-to-date" in said else "origin's answer named no merge request")
     return out
 
 
@@ -372,6 +384,8 @@ def push_request(root, branch, target, title, body_file, draft=False):
         except core.NotRun as e:
             return None, _line(str(e)) or "git push was ended"
         said = (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace")
+        if r.returncode < 0:
+            return None, "git push ended by signal %d" % -r.returncode
         return (None, "git push did not finish within %d s" % PUSH_CAP) if r.returncode == 124 else (r.returncode, said)
     code, said = go(p["options"])
     if code and NO_OPTIONS in said:
@@ -383,10 +397,10 @@ def push_request(root, branch, target, title, body_file, draft=False):
                 note = "; ".join(x for x in (note, "origin takes no push options, so it was not marked a draft") if x)
             return dict(out, pushed=True, **dict(got, note=note))
     if code is None:  # ended, not refused: origin may have taken it
-        seen, ours = held(root, branch), git(root, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch)
+        seen = held(root, branch)
         if seen is None:
             return dict(out, why=said + ", and whether origin took it could not be read")
-        if not seen[2] or not ours or seen[2] != ours.stdout.decode().strip():
+        if not seen[2] or seen[2] != _ours(root, branch):
             return dict(out, why=said)
         left = _request(root, at, branch, seen[1], p["known"])
         return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if left else _new(at, branch, target, p["title"]), request=left)
@@ -548,7 +562,7 @@ def selftest():
 
         y, _ = world("port", url="https://forge.example:8443/acme/shop.git")
         commit(y, "x/one"), sh(y, "push", "-q", "-o", "merge_request.create", "origin", "x/one", env=env), run("find", "--repo", y, "--branch", "x/one")
-        check("--hostname forge.example:8443 projects/acme%2Fshop/" in open(log).read(), "glab is asked at the origin's own port")
+        check("--hostname forge.example projects/acme%2Fshop/" in open(log).read(), "glab is given the host without its port, which it refuses")
 
         # a push opens a request, and the next one updates it
         commit(w, "design/ACME-1-x")
@@ -817,6 +831,27 @@ def selftest():
         check(_request(w, _which(w), "x/seven", globals()["held"](w, "x/seven")[1], [])["open"] is True, "and glab says that it is open")
         glab(rc=1)
         check(got["pushed"] is True and "did not finish" in (got["note"] or "") and (got["request"] or {}).get("open", 0) is None and time.monotonic() - t0 < 25, "a push the cap ended, and that landed: %r" % got)
+        # nothing new to push, and a request asked for with more than a pipe holds: a server reads no option then
+        with open(os.path.join(bare, "hooks", "post-receive"), "w") as fh:
+            fh.write(HOOK)
+        wide = "\U0001f6a2" * 255
+        commit(w, "x/eight"), sh(w, "push", "-q", "origin", "x/eight", env=env)
+        died = subprocess.run(["git", "-C", w, "push", "-o", "x" * 65000, "-o", wide, "origin", "x/eight"], stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
+        check(died == -signal.SIGPIPE, "git itself dies there, or this shows nothing: %d" % died)
+        got = run("push", "--repo", w, "--branch", "x/eight", "--target", "main", "--title", wide, "--body-file", big)
+        check(got.get("pushed") is True and got.get("why") is None and got.get("request") is None and got.get("note") == "nothing new was pushed, so no merge request was asked for" and got.get("new"), "nothing new to push, and a long text: %r" % str(got)[:300])
+        # a git a signal ended: what origin holds says whether it landed
+        real, dies = shutil.which("git"), os.path.join(tmp, "dies")
+        os.mkdir(dies)
+        for lands in (True, False):
+            with open(os.path.join(dies, "git"), "w") as fh:
+                fh.write("#!/bin/sh\ncase \"$*\" in *' push '*) %s; kill -PIPE $$ ;; esac\nexec '%s' \"$@\"\n" % ("'%s' \"$@\"" % real if lands else ":", real))
+            os.chmod(os.path.join(dies, "git"), 0o755)
+            commit(w, "x/nine")
+            env["PATH"], was = dies + os.pathsep + env["PATH"], env["PATH"]
+            got = push("x/nine")
+            env["PATH"] = was
+            check(got.get("pushed") is lands and "ended by signal 13" in ((got.get("note") if lands else got.get("why")) or ""), "a push a signal ended, %s: %r" % ("landed" if lands else "not landed", got))
         # what a server's answer is read as
         p = {"options": [], "known": [4], "held": {4: "4" * 40}, "note": None, "draft": True, "careful": True, "branch": "b", "target": "main", "title": "T"}
         view = "remote: View merge request for b:\nremote:   https://u:tok@git.example.com/acme/shop/-/merge_requests/%d\n"

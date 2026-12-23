@@ -272,7 +272,8 @@ prints <repo>'s resolved path. Every git call export makes takes that form. It r
 `cat-file -e <oid>^{commit}` fails. Before any git call it opens --out's parent and --manifest's, each a real directory,
 without following a link, and it makes both relative to those descriptors, so a parent swapped for a link meanwhile
 carries nothing elsewhere. It lists `ls-tree -r -z -l --full-tree <oid>`, each --path a pathspec `:(literal)<p>` where
---whole is absent -- a listing git does not give within 30 seconds, as on a very large tree, is exit 2. It leaves out
+--whole is absent, <p> and each --omit outside ASCII first asked for by itself and taken as the tree spells it, decomposed
+or composed (_as_held) -- a listing git does not give within 30 seconds, as on a very large tree, is exit 2. It leaves out
 first each path under an --omit, whatever its mode, counting it under each --omit it lies under and printing none: an
 --omit is compared by its segments, every empty and . segment dropped, as backlog-run.md section 5 step 6's filter
 compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no --omit docs, and a path equal to an
@@ -785,8 +786,9 @@ one way's run passes, since each gives the file's bytes; otherwise the reason is
 release-drafts reads a release's drafts for /docs-write: each --path, a release-notes.md under the specifications tree
 of --specs, the specs repository's top level, at --commit, by object id as moved reads a backlog -- `git ls-tree -z
 --full-tree <commit> -- ':(literal)<path>'`, then `git cat-file -s` and `git cat-file blob` on the object id it lists --
-so no filter or textconv runs, nothing is fetched and the working tree is never read. A path the tree holds no entry at
-is absent, never refused. It takes every --path's entry and size first, in --path's order, before it reads any blob, and
+so no filter or textconv runs, nothing is fetched and the working tree is never read; a <path> outside ASCII is asked for
+in either spelling, decomposed or composed (_spellings). A path the tree holds no entry at is absent, never refused.
+It takes every --path's entry and size first, in --path's order, before it reads any blob, and
 refuses, exit 3, file, the first whose entry is no regular file's blob -- a symbolic link's, whose blob is its target's
 name, a tree's or a submodule's (not-regular) --, whose blob cat-file -s sizes above 1 MiB (too-large), whatever the
 sum, or whose size takes the sum of the files' sizes above 16 MiB (too-large-total). It then reads each blob, in
@@ -2215,6 +2217,9 @@ def _write_backlog(top, data, mode, expect):
 
 # ---- git ----
 
+# git on macOS composes a path outside ASCII it is given, and so finds nothing where a tree holds the path decomposed;
+# under this option it takes the path as spelled, and finds nothing where the tree holds it composed (_spellings).
+AS_SPELLED = ("-c", "core.precomposeunicode=false")
 GIT_SET = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
 # backlog-run.md section 4's settings that GIT_SET lacks, for _hash_blob's call: git runs no askpass program, and ssh
 # asks through none.
@@ -2251,6 +2256,17 @@ def _git(top, *args, data=None):
     except (OSError, subprocess.SubprocessError):
         return None
     return r.returncode, r.stdout
+
+
+def _spellings(path):
+    """The options to ask git for `path` in a tree under, in turn, until it finds something: as spelled, then as the
+    repository's own setting has it (AS_SPELLED). One in ASCII has one spelling, and is asked once."""
+    return ((),) if path.isascii() else (AS_SPELLED, ())
+
+
+def _same_path(name, path):
+    """Whether `name`, bytes git printed, is `path` in either spelling."""
+    return unicodedata.normalize("NFC", name.decode("utf-8", "surrogateescape")) == unicodedata.normalize("NFC", path)
 
 
 def _require_top(top, why_git=WHY_NO_GIT, why_top=WHY_NOT_TOP):
@@ -3657,17 +3673,33 @@ def _under_omit(segs, omit):
     return segs[:len(omit)] == omit
 
 
+def _as_held(repo, commit, path):
+    """A --path or an --omit as the tree of `commit` spells it, which is read off what git lists where it finds nothing
+    by the path's own spelling and something by the other; `path` itself in every other case. NotRun where git lists no
+    tree."""
+    for spelled in () if path.isascii() else _spellings(path):
+        r = _xgit(repo, *spelled, "ls-tree", "-z", "--full-tree", commit, "--", ":(literal)" + path)
+        if r is None or r[0] != 0:
+            raise NotRun(WHY_TREE)
+        if r[1] and spelled:
+            return path
+        if r[1]:  # the path, or, for one that names a folder by a / at its end, what lies in it
+            segs = r[1].partition(b"\0")[0].partition(b"\t")[2].decode("utf-8", "surrogateescape").split("/")
+            return "/".join(segs[:len(_omit_segs(path))]) + ("/" if path.endswith(("/", "/.")) else "")
+    return path
+
+
 def _path_states(paths, listed, written, omits=()):
-    """{<p>: exported | absent | skipped | omitted} for each --path: omitted where it lies under an --omit, compared
-    by segments as an --omit is; otherwise exported where it, or a path under it, is a repository path `written`
+    """{<p>: exported | absent | skipped | omitted} for each --path, `paths` giving each as the tree spells it
+    (_as_held): omitted where it lies under an --omit, compared by segments as an --omit is; otherwise exported where it, or a path under it, is a repository path `written`
     holds; absent where the listing holds neither; skipped otherwise. A path is compared as git reads a pathspec --
     ./, // and /./ collapsed, . the whole tree, and a trailing / or /. naming a directory alone."""
     states = {}
-    for p in paths:
-        if any(_under_omit(_omit_segs(p), o) for o in omits):
+    for p, held in paths.items():
+        if any(_under_omit(_omit_segs(held), o) for o in omits):
             states[p] = "omitted"
             continue
-        raw = p.encode("utf-8")
+        raw = held.encode("utf-8")
         norm, dir_only = posixpath.normpath(raw), raw.endswith((b"/", b"/."))
 
         def under(name):
@@ -3715,14 +3747,16 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
         raise NotRun(WHY_NO_GIT)
     if r[0] != 0:
         return 3, {"refused": "commit-absent", "files": None, "bytes": None}
-    specs = [] if whole else ["--"] + [":(literal)" + p for p in paths]
-    r = _xgit(repo, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs)
+    held = {p: _as_held(repo, commit, p) for p in (*paths, *omits)}
+    specs = [] if whole else ["--"] + [":(literal)" + held[p] for p in paths]
+    spelled = () if "".join(specs).isascii() else AS_SPELLED
+    r = _xgit(repo, *spelled, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs)
     if r is None or r[0] != 0:
         raise NotRun(WHY_TREE)
     path_max = _path_max(out_dir)
     listed, keep, absent = [], [], False
     skipped = {"link": 0, "submodule": 0, "other": 0, "name": 0, "large": 0}
-    omit_segs = [_omit_segs(o) for o in omits]
+    omit_segs = [_omit_segs(held[o]) for o in omits]
     omitted = [0] * len(omits)
     for record in r[1].split(b"\0"):
         if not record:
@@ -3782,7 +3816,7 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
         os.close(fd)
     _IO["writes"] += 1
     got = {"files": len(done), "bytes": sum(size for _, _, size in done), "skipped": skipped,
-           "paths": _path_states(paths, listed, [name for _, name, _ in done], omit_segs)}
+           "paths": _path_states({p: held[p] for p in paths}, listed, [name for _, name, _ in done], omit_segs)}
     if omits:
         got["omitted"] = dict(zip(omits, omitted))
     return 0, got
@@ -8459,14 +8493,16 @@ def _rd_entry(read, version):
 
 def _rd_tree(specs, commit, path):
     """The commit's tree entry at `path`, (mode, type, object id), by `ls-tree` as moved reads a backlog's; None
-    where it holds none. NotRun where git does not list it in its form. The path reaches git as its UTF-8 bytes, a
-    literal pathspec."""
-    want = path.encode("utf-8")
-    r = _git(specs, "ls-tree", "-z", "--full-tree", commit, "--", b":(literal)" + want)
-    if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
-        raise NotRun(WHY_DRAFTS_TREE)
+    where it holds none, in either spelling (_spellings). NotRun where git does not list it in its form. The path reaches
+    git as its UTF-8 bytes, a literal pathspec."""
+    for spelled in _spellings(path):
+        r = _git(specs, *spelled, "ls-tree", "-z", "--full-tree", commit, "--", b":(literal)" + path.encode("utf-8"))
+        if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
+            raise NotRun(WHY_DRAFTS_TREE)
+        if r[1]:
+            break
     entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
-    if len(entries) > 1 or any(m is None or m.group(4) != want for m in entries):
+    if len(entries) > 1 or any(m is None or not _same_path(m.group(4), path) for m in entries):
         raise NotRun(WHY_DRAFTS_TREE)
     return (entries[0].group(1), entries[0].group(2), entries[0].group(3).decode("ascii")) if entries else None
 
@@ -12041,6 +12077,52 @@ def case_export_path_states(tmp):
     out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
     obj, _ = _export_ok(top, oid, out2, man2, "--path", "f.txt/.")
     _eq((obj["files"], obj["paths"]), (0, {"f.txt/.": "absent"}), "f.txt/. without --whole")
+
+
+def _held_spelled(top, held):
+    """A commit on top of HEAD in which each path of `held`, {path: its text}, is spelled as given, and git's setting as
+    `git init` makes it on macOS; its object id."""
+    _fx(top, "config", "core.precomposeunicode", "true")
+    for path, text in held.items():
+        oid = _fx_in(top, text.encode("utf-8"), "hash-object", "-w", "--stdin").strip()
+        _fx(top, *AS_SPELLED, "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (oid, path))
+    _fx(top, "commit", "-qm", "accented names")
+    return _fx(top, "rev-parse", "HEAD").strip()
+
+
+def _composes(top, commit, path):
+    """Whether this git composes a path it is given, as on macOS: it finds `path`, spelled decomposed, held composed."""
+    return _fx(top, "ls-tree", commit, "--", path) != ""
+
+
+def case_export_accented_names(tmp):
+    """A path outside ASCII is found as the tree spells it, decomposed or composed, and, where git composes a path, also
+    a composed one spelled decomposed: a file, a folder, also as ./dir/, and an --omit; its state is told by the
+    spelling --path gave, and the manifest names the tree's own. A decomposed one is not found by a composed --path,
+    which git finds under no setting."""
+    top, _ = _src(tmp, {"f.txt": b"f\n"})
+    low, dot, both = "a\u0304", "e\u0301", "o\u0308"
+    up = {c: unicodedata.normalize("NFC", c) for c in (low, dot, both)}
+    oid = _held_spelled(top, {low + "/x.txt": "x\n", low + "/y.txt": "y\n", up[dot] + "/z.txt": "z\n", up[dot] + "/w.txt": "w\n",
+                              up[both] + ".txt": "o\n"})
+    d, _, _ = _xdir(tmp)
+    asked = [[low + "/x.txt", up[dot], "f.txt"], ["./" + low + "/", up[both] + ".txt"]]
+    if _composes(top, oid, dot):
+        asked += [["./" + dot + "/", both + ".txt"], [dot + "/z.txt", low, "f.txt"]]
+    held = lambda p: posixpath.normpath(p if low in p else unicodedata.normalize("NFC", p))
+    tree = [low + "/x.txt", low + "/y.txt", up[dot] + "/w.txt", up[dot] + "/z.txt", "f.txt", up[both] + ".txt"]
+    for n, paths in enumerate(asked):
+        out, man = os.path.join(d, "out%d" % n), os.path.join(d, "man%d" % n)
+        obj, _ = _export_ok(top, oid, out, man, *(x for p in paths for x in ("--path", p)))
+        want = sorted(f.encode("utf-8") for f in tree if any(f == held(p) or f.startswith(held(p) + "/") for p in paths))
+        _eq(obj["paths"], dict.fromkeys(paths, "exported"), "states of %r" % paths)
+        _eq(sorted(name for _, name in _manifest(man)), want, "files of %r" % paths)
+        out, man = os.path.join(d, "omit%d" % n), os.path.join(d, "left%d" % n)
+        obj, _ = _export_ok(top, oid, out, man, "--whole", *(x for p in paths for x in ("--omit", p)))
+        _eq(sorted(name for _, name in _manifest(man)), sorted({f.encode("utf-8") for f in tree} - set(want)), "left of %r" % paths)
+        _eq(sum(obj["omitted"].values()), len(want), "omitted of %r" % paths)
+    obj, _ = _export_ok(top, oid, os.path.join(d, "o"), os.path.join(d, "m"), "--path", up[low], "--path", "u\u0308", "--path", "f.txt")
+    _eq(obj["paths"], {up[low]: "absent", "u\u0308": "absent", "f.txt": "exported"}, "none under these names")
 
 
 def case_export_omit(tmp):
@@ -20636,6 +20718,21 @@ def case_release_drafts_listing(tmp):
                            {"heading": "1.2", "files": [RD_A]}]}, "--path's order; a path given twice read once")
 
 
+def case_release_drafts_accented_folder(tmp):
+    """A PRD's folder outside ASCII is read as the tree spells it, decomposed or composed, and, where git composes a
+    path, also a composed one that --path spells decomposed; one the commit lacks is in absent."""
+    text = RD_TITLE + "\n# 1.1\n\n## Fixes\n\nFixed a.\n"
+    at = "specifications/PRD-7-%s/release-notes.md"
+    low, dot = at % "a\u0304", at % "e\u0301"
+    up = unicodedata.normalize("NFC", dot)
+    specs, _ = _drafts_repo(tmp, {RD_A: text})
+    oid = _held_spelled(specs, {low: text, up: text})
+    for paths in ((low, up), (RD_A, low)) + (((dot, low),) if _composes(specs, oid, dot) else ()):
+        _eq(_drafts_ok(specs, oid, *paths), {"absent": [], "outside_class": 0, "versions": [
+            {"heading": "1.1", "files": list(paths)}]}, "%r" % (paths,))
+    _eq(_drafts_ok(specs, oid, at % "o\u0308", RD_A)["absent"], [at % "o\u0308"], "one the commit lacks")
+
+
 def case_release_drafts_title_index(tmp):
     """R11: --title prints the 1-based index of the entry equal to it, and that entry's files, lacking files,
     section counts and twice-drafted keys, equal to what --version-index then prints, and writes nothing; major is
@@ -22361,7 +22458,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
-         case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states, case_export_omit, case_top_return_filtered,
+         case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states,
+         case_export_accented_names, case_export_omit, case_top_return_filtered,
          case_top_return_filter_dir_pinned,
          case_export_out_refused, case_export_bare_repo_refused, case_export_bad_args, case_export_no_filter_run,
          case_export_timeout, case_export_name_collision, case_export_renamed_in_any_case,
@@ -22430,7 +22528,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
-         case_release_drafts_listing, case_release_drafts_title_index, case_release_drafts_unreleased_set_aside,
+         case_release_drafts_listing, case_release_drafts_accented_folder, case_release_drafts_title_index,
+         case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
          case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,

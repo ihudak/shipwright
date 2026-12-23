@@ -368,8 +368,16 @@ def _held(plan):
         return None
     way, there = entries[0]["way"], entries[0]["default_at"]
     return "%s, then run %s again" % (
-        way.replace("that worktree", "the worktree " + short(there)) if there else
+        way.replace("that worktree", "the worktree " + short(there)) if there else way if way.startswith("run git ") else
         UNBLOCK.get(way, LOOK) % short(entries[0]["repo_path"]), _command(plan))
+
+
+def _lacking(plan):
+    """What a partial clone could not compare, and the command that fetches it."""
+    return [line for item in plan["items"] if item.get("lacks") for line in (
+        "%s is a partial clone, and this run fetched none of the files it lacks, so git could not tell whether the work of %s "
+        "is on %s. Run this, then the command again:" % (short(item["repo_path"]), item["branch"], item["default"]),
+        "  git -C %s log -p --output=/dev/null %s" % (word(item["repo_path"]), item["lacks"]))]
 
 
 def _records(plan):
@@ -862,7 +870,8 @@ def report(plan, ending=None):
     stale = "The specs repository could not be fetched: checks and resume pointers are as last fetched."
     session = "New resume pointers reach %s only once %s has merged." % (plan["specs"]["default"], plan["session_pr"])
     blocks = [[title], _nothing_found(plan), _repositories(plan), [] if ending else _again(plan),
-              [text for answer, text in UNANSWERED.items() if answer in said], _records(plan), _left_alone(plan),
+              [text for answer, text in UNANSWERED.items() if answer in said], _lacking(plan), _records(plan),
+              _left_alone(plan),
               unlooked, [] if ending else _cleanup_lines(plan), checks,
               pointers + [session] * bool(plan["session_pr"] and pointers),
               [stale] * bool(plan["specs_offline"] and (checks or pointers)),

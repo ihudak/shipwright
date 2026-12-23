@@ -641,11 +641,11 @@ That one is an umbrella's; a slice's has the same shape over its own set, and ne
 input present when the run recorded: the path as §15.1 writes it, one space, and the file's git
 blob id — the one the default branch's commit holds it under, or, for the profile, the baseline and
 every input on a specs tree that is no git repository, the one `git hash-object` gives the file's
-content — 40 lowercase hexadecimal characters, or 64 in a
+content, and, where a filter driver covers the file, the one git's index holds (§15.3) — 40 lowercase hexadecimal characters, or 64 in a
 repository using SHA-256 objects — sorted by path in byte order. **In an umbrella's record an excluded
 slice's `brd-link.md` line ends ` excluded`**, which is how a later reader knows which slices the
 umbrella included; that word appears on no other line. The id is git's because inside a repository
-`hash-object` applies the clean filters a commit would — a CRLF and an LF checkout of one file hash
+`hash-object` converts line endings as a commit would — a CRLF and an LF checkout of one file hash
 alike — and outside one it still runs. **A record an earlier release took from the working tree
 therefore reads current against an unchanged default branch**, with two exceptions, each read as
 `changed` until the proposal is re-priced once: a file whose committed blob holds CRLF line endings,
@@ -677,7 +677,7 @@ itself**, and no run enumerates the copies it reads.
 | Subcommand | What it does | Run by |
 |---|---|---|
 | `slices --specs <SPECS_PATH> --folder <BRD folder> --brd-key <KEY> --ref <default-ref>` | settles the slices the working tree holds against those the commit holds, landing and recording nothing, and prints the `commit` it read and the working tree's `slices`; one only the commit holds exits 2, `slices not checked out:`; on a specs tree that is no git repository it settles nothing | `/brd-proposal` Phase 2, before the walk asks anything |
-| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed`, `not_regular`, `differs` and `unrecordable` paths, relative to `$SPECS_PATH`: `not_regular` each symlink or submodule the commit holds at a working-tree input's path or a folder above it, never also `not_landed`; `differs` by `workflows-core:phase-handoff` §3.2's worktree test; and `unrecordable` each entry the commit or the working tree holds where an input would be whose path names no file under the folder on every system (§15.1), never also another list; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
+| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed`, `not_regular`, `differs`, `unread` and `unrecordable` paths, relative to `$SPECS_PATH`: `not_regular` each symlink or submodule the commit holds at a working-tree input's path or a folder above it, never also `not_landed`; `differs` by `workflows-core:phase-handoff` §3.2's worktree test; `unread` each landed input whose working copy that test cannot judge, since a filter driver covers it; and `unrecordable` each entry the commit or the working tree holds where an input would be whose path names no file under the folder on every system (§15.1), never also another list; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
@@ -694,11 +694,18 @@ its baseline cannot be compared here — or `basis: none` with
 proposal's working copy against the commit's by that same worktree test: `same`; `current` where it
 differs and its own record reads current at the commit — a re-priced proposal not yet landed, which
 `commands/brd-proposal.md` Phases 3 and 12 and `commands/prd-proposal.md` Phase 11 name to land
-rather than to price again; or `other`. **Exit 0 whenever it ran**: a stale or
+rather than to price again; `unread` where a filter driver covers it, so that whether it differs
+cannot be told, and its record is the commit's or does not read current there; or `other`. **Exit 0 whenever it ran**: a stale or
 recordless proposal is a result, not a failure. **With `--ref`, the record read is the one the
 commit holds at the proposal's path** — `reason: no-record` where it holds none — since that is the
 copy a reader rolls up or a sibling's offer weighs; `--working-copy` reads the proposal a run wrote
-and has not handed off. Exit 2 when it could not run — a `--ref` naming no commit, a slice folder at
+and has not handed off. **The script runs no program the repository's configuration
+names, and fetches nothing** (`workflows-core:read-only-repos` §9, its own copy of `git-read.py`).
+What git stores of a file git-lfs or another filter covers only that filter can say, so such a file's
+id is the one git's index holds, where nothing wrote the file since git last looked at it, and any
+other has none. Exit 2 when it could not run — a profile, or a `--baseline` under the specs root, that
+a filter covers and that was written since or is not tracked, which committing it settles; a partial
+clone that lacks what it must read; a repository git does not read; a `--ref` naming no commit, a slice folder at
 the commit named outside `workflows-core:addressing` §2's class, a `--baseline` under the specs root
 whose path names no file under the folder on every system (§15.1), `land`'s write of an input that would resolve outside
 `--into` — through a link already there — and, for `record` and `land`, a slice the commit or the
