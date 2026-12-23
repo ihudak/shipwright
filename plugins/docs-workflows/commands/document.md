@@ -256,7 +256,9 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
    default branch as `specs-preflight` resolved it — and the PRD folder itself. **Each name a listing of the PRD folder's folders prints is held to `workflows-core:addressing` §2's class before any command is built from it** — checked as text for a `'`, then with that section's program — and a folder outside it that may be an Epic folder is named once, by its position, with its remedy, as §2's *A folder refused by its name* says, `<P>` the PRD folder's path; it is no Epic folder of this run's scope anywhere below — its record, its conformance record, its documents and its keys are read nowhere. Each unit's `docs`, and
    each of its `--accepted-from`, are its `specification.md` and `design.md` where present, in the
    working tree or on `<default-ref>`, with no `--output`; a unit holding neither is skipped, and where
-   every unit is, one check takes the PRD folder's `prd.md` as both. **Print what it finds now**, and
+   none of these checks reached the PRD folder's `prd.md`, as §6 step 6 tells it — nothing is specified yet,
+   what is specified stands only in the working tree, or a chain ended at a document with no lineage
+   record — one check more takes that `prd.md` as both. **Print what it finds now**, and
    carry it to the Readiness table's `Lineage` row and to the Phase 9 report's `### Lineage`: each
    stale link `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
    worded as §6 step 3 words it — each (downstream, upstream) pair once across the units, as §6 step 6
@@ -270,7 +272,10 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
    records no lineage of its own. Where there is no specs repository to read — an `@<path>` run with
    `$SPECS_PATH` unset, or a folder outside the work tree of the repository `$SPECS_PATH` stands in —
    run nothing, and carry
-   `Lineage: not checked — no specs repository`.
+   `Lineage: not checked — no specs repository`. Where the start gave no `default_ref`, a read-only specs
+   mount among the causes, run nothing either, and carry
+   `Lineage: not checked — no default branch to check against`: the run writes from the checkout's own
+   copies there, which no check reads.
 
    **Read the implementation record in the run's scope — step 3a turns on it.** Once the folder is
    placed and none of the stops above has ended the run — on a slice entered at
