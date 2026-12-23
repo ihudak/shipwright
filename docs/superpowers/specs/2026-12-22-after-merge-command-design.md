@@ -121,7 +121,7 @@ For each repository with a merged pull request:
 
 Only in the PRD and BRD folders of the work whose pull requests this run found merged.
 
-For pruning, pointers are read on the fetched default branch, never the working tree or a session branch. For the next step (step 5), a session branch's pointers are read too. A pointer is **removable** where a readable pointer lists it in its *Read* line. The removable set is closed: whatever a removable pointer lists is itself listed, so removing the whole set reopens nothing. Open pointers always stay, and so does an unreadable one nothing lists.
+For pruning, pointers are read on the fetched default branch, never the working tree or a session branch. For the next step (step 5), a session branch's pointers are read too. Which pointers are open is what `session-hygiene` §1's two steps find: every *Read* line counts until its pointer is opened and found unreadable, and a pointer that a counted line lists is never opened. A pointer is **removable** where a *Read* line that still counts at the end lists it, whether or not the pointer holding that line is itself listed or unreadable. Removing the whole set reopens nothing: only pointers those steps opened are left, and they open again. Open pointers always stay, and so does an unreadable one nothing lists.
 
 The old shared `resume.md` in the same folder:
 

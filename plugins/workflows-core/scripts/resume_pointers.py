@@ -3,8 +3,9 @@
 
 The rules are session-hygiene §1's (*Read the folder's open pointers first*). A folder holds one pointer per run,
 dev-workflows/resume/<name>.md, and perhaps the legacy dev-workflows/resume.md. A pointer is readable where it holds
-each of NEEDED's lines exactly once, and only a readable pointer's *Read* line supersedes anything. This module takes
-file contents and gives back names: it reads no file and knows no git. after-merge.py calls it, and holds its selftest.
+each of NEEDED's lines exactly once. A run finds that out only for a pointer it opens, and it opens none that another
+lists; classify says what follows. This module takes file contents and gives back names: it reads no file and knows no
+git. after-merge.py calls it, and holds its selftest.
 """
 import re
 
@@ -13,23 +14,25 @@ LEGACY_DAYS = 14  # how long the legacy file must have stood unchanged: an older
 _LEGACY = re.compile(r"resume\.md \((.*)\)\Z")
 
 
-def _line(text, name):
-    """What the template line <name> of a pointer holds, or None where that line does not stand exactly once."""
+def _lines(text, name):
+    """What each template line <name> of a pointer holds: none, one, or more where the line is repeated."""
     opening = "- **%s:**" % name
-    found = [line[len(opening):].strip() for line in text.split("\n") if line.startswith(opening)]
-    return found[0] if len(found) == 1 else None
+    return [line[len(opening):].strip() for line in text.split("\n") if line.startswith(opening)]
 
 
-def _lists(text):
-    """The entries of a pointer's *Read* line, `none` one of them; the empty set for an unreadable pointer alone."""
-    if any(_line(text, name) is None for name in NEEDED):
-        return set()
-    return {entry.strip().strip("`") for entry in _line(text, "Read").split(",")}
+def _readable(text):
+    return all(len(_lines(text, name)) == 1 for name in NEEDED)
+
+
+def _entries(text):
+    """The entries of every *Read* line a pointer holds, readable or not: what §1's step 1 prints for it."""
+    return {entry.strip().strip("`") for line in _lines(text, "Read") for entry in line.split(",")}
 
 
 def _datetime(legacy):
-    """The datetime the legacy file's *Last completed* line ends with, as it reads, or None."""
-    found = re.findall(r"\(([^()]*)\)", _line(legacy, "Last completed") or "")
+    """The datetime the legacy file's one *Last completed* line ends with, as it reads, or None."""
+    lines = _lines(legacy, "Last completed")
+    found = re.findall(r"\(([^()]*)\)", lines[0]) if len(lines) == 1 else []
     return found[-1] if found else None
 
 
@@ -37,23 +40,34 @@ def classify(files, legacy, legacy_age_days):
     """{open, removable, unreadable, legacy} for a folder: <files> is {name: content} of its per-run pointers, <legacy>
     the legacy file's content or None, <legacy_age_days> the whole days it has stood unchanged, None where unknown.
 
-    removable    the pointers another readable pointer lists, an unreadable one among them: the run that listed it had
-                 read it. An entry that names no file of <files> names nothing
-    open         the readable pointers no other readable pointer lists
-    unreadable   the unreadable ones none lists, which stay
-    legacy       none: there is no such file; open: no readable pointer lists it with the datetime it holds now;
+    What is open is what a run following §1's two steps takes as open. Every pointer's *Read* lines count at first, and
+    a pointer no other's counted line lists is opened; one found unreadable then has its lines dropped, which can open
+    more. A pointer that is listed is never opened, so its own lines go on counting, unreadable or not.
+
+    open         the readable pointers opened
+    unreadable   the unreadable ones opened, which stay
+    removable    the rest, each listed by a line that still counts. An entry that names no file of <files> names nothing
+    legacy       none: there is no such file; open: no line that still counts lists it with the datetime it holds now;
                  removable: one does, and it is LEGACY_DAYS old; waiting: one does, and it is not
 
-    Deleting all of removable, with the legacy file where that is removable, reopens nothing, since every closed file
-    goes. Where the legacy file is waiting it stays, so nothing may go, and removable is empty: deleting the pointer
-    that lists it would reopen it. The closed pointers then stand in no list."""
-    lists = {name: _lists(text) for name, text in files.items()}
-    closed = {name for name in files if any(name in entries for other, entries in lists.items() if other != name)}
+    Deleting all of removable, with the legacy file where that is removable, reopens nothing: only opened pointers are
+    left, and with fewer lines counting each is opened again. Where the legacy file is waiting it stays, so nothing may
+    go, and removable is empty: deleting the pointer that lists it would reopen it. The pointers that are not open then
+    stand in no list."""
+    counted = {name: _entries(text) for name, text in files.items()}
+    opened, new = set(), set(files)
+    while new:
+        new = {name for name in set(files) - opened
+               if not any(name in entries for other, entries in counted.items() if other != name)}
+        opened |= new
+        for name in new:
+            if not _readable(files[name]):
+                counted[name] = set()
     state = "none"
     if legacy is not None:
-        read = {m.group(1) for entries in lists.values() for m in map(_LEGACY.match, entries) if m}
+        read = {m.group(1) for entries in counted.values() for m in map(_LEGACY.match, entries) if m}
         aged = legacy_age_days is not None and legacy_age_days >= LEGACY_DAYS
         state = "open" if _datetime(legacy) not in read else "removable" if aged else "waiting"
-    kept = sorted(set(files) - closed)
-    return {"open": [name for name in kept if lists[name]], "unreadable": [name for name in kept if not lists[name]],
-            "removable": [] if state == "waiting" else sorted(closed), "legacy": state}
+    return {"open": sorted(name for name in opened if _readable(files[name])),
+            "unreadable": sorted(name for name in opened if not _readable(files[name])),
+            "removable": [] if state == "waiting" else sorted(set(files) - opened), "legacy": state}

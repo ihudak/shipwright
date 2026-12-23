@@ -15,7 +15,8 @@ owner_repo are read from <path>'s origin by specs-git.py's owner_repo_of, never 
 specs-git.py's redact_url; session is $CLAUDE_CODE_SESSION_ID. An empty --base, --pr, --url or --key counts as not
 given.
 
-check asks what became of each recorded pull request, and changes nothing but the refs its fetch updates. It prints
+check asks what became of each recorded pull request, and changes nothing but the refs its fetch updates: those of
+every branch origin has, in a clone made with --single-branch too. It prints
 {"items": [...], "skipped": [{"path", "reason"}], "fallback": bool, "session_pr": <url or null>}. An item is a record,
 its path included, its pr and url those of the pull request found, and:
   state         merged (into the default branch), merged-elsewhere, open, closed, or none: nothing shows it merged
@@ -72,8 +73,8 @@ In the specs repository session files (specs-repo-git §2.1) are no uncommitted 
 session-branch mode §8.3's lift and put-back wrap the moves after the fetch.
 
 pointers and prune read the resume pointers of each <folder>, a PRD or BRD folder relative to --specs, at the tip of
-the specs repository's default branch as last fetched, never in the checkout, and fetch nothing themselves.
-resume_pointers.py says which can go.
+the specs repository's default branch, never in the checkout. resume_pointers.py says which can go. pointers takes that
+branch as last fetched; prune fetches it first.
 
 pointers prints {"folders": [{"folder", "count", "paths"}], "due": [folder], "pending", "host_answer"}: paths are the
 files that can be deleted, the legacy resume.md among them where it can go, and count is their number; due holds the
@@ -84,8 +85,8 @@ prune finds the same files again and opens a pull request that deletes them, fro
 cleanup/resume-pointers-<YYYY-MM-DD>, the UTC day, or that name with -2, -3 and on where it is taken. Only origin gets
 the branch: no checkout, index or local branch is touched. The commit is the user's, and signed where commit.gpgSign
 is on. It prints {"branch", "pr", "url", "error"}: branch names what was pushed, null where nothing was; error, null
-where the pull request is open, says why it is not. It pushes nothing where nothing can go, where a cleanup pull
-request is open, or where the hosting service does not say.
+where the pull request is open, says why it is not. It pushes nothing where the default branch cannot be fetched,
+where nothing can go, where a cleanup pull request is open, or where the hosting service does not say.
 
 record exits 0 where the record is written, printing nothing, and the others where they printed their JSON. Each exits
 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
@@ -817,9 +818,9 @@ def _now():
     return time.time()
 
 
-def _pointers_at(sg, args):
-    """(the specs repository's top level, its origin, its _default, the commit that names, {folder: the paths that can
-    be deleted there}) for pointers' and prune's <args>. ValueError where one is unusable."""
+def _specs_of(sg, args):
+    """(the specs repository's top level, its origin, its _default, the folders) for pointers' and prune's <args>;
+    ValueError where one is unusable."""
     folders = [posixpath.normpath(folder) for folder in args.folder]
     for folder in folders:
         if not sg.sb.classify(folder + "/dev-workflows/resume/x.md"):
@@ -830,8 +831,13 @@ def _pointers_at(sg, args):
     at = _default(sg, top)
     if at is None:
         raise ValueError(NO_DEFAULT)
-    tip = sg.sb.rev(top, _full(at["default_ref"]))
-    return top, origin, at, tip, {folder: _removable(sg, top, tip, folder) for folder in folders}
+    return top, origin, at, list(dict.fromkeys(folders))
+
+
+def _found(sg, root, at, folders):
+    """(the default branch's tip in the refs held, {folder: the paths that can be deleted there})."""
+    tip = sg.sb.rev(root, _full(at["default_ref"]))
+    return tip, {folder: _removable(sg, root, tip, folder) for folder in folders}
 
 
 def _removable(sg, root, tip, folder):
@@ -876,7 +882,8 @@ def _pending(sg, origin):
 def cmd_pointers(args):
     try:
         sg = _sg()
-        _, origin, _, _, found = _pointers_at(sg, args)
+        root, origin, at, folders = _specs_of(sg, args)
+        _, found = _found(sg, root, at, folders)
         said, url = _pending(sg, origin)
         print(json.dumps({"folders": [{"folder": folder, "count": len(paths), "paths": paths}
                                       for folder, paths in found.items()],
@@ -953,12 +960,16 @@ def _open(sg, origin, base, branch, title, body):
 def cmd_prune(args):
     try:
         sg = _sg()
-        root, origin, at, tip, found = _pointers_at(sg, args)
+        root, origin, at, folders = _specs_of(sg, args)
     except Exception as e:
         print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
     got = {"branch": None, "pr": None, "url": None, "error": None}
     try:
+        unfetched = _fetch(sg, root, at)
+        if unfetched:
+            raise ValueError("%s could not be fetched, so nothing was pushed: %s" % (at["default"], unfetched))
+        tip, found = _found(sg, root, at, folders)
         paths = [path for some in found.values() for path in some]
         if not paths:
             raise ValueError("no resume pointer there can be deleted")
@@ -1940,6 +1951,16 @@ def group_fetches(tmp):
     check((s["switched"], s["pulled"], moved) == (True, True, {"refs/heads/main", "refs/heads/" + FEAT}),
           "and bringing the default branch forward moves that branch alone")
 
+    _no_records()
+    outer = _clone(tmp, "outer")
+    _clone(tmp, "inner")
+    _git(tmp, outer, "submodule", "--quiet", "add", "git@github.com:acme/inner.git", "inner")
+    _git(tmp, outer, "config", "fetch.recurseSubmodules", "true")
+    _op().write(_rec(repo_path=outer, slug="acme/outer", owner_repo="acme/outer"))
+    calls = len(_lines(tmp, "ssh.log"))
+    _check(tmp)
+    check(len(_lines(tmp, "ssh.log")) == calls + 1, "no fetch reaches into a submodule")
+
 
 def group_settle_trouble(tmp):
     """after-merge.py settle: pulls that fail, git's word alone, what git refuses, and a plan not to be trusted."""
@@ -2213,8 +2234,9 @@ def _pointer(read="none", without=None, twice=None, at="2026-12-20T10:00:00Z"):
 
 
 def _random_folder(rng):
-    """(files, legacy, age, [(name, whether it is readable, the names it lists)], the legacy file's datetime): what
-    classify is given, and the facts it was written from, which _still_open reads in place of the text."""
+    """(files, legacy, age, [(name, whether it is readable, what grep shows its Read lines list)], the legacy file's
+    datetime): what classify is given, and the facts it was written from, which _still_open reads in place of the
+    text."""
     names = ["%02d.md" % n for n in range(rng.randint(1, 9))]
     old, now = "2026-12-01T10:00:00Z", "2026-12-09T10:00:00+01:00"
     date = rng.choice([old, now, None])
@@ -2223,19 +2245,27 @@ def _random_folder(rng):
         listed = [x for x in names[:n] if rng.random() < 0.4]  # chains, and forks where two list one
         listed += [x for x in ("gone.md", "../" + names[0], "resume.md", name) if rng.random() < 0.1]
         listed += ["resume.md (%s)" % d for d in (old, now) if rng.random() < 0.2]
-        broken = rng.choice([{}, {}, {}, {}, {"without": "Next step"}, {"twice": "Read"}, {"without": "Read"}])
-        files[name] = _pointer(", ".join(listed) or "none", **broken)
-        facts.append((name, not broken, listed))
+        how = rng.choice(["", "", "", "", "no next step", "no read", "two reads"])
+        parts = (listed[::2], listed[1::2]) if how == "two reads" else (listed,)
+        lines = [", ".join(part) or "none" for part in parts]
+        files[name] = _pointer("\n- **Read:** ".join(lines),
+                               {"no next step": "Next step", "no read": "Read"}.get(how))
+        facts.append((name, not how, [] if how == "no read" else listed))
     legacy = rng.choice([None, _pointer(at=date) if date else _pointer(without="Last completed")])
     return files, legacy, rng.choice([None, 0, 13, 14, 40]), facts, date
 
 
 def _still_open(facts, legacy, date):
-    """What session-hygiene §1 calls open in a folder: each pointer, and the legacy file where <legacy>, no other
-    readable pointer lists."""
-    out = {name for name, _, _ in facts if not any(ok and name in lists for n, ok, lists in facts if n != name)}
-    return out | ({"resume.md"} if legacy and not any(ok and "resume.md (%s)" % date in lists for _, ok, lists in facts)
-                  else set())
+    """The files session-hygiene §1's two steps end up taking as open. Every Read line grep shows counts, until its
+    pointer is itself taken as open, read, and found unreadable."""
+    lapsed = set()
+    while True:
+        listed = [(name, entry) for name, _, entries in facts if name not in lapsed for entry in entries]
+        out = {name for name, _, _ in facts if not any(entry == name and by != name for by, entry in listed)}
+        unread = {name for name, readable, _ in facts if name in out and not readable}
+        if unread == lapsed:
+            return out | ({"resume.md"} if legacy and "resume.md (%s)" % date not in [e for _, e in listed] else set())
+        lapsed = unread
 
 
 def group_pointers(tmp):
@@ -2255,8 +2285,17 @@ def group_pointers(tmp):
     check((c["open"], c["removable"]) == (["2.md"], ["1.md"]),
           "a name in backticks or before a CRLF is read, and a pointer that lists itself stays")
 
-    old = _pointer(at="2026-12-01T10:00:00Z")
-    two = {"1.md": _pointer("resume.md (2026-12-01T10:00:00Z)"), "2.md": _pointer("1.md")}
+    dated, old = "resume.md (2026-12-01T10:00:00Z)", _pointer(at="2026-12-01T10:00:00Z")
+    # A pointer a counted line lists is never opened, so nobody finds it unreadable and its own Read lines count.
+    chain = {"1.md": _pointer(), "2.md": _pointer("1.md", "Next step"), "3.md": _pointer("2.md")}
+    c = classify(chain, None, None)
+    check((c["open"], c["removable"]) == (["3.md"], ["1.md", "2.md"]), "what a listed unreadable pointer lists goes too")
+    c = classify({"1.md": _pointer(dated, "Next step"), "2.md": _pointer("1.md")}, old, 40)
+    check((c["open"], c["removable"], c["legacy"]) == (["2.md"], ["1.md"], "removable"), "the legacy file with it")
+    c = classify(dict(chain, **{"2.md": _pointer("none\n- **Read:** 1.md"), "4.md": _pointer("3.md")}), None, None)
+    check((c["open"], c["removable"]) == (["4.md"], ["1.md", "2.md", "3.md"]), "and each of its two Read lines counts")
+
+    two = {"1.md": _pointer(dated), "2.md": _pointer("1.md")}
 
     def of(legacy, age):
         c = classify(two, legacy, age)
@@ -2266,6 +2305,7 @@ def group_pointers(tmp):
     check(of(old, 13) == of(old, None) == ("waiting", []), "before that, or at an unknown age, the folder waits")
     check(of(_pointer(at="2026-12-09T10:00:00Z"), 99) == ("open", ["1.md"]), "a rewritten legacy file is open")
     check(of(old.replace("Last completed", "Done"), 99) == ("open", ["1.md"]), "so is one with no datetime")
+    check(of(_pointer(at="2026-12-01T10:00:00Z", twice="Last completed"), 99) == ("open", ["1.md"]), "or with two")
     check(of(None, None) == ("none", ["1.md"]), "without one the rest goes")
 
     seed = random.SystemRandom().randrange(1 << 32)
@@ -2447,8 +2487,14 @@ m._sg()._run_capped = run
     os.unlink(refusal)
     _write(os.path.join(tmp, "ssh-down"), "")
     got = prune()[0]
-    check(got["branch"] is None and got["error"] and "TOKEN" not in got["error"], "an origin that is down is an error")
+    check(got["branch"] is None and "could not be fetched" in got["error"] and "TOKEN" not in got["error"],
+          "where the default branch cannot be fetched, nothing is pushed")
     os.unlink(os.path.join(tmp, "ssh-down"))
+    _git(tmp, adds, "rm", "-qr", one, two)
+    _git(tmp, adds, "commit", "-qm", "cleaned up")
+    _git(tmp, adds, "push", "-q", "origin", "main")
+    got, pushed = prune()
+    check((pushed, "can be deleted" in got["error"]) == ({}, True), "a cleanup merged since the last fetch is not redone")
     for folder in ("../x", "/etc", "a", "specifications/../..", ""):
         r = _cli(tmp, "prune", "--specs", specs, "--folder", folder)
         check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), "the folder %r is refused" % folder)
