@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.28] — 2026-12-24
+
+With `workflows-core` 1.133.0; nothing breaks where one side lags.
+
+### Fixed
+
+- `/scan`'s Python programs read their arguments as UTF-8 under any locale, and the test of the Python version runs isolated from the folder you work in, as the others did.
+
+### Changed
+
+- `git-read.py`, the shared script `register.py` reads git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+
 ## [0.13.27] — 2026-12-23
 
 ### Fixed

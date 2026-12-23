@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.106.3] — 2026-12-24
+
+With `workflows-core` 1.133.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a small Python program in `/prd-ground` no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
+- **A proposal's record identifies a file by what git would store of it, also where git-lfs or another filter came to cover it after it was first committed** and something has written it since: the run now asks you to commit it, where it recorded the older form.
+
+### Changed
+
+- `/update-spec` says when a document that git-lfs or another filter covers can be recorded: where nothing wrote it since git last looked (`workflows-core` 1.133.0).
+- `git-read.py`, the shared script the bundled scripts read git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+
 ## [3.106.2] — 2026-12-23
 
 With `workflows-core` 1.132.1; nothing breaks where one side lags.
