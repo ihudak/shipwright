@@ -1121,10 +1121,17 @@ def _at_ref(entry):
     return entry.get("at_ref", entry["blob"])
 
 
+def _held(specs, ref, path):
+    """The blobs ref's history holds at <path>, newest first, on whichever side of a merge: git leaves out by default the side
+    a merge did not take, and what a merge commit alone wrote."""
+    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "-m", "--full-history", "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
+    lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
+    return list(dict.fromkeys(blob for line in lines for blob in (line[3], line[2])))
+
+
 def _was_at(specs, ref, path, blob):
     """Whether ref held <blob> at <path> in an earlier commit: a copy read from a checkout behind it, never an edit."""
-    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
-    return rc == 0 and any(blob in line.split() for line in out.decode("utf-8", "replace").splitlines())
+    return blob in _held(specs, ref, path)
 
 
 def moved(specs, ref, captured, doc=None):
@@ -2597,6 +2604,50 @@ def test_moved_since_the_capture():
         again = recapture(r.root, cap, got, [r.prd])
         _check("taken in is marked, for a later session", again[0].get("taken") is True and "taken" not in cap[0], str(again))
     _with_repo(behind)
+
+
+def test_an_older_copy_behind_a_merge():
+    """A copy the default branch held is its own older copy whichever side a merge then took: one it dropped for the
+    branch's whole, and one only a merge commit ever wrote."""
+    def side(r, text, merged):
+        """A branch cut here holds <text>, the default branch is edited twice meanwhile, and their merge holds <merged>: the
+        copy between the two edits, which no diff against the merge shows."""
+        r.run("switch", "-q", "-c", "side")
+        r.write(r.prd, text)
+        r.commit()
+        r.run("switch", "-q", "main")
+        _edit(r, r.prd, "within one minute", "within an hour")
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within an hour", "within a day")
+        r.sp.run(["git", "-C", r.root, "merge", "-q", "side"], capture_output=True)
+        r.write(r.prd, merged)
+        r.commit("m")
+        return old
+
+    def told(name, r, old):
+        r.write(r.prd, old)
+        got = moved(r.root, "main", capture(r.root, "main", [], [r.prd]))["moved"]
+        _check(name, [(m["changed"], m.get("amended")) for m in got] == [(["[AC#4]"], None)], json.dumps(got))
+
+    def dropped(r):
+        r.chain()
+        new = PRD.replace("within one minute", "within two minutes")
+        told("the side a merge dropped", r, side(r, new, new))
+    _with_repo(dropped)
+
+    def written(r):
+        r.chain()
+        mine = PRD.replace("within one minute", "within three minutes")
+        side(r, PRD.replace("within one minute", "within two minutes"), mine)
+        r.run("switch", "-q", "-c", "late", "main^1")
+        r.write(r.prd, PRD.replace("within one minute", "within four minutes"))
+        r.commit()
+        r.run("switch", "-q", "main")
+        r.run("merge", "-q", "-s", "ours", "-m", "m", "late")
+        r.run("read-tree", "-u", "--reset", "late")
+        r.run("commit", "-q", "--amend", "-m", "m")
+        told("one a merge alone wrote", r, mine)
+    _with_repo(written)
 
 
 def test_moved_reads_at_the_documents_altitude():
