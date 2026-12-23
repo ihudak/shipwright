@@ -20,9 +20,13 @@ Usage: `/product-workflows:init-architecture [--skip-feedback] [--enforce-model=
 
 **Shell values.** Every value the architect types, and every one read from a document or a package file, goes into a shell command single-quoted, any `'` inside written as `'\''`, or by file. Temporary files are made with `command mktemp -t dw-init-XXXXXX`, never inside a repository.
 
-**Ending early.** Every stop in this run — the usage line, each Phase 0 stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2, Phase 3's **Cancel**, and every stop after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message and the `Specs repo:` line end the run; the final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none.
+**Ending early.** Every stop in this run — the usage line, each Phase 0 stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2 save where a step says what to correct, Phase 3's **Cancel**, and every stop after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once; with `$SPECS_PATH` unset it does nothing and prints none. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message, and the `Specs repo:` line where there is one, end the run; the final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none.
 
-**A stop after the branch is cut** leaves the clone on `<branch>`, holding a commit for each part that was finished. Its message names the branch, those parts and every path not committed, and the two ways on: finish by hand, push the branch and open its pull request; or drop it all with `git -C <root> restore --staged --worktree -- <the paths it modified>`, `rm -f` each new file it did not commit, `git -C <root> switch <default>` and `git -C <root> branch -D <branch>`. Until one of the two is done, the next run stops with `INIT_RUN_PENDING`.
+**A stop after the branch is cut** leaves the clone on `<branch>`, holding a commit for each part that was finished. Its message names the branch, those parts and every path not committed, and the two ways on:
+- **finish by hand:** commit what is left, push the branch and open its pull request;
+- **or drop it all:** `git -C <root> reset -q -- <every path not committed>`, `git -C <root> restore -- <those the branch's last commit holds>`, `rm -f` the others, check that `git -C <root> status --porcelain` prints nothing, then `git -C <root> switch <default>` and `git -C <root> branch -D <branch>`.
+
+Until one of the two is done, the next run stops: with `INIT_RUN_PENDING` where a part was committed, else with `INIT_NOT_CLEAN`.
 
 ## Phase 0 — Guards
 
@@ -32,15 +36,17 @@ Usage: `/product-workflows:init-architecture [--skip-feedback] [--enforce-model=
 
 1. Any token `strip-run-flags` leaves → the usage line.
 2. `command -v python3` fails → stop: `/product-workflows:init-architecture needs python3 — the foundation and the radar are written by a bundled script.`
-3. **The specs repository, where there is one.** `$SPECS_PATH` set → **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run; `specs_git: misrooted` stops with its notice. Unset → go on: a project may set this repository up before it has any specification. Say `SPECS_PATH is not set: no session feedback is kept.`
+3. **The specs repository, where there is one.** `$SPECS_PATH` set → **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run; `specs_git: misrooted` stops with its notice. Unset → go on: a project may set this repository up before it has any specification. Say `SPECS_PATH is not set: no session feedback is kept.`, once, here.
 4. **The repository to set up.** `<root>` is what `git rev-parse --show-toplevel` prints in the current directory. None, or one that is `$SPECS_PATH`'s own top level → stop: `INIT_NEEDS_REPOSITORY: start this session inside the new repository. To make one: mkdir <name> && cd <name> && git init -b main && git commit --allow-empty -m "Initial commit".`
    - `test -w "<root>" && test -w "<root>/.git"` fails → stop: `INIT_READ_ONLY: <root> is read-only here. Start the session on a writable clone.`
-   - `git -C <root> fetch --quiet --prune origin >/dev/null 2>&1`, best-effort and never fatal, its output discarded, since git can print a credential origin's URL carries.
-   - `python3 "<scripts>/architecture-init.py" --state --root "<root>"`. Exit 2 → stop with its stderr line. Keep `default` as `<default>`.
+   - `git -C <root> fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*' >/dev/null 2>&1`, which brings every branch into a single-branch clone too, best-effort and never fatal, its output discarded, since git can print a credential origin's URL carries.
+   - `python3 "<scripts>/architecture-init.py" --state --root "<root>"`. Exit 2 → stop with its stderr line. Keep `default` as `<default>`: `sources`, `other` and `pending` are read against it, whatever branch is checked out.
 5. The first of these that holds stops the run, writing nothing:
    - `commit` is null → `INIT_NEEDS_REPOSITORY: <root> has no commit yet. Run git commit --allow-empty -m "Initial commit", push it if you have a remote, and run this again.`
+   - `origin` is `none` and `remotes` is not empty → `INIT_NEEDS_ORIGIN: this repository's remote is called <names>, and this command reads and pushes origin. Run git remote rename <name> origin, and run this again.`
+   - `behind` is above 0 → `INIT_PULL_FIRST: origin/<default> holds <behind> commit(s) this clone lacks. Run git -C <root> pull --ff-only on <default>, and run this again.` A set-up that has just been merged is found this way.
    - `sources` is not empty → `INIT_ALREADY_SET_UP: <root> is an architecture repository already: it holds <the first three sources>. /product-workflows:apply-decisions carries decisions into it.`
-   - `pending` is not empty → `INIT_RUN_PENDING: <branch>[, …] holds an architecture repository that <default> does not. Merge it, or delete the branch to start over, and run this again.` A branch whose name is outside `workflows-core:read-only-repos` §3's *Branch names* class is named as that rule says.
+   - `pending` is not empty → `INIT_RUN_PENDING: <branch>[, …] holds an earlier run's architecture repository, not merged into <default>. Merge it and pull, or switch to <default> and delete that branch to start over, and run this again.` A branch whose name is outside `workflows-core:read-only-repos` §3's *Branch names* class is named as that rule says.
    - `dirty` is not empty → `INIT_NOT_CLEAN: <the first ten paths> are not committed. Commit them or put them aside, and run this again.`
    - `branch` differs from `default` → `INIT_WRONG_BRANCH: <root> stands on <branch, or a detached HEAD>. Switch to <default>, and run this again.`
    - `origin` is `empty`, or `ahead` is above 0 → `INIT_PUSH_FIRST: origin does not hold <default> as it stands here. Run git push -u origin <default> first: the first branch a new remote receives becomes its default, and that must not be this run's.`
@@ -81,30 +87,30 @@ Ask all three in one message, in prose, and wait for the answer:
 2. **Which of these code clones belong to it?** List the git repositories directly under each entry of `${REPOS_PATH:-/workspace}`, a colon-separated list, by number, name and the date of their last commit, leaving out `<root>` and `$SPECS_PATH`; other paths may be typed. *None* is an answer: the radar is then left out.
 3. **Which documents state its rules?** A contract, a technical specification, a security or accessibility policy, by path. *None* is an answer: no standard is then written. Say with it: `The standards will quote these documents, so name only ones that everybody who can read this repository may see.`
 
-Then check the answers, and ask again for whichever does not hold: each clone is a repository's top level, and no two answer to one name; each document is a readable file. Markdown, plain text and PDF are read as they are; for any other format, ask for a PDF export of it.
+Then check the answers, and ask again for whichever does not hold: each clone is a repository's top level with at least one commit (`git -C <clone> rev-parse --verify --quiet HEAD`), and no two answer to one name; each document is a readable file. Markdown, plain text and PDF are read as they are; for any other format, ask for a PDF export of it.
 
 ## Phase 3 — Foundation
 
-1. Write `{"project": …, "approver": …, "date": "<today, YYYY-MM-DD>"}` to a temporary file with the Write tool. Run `python3 "<scripts>/architecture-init.py" --foundation <that file> --root <a new temporary folder>`. Exit 2 names the answer it cannot take: ask for that one again.
-2. **A file that is there already.** For each path of that folder `<root>` holds with other content, `.gitignore` aside, which only gets the lines it lacks: show `git diff --no-index -- <root>/<path> <folder>/<path>` and ask `choices: ["Replace it with the new one", "Keep mine"]`.
-3. **The pipeline.** Where `host` is `github` or `gitlab`, ask: `choices: ["Add a pipeline file that runs the checks on every change (Recommended)", "Leave it out"]`. Otherwise say that the README gives the command to run.
+1. **The pipeline.** Where `host` is `github` or `gitlab`, ask: `choices: ["Add a pipeline file that runs the checks on every change (Recommended)", "Leave it out"]`. Otherwise say that the README gives the command to run.
+2. Write `{"project": …, "approver": …, "date": "<today, YYYY-MM-DD>"}` to a temporary file with the Write tool. Run `python3 "<scripts>/architecture-init.py" --foundation <that file> --root <a new temporary folder>`, with `--ci <host>` for a yes. Exit 2 names the answer it cannot take: ask for that one again.
+3. **A file that is there already.** For each path of that folder `<root>` holds with other content, `.gitignore` aside, which only gets the lines it lacks: show `git diff --no-index -- <root>/<path> <folder>/<path>` and ask `choices: ["Replace it with the new one", "Keep mine"]`.
 4. **Branch.** `finish-architecture-branch` step 1 (`workflows-core:architecture-promotion` §11.1, `Skill(skill: "workflows-core:reference", args: "architecture-promotion")`) builds the name, its slug `init-<YYYY-MM-DD>`. Show the files that will be written, each with a few words on what it is for, and `Branch: <name>`, and ask: `choices: ["Go ahead", "Change an answer (you'll be prompted)", "Cancel"]`. Nothing is written in `<root>` before **Go ahead**.
-5. Cut the branch, and run the same call with `--root <root>`, a `--replace <path>` for each file to replace, and `--ci <host>` for a yes.
+5. Cut the branch, and run the same call with `--root <root>`, a `--replace <path>` for each file to replace, and `--ci <host>` for a yes. Its `kept` holds the files the architect kept and no other: anything else there is said.
 6. **Check.** The repository's tests, by `workflows-core:architecture-chapters` §8 step 1 and its rules on a failure and on a missing `uv`. Then commit this part: `docs(architecture): set up the architecture repository`.
 
 ## Phase 4 — Radar
 
 Skip it where no clone was named, and say so.
 
-1. In each clone that is writable, `git -C <clone> fetch --quiet origin >/dev/null 2>&1`, best-effort. Then `python3 "<scripts>/architecture-init.py" --inventory <clone>…`, its output in a temporary file: it reads each clone's default branch as last fetched, and no working tree.
+1. In each clone that is writable, `git -C <clone> fetch --quiet origin >/dev/null 2>&1`, best-effort. Then `python3 "<scripts>/architecture-init.py" --inventory <clone>…`, its output in a temporary file: it reads each clone's default branch as last fetched, and no working tree. **No technology at all** — a project in a language whose package files it does not read — leaves the radar out: name each entry of `unread`, say that the radar can be started by hand, and go on to Phase 5.
 2. **Choose what to list.** The radar holds what a design chooses between: languages, frameworks, data stores, platforms, and the libraries that do a job a second one could do. Leave out **supporting packages** — type packages, plugins and add-ons of a listed entry, build and lint helpers, polyfills, a framework's own parts — and write those, with the reason for each group, to a temporary file. Give each entry the name people use for it, `Laravel` for `laravel/framework`, one entry for a technology that several packages or places name, and its quadrant: `languages-frameworks`, `platforms`, `tools` or `techniques`. A `note` is written only for what the architect says.
 3. **Show it,** numbered and grouped by quadrant: `<n>. <name> — <version> — <repository, …>`. Put two that do the same job side by side, and say so in one line: that is where a ring matters. Above the list: each clone with its commit and date, saying so where that is more than 14 days ago; how many packages were left out, and the file that names them; each entry of `unread`, a package file of a kind this command does not read; and each of `problems`.
-4. **Ask,** in prose: `Every one goes in as adopt: in use, the default choice. Reply by number to change that: hold <n,…>; retire <n,…>; trial <n,…>; assess <n,…>; drop <n,…>; rename <n> — <name>; note <n> — <text>; add <package from the file of those left out>. "all adopt" takes the list as it is.` Show the entries the answer changed, and ask `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave the radar out"]`.
-5. Write the plan, `{"entries": [{"pick": [<n of the inventory>, …], "name", "quadrant", "ring", "note"}]}`, to a temporary file and run `python3 "<scripts>/architecture-init.py" --radar <plan> --from <inventory> --root <root>`, once with `--check` and then without. Run the tests, and commit this part: `docs(radar): list the technologies in use`.
+4. **Ask,** in prose: `Every one goes in as adopt: in use, the default choice. Reply by number to change that: hold <n,…>; retire <n,…>; trial <n,…>; assess <n,…>; drop <n,…>; rename <n> — <name>; note <n> — <text>; add <package from the file of those left out>; new <name> — <what it is used for, and by which repository>, for what no file declares, such as a managed database. "all adopt" takes the list as it is.` Show the entries the answer changed, and ask `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave the radar out"]`. An answer that drops every entry leaves the radar out.
+5. Write the plan, `{"entries": [{"pick": [<n of the inventory>, …], "name", "quadrant", "ring", "note"}]}`, a `new` one with `"components": [<repository>, …]` and `"source": "named by the architect, <date>"` in place of `pick`, to a temporary file and run `python3 "<scripts>/architecture-init.py" --radar <plan> --from <inventory> --root <root>`, once with `--check` and then without. Exit 2 names the entry it cannot take: correct the plan and run it again, asking only where the correction is the architect's to make. Run the tests, and commit this part: `docs(radar): list the technologies in use`.
 
 ## Phase 5 — Standards
 
-`workflows-core:architecture-chapters` §10 (`Skill(skill: "workflows-core:reference", args: "architecture-chapters")`), on the documents and clones Phase 2 settled: `dispatch-standards-planner`, the approval, the writing, and `dispatch-standards-reviewer`. With no document it is dispatched for its suggestions alone; with neither a document nor a clone, skip the phase. Then commit this part: `docs(standards): <n> standard(s) from <the documents' names>`.
+`workflows-core:architecture-chapters` §10 (`Skill(skill: "workflows-core:reference", args: "architecture-chapters")`), on the documents and clones Phase 2 settled: `dispatch-standards-planner`, the approval, the writing, and `dispatch-standards-reviewer`. With no document it is dispatched for its suggestions alone; with neither a document nor a clone, skip the phase. Where no standard was kept there is no part to commit: go on to Phase 6. Otherwise commit this part: `docs(standards): <n> standard(s) from <the documents' names>`.
 
 ## Phase 6 — Hand off
 
@@ -114,11 +120,11 @@ Skip it where no clone was named, and say so.
 - `body`: what each part holds; the technologies not in `adopt`; each standard with its status and sources; every document section `not-read` or left out; the test line and the review's verdict;
 - `marks`: `none`.
 
-A review that still says `BLOCK` asks `workflows-core:architecture-chapters` §9's question in place of step 6's. The run ends back on `<default>`.
+A review that still says `BLOCK` asks `workflows-core:architecture-chapters` §9's question in place of step 6's, save where there is no `origin`: step 6 then asks nothing, and the report opens with the findings left. The run ends back on `<default>`.
 
 ## Phase 7 — Session maintenance & feedback
 
-Terminal phase. It never interrupts an earlier phase, and it never fails the run. Where `$SPECS_PATH` is not set, it runs nothing but step 4, which says so.
+Terminal phase. It never interrupts an earlier phase, and it never fails the run. Where `$SPECS_PATH` is not set, skip it.
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
@@ -140,14 +146,13 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 Report:
 - the guard line from Phase 0;
 - the foundation: files written, replaced and kept, and the pipeline file or its absence;
-- the radar: how many technologies, those not in `adopt`, those doing the same job, the package files not read, and the file of those left out;
+- the radar, or why there is none: how many technologies, those not in `adopt`, those the architect named, those doing the same job, the package files not read, and the file of those left out;
 - the standards: each with its status and sources; the rules left out over a conflict; every section `not-read`, by name; how many sections were `not-a-rule`, and the file that lists them;
 - **the suggestions:** each pattern and principle with its evidence. None was written; the architect writes one from `templates/`, or leaves it;
 - the test line, the review's verdict and every finding left open, and that no secret scan ran;
 - the pull request's URL, or `committed locally on <branch>` with the commands §11.1 gives, and that the clone is back on `<default>`;
 - the model routing (and any gate override, or `Model routing: bypassed — enforced <id> (flag|env)`);
 - the `Run flags:` line when Phase 0 printed one;
-- the feedback path, or the `Session feedback:` line;
-- the `Specs repo:` outcome line.
+- the feedback path, or the `Session feedback:` line, and the `Specs repo:` outcome line, where `$SPECS_PATH` is set.
 
-Then the next step: `Merge the pull request, pull <root>, and set ARCHITECTURE_REPO_PATH=<root> in your shell profile.` Where the specs repository holds an ARD — `git -C "$SPECS_PATH" ls-tree -r --name-only <its default ref> | grep -cE '/ard(-[^/]*)?\.md$'` prints more than 0 — add: `Then bring in the decisions made so far, in this order: /product-workflows:harvest-decisions in the specs repository, and /product-workflows:promote-decisions and /product-workflows:apply-decisions here.`
+Then the next step: `Merge the pull request, pull <root>, and set ARCHITECTURE_REPO_PATH=<root> in your shell profile.` — with no `origin`, `Merge <branch> into <default>, and set …` in its place. Where the specs repository holds an ARD — `git -C "$SPECS_PATH" ls-tree -r --name-only <its default ref> | grep -cE '/ard(-[^/]*)?\.md$'` prints more than 0 — add: `Then bring in the decisions made so far, in this order: /product-workflows:harvest-decisions in the specs repository, and /product-workflows:promote-decisions and /product-workflows:apply-decisions here.`

@@ -235,7 +235,7 @@ A drafted ADR is checked against §2: given records, its Context opens with the 
 - **The repository's own decision tests.** Where `fitness-functions/` or `tests/` hold test files that read the ADR folder (they name it), run them from `<root>`:
 
   ```
-  uv run --no-project --no-build --quiet --with pytest python -m pytest -q <those files>
+  PYTHONDONTWRITEBYTECODE=1 uv run --no-project --no-build --quiet --with pytest python -m pytest -q -p no:cacheprovider <those files>
   ```
 
   adding a `--with` for each third-party module they import. Where there are none, report `no decision tests found`.

@@ -54,7 +54,7 @@ flowchart TD
 - **`$SPECS_PATH`** (optional): only the session's feedback goes there. A project may set this repository up before it has any specification.
 - **`gh`** (optional): it opens the pull request. On a host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch.
 
-It reads npm, Composer and Python package files, Dockerfiles and Compose files. Others, such as `go.mod` or `pom.xml`, are named as not read. Documents are read as Markdown, plain text or PDF; for a Word file it asks for a PDF export.
+It reads npm, Composer and Python package files, Dockerfiles and Compose files. Others, such as `go.mod` or `pom.xml`, and those in hidden folders, are named as not read; a project with no file it reads gets no radar. You can name a technology no file declares, such as a managed database. A package asked for by a URL is listed without the URL, which can hold a password. Documents are read as Markdown, plain text or PDF; for a Word file it asks for a PDF export.
 
 ## What it produces
 
@@ -69,7 +69,8 @@ Each of these stops the run before anything is written, and says what to do:
 - `INIT_ALREADY_SET_UP` — the repository holds a catalog, a radar or ADRs already;
 - `INIT_RUN_PENDING` — an earlier run's branch is not merged: merge it, or delete it to start over;
 - `INIT_NOT_CLEAN`, `INIT_WRONG_BRANCH` — uncommitted files, or a checkout off the default branch;
-- `INIT_PUSH_FIRST` — the remote is empty, or lacks commits the default branch holds;
+- `INIT_PUSH_FIRST`, `INIT_PULL_FIRST` — the remote is empty or lacks commits of the default branch, or holds some this clone lacks;
+- `INIT_NEEDS_ORIGIN` — the remote has another name than `origin`;
 - a session not on Opus, Fable or Mythos, unless you override.
 
 A repository that holds other files, such as code, asks first and recommends a new one. A failing test stops the run on its branch, with the parts already committed left there. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.

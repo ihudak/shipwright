@@ -162,7 +162,7 @@ A run whose answers settle items with no edit at all still writes the ledger, on
 
 ## 8. Check — `dispatch-chapter-reviewer`
 
-1. **The repository's tests, all of them:** `uv run --no-project --no-build --quiet --with pytest python -m pytest -q <every test file under tests/ or fitness-functions/>`, run from `<root>` with `SPECS_PATH` set, a `--with` added for each third-party module they import. `workflows-core:architecture-promotion` §10 runs only the tests that name the ADR folder; this run edits what the others hold. Its rules on a failure, on a repository with no tests and on a missing `uv` apply here as they stand.
+1. **The repository's tests, all of them:** `PYTHONDONTWRITEBYTECODE=1 uv run --no-project --no-build --quiet --with pytest python -m pytest -q -p no:cacheprovider <every test file under tests/ or fitness-functions/>`, which leaves nothing in the clone, run from `<root>` with `SPECS_PATH` as the run has it, a `--with` added for each third-party module they import. `workflows-core:architecture-promotion` §10 runs only the tests that name the ADR folder; this run edits what the others hold. Its rules on a failure, on a repository with no tests and on a missing `uv` apply here as they stand.
 2. **The review:**
 
 ```
@@ -213,15 +213,17 @@ Its answer is long, and may arrive as the path of a file that holds it: read tha
 ### 10.2 Approve
 
 1. **Conflicts first**, one question each, both sides quoted: `choices: ["Follow the first", "Follow the second", "Leave the rule out"]`. The rule chosen goes into the standard the planner named, worded by the run and shown with the rest.
-2. **The list:** `<n>. <id> — <title>: <its Rule> (<how many> rules, from <sources>)`, then the counts of sections by `result`, every `not-read` section by name, the `not-a-rule` ones in a file whose path is given, and the planner's `notes`.
+2. **The list:** `<n>. <id> — <title>: <its Rule> (<how many> rules, from <sources>)`, then the counts of sections by `result`, every `not-read` section by name, the `not-a-rule` ones, and those whose `reason` names something left out, in a file whose path is given, and the planner's `notes`.
 3. **The reply**, in prose: `Reply by number: active <n,…> — binding from the day this merges; draft <n,…> — kept, and binding nobody yet; change <n> — <what>; leave out <n,…>. "all active" takes every row. A row you leave unnamed is left out.`
 4. **Each kept standard in full**, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), then `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave all standards out"]`. A change is reworded and shown again.
 
-Each is then written as shown, its `status` as answered, with its catalog entry: `id`, `type`, `title`, `status`, `path` and `tags`, as the file's frontmatter has them.
+**With no standard kept** — none was drafted, every row was left out, or the last question was answered *Leave all standards out* — nothing is written, §10.3 is skipped and nothing is committed; the suggestions, the notes and the coverage still go to the report.
+
+Otherwise each is written as shown, its `status` as answered, with its catalog entry: `id`, `type`, `title`, `status`, `path` and `tags`, as the file's frontmatter has them.
 
 ### 10.3 Check — `dispatch-standards-reviewer`
 
-The repository's tests, as §8 step 1 runs them. Then §8 step 2's dispatch, with `documents: [<absolute path>, …]` in place of `ledger_plan`, `specs_root` and `specs_ref`, and `plan_file` holding the approved standards, the whole `coverage` and the architect's answers. §8's fix cycle applies as it stands, save that there is no ledger to correct.
+The repository's tests, as §8 step 1 runs them. Then §8 step 2's dispatch, with `documents: [<absolute path>, …]` in place of `ledger_plan`, `specs_root` and `specs_ref`, and `plan_file` holding the approved standards in full, the planner's whole `coverage` and `notes`, and what the architect answered to each row. §8's fix cycle applies as it stands, save that there is no ledger to correct.
 
 ## Invariants
 

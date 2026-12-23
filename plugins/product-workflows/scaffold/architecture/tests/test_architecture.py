@@ -105,7 +105,8 @@ def test_radar(catalog):
 def test_cited_ids_exist(catalog):
     known = {entry["id"] for entry in catalog}
     for path in artifacts() + ["README.md", "CONTRIBUTING.md", "GLOSSARY.md"] + ([RADAR] if (ROOT / RADAR).exists() else []):
-        lost = sorted(set(CITED.findall(read(path))) - known)
+        text = re.sub(r"§\s*\S+", "", read(path))  # a section of another document can be numbered like an artifact here
+        lost = sorted(set(CITED.findall(text)) - known)
         assert not lost, f"{path} cites {lost}, which index.yaml does not hold"
 
 

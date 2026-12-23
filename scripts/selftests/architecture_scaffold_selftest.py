@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SCRIPT = os.path.join(ROOT, "plugins", "product-workflows", "scripts", "architecture-init.py")
 ANSWERS = {"project": "Müller & Søn's: \"One\"", "approver": "The architect", "date": "2026-12-23"}
 STD = "standards/api/STD-API-001-lists.md"
-CHAPTER = '---\nid: STD-API-001\ntitle: "Lists: every one pages"\ntype: standard\nstatus: %s\ntags: [api]\nsources: ["Contract § 3"]\n---\n# STD-API-001: Lists: every one pages\n\n**Rule:** Every list pages (Contract § 3).\n'
+CHAPTER = '---\nid: STD-API-001\ntitle: "Lists: every one pages"\ntype: standard\nstatus: %s\ntags: [api]\nsources: ["Contract § REF-012", "Contract § 3"]\n---\n# STD-API-001: Lists: every one pages\n\n**Rule:** Every list pages (Contract § 3, § PRI-104).\n'
 ENTRY = '  - id: STD-API-001\n    type: standard\n    title: "Lists: every one pages"\n    status: active\n    path: %s\n    tags: [api]\n' % STD
 
 INVENTORY = {"repos": [{"name": "acme-api", "commit": "abc1234", "date": "2026-12-20"}],
