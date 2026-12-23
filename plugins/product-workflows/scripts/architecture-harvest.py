@@ -12,7 +12,9 @@ standard library only.
 
 <root> is the specs repository's top level. Every input — the ARDs, the files that
 cite their decisions and the records already written — is read from <ref> with git,
-never from the working tree, so an uncommitted or unmerged ARD is never harvested.
+never from the working tree, so an uncommitted or unmerged ARD is never harvested. git-read.py,
+the copy beside this file, makes each read, so none runs a program the repository's configuration
+names or fetches anything: a partial clone that lacks what a read needs stops the run.
 The plan prints as JSON; without --dry-run it is also written into
 <root>/architecture/ in the working tree, and never outside it. Nothing is ever deleted.
 --pending-kb lists the kb/ branches not yet on <ref> — neither its ancestors nor carrying an
@@ -29,6 +31,8 @@ error). --selftest builds its fixtures in temporary repositories at run time.
 
 import argparse
 import contextlib
+import functools
+import importlib.util
 import io
 import json
 import os
@@ -37,6 +41,18 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+
+
+
+def _load(name):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GR = _load("git-read")
 
 KB = "architecture"
 EXCLUDED_DIRS = {"revisions", "dev-workflows", "attachments"}  # and any *-import/ folder: a tracker export
@@ -74,37 +90,103 @@ def problem(kind, path, line, detail):
     return {"kind": kind, "file": path, "line": line, "detail": detail}
 
 
-def git(root, *args):
-    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if r.returncode != 0:
-        raise Abort("git %s: %s" % (" ".join(args), r.stderr.decode("utf-8", "replace").strip()))
-    return r.stdout.decode("utf-8", "replace")
+def quoted(text):
+    """What git said, on one line, without the addresses in it: a remote's can hold a credential."""
+    return re.sub(r"\S*://.*@\S*|\S*(?:://|@)\S*", "<an address>", " ".join(text.split()))
+
+
+@functools.cache
+def inert(root, precompose=None):
+    """The inert read of the repository at <root>, built once a run, since nothing here changes a repository's
+    configuration, HEAD or checkout. <precompose> sets core.precomposeunicode for it, "true" or "false": in the variable
+    git hands its own -c settings on in, which every version of git reads."""
+    env = dict(os.environ)
+    if precompose:
+        env["GIT_CONFIG_PARAMETERS"] = (env.get("GIT_CONFIG_PARAMETERS", "") + " 'core.precomposeunicode=%s'" % precompose).strip()
+    try:
+        return GR.inert(root, env)
+    except GR.NotRun as e:
+        raise Abort("%s: git is not run there: %s" % (root, quoted(str(e))))
+
+
+def partial(root):
+    """Whether the clone may lack objects it knows of. Listed whole and matched here: git matches a pattern of keys in the
+    caller's locale, and misses a name that is not in it."""
+    r = GR.run(inert(root), "config", "-z", "--name-only", "--list", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return any(k == b"extensions.partialclone" or k.startswith(b"remote.") and k.endswith(b".promisor") for k in r.stdout.split(b"\0"))
+
+
+def git_bytes(root, *args, settings=(), none=None):
+    """What `git <args>` prints in <root>, or None where it exits with <none>, the code by which that command says there is
+    nothing. Any other failure stops the run: what was not read is never taken for what is not there."""
+    r = GR.run(inert(root), *args, settings=("-c", "core.quotePath=false", *settings), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if none is not None and r.returncode == none:
+        return None
+    if r.returncode:
+        why = "; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter" if partial(root) else ""
+        raise Abort("git %s: %s%s" % (" ".join(args), quoted(r.stderr.decode("utf-8", "replace")) or "exit %d" % r.returncode, why))
+    return r.stdout
+
+
+def git(root, *args, settings=(), none=None):
+    out = git_bytes(root, *args, settings=settings, none=none)
+    return None if out is None else out.decode("utf-8", "replace")
+
+
+def changes(root, precompose=None):
+    """What a plain status lists, each new file by itself, and which of it is in doubt, as git-read.py's changes() gives them."""
+    try:
+        return GR.changes(inert(root, precompose), untracked="all")
+    except GR.NotRun as e:
+        raise Abort("%s: its status could not be read: %s" % (root, quoted(str(e))))
+
+
+def commit_of(root, ref):
+    """The full sha of the commit <ref> names, or None where it names none."""
+    out = git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}", none=1)
+    return out.strip() if out else None
+
+
+def check_top(root):
+    """Stop where <root> is not a repository's top level."""
+    if not os.path.isdir(root):
+        raise Abort("%s is not a directory" % root)
+    inert(root)  # its own failure is not that there is no repository
+    try:
+        top = git(root, "rev-parse", "--show-toplevel").rstrip("\n")
+    except Abort as e:
+        raise Abort("%s is not a git repository this can read: %s" % (root, e))
+    if os.path.realpath(top) != os.path.realpath(root):
+        raise Abort("%s is not its repository's top level (%s is)" % (root, top))
 
 
 def resolve(root, ref):
     """The full sha <ref> names, once <root> is proven to be a repository's top level."""
-    if not os.path.isdir(root):
-        raise Abort("%s is not a directory" % root)
-    try:
-        top = git(root, "rev-parse", "--show-toplevel").strip()
-    except Abort:
-        raise Abort("%s is not a git repository" % root)
-    if os.path.realpath(top) != os.path.realpath(root):
-        raise Abort("%s is not its repository's top level (%s is)" % (root, top))
-    try:
-        return git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}").strip()
-    except Abort:
+    check_top(root)
+    sha = commit_of(root, ref)
+    if not sha:
         raise Abort("unknown ref %s" % ref)
+    return sha
 
 
 def list_files(root, sha):
     return [p for p in git(root, "ls-tree", "-r", "-z", "--name-only", sha).split("\0") if p]
 
 
+# git on macOS otherwise composes each argument, so a path a tree holds decomposed, handed back as `ls-tree` printed it,
+# names nothing. Only for a path in a tree: a call that reads the work tree needs the setting on, or every such name is
+# untracked.
+AS_SPELLED = ("-c", "core.precomposeunicode=false")
+
+
 def read(root, sha, path):
-    # git on macOS otherwise composes each argument, so a path a tree holds decomposed, handed back as `ls-tree` printed
-    # it, names nothing. Only here: a call that reads the work tree needs the setting on, or every such name is untracked.
-    return git(root, "-c", "core.precomposeunicode=false", "show", "%s:%s" % (sha, path))
+    return git(root, "show", "%s:%s" % (sha, path), settings=AS_SPELLED)
+
+
+def entry(root, rev, path):
+    """What <rev> holds at <path>, "<mode> <type> <object>", or None where it holds nothing there. ls-tree fails on a folder
+    a partial clone lacks, where git's other tests answer as they do for a path that is not there."""
+    return git(root, "ls-tree", "-z", "--full-tree", rev, "--", path, settings=AS_SPELLED).partition("\t")[0] or None
 
 
 def natural(s):
@@ -656,30 +738,30 @@ def harvest(root, ref, layout="vi", write=False):
     return plan
 
 
-def tree(root, rev):
-    r = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", "%s:%s" % (rev, KB)],
-                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    return r.stdout.decode().strip() if r.returncode == 0 else None
+def unmerged(root, sha, *patterns):
+    """The refs under <patterns> that <sha> does not contain. git leaves out of the list, with exit 0, one whose commit this
+    clone does not hold; that stops the run."""
+    def refs(*which):
+        return git(root, "for-each-ref", "--format=%(refname)", *which, *patterns).split()
+    out = refs("--no-merged", sha)
+    lost = sorted(set(refs()) - set(out) - set(refs("--merged", sha)))
+    if lost:
+        raise Abort("%s names a commit this clone does not hold" % lost[0])
+    return out
 
 
 def pending_kb(root, ref):
     """The kb/ branches not yet on <ref>: neither an ancestor of it, nor carrying an architecture/ tree
     some commit of <ref> has held — a squash or rebase merge lands the tree without the ancestry."""
     sha = resolve(root, ref)
-    landed = {tree(root, c) for c in git(root, "log", "--format=%H", sha, "--", KB).split()}
+    # rev-list, not log, which under an operator's log.follow follows the folder as a file and leaves commits out
+    landed = {entry(root, c, KB) for c in git(root, "rev-list", sha, "--", KB).split()} - {None}
     pending = []
     # The full ref, read and named as such: a short name is heads/kb/... where a tag shares it, and as a revision a
     # bare name resolves to that tag. Each is printed as its branch -- kb/..., or origin/kb/... for a remote one.
-    for full in git(root, "for-each-ref", "--format=%(refname)", "refs/heads/kb", "refs/remotes/origin/kb").split("\n"):
-        if not full:
-            continue
-        b = full[len("refs/heads/"):] if full.startswith("refs/heads/") else "origin/" + full[len("refs/remotes/origin/"):]
-        if subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", full, sha],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-            continue
-        t = tree(root, full)
-        if t is None or t not in landed:
-            pending.append(b)
+    for full in unmerged(root, sha, "refs/heads/kb", "refs/remotes/origin/kb"):
+        if entry(root, full, KB) not in landed:
+            pending.append(full[len("refs/heads/"):] if full.startswith("refs/heads/") else "origin/" + full[len("refs/remotes/origin/"):])
     return pending
 
 

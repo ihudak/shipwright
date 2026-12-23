@@ -30,16 +30,18 @@ false while any included slice is stale -- or {"basis": "none", "reason": "no-re
 path -- "no-record" where it holds none -- and with --working-copy too the working copy's: the proposal
 a run wrote and has not handed off. With --ref and no --working-copy, where the commit holds the
 proposal, "working_copy" is "same" where its working copy is the commit's, "current" where it differs
-and its own record reads current at the commit (a re-priced proposal not yet landed), else "other". A
+and its own record reads current at the commit (a re-priced proposal not yet landed), "unread" where a
+filter covers it, so that whether it differs cannot be told, else "other". A
 record line whose path names no file under the folder on every system is never opened: it is no
 input's, so it reads "removed".
 land: writes each input the ref holds to <into>, at its path relative to the folder -- an umbrella's
 included slices' prd.md with them -- and prints {"commit", "landed", "not_landed", "not_regular",
-"differs", "unrecordable"}: the commit the ref named, then paths relative to the specs root -- what it
+"differs", "unread", "unrecordable"}: the commit the ref named, then paths relative to the specs root -- what it
 wrote, each input the working tree holds that the ref holds nothing for, each entry the ref holds as no
 regular file (a symbolic link or a submodule) at a working-tree input's path or a folder above it, each
-it wrote whose working copy is absent or differs, and each entry the ref or the working tree holds where
-an input would be whose path names no file under the folder on every system.
+it wrote whose working copy is absent or differs, each whose working copy a filter covers, so that
+whether it differs cannot be told ("Filters", below), and each entry the ref or the working tree holds
+where an input would be whose path names no file under the folder on every system.
 slices: settles the slices of the BRD folder the working tree holds -- the ones brd-proposal's walk
 walks -- against those the ref's commit holds, landing and recording nothing, and prints {"commit",
 "slices"}, the working tree's; one only the commit holds cannot run ("slices not checked out:").
@@ -58,13 +60,24 @@ The input sets and the record's grammar are the plugin's proposal-format referen
 ids are git blob ids -- `git hash-object` ids for a working-tree file -- so one content checked out
 with CRLF or with LF hashes alike inside a repository. Python standard library only.
 
+Git is read through git-read.py, the copy beside this file, which runs no program the repository's
+configuration names and fetches nothing: where a partial clone lacks what a read needs, the script
+cannot run.
+
+Filters: git-lfs or another filter driver decides what git stores of a file it covers, and it is not
+run. Of such a file the id is the one the index holds, where nothing wrote the file since git last
+looked at it; any other cannot be identified, and record and check cannot run. A baseline outside the
+specs root is identified by its content with no filter applied; nothing compares that id.
+
 Exit 0: it ran -- a stale or recordless proposal is a result. Exit 2: it could not run; the cause is
 on stderr.
 """
 
 import argparse
 import errno
+import functools
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -971,7 +984,7 @@ def case_a_non_git_tree_falls_back_to_the_working_tree(tmp):
     assert check(specs, prop, None, ref="origin/main")["changed"] == ["grounding/link.md", "prd.md"]
     into = os.path.join(tmp, "landed")
     assert land(specs, folder, None, [], "origin/main", into) == {"commit": None, "landed": [], "not_landed": [],
-                                                                  "not_regular": [], "differs": [], "unrecordable": []}
+                                                                  "not_regular": [], "differs": [], "unread": [], "unrecordable": []}
     assert not os.path.exists(into), "a non-git tree has no other copy, so nothing is written"
 
 
@@ -1597,6 +1610,64 @@ def _recordable(paths):
                              % (path, why))
 
 
+def _load(name):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GR = _load("git-read")
+
+
+def _quoted(text):
+    """What git said, on one line, without the addresses in it: a remote's can hold a credential.
+    architecture-harvest.py's quoted() is the same rule."""
+    return re.sub(r"\S*://.*@\S*|\S*(?:://|@)\S*", "<an address>", " ".join(text.split()))
+
+
+def _asked(call, *args, **kw):
+    """The answer of one of git-read.py's functions; its refusal is this script's."""
+    try:
+        return call(*args, **kw)
+    except GR.NotRun as e:
+        raise Unrunnable("git was not read: " + _quoted(str(e)))
+
+
+@functools.cache
+def _open(specs):
+    """The inert read of the repository the specs root is in, built once a run, which changes nothing there.
+    Pathspecs are read literally; git refuses the variable that says so beside another of its kind."""
+    env = {key: value for key, value in os.environ.items() if not key.endswith("_PATHSPECS")}
+    return _asked(GR.inert, specs, dict(env, GIT_LITERAL_PATHSPECS="1"))
+
+
+def _covered(specs, paths):
+    """Those of the paths, relative to the specs root, that a filter driver of the configuration applies to; none on
+    a specs root that is in no repository, where git applies none."""
+    read = _open(specs)
+    return _asked(GR.filtered, read, paths) if paths and read.drivers and _in_repository(specs) else []
+
+
+def _held(specs, paths):
+    """{path: the blob id the index holds} for each of the paths, relative to the specs root, that is a regular
+    file there and was not written since git last looked at it: what git stores of it, with no filter to ask."""
+    if not paths:
+        return {}
+    spec = ["./" + path for path in paths]
+    records, _ = _asked(GR.changes, _open(specs), *spec, untracked="no")
+    moved = {name for xy, names in records if xy[1] != " " for name in names}
+    top, listed = _git_out(specs, "rev-parse", "--show-prefix").rstrip("\n"), {}
+    for item in _git_out(specs, "ls-files", "-s", "-v", "-z", "--full-name", "--", *spec, binary=True).split(b"\0"):
+        head, _, name = item.partition(b"\t")
+        fields = head.decode("ascii").split()
+        # H: a file status looks at, as it does not at one marked assume-unchanged or skip-worktree; 0: no conflict
+        if len(fields) == 4 and fields[0] == "H" and fields[1] in ("100644", "100755") and fields[3] == "0":
+            listed[os.fsdecode(name)] = fields[2]
+    return {path: listed[top + path] for path in paths if top + path in listed and top + path not in moved}
+
+
 def hash_ids(specs, inputs):
     """{record path: git hash-object id} for {record path: absolute path}."""
     _recordable(inputs)
@@ -1605,35 +1676,58 @@ def hash_ids(specs, inputs):
     keys = sorted(inputs)
     # Paths as arguments, never --stdin-paths: git reads those relative to the repository's top level
     # rather than to -C, which breaks a specs root below it.
-    paths = [os.path.relpath(inputs[key], specs) for key in keys]
-    paths = [inputs[key] if rel.startswith("..") else rel for key, rel in zip(keys, paths)]
-    try:
-        run = subprocess.run(["git", "-C", specs, "hash-object", "--", *paths],
-                             capture_output=True, text=True, encoding="utf-8")
-    except FileNotFoundError:
-        raise Unrunnable("git is not installed -- the record's ids are git hash-object ids")
-    ids = run.stdout.split()
-    if run.returncode != 0 or len(ids) != len(keys):
-        raise Unrunnable("git hash-object failed: " + (run.stderr.strip() or "no output"))
-    return dict(zip(keys, ids))
+    paths = [os.path.relpath(inputs[key], specs).replace(os.sep, "/") for key in keys]
+    paths = [inputs[key] if path.startswith("../") else path for key, path in zip(keys, paths)]
+    # hash-object would run the driver, and under the inert read it answers with an id git does not record
+    ids = dict.fromkeys(_covered(specs, [path for path in paths if not os.path.isabs(path)]))
+    ids.update(_held(specs, list(ids)))
+    lost = [path for path in ids if ids[path] is None]
+    if lost:
+        raise Unrunnable("cannot identify %s: a filter (git-lfs or another) decides what git stores of it, no filter is "
+                         "run here, and the file was written since git last looked at it, or is not tracked -- commit it, "
+                         "and run this again" % lost[0])
+    rest = [path for path in paths if path not in ids]
+    if rest:
+        run = _git_run(specs, "hash-object", "--", *rest)
+        said = run.stdout.decode("ascii", "replace").split()
+        if run.returncode != 0 or len(said) != len(rest):
+            raise Unrunnable("git hash-object failed: " + (_quoted(run.stderr.decode("utf-8", "replace")) or "no output"))
+        ids.update(zip(rest, said))
+    return {key: ids[path] for key, path in zip(keys, paths)}
 
 
 # ---- the ref: the inputs as a commit holds them ----
 
-def _git_out(specs, *args, binary=False):
-    """git's standard output, run against the specs root with pathspecs read literally."""
+def _git_run(specs, sub, *args, env=None):
+    read = _open(specs)
     try:
-        run = subprocess.run(["git", "--literal-pathspecs", "-C", specs, *args], capture_output=True)
+        return subprocess.run(GR.argv(read, sub, *args), env={**read.env, **(env or {})}, stdin=subprocess.DEVNULL,
+                              capture_output=True)
     except FileNotFoundError:
-        raise Unrunnable("git is not installed -- --ref reads the inputs as a commit holds them")
+        raise Unrunnable("git is not installed -- the record's ids are git's")
+
+
+def _git_out(specs, *args, binary=False):
+    """git's standard output, run against the specs root."""
+    run = _git_run(specs, *args)
     if run.returncode != 0:
-        raise Unrunnable("git %s failed: %s" % (args[0], run.stderr.decode("utf-8", "replace").strip() or "no output"))
+        raise Unrunnable("git %s failed: %s%s" % (args[0], _quoted(run.stderr.decode("utf-8", "replace")) or "no output",
+                                                  _partial(specs)))
     if binary:
         return run.stdout
     try:
         return run.stdout.decode("utf-8")
     except UnicodeDecodeError:
         raise Unrunnable("git %s printed a file name that is not UTF-8, which cannot sit in the record" % args[0])
+
+
+def _partial(specs):
+    """What to add to a failure where the clone may lack what the read needed. The keys are matched here, since git
+    matches a pattern in the caller's locale, and misses a name that is not in it."""
+    keys = _git_run(specs, "config", "-z", "--name-only", "--list").stdout.split(b"\0")
+    if any(key == b"extensions.partialclone" or key.startswith(b"remote.") and key.endswith(b".promisor") for key in keys):
+        return "; this partial clone may not have fetched it, and nothing is fetched here: make a full clone, without --filter"
+    return ""
 
 
 def _z(out):
@@ -1643,21 +1737,23 @@ def _z(out):
 def _commit_at(specs, ref):
     """The commit --ref names, or None where the specs root is no git work tree: there is no other copy
     there, and the working tree is read instead."""
-    if ref is None:
-        return None
-    try:
-        run = subprocess.run(["git", "-C", specs, "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True)
-    except FileNotFoundError:
-        raise Unrunnable("git is not installed -- --ref reads the inputs as a commit holds them")
-    if run.returncode != 0 or run.stdout.strip() != "true":
+    if ref is None or not _in_repository(specs):
         return None
     if ref.startswith("-"):
         raise Unrunnable("--ref %s is not a ref" % ref)
-    run = subprocess.run(["git", "-C", specs, "rev-parse", "--verify", "--quiet", ref + "^{commit}"],
-                         capture_output=True, text=True)
+    run = _git_run(specs, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     if run.returncode != 0 or not run.stdout.strip():
         raise Unrunnable("--ref %s names no commit in %s" % (ref, specs))
-    return run.stdout.strip()
+    return run.stdout.decode("ascii").strip()
+
+
+def _in_repository(specs):
+    """Whether the specs root is in a git work tree. A repository git does not read -- another user's, or one whose
+    configuration or .git file is broken -- is not taken for none: the script cannot run."""
+    run = _git_run(specs, "rev-parse", "--is-inside-work-tree", env={"LC_ALL": "C"})
+    if run.returncode != 0 and b"not a git repository (or any" not in run.stderr:
+        raise Unrunnable("git does not read %s: %s" % (specs, _quoted(run.stderr.decode("utf-8", "replace"))))
+    return run.stdout.strip() == b"true"
 
 
 class RefTree:
@@ -1808,23 +1904,28 @@ def settle(specs, folder, brd_key, ref=None):
 
 
 def _differs(specs, commit, paths):
-    """The specs-relative paths in {path: blob id at commit} whose working copy is absent or other
-    than the commit's -- phase-handoff section 3.2's worktree test: git's own diff for a tracked path,
-    so a CRLF checkout or a clean filter reads as the same content; for an untracked one, which diff
-    reads as deleted whatever its bytes, a symlink or a non-file differs, and a file by its id."""
+    """Of the specs-relative paths in {path: blob id at commit}: (those whose working copy is absent or other
+    than the commit's, those a filter covers whose working copy cannot be told from it) -- phase-handoff section
+    3.2's worktree test: git's own diff for a tracked path, so a CRLF checkout reads as the same content; for an
+    untracked one, which diff reads as deleted whatever its bytes, a symlink or a non-file differs, and a file by
+    its id."""
     if not paths:
-        return set()
+        return set(), set()
     spec = ["./" + path for path in sorted(paths)]
     untracked = set(_z(_git_out(specs, "ls-files", "--others", "-z", "--", *spec)))
     tracked = ["./" + path for path in sorted(paths) if path not in untracked]
-    out = set()
+    out = set(untracked)
     if tracked:
         out.update(_z(_git_out(specs, "diff", "--name-only", "--relative", "--no-renames", "-z", commit, "--", *tracked)))
-    for path in untracked:
-        where = os.path.join(specs, path)
-        if os.path.islink(where) or not os.path.isfile(where) or hash_ids(specs, {path: where})[path] != paths[path]:
-            out.add(path)
-    return out & set(paths)
+    out &= set(paths)
+    files = {path for path in out if os.path.isfile(os.path.join(specs, path)) and not os.path.islink(os.path.join(specs, path))}
+    # the diff read these with no filter, so for them the index says what git stores, where it can
+    covered = _covered(specs, sorted(files))
+    held = _held(specs, covered)
+    unread = set(covered) - set(held)
+    ids = {**{path: held[path] for path in held}, **hash_ids(specs, {path: os.path.join(specs, path)
+                                                                    for path in (files & untracked) - set(covered)})}
+    return {path for path in out - unread if ids.get(path) != paths[path]}, unread
 
 
 def render(ids, excluded=(), baseline=None):
@@ -1973,15 +2074,15 @@ def land(specs, folder, brd_key, excluded, ref, into, included=None):
     slices' prd.md beside its set, which brd-proposal Phase 6 reads -- and name, relative to the specs
     root, what landed, each working-tree input the ref holds nothing for, each entry the ref holds as
     no regular file at a working-tree input's path or above it, each landed input whose working
-    copy is absent or differs, and each entry the ref or the working tree holds where an input would be,
-    whose name no proposal can record on every system (_inputs_only). A specs root that is no git work tree has no other copy: nothing is
+    copy is absent or differs, each whose working copy a filter covers and cannot be compared, and each
+    entry the ref or the working tree holds where an input would be, whose name no proposal can record on every system (_inputs_only). A specs root that is no git work tree has no other copy: nothing is
     written and nothing named."""
     specs, folder = os.path.realpath(specs), os.path.realpath(folder)
     _under(specs, folder)
     _slice_sets(brd_key, excluded, included)
     commit = _commit_at(specs, ref)
     if not commit:
-        return {"commit": None, "landed": [], "not_landed": [], "not_regular": [], "differs": [], "unrecordable": []}
+        return {"commit": None, "landed": [], "not_landed": [], "not_regular": [], "differs": [], "unread": [], "unrecordable": []}
     tree = RefTree(specs, commit, folder)
     if brd_key:
         at_ref = _ref_umbrella(tree, brd_key, _settle(folder, tree, brd_key, excluded, included))
@@ -2010,11 +2111,13 @@ def land(specs, folder, brd_key, excluded, ref, into, included=None):
                     if any(path == entry or path.startswith(entry + "/") for path in on_disk))
     covered = {path for path in on_disk for entry in others if path == entry or path.startswith(entry + "/")}
     own = tree.prefix
+    differs, unread = _differs(specs, commit, {own + path: oid for path, oid in at_ref.items()})
     return {"commit": commit,
             "landed": sorted(own + path for path in at_ref),
             "not_landed": sorted(own + path for path in on_disk if path not in at_ref and path not in covered),
             "not_regular": [own + entry for entry in others],
-            "differs": sorted(_differs(specs, commit, {own + path: oid for path, oid in at_ref.items()})),
+            "differs": sorted(differs),
+            "unread": sorted(unread),
             "unrecordable": sorted(own + path for path in set(bad) | set(bad_on_disk))}
 
 
@@ -2109,9 +2212,11 @@ def _blob_at(specs, commit, rel):
 def _working_copy(specs, proposal, rel, oid, brd_key, commit):
     """The proposal's working copy against the commit's, by phase-handoff section 3.2's worktree test:
     "same" where it is the commit's; "current" where it differs and its own record reads current at the
-    commit -- a re-priced proposal not yet landed, which landing makes the commit's; "other" otherwise."""
-    if not _differs(specs, commit, {rel: oid}):
-        return "same"
+    commit -- a re-priced proposal not yet landed, which landing makes the commit's; "unread" where a filter
+    covers it, so that whether it differs cannot be told; "other" otherwise."""
+    differs, unread = _differs(specs, commit, {rel: oid})
+    if not differs:
+        return "unread" if unread else "same"
     if _plain_file(proposal):
         try:
             own = _check_text(specs, os.path.dirname(proposal), _read(proposal), brd_key, commit)

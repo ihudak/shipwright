@@ -223,8 +223,9 @@ def _numbered(base):
 
 def git_files(root):
     """The files of the work tree: tracked and untracked, ignored ones left out, those that stand on disk."""
-    out = H.git(root, "ls-files", "-z", "-co", "--exclude-standard")
-    return sorted({p for p in out.split("\0") if p and os.path.isfile(os.path.join(root, p))})
+    # The new ones as a status lists them: that stops where a partial clone lacks an ignore file, and ls-files goes on
+    new = [p for xy, paths in H.changes(root)[0] if xy == "??" for p in paths]
+    return sorted({p for p in H.git(root, "ls-files", "-z").split("\0") + new if p and os.path.isfile(os.path.join(root, p))})
 
 
 def _shown(text):
@@ -256,7 +257,7 @@ def _specs_name(specs):
     if not path:
         return None
     # some forges put a word of their own into the path of one kind of URL and not of the other
-    web = re.match(r"https?:", H.git(specs, "config", "--get", "remote.origin.url").strip(), re.I)
+    web = re.match(r"https?:", H.git(specs, "config", "--get", "remote.origin.url", none=1).strip(), re.I)
     return re.sub(r"^scm/(?=[^/]+/)|(?<=/)_git/" if web else r"^v3/(?=[^/]+/)", "", path.lower())
 
 
@@ -680,16 +681,15 @@ def _over(e, by):
 
 
 def _repo_path(arch):
-    """`<owner>/<repository>` of origin, or None. The URL can hold a credential, so it is read here and never shown."""
-    try:
-        url = H.git(arch, "config", "--get", "remote.origin.url").strip()
-    except Abort:
-        return None
-    if re.match(r"[./~\\]|file:|[A-Za-z]:[\\/]", url, re.I):
+    """`<owner>/<repository>` of origin, or None. The URL can hold a credential, so it is read here and never shown: a path
+    with an `@` or a `:` in it is none, since a credential written out of its place leaves one."""
+    url = (H.git(arch, "config", "--get", "remote.origin.url", none=1) or "").strip()
+    if not url or re.match(r"[./~\\]|file:|[A-Za-z]:[\\/]", url, re.I):
         return None  # a folder of this machine
     url = re.sub(r"[?#].*$", "", url)
     path = re.sub(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*/", "", url) if "://" in url else url.rsplit(":", 1)[-1]
-    return re.sub(r"\.git$", "", path.strip("/")) or None
+    path = re.sub(r"\.git$", "", path.strip("/"))
+    return path if path and not re.search("[@:]", path) else None
 
 
 def _names_artifact(word, target, known):
@@ -725,10 +725,7 @@ def _reviews(text, known):
 
 
 def _ledger_at(arch, sha):
-    try:
-        return H.read(arch, sha, LEDGER)
-    except Abort:
-        return None
+    return H.read(arch, sha, LEDGER) if H.entry(arch, sha, LEDGER) else None
 
 
 def _pending(arch, sha):
@@ -745,17 +742,14 @@ def _pending(arch, sha):
         return kept[ref]
 
     def fork(ref):
-        try:
-            return H.git(arch, "merge-base", sha, ref).split()[0]
-        except (Abort, IndexError):
-            return None
+        return ((H.git(arch, "merge-base", sha, ref, none=1) or "").split() or [None])[0]
     now, out = held(sha), []
-    for full in H.git(arch, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/heads", "refs/remotes/origin").split():
+    for full in H.unmerged(arch, sha, "refs/heads", "refs/remotes/origin"):
         if full == "refs/remotes/origin/HEAD":
             continue
         at = fork(full)
         has, had = held(full), held(at)
-        since = [held(c) for c in H.git(arch, "log", "--format=%H", at + ".." + sha if at else sha, "--", LEDGER).split()]
+        since = [held(c) for c in H.git(arch, "rev-list", at + ".." + sha if at else sha, "--", LEDGER).split()]
         put = {k: e for k, e in has.items() if had.get(k) != e and not any(h.get(k) == e for h in since)}
         gone = {k for k in had if k not in has and k in now and not any(k not in h for h in since)}
         if put or gone:
