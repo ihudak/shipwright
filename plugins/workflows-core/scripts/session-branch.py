@@ -2425,6 +2425,13 @@ def _undo_partial(root, old, tip):
                     ":(literal)" + path, check=False)
             if r.returncode != 0:
                 raise NotRun(quoted(r.stderr))
+            # Many a git, Debian's and Ubuntu's among them, compares times by whole seconds: a file put back within the
+            # second of the one its index entry records, with that one's size and inode, passes for it, and the refresh
+            # that follows leaves the entry its old times, by which _stat_equal calls the file changed. Two seconds
+            # back, it is read again.
+            full = os.path.join(root, path)
+            st = os.lstat(full)
+            os.utime(full, ns=(st.st_atime_ns, st.st_mtime_ns - 2 * 10 ** 9), follow_symlinks=False)
 
     def put(path, mode):
         if mode is not None and filtered_paths(root, [path]):  # by an attributes file put back before it

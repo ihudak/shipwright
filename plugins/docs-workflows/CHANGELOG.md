@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.59.0] — 2026-12-23
 
-With `workflows-core` 1.132.2 and `dev-workflows` 4.76.3, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.
+With `workflows-core` 1.132.3 and `dev-workflows` 4.76.3, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.
 
 **None of this has been run live on a real project.** The scripts passed their own tests, and the commands' calls were run on scratch repositories, with no agent taking part.
 
