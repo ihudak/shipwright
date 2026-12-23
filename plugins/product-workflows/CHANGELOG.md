@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.104.5] — 2026-12-23
+
+You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: `preload-context.sh`, the hook that reads each prompt, ran a `json.py` lying in the folder the session works in.** Python started as it was imports from the working folder first, and the hook starts it before it tests which command was typed. So any prompt in a repository that holds such a file, a cloned one included, was enough. It now passes `-I`, which leaves the folder out. `workflows-core` 1.129.2 and `dev-workflows` 4.75.4 fix the same in a hook of their own; update them together.
+
 ## [3.104.4] — 2026-12-23
 
 ### Fixed

@@ -68,7 +68,8 @@ about which nothing is recorded because this clone cannot place their last sight
 absent and no squash found after it: one of the finding's unit, or, for a finding raised for no unit and last
 seen off the default branch, any commit of --default-ref outside the sighting's base), or because the scan is
 later but whether the
-file changed cannot be told (no blob recorded, and one of the two commits absent) -- plus the open
+file changed, or is there, cannot be told (no blob recorded, and one of the two commits absent; or a folder's tree
+this partial clone has not fetched) -- plus the open
 findings, as pending_fix each finding at fix -- which has no follow-up written -- and, given --followups, the
 --unit's follow-ups.md, each fixing finding no task line there, open or ticked and naming the register's
 repository, carries under a number held for it or as its own line, as its run wrote it, save a finding the scan
@@ -83,7 +84,9 @@ off from, or else publishing to for it; else the earliest-sorting one publishing
 else null; and held_by the reserved record whose renumbered already holds that very move, so that no run reports it
 once it is made, or null -- provisional too, since those records have not merged, and
 as origins the origin of every [SEC#n] it saw, numbered as the checkout holds it, through which commit names the findings decided on.
-Git is run on --repo, which must hold the scan's commit, for ancestry, a squash commit, the finding's
+Git is run on --repo by git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this
+script), so it runs no program the repository's configuration names and fetches nothing; REGISTER_GIT where that read
+cannot be made. --repo must hold the scan's commit. It is asked for ancestry, a squash commit, the finding's
 file blob, and, with --default-ref, the scan's base: the commit it shares with the default branch (git
 merge-base), recorded with each sighting, so the squash leg -- a [<key>] commit of the finding's unit, or, for a
 finding raised for no unit and last seen off the default branch, any commit --default-ref holds -- skips a commit
@@ -109,14 +112,15 @@ record holds yet, each marked provisional -- the moves the first run that record
 the [SEC#n] of every origin a record allocated, another name for a finding included: register.json names each finding
 by one origin only.
 verify-scope: prints, of the findings being fixed: as files, the file of each one --ref is later than the last
-sighting of, where its blob at --ref differs from the one last seen -- or, where no blob was recorded, git diff
-shows it changed between the last-seen commit and --ref; a file whose change cannot be told is not listed; as
+sighting of, where its blob at --ref differs from the one last seen -- or, where no blob was recorded, the
+trees of the last-seen commit and --ref hold different files there, the mode included; as
 gone, an entry for each one whose file is gone at a --ref later than its last sighting, marked via: moved as plan
 marks one; as unreachable, the ids --ref is not
 later than the last sighting of, which this clone holds, so a scan of it closes nothing yet, whether --ref holds
 their file or not -- a sighting on a branch whose fix --ref does not show merged, or, for a finding raised for no
 unit, one --ref has not moved on past; and, as
-unverifiable, the ids whose last sighting this clone cannot place, their file gone or not.
+unverifiable, the ids whose last sighting this clone cannot place, their file gone or not, and those whose file it
+cannot tell is there or changed.
 
 Exit 0: it ran. Exit 2: it could not run; the cause is on stderr, led by its stop code.
 Python standard library only.
@@ -124,7 +128,9 @@ Python standard library only.
 
 import argparse
 import datetime
+import functools
 import hashlib
+import importlib.util
 import json
 import ntpath
 import os
@@ -163,7 +169,8 @@ SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*\Z", re.ASCII)
 LINKS = ("followup", "patch", "fixed_in_scan")
 SCAN_KEYS = ("folder", "id", "commit", "date", "base", "mode", "scope", "effort", "verified", "dirty", "counted", "complete",
              "covering", "id_version")
-GIT_ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0", GIT_LITERAL_PATHSPECS="1")
+# git-read.py adds what makes a read inert. git refuses GIT_LITERAL_PATHSPECS beside another of its kind.
+GIT_ENV = dict({k: v for k, v in os.environ.items() if not k.endswith("_PATHSPECS")}, GIT_LITERAL_PATHSPECS="1")
 
 
 class Unrunnable(Exception):
@@ -227,72 +234,112 @@ def _check_at(at):
 
 # ---- git, on the code repository ----
 
-def _git(repo, *args):
-    return subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True, env=GIT_ENV)
+@functools.cache
+def _git_read():
+    """git-read.py, the copy beside this script, as a module; loaded where git is first asked, so a rebuild needs none."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "git-read.py")
+    spec = importlib.util.spec_from_file_location("git_read", path)
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as e:
+        raise Unrunnable("REGISTER_GIT: %s, which git is read through, cannot be loaded: %s" % (path, e))
+    return module
 
 
-def _git_fail(what, repo, r):
-    return Unrunnable("REGISTER_GIT: %s in %s: %s" % (what, repo, r.stderr.strip() or "exit %d" % r.returncode))
+def _open(repo):
+    """The inert read of the code repository, which every function below takes: built once a run, since a run changes
+    nothing there."""
+    gr = _git_read()
+    try:
+        return gr.inert(repo, GIT_ENV)
+    except gr.NotRun as e:
+        raise Unrunnable("REGISTER_GIT: %s cannot be read: %s" % (repo, e))
 
 
-def _rev(repo, rev, what):
-    """The commit rev names in repo; REGISTER_GIT, naming it, where it names none."""
-    r = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}")
+def _git(read, *args):
+    return _git_read().run(read, *args, capture_output=True, text=True)
+
+
+def _git_fail(what, read, r):
+    return Unrunnable("REGISTER_GIT: %s in %s: %s" % (what, read.repo, r.stderr.strip() or "exit %d" % r.returncode))
+
+
+def _rev(read, rev, what):
+    """The commit rev names in the repository; REGISTER_GIT, naming it, where it names none."""
+    r = _git(read, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}")
     if r.returncode != 0 or not r.stdout.strip():
         why = r.stderr.strip()
-        raise Unrunnable("REGISTER_GIT: %s %r is not a commit in %s%s" % (what, rev, repo, (": " + why) if why else ""))
+        raise Unrunnable("REGISTER_GIT: %s %r is not a commit in %s%s" % (what, rev, read.repo, (": " + why) if why else ""))
     return r.stdout.strip()
 
 
-def present(repo, commit):
+def present(read, commit):
     """Whether a recorded commit is in this clone. Another clone can hold one this clone never fetched."""
-    r = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", "%s^{commit}" % commit)
+    r = _git(read, "rev-parse", "--verify", "--quiet", "--end-of-options", "%s^{commit}" % commit)
     if r.returncode in (0, 1):
         return r.returncode == 0
-    raise _git_fail("rev-parse %s" % commit, repo, r)
+    raise _git_fail("rev-parse %s" % commit, read, r)
 
 
-def is_ancestor(repo, a, b):
-    r = _git(repo, "merge-base", "--is-ancestor", a, b)
+def is_ancestor(read, a, b):
+    r = _git(read, "merge-base", "--is-ancestor", a, b)
     if r.returncode in (0, 1):
         return r.returncode == 0
-    raise _git_fail("merge-base --is-ancestor %s %s" % (a, b), repo, r)
+    raise _git_fail("merge-base --is-ancestor %s %s" % (a, b), read, r)
 
 
-def file_changed(repo, a, b, path):
-    r = _git(repo, "diff", "--quiet", a, b, "--", path)
-    if r.returncode in (0, 1):
-        return r.returncode == 1
-    raise _git_fail("diff %s %s -- %s" % (a, b, path), repo, r)
+def entry(read, commit, path):
+    """What commit's tree holds at path, "<mode> <type> <object>", "" where it holds nothing there, and None where this
+    partial clone cannot tell: it fetches no folder's tree it lacks, and ls-tree alone fails on one, where git's other
+    tests answer as they do for a path that is not there. In a clone that is not partial, that failure stops the run. A
+    file's content is never needed."""
+    r = _git(read, "ls-tree", "-z", "--full-tree", commit, "--", path)
+    if r.returncode == 0:
+        return r.stdout.partition("\t")[0]
+    # Listed whole and matched here: git matches --get-regexp in the caller's locale, and misses a name not in it.
+    listed = _git_read().run(read, "config", "-z", "--name-only", "--list", capture_output=True).stdout.split(b"\0")
+    if any(key == b"extensions.partialclone" or key.startswith(b"remote.") and key.endswith(b".promisor") for key in listed):
+        return None
+    raise _git_fail("ls-tree %s -- %s" % (commit, path), read, r)
 
 
-def file_exists(repo, commit, path):
-    """Whether path exists at commit. The commit is verified first, so any failure here means it does not."""
-    return _git(repo, "cat-file", "-e", "%s:%s" % (commit, path)).returncode == 0
+def file_changed(read, a, b, path):
+    """Whether path is another file at b than at a, its mode included, as git diff says it; None where this clone cannot
+    tell."""
+    was, now = entry(read, a, path), entry(read, b, path)
+    return None if was is None or now is None else was != now
 
 
-def blob(repo, commit, path):
-    """The git object path names at commit, or None where it cannot be read there."""
-    r = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", "%s:%s" % (commit, path))
-    return (r.stdout.strip() or None) if r.returncode == 0 else None
+def file_exists(read, commit, path):
+    """Whether path exists at commit; None where this clone cannot tell."""
+    held = entry(read, commit, path)
+    return None if held is None else held != ""
 
 
-def commit_date(repo, commit):
-    r = _git(repo, "show", "-s", "--format=%cI", commit, "--")
+def blob(read, commit, path):
+    """The git object path names at commit, or None where there is none or this clone cannot tell."""
+    held = entry(read, commit, path)
+    return held.split(" ")[2] if held else None
+
+
+def commit_date(read, commit):
+    # Not `show -s`, which wants the commit's tree, and a partial clone can lack it.
+    r = _git(read, "log", "-1", "--format=%cI", commit, "--")
     if r.returncode != 0 or not r.stdout.strip():
-        raise _git_fail("show -s --format=%%cI %s" % commit, repo, r)
+        raise _git_fail("log -1 --format=%%cI %s" % commit, read, r)
     return r.stdout.strip()
 
 
-def merge_base(repo, commit, ref):
+def merge_base(read, commit, ref):
     """The commit that commit shares with ref, a commit the caller resolved already -- a scan's base -- or None
     where no ref is given or the two share no history. The caller names the default branch; it is never guessed."""
     if not ref:
         return None
-    r = _git(repo, "merge-base", "--end-of-options", commit, ref)
+    r = _git(read, "merge-base", "--end-of-options", commit, ref)
     if r.returncode in (0, 1):
         return r.stdout.strip() or None
-    raise _git_fail("merge-base %s %s" % (commit, ref), repo, r)
+    raise _git_fail("merge-base %s %s" % (commit, ref), read, r)
 
 
 def _instant(text):
@@ -304,7 +351,7 @@ def _instant(text):
     return t if t is not None and t.tzinfo is not None else None
 
 
-def squashed(repo, commit, units, last, here, default=None):
+def squashed(read, commit, units, last, here, default=None):
     """How commit carries the finding's work after its last sighting, held to that sighting: "squash" for the merged
     test's subject leg -- a commit that is no merge, whose subject holds `[<key>]` for a key in units -- and, for a
     finding raised for no unit, which no subject can name, "moved" for the keyless leg -- any such commit that the
@@ -320,16 +367,16 @@ def squashed(repo, commit, units, last, here, default=None):
     reached through it is proposed, as a squash's is, and marked for a person to decide."""
     seen = _instant(last.get("date"))
     base = last.get("base")
-    if seen is None or not isinstance(base, str) or not present(repo, base):
+    if seen is None or not isinstance(base, str) or not present(read, base):
         return False
     sighted = last.get("commit")
     if not units and (default is None or not isinstance(sighted, str) or base.startswith(sighted)):
         return False
     # git's --since only bounds the walk, a day early so a skewed clock cuts nothing; the exact test is below.
     since = (seen - datetime.timedelta(days=1)).astimezone(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S +0000")
-    r = _git(repo, "log", "--no-merges", "--since=" + since, "--format=%H%x09%cI%x09%s", commit, "--")
+    r = _git(read, "log", "--no-merges", "--since=" + since, "--format=%H%x09%cI%x09%s", commit, "--")
     if r.returncode != 0:
-        raise _git_fail("log --no-merges --since=%s %s" % (since, commit), repo, r)
+        raise _git_fail("log --no-merges --since=%s %s" % (since, commit), read, r)
     tokens = ["[%s]" % k for k in units]
     for row in r.stdout.splitlines():
         sha, when, subject = (row.split("\t", 2) + ["", ""])[:3]
@@ -338,11 +385,11 @@ def squashed(repo, commit, units, last, here, default=None):
         made = _instant(when)
         if made is None or made < seen:
             continue
-        if is_ancestor(repo, sha, base):
+        if is_ancestor(read, sha, base):
             continue
-        if here and is_ancestor(repo, sha, sighted):
+        if here and is_ancestor(read, sha, sighted):
             continue
-        if not tokens and not is_ancestor(repo, sha, default):
+        if not tokens and not is_ancestor(read, sha, default):
             continue  # off the default branch: a parallel Epic's commit says nothing about the finding
         return "squash" if tokens else "moved"
     return False
@@ -825,17 +872,17 @@ def _reserved_moves(fs, merged, reserved, local):
 
 # ---- plan ----
 
-def _later(repo, g, commit, default=None):
+def _later(read, g, commit, default=None):
     """How commit is later than the finding's last sighting: "ancestor" where it descends from the last-seen commit,
     "squash" where it carries a squash of the finding's unit after the sighting instead, and, for a finding raised for
     no unit and last seen off the default branch, "moved" where it holds a commit of the default ref (`default`) after
     the sighting that neither the sighting's base nor its own history holds; False where it is none of these and the
     clone holds the last-seen commit, None where the clone cannot place the sighting at all."""
     last = g["last_seen"]
-    here = present(repo, last["commit"])
-    if here and is_ancestor(repo, last["commit"], commit):
+    here = present(read, last["commit"])
+    if here and is_ancestor(read, last["commit"], commit):
         return "ancestor"
-    leg = squashed(repo, commit, g["units"], last, here, default)
+    leg = squashed(read, commit, g["units"], last, here, default)
     if leg:
         return leg
     return False if here else None
@@ -846,21 +893,19 @@ def _gone(n, later):
     return dict({"id": n}, **({"via": "moved"} if later == "moved" else {}))
 
 
-def _before(repo, sha, commit):
+def _before(read, sha, commit):
     """Whether sha comes before commit: one of its ancestors, and not commit itself. A commit that is not recorded, or
     that this clone lacks, is passed over: nothing comes before it."""
-    return isinstance(commit, str) and present(repo, commit) and is_ancestor(repo, sha, commit) \
-        and not is_ancestor(repo, commit, sha)
+    return isinstance(commit, str) and present(read, commit) and is_ancestor(read, sha, commit) \
+        and not is_ancestor(read, commit, sha)
 
 
-def _changed(repo, g, commit):
+def _changed(read, g, commit):
     """Whether the finding's file changed between its last sighting and commit; None where that cannot be told."""
     last = g["last_seen"]
     if last.get("blob") is not None:
-        return blob(repo, commit, g["path"]) != last["blob"]
-    if present(repo, last["commit"]):
-        return file_changed(repo, last["commit"], commit, g["path"])
-    return None
+        return blob(read, commit, g["path"]) != last["blob"]
+    return file_changed(read, last["commit"], commit, g["path"]) if present(read, last["commit"]) else None
 
 
 def _task(line):
@@ -917,7 +962,8 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
     if scan_folder is not None and not _segment(scan_folder):
         raise Unrunnable("REGISTER_BAD_ARGS: --scan %r is not one path component of [A-Za-z0-9._-]" % (scan_folder,))
     # A --default-ref that names no commit is a usage error, stopped before anything is read, scan or no scan.
-    default_sha = _rev(repo, default_ref, "--default-ref") if default_ref is not None else None
+    read = _open(repo) if scan_folder is not None or default_ref is not None else None  # a triage may ask git nothing
+    default_sha = _rev(read, default_ref, "--default-ref") if default_ref is not None else None
     recs = records(specs, slug)
     st = _replay(specs, slug, recs)
     fs = st["findings"]
@@ -952,9 +998,9 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
             out["already_recorded"], out["recorded_on"] = True, "another branch"  # rule 7: it changes nothing here
             return out
         sha = meta["commit"]
-        _rev(repo, sha, "the scan's commit")  # it must be in the clone; every later git question depends on it
-        meta["date"] = commit_date(repo, sha)
-        meta["base"] = merge_base(repo, sha, default_sha)  # null without --default-ref, or where no history is shared
+        _rev(read, sha, "the scan's commit")  # it must be in the clone; every later git question depends on it
+        meta["date"] = commit_date(read, sha)
+        meta["base"] = merge_base(read, sha, default_sha)  # null without --default-ref, or where no history is shared
         versions = {f["version"] for f in found}
         if len(versions) > 1:
             raise Unrunnable("SCAN_PRODUCTS_UNREADABLE: %s mixes finding-ID versions %s" % (scan_folder, sorted(versions)))
@@ -969,17 +1015,17 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
 
         def history(g):
             if g["id"] not in hist:
-                hist[g["id"]] = _before(repo, sha, g["last_seen"].get("commit"))
+                hist[g["id"]] = _before(read, sha, g["last_seen"].get("commit"))
             return hist[g["id"]]
 
         def reopens(g):
             return g["status"] == "fixed" and not history(g) and not _before(
-                repo, sha, closed_at.get(g["links"].get("fixed_in_scan")))
+                read, sha, closed_at.get(g["links"].get("fixed_in_scan")))
         out["scan"] = scan
         out["id_version_changed"] = version is not None and any(
             g["status"] in ACTIVE and g["plugin_id_version"] != version for g in ordered)
         for f in found:
-            f["blob"] = blob(repo, sha, f["path"])
+            f["blob"] = blob(read, sha, f["path"])
         # Rule 1: a reported plugin ID names every finding carrying it under the scan's ID_VERSION -- more than one
         # where two branches each recorded it before seeing the other -- and each of them is reported again.
         by_pid = {}
@@ -1016,13 +1062,15 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
         for g in ordered:
             if g["status"] not in ACTIVE or g["id"] in claimed or g["id"] in cand_ids:
                 continue
-            if not file_exists(repo, sha, g["path"]):
+            exists = file_exists(read, sha, g["path"])
+            if not exists:
                 # Rule 6: gone only where the scan is later than the sighting -- a scan of a commit that never held
-                # the file says nothing about it -- and unverifiable where the clone cannot place the sighting.
-                later = _later(repo, g, sha, default_sha)
-                if later:
+                # the file says nothing about it -- and unverifiable where the clone cannot place the sighting, or
+                # cannot tell whether the file is there.
+                later = _later(read, g, sha, default_sha)
+                if later and exists is False:
                     out["gone"].append(_gone(g["id"], later))
-                elif later is None:
+                elif later is not False:
                     out["unverifiable"].append(g["id"])
                 continue
             # Rule 3, per finding: one recorded under another ID_VERSION is not judged by this scan. A scan
@@ -1031,10 +1079,10 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                 continue
             if not covers(scan, g["path"]):
                 continue
-            later = _later(repo, g, sha, default_sha)
+            later = _later(read, g, sha, default_sha)
             if later is False:
                 continue  # not later than its last sighting: no evidence about it either way
-            changed = _changed(repo, g, sha) if later else None
+            changed = _changed(read, g, sha) if later else None
             if later is None or changed is None:
                 out["unverifiable"].append(g["id"])
             elif changed:
@@ -1410,14 +1458,15 @@ def followup_lines(specs, slug, p, dec, repo_name, unit, role="dev"):
 def verify_scope(specs, slug, repo, ref, unit):
     if unit is not None and not KEY_RE.match(unit):
         raise Unrunnable("REGISTER_BAD_UNIT: %r is not a key" % unit)
-    sha = _rev(repo, ref, "--ref")
+    read = _open(repo)
+    sha = _rev(read, ref, "--ref")
     st = replay(specs, slug)
     files, gone, unverifiable, unreachable = [], [], [], []
     for n in sorted(st["findings"]):
         g = st["findings"][n]
         if g["status"] != "fixing" or (unit is not None and unit not in g["units"]):
             continue
-        later = _later(repo, g, sha, sha)  # rule 2's later test, and rule 6's, as plan applies them; --ref is the default
+        later = _later(read, g, sha, sha)  # rule 2's later test, and rule 6's, as plan applies them; --ref is the default
         if later is False:
             # --ref is not later than the last sighting, which this clone holds -- a sighting on a branch whose fix --ref
             # does not show merged, or, raised for no unit, one --ref has not moved on past -- so a scan of it closes
@@ -1425,10 +1474,15 @@ def verify_scope(specs, slug, repo, ref, unit):
             unreachable.append(n)
         elif later is None:
             unverifiable.append(n)
-        elif not file_exists(repo, sha, g["path"]):
-            gone.append(_gone(n, later))
-        elif _changed(repo, g, sha):  # the blob decides; a change that cannot be told is not listed
-            files.append(g["path"])
+        else:
+            exists = file_exists(read, sha, g["path"])
+            changed = _changed(read, g, sha) if exists else None  # the blob decides
+            if exists is False:
+                gone.append(_gone(n, later))
+            elif changed is None:
+                unverifiable.append(n)
+            elif changed:
+                files.append(g["path"])
     return {"files": sorted(set(files)), "gone": gone, "unverifiable": unverifiable, "unreachable": unreachable}
 
 
@@ -1928,7 +1982,7 @@ def case_gone_only_where_the_scan_is_later(tmp):
     assert got == {"files": [], "gone": [], "unverifiable": [], "unreachable": [1]}, got  # main does not hold A's fix yet
     other = os.path.join(tmp, "other")
     _g(tmp, "clone", "-q", "--no-local", "--single-branch", "-b", "main", repo, other)
-    assert _git(other, "cat-file", "-e", ta).returncode != 0, "A's branch commit is not in this clone"
+    assert not present(_open(other), ta), "A's branch commit is not in this clone"
     p = plan(specs, "code", other, "sM", None, "2026-10-16", default_ref="origin/main")
     assert p["gone"] == [] and p["unverifiable"] == [1], p
     assert verify_scope(specs, "code", other, "origin/main", None) == {"files": [], "gone": [], "unverifiable": [1], "unreachable": []}
@@ -2483,7 +2537,7 @@ def case_squash_merge_closes_a_units_finding(tmp):
     seen = _state(specs)[1]["last_seen"]
     assert seen["commit"] == b and seen["date"] and seen["base"] == c1, seen
     assert seen["blob"] == _g(dev, "rev-parse", b + ":src/a.py"), seen
-    assert _git(repo, "cat-file", "-e", b).returncode != 0, "the branch commit is only in the Dev's clone"
+    assert not present(_open(repo), b), "the branch commit is only in the Dev's clone"
     near = _change(repo, "src/a.py", "unrelated\n", "chore: other work [ACME-1-012]")
     assert verify_scope(specs, "code", repo, near, "ACME-1-01") == {"files": [], "gone": [], "unverifiable": [1], "unreachable": []}, \
         "a sighting this clone cannot place, and no squash of the unit after it: a scan of the file would record nothing"
@@ -2724,7 +2778,92 @@ def case_unreadable_blob_and_absent_commit_is_unverifiable(tmp):
     _scan(specs, "s2", c2, [])
     p = plan(specs, "code", repo, "s2", None, "2026-10-16")
     assert p["unverifiable"] == [1] and not p["closable"] and not p["not_reported"], "later, but no way to tell a change"
-    assert verify_scope(specs, "code", repo, c2, None) == {"files": [], "gone": [], "unverifiable": [], "unreachable": []}, "a change that cannot be told is not listed"
+    assert verify_scope(specs, "code", repo, c2, None) == {"files": [], "gone": [], "unverifiable": [1], "unreachable": []}, "nor here"
+
+
+def case_reads_run_no_program_the_configuration_names(tmp):
+    specs, repo, c1 = _setup(tmp)
+    _scan(specs, "s1", c1, [("v3:aa", "src/a.py", 10, "CWE-89", "HIGH"), ("v3:bb", "src/z.py", 3, "CWE-79", "LOW")])
+    _run(specs, repo, "s1", {"decisions": [{"target": "plugin:" + v, "status": "fixing"} for v in ("v3:aa", "v3:bb")]})
+    _wf(repo, ".gitattributes", "*.py diff=evil filter=evil\n")
+    _wf(repo, "src/z.py", "guarded\n")
+    c2 = _change(repo, "src/a.py", "guarded\n", "fix [ACME-1-01]")
+    raw = subprocess.run(["git", "-C", repo, "cat-file", "commit", c2], capture_output=True, text=True).stdout
+    head, _, message = raw.partition("\n\n")
+    made = subprocess.run(["git", "-C", repo, "hash-object", "-t", "commit", "-w", "--stdin"], capture_output=True, text=True,
+                          input=head + "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n" + message)
+    c2 = made.stdout.strip()  # the same commit, signed
+    _g(repo, "update-ref", "HEAD", c2)
+    marks = os.path.join(tmp, "marks")
+    _wf(tmp, "mark", '#!/bin/sh\necho "$*" >> "%s"\necho text; exit 0\n' % marks)
+    os.chmod(os.path.join(tmp, "mark"), 0o755)
+    _wf(repo, ".git/config", """%s
+[core]
+ fsmonitor = MARK fsmonitor
+[log]
+ showSignature = true
+[gpg]
+ program = MARK
+[diff]
+ external = MARK external
+ trustExitCode = true
+[diff "evil"]
+ textconv = MARK textconv
+[filter "evil"]
+ clean = MARK clean
+[hook "evil"]
+ event = post-index-change
+ command = MARK hook
+""".replace("MARK", os.path.join(tmp, "mark")) % open(os.path.join(repo, ".git", "config"), encoding="utf-8").read())
+    plain = lambda *a: subprocess.run(["git", "-C", repo] + list(a), capture_output=True, stdin=subprocess.DEVNULL)
+    plain("show", "-s", "--format=%cI", c2)
+    assert os.path.exists(marks), "plain git runs a program here, or this fixture tests nothing"
+    plain("diff", "--quiet", c1, c2, "--", "src/a.py")
+    os.remove(marks)
+    _scan(specs, "s2", c2, [])
+    assert file_changed(_open(repo), c1, c2, "src/a.py"), "a textconv or an external diff calls it unchanged"
+    p = plan(specs, "code", repo, "s2", None, "2026-10-16", default_ref="main")
+    assert p["closable"] == [{"id": 1, "auto": True}, {"id": 2, "auto": True}], p
+    assert _instant(p["scan"]["date"]), p["scan"]["date"]
+    assert verify_scope(specs, "code", repo, "main", None)["files"] == ["src/a.py", "src/z.py"]
+    assert not os.path.exists(marks), open(marks, encoding="utf-8").read()
+
+
+def case_a_partial_clone_calls_nothing_unfetched_gone(tmp):
+    specs, repo, c1 = _setup(tmp)
+    found = [("v3:aa", "src/a.py", 10, "CWE-89", "HIGH"), ("v3:bb", "src/b.py", 1, "CWE-79", "LOW"),
+             ("v3:cc", "src/z.py", 3, "CWE-20", "LOW"), ("v3:dd", "srcx/a.py", 1, "CWE-22", "LOW")]
+    _scan(specs, "s1", c1, found)
+    _run(specs, repo, "s1", {"decisions": [{"target": "plugin:" + f[0], "status": "fixing"} for f in found]})
+    _change(repo, "srcx/a.py", None)
+    _wf(repo, "src/z.py", "new\n")
+    c2 = _change(repo, "src/a.py", "guarded\n")
+    _g(repo, "config", "uploadpack.allowFilter", "true")
+    _scan(specs, "s2", c2, [])
+    keys = ("closable", "not_reported", "gone", "unverifiable")
+    full = plan(specs, "code", repo, "s2", None, "2026-10-16")
+    assert [[e["id"] if isinstance(e, dict) else e for e in full[k]] for k in keys] == [[1, 3], [2], [4], []], full
+    scope = verify_scope(specs, "code", repo, "main", None)
+    assert scope == {"files": ["src/a.py", "src/z.py"], "gone": [{"id": 4}], "unverifiable": [], "unreachable": []}, scope
+    for name, *how in (("no-content", "--filter=blob:none", "--no-checkout"), ("no-trees", "--filter=tree:0"),
+                       ("nothing", "--filter=tree:0", "--no-checkout")):
+        part = os.path.join(tmp, name)
+        _g(tmp, "clone", "-q", *how, "file://" + repo, part)
+        got, seen = plan(specs, "code", part, "s2", None, "2026-10-16"), verify_scope(specs, "code", part, "HEAD", None)
+        if name == "no-content":  # every folder is there, and which file stands where needs nothing more
+            assert got == full and seen == scope, (got, seen)
+        elif name == "no-trees":  # HEAD's folders are there, and not those of the commit [SEC#3] was last seen at
+            want = [[1], [2], [4], [3]]
+            assert [[e["id"] if isinstance(e, dict) else e for e in got[k]] for k in keys] == want, got
+            assert seen == dict(scope, files=["src/a.py"], unverifiable=[3]), seen
+        else:
+            assert got["unverifiable"] == [1, 2, 3, 4] and not got["gone"] and not got["closable"], got
+            assert seen == {"files": [], "gone": [], "unverifiable": [1, 2, 3, 4], "unreachable": []}, seen
+        assert "?" in subprocess.run(["git", "-C", part, "rev-list", "--objects", "--missing=print", "--all"],
+                                     capture_output=True, text=True).stdout, "everything was fetched, so this tests nothing"
+    tree = _g(repo, "rev-parse", c2 + "^{tree}")
+    os.remove(os.path.join(repo, ".git", "objects", tree[:2], tree[2:]))
+    _refuses("REGISTER_GIT", plan, specs, "code", repo, "s2", None, "2026-10-16")  # broken, not partial
 
 
 def case_history_match_never_returns_a_reviewed_finding(tmp):
@@ -3089,7 +3228,7 @@ def case_side_line_merged_into_the_base_before_the_cut_is_held_by_the_base(tmp):
     _g(repo, "merge", "-q", "--no-ff", "-m", "Merge side", "side",
        env=dict(os.environ, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when))
     cut = _g(repo, "rev-parse", "HEAD")
-    assert not is_ancestor(repo, x, f), "the shape only the base reaches"
+    assert not is_ancestor(_open(repo), x, f), "the shape only the base reaches"
     dev = _clone(tmp, repo, "dev")
     _g(dev, "switch", "-q", "-c", "feat/ACME-1-01-part-2")
     b = _change(dev, "src/a.py", "".join("second pr %d\n" % i for i in range(1, 41)), None, "2026-10-15T10:00:00+00:00")
@@ -4328,8 +4467,14 @@ def case_glob_characters_in_a_path_are_literal(tmp):
     specs, repo, c1 = _setup(tmp)
     c2 = _change(repo, "src/[a].py", "y = 1\n")
     c3 = _change(repo, "src/a.py", "changed\n")
-    assert not file_changed(repo, c2, c3, "src/[a].py"), "src/[a].py names one file, never the src/a.py it would glob"
-    assert file_changed(repo, c1, c3, "src/[a].py")
+    read = _open(repo)
+    assert not file_changed(read, c2, c3, "src/[a].py"), "src/[a].py names one file, never the src/a.py it would glob"
+    assert file_changed(read, c1, c3, "src/[a].py")
+    c4 = _change(repo, ":!odd.py", "x\n")
+    assert file_exists(read, c4, ":!odd.py") and not file_exists(read, c3, ":!odd.py"), "nor is a name read as magic"
+    os.chmod(os.path.join(repo, "src/[a].py"), 0o755)
+    _g(repo, "commit", "-q", "-a", "-m", "mode")
+    assert file_changed(read, c4, "HEAD", "src/[a].py"), "its mode alone changed, and git diff says so"
     _scan(specs, "s1", c2, [("v3:aa", "src/[a].py", 1, "CWE-89", "HIGH")])
     _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
     _scan(specs, "s2", c3, [])
@@ -4692,7 +4837,7 @@ HELP = {
             " not_reported, reopen, gone (each {id}, only where the scan is later than the finding's last sighting,"
             " marked via: moved as a closable entry is); unverifiable (the findings"
             " this scan records nothing about: their last sighting cannot be"
-            " placed in this clone, or the scan is later but whether the file changed cannot be told); open,"
+            " placed in this clone, or the scan is later but whether the file changed, or is there, cannot be told); open,"
             " pending_fix (each finding at fix, and with --followups each fixing finding no task line in that file"
             " carries under a number held for it or as its own line, as its run wrote it, save one the scan closes or"
             " proposes fixed), review_due, unconfirmed; origins (the origin of every [SEC#n] the plan saw). already_recorded comes with"
@@ -4707,12 +4852,13 @@ HELP = {
                " reports; numbers maps every origin a record allocated -- another name for a finding included, which"
                " register.json does not carry -- to its finding's [SEC#n].",
     "verify-scope": "Print {files, gone, unverifiable, unreachable}: files, of the findings being fixed at a --ref later"
-                    " than their last sighting, whose file changed by --ref (by blob, or by git diff where no blob was"
-                    " recorded); gone, an {id} entry for each whose file is gone at a --ref later than its last"
+                    " than their last sighting, whose file changed by --ref (by blob, or by the two commits' trees where no"
+                    " blob was recorded); gone, an {id} entry for each whose file is gone at a --ref later than its last"
                     " sighting, marked via: moved where, raised for no unit and last seen off --ref, only a later commit"
                     " of --ref makes it later;"
                     " unreachable, the ids --ref is not later than the last sighting of, which this clone holds, so a"
-                    " scan of it closes nothing yet, whether --ref holds their file or not; unverifiable, the ids whose last sighting this clone cannot place, their file gone or not.",
+                    " scan of it closes nothing yet, whether --ref holds their file or not; unverifiable, the ids whose last sighting this clone cannot place, their file gone or not, and"
+                    " those whose file it cannot tell is there or changed.",
 }
 
 

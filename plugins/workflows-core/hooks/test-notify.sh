@@ -5,9 +5,11 @@
 # Guard: if python3 is not available, skip silently
 command -v python3 &>/dev/null || exit 0
 
+# -I on each python3 here: without it, Python imports from the working folder first, so a json.py
+# in a cloned repository would run after every Bash call.
 input=$(cat)
 
-command=$(echo "$input" | python3 -c "
+command=$(echo "$input" | python3 -I -X utf8 -c "
 import sys, json
 try:
     d = json.load(sys.stdin)
@@ -19,7 +21,7 @@ except Exception:
     print('')
 " 2>/dev/null) || true
 
-output=$(echo "$input" | python3 -c "
+output=$(echo "$input" | python3 -I -X utf8 -c "
 import sys, json
 try:
     d = json.load(sys.stdin)
@@ -150,7 +152,7 @@ print(line or "tests completed")
 PYEOF
 )
 
-summary=$(printf '%s' "$output" | python3 -c "$parser" "$command" 2>/dev/null) || true
+summary=$(printf '%s' "$output" | python3 -I -X utf8 -c "$parser" "$command" 2>/dev/null) || true
 
 [[ -z "$summary" ]] && summary="tests completed"
 message="Test run: $summary"

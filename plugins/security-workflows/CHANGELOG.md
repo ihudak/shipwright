@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.26] — 2026-12-23
+
+### Changed
+
+- **SECURITY: `register.py` reads the code repository without running a program its `.git/config` names, and fetches nothing**: a signature check, a textconv or a remote's helper ran before.
+- **In a partial clone that lacks a folder at one of the commits compared, a finding there is reported as unverifiable**, with what settles it: the clone fetched the folder before. A clone made with `--filter=blob:none` lacks no folder, and answers as a full one.
+
+### Fixed
+
+- **A changed file no longer counts as unchanged under your own textconv or external diff**, which could leave a fixed finding open.
+- **A clone set to show signatures in its log (`log.showSignature`) no longer puts the signature check's text in a scan's date.**
+- **`/security-workflows:scan --verify-fixes` names a finding whose file it cannot tell changed**, which no list held before, so the run said that nothing had changed.
+
 ## [0.13.25] — 2026-12-23
 
 ### Fixed

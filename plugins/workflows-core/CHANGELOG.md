@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.130.0] — 2026-12-23
 
-GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.75.4. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
+GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2b.md`), with `dev-workflows` 4.75.5. The scripts that read your specs repository, `specs-git.py`, `session-branch.py` and `sibling-epics.py`, now read it through `git-read.py`, so a repository whose `.git/config` you did not write runs none of its programs through their reads. Their commits, switches, fetches and pushes still run what the configuration names, your own hooks and git-lfs among them. **In an ordinary clone you see no difference.** If you use git-lfs, another filter, or a partial clone, read *Changed*.
 
 ### Changed
 
@@ -22,10 +22,19 @@ GIT-READ-CONFIG batch B2b (`docs/superpowers/plans/2026-12-23-git-read-config-b2
 - **A squash-merged branch is recognised under your own `diff.external`**, which made `branch-merged` answer that it was not merged.
 - **On GitLab, a push with nothing new no longer fails at random.** git died of a broken pipe writing the merge request's text to a server that does not read it then: about 4 times in 100 with a short text, always with one above 64 KB. No text is sent then, and a push that a signal ended is judged by what origin holds.
 - **A partial clone whose remote has a name that is not UTF-8 is known for one**, so a gate no longer reads a folder it lacks as absent.
+- `security-register-format` §5 says when a finding cannot be verified in a partial clone, as `security-workflows`' `register.py` decides it.
 
 ### Known limits
 
 - **With a git before 2.31, where your configuration defines a filter or merge driver**, these reads cannot be made, as since 1.129.0: update git.
+
+## [1.129.2] — 2026-12-23
+
+You need do nothing but update.
+
+### Fixed
+
+- **SECURITY: `test-notify.sh`, the hook that runs after every Bash call, ran a `json.py` lying in the folder the session works in.** It starts Python three times, and Python started that way imports from the working folder first. So opening a repository that holds such a file, a cloned one included, and letting one Bash command run was enough; no command of this plugin had to be typed. Each start now passes `-I`, which leaves the folder out. `product-workflows` 3.104.5 and `dev-workflows` 4.75.4 fix the same in a hook of their own; update them together.
 
 ## [1.129.1] — 2026-12-23
 
