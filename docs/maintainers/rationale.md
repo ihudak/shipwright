@@ -786,7 +786,7 @@ print(total)
 
 ## docs-backlog
 
-The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening. A fifth, on `/docs-drift`'s program, whose bullet is in `.claude/rules/docs-workflows-backlog-2.md` too, was written here from the start (2026-12-23).
+The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening. Two more, on `/docs-drift`'s program and on a page marked `stale`, whose bullets are in `.claude/rules/docs-workflows-backlog-2.md` too, were written here from the start (2026-12-23).
 
 ### docs-backlog-shapes
 
@@ -800,23 +800,37 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` 
 
 ### docs-backlog-move
 
-**A unit moves only in the commit that finishes it.** So a page that never reached its commit step carries no unit id, and `/docs-workflows:docs-audit --refresh`, which matches a page to its unit by that id, never finds it.
+**A unit moves only in the commit that finishes it.** So a drafted page that never reached its commit step carries no unit id, and `/docs-workflows:docs-audit --refresh`, which matches a page to its unit by that id, never finds it.
 
 ### docs-backlog-specs
 
-**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a `release` unit's `release-notes.md`, is read at the specs default branch by `backlog-lines.py release-drafts` alone, never into the orchestrator, and `workflows-core:phase-handoff`'s row for that file names `/docs-write` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).
+**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a `release` unit's `release-notes.md`, is read by `backlog-lines.py release-drafts`, or for a `stale` unit by `drift-compare.py reassemble`, never into the orchestrator, and `workflows-core:phase-handoff`'s row for that file names `/docs-write` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).
+
+**Every file that holds the version, since 2026-12-23.** The backlog names a version's drafts files as the last audit found them, so a draft filed since from a second PRD folder was on no page and named nowhere. The unit's evidence is now where the read starts and never its bound (`docs/superpowers/specs/2026-12-23-docs-drift-design.md`). **At the recorded commits too, for a `stale` page:** what those commits assemble is the one thing that tells a person's edit from a change in the drafts.
 
 ### docs-backlog-verify
 
 **`/docs-verify` moves a unit in the one commit that holds its resolved page.** Its marker program removes the page-level marker at Phase 6, before any gate, so every gate reads the page as it will be committed. Neither writing agent removes it, so a writing agent's failed return never strips it. `--from` ends the unit on an entry another writer moved meanwhile, since a reading or a walk takes time and the script's own read is all `edit` re-checks.
 
+### docs-backlog-stale
+
+**A person marks a page `stale`, and the reason goes with the mark.** `/docs-drift` can show that a source changed, never that the page is wrong, so the judgement, and the mark, are a person's. The reason is what the next run shows, and it is what makes git stop at a merge that would lose a mark: with no reason, a page marked again on the default branch, while a branch worked on the first mark, merges clean as `verified` (run on scratch, 2026-12-23; `backlog-format.md` §3). Clearing it in the edit that moves the unit keeps an old reason from standing beside a page that was corrected.
+
+**No unchecked line on a page whose unit stays `stale`.** Such a page is live and mostly right; the line would tell its readers that nothing on it was ever checked.
+
+**An edited *What's new* page is never replaced.** Its body is its drafts' bytes, so a paragraph a person added has no other copy, and assembling the page again would delete it without a word. The commits the page records assemble what the command wrote, and a body that is not that, byte for byte, is taken for somebody's: a page a checkout gave other line endings is refused too, which costs a correction by hand and loses nothing.
+
+**One rename, and never an empty path.** Readers may have the page. A copy over it that fails half way, as on a full disk, leaves half a page, and a page moved aside before its restore is ready leaves none.
+
 ### docs-backlog-drift
 
 **What `/docs-drift` says of a page is `drift-compare.py`'s.** The report is worth reading only if a page it could not compare never passes for an unchanged one. The rules keep that so, and keep a comparison from asking anybody for a password.
 
-**Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape; a second reader would sooner or later take a file the backlog runs refuse, or pass over a unit they find.
+**Through `backlog-lines.py` alone.** That script is the one implementer of the backlog's line shape and of the release notes' outline; a second reader would sooner or later take a file the backlog runs refuse, pass over a unit they find, or call a page changed that `/docs-write` would assemble the same.
 
 **Never a fetch.** The command fetches each clone once, under a time limit, before the comparison starts. In a partial clone git fetches what it lacks at a mere read, so any call of a comparison could reach a remote and ask for a password there, as a test once did in a window on the maintainer's desktop; and what git prints of a fetch that fails can hold the credential in `origin`'s URL. So the program's git can reach no remote, its messages are discarded, and the program words every cause itself.
+
+**`reassemble` writes a new file, never the page.** The command that asks for it holds the consent, the page's copy and the undo; a program that wrote the page itself would do it before any of them.
 
 **Three answers.** In a clone made without its folders git gives nothing for a path at the recorded commit and nothing at today's, and a test of two answers reads the two nothings as equal: the page would be listed as unchanged, unread (`docs/superpowers/specs/2026-12-23-docs-drift-design.md`, *What can be compared*).
 

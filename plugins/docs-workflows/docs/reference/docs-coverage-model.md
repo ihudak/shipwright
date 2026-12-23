@@ -72,13 +72,13 @@ A surface is a thing in the product. A **unit** is one page about it — one uni
 
 A unit is created by crossing a surface with the types that surface **actually earns**, which is a judgement rather than a multiplication. `order-placement` is a `task` surface: it earns a how-to, and probably a reference page for the endpoint behind it. It does not earn an architecture page. Crossing every surface with all eight page types instead would give each one eight units, nearly all of them pages nobody should write — and each of those, left unwritten, is then counted as missing.
 
-Four things put a unit in the backlog, and only the first two happen on their own. The third row of this table puts none there: it is the command that looks again at the pages already finished.
+Four things put a unit in the backlog, and only the first two happen on their own. The third row of this table puts none there: it is the command that looks again at pages already written.
 
 | # | How | Automatic | What it adds |
 |---|---|---|---|
 | 1 | The first audit run | Yes | Every unit the scanned surfaces earn — this is where a backlog comes from on day one |
 | 2 | A later `--refresh` run | Yes | Units for surfaces that did not exist before, and existing pages matched back to their units |
-| 3 | A [`/docs-drift`](../commands/docs-drift.md) run | No | Nothing, and it moves no unit — it lists the finished pages whose recorded sources have changed, for you to look at |
+| 3 | A [`/docs-drift`](../commands/docs-drift.md) run | No | Nothing, and it moves no unit — it lists the finished pages whose recorded sources have changed, and the *What's new* pages whose drafts have, for you to look at |
 | 4 | Tutorial selection | No | The candidates you picked by editing the backlog |
 | 5 | You, editing the backlog file | No | Anything the code does not imply: a migration guide, a policy, a comparison, a customer's actual question |
 

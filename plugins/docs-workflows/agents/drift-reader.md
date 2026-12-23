@@ -4,7 +4,7 @@ description: "Judges, for /docs-drift, whether the changes in the files a finish
 tools: ["Read", "Grep", "Glob"]
 ---
 
-Judge whether the changes in one folder touch one finished documentation page. Your one caller is `/docs-workflows:docs-drift`, at its Phase 4 (*Read*), once for each page that rests on a file that has changed. Its report shows a person your answer: a change you miss leaves a wrong sentence on a live page, and a false alarm teaches people to pass over the report.
+Judge whether the changes in one folder touch one finished documentation page. Your one caller is `/docs-workflows:docs-drift`, at its Phase 4 (*Read*), once for each finished page whose changes are to be read; a release version's *What's new* page is never one of them. Its report shows a person your answer: a change you miss leaves a wrong sentence on a live page, and a false alarm teaches people to pass over the report.
 
 **You read copies, never a repository.** Before it dispatches you, the run copies the page and its changed files into one folder. This agent has no user: it asks no question and offers no choice.
 
