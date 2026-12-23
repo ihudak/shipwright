@@ -36,7 +36,7 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/architecture-harvest.py" --specs "$S
 - **Exit 2** → stop with its stderr line. Nothing was written.
 - **Exit 0** → parse the JSON plan from stdout; keep its `sha`.
 - **`no_ards: true`** → report `Nothing to harvest: no ARD on <default-ref>.` and every problem, then stop.
-- **`create`, `update`, `supersede`, `withdraw` and `files` all empty** → report `Knowledge base up to date: <live> live records.` and every problem, then stop, *The next step* closing the report (*Final report*).
+- **`create`, `update`, `supersede`, `withdraw` and `files` all empty** → report `Knowledge base up to date: <live> live records.` and every problem, then stop, *The next step* closing the report (*Final report*), save under `--dry-run`.
 - **`--dry-run`** → print the plan below and stop.
 
 **The plan, as printed:** one line per non-empty change kind with its count and ids (`create`, `update`, `supersede`, `withdraw`, then `kept`), every path in `files` — so a change to `index.yaml` or `README.md` alone is shown, never only asked about — the `live` count, then each problem as `<kind> — <file>:<line> — <detail>` followed by the fix `workflows-core:architecture-kb` §8 gives for that kind.
@@ -67,4 +67,4 @@ A run that stopped reports as *Ending early* says. Otherwise: the plan's counts 
 - `Run /product-workflows:promote-decisions in the architecture repository: it proposes the decisions worth an ADR.`
 - `Then run /product-workflows:apply-decisions there: it carries what is decided into the chapters.`
 
-Where `$ARCHITECTURE_REPO_PATH` is unset, add, unnumbered: `Start both inside the architecture repository, or set ARCHITECTURE_REPO_PATH to its clone. A project that has none gets one from /product-workflows:init-architecture.` Where the handoff was declined, the first line reads `Commit architecture/ and bring it to <default-ref>: until then neither command below sees it.`
+Where `$ARCHITECTURE_REPO_PATH` is unset, add, unnumbered: `Start both inside the architecture repository, or set ARCHITECTURE_REPO_PATH to its clone. A project that has none gets one from /product-workflows:init-architecture.` Where the handoff was declined or failed, the first line reads `Commit architecture/ and bring it to <default-ref>: until then neither command below sees it.`
