@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.123.0] — 2026-12-23
+## [1.125.0] — 2026-12-23
 
 GIT-READ-CONFIG batch B1 (`docs/superpowers/plans/2026-12-23-git-read-config-b1.md`): a git read that runs no program the repository's own configuration names. A plain `git status`, `diff`, `log` or `blame` runs those programs — a file-system monitor, a filter, an external diff, a textconv, a hook or gpg among them — so a `.git/config` you did not write, an unpacked archive's or a shared folder's, has its programs run by a read. **What changes for you: nothing yet.** This release ships the script and states the rule; no command, agent, hook or other script reads through it, so every run reads as before. No other plugin changes.
 
