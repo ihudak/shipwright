@@ -317,7 +317,7 @@ T = {
     "reason.land.edited": "this run's copy of <path> changes or removes an entry, or the file's header, that was there when the run started, which only you can settle",
     "reason.land.forms": "<path> has other line endings on <default> than in your working tree",
     "reason.land.filtered": "<path> is kept in git through a filter (git-lfs, say), and <onto> does not hold the version of it this run started from, so nothing here can put the two together",
-    "reason.land.filter-differs": "<onto>'s .gitattributes puts <path> through a filter that this checkout's does not, so what this run stored of it is not put there",
+    "reason.land.filter-differs": "<onto>'s .gitattributes does not put <path> through the same filter (git-lfs, say) as this checkout's does, so what this run stored of it is not put there",
     "reason.land.deleted": "this run deleted <path>, which <default> holds in another version",
     "reason.land.folder-gone": "<default> does not hold the folder <path> is in",
     # The first where the call carried no --register-rebuild, the second where it did.

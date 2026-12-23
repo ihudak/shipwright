@@ -31075,17 +31075,17 @@ exit 3
         check(got.get("unsettled") == [] and got.get("paths") == [fu, log], "i_filter_later: a store no commit followed hides the branch's version (%r)" % got)
         marked()
 
-        # what a filter's command line holds is not printed
-        for key in ("clean", "process"):
-            c.git("config", "filter.up." + key, "no-such-program -pass pass:hunter2")
+        # what a filter's command line holds is not printed, over how many lines it runs
+        for key, command in (("clean", "no-such-program -pass pass:hunter2"), ("clean", "no-such-program 'a' -pass pass:hunter2 \\\n -k 'hunter2'"),
+                             ("process", "no-such-program -pass pass:hunter2")):
+            c.git("config", "filter.up." + key, command)
             c.write(fu, "- [ ] one\n- [ ] %s\n" % key)
             for call in (lambda: sb.commit(c.path, "session/aa", "origin/main", "m"), lambda: sb.store_blob(c.path, fu)):
                 said = went(call)
                 check("hunter2" not in repr(said) and "clean filter 'up' failed" in said.get("stopped", ""),
                       "i_filter_command: a filter's command line is printed (%r)" % said)
             r = subprocess.run(["git", "-C", c.path, "-c", "filter.up.required=true", "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True)
-                  + sb.quoted(r.stderr[r.stderr.index(b"error:"):]),
+            check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True) + _first_line(r) + sb.quoted(r.stderr),
                   "i_filter_command_quoted: (%r, %r)" % (r.stderr, _first_line(r)))
 
         # a local commit origin refused, over a filtered file: on the branch, and its remedy is safe to run
@@ -31105,19 +31105,39 @@ exit 3
         check(got.get("unsettled") == [fu] and got.get("stranded") == 0, "i_filter_stranded_two: dropping the commits would lose it (%r)" % got)
         marked()
 
-        # attributes that name a filter nobody defines here: pointers, which nothing puts together either
+        # a branch's version named twice, with nothing done between: a copy that lacks an entry of it is not taken
+        up, origin, c = covered("filter-told-twice")
+        c.write(fu, "- [ ] one\n- [ ] mine\n")
+        c.git("commit", "-q", "-m", "refused", "--", fu)
+        c.write(fu, "- [ ] one\n- [ ] mine\n- [ ] only on the session branch\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        c.git("restore", "--", fu)
+        tip = c.git("rev-parse", "session/aa")
+        for n in range(3):
+            got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+            check(got.get("unsettled") == [fu] and got.get("stranded") == 0 and c.git("rev-parse", "session/aa") == tip,
+                  "i_filter_told_twice: an entry only the branch held is gone at run %d (%r)" % (n, got))
+        marked()
+
+        # attributes that name a filter nobody defines here: nothing is stored as it stands, nor put together
         up, origin, c = covered("filter-undefined", driver=False)
         c.write(fu, "oid B\n")
-        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check("does not define" in got.get("stopped", "") and c.git("for-each-ref", "refs/heads") == c.git("for-each-ref", "refs/heads/main"),
+              "i_filter_undefined: a file is stored without the filter its attributes name (%r)" % got)
+        c.git("switch", "-q", "-c", "prd/A-1-x")
+        got = cli("--specs", c.path, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify",
+                  env=clean_env_inert("s-f-undefined", os.path.join(base, "home-f-undefined")))
+        check(got["_rc"] == 2 and "oid" not in c.git("log", "-p", "--format=", "main"), "i_filter_undefined: and landed (%r)" % got)
+        c.git("switch", "-q", "main")
+        c.git("restore", "--", fu)
+        c.git("switch", "-q", "-c", "session/bb")
+        c.write(fu, "oid B\n")
+        c.git("commit", "-q", "-am", "theirs")
+        c.git("switch", "-q", "main")
         c.write(fu, "oid C\n")
-        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
-        check(got.get("unsettled") == [fu] and worktree(c, fu) == "oid C\n" and c.git("cat-file", "blob", "session/aa:" + fu) == "oid B",
-              "i_filter_undefined_commit: two pointers are put together (%r)" % got)
-        got = went(lambda: sb.put_back(c.path, "session/aa", "origin/main"))
+        got = went(lambda: sb.put_back(c.path, "session/bb", "origin/main"))
         check(got.get("skipped") == [fu] and worktree(c, fu) == "oid C\n", "i_filter_undefined_put_back: (%r)" % got)
-        c.write(fu, "oid B\noid C\n")
-        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
-        check(got.get("unsettled") == [] and got.get("paths") == [fu], "i_filter_undefined_opens: a copy that opens with the branch's is left out (%r)" % got)
 
         # core.autocrlf, whose answer depends on what the index holds: git add's, whatever it is
         for crlf, eol in (("true", "\r\n"), ("input", "\r\n"), ("false", "\r\n")):
@@ -31255,6 +31275,53 @@ exit 3
             got = went(lambda: sb.commit(c.path, "session/bb", "origin/main", "m"))
             check("does not" in got.get("stopped", "") + "does not" and "attributes" in got.get("stopped", "") and c.git("rev-parse", "session/bb") == tip,
                   "i_filter_adopted_commit: a copy is committed without the filter where it applies (%s: %r)" % (name, got))
+        # the other way round: a branch that adopted the filter, and <default> that has not, or has dropped it
+        up, origin, c = covered("filter-left")
+        up.write(".gitattributes", "")
+        up.commit_all("dropped")
+        up.git("push", "-q", origin, "main")
+        c.git("fetch", "-q", "origin")
+        c.git("switch", "-q", "-c", "prd/A-1-x")
+        c.write("specifications/PRD-A-1-x/_security.md", "# security\n\n## 2026-12-23 \u2014 /scan\n\nx\n")
+        got = cli("--specs", c.path, *landing, env=clean_env_inert("s-f-left", os.path.join(base, "home-f-left")))
+        check(got["_rc"] == 0 and "'filter-differs'" in repr(got) and "SECURITY" not in c.git("log", "-p", "--format=", "main"),
+              "i_filter_left_land: a stored form lands where no filter applies (%r)" % got)
+        up, origin, c = covered("filter-dropped")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        up.write(".gitattributes", "")
+        up.commit_all("dropped")
+        up.git("push", "-q", origin, "main")
+        c.git("restore", "--", fu)
+        c.git("pull", "-q", "--ff-only", "origin", "main")
+        c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("paths") == [log] and got.get("sync", {}).get("error") is None, "i_filter_dropped: the session branch is stuck (%r)" % got)
+        marked()
+
+        # attributes files a sparse partial clone never fetched: none above the file asked about matters, and one above it does
+        up = new_repo(base, "filter-sparse-up")
+        up.write(fu, "- [ ] one\n")
+        up.write("diagrams/.gitattributes", "*.svg -diff\n")
+        up.commit_all("one")
+        up.git("config", "uploadpack.allowFilter", "true")
+        here = os.path.join(base, "filter-sparse")
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--sparse", "file://" + up.path, here], check=True)
+        c = Repo(here)
+        c.git("sparse-checkout", "set", "specifications")
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            c.git("config", k, v)
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        got = went(lambda: sb.commit(here, "session/aa", "origin/main", "m"))
+        check(got.get("paths") == [fu], "i_filter_sparse: a clone with no filter commits nothing (%r)" % got)
+        up.write("specifications/.gitattributes", "x -diff\n")
+        up.commit_all("two")
+        c.git("fetch", "-q", "origin")
+        got = went(lambda: sb.filter_named(here, [fu], "origin/main"))
+        check("lineage.py" in repr(got) and "specifications/.gitattributes" in repr(got), "i_filter_sparse_lacks: (%r)" % got)
+        resolve_default(here, True)
+        check(went(lambda: sb.filter_named(here, [fu], "origin/main")) == set(), "i_filter_sparse_brought: the run's fetch does not bring it")
+
         # `filter` alone, which git ignores, names none
         c = adopted("filter-bare", False)
         c.write(".git/info/attributes", "specifications/** filter\n")
@@ -31440,6 +31507,31 @@ exit 3
             lacks = subprocess.run(["git", "-C", many, "rev-list", "--objects", "--missing=print", "origin/main", "--not", "HEAD"],
                                    stdout=subprocess.PIPE, env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).stdout.count(b"\n?")
             check(calls == want and lacks == 0, "i_bring_many: %s, %d still missing (%r)" % (flt, lacks, calls))
+        # the clone's configuration stays as it was, and an origin it does not take missing objects from is not asked
+        up = new_repo(base, "bring-config-up")
+        up.write(fb, "- [ ] one\n")
+        up.commit_all("one")
+        up.git("config", "uploadpack.allowFilter", "true")
+        for whole in (False, True):
+            conf = os.path.join(base, "bring-config-%d" % whole)
+            subprocess.run(["git", "clone", "-q", *([] if whole else ["--filter=blob:none"]), "file://" + up.path, conf], check=True)
+            if whole:
+                subprocess.run(["git", "-C", conf, "remote", "add", "other", "file://" + up.path], check=True)
+                subprocess.run(["git", "-C", conf, "config", "remote.other.promisor", "true"], check=True)
+            up.write(fb, "- [ ] one\n- [ ] %d\n" % whole)
+            up.commit_all("more")
+            subprocess.run(["git", "-C", conf, "fetch", "-q", "origin"], check=True)
+            if not whole:
+                subprocess.run(["git", "-C", conf, "config", "--unset", "remote.origin.partialclonefilter"], check=True)
+            before = Repo(conf).git("config", "--list", "--local")
+            real, calls = sb.git_bounded, []
+            try:
+                sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or real(*a, **kw)
+                sb.fetch(conf, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            finally:
+                sb.git_bounded = real
+            check(calls == (["fetch"] if whole else ["fetch", "fetch"]), "i_bring_promisor: %s (%r)" % (whole, calls))
+            check(Repo(conf).git("config", "--list", "--local") == before, "i_bring_config: the clone's configuration changed")
 
         # a whole clone fetches as before, in one call; and what the cap leaves nothing of is not tried
         whole = os.path.join(base, "bring-whole")

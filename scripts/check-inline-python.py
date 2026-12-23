@@ -18,7 +18,7 @@ redirection but the one that gives stdin left out. A program is what the flags l
 one, as -Bc, too), - or a <, what a pipe feeds a python with nothing after it, and -m of a module of the standard
 library, which is looked for in the working folder first as well. A prose name of the form, as in "a `python3 -c`
 program", counts, since the next reader copies it. Not a program, and passed over:
-  - python3 [flags] <path>: the script's own folder is searched, not the working one
+  - python3 [flags] <path>, <(...) among them: the script's own folder is searched, not the working one
   - python3 -m <module> of no standard library, and -m unittest: looked for in the working folder on purpose, as a
     project's tests are
   - python3 --version, -V, --help, -h: nothing is imported
@@ -42,11 +42,14 @@ BLANK = r"(?:[ \t]|\\\n)"
 NAME = r"python3?(?:\.\d+)?"
 VARIABLE = r'\$(?:(?i:py|\w*python)\w*|\{(?i:py|\w*python)\w*(?:[:#%%/?=+-][^}\n]*)?\})"?'
 FOUND = r'\$\((?:command -v|which|type -P) +%s *\)"?' % NAME
-PYTHON = re.compile(r"""(?:%s|%s|\b%s)(?=(?:%s|["'],\s*["'])+["']?[-<>\d&]|["']?[<>]|%s*(?:$|[;)`&"']))"""
+PYTHON = re.compile(r"""(?:%s|%s|\b%s)(?=(?:%s|["'],\s*["'])+["']?[-<>\d&]|["']?[<>]|%s*(?:$|[;)`&|"']))"""
                     % (FOUND, VARIABLE, NAME, BLANK, BLANK), re.MULTILINE)
 LED = re.compile(r"python3 -I -X utf8(?=[ `\"')]|$)")
 WINDOW = 400  # characters read after a python for its flags; no lead is near that long
-FED = re.compile(r"\|%s*(?:[\w./-]*/)?$" % BLANK)  # what stands before a python that a pipe feeds
+# What stands before a python that a pipe feeds: |, |&, and an env with its settings.
+FED = re.compile(r'\|&?%s*(?:(?:[\w./-]*/)?env%s+)?(?:\w+=\S*%s+)*"?(?:[\w./-]*/)?$' % (BLANK, BLANK, BLANK))
+QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*\"""")
+TARGET = r"(?!\()[^\s<>|;&)`]+"
 OWN = frozenset(("unittest",))  # the standard library's modules that are given the working folder's on purpose
 
 
@@ -54,9 +57,13 @@ def programs(text):
     """[(line, the text from the python on, whether it opens with the lead)] for each inline program."""
     out = []
     for m in PYTHON.finditer(text):
-        run = re.sub(BLANK + "*\\\\\n" + BLANK + "*", " ", text[m.start():m.end() + WINDOW]).split("\n")[0]
+        run = text[m.start():m.end() + WINDOW]
+        run = re.sub(r"""(["'],)\s*\n\s*(?=["'])""", r"\1 ", run)  # a list broken over lines
+        run = re.sub(BLANK + "*\\\\\n" + BLANK + "*", " ", run).split("\n")[0]
         rest = re.sub(r"""["'],\s*["']""", " ", run[len(m[0]):])
-        fed = bool(FED.search(text, max(0, m.start() - 80), m.start()))
+        before = text[text.rfind("\n", 0, m.start()) + 1:m.start()]
+        row = before.lstrip().startswith("|") and before.count("|") > 1  # a table's
+        fed = not row and bool(FED.search(text, max(0, m.start() - 160), m.start()))
         if _program(re.sub(r"[ \t]+", " ", rest), fed):
             out.append((text.count("\n", 0, m.start()) + 1, run, bool(LED.match(run))))
     return out
@@ -66,19 +73,22 @@ def _program(rest, fed):
     """Whether what follows a python on its line, blanks single, hands it a program; <fed>: a pipe leads into it."""
     if re.match(r" ?(?:</\w+>|<=? ?\d)", rest):  # a tag's end, a version
         return False
-    # Every redirection but stdin's: 2>/dev/null, >out, &>all, 2>&1.
-    rest = re.sub(r"(?<![\w<])(?:\d*|&)>{1,2}(?:&\d|&-| ?[^\s<>|;&)`]+)", "", rest)
-    words = iter(re.findall(r"[^ `]+|`", rest))
+    # A quoted word is one word, and what it holds no redirection, save a quoted flag.
+    rest = QUOTED.sub(lambda m: m[0][1:-1] if re.fullmatch(r"-[\w-]+", m[0][1:-1]) else "Q", rest)
+    rest = re.sub(r"<([A-Za-z][^<>./\n]*[^\s<>])>", r"\1", rest)  # <the script>, in the text's own notation
+    # What a here-document, a here-string or a file gives on stdin; then every other redirection: 2>/dev/null, >out, 2>&1.
+    rest, given = re.subn(r"(?<![\w<])0?(?:<<-? ?|<<< ?|< ?)%s" % TARGET, "", rest)
+    rest = re.sub(r"(?<![\w<])(?:\d*|&)>{1,2}(?:&\d|&-| ?%s)" % TARGET, "", rest)
+    fed = fed or bool(given)
+    words = iter(re.findall(r"[^\s`]+|`", rest))
     for word in words:
         word = word.strip("'\"")
-        if word.startswith("<"):
-            # <the script>, in the text's own notation: closed next to a letter, and no name of a file stuck to it
-            return not re.match(r"<\w(?:[^<>]*[^\s<>])?>(?![\w.])", rest[rest.index(word):])
+        module = re.fullmatch(r"-[A-Za-z]*?m(.*)", word) if not word.startswith(("-X", "-W")) else None
         if word in ("-X", "-W"):
             next(words, None)
-        elif word.startswith("-m"):
-            module = (word[2:] or next(words, "")).split(".")[0].strip("'\")`")
-            return module in sys.stdlib_module_names and module not in OWN
+        elif module and "c" not in word[:word.index("m")]:
+            name = (module[1] or next(words, "")).split(".")[0].strip("'\")`")
+            return name in sys.stdlib_module_names and name not in OWN
         elif word == "-" or re.fullmatch(r"-[A-Za-z]*c['\"$]?.*", word) and not word.startswith(("-X", "-W")):
             return True
         elif word in ("-V", "-VV", "-h", "--version", "--help"):
@@ -145,7 +155,6 @@ ROWS = (
     ("python3<<'EOF'\nimport json\nEOF", [False]),
     ("python3 < prog.py", [False]),
     ("python3 <prog.py", [False]),
-    ("python3 <(printf 'import json')", [False]),
     ("cat prog.py | python3 -", [False]),
     ("python3 \\\n  -c 'import json'", [False]),
     ("python3\t-c 'import json'", [False]),
@@ -172,6 +181,16 @@ ROWS = (
     ("$(command -v python3) -c 'import json'", [False]),
     ("python3 '-c' 'import json'", [False]),
     ('["python3", "-c", "import json"]', [False]),
+    ('cat f | "$PYTHON"', [False]),
+    ("cat f |& python3", [False]),
+    ("cat f | env X=1 python3", [False]),
+    ("cat f | python3 | sort", [False]),
+    ("python3 -W 'ignore a' -c 'import json'", [False]),
+    ("python3 -Bm json.tool", [False]),
+    ("python3 0<prog.py", [False]),
+    ("python3 >\"$dir/a b\" <<'EOF'\nimport json\nEOF", [False]),
+    ("python3 <<< 'import json'", [False]),
+    ('["python3",\n  "-c", "import json"]', [False]),
     # No program, or none from the working folder.
     ('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.py" peek', []),
     ("python3 -I <path> rebuild --specs <root>", []),
@@ -187,6 +206,8 @@ ROWS = (
     ("Run it with python3, which the image ships.", []),
     ('cp -c "$copy" -', []),
     ("python3 -m unittest discover", []),
+    ("python3 <(printf 'import json')", []),            # a path, /dev/fd/<n>, whose folder is searched
+    ("python3 \"<the script's path>\" --specs x", []),
     ("python3 '<the plugin>/scripts/x.py' check 2>&1", []),
     ('python3 "$script" 2>/dev/null', []),
     ("the test needs Python < 3.15", []),
@@ -194,6 +215,10 @@ ROWS = (
     ("Python - the language", []),
     ("<td>python</td>", []),
     ("| tool | python3 | needed |", []),
+    ("| tool | python3", []),
+    ("python3 <script>.py", []),
+    ('python3 </dev/null "$script"', []),
+    ("python3 <the plugin root>/scripts/x.py", []),
     ('"command": "python3"', []),
     ("type python3;", []),
     ("whether `python3` is there", []),
@@ -211,6 +236,8 @@ def selftest():
 
     for text, want in ROWS:
         expect(repr(text), [led for _, _, led in programs(text)], want)
+        if text.startswith("|"):  # a table's row, which only a line of its own is
+            continue
         # Neither what stands before it nor what follows on the next line changes the answer, and the line is its own.
         moved = programs("one\n- **Two.** `" + text + "`, three\npython3 four\n")
         expect("in prose, " + repr(text), [led for _, _, led in moved], want)

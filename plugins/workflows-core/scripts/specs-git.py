@@ -5315,7 +5315,9 @@ def _own_commits(root, snap, message):
     t1 = sb.tree_with(root, base, taken) if taken else base
     c1 = sb.commit_tree(root, t1, [head], SNAPSHOT_MESSAGE)
     entries, kept = [], []
-    for p in status(root)["artifact"]:
+    listed = status(root)["artifact"]
+    sb.refuse_undefined(root, [p for p in listed if snap.get(p) is not False and os.path.isfile(os.path.join(root, p))])
+    for p in listed:
         full = os.path.join(root, p)
         if snap.get(p) is False:
             kept.append(p)

@@ -3979,8 +3979,8 @@
     "id": "bring_none",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if done.returncode != 0 or not partial(root):",
-    "new": "        if True:",
+    "old": "        if done.returncode != 0 or not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "new": "        if True or config(root, \"extensions.partialClone\") != \"origin\" \\",
     "fails": "i_bring_land:"
   },
   {
@@ -4019,8 +4019,8 @@
     "id": "bring_failed",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if done.returncode != 0 or not partial(root):",
-    "new": "        if not partial(root):",
+    "old": "        if done.returncode != 0 or not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "new": "        if not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
     "fails": "i_bring_failed:"
   },
   {
@@ -4171,7 +4171,7 @@
     "id": "i_filter_told",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                                or told.get(p) == t and worktree_blob(root, p) == head):",
+    "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
     "new": "                                or False):",
     "fails": "i_filter_told:"
   },
@@ -4179,8 +4179,8 @@
     "id": "i_filter_told_any",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                                or told.get(p) == t and worktree_blob(root, p) == head):",
-    "new": "                                or told.get(p) == t):",
+    "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
+    "new": "                                or told.get(p, [None])[0] == t and head != told[p][1]):",
     "fails": "i_filter_told_early:"
   },
   {
@@ -4227,7 +4227,7 @@
     "id": "i_filter_crossed_replay",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            refused = sorted(filter_crossed(root, sorted(x for x in theirs if blob(root, c, x) is not None), tip, c))",
+    "old": "            refused = sorted(filter_crossed(root, sorted(x for x in theirs if blob(root, c, x) is not None), tip, c, either=True))",
     "new": "            refused = []",
     "fails": "i_filter_adopted_replay:"
   },
@@ -4259,8 +4259,8 @@
     "id": "i_filter_command",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            said = [line for line in r.stderr.decode(\"utf-8\", \"replace\").splitlines() if line.startswith(\"fatal: \")]",
-    "new": "            said = [r.stderr]",
+    "old": "    if not re.search(r\"(?:external filter|subprocess) '|(?:clean|smudge) filter '\", text):",
+    "new": "    if True:",
     "fails": "i_filter_command:"
   },
   {
@@ -4270,5 +4270,53 @@
     "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
     "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
     "fails": "i_filter_command_quoted:"
+  },
+  {
+    "id": "i_filter_told_twice",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
+    "new": "                                or told.get(p, [None])[0] == t and worktree_blob(root, p) == head):",
+    "fails": "i_filter_told_twice:"
+  },
+  {
+    "id": "i_filter_attributes_above",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if name in above and git(",
+    "new": "                    if git(",
+    "fails": "i_filter_sparse:"
+  },
+  {
+    "id": "i_filter_undefined_store",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if name and name not in _inert(root).drivers:",
+    "new": "        if False:",
+    "fails": "i_filter_undefined:"
+  },
+  {
+    "id": "i_filter_left",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "tip, c2, None, either=True)",
+    "new": "tip, c2, None)",
+    "fails": "i_filter_left_land:"
+  },
+  {
+    "id": "bring_config",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "\"--no-auto-maintenance\", \"--no-filter\")",
+    "new": "\"--no-auto-maintenance\", \"--filter=blob:none\")",
+    "fails": "i_bring_config:"
+  },
+  {
+    "id": "bring_promisor",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                and config(root, \"remote.origin.promisor\", as_bool=True) != \"true\":",
+    "new": "                and False:",
+    "fails": "i_bring_promisor:"
   }
 ]
