@@ -123,6 +123,8 @@ def _items(kind, text):
             line = line[lab.end():]
             if not re.search(r"\w", line):
                 continue
+        elif label_rx and _LIKE_LABEL.match(line):
+            label, stack, dead_level, skipping, current = None, [], None, False, section
         matched = None
         for level, rx in starts:
             m = rx.search(line)
@@ -683,8 +685,8 @@ _DASH = "-‐‑‒–—―−~→⇒"
 _RANGE = re.compile(r"(?:^|[\s)])(?:[%s]|->|to|through|thru|until|till)\s*$|^\s*[%s]\s*$" % (_DASH, _DASH))
 _UP_TO = re.compile(r"\b(?:up to(?: and including)?|through|thru|until|till)\s*$", re.I)
 _DASH_ID = re.compile(r"\b(?:US|AC|SMC?|UC|FR|AD)-\d+")  # the form ids had once: named, and not read
-_OPEN_END = re.compile(r"^[\s,;(—–-]*(?:\+|etc\b|\u2026|\.{2,}|&\s*up\b|ff?\b|onwards?\b)", re.I)
-# what leaves a list open right after its last id, save words that add nothing to it
+_OPEN_END = re.compile(r"^[\s,;(—–-]*(?:etc\b|\u2026|\.{2,}|(?:&\s*|and\s+)(?:up|following|later|onwards?|above)\b|et\s+seq\b|or\s+(?:later|above|higher)\b|ff?\b|onwards?\b)|^\s*(?:\+|[—–-])\s*$|^\+", re.I)
+# what may leave it open there, or open a gloss: the rest of a story beside it is then undecided
 _OPEN_LAST = re.compile(r"^[\s,;(—–-]*(?:through\b|to the\b|up to\b|until\b|plus\b|and\b(?!\s+(?:nothing|no\s+other|(?:all\s+)?(?:of\s+)?(?:its|their)\s+(?:acceptance\s+)?criteria\b)))", re.I)
 _BETWEEN = re.compile(r"\b(?:between|from)\s*$", re.I)
 _BARE_LIST = re.compile(r"^(?:\s*(?:[-*+]|\d+[.)])\s)?(?:[\s,;:/&|()*_`.+—–-]|and\b)*$")  # a line with its ids taken out
@@ -715,9 +717,9 @@ def _id_paths(cited):
     return out + [path]
 
 
-def _line_ids(line):
-    """The id paths a line cites, or None where a form it holds can name more than its ids: a range, a list left open, an id
-    outside brackets. Whatever else it says beside them is read as a gloss."""
+def _line_ids(line, covers=False):
+    """The id paths a line cites, or None where a form it holds can name more than its ids: a range, an id outside brackets
+    and, on a line of Covers, a list left open. Whatever else it says beside them is read as a gloss."""
     parts = _CITED.split(line)
     found = [_id_paths(m) for m in _CITED.findall(line)]
     rest = " ".join(parts)
@@ -726,10 +728,10 @@ def _line_ids(line):
     series = [re.match(r"[A-Z]+#?", ids[-1][-1]).group(0) for ids in found]
     for i, gap in enumerate(parts[1:]):
         last = i + 1 == len(found)
-        if _OPEN_END.match(gap) or last and _OPEN_LAST.match(gap):
+        if covers and _OPEN_END.match(gap) and (last or gap.strip() not in "+—–-"):
             return None
         if not last and (re.search(r"\u2026|\.{2,}", gap) or series[i] == series[i + 1]
-                         and (_UP_TO.search(gap) or _BETWEEN.search(parts[i]) or not re.search(r"[,;]", gap) and _RANGE.search(gap))):
+                         and (_UP_TO.search(gap) or covers and _BETWEEN.search(parts[i]) or not re.search(r"[,;]", gap) and _RANGE.search(gap))):
             return None
     return [p for ids in found for p in ids]
 
@@ -766,7 +768,7 @@ def _epic_ids(text):
             lines.append([where, line])
     ids = {"out": set(), "covers": set(), "text": set()}
     for where, line in lines:
-        got = _line_ids(line)
+        got = _line_ids(line, where == "covers")
         if where == "out":  # what it names in a form that cannot be read is no evidence either way
             ids["out"].update(got or ())
             continue
@@ -776,7 +778,7 @@ def _epic_ids(text):
         said = _CITED.sub(" ", line)
         if where == "covers" and not _BARE_LIST.match(said):
             loose.update(got)
-            if _WIDE.search(said):
+            if _WIDE.search(said) or _OPEN_LAST.match(_CITED.split(line)[-1]):
                 wide.update(got)
     cited = ids["covers"] | ids["text"]
     if not ids["covers"] or any("#" not in i[0] and not i[0].startswith("U") or len(i) == 2 and i[1].startswith("TC") for i in cited):
@@ -793,6 +795,10 @@ def epic_cites(text):
 _UNDER_LABEL = re.compile(r"^\s*[-*]\s+\[([A-Z]+#\d+)\]")
 
 
+# a bold line that opens with a story's id and is no label the kind table knows: what stands under it is no story's we can tell
+_LIKE_LABEL = re.compile(r"^\s*(?:[-*+]\s+)?\*\*(?:For\s+)?(?:(?:the\s+)?stor(?:y|ies)\s+)?\[?US#\d+")
+
+
 def _stories(*texts):
     """A PRD's criterion, or another item listed so, -> the stories whose `**For [US#n] …**` label it stands under
     (prd-format's Spine), in any of the copies given: one moved to another story concerned both."""
@@ -803,7 +809,7 @@ def _stories(*texts):
             label, item = label_rx.match(line), _UNDER_LABEL.match(line)
             if label:
                 stories = _named(label.group(1))
-            elif HEADING.match(line):
+            elif HEADING.match(line) or _LIKE_LABEL.match(line):
                 stories = set()
             elif item and stories:
                 out.setdefault(_part(item.group(1)), set()).update(stories)
@@ -863,11 +869,10 @@ def _bears(key, added, epic, up, also=frozenset()):
     prd = {h for h in heads if "#" in h and not h.startswith("AD#")}
     both = any("#" not in i[0] for i in epic.ids)  # it cites specification items: what it takes of the PRD is not all in its text
     whole, named = _whole(epic, stories), set(up.names.get(key, ()))
-    if not _tells(named):  # it says whom it serves only through a requirement or a use case
-        named = named.union(*(up.prd.get(n, ()) for n in named))
+    named = _follow(named, up.prd, stories)
     above = set().union(*(stories.get(h, ()) for h in heads))  # the stories a cited criterion stands under
     leads = set().union(*(up.prd.get(h, ()) for h in prd if not h.startswith(("US#", "AC#"))))  # what a cited requirement implements
-    if not _tells({c[0] for c in epic.covers}):
+    if not any(c[0].startswith(("US#", "AC#")) for c in epic.covers):
         above |= {n for n in leads if n.startswith("US#")}  # it says whom it serves only through its requirements
     of = {n for n in named if n.startswith("US#")}.union(*(stories.get(n, ()) for n in named))
     serves = bool(named & prd or of & (whole | above))
@@ -941,21 +946,24 @@ def _names(kind, *texts):
     return out
 
 
-def _tells(named):
-    """Whether these ids name a story or a criterion, so that what names them says itself whom it serves."""
-    return any(n.startswith(("US#", "AC#")) for n in named)
+def _follow(named, closed, stories):
+    """These ids and what they lead to: a use case, a requirement or a metric among them adds what it names, save where it
+    leads to a story these ids name themselves -- a requirement that names its stories is believed, and one that names a
+    use case of another story beside them serves that story too."""
+    def told(ids):
+        return {n for n in ids if n.startswith("US#")}.union(*(stories.get(n, ()) for n in ids))
+    own = told(named)
+    return set(named).union(*(closed.get(n, ()) for n in named if not n.startswith(("US#", "AC#")) and not told(closed.get(n, ())) & own))
 
 
-def _closed(names):
-    """A PRD item's id -> the ids its text names and, where none of them is a story or a criterion, those that they name in turn:
-    a requirement that implements a use case serves the use case's story, and one that names its stories serves those."""
+def _closed(names, stories):
+    """A PRD item's id -> the ids its text names, and what they lead to (_follow)."""
     names = {k[1:-1]: set(v) for k, v in names.items()}
-    for named in names.values():
-        seen = set()
-        while not _tells(named) and named - seen:
-            step = named - seen
-            seen |= step
-            named |= set().union(*(names.get(n, ()) for n in step))
+    for _ in names:
+        after = {k: _follow(v, names, stories) for k, v in names.items()}
+        if after == names:
+            break
+        names = after
     return names
 
 
@@ -964,9 +972,9 @@ def _says(kind, copies, prd, spec, epic):
     specification it stands beside."""
     if kind == "prd":
         was, now, names = _stories(copies[0]), _stories(copies[1]), _names(kind, *copies)
-        return _Up(_stories(*copies), names, *_leads_to(epic, spec), joined={k: v - was[k] for k, v in now.items() if k in was}, prd=_closed(names))
+        return _Up(_stories(*copies), names, *_leads_to(epic, spec), joined={k: v - was[k] for k, v in now.items() if k in was}, prd=_closed(names, _stories(*copies)))
     if kind == "specification":
-        return _Up(_stories(prd), _names(kind, *copies), prd=_closed(_names("prd", prd)))
+        return _Up(_stories(prd), _names(kind, *copies), prd=_closed(_names("prd", prd), _stories(prd)))
     return _Up()
 
 
@@ -2321,12 +2329,13 @@ def test_epic_cites_the_forms_people_write():
             ("- [U01/AC01]/[AC02]", {("U1", "AC1"), ("U1", "AC2")}), ("- [US#1] \u2013 [AC#1]", {S, A}),
             ("- [AC#1], \u2026, [AC#4]", None), ("- [AC#1], ... [AC#4]", None), ("- [AC#1] ~ [AC#4]", None), ("- [AC#1] and following", None),
             ("- [AC#1] & up", None), ("- [AC#1]+", None), ("- [US#1], [AC-4]", None),
-            ("- all criteria from [AC#1], up to [AC#4]", None), ("- [US#1], [AC#1] up to the refund", None), ("- [US#1] without [AC#2]", {S, B}),
+            ("- all criteria from [AC#1], up to [AC#4]", None), ("- [US#1], [AC#1] up to the refund", {S, A}), ("- [US#1] without [AC#2]", {S, B}),
             ("- [US#1]\n- everything about cards", None), ("- [AC#1] (page side)\u2013[AC#9]", None),
             ("- [AC#1] \u2192 [AC#4]", None), ("- [AC#1] -> [AC#4]", None), ("- [AC#1] up to and including [AC#4]", None), ("- between [AC#1] and [AC#4]", None),
             ("- [AC#1]\u2011[AC#4]", None), ("- [AC#1] \u2212 [AC#4]", None), ("- [US#2], [[prd#US#1|US#1]]", None), ("- [[US#1]]", None), ("- [U01/TC01]", None),
-            ("- [AC#1], [AC#2], etc.", None), ("- [AC#1], [AC#2], \u2026", None), ("- [AC#1], [AC#2] ...", None), ("- [AC#1] and everything after it", None),
-            ("- [AC#1] (and the rest of the story)", None), ("- [AC#1] and so on", None), ("- [AC#1] through the end", None), ("- [AC#1], plus the next three", None),
+            ("- [AC#1], [AC#2], etc.", None), ("- [AC#1], [AC#2], \u2026", None), ("- [AC#1], [AC#2] ...", None), ("- [AC#1] & following", None), ("- [AC#1] et seq.", None), ("- [AC#1] or later", None),
+            ("- [AC#1]\u2013", None), ("- [AC#1] and everything after it", {A}), ("- [US#1] + [AC#1]", {S, A}), ("- [AC#1] \u2014 up to 20 items per page", {A}),
+            ("- [AC#1] (up to 3 retries)", {A}), ("- [US#1], [AC#1], [AC#2] and the loading state", {S, A, B}), ("- [AC#1] \u2014 through the public API", {A}),
             ("- [US#1] ([AC#1], [AC#2])", {S, A, B}), ("- [US#1] (page side: [AC#1])", {S, A}), ("- [AC#1] newest first, [AC#2] paged", {A, B}),
             ("- [US#1] (without refunds), [AC#1] (not the footer), [AC#2]", {S, A, B}), ("- [[PRD-1]]: [US#1]", {S}), ("- [US#1]; [AC#1] / [AC#2] & [AC#3]", {S, A, B, ("AC#3",)}),
             ("- [AC#1] \u2014 no duplicate charge on retry", {A}), ("- [AC#2] \u2014 Only the owner can delete", {B}), ("- [AC#1]: After three failures the card is locked", {A}),
@@ -2354,9 +2363,28 @@ def test_a_story_taken_in_part_is_read_from_a_plain_list_alone():
     for covers in ("- [US#1], all but [AC#2]", "- [US#1] except [AC#2]", "- [US#1] (not [AC#2])", "- [US#1], [AC#2] excluded", "- [US#1], [AC#2] deferred",
                    "- [US#1]\n- [AC#2] \u2014 built by [[PRD-1-02]]", "- [US#1], [AC#2] out of scope", "- [US#1] (all criteria), [AC#2] first",
                    "- [US#1] \u2014 all criteria\n- [AC#2] \u2014 first", "- [US#1] \u2014 in full, [AC#2] behind a flag", "- [US#1] \u2014 all criteria, including [AC#2]",
-                   "- [AC#2] and the rest of [US#1]", "- [US#1] (page side; [AC#2] is [[PRD-1-02]]'s)", "- every requirement of [US#1] save [AC#2]", "- [AC#2] (the whole story)"):
+                   "- [AC#2] and the rest of [US#1]", "- [US#1] (page side; [AC#2] is [[PRD-1-02]]'s)", "- every requirement of [US#1] save [AC#2]", "- [AC#2] (the whole story)", "- [AC#2] and everything after it",
+                   "- [AC#2] (and the rest of the story)", "- [AC#2] and so on", "- [AC#2] through the end", "- [AC#2], plus the next three"):
         _check(f"no list: {covers!r}", _reads(covers, "[AC#1]") == "unsure", str(_reads(covers, "[AC#1]")))
         _check(f"no list, a neighbour's: {covers!r}", _reads(covers, "[AC#3]") == "no", str(_reads(covers, "[AC#3]")))
+
+
+def test_prose_beside_an_id_is_no_list():
+    """What another line of an Epic says beside an id names no more than the id: only Covers is a list."""
+    for line in ("[[PRD-1-02]] delivers [US#2] and its API.", "The gateway interface from [AD#1] and [AD#2].", "Needs [AD#1] plus the sandbox account.",
+                 "The receipt of [AC#2] and its email.", "Consumes: [AD#1] \u2014 through a stub", "[AC#2], etc."):
+        _check(f"prose: {line}", _reads("- [US#1], [AC#1], [AC#2]", "[FR#4]", rest=f"\n## Dependencies\n- {line}\n") == ("no" if "US#2" not in line else "unsure"),
+               str(_reads("- [US#1], [AC#1], [AC#2]", "[FR#4]", rest=f"\n## Dependencies\n- {line}\n")))
+
+
+def test_a_label_written_another_way_hands_nothing_to_the_story_above():
+    for label in ("**For [US#2] Pay by invoice**", "**For [US#2] (Pay by invoice)**", "**For [US#2] | Pay**", "**For [US#2]. Pay**", "**For US#2 \u2014 Pay**", "**[US#2] \u2014 Pay**",
+                  "**For story [US#2] \u2014 Pay**", "- **For [US#2] \u2014 Pay**"):
+        prd = PRD2.replace("**For [US#2] \u2014 Pay by invoice**", label)
+        _check(f"no story's: {label}", _stories(prd).get("AC#3") is None and _stories(prd)["AC#1"] == {"US#1"}, str(_stories(prd)))
+        _check(f"covered or not, undecided: {label}", [_reads(f"- [US#{n}]", "[AC#3]", prd=prd) for n in (1, 2)] == ["unsure", "unsure"])
+        got = compare("prd", prd, prd.replace(label, ""))
+        _check(f"compared: {label}", "\u00a7Acceptance Criteria" in got["changed"] + got["withdrawn"], str(got))
 
 
 def test_what_a_covered_requirement_implements():
@@ -2364,6 +2392,9 @@ def test_what_a_covered_requirement_implements():
     _check("its story", _reads("- [FR#1]", "[US#1]") == "unsure" and _reads("- [FR#1]", "[AC#1]") == "unsure" and _reads("- [FR#1]", "[US#2]") == "no",
            str([_reads("- [FR#1]", k) for k in ("[US#1]", "[AC#1]", "[US#2]")]))
     _check("not where it cites stories of its own", _reads("- [US#2], [FR#1]", "[AC#1]") == "no" and _reads("- [US#2], [FR#1]", "[US#1]") == "unsure")
+    both = PRD2.replace("## Use cases", "- [FR#5] Receipts are kept. *Implements: [UC#1] / [US#2]*\n\n## Use cases")
+    _check("a story of its own hides no use case that leads elsewhere", _reads("- [US#1]", "[FR#5]", prd=both) == "unsure" and _reads("- [FR#5]", "[US#1]", prd=both) == "unsure"
+           and _reads("- [US#1], [U01]", "[U02]/[AC01]", kind="specification", prd=both, spec=SPEC2.replace("(PRD [AC#3]\u2013[AC#4])", "(PRD [FR#5])")) == "unsure")
     _check("its use case", _reads("- [FR#3]", "[UC#1]") == "unsure" and _reads("- [FR#3]", "[US#1]") == "unsure", str(_reads("- [FR#3]", "[UC#1]")))
     spec = SPEC2.replace("(PRD [AC#3]\u2013[AC#4])", "(PRD [FR#1])").replace("(PRD [AC#1], [AC#2])", "(PRD [US#1], [AC#1], [AC#2], [FR#3])")
     _check("a specification criterion that serves one", _reads("- [US#1], [U01]", "[U02]/[AC01]", kind="specification", spec=spec) == "unsure")
