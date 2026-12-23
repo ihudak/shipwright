@@ -3999,6 +3999,7 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
         p = _cli("resume", *base, "--built", one, "--capture", y, "--out", z)
         got = json.loads(p.stdout)
         _check("the first, made again, names the change", [(c["path"], c["changed"]) for c in got["changed"]] == [(r.prd, ["[AC#4]"])] and _load_json(z) == _load_json(y), p.stderr + p.stdout)
+        _check("and lists it as behind no more, though the file it hands on still marks it to be read by its blob", got["behind"] == [] and _load_json(z)[0]["taken"] is True)
         r.run("checkout", "-q", "--", r.prd)
         r.write(r.prd, r.read(r.prd) + "\nnever committed\n")
         stamp(r.root, "main", one, capture(r.root, "main", [], [r.prd]))
