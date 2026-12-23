@@ -11,7 +11,8 @@ With `dev-workflows` 4.75.3, `docs-workflows` 1.56.11, `product-workflows` 3.104
 
 ### Fixed
 
-- **SECURITY: `tree-snapshot.py` and `run-folder.py` ran a filter driver where a submodule's own configuration sets its work tree inside another repository** (`core.worktree`), and that other one's configuration names the driver. `git-read.py`'s `changes()`, which both ask, switched off the programs of the submodule, then looked the repository up again from the top level and read the other one. It now names the repository instead, there and where the repository it is asked about is itself set up so. For whom: someone who opens a folder that came with its `.git` folders and was built that way; an ordinary clone, worktree or submodule was not affected, and its answers do not change. In 1.129.0 alone.
+- **SECURITY: in two setups made for it, the reads 1.129.0 moved onto `git-read.py` still ran a filter driver.** Both set `core.worktree`: where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver (`tree-snapshot.py` and `run-folder.py`); and where a repository's configuration makes its own `.git` folder its work tree and names the driver in a file it includes only there (`tree-snapshot.py`, and `git-read.py`'s own command, which nothing calls yet). `git-read.py` listed the programs of one repository or folder and then read on in another. Where the configuration or the caller says where the work tree is, it now names the repository and its work tree for every read. For whom: someone who opens a folder that came with its `.git` folder and was built that way. An ordinary clone, worktree or submodule was not affected.
+- **With a relative `GIT_DIR` and `GIT_WORK_TREE` in the environment, a read made from a subfolder answers as plain git does.** It stopped with an error.
 
 ## [1.129.0] — 2026-12-23
 

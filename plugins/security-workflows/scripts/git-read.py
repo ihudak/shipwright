@@ -13,7 +13,8 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
       its configuration stands. It lists the configuration, switches off each filter, merge driver and hook it names
       through GIT_CONFIG_COUNT, and reads the overrides back. Of the variables in `env`, GIT_EXTERNAL_DIFF and
       GIT_CONFIG are dropped, ENV's four are set over the caller's, and GIT_CONFIG_COUNT grows by the entries numbered
-      after the caller's own; every other one is kept, GIT_INDEX_FILE among them. Raises NotRun.
+      after the caller's own; every other one is kept, GIT_INDEX_FILE among them. Where core.worktree, or a GIT_DIR or
+      GIT_WORK_TREE of the caller's, says where the work tree is, both variables name what git finds. Raises NotRun.
   Inert: repo (an absolute path, a relative one being taken from the working directory at that moment), env, drivers
       (the filter drivers the configuration gives a clean, a smudge or a process)
   run(read, sub, *args, settings=(), **kw)
@@ -30,7 +31,7 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   NotRun                               no inert read can be made; str() is the reason, one printable line
 A script's own arguments and settings are not checked. --ext-diff, --textconv and the others the command refuses run the
 program, and so does a setting that gives a filter, a merge driver or a hook one. A -C or a --git-dir among the settings
-reads another repository, while the filters, merge drivers and hooks switched off are this one's.
+can read another repository, while the filters, merge drivers and hooks switched off are this one's.
 
 The command makes one of the reads in _READS and becomes git, so its output, exit code and signals are git's own. It
 refuses an argument that would switch a program back on, wherever it stands: --help, --ext-diff, --textconv, --filters,
@@ -191,7 +192,18 @@ def inert(repo: str, env: "Mapping[str, str] | None" = None, timeout: "float | N
     # The whole listing, matched here: git matches --get-regexp in the caller's locale, where `.` stops at a byte that
     # is not UTF-8, and a driver whose name holds one would never be listed.
     overrides, drivers = {}, set()
-    for key in _answer(read, "config", "-z", "--name-only", "--list", timeout=timeout).split("\0"):
+    keys = _answer(read, "config", "-z", "--name-only", "--list", timeout=timeout).split("\0")
+    # With the work tree set by the configuration or by the caller, a read can begin in one folder and go on in another,
+    # and there find another repository, or spell this one's folder otherwise and so meet an includeIf the listing did
+    # not. Named here, both are the ones listed, for each read. No other read is given the names: with GIT_DIR absolute,
+    # git no longer tries an includeIf against the folder as the shell spells it, through a symbolic link.
+    if "core.worktree" in keys or base.get("GIT_DIR") or base.get("GIT_WORK_TREE"):
+        named = {}
+        for name, flag in (("GIT_DIR", "--absolute-git-dir"), ("GIT_WORK_TREE", "--show-toplevel")):
+            with contextlib.suppress(NotRun):  # no repository, or no work tree
+                named[name] = _answer(read, "rev-parse", flag, timeout=timeout).removesuffix("\n")
+        base.update(named)  # both read before either is set: `read` runs under this same environment
+    for key in keys:
         section, _, rest = key.partition(".")
         name, dot, variable = rest.rpartition(".")
         if not dot or (section, variable) not in _OFF:
@@ -273,10 +285,7 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     git last looked at it, as the times and the size in the index say. It is then in doubt, as is a submodule in which
     nothing else changed. NotRun where git makes no status here, where one of the submodules cannot be read, and where an
     ignore file, or with a driver defined an attributes file, is neither here nor fetched."""
-    where = [_answer(read, "rev-parse", flag, timeout=timeout).removesuffix("\n") for flag in ("--absolute-git-dir", "--show-toplevel")]
-    # The repository is named, not looked for again from its top level: core.worktree can set that inside another one,
-    # whose configuration `read` has not listed.
-    top = Inert(where[1], {**read.env, "GIT_DIR": where[0]}, read.drivers)
+    top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
     if not pathspecs:
         read = top  # ls-files, unlike status, lists the folder it is run in
     form = () if untracked is None else ("--untracked-files=" + untracked,)
@@ -1158,6 +1167,48 @@ def _other_cases(lab):
             seen.append((root, changes(inert(lab.path(root), lab.env))[0] == want, want != [], plain, lab.marks()))
         return _problem(seen == [("other", True, True, ["clean"], []), ("moved", True, True, [], []), ("holds", True, True, [], [])], seen)
 
+    def an_include_the_listing_misses():
+        """core.worktree makes the work tree the git directory itself. A read goes there before it reads the
+        configuration, and an includeIf matches that did not where `config --list` ran."""
+        lab.git(lab.tmp, "init", "-q", "within")
+        for text in (b"one\n", b"two\n"):
+            lab.put("within/.git/.gitattributes", b"f.txt filter=in\n")
+            lab.put("within/.git/f.txt", text)
+            if text == b"one\n":
+                lab.git("within/.git", "--git-dir=.", "--work-tree=.", "add", "-f", ".gitattributes", "f.txt")
+        lab.git("within", "config", "includeIf.gitdir:.git/.path", "more")
+        lab.git("within", "config", "-f", ".git/more", "filter.in.clean", "mark-clean")
+        lab.git("within", "config", "core.worktree", ".")
+        listed, ran, clock = b"filter.in" in lab.git("within", "config", "--list").stdout, [], 0
+        for ask in (lambda: lab.git("within", "status"), lambda: run(inert(lab.path("within"), lab.env), "status", capture_output=True, check=True),
+                    lambda: run(inert(lab.path("within"), lab.env), "diff-files", "-p", capture_output=True, check=True),
+                    lambda: changes(inert(lab.path("within"), lab.env)), lambda: changes(inert(lab.path("within"), lab.env), ":(literal)."),
+                    lambda: lab.cli("-C", lab.path("within"), "status")):
+            clock += 1
+            os.utime(lab.path("within/.git/f.txt"), (clock, clock))
+            lab.marks() and os.remove(lab.marker)
+            ask()
+            ran.append(lab.marks())
+        return _problem(not listed and ran == [["clean"], [], [], [], [], []], listed, ran)
+
+    def a_moved_work_tree_answers_as_plain_git():
+        """What naming the repository must not change: a user's own includeIf on a folder the shell reaches through a
+        symbolic link, and a caller's relative GIT_DIR and GIT_WORK_TREE from a subfolder."""
+        lab.git(lab.tmp, "init", "-q", "real/r")
+        lab.put("real/r/d/f.txt", b"one\n")
+        lab.commit("real/r", "one")
+        lab.put("real/r/d/x.log", b"")
+        os.symlink("real", lab.path("work"))
+        lab.put("ignored", b"*.log\n")
+        lab.put("more", b"[core]\n\texcludesFile = %s\n" % os.fsencode(lab.path("ignored")))
+        lab.put("global", b'[includeIf "gitdir:%s/"]\n\tpath = more\n' % os.fsencode(lab.path("work")))
+        link = {**lab.env, "GIT_CONFIG_GLOBAL": lab.path("global"), "PWD": lab.path("work/r")}
+        lab.put("real/r/d/f.txt", b"two\n")
+        given = {**lab.env, "GIT_DIR": "../.git", "GIT_WORK_TREE": ".."}
+        seen = [(changes(inert(lab.path(at), env))[0], plainly(at, env=env)) for at, env in (("work/r", link), ("real/r", lab.env), ("real/r/d", given))]
+        f, x = (" M", ["d/f.txt"]), ("??", ["d/x.log"])
+        return _problem(seen == [([f], [f]), ([f, x], [f, x]), ([f, x], [f, x])], seen)
+
     def changes_under_a_filter():
         """A file the filter changes: git writes it in the second it writes the index, and plain git runs the filter to
         see that it holds nothing new. changes() lists it once it is written again, in doubt; a submodule holding only
@@ -1324,7 +1375,8 @@ def _other_cases(lab):
         settings_ahead, starts_on_python_3_9, plain_answers, index_unwritten, index_written_by_diff, env_set,
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
         old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules,
-        changes_with_the_work_tree_elsewhere, changes_under_a_filter,
+        changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
+        changes_under_a_filter,
         rules_never_fetched, module_by_path, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git)]
     return cases + [("filtered", "", filtered_paths),

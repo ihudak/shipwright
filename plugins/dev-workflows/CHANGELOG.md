@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Fixed
 
-- **SECURITY: `scripts/git-read.py`, the same fix as `workflows-core` 1.129.1's**: `tree-snapshot.py` and `run-folder.py` no longer run a filter driver that another repository's configuration names, where a submodule's own configuration sets its work tree inside that repository. In 4.75.2 alone.
+- **SECURITY: `scripts/git-read.py`, the same fix as `workflows-core` 1.129.1's**: `tree-snapshot.py` and `run-folder.py` no longer run a filter driver where a submodule's own configuration sets its work tree inside another repository, whose configuration names the driver; nor where a repository's configuration makes its own `.git` folder its work tree and names the driver in a file it includes only there. In 4.75.2 alone.
 
 ## [4.75.2] — 2026-12-23
 
