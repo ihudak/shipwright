@@ -11,13 +11,13 @@ Corrects 1.119.0's advice on a stale link and what a run does with an input that
 
 ### Fixed
 
-- **The advice could say *proceed* where something the Epic covers had moved.** A criterion of a story covered whole was missed once the Epic named any other of that story's criteria in its text; so were a requirement that implements a covered story, and a PRD item an Epic covers only through the specification. It now recommends proceeding only where the documents show that what moved belongs to other Epics, and names what they do not settle.
-- **The advice could say *stop* for a neighbour's change.** A label line or a rule between two stories was read as the text of the criterion above it, and an item new in another Epic's story counted as undecided.
-- **An `epic.md` is read in the forms people write**: ids in headings, on wrapped lines and in comments, `[US#01]`, `[U01]/[U02]`; a range, an open list or a story *except* a criterion is reported as not readable rather than read as less than it says.
+- **The advice could say *proceed* where something the Epic covers had moved.** A criterion of a story covered whole was missed once the Epic named any other of that story's criteria in its text; so were a requirement that implements a covered story, a metric or a requirement that belongs to no story, and a PRD item an Epic covers only through the specification. It now recommends proceeding only where the documents show that what moved belongs to other Epics, and names what they do not settle.
+- **The advice could say *stop* for a neighbour's change.** A story label or a rule between two stories was read as the text of the criterion above it, so a story added after it read as a change of that criterion. A criterion moved to another story now reads as changed.
+- **An `epic.md` is read in the forms people write**: ids in headings and on wrapped lines, `[US#01]`, `[U01]/[U02]`, and none from an HTML comment. A Covers line that is no plain list of ids — a range, an open list, a story *except* or *including* a criterion, an id in a `[[link]]` — is reported as not readable rather than read as less than it says.
 - **A change taken in while a run works is the change that was shown.** The run captured the input again after reading it, so a second change that landed in between was recorded as read. It now captures first, at the copy it listed, and reads that copy from then on. `lineage.py recapture` takes `--moved`, the list `moved --out` wrote, and no `--ref`.
-- **An input that carries this branch's own edits is no longer offered for replacement** by the default branch's copy, which would have dropped them.
+- **An input that carries this branch's own edits is no longer offered for replacement** by the default branch's copy, which would have dropped them; nor is a document the default branch did not hold when the run read it.
 - **A specs folder that is no git repository** no longer stops a run at the lineage check: `Lineage: not checked — no specs repository`.
-- A path git holds decomposed, as a Mac can store an accented name, is found; a document under a byte-order mark keeps its record; a record entry without a blob is reported as not checkable.
+- A path git holds decomposed, as a Mac can store an accented name, is found; a document under a byte-order mark keeps its record; a record entry without a blob is reported as not checkable, and stops no `accept` or `stamp`.
 
 ### Changed
 
