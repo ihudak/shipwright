@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.16] — 2026-12-23
+
+Needs `workflows-core` 1.125.0: beside an older one `/design` stops.
+
+### Fixed
+
+- **`/fix` keeps a fix that touches a sanctioned ARD deviation.** A departure from an ARD Rule that the Epic, the specification or the design records came back from the review as a `BLOCKER`, and the fix was handed to `/implement`. It is now noted for the architect. One that no document records is handed over as before.
+- **`/design`, resumed where its run folder is not** — on another machine, or in a container whose home was not kept — says which of its documents changed since the settled stages were built on them, and goes back over what rests on them.
+- **A change `/design` takes in while it works is recorded only once it is built in.** A session that ended between your answer and the edit left the change recorded as done, and nothing asked about it again.
+- **`/design` on an Epic names the first ARD or threat model that lands in the PRD folder** while it works.
+
+### Changed
+
+- The pages of `/design`, `/implement` and `/conformance` say in which cases revising first is always recommended, and that only what changed after an accepted change counts.
+
 ## [4.73.15] — 2026-12-23
 
 With `workflows-core` 1.124.1 and `docs-workflows` 1.56.9.
