@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.128.2] — 2026-12-23
+
+With `dev-workflows` 4.75.1 and `product-workflows` 3.104.2.
+
+### Fixed
+
+- **The comparison with a PRD's other Epics sees an Epic nobody has specified yet.** It read specifications and designs alone, so work that an Epic holds in its `epic.md` could be reported as held by nobody: on a real PRD the check of an employee's current password was, while five Epics had it in scope. Such an Epic's `epic.md` is now its document, until a specification or a design of it lands, and `sibling-reader` searches every document before it returns that nobody holds a thing, a mere mention not counting as holding it.
+- Where another Epic holds what this one expects elsewhere, or nowhere, the question offers to rest on that Epic.
+- The `Sibling Epics:` line says how many of the Epics read are not specified yet.
+
 ## [1.128.1] — 2026-12-23
 
 The status line alone (`/workflows-core:statusline`), under GIT-READ-CONFIG. **You need do nothing if you never edited the installed script**: after the update the new one is in place at the next session start, or, with `jq`, at the status line's next render. If you edited it, or have neither `shasum` nor `sha256sum`, it is not replaced and keeps the defects below: run `/workflows-core:statusline` again, which backs up your copy.

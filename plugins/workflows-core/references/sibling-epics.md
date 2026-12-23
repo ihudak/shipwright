@@ -11,7 +11,7 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder. A PRD-level
 `Skill(skill: "workflows-core:sibling-epics", args: "--ref '<default-ref>' --epic '<KEY>' --epic-folder '<path>'")`, `<KEY>` the Epic's key as the run resolved it, with `--draft` and `--since` where §4 says, prints the path of an `index.json`. The script fetches origin's `design/`, `spec/` and `epics/` branches first, for 30 seconds at most. Read that file, and hand its path to the agent; the lists beside it are the agent's to read. It holds:
 
 - `fetched` — whether that fetch ran; `null` where the repository has no `origin`;
-- `documents` — each sibling's `design.md` and `specification.md`: `key`, `name`, `state` (`merged`, as the default branch holds it; `branch`, as an unmerged `design/`, `spec/` or `epics/` branch does, named by `branch`), `local`, true where only this clone holds the branch in that state, its `blob`, a design's `repos` line, and `copy`, a file holding its text;
+- `documents` — each sibling's `design.md` and `specification.md`, or its `epic.md` where the default branch holds neither, since an Epic not specified yet still says what it will do (a specification still on a branch then stands beside it): `key`, `name`, `state` (`merged`, as the default branch holds it; `branch`, as an unmerged `design/`, `spec/` or `epics/` branch does, named by `branch`), `local`, true where only this clone holds the branch in that state, its `blob`, a design's `repos` line, and `copy`, a file holding its text;
 - `found` and `files` — how many entries the three lists hold, and where each stands, every entry naming its document's `key`, `state` and `branch`: `names.json`, the passages naming this Epic, by its key or its folder, or standing under a heading that does; `shared.json`, the files this Epic's design and a sibling's both say they change, with the places in each; `threats.json`, the live entries of siblings' threat reviews that take a threat of a threat model, each with its `where` and `local`;
 - `left_out`, how many of each its limit left out, and `unread`, the documents it could not read — one with no `key` is a whole branch.
 
@@ -54,13 +54,14 @@ An edit made after the first read is compared with the documents that come after
 | Finding | Choices |
 |---|---|
 | `assigned` — work siblings give this Epic that its own documents do not hold | `choices: ["All of these are this Epic's", "Some are not (you'll be prompted)"]`, the second asking which, and whose each is |
-| `claim` — this Epic rests on something a sibling's document does not hold, or says otherwise | `choices: ["Rest nothing on it — settle it here (you'll be prompted)", "Keep it — the sibling still has to provide it"]` |
+| `claim` — this Epic rests on something its provider's document does not hold or says otherwise, or that another Epic holds | `choices: ["Rest nothing on it — settle it here (you'll be prompted)", "Keep it — the sibling still has to provide it"]`; where another Epic holds the thing, `choices: ["Rest on [[<KEY>]], which holds it", "Rest nothing on it — settle it here (you'll be prompted)", "Keep it — the sibling still has to provide it"]`, `<KEY>` that Epic's |
 | `clash` — both designs take one thing only one can have | `choices: ["Change this design (you'll be prompted)", "Keep this design — the sibling's has to change", "They do not clash (you'll be prompted)"]` |
 
 What the answer writes, in this Epic's documents alone:
 
 - Work that is this Epic's → in `/specify`, a scope line and its criteria; in `/design`, a challenge to the specification, recorded as every other one is.
 - Work that is not → a line under Out of scope naming whose it is, `[[<KEY>]]`, so that no reader takes it for forgotten.
+- *Rest on [[<KEY>]]* → this Epic's own document names that Epic as the provider, wherever it named another or none.
 - *Keep it* and *Keep this design* → a line under the design's Risks & mitigations, or the specification's Scope, naming the sibling's document and what has to change there; the final report names it as work for that Epic.
 - Everything else is the change or the reason the user gives, recorded where the run records its decisions.
 
@@ -71,8 +72,8 @@ Each answer is recorded where the run records its decisions, with the sibling's 
 - `Sibling Epics: not compared — <the skill's line, or the agent's error>`
 - `Sibling Epics: nothing new since the last comparison` — `documents` empty, on a call that passed `--since`
 - `Sibling Epics: no document of another Epic could be read` — `documents` empty, `unread` not
-- `Sibling Epics: no other Epic has a specification or a design` — `documents` empty
-- `Sibling Epics: <n> documents of <m> Epics read, <k> not merged — <a> given to this Epic, <c> claims, <x> clashes`
+- `Sibling Epics: no other Epic has a document` — `documents` empty
+- `Sibling Epics: <n> documents of <m> Epics read, <e> of them not specified yet, <k> documents not merged — <a> given to this Epic, <c> claims, <x> clashes`, `<e>` the Epics with an `epic.md` in `documents` and no `design.md` or `specification.md` there or in `known`
 
 Each form but the first then takes `; the branches as last fetched, since they could not be fetched now` where `fetched` is false, `; <l> passages left out` where `left_out` is not all 0, and `; not read: <KEY> <name>` — `branch <branch>` for one with no key — for each document the index's `unread` or the agent's names.
 

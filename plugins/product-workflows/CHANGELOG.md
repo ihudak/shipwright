@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.104.2] — 2026-12-23
+
+With `workflows-core` 1.128.2.
+
+### Changed
+
+- The `/specify` page says that the comparison with the PRD's other Epics also reads the `epic.md` of an Epic nobody has specified yet.
+
 ## [3.104.1] — 2026-12-23
 
 With `workflows-core` 1.128.0.
