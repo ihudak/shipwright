@@ -179,7 +179,7 @@ What any other `none` item needs ends with `, or delete <branch> here and on ori
 - `stayed` null: `on <default>`. Otherwise `the checkout stayed where it was: <stayed>`. Say this for merged items only.
 - `pulled` true: `<default> up to date`. False: `<default> not brought up to date: <pull_error>`. Null: nothing. It can be true beside `stayed`: never say then that the checkout was switched.
 - `deleted` true: `deleted <branch>`. `kept` not null: `kept <branch>: <kept>`. Neither: `no local <branch> here`.
-- `command` not null: `git shows it merged but would not delete it; to delete it yourself: <command>`.
+- `command` not null: `git shows it merged but would not delete it; to delete it yourself: <command>`, or, on an item whose `evidence` is `host`, `to delete it yourself, once no checkout stands on it: <command>`.
 - `ahead` above 0, on an item whose `evidence` is `host`: `<ahead> commit(s) on <branch> are neither in #<pr> nor on <default>. What is not merged of them needs a pull request of its own: push <branch> and open one.` Add `Its record is gone, so a later run may not mention them.` where `record` is `removed`.
 - The item's `later` above 0: `<later> commit(s) on <branch>, here or on origin, are not in what was merged: they need a merge of their own.`, with the same addition.
 - A closed item whose `record` is `removed`: `its record is removed, so it is not reported again`.

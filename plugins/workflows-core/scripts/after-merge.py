@@ -105,25 +105,28 @@ longer the one checked, or whose default branch origin/HEAD contradicts, is skip
   switched      whether the checkout was moved to the default branch
   stayed        why it was not, or null where it stands on the default branch
   stopped       false where it stays by choice, on a branch that is not merged or holds commits the merge did not take,
-                or on none: nothing is fetched, and the merged branches beside it still go. True where something
+                or on none: nothing is pulled, and the merged branches beside it still go. True where something
                 stopped it (an operation in progress, uncommitted changes, another run open there, git's refusal):
                 nothing there is deleted, and every record of a merged branch stays
   pulled, pull_error   whether the fetch succeeded and the local default branch holds what it brought, whatever became
-                of the switch; and why not. Both are null where no fetch was made
+                of the switch; and why not. Both are null where nothing was to be pulled
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
                 record or configuration left behind, a session file's trouble
   branches      {"branch", "deleted", "kept", "ahead", "command", "record"} each: kept says why the branch is still
                 here, null where it was deleted or was not here at all; ahead counts the commits that keep it: those
                 neither the merged head nor the default branch holds, or that the default branch lacks where git
-                alone answered. It is 0 where the default branch holds the content of them all, as after a squash or
+                alone answered. It is 0 where those together change nothing that branch lacks, as after a squash or
                 for a merge commit of no work, and where check could not fetch that branch: kept says which. command
-                is the git branch -D to offer where git shows the branch merged and branch -d refused it; record is
-                removed or kept, or null where there was none
+                is the git branch -D to offer for a branch that stays in the first of these two, or that git shows
+                merged and branch -d refused; record is removed or kept, or null where there was none
 A branch is force-deleted only where the hosting service named the merged head, and each commit of the branch is in that
 head or on the default branch. So none is lost: the hosting service keeps the head of a pull request, and origin has the
-default branch, which is read as this run fetched it and once more just before the delete. The local default branch
-counts for nothing, since it can hold work nobody pushed, and content for nothing either: a commit goes by its own name.
-Where check could not fetch the default branch, the merged head alone counts, and a branch with more on it stays.
+default branch. The local default branch counts for nothing, since it can hold work nobody pushed, and content for
+nothing either: a commit goes by its own name. Where check could not fetch the default branch, the merged head alone
+counts, and a branch with more on it stays.
+A delete that rests on the default branch, as every one does that git alone answers for, waits for one fetch of it by
+settle itself, made once for the repository: where that fails, or shows that origin rewrote the branch since it was
+judged, the branch stays. The branch's own tip is read last, so that only a commit made as git starts can go with it.
 Where git alone answered, one goes only by git branch -d, and only where the default branch holds its lines as they
 stand on it: a patch id, by which git can call it merged, skips blanks. A closed item with a null pr keeps its record
 where the branch stands here again.
@@ -882,6 +885,11 @@ def _beyond(sg, root, item, tip):
                "holds them is not known" % (n, default))
 
 
+def _force(root, branch):
+    """The command that deletes <branch> of the checkout at <root>, for the user to run."""
+    return "git -C %s branch -D %s" % (shlex.quote(root), branch)
+
+
 def _new_work(sg, root, onto, tip):
     """Whether <tip> holds a change whose content <onto> lacks, or git cannot tell."""
     base = sg.sb.text(sg.sb.git(root, "merge-base", tip, onto, check=False))
@@ -891,11 +899,11 @@ def _new_work(sg, root, onto, tip):
 
 
 def _judge(sg, root, item):
-    """{tip, ahead, kept, over} for <item>'s local branch: its tip, None where it is not here; how many commits of
-    unmerged work keep it; why it must stay, None where every commit of it is merged; and whether it stays for commits
-    made since the merge, which uses its record up. Where git alone answered, that is by _holds_work: a yes of
-    branch_merged can rest on patch ids, which skip blanks."""
-    tip, ahead, kept, over = None, 0, None, False
+    """{tip, ahead, kept, command, over} for <item>'s local branch: its tip, None where it is not here; how many commits
+    of unmerged work keep it; why it must stay, None where every commit of it is merged; the command to offer where it
+    stays for commits of no work; and whether it stays for commits made since the merge, which uses its record up. Where
+    git alone answered, that is by _holds_work: a yes of branch_merged can rest on patch ids, which skip blanks."""
+    tip, ahead, kept, command, over = None, 0, None, None, False
     try:
         tip = sg.sb.rev(root, "refs/heads/" + item["branch"])
         if tip and item["evidence"] == "host":
@@ -904,11 +912,17 @@ def _judge(sg, root, item):
                     % item["merged_head"][:7]
             else:
                 n, words = _beyond(sg, root, item, tip)
+                default, onto = item["default"], _full(item["default_ref"])
                 over = n > 0 and item.get("offline") is False
-                if over and _new_work(sg, root, _full(item["default_ref"]), tip):
+                if over and _new_work(sg, root, onto, tip):
                     ahead = n
                 elif over:
-                    words += ", though %s holds their content" % item["default"]
+                    command = _force(root, item["branch"])
+                    if n == _count(sg, root, ["--merges", tip], item["merged_head"], onto):
+                        words = ("all that is neither in the merged pull request nor on %s is %d merge commit(s), "
+                                 "which change nothing that %s lacks" % (default, n, default))
+                    else:
+                        words += ", though together they change nothing that %s lacks" % default
                 kept = words if n else None
         elif tip and not sg.branch_merged(root, tip, _full(item["default_ref"]))["test"]:
             ahead = _count(sg, root, [tip], _full(item["default_ref"]))
@@ -917,7 +931,7 @@ def _judge(sg, root, item):
             kept = "git does not show its lines on %s as they stand on it" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
-    return {"tip": tip, "ahead": ahead, "kept": kept, "over": over}
+    return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over}
 
 
 def _stopped(sg, root, head):
@@ -1010,9 +1024,9 @@ def _fetch(sg, root, at):
         else _said(sg, r)
 
 
-def _bring_back(sg, root, at, specs, merged, entry):
-    """Move the checkout at <root> as settle does, <merged> holding (item, its _judge) pairs. Whether its merged
-    branches may be deleted: False where something stopped the move."""
+def _bring_back(sg, root, at, specs, merged, entry, fetch):
+    """Move the checkout at <root> as settle does, <merged> holding (item, its _judge) pairs and <fetch>() being _fetch,
+    made once. Whether its merged branches may be deleted: False where something stopped the move."""
     head = _head(sg, root)
     entry["stayed"] = _stopped(sg, root, head)
     if entry["stayed"]:
@@ -1029,7 +1043,7 @@ def _bring_back(sg, root, at, specs, merged, entry):
         if dirty:
             entry["stayed"] = "uncommitted changes on %s: %s" % (head, ", ".join(dirty))
             return False
-    unfetched = _fetch(sg, root, at)
+    unfetched = fetch()
     # What stands where the lift below stops the move.
     new = sg.sb.rev(root, _full(at["default_ref"]))
     behind = new is None or not sg.sb.is_ancestor(root, new, "refs/heads/" + at["default"])
@@ -1049,22 +1063,26 @@ def _bring_back(sg, root, at, specs, merged, entry):
     return entry["stayed"] is None
 
 
-def _delete(sg, root, item, tip, notes):
-    """Delete <item>'s branch, judged at <tip>: (why it is still here, None where it is gone; the command to offer)."""
+def _delete(sg, root, item, tip, seen, fetch, notes):
+    """Delete <item>'s branch, judged at <tip>, with the default branch at <seen>, <fetch>() being _fetch, made once:
+    (why it is still here, None where it is gone; the command to offer)."""
     branch, force = item["branch"], item["evidence"] == "host"
     where = sg.sb.checked_out_at(root, branch)
     if where:
         return "it is checked out at %s" % where[0], None
-    if sg.sb.rev(root, "refs/heads/" + branch) != tip:
+    if not force or _count(sg, root, [tip], item["merged_head"]):  # it rests on the default branch
+        unfetched = fetch()
+        if unfetched:
+            return "%s could not be fetched again before the delete: %s" % (item["default_ref"], unfetched), None
+        if not sg.sb.is_ancestor(root, seen, _full(item["default_ref"])):
+            return "%s was rewritten since it was judged" % item["default_ref"], None
+    if sg.sb.rev(root, "refs/heads/" + branch) != tip:  # last, with nothing between it and the delete
         return "it changed while it was being settled", None
-    n, words = _beyond(sg, root, item, tip) if force else (0, "")
-    if n:  # the fetch since moved the default branch off them
-        return words, None
     r = sg.sb.git(root, "branch", "-D" if force else "-d", branch, check=False)
     if sg.sb.rev(root, "refs/heads/" + branch):  # not its exit code: git reports a config it could not write
         offer = not force and not sg._d_sees(root, branch)
         return ("git refused to delete it: " + _said(sg, r),
-                "git -C %s branch -D %s" % (shlex.quote(root), branch) if offer else None)
+                _force(root, branch) if offer else None)
     sg._remove_refusal(root, branch)
     if sg.sb.config(root, "branch.%s.merge" % branch):
         notes.append("%s left configuration behind; where .git/config can be written, run git -C %s config "
@@ -1077,11 +1095,17 @@ def _settle_repo(sg, op, root, specs, items):
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
              "stayed": None, "stopped": False, "pulled": None, "pull_error": None, "notes": [], "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
+    seen, said = sg.sb.rev(root, _full(at["default_ref"])), []  # said: what the one fetch of this repository gave
+
+    def fetch():
+        said.extend([] if said else [_fetch(sg, root, at)])
+        return said[0]
+
     merged = [(item, _judge(sg, root, item)) for item in items if item["state"] == "merged"]
     go = False
     if merged:
         try:
-            go = _bring_back(sg, root, at, specs, merged, entry)
+            go = _bring_back(sg, root, at, specs, merged, entry, fetch)
         except Exception as e:
             entry["stayed"] = _reason(e)
         entry["stopped"] = not go
@@ -1097,10 +1121,11 @@ def _settle_repo(sg, op, root, specs, items):
                     got["kept"] = "its pull request was closed without merging" if done else "it stands here again"
             else:
                 judged = judgements[id(item)]
-                got.update(kept=judged["kept"], ahead=judged["ahead"])
+                got.update({field: judged[field] for field in ("kept", "ahead", "command")})
                 if judged["tip"] and not judged["kept"]:
                     if go:
-                        got["kept"], got["command"] = _delete(sg, root, item, judged["tip"], entry["notes"])
+                        got["kept"], got["command"] = _delete(sg, root, item, judged["tip"], seen, fetch,
+                                                              entry["notes"])
                         got["deleted"] = got["kept"] is None
                     else:
                         got["kept"] = "nothing is deleted while the checkout cannot be settled"
@@ -3299,13 +3324,24 @@ def group_settle_held(tmp):
 
     def settle(repo, head, patch=None, **kw):
         """(deleted, ahead, record, HEAD's branch) of FEAT's entry, and why it was kept. Every commit the branch lost is
-        on origin's main or in the merged head."""
+        in the merged head or on the main that origin has."""
         tip = _out(tmp, repo, "rev-parse", FEAT)
         entry = _settle(tmp, _planning(repo, head, **kw), patch=patch)["repos"][0]
         b = entry["branches"][0]
-        if b["deleted"] and _out(tmp, repo, "rev-list", tip, "--not", head, "origin/main"):
+        bare = os.path.join(tmp, "remote", "acme", os.path.basename(repo) + ".git")
+        main = _out(tmp, bare, "rev-parse", "main")
+        if b["deleted"] and (_out(tmp, repo, "rev-list", tip, "--not", *([head] if head else []), main)
+                             or _out(tmp, repo, "rev-parse", "-q", "--verify", FEAT)):
             raise AssertionError("a commit was lost: %r" % entry)
+        want = "git -C %s branch -D %s" % (repo, FEAT) if "change nothing" in (b["kept"] or "") else None
+        if b["command"] != want:
+            raise AssertionError("not the command: %r" % entry)
         return (b["deleted"], b["ahead"], b["record"], _out(tmp, repo, "branch", "--show-current")), b["kept"] or ""
+
+    def rewrite(repo):
+        """origin's main moved back to before what FEAT took in, unknown to <repo>."""
+        bare = os.path.join(tmp, "remote", "acme", os.path.basename(repo) + ".git")
+        _git(tmp, bare, "update-ref", "refs/heads/main", _out(tmp, repo, "rev-parse", "origin/main~2"))
 
     gone, squash = (True, 0, "removed", "main"), ("--squash",)
     repo, head = world()
@@ -3318,13 +3354,20 @@ def group_settle_held(tmp):
     repo, head = world(how=squash)
     _git(tmp, repo, "merge", "-q", "--no-edit", "origin/main")
     said, kept = settle(repo, head)
-    check((said, "holds: 1" in kept, "content" in kept) == ((False, 0, "removed", FEAT), True, True),
-          "a merge commit of its own with no work in it keeps it, and asks for no pull request")
+    check((said, kept) == ((False, 0, "removed", FEAT), "all that is neither in the merged pull request nor on main is "
+                           "1 merge commit(s), which change nothing that main lacks"),
+          "a merge commit of its own with no work in it keeps it, asks for no pull request, and is named as that")
+    repo, head = world("more")
+    _git(tmp, repo, "revert", "--no-edit", "HEAD")
+    said, kept = settle(repo, head)
+    check((said, kept) == ((False, 0, "removed", FEAT), "commits on it that neither the merged pull request nor main "
+                           "holds: 2, though together they change nothing that main lacks"),
+          "so do a commit and its revert, whose content main never held")
     repo, head = world(how=squash)
     _git(tmp, repo, "merge", "-q", "--no-edit", "origin/main")
     _commit(tmp, repo, "more")
     said, kept = settle(repo, head)
-    check((said, "holds: 2" in kept, "content" in kept) == ((False, 2, "removed", FEAT), True, False),
+    check((said, "holds: 2" in kept, "change nothing" in kept) == ((False, 2, "removed", FEAT), True, False),
           "with one more commit it is unmerged work, and both are counted")
     stays = (False, 0, "removed", "main")
     for how, want in ((("--no-ff", "--no-commit"), gone), (("--ff-only",), gone), (squash, stays), (("pick",), stays)):
@@ -3333,7 +3376,7 @@ def group_settle_held(tmp):
             _git(tmp, repo, "rebase", "-q", "origin/main")
         land(repo, *how)
         said, kept = settle(repo, head)
-        check((said, "content" in kept) == (want, not want[0]),
+        check((said, "together they change nothing" in kept) == (want, not want[0]),
               "a later commit merged by hand, or by a second pull request, is held by its own commit alone: " + how[0])
     repo, head = world("more")
     check(settle(repo, head)[0] == (False, 1, "removed", FEAT),
@@ -3349,18 +3392,61 @@ def group_settle_held(tmp):
           "where check could not fetch main, what it holds decides nothing, and the record stays")
     repo, head = world()
     check(settle(repo, head, offline=True) == (gone, ""), "but a branch the merged head holds goes all the same")
+    def beside():
+        """world, FEAT having taken main in, the checkout on a branch it does not leave, so that nothing is pulled."""
+        repo, head = world()
+        _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+        _git(tmp, repo, "checkout", "-qb", "feat/other", "main~2")
+        return repo, head
+
+    for name, start in (("standing on it", world), ("standing on another branch", beside)):
+        repo, head = start()
+        if start is world:
+            _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+        rewrite(repo)
+        said, kept = settle(repo, head)
+        check((said[0], said[2], "rewritten" in kept) == (False, "kept", True),
+              "a main rewritten on origin since check keeps the branch, " + name)
+    repo, head = beside()
+    rewrite(repo)
+    _write(os.path.join(tmp, "ssh-down"), "")
+    said, kept = settle(repo, head)
+    os.unlink(os.path.join(tmp, "ssh-down"))
+    check((said[0], said[2], "origin/main could not be fetched" in kept, "TOKEN" in kept)
+          == (False, "kept", True, False), "and so does one that cannot be fetched again")
+    repo, head = world()
+    _git(tmp, repo, "branch", "-q", "-u", "origin/" + FEAT, FEAT)  # by which branch -d takes it for merged
+    _git(tmp, repo, "checkout", "-qb", "feat/other", "main~2")
+    rewrite(repo)
+    said, kept = settle(repo, None)
+    check((said[0], said[2], "rewritten" in kept) == (False, "kept", True), "on git's word alone too")
+    repo, head = beside()
+    _git(tmp, repo, "branch", "feat/two", FEAT)
+    calls = len(_lines(tmp, "ssh.log"))
+    got = _settle(tmp, _planning(repo, head), _planning(repo, head, branch="feat/two"))["repos"][0]
+    check(([b["deleted"] for b in got["branches"]], got["pulled"], len(_lines(tmp, "ssh.log")) - calls)
+          == ([True, True], None, 1), "one fetch serves every branch of the repository")
+    repo, head = world()
+    _git(tmp, repo, "checkout", "-qb", "feat/other", "main~2")
+    calls = len(_lines(tmp, "ssh.log"))
+    check(settle(repo, head)[0] == (True, 0, "removed", "feat/other") and len(_lines(tmp, "ssh.log")) == calls,
+          "and none is made for a branch the merged head holds")
+
     repo, head = world()
     _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+    late = _out(tmp, repo, "commit-tree", "-p", FEAT, "-m", "late", FEAT + "^{tree}")
     said, kept = settle(repo, head, patch="""
-real = m._fetch
-def fetch(sg, root, at):
-    said = real(sg, root, at)
-    sg.sb.git(root, "update-ref", "refs/remotes/origin/main", "refs/remotes/origin/main~2")
-    return said
-m._fetch = fetch
-""")
-    check((said[0], said[2], "holds: " in kept) == (False, "kept", True),
-          "a main that lost those commits before the delete keeps the branch")
+real, calls = m._count, []
+def count(sg, root, *args):
+    n = real(sg, root, *args)
+    calls.append(n)
+    if len(calls) == 2:
+        sg.sb.git(root, "update-ref", "refs/heads/%s", "%s")
+    return n
+m._count = count
+""" % (FEAT, late))
+    check((said[0], said[2], _out(tmp, repo, "rev-parse", FEAT)) == (False, "kept", late),
+          "a commit made on the branch while it is looked at a second time is not deleted with it")
 
 
 def group_fetches(tmp):
