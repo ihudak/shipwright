@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.59.1] — 2026-12-24
+
+Nothing breaks beside an older version of another plugin.
+
+### Changed
+
+- **SECURITY: this plugin's bundled scripts and its changelog reminder run no program the repository's `.git/config` names, and fetch nothing.** Until now a git call of theirs could run a file-system monitor, a filter driver, a hook or gpg where that configuration says so: the reminder after every edit of a documentation page, `/docs-write`, `/docs-verify` and `/docs-capture` when they moved a unit in the backlog, and the commit scan of `/document` and `/release-notes`. The commands' own git calls outside the scripts still do, so a repository you do not trust is no safer to work in yet.
+- **In a partial clone (`git clone --filter=…`) the commit scan of `/document` and `/release-notes` says what it could not read and to make a full clone.** With a git before 2.45 the scripts fetched what such a clone lacked, unasked; now they say that it is missing.
+- **Where git-lfs or another filter covers a capture's record** that was written in another worktree since git last looked at it, `/docs-write` and `/docs-capture` say that they cannot tell whether that worktree holds a record of the unit. `git status` there shows whether the file changed; where it did not, start again.
+- **Keep `.dev-workflows/docs-backlog.yml` out of any filter that changes what git stores**: a unit's move in it is undone, and the unit ends there.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), the backlog commands stop, the commit scan reports each repository as not read, and the reminder leaves the changelog out; update git.
+
+### Fixed
+
+- **SECURITY: a filter driver whose name is not UTF-8 text ran** when a backlog run looked at the repository's other worktrees, though the script says that none does.
+- **With `log.showSignature` in your git configuration, the commit scan left out each signed commit, without a word.** The pages and notes could then miss work, and a run could ask whether anything was built.
+- **A damaged branch no longer counts as one that is not there.** Where git could not read `origin/<default>`, a backlog run compared with your local branch instead, and any other damaged branch went unmentioned. The run now stops, and names the command that shows which branch it is.
+- **`/document` and `/release-notes` no longer pass over a documentation or specs repository whose `.git` is damaged or may not be read.** They took it for a folder outside git, or read the repository around it in its place, so its commits could be reported as work found. The scan now stops, and the run goes on by the implementation record and says so. A code repository in that state is reported as not read.
+- A merged pull request whose commits git could not read is listed with that reason, and no longer as one that is not on the branch, or as a squash.
+
 ## [1.59.0] — 2026-12-23
 
 With `workflows-core` 1.132.3 and `dev-workflows` 4.76.3, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.
