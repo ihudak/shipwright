@@ -3493,7 +3493,7 @@ m._fo()._which = lambda root: at
         _write(os.path.join(specs, RESUME, name), _pointer(names[n - 1] if n else "none"))
     _commit(tmp, specs, "notes")
     _git(tmp, specs, "push", "-q", "origin", "main")
-    plan = os.path.join(tmp, "plan.json")
+    plan, asked = os.path.join(tmp, "plan.json"), len(_lines(tmp, "gh.log"))
 
     def cleanup():
         """What settle finds of the superseded pointers, off a plan with one merged unit of that folder."""
@@ -3526,6 +3526,7 @@ plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": m.PRD}]}"
     _commit(tmp, specs, "more")
     _git(tmp, specs, "push", "-q", "origin", "main")
     check(cleanup() == ({PRD: 20}, "gitlab", None), "one whose branch still stands once it has merged stops no other")
+    check(len(_lines(tmp, "gh.log")) == asked, "and gh was asked nothing of it")
 
 
 def group_check_fallback(tmp):

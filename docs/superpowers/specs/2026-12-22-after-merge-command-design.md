@@ -8,7 +8,7 @@ The text was brought up to date with what was built on 2026-12-23. Three changes
 - a next command that waits for a merge is printed with that merge first, where the approved text did not offer it;
 - the run asks before it uses up work whose missed checks or resume pointers it could not look at.
 
-A final review and a first trial on a copy of a real project changed it again on the same day: the script writes the report; the next step is the unit's own resume pointer's, and no other item of one is copied; nothing is made up where nothing merged; no ref is dropped but one the run is done with.
+A final review and a first trial on a copy of a real project changed it again on the same day: the script writes the report; the next step is the unit's own resume pointer's, and no other item of one is copied; nothing is made up where nothing merged; no ref is dropped but one the run is done with. GitLab merge requests reached the family while this was built: *On GitLab*, below, is what the command does there.
 
 ## Intent
 
@@ -117,6 +117,8 @@ Ask the hosting service through `gh`: by number where recorded, else by head bra
 
 One unmerged pull request does not stop the others' cleanup.
 
+**On GitLab** the push opens the merge request, and nothing but git can be asked afterwards. `forge.py` says which origin is one, by what its server says, once for each repository, and `gh` is not called for it; where a ref alone says so, over https, `gh` is asked first. The tests of a branch with no pull request decide, on the recorded commit, the branch's tips, and the request's own last commit, which the server keeps at `refs/merge-requests/<n>/head` once the branch is gone. So a merge commit, a squash, a rebase and a fast-forward each read `merged, as git shows it`, with the source branch deleted or not. Whether a request is open or closed git cannot tell, and the report never says either: it says that git does not show the work on the default branch, gives the link, and says what to do in each case. Its record stays, with the way out below. Deleting follows the rule for git's evidence alone.
+
 The recorded commit decides, and not what stands under the branch's name now: a branch cut again there shows nothing of the work that was pushed. Commits the branch has beyond it, here or on origin, that the default branch holds neither by name nor by content are counted, and the report says that they still need a merge. Where the branch was rewritten after the push, or the commit is not known, the branch's own tips decide, here and on origin alike, save one on the default branch's own first-parent line, where a branch just cut stands too. *Exact content* means that merging each of the branch's changes would change nothing, read without any git attribute, since one can name a merge driver that keeps a side.
 
 **Nothing is reported for ever without a way to end it.** Where an item stays recorded and what it needs may never come (no pull request, merged into another branch, a worktree that can never switch, a branch git keeps with no command to offer), the report names, once for all such items, the record file to delete. A skipped record whose checkout is not here gets the same way out on its own line, for where that clone is gone for good.
@@ -167,7 +169,7 @@ Where a folder reaches 20 removable files, show the folders and counts and ask:
 
 `choices: ["Open a pull request that deletes them (Recommended)", "Not now"]`
 
-The commit is built from the default branch's tree and pushed as `cleanup/resume-pointers-<date>`, with `-2`, `-3` and on after it where that name is taken, without moving the checkout or making a local branch. It contains deletions only, which merge cleanly beside any run's added pointer. While one such pull request is open, no second is offered, and none where the hosting service does not say whether one is. It gets no record, since it leaves nothing local to clean up.
+The commit is built from the default branch's tree and pushed as `cleanup/resume-pointers-<date>`, with `-2`, `-3` and on after it where that name is taken, without moving the checkout or making a local branch. It contains deletions only, which merge cleanly beside any run's added pointer. While one such pull request is open, no second is offered, and none where the hosting service does not say whether one is. It gets no record, since it leaves nothing local to clean up. On GitLab the push that brings it asks for the merge request, as every push of the family does there; and since git cannot tell whether an earlier one is open, a cleanup branch that stands on origin with work the default branch lacks stops a second.
 
 ### 5. Say what comes next
 

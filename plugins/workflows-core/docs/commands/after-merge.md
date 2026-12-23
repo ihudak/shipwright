@@ -68,6 +68,7 @@ It has one line for each repository, saying what was done with the checkout, and
 | `no pull request, and no commit that <default> lacks` | Git cannot tell whether the work was merged or given up. Delete the branch here and on origin: no commit is lost. |
 | `stands neither here nor on origin` | The branch was given up. The run says so once. |
 | `git does not show it merged` | The hosting service did not answer, and git finds no merge. Look at the pull request yourself. |
+| `git does not show its work on <default>` | On GitLab: the merge request is open, was closed, or merged into another branch, and git cannot tell which. The line has its link. |
 
 **You merged by hand, without a pull request?** That counts. The record holds the commit that was pushed, so the run looks for that commit, or for exactly its changes, on the default branch. It works even where the branch is already gone.
 
@@ -128,12 +129,14 @@ With nothing newly merged, no next step is made up. Given a key, the run then st
 
 - **`$SPECS_PATH`**, the top level of your specs repository. Without it the run still checks and cleans up, and it then takes the records of every specs repository. It cannot read a unit's checks and resume pointers, or tell the next command.
 - **`gh`, logged in to the host** *(recommended)*. Without it, and always on a host it does not serve, git decides alone, and the report says why. An open, a closed and a never-opened pull request then all read `git does not show it merged`, more branches are left for you to delete, and no clean-up of resume pointers is offered.
+- **On GitLab, nothing more than git.** `gh` cannot ask it, so the run never tries; see *Limits* below for what git can tell there.
 - **`git` 2.41 or newer**, to recognise work that was squashed or rebased where the hosting service cannot say that it merged. With an older one such a branch stays, and the report says so.
 - **The checkout the branch was pushed from.** A record whose checkout is not here, or whose origin is another repository by now, is skipped and named.
 
 ## Limits, and the way out of each
 
 - **One specs repository at a time.** The run takes the one `$SPECS_PATH` names. Those of another get one line, `Left for another project`. Run the command again where `$SPECS_PATH` is that one. Where that repository is gone for good, delete the records it left: each file under `~/.claude/dev-workflows/opened-prs/` names its own in `specs`.
+- **A GitLab origin.** Git shows whether the work has reached the default branch, however it was merged and though GitLab deleted the branch: as a merge commit, a squash, a rebase or a fast-forward. It cannot tell an open merge request from a closed one, so the report never says either: it gives the link and what to do in each case. After a squash or a rebase git itself may refuse to delete your branch, and the report prints the command. The clean-up of resume pointers is offered there too, save while an earlier clean-up branch stands on origin unmerged.
 - **A branch made in a linked worktree.** Where your main checkout stands on the default branch, that worktree can never switch to it. The report prints the two commands that finish: one removes the worktree, with any file git ignores in it, such as an `.env`, and the other deletes the branch. It prints none where git would refuse the first, as for a worktree that holds untracked files.
 - **A specs repository renamed on its host.** Its older records still have the old name, so they count as another repository's. In that clone, set origin back to the old name with `git remote set-url origin <old address>`, which the host redirects. Run the command, then set the new name again.
 - **A default branch renamed on the host, while the old one still exists.** Your clone goes on believing the old name, so a merge into the new one reads as `merged into <new>, but its work is not on <old> yet`, and one into the old one reads as `merged`. Run `git remote set-head origin -a` in that clone, then the command again.
