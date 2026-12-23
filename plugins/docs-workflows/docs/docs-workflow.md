@@ -305,18 +305,18 @@ You mark the page's unit `stale`, with the reason. Then one command checks the p
     stale_reason: "published; src/orders/new.tsx 3f6c2a7..9b1d0e4; label \"Add item\" is now \"Add a line\""
 ```
 
-They paste as they are printed. Where the unit already has a `stale_reason:` line, `stale_reason: null` included, they take the place of that line too. Where the report prints no lines under the page, or for a page you found yourself, write the two with a few words of your own as the reason, on one line and always in double quotes, a `"` inside it written `\"` and a `\` written `\\`. **Three slips make the whole backlog one the commands cannot read:** a unit that holds `stale_reason:` twice, a reason with a colon and no quotes, and a bare `"` inside the quotes. Never leave the reason out: the next run shows it to you, and where two branches mark the same page, it makes git stop at the merge, so that neither mark is lost.
+They paste as they are printed. Where the unit already has a `stale_reason:` line, `stale_reason: null` included, they take the place of that line too. Where the report prints no lines under the page, or for a page you found yourself, write the two with a few words of your own as the reason, on one line and always in double quotes, a `"` inside it written `\"` and a `\` written `\\`. **Each of these makes the whole backlog one the commands cannot read:** a unit that holds `stale_reason:` twice, a reason on two lines, a reason with a colon and no quotes, and a bare `"` inside the quotes. Never leave the reason out: the next run shows it to you, and where two branches mark the same page, it makes git stop at the merge, so that neither mark is lost.
 
 **2. Look at the page's evidence, in the same commit.**
 
 - **On a user page**, set the `ref`s as for a page that is still right, above. `/docs-verify` walks such a page in the product and leaves its evidence as it is, so without this every later report lists the page again.
 - **On an engineering page**, leave each `ref`: `/docs-verify` compares with it, and then sets it. Correct only an entry whose path is gone, path and `ref` together, as for a page that is still right: otherwise `/docs-verify` blocks the unit.
-- **On a *What's new* page**, change nothing.
+- **On a *What's new* page**, change nothing. Where the report says that a drafts file's heading differs from the version, and its drafts are that version's, correct the heading and merge it before you mark the page, and run the report again: `/docs-write` leaves those drafts out.
 
 **3. Commit, and run the command for the page.**
 
 - **For a user page or an engineering page**, `/docs-workflows:docs-verify <unit-id>`, which is step 6. It asks you nothing about a screenshot that is already on the page: look at each one yourself, and replace one that shows the old screen.
-- **For a *What's new* page**, `/docs-workflows:docs-write <unit-id>`, which puts the page together again from its version's drafts and leaves the unit `drafted`. Where somebody has edited the page's text, it replaces nothing, and names what you put on the page by hand. Where the report already says *edited since it was assembled*, skip the run: correct it by hand, below. After the run, check the page by hand, as step 6 says.
+- **For a *What's new* page**, `/docs-workflows:docs-write <unit-id>`, which puts the page together again from its version's drafts and leaves the unit `drafted`. Where somebody has edited its text, which the report says as *edited since it was assembled*, no command replaces it: correct it by hand, below. After the run, check the page by hand, as step 6 says.
 
 **4. Where the page was live, set its unit to `published` again**, once the branch is merged and the site deployed. A page marked `stale` does not count as published, and no command marks it so again for you. The coverage figures in the backlog show either change only after the next `/docs-audit --refresh` (step 7).
 
@@ -327,7 +327,7 @@ They paste as they are printed. Where the unit already has a `stale_reason:` lin
 - **Check every claim as step 6 says**, and set the unit to `verified`, with `stale_reason: null`.
 - **Or leave the check for later**: set it to `drafted`, with `stale_reason: null`, and put the page-level marker back, character for character — `[NEEDS CLARIFICATION: this page was drafted from the product's code and specifications and has not been checked against the product itself.]` — where a drafted page carries it: the first line of its body, after the internal marker on an internal page. `/docs-verify` takes no `drafted` page that does not open with that exact line.
 
-**Marked by mistake.** Set the unit back to `verified`, and then to `published` where the page is live — or to `drafted` where the page still carries the page-level marker, since nobody has checked it yet. Set `stale_reason: null` with it. Where a report listed a user page or an engineering page, bring its evidence up to date too, as for a page that is still right, or the next one lists it again.
+**Marked by mistake.** Set the unit back to `verified`, and then to `published` where the page is live — or to `drafted` where the page still carries the page-level marker, since nobody has checked it yet. Set `stale_reason: null` with it. Where a report listed a user page or an engineering page, bring its evidence up to date too, as for a page that is still right, or the next one lists it again. A *What's new* page stays listed until its drafts are on it: a new `ref` alone would only hide that they are missing.
 
 **A page still `drafted` needs no mark**, since nobody has verified it yet: rewrite it where it stands, its unit stays `drafted`, and step 6 covers the rewrite. A drafted *What's new* page whose drafts changed is the exception: mark it, and `/docs-write` puts it together again. Where the report says it was edited, put the changes on it by hand and set its evidence as *By hand instead* says: its unit stays `drafted`.
 
