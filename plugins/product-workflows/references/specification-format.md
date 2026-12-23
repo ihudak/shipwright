@@ -168,7 +168,8 @@ requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` a
   takes over another's set, condition or value ("each returning customer", as that one defines them)
   changes with it. **A story** changes its meaning only where its own role, capability or benefit has to read
   differently, never because a criterion under it changed or a term was redefined. An item nested
-  under one that takes a new ID goes with it.
+  under one that takes a new ID or is withdrawn goes with it. One that fires only on the outcome of an
+  item now withdrawn can never fire again, and is withdrawn too.
 - **A change of meaning gets a new ID**: the new item takes the next free number in its scope — after
   every number already used there, superseded and withdrawn ones included — and the old item stays
   where it is, its text unchanged, its heading marked superseded.
