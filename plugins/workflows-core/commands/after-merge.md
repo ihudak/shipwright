@@ -163,6 +163,7 @@ Print one report, in this order, leaving out a part with nothing to say, but nev
 | `merged`, `evidence: host` | `merged` | |
 | `merged`, `evidence: git` | `merged, as git shows it — <why>` | |
 | `open` | `OPEN` | `merge <url>, then run /workflows-core:after-merge again` |
+| `none`, `host_answer: answered`, `later` 0, `offline: false` | `no pull request found, and <branch> holds no commit <default> lacks` | `delete <branch> here and on origin, which loses no commit: git cannot tell whether what was pushed was merged or given up` |
 | `none`, `host_answer: answered` | `no pull request found` | `open a pull request for <branch> and merge it, then run /workflows-core:after-merge again` |
 | `none`, `host_answer: capped` | `git does not show it merged` | `run /workflows-core:after-merge again, for <branch>: <why>` |
 | `none`, any other `host_answer` | `git does not show it merged` | `look at the pull request of <branch> yourself: <why>` |
@@ -171,7 +172,7 @@ Print one report, in this order, leaving out a part with nothing to say, but nev
 | `closed`, `pr` null | `no pull request for <branch>, and no branch of that name here or on origin: nothing to check` | |
 | `closed` | `closed without merging` | `reopen <url>, or open a new pull request, if its work is still wanted` |
 
-What a `none` item needs ends with `, or delete <branch> here and on origin where its work is not wanted`; what a `closed` `architecture` one of `/product-workflows:promote-decisions` needs, with `; if not, run /product-workflows:promote-decisions again, which unmarks its team records`. Add `, on refs as last fetched` to the words where `offline` is true and git gave the answer: `evidence` is `git`, or `merged_into` names a branch other than `default`. Where a `host_answer` is `no-answer`, say once, under the items: `Where gh serves the host, it answers once logged in: gh auth status`.
+What any other `none` item needs ends with `, or delete <branch> here and on origin where its work is not wanted`; what a `closed` `architecture` one of `/product-workflows:promote-decisions` with a `pr` needs, with `; if not, run /product-workflows:promote-decisions again once its kb/ pull request has merged, which unmarks its team records`. Add `, on refs as last fetched` to the words where `offline` is true and git gave the answer: `evidence` is `git`, or `merged_into` names a branch other than `default`. Where a `host_answer` is `no-answer`, say once, under the items: `Where gh serves the host, it answers once logged in: gh auth status`.
 
 **What `settle` did**, from the entry of `repos` with the item's `repo_path`, and in it the one of `branches` with the item's `branch`. Where there is none, say `not cleaned up`: the call's line or a skipped reason says why. Otherwise say each fact that holds, and no other:
 

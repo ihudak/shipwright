@@ -3267,7 +3267,7 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     Where the row leaves a pull request to merge or to open -- every one but a closed or merged one left as it is, and
     none under misrooted -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
     could not be written being one line, hand.pr.not-recorded, and never a change to the row; in reused, which pushed
-    nothing, a probe that cannot answer keeps the number a record of the branch already held. The record's head is the
+    nothing, a probe that cannot answer keeps the number a record of the same commit already held. The record's head is the
     commit act's entry names, on new, else the one refs/remotes/origin/<branch> does. And hand.pr.after-merge is
     the last line printed. It moves and commits nothing and writes nothing in the run's record; its writes are gh pr
     create's and that record. Returns _hr_out's fields."""

@@ -6330,7 +6330,8 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
     the branch is named for: of <label>, which is an Epic's key where a run
     hands off one Epic after another, and the keys of <run>, the run's record; else that record's commit key; else null,
     a value there that is no key being passed over. With <keep>, a null pr takes the pr and url of the record already
-    held for that branch. None, or, whatever stopped it, the reason on one line: a handoff never fails on its record."""
+    held for that branch where it names the same head: another commit's number can be a merged one's. None, or, whatever
+    stopped it, the reason on one line: a handoff never fails on its record."""
     def is_key(value):
         return isinstance(value, str) and KEY_RE.fullmatch(value) is not None
 
@@ -6342,10 +6343,10 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
             raise ValueError("origin names no repository")
         keys, last = run.get("keys"), run.get("commit_key")
         named = [k for k in [label] + (keys if isinstance(keys, list) else []) if is_key(k)]
-        old = opened.held(origin["host"], origin["slug"], fields["branch"]) if keep and fields["pr"] is None else None
-        if old:
-            fields.update(pr=old["pr"], url=old["url"])
         fields.update(head=fields["head"] if opened.is_commit(fields["head"]) else None)
+        old = opened.held(origin["host"], origin["slug"], fields["branch"]) if keep and fields["pr"] is None else None
+        if old and old["head"] and old["head"] == fields["head"]:
+            fields.update(pr=old["pr"], url=old["url"])
         opened.write(dict(fields, key=branch_key(fields["branch"], named)["key"] or (last if is_key(last) else None),
                           repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
                           host=origin["host"], slug=origin["slug"], owner_repo=origin["owner_repo"],

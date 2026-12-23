@@ -24651,6 +24651,7 @@ exit 3
 
         def record_kept():
             fails, old = dict(list_rc=1, list_err="no"), dict(pr=5, url=GH_URL + "/pull/5")
+            other, unknown = dict(old, head="d" * 40), dict(old, head=None)
             slug = "https://git.example.com/scm/proj/specs.git"
             for what, mode, url, said, held, want in (
                     ("--mode reused, the probe failing, keeps the number and url held", "reused", GH_URL, fails, old, old),
@@ -24661,6 +24662,9 @@ exit 3
                      dict(create_rc=1, create_err="no"), old, {}),
                     ("--mode new keeps none, since it can be a merged one's", "new", GH_URL, fails, old, {}),
                     ("nor does --mode earlier", "earlier", GH_URL, fails, old, {}),
+                    ("an old record of another commit gives none: its number can be a merged one's", "reused", GH_URL, fails,
+                     other, {}),
+                    ("nor does one that names no commit", "reused", GH_URL, fails, unknown, {}),
                     ("an old record of another branch gives none", "reused", GH_URL, fails, dict(old, branch="prd/B-2-y"), {}),
                     ("an old record that cannot be read is no failure", "reused", GH_URL, fails, None, {})):
                 r, env, s, at = pr_world("rec-kept-%d" % counter[0], mode, url=url)
@@ -24668,7 +24672,7 @@ exit 3
                               specs="git.example.com/scm/proj/specs") if url == slug else {})
                 whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "owner_repo": "acme/specs",
                               "branch": OWN, "base": "main", "kind": "specs", "command": "/x", "key": None, "specs": None,
-                              "head": None, "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
+                              "head": at, "session": None, "at": "2026-12-01T10:00:00Z"}, **there)
                 with in_env(env):
                     at_path = _load_module("opened_prs").write(dict(whole, **dict(old, branch=OWN)))
                     with open(at_path, "w", encoding="utf-8") as fh:

@@ -2680,6 +2680,14 @@
     "fails": "hpr_record_head: --mode new, a damaged one"
   },
   {
+    "id": "hpr_hpr_record_kept_commit",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if old and old[\"head\"] and old[\"head\"] == fields[\"head\"]:",
+    "new": "        if old:",
+    "fails": "hpr_record_kept: an old record of another commit gives none"
+  },
+  {
     "id": "end_end_not_acted_line",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
