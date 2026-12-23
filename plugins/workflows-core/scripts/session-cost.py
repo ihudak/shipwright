@@ -1117,6 +1117,8 @@ def _selftest_body(tmp):
     # An id that names the fast mode itself is priced as that, or not at all.
     check(price_model("claude-opus-5-6-fast", _tk, _shipped) == (_cost("claude-opus-5-6", _shipped, _use("fast"))[0][0], None)
           and price_model("claude-sonnet-5-6-fast", _tk, _shipped) == (None, "unpriced-speed:fast"), "an id ending in -fast is priced in fast mode")
+    for _mid in ("claude-opus-5-6-fast[1m]", "claude-opus-5-6-fast-20261201", "claude-opus-5-6-20261201-fast"):
+        check(price_model(_mid, _tk, _shipped) == price_model("claude-opus-5-6-fast", _tk, _shipped), "%s is fast mode too" % _mid)
     # Every key's base rates -- input, output, cache read, in USD per million tokens -- so a figure changes here only on purpose.
     _page = {"claude-opus-5-6": (4, 20, 0.2), "claude-opus-5-5": (4, 20, 0.2),
              "claude-opus-5": (5, 25, 0.5), "claude-opus-4-8": (5, 25, 0.5),

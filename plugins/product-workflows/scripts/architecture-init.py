@@ -879,6 +879,10 @@ def selftest():
             code, _, err = cli("--foundation", os.path.join(tmp, "answers.json"), "--root", tmp, "--replace", "nope.md")
             check(code == 2 and "nope.md" in err and tree(tmp) == before, "foundation_refuses_an_unknown_replace: %s" % err)
 
+    with tempfile.TemporaryDirectory() as tmp:
+        put(tmp, {"a.md": "# One\n\n```one-line``` opens a line\n\n## Two\n\n````md\n```\n# no\n```\n~~~\n````\n\n##### five\n### Three\n<!-- # no -->\n~~~sh\n# no\n~~~\n#### Four ##\n"})
+        code, out, err = cli("--headings", os.path.join(tmp, "a.md"))
+        check(out.get("headings") == [[1, "# One"], [5, "## Two"], [15, "### Three"], [20, "#### Four ##"]], "headings: %s %r" % (err, out))
     # --- the state of the target
     with tempfile.TemporaryDirectory() as tmp:
         def look(name):
@@ -993,6 +997,30 @@ def selftest():
         git(r, "branch", "-q", "-D", "another")
         got = look("trunk")
         check((got.get("default"), got.get("sources"), got.get("pending")) == ("trunk", [], ["docs/init-4"]), "state_another_name_on_the_runs_branch: %r" % got)
+        # a tree that holds a name decomposed, checked out on this machine
+        r = remote("decomposed")
+        blob = subprocess.run(["git", "-C", r, "hash-object", "-w", "--stdin"], input=b"x\n", stdout=subprocess.PIPE, check=True).stdout.decode().strip()
+        git(r, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,docs/e\u0301.md" % blob)
+        git(r, "commit", "-q", "-m", "d")
+        git(r, "-c", "core.precomposeunicode=false", "checkout", "-q", "HEAD", "--", ".")
+        check(look("decomposed").get("dirty") == [], "state_a_tree_that_holds_it_decomposed: %r" % look("decomposed").get("dirty"))
+        put(r, {"docs/\u00fc.md": "x\n"})
+        check([unicodedata.normalize("NFC", x) for x in look("decomposed").get("dirty", [])] == ["docs/\u00fc.md"], "state_a_new_accented_file_is_dirty: %r" % look("decomposed").get("dirty"))
+        # no origin, and no branch checked out; the run's own branch with nothing written; a branch with no commit beside one that has some
+        r = os.path.join(tmp, "alone")
+        init(r, "trunk")
+        commit(r, {"README.md": "x"})
+        git(r, "switch", "-q", "--detach")
+        check((look("alone").get("default"), look("alone").get("branch")) == ("trunk", ""), "state_detached_with_no_origin: %r" % look("alone"))
+        git(r, "switch", "-q", "trunk")
+        git(r, "switch", "-q", "-c", "me/docs/init-2026-12-23")
+        check(look("alone").get("default") == "trunk", "state_the_runs_branch_with_nothing_written: %r" % look("alone").get("default"))
+        r = os.path.join(tmp, "stray")
+        init(r)
+        commit(r, {"README.md": "x"})
+        git(r, "switch", "-q", "--orphan", "stray")
+        got = look("stray")
+        check((got.get("default"), got.get("branch"), bool(got.get("commit"))) == ("main", "stray", True), "state_a_stray_branch: %r" % got)
         # stopped before its first commit
         r = os.path.join(tmp, "early")
         init(r, "trunk")
@@ -1172,6 +1200,36 @@ def selftest():
         check([u["path"] for u in out["unread"] if u["path"] != "u/pyproject.toml"] == ["CMakeLists.txt", "go/go.mod", "infra/main.tf"], "inv_unread_kinds: %r" % out["unread"])
         check([(p["file"], p["line"]) for p in out["problems"] if p["file"] != "u/pyproject.toml"] == [("compose.yml", 7), ("py/requirements.in", 3)], "inv_problems: %r" % out["problems"])
         check("caddy" not in said(scan({"config/services.yaml": "services:\n  a:\n    class: x\n"})[1]), "inv_a_services_file_that_is_no_compose_file")
+        # a folder called vendor: fetched code stands one level down, a project's own package file right in it
+        tree = {"Cargo.toml": "x\n", "vendor/wasm-x/package.json": '{"dependencies": {"webpack": "5"}}', "cpp/vendor/fmt/doc/requirements.txt": "sphinx\n", "rb/Gemfile": "x\n", "rb/vendor/bundle/a/package.json": '{"dependencies": {"no1": "1"}}',
+                "php/vendor/autoload.php": "x", "php/vendor/package.json": '{"dependencies": {"no2": "1"}}', "go/vendor/modules.txt": "x", "go/vendor/Dockerfile": "FROM no3:1\n",
+                "shops/vendor/package.json": '{"dependencies": {"yes1": "1"}}', "shops/vendor/api/Dockerfile": "FROM yes2:1\n"}
+        tree.update({"vendor/crate%d/Cargo.toml" % n: "x\n" for n in range(9)})
+        tree.update({"infra/m%d/main.tf" % n: "x\n" for n in range(9)})
+        _, out = scan(tree)
+        check(sorted(said(out)) == ["yes1", "yes2"], "inv_vendor: %r" % sorted(said(out)))
+        check([(u["path"], u.get("more")) for u in out["unread"]] == [("Cargo.toml", None), ("infra/m0/main.tf", 8), ("rb/Gemfile", None), ("vendor/", 10)] or
+              sorted((u["path"], u.get("more") or 0) for u in out["unread"]) == [("Cargo.toml", 0), ("cpp/vendor/", 0), ("infra/m0/main.tf", 8), ("rb/Gemfile", 0), ("rb/vendor/", 0), ("vendor/", 9)], "inv_unread_is_grouped: %r" % out["unread"])
+        # git's own colours, and a Compose file as people write it
+        r, _ = scan({"stack.yml": "\ufeff\"services\":\n  a:\n    image: caddy:2\n", "flow.yaml": "services:\n  a: {image: redis:7}\n", "site/data.yml": "services:\n  consulting:\n    image: consulting.png\n    image_alt: x\n",
+                     "p/pyproject.toml": '[tool.poetry]\nname = "p"\n[tool.poetry.dependencies]\nmine = {git = "https://u:tok@h.example/x.git", tag = "1"}\nwheel = {url = "https://u:tok@h.example/y.whl"}\nlocal = {path = "../l"}\n',
+                     "package.json": json.dumps({"dependencies": {"x": "npm:next", "y": "npm:*", "z": "catalog:", "next": "15"}}), "pnpm-workspace.yaml": "catalog:\n  z: npm:^2\n"})
+        git(r, "config", "color.ui", "always")
+        out = cli("--inventory", r)[1]
+        got = {k: v[1][0][0] for k, v in said(out).items()}
+        want = {"caddy": "2", "x": "next", "y": "*", "z": "^2", "next": "15"}
+        try:
+            import tomllib  # noqa: F401
+            want.update(mine="git URL", wheel="https URL")
+        except ImportError:
+            pass
+        check(got == want and "tok" not in json.dumps(out), "inv_as_people_write_it: %r" % {k: (got.get(k), want.get(k)) for k in set(got) | set(want) if got.get(k) != want.get(k)})
+        check([(p["file"], p["line"]) for p in out["problems"]] == [("flow.yaml", 2)], "inv_says_a_flow_map_in_any_file: %r" % out["problems"])
+        r, _ = scan({"package.json": '{"dependencies": {"dev": "1"}}'})
+        git(r, "branch", "-m", "main", "develop")
+        git(r, "switch", "-q", "-c", "feature/x")
+        out = cli("--inventory", r)[1]
+        check([(x.get("branch"), x.get("guessed")) for x in out["repos"]] == [("feature/x", True)], "inv_says_which_branch_it_read: %r" % out["repos"])
         # versions that stand in a catalog
         _, out = scan({"package.json": json.dumps({"workspaces": {"packages": ["a"], "catalog": {"bun": "^1"}, "catalogs": {"t": {"vite": "^7"}}},
                        "dependencies": {"next": "catalog:", "vue": "catalog:v3", "bun": "catalog:", "vite": "catalog:t", "lost": "catalog:x"}}),

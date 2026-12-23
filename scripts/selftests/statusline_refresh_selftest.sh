@@ -152,6 +152,10 @@ fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" none
 inst="$h/.claude/dev-workflows/statusline-command.sh"
 printf 'shipped long ago\n' > "$inst"; hash "$inst" > "$root/hooks/statusline-shipped.sha256"; printf 'and edited\n' >> "$inst"; was=$(cat "$inst"); run
 check "h19 an edited one is left alone" '[ "$(cat "$inst")" = "$was" ] && [ ! -e "$inst.sha256" ]'
+fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" same; run
+inst="$h/.claude/dev-workflows/statusline-command.sh"
+printf 'shipped long ago\n' > "$inst"; hash "$inst" > "$root/hooks/statusline-shipped.sha256"; was=$(cat "$inst"); run
+check "h26 an older script a person put back stays: the fingerprint says another was installed" '[ "$(cat "$inst")" = "$was" ]'
 list="$here/../../plugins/workflows-core/hooks/statusline-shipped.sha256"
 check "h20 the list this plugin ships holds hashes alone" '[ "$(grep -v "^#" "$list" | grep -cvE "^[0-9a-f]{64}$")" = 0 ] && [ "$(grep -v "^#" "$list" | sort -u | wc -l | tr -d " ")" = "$(grep -cv "^#" "$list")" ] && [ "$(grep -cv "^#" "$list")" -ge 20 ]'
 
