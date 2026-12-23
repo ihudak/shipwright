@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.101.1] — 2026-12-23
+
+With `workflows-core` 1.122.0.
+
+### Fixed
+
+- **`/specify`**, where the next Epic of its loop cannot start on the previous Epic's branch, says to switch to the default branch and start that Epic afresh, rather than to merge into a branch under review.
+- The pages of `/create-ard`, `/specify` and `/update-spec` say what the check for changed inputs does not see: a document that did not exist when the run began.
+
 ## [3.101.0] — 2026-12-23
 
 With `workflows-core` 1.121.0.

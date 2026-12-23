@@ -675,6 +675,8 @@ def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset()):
 
 _CITED = re.compile(r"\[[A-Z]+#?\d+(?:/[A-Z]+\d+)*\](?:/\[[A-Z]+\d+(?:/[A-Z]+\d+)*\])*")
 _RANGE = re.compile(r"(?:^|[\s)])(?:[-–—~]|to|through|thru|until|till)\s*$|^\s*[-–—~]\s*$")
+_UP_TO = re.compile(r"\b(?:up to|through|thru|until|till)\s*$", re.I)
+_DASH_ID = re.compile(r"\b(?:US|AC|SMC?|UC|FR|AD)-\d+")  # the form ids had once: named, and not read
 _OPEN_END = re.compile(r"^\s*(?:\+|&\s*up\b|ff?\b|onwards?\b|and\s+(?:following|up|later|onwards?|above)\b)")
 _SAVE = re.compile(r"\b(?:except|excluding|excl|without|but not|save|minus|other than)\b", re.I)
 _HASH_ID = re.compile(r"\b[A-Z]+#\d+")
@@ -708,13 +710,14 @@ def _line_ids(line, covers=False):
     an id outside brackets -- or, on a line of Covers, fewer: a story save one of its criteria."""
     parts = _CITED.split(line)
     found = [_id_paths(m) for m in _CITED.findall(line)]
-    if _HASH_ID.search("".join(parts)) or re.search(r"\bU\d+\b", " ".join(parts)):
+    rest = " ".join(parts)
+    if _HASH_ID.search(rest) or _DASH_ID.search(rest) or re.search(r"\bU\d+\b", rest) or covers and found and _SAVE.search(rest):
         return None
     series = [re.match(r"[A-Z]+#?", ids[-1][-1]).group(0) for ids in found]
     for i, gap in enumerate(parts[1:]):
-        if _OPEN_END.match(gap) or covers and _SAVE.search(gap):
+        if _OPEN_END.match(gap):
             return None
-        if i + 1 < len(found) and (re.search(r"\u2026|\.{2,}", gap) or series[i] == series[i + 1] and not re.search(r"[,;]", gap)
+        if i + 1 < len(found) and (re.search(r"\u2026|\.{2,}", gap) or series[i] == series[i + 1] and _UP_TO.search(gap) or series[i] == series[i + 1] and not re.search(r"[,;]", gap)
                                    and _RANGE.search(gap)):
             return None
     return [p for ids in found for p in ids]
@@ -770,7 +773,7 @@ def epic_cites(text):
     return got and set(got.ids)
 
 
-_STORY_LABEL = re.compile(r"^\*\*For \[(US#\d+)\]")
+_STORY_LABEL = re.compile(r"^\*\*For ((?:\[US#\d+\][,&\s]*(?:and\s+)?)+)")
 _CRITERION = re.compile(r"^\s*[-*]\s+\[(AC#\d+)\]")
 
 
@@ -779,15 +782,15 @@ def _stories(*texts):
     copies given: a criterion moved to another story concerned both."""
     out = {}
     for text in texts:
-        story = None
+        stories = set()
         for line in text.split("\n"):
             label, item = _STORY_LABEL.match(line), _CRITERION.match(line)
             if label:
-                story = _part(label.group(1))
+                stories = _named(label.group(1))
             elif HEADING.match(line):
-                story = None
-            elif item and story:
-                out.setdefault(_part(item.group(1)), set()).add(story)
+                stories = set()
+            elif item and stories:
+                out.setdefault(_part(item.group(1)), set()).update(stories)
     return out
 
 
@@ -2224,12 +2227,18 @@ def test_epic_cites_the_forms_people_write():
             ("### [US#1] Pay by card\n- [AC#1]", {S, A}), ("- [U01]/[U02]", {("U1",), ("U2",)}),
             ("- [U01/AC01]/[AC02]", {("U1", "AC1"), ("U1", "AC2")}), ("- [US#1] \u2013 [AC#1]", {S, A}),
             ("- [AC#1], \u2026, [AC#4]", None), ("- [AC#1], ... [AC#4]", None), ("- [AC#1] ~ [AC#4]", None), ("- [AC#1] and following", None),
-            ("- [AC#1] & up", None), ("- [AC#1]+", None), ("- [US#2] except [AC#4]", None), ("- [US#1] without [AC#2]", None),
+            ("- [AC#1] & up", None), ("- [AC#1]+", None), ("- [US#1], [AC-4]", None), ("- every requirement except [AC#4]", None),
+            ("- all criteria from [AC#1], up to [AC#4]", None), ("- [US#1], [AC#1] up to the refund", {S, A}), ("- [US#2] except [AC#4]", None), ("- [US#1] without [AC#2]", None),
             ("- [US#1]\n- everything about cards", None), ("- [AC#1] (page side)\u2013[AC#9]", None)):
         got = epic_cites(_epic2(covers))
         _check(f"cites: {covers!r}", got == want, str(got))
     text = _epic2("- [US#1]").replace("### Out of scope\n- Refunds.", "### Out of Scope\n- Invoices ([AC#4]).")
     _check("cites: Out of Scope in any case", epic_cites(text) == {S}, str(epic_cites(text)))
+
+
+def test_a_label_that_names_two_stories():
+    got = _stories("**For [US#1] and [US#2] \u2014 Pay**\n\n- [AC#1] a.\n\n**For [US#3] \u2014 Refund, after [US#1]'s payment**\n\n- [AC#2] b.\n")
+    _check("the ids it opens with, and none its title names", got == {"AC#1": {"US#1", "US#2"}, "AC#2": {"US#3"}}, str(got))
 
 
 def test_paths_and_records_as_people_store_them():

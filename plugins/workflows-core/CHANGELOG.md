@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.122.0] — 2026-12-23
+
+Corrects 1.119.0's advice on a stale link and what a run does with an input that changes while it works. With `dev-workflows` 4.73.13, `product-workflows` 3.101.1 and `docs-workflows` 1.56.7.
+
+### Fixed
+
+- **The advice could say *proceed* where something the Epic covers had moved.** A criterion of a story covered whole was missed once the Epic named any other of that story's criteria in its text; so were a requirement that implements a covered story, and a PRD item an Epic covers only through the specification. It now recommends proceeding only where the documents show that what moved belongs to other Epics, and names what they do not settle.
+- **The advice could say *stop* for a neighbour's change.** A label line or a rule between two stories was read as the text of the criterion above it, and an item new in another Epic's story counted as undecided.
+- **An `epic.md` is read in the forms people write**: ids in headings, on wrapped lines and in comments, `[US#01]`, `[U01]/[U02]`; a range, an open list or a story *except* a criterion is reported as not readable rather than read as less than it says.
+- **A change taken in while a run works is the change that was shown.** The run captured the input again after reading it, so a second change that landed in between was recorded as read. It now captures first, at the copy it listed, and reads that copy from then on. `lineage.py recapture` takes `--moved`, the list `moved --out` wrote, and no `--ref`.
+- **An input that carries this branch's own edits is no longer offered for replacement** by the default branch's copy, which would have dropped them.
+- **A specs folder that is no git repository** no longer stops a run at the lineage check: `Lineage: not checked — no specs repository`.
+- A path git holds decomposed, as a Mac can store an accented name, is found; a document under a byte-order mark keeps its record; a record entry without a blob is reported as not checkable.
+
+### Changed
+
+- **A caller that never asks tells a note from a finding**: a stale link where everything that moved belongs to other Epics is a note.
+
 ## [1.121.0] — 2026-12-23
 
 For `/product-workflows:init-architecture` (`product-workflows` 3.101.0; `dev-workflows` 4.73.12, whose pages change).
