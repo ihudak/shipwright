@@ -351,8 +351,8 @@ plan says how the claims are checked. It is reported,
 never a reason to stop: nothing is asked, accepted or written, and this command records no lineage of
 its own. Where there is no specs repository to read — an `@<path>` run with `$SPECS_PATH` unset, or one
 leading outside the work tree of the repository `$SPECS_PATH` stands in — run nothing, and carry `Lineage: not checked — no specs repository`.
-Where the start gave no `default_ref`, a read-only specs mount among the causes, run nothing either, and
-carry `Lineage: not checked — no default branch to check against`: the run writes from the checkout's own
+Otherwise, where the start gave no `default_ref`, a read-only specs mount among the causes, run nothing
+either, and carry `Lineage: not checked — no default branch to check against`: the run writes from the checkout's own
 copies there, which no check reads.
 
 ---
