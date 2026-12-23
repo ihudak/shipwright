@@ -35,9 +35,16 @@ older() {
     }'
 }
 
-# outrun: 0 when a newer version of this plugin wrote the record last, and the plugin registry does
-# not name this one's root as installed now, as it does after a step back to an older version
+edition() {
+    local ed; ed=$(head -n 1 "$CLAUDE_PLUGIN_ROOT/edition" 2>/dev/null | clean)
+    printf '%s' "${ed:-Shipwright}"
+}
+
+# outrun: 0 when a newer version of this plugin, of the same edition, wrote the record last, and the
+# plugin registry does not name this one's root as installed now, as it does after a step back to an
+# older version
 outrun() {
+    [ "$(sed -n 's/^edition=//p' "$side" 2>/dev/null | head -n 1)" = "$(edition)" ] || return 1
     older "$(version)" "$(sed -n 's/^plugin_version=//p' "$side" 2>/dev/null | head -n 1 | clean)" || return 1
     ! grep -qF "\"$CLAUDE_PLUGIN_ROOT\"" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json" 2>/dev/null
 }
@@ -67,8 +74,7 @@ refresh() {
 identity() {
     [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -s "$src" ] && [ -f "$inst" ] || return 0
     local root="$CLAUDE_PLUGIN_ROOT" ed ver dat old
-    ed=$(head -n 1 "$root/edition" 2>/dev/null | clean)
-    [ -n "$ed" ] || ed=Shipwright
+    ed=$(edition)
     ver=$(version)
     dat=
     if [ -n "$ver" ]; then

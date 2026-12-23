@@ -215,19 +215,22 @@ The commit, the consent, the push and the way back to the default branch are tha
   >
   > arch_root:  <root>
   > documents:  [<absolute path>, …] | none
+  > drafted:    <a temporary file holding the standards earlier dispatches returned, whole> | none
   > code_repos: [<absolute path of each clone the architect named>, …] | none"
 ```
 
-With neither a document nor a clone there is nothing to dispatch for. `status: ERROR` or a failed dispatch: say why and ask, `choices: ["Go on without standards", "Stop here — keep the branch"]`.
+With neither a document nor a clone there is nothing to dispatch for. **A document of more than 60 pages, or 150 KB of text, has a dispatch of its own**, the others going together, in the documents' order and one after another: read in one with the rest, a long contract is the likeliest to fail, and would take the others with it. Each dispatch after the first gets the standards drafted so far in `drafted`, and returns whole, under its id, one it adds a rule to; only the first is asked for suggestions.
 
-Its answer is long, and may arrive as the path of a file that holds it: read that file whole. **Check what it returns** before showing any of it: each `file` is new, under `standards/`, and named after its `id`; each `id` fits the pattern and is there once; each `full_text` has its **Rule:** line, and frontmatter that says what the entry says; each document has rows in `coverage`, and every heading that `grep -nE '^#{1,4} '` finds in a Markdown one has its own; each `standard` row names a standard that is returned. A fault is sent back once, by the same dispatch with the fault named; what fails again is shown as *not planned* and left out.
+`status: ERROR` or a failed dispatch: say why and ask, `choices: ["Try again (Recommended)", "Go on without <the documents of that dispatch>", "Go on without standards", "Stop here — keep the branch"]`. A document left out so is reported `not-read`, whole.
+
+Its answer is long, and may arrive as the path of a file that holds it: read that file whole. **Check what it returns** before showing any of it: each `file` is new, under `standards/`, and named after its `id`; each `id` fits the pattern and is there once; each `full_text` has its **Rule:** line, and frontmatter that says what the entry says; each document has rows in `coverage`, told apart by `path`, and every heading of a Markdown one is named by a row — those `awk '/^[ \t]*(```|~~~)/ { f = !f; next } !f && /^##?#?#? / { print NR ": " $0 }' '<document>'` prints, which leaves code out; one row can name several, as where a document gives one text in two languages; each `standard` row names a standard that is returned, and each `conflict` row stands in `conflicts`. A fault is sent back once, by the same dispatch with the fault named; what fails again is shown as *not planned* and left out.
 
 ### 10.2 Approve
 
-1. **Conflicts first**, one question each, both sides quoted: `choices: ["Follow the first", "Follow the second", "Leave the rule out"]`. The rule chosen goes into the standard the planner named, worded by the run and shown with the rest.
+1. **Conflicts first**, one question each, both sides quoted: `choices: ["Follow the first", "Follow the second", "Leave the rule out"]`. The rule chosen goes into the standard the planner named, or, where it named none, into a new one of the next free id for its area, worded by the run and shown with the rest.
 2. **The list:** `<n>. <id> — <title>: <its Rule> (<how many> rules, from <sources>)`, then the counts of sections by `result`, every `not-read` section by name, the `not-a-rule` ones, and those whose `reason` names something left out, in a file whose path is given, and the planner's `notes`.
 3. **The reply**, in prose: `Reply by number: active <n,…> — binding from the day this merges; draft <n,…> — kept, and binding nobody yet; change <n> — <what>; leave out <n,…>. "all active" takes every row. A row you leave unnamed is left out.`
-4. **Each kept standard in full**, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), then `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave all standards out"]`. A change is reworded and shown again.
+4. **Each kept standard in full**, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), then, naming each row left out, by number and title, with the sections whose rules will be in no standard, `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave all standards out"]`. A change is reworded and shown again.
 
 **With no standard kept** — none was drafted, every row was left out, or the last question was answered *Leave all standards out* — nothing is written, §10.3 is skipped and nothing is committed; the suggestions, the notes and the coverage still go to the report.
 
@@ -235,7 +238,7 @@ Otherwise each is written as shown, its `status` as answered, with its catalog e
 
 ### 10.3 Check — `dispatch-standards-reviewer`
 
-The repository's tests, as §8 step 1 runs them. Then §8 step 2's dispatch, with `documents: [<absolute path>, …]` in place of `ledger_plan`, `specs_root` and `specs_ref`, and `plan_file` holding the approved standards in full, the planner's whole `coverage` and `notes`, and what the architect answered to each row. §8's fix cycle applies as it stands, save that there is no ledger to correct.
+The repository's tests, as §8 step 1 runs them. Then §8 step 2's dispatch, with `documents: [<absolute path>, …]` in place of `ledger_plan`, `specs_root` and `specs_ref`, and `plan_file` holding the approved standards in full, the planner's whole `coverage` and `notes`, and what the architect answered to each row and each conflict, the standards left out among them. §8's fix cycle applies as it stands, save that there is no ledger to correct.
 
 ## Invariants
 

@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.124.0] — 2026-12-23
+
+With `product-workflows` 3.103.0, `dev-workflows` 4.73.14, `docs-workflows` 1.56.8, `guideline-reviewers` 1.2.15 and `prose-style` 0.8.8.
+
+### Fixed
+
+- **The status line follows updates from any copy nobody edited**, one installed before 1.89.0 included: the refresh hook knows every script shipped before. It needed `/workflows-core:statusline` run once more in each home.
+- **A session older than an update no longer puts the older status line back**: its hook, from this version on, leaves alone what a newer version of the same edition wrote.
+- **A reset a day or more away is shown in days**, `4d2h`; it was 48 hours before.
+- **A model newer than the price table is reported as unpriced**, not priced as the older model its name begins with: `claude-opus-5-7` cost what Opus 5 does. An id ending in `-fast` is priced in fast mode.
+- **`architecture-chapters` §10, `chapter-planner` and `chapter-reviewer`**: a long document has a dispatch of its own, an unreadable one costs itself alone, one row can account for several headings, and what the architect left out is no finding.
+- **The agents that search find what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
+
 ## [1.123.0] — 2026-12-23
 
 For `/product-workflows:apply-decisions` (`product-workflows` 3.102.0).

@@ -10,9 +10,10 @@ name: macOS self-tests
 # takes within its limit is cancelled, "The job was not acquired by Runner of type hosted", which fails the run and says
 # nothing about the code: re-run it. Split in two jobs, none of the first four runs got a runner for both at once.
 #
-# It runs on a pull request that touches a script, and on main once a night rather than on each push: the pull request
-# has tested what a merge brings in, and after several merges in a row no runner was free, so main's run failed with
-# nothing wrong. The nightly run covers two merges that only break together, and a change in GitHub's own macOS image.
+# It runs on a pull request that touches a script or a hook, and on main once a night rather than on each push: after
+# several merges in a row no runner was free, so main's run failed with nothing wrong. The nightly run covers what no pull
+# request ran: a change to a file a script reads beside itself, two merges that only break together, and a change in
+# GitHub's own macOS image.
 
 on:
   pull_request:

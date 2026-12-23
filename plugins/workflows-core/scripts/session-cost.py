@@ -22,6 +22,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import sys
 
 TOKEN_KEYS = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")
@@ -622,11 +623,13 @@ def model_rates(model, prices):
         # followed by a digit there (so undated key "claude-sonnet-5" prices
         # "claude-sonnet-5-20250930"). The digit test keeps a key ending in a version
         # digit from taking a dated id of a shorter key: "claude-fable-5-2" is a raw
-        # prefix of "claude-fable-5-20260115", which is Fable 5's, not Fable 5.2's.
+        # prefix of "claude-fable-5-20260115", which is Fable 5's, not Fable 5.2's. A
+        # version of one to three digits after the key is another model's, and one the
+        # table lacks is unpriced: "claude-opus-5-7" is not "claude-opus-5".
         best = None
         for k, v in table.items():
             if (isinstance(v, dict) and isinstance(model, str) and model.startswith(k)
-                    and not model[len(k):len(k) + 1].isdigit()):
+                    and not re.match(r"\d|-\d{1,3}(?!\d)", model[len(k):])):
                 if best is None or len(k) > len(best):
                     best = k
         rates = table.get(best) if best is not None else None
@@ -665,6 +668,8 @@ def price_model(model, tok, prices):
     for (speed, geo) in sorted(variants):
         vt = variants[(speed, geo)]
         vrates = rates
+        if speed == STANDARD_SPEED and str(model).endswith("-fast"):
+            speed = "fast"  # an id that names the mode itself
         if speed != STANDARD_SPEED:
             # A non-standard speed prices from that model's own sub-block
             # (`fast:`), keyed explicitly like every other rate in the table.
@@ -1106,6 +1111,25 @@ def _selftest_body(tmp):
                         ("claude-sonnet-5-20250930", 2.2)):
         check(price_model(_mid, _tk, _shipped) == (_want, None),
               "%s still prices at its own base key ($%s)" % (_mid, _want))
+    # A version the table does not hold yet is unpriced: it is not the shorter key it opens with.
+    for _mid in ("claude-opus-5-7", "claude-opus-5-7-20270101", "claude-sonnet-5-10[1m]", "claude-haiku-4-6", "claude-opus-4-8-1"):
+        check(price_model(_mid, _tk, _shipped) == (None, "unpriced-model"), "%s is unpriced, not priced as an older model" % _mid)
+    # An id that names the fast mode itself is priced as that, or not at all.
+    check(price_model("claude-opus-5-6-fast", _tk, _shipped) == (_cost("claude-opus-5-6", _shipped, _use("fast"))[0][0], None)
+          and price_model("claude-sonnet-5-6-fast", _tk, _shipped) == (None, "unpriced-speed:fast"), "an id ending in -fast is priced in fast mode")
+    # Every key's base rates -- input, output, cache read, in USD per million tokens -- so a figure changes here only on purpose.
+    _page = {"claude-opus-5-6": (4, 20, 0.2), "claude-opus-5-5": (4, 20, 0.2),
+             "claude-opus-5": (5, 25, 0.5), "claude-opus-4-8": (5, 25, 0.5),
+             "claude-opus-4-7": (5, 25, 0.5), "claude-opus-4-6": (5, 25, 0.5),
+             "claude-opus-4-5": (5, 25, 0.5), "claude-sonnet-5-6": (2, 10, 0.1),
+             "claude-sonnet-5-5": (2, 10, 0.1), "claude-sonnet-5": (2, 10, 0.2),
+             "claude-sonnet-4-6": (3, 15, 0.3), "claude-sonnet-4-5": (3, 15, 0.3),
+             "claude-mythos-5-2": (8, 40, 0.2), "claude-mythos-5-1": (10, 50, 0.25),
+             "claude-mythos-5": (10, 50, 1), "claude-fable-5-2": (8, 40, 0.2),
+             "claude-fable-5-1": (10, 50, 0.25), "claude-fable-5": (10, 50, 1),
+             "claude-haiku-5-5": (0.1, 0.5, 0.01), "claude-haiku-4-5": (1, 5, 0.1)}
+    check({k: tuple(v.get(r) for r in ("input", "output", "cache_read")) for k, v in _shipped["models"].items()} == _page,
+          "shipped cost-prices.yaml holds each model's rates")
     # Every rate class of the 5.2 and 5.6 keys, standard and fast, at a DISTINCT count per class
     # (1M input, 2M output, 3M cache read, 4M 5m write, 5M 1h write), so two transposed
     # rates change the total too, not only a changed one.

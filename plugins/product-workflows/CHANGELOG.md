@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.103.0] — 2026-12-23
+
+Corrects 3.101.0's `/init-architecture`. With `workflows-core` 1.124.0.
+
+### Fixed
+
+- **Its advice after a stop can no longer delete your own files**: it names only what the run wrote, and a document that stands uncommitted in the new repository is refused before anything is written.
+- **One document or one failed dispatch no longer costs every standard.** A long document is read on its own, one that cannot be read is reported and passed over, and a failure offers to try again or to go on without that document.
+- **A standard you leave out is named**, in the last question and in the report, with the sections whose rules are then in none, and the reviewer no longer argues for it. A contract in two languages and a comment in a code block pass the check for passed-over sections.
+- **The inventory misses less.** An application in a folder called `vendor`, `requirements*.in`, a Compose file under any name, uv's, PDM's and Hatch's development dependencies, an image a `RUN --mount` takes from, a git requirement with a name, and versions kept in a pnpm, Yarn or Bun catalog are read; Terraform and CMake files are named as not read. An image whose version is a variable's is listed without one. Yarn's `npm:4.21.0` is a version, not a package.
+- It reads the default branch of a clone that has no origin, and a clone whose git is set to show signatures.
+- **A code repository with ADRs is no longer called an architecture repository**: the run stops with `INIT_HAS_DECISIONS` and says what each case needs. A clone with no commit of its own is told to pull where origin has some.
+- **The new repository's checks** pass a citation of another repository's file and a reference architecture without a rule, and its GitHub pipeline runs on whatever the default branch is called. `templates/radar.yaml` shows how to start a radar by hand. The foundation is written whole or not at all.
+- **Accented file names**: a clone on a Mac that holds one stored decomposed is no longer called uncommitted, and `/harvest-decisions` finds the record of an ARD so named again.
+- **The agents that search find what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
+
 ## [3.102.0] — 2026-12-23
 
 Corrects 3.100.0's `/apply-decisions`, which could lose a decision without saying so. With `workflows-core` 1.123.0.

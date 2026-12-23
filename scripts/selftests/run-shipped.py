@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the self-test of every script a plugin ships, side by side, and fail where any fails.
 
-  run-shipped.py [--only NAME[,NAME…] | --except NAME[,NAME…]] [--jobs N] [--list]
+  run-shipped.py [--only NAME[,NAME…] | --except NAME[,NAME…]] [--jobs N] [--timeout SECONDS] [--list]
 
 .github/workflows/macos.yml runs it on macOS; .github/workflows/validate-catalog.yml keeps its own step per script on
 Linux and does not use it. The scripts are found, never listed: each plugins/*/scripts/*.py whose text holds
@@ -9,14 +9,16 @@ Linux and does not use it. The scripts are found, never listed: each plugins/*/s
 a new script's self-test runs on macOS with no edit here. A name is a file's base name; one matching no script is a
 usage error, as is a selection that leaves none, so a renamed script cannot drop out of a selection unseen.
 
-Each test's output is printed whole once it ends, under a line naming it, its time and its exit code. Exit 0 where all
-passed, 1 where any failed, 2 on a usage error.
+Each test's output is printed whole once it ends, under a line naming it, its time and its exit code. A test that passes
+its time limit is killed with everything it started, and one that exits 0 and prints nothing has tested nothing: both
+fail. Exit 0 where all passed, 1 where any failed, 2 on a usage error.
 """
 import argparse
 import concurrent.futures
 import glob
 import hashlib
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -42,10 +44,18 @@ def shipped():
     return found
 
 
-def run(name, command):
+def run(name, command, limit):
+    """(name, what is wrong or None, seconds, output)"""
     start = time.monotonic()
-    r = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    return name, r.returncode, time.monotonic() - start, r.stdout
+    p = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=limit)
+        bad = "exit %d" % p.returncode if p.returncode else None if out.strip() else "it printed nothing"
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, _ = p.communicate()
+        bad = "stopped at its limit of %g s" % limit
+    return name, bad, time.monotonic() - start, out
 
 
 def main():
@@ -54,6 +64,7 @@ def main():
     g.add_argument("--only", default="")
     g.add_argument("--except", dest="leave", default="")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    p.add_argument("--timeout", type=float, default=5400, help="seconds each test may take (5400; the longest took 1813 on a hosted Mac, whose job ends at 7200)")
     p.add_argument("--list", action="store_true")
     a = p.parse_args()
     found = shipped()
@@ -67,12 +78,12 @@ def main():
         return 0
     failed = []
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-        for done in concurrent.futures.as_completed([pool.submit(run, n, found[n]) for n in chosen]):
-            name, code, took, out = done.result()
-            print("==== %s: %s, %.0f s" % (name, "ok" if code == 0 else "FAILED, exit %d" % code, took), flush=True)
+        for done in concurrent.futures.as_completed([pool.submit(run, n, found[n], a.timeout) for n in chosen]):
+            name, bad, took, out = done.result()
+            print("==== %s: %s, %.0f s" % (name, "FAILED, " + bad if bad else "ok", took), flush=True)
             sys.stdout.buffer.write(out + b"\n")
             sys.stdout.flush()
-            if code:
+            if bad:
                 failed.append(name)
     print("run-shipped: %d of %d self-tests passed%s" % (
         len(chosen) - len(failed), len(chosen), "; failed: " + ", ".join(sorted(failed)) if failed else ""))

@@ -35,7 +35,7 @@ The hook also writes the identity record at each session start, and on the statu
 
 **It replaces only a copy it can prove is unedited.** The install records the installed script's SHA-256 in `~/.claude/dev-workflows/statusline-command.sh.sha256`, and the hook replaces the script only while it still matches that record, then records the new one. A copy you edit by hand stops matching, and from then on the hook leaves it alone; run `/workflows-core:statusline` again to go back to the shipped script and to updates.
 
-**An install made before 1.89.0 has no record**, so the hook leaves it alone too, unless it already equals the shipped script, in which case the hook records it and updates follow from then on. Run `/workflows-core:statusline` once to start following updates. Without `shasum` or `sha256sum` the hook replaces nothing, and the status line stays at the version last installed.
+**An install made before 1.89.0 has no record.** The hook knows it all the same where nobody edited it: it carries the SHA-256 of every script shipped up to 1.121.0, replaces a copy that matches one, and records the new one, so updates follow from then on. A session started before an update still holds the older version's hook, and that hook puts nothing back over what a newer version wrote. Without `shasum` or `sha256sum` the hook replaces nothing, and the status line stays at the version last installed.
 
 ## Identity line
 
