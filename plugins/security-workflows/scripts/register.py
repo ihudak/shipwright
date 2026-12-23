@@ -169,7 +169,8 @@ SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*\Z", re.ASCII)
 LINKS = ("followup", "patch", "fixed_in_scan")
 SCAN_KEYS = ("folder", "id", "commit", "date", "base", "mode", "scope", "effort", "verified", "dirty", "counted", "complete",
              "covering", "id_version")
-GIT_ENV = dict(os.environ, GIT_LITERAL_PATHSPECS="1")  # git-read.py adds what makes a read inert
+# git-read.py adds what makes a read inert. git refuses GIT_LITERAL_PATHSPECS beside another of its kind.
+GIT_ENV = dict({k: v for k, v in os.environ.items() if not k.endswith("_PATHSPECS")}, GIT_LITERAL_PATHSPECS="1")
 
 
 class Unrunnable(Exception):
@@ -290,10 +291,17 @@ def is_ancestor(read, a, b):
 
 def entry(read, commit, path):
     """What commit's tree holds at path, "<mode> <type> <object>", "" where it holds nothing there, and None where this
-    clone cannot tell: a partial clone fetches no folder's tree it lacks, and ls-tree alone fails on one, where git's
-    other tests answer as they do for a path that is not there. A file's content is never needed."""
+    partial clone cannot tell: it fetches no folder's tree it lacks, and ls-tree alone fails on one, where git's other
+    tests answer as they do for a path that is not there. In a clone that is not partial, that failure stops the run. A
+    file's content is never needed."""
     r = _git(read, "ls-tree", "-z", "--full-tree", commit, "--", path)
-    return None if r.returncode else r.stdout.partition("\t")[0]
+    if r.returncode == 0:
+        return r.stdout.partition("\t")[0]
+    # Listed whole and matched here: git matches --get-regexp in the caller's locale, and misses a name not in it.
+    listed = _git_read().run(read, "config", "-z", "--name-only", "--list", capture_output=True).stdout.split(b"\0")
+    if any(key == b"extensions.partialclone" or key.startswith(b"remote.") and key.endswith(b".promisor") for key in listed):
+        return None
+    raise _git_fail("ls-tree %s -- %s" % (commit, path), read, r)
 
 
 def file_changed(read, a, b, path):
@@ -2853,6 +2861,9 @@ def case_a_partial_clone_calls_nothing_unfetched_gone(tmp):
             assert seen == {"files": [], "gone": [], "unverifiable": [1, 2, 3, 4], "unreachable": []}, seen
         assert "?" in subprocess.run(["git", "-C", part, "rev-list", "--objects", "--missing=print", "--all"],
                                      capture_output=True, text=True).stdout, "everything was fetched, so this tests nothing"
+    tree = _g(repo, "rev-parse", c2 + "^{tree}")
+    os.remove(os.path.join(repo, ".git", "objects", tree[:2], tree[2:]))
+    _refuses("REGISTER_GIT", plan, specs, "code", repo, "s2", None, "2026-10-16")  # broken, not partial
 
 
 def case_history_match_never_returns_a_reviewed_finding(tmp):
@@ -4459,6 +4470,11 @@ def case_glob_characters_in_a_path_are_literal(tmp):
     read = _open(repo)
     assert not file_changed(read, c2, c3, "src/[a].py"), "src/[a].py names one file, never the src/a.py it would glob"
     assert file_changed(read, c1, c3, "src/[a].py")
+    c4 = _change(repo, ":!odd.py", "x\n")
+    assert file_exists(read, c4, ":!odd.py") and not file_exists(read, c3, ":!odd.py"), "nor is a name read as magic"
+    os.chmod(os.path.join(repo, "src/[a].py"), 0o755)
+    _g(repo, "commit", "-q", "-a", "-m", "mode")
+    assert file_changed(read, c4, "HEAD", "src/[a].py"), "its mode alone changed, and git diff says so"
     _scan(specs, "s1", c2, [("v3:aa", "src/[a].py", 1, "CWE-89", "HIGH")])
     _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
     _scan(specs, "s2", c3, [])

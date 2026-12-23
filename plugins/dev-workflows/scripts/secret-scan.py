@@ -18,13 +18,15 @@ marker (`gitleaks:allow`, `pragma: allowlist secret`) are dismissed and counted.
 Every read is git-read.py's inert read (workflows-core:read-only-repos section 9;
 the copy beside this script), so it runs no program the repository's configuration
 names and fetches nothing. A file counts as text whatever its attributes or the
-configuration say, and of one that holds a NUL the printable text is read. What the
+configuration say, and of a line that holds a NUL the printable text is read. What the
 scan could not read as the commit will hold it prints as `in doubt: path  why`:
 a file a filter driver applies to, read as the work tree holds it, since the driver
 was not run (the second mode alone: the index holds what the driver made of it); a
-submodule, whose own commits are not read; a named path git lists no change at; and
-a file git could not read. A changed file whose old content a partial clone has not
-fetched is read whole, so a secret the history holds already can show there.
+submodule, whose own commits are not read; a named path git lists no change to by
+that name, a folder among them; and a file git could not read. Two files are read
+whole, so a secret the history holds already can show there: one whose old content a
+partial clone has not fetched, and a named one that left the index and still stands
+in the work tree, which a commit of its path records again.
 
 Exit 0: no hit, and everything read. Exit 1: hits, whatever is in doubt. Exit 3: no
 hit, and something in doubt. Exit 2: the scan could not run (git failed, no inert
@@ -36,6 +38,7 @@ protection to trip on.
 
 import argparse
 import importlib.util
+import io
 import json
 import os
 import re
@@ -58,7 +61,7 @@ CONTENT_RULES = [
     ("npm-token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), 0),
     ("llm-api-key", re.compile(r"\bsk-(?:ant-(?:api|admin)\d{2}-|proj-)[A-Za-z0-9_-]{20,}|\bsk-[A-Za-z0-9]{48}\b"), 0),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"), 0),
-    ("url-credentials", re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@'\"]+:([^\s/@'\"]+)@[^\s/'\"]+"), 1),
+    ("url-credentials", re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z0-9+.-]+://[^\s/:@'\"]+:([^\s/@'\"]+)@[^\s/'\"]+"), 1),
 ]
 
 # A credential-named key assigned a literal. Quoted values anywhere; unquoted
@@ -214,30 +217,31 @@ def load_git_read():
 
 
 # The hunk counter below depends on the diff's shape, which these settings in a user's config would
-# change: merged hunks, and blank context lines printed empty. diff.relative would leave files out.
-# diff.autoRefreshIndex has git compare the content of each file that was written since, which the
-# listing below needs no content for, and write the index.
-SETTINGS = ("-c", "core.quotePath=false", "-c", "diff.interHunkContext=0", "-c", "diff.suppressBlankEmpty=false",
-            "-c", "diff.relative=false", "-c", "diff.autoRefreshIndex=false")
+# change: merged hunks, and blank context lines printed empty.
+SETTINGS = ("-c", "core.quotePath=false", "-c", "diff.interHunkContext=0", "-c", "diff.suppressBlankEmpty=false")
 # Explicit prefixes: diff.noprefix or diff.mnemonicPrefix in the user's config would otherwise change
 # what a header's path starts with. --text: a file marked `-diff`, one whose diff driver is set binary
 # and one above core.bigFileThreshold would print as `Binary files differ`, none of its lines shown.
 SHAPE = ("--no-color", "--text", "--src-prefix=a/", "--dst-prefix=b/")
-# The printable text of a file that holds a NUL, as a binary one does: runs of one byte a character, or
-# of two, as UTF-16 writes them.
-PRINTABLE = re.compile(rb"(?:[\t\x20-\x7e]\0){7,}[\t\x20-\x7e]|[\t\x20-\x7e]{8,}")
+# The printable text of a line that holds a NUL, as a binary file's do: runs of UTF-8, or of ASCII in
+# two bytes a character, as UTF-16 writes it. Every rule over all of it took 13 s for 20 MB.
+PRINTABLE = re.compile(rb"(?:[\t\x20-\x7e]\0){7,}[\t\x20-\x7e]|(?:[\t\x20-\x7e]|[\xc2-\xf4][\x80-\xbf]{1,3}){8,}")
 SUBMODULE = "a submodule: what the commit it moves to holds was not read"
-UNLISTED = "git lists no change there, as for a submodule changed only inside: nothing was read"
+UNLISTED = ("git lists no change to it by this name, as for a submodule changed only inside, or a folder: what "
+            "changed there may not have been read")
 UNFILTERED = ("a filter driver applies to it and was not run: read as the work tree holds it, which can be other "
               "text than the commit will hold")
 
 
 def scan(repo, paths):
     gr = load_git_read()
-    read = gr.inert(repo)
+    # Less GIT_LITERAL_PATHSPECS and its like, which read a `:(literal)` otherwise.
+    read = gr.inert(repo, {k: v for k, v in os.environ.items() if not k.endswith("_PATHSPECS")})
 
-    def git(*args, out=subprocess.PIPE):
-        r = gr.run(read, *args, settings=SETTINGS, stdout=out, stderr=subprocess.PIPE)
+    def git(*args, out=subprocess.PIPE, refresh="true"):
+        # Refreshing compares the content of each file written since git last looked, and drops one that did
+        # not change; a partial clone may lack what it compares with.
+        r = gr.run(read, *args, settings=(*SETTINGS, "-c", "diff.autoRefreshIndex=" + refresh), stdout=out, stderr=subprocess.PIPE)
         if r.returncode != 0:
             # The last line: a git that may not fetch says so first, ahead of what it could not read.
             err = r.stderr.decode("utf-8", "replace").strip().splitlines()
@@ -255,9 +259,9 @@ def scan(repo, paths):
         mode, base = ["--cached"], []
     hits, dismissed, lost = [], {}, {}
 
-    def listing(renames, spec):
+    def listing(renames, spec, refresh="true"):
         """{path: (its new mode, the status letter)}, and every path a record names."""
-        fields = iter(os.fsdecode(git("diff", *mode, *base, *SHAPE, renames, "--raw", "-z", *spec)).split("\0"))
+        fields = iter(os.fsdecode(git("diff", *mode, *base, *SHAPE, renames, "--raw", "-z", *spec, refresh=refresh)).split("\0"))
         found, named = {}, set()
         for head in fields:
             if head:
@@ -286,7 +290,7 @@ def scan(repo, paths):
     except RuntimeError as failed:
         # A partial clone may lack one file's old content: file by file then, that file whole, as if it were
         # new, and naming what cannot be read even so.
-        found, named = listing("--no-renames", spec)
+        found, named = listing("--no-renames", spec, "false")
         for f in text_files(found):
             for tree in base, [empty]:
                 try:
@@ -297,18 +301,23 @@ def scan(repo, paths):
                     lost[f] = "not read (%s)" % e
         if len(lost) == len(text_files(found)):
             raise failed
-    names = [(f, key_file_reason(f)) for f in text_files(found)]
+    asked = [os.path.normpath(p) for p in paths]
+    kept = [p for p in asked if p in named and found.get(p, ("", "D"))[1] == "D"  # left the index, not the work tree
+            and os.path.lexists(os.path.join(repo, p)) and (os.path.islink(os.path.join(repo, p))
+                                                            or not os.path.isdir(os.path.join(repo, p)))]
+    for f in kept:
+        try:
+            scan_file(os.path.join(repo, f), f, hits, dismissed)
+        except OSError as e:
+            lost[f] = "not read (%s)" % (e.strerror or e)
+    names = [(f, key_file_reason(f)) for f in text_files(found) + kept]
     hits = [{"path": f, "line": None, "rule": "key-file", "preview": "(%s)" % why} for f, why in names if why] + hits
     files = [f for f, _ in names if f not in lost]
     doubt = [(f, SUBMODULE) for f, (new_mode, status) in found.items() if new_mode == "160000" and status not in "DU"]
     doubt += [(f, "unmerged: not read") for f, (_, status) in found.items() if status == "U"] + list(lost.items())
-    for f in list(named):  # and every folder above, so a named folder is found by what it holds
-        while f:
-            named.add(f)
-            f = os.path.dirname(f)
-    doubt += [(p, UNLISTED) for p in paths if p.rstrip("/") not in named]
+    doubt += [(p, UNLISTED) for p in asked if p not in named]
     if paths:  # the index holds what the driver made of a file; the work tree does not. A link has no filter.
-        plain = [f for f in files if found[f][0] != "120000"]
+        plain = [f for f in files if not os.path.islink(os.path.join(repo, f))]
         try:
             doubt += [(f, UNFILTERED) for f in gr.filtered(read, plain)]
         except gr.NotRun as e:
@@ -317,25 +326,43 @@ def scan(repo, paths):
             "doubt": [{"path": f, "reason": why} for f, why in doubt]}
 
 
+def scan_file(full, path, hits, dismissed):
+    """Scan the whole of one file in the work tree, or a link's text."""
+    with io.BytesIO(os.fsencode(os.readlink(full))) if os.path.islink(full) else open(full, "rb") as lines:
+        for lineno, raw in enumerate(lines, 1):
+            scan_bytes(path, lineno, raw.removesuffix(b"\n"), hits, dismissed)
+
+
+def scan_bytes(path, lineno, raw, hits, dismissed):
+    """Scan one line as git prints it. Where it holds a NUL, its printable text; and where so many that its characters
+    take two bytes or four, the line without them too, for a value that is not ASCII."""
+    if b"\0" not in raw:
+        scan_line(path, lineno, raw.decode("utf-8", "replace"), hits, dismissed)
+        return
+    texts = [run.replace(b"\0", b"") for run in PRINTABLE.findall(raw)]
+    if 5 * raw.count(b"\0") >= 2 * len(raw):
+        texts.append(raw.replace(b"\0", b""))
+    found = []
+    for text in texts:
+        scan_line(path, lineno, text.decode("utf-8", "replace"), found, dismissed)
+    hits += [h for i, h in enumerate(found) if h not in found[:i]]
+
+
 def scan_patch(out, hits, dismissed):
     """Scan the lines a -U0 patch adds. `out` gives its lines, as bytes."""
     # Inside a hunk, lines are counted off its header, never parsed as headers: an
     # added line whose text begins "++ " reads "+++ " in the diff.
-    path, lineno, old_left, new_left, binary = None, 0, 0, 0, False
+    path, lineno, old_left, new_left = None, 0, 0, 0
     for raw in out:
         raw = raw[:-1] if raw.endswith(b"\n") else raw
         if raw.startswith(b"diff --git "):
             old_left = new_left = 0  # a new file: whatever the last hunk left uncounted ends here
-            path, binary = None, False
+            path = None
             continue
         if old_left > 0 or new_left > 0:
             if raw.startswith(b"+"):
-                binary = binary or b"\0" in raw
-                if path and binary:
-                    for run in PRINTABLE.findall(raw, 1):
-                        scan_line(path, lineno, run.replace(b"\0", b"").decode("ascii"), hits, dismissed)
-                elif path:
-                    scan_line(path, lineno, raw[1:].decode("utf-8", "replace"), hits, dismissed)
+                if path:
+                    scan_bytes(path, lineno, raw[1:], hits, dismissed)
                 lineno += 1
                 new_left -= 1
             elif raw.startswith(b"-"):
@@ -453,8 +480,50 @@ def selftest_reads(failures):
         put(repo, "wide.ps1", "$a = 1\r\n" + secret, "utf-16")
         put(repo, "data.bin", "\0\1\2\n\3" + secret + "\0")
         put(repo, "zero.bin", "\0" * 100)
+        accented = secret.replace("9", "\u00e9")
+        put(repo, "wide.txt", "a = 1\n" + accented, "utf-16")
+        put(repo, "wider.txt", accented, "utf-32")
+        put(repo, "late.py", "a = 1\n\0" + accented + accented)  # git reads a file's first 8000 bytes for a NUL
         g(repo, "add", "-A")
-        expect("nul", repo, [], {("wide.ps1", 2, rule), ("data.bin", 2, rule)})
+        expect("nul", repo, [], {(f, n, rule) for f, n in (("wide.ps1", 2), ("data.bin", 2), ("wide.txt", 2), ("wider.txt", 1),
+                                                           ("late.py", 2), ("late.py", 3))})
+
+        # A named file that left the index and not the work tree, which a commit of its path records: by rm --cached,
+        # and by a move with another file in its place. One that is gone from both, and one only written again.
+        repo = new_repo(os.path.join(tmp, "left"))
+        for f in ("untracked.py", "moved.py", "gone.py", ".env"):
+            put(repo, f, "".join("%s%d = 1\n" % (f[:2], i) for i in range(20)))
+        g(repo, "add", "-A")
+        g(repo, "commit", "-q", "-m", "base")
+        g(repo, "rm", "-q", "--cached", "untracked.py")
+        g(repo, "mv", "moved.py", "to.py")
+        g(repo, "rm", "-q", "gone.py")
+        put(repo, "untracked.py", "a = 1\n" + secret)
+        put(repo, "moved.py", secret)
+        os.symlink("gone.py", os.path.join(repo, "link"))
+        g(repo, "add", "-N", "link")
+        os.utime(os.path.join(repo, ".env"), (1, 1))
+        expect("left the index", repo, ["untracked.py", "moved.py", "./to.py", "gone.py", "link"],
+               {("untracked.py", 2, rule), ("moved.py", 1, rule)})
+        unlisted = "git lists no change to it by this name, as for a submodule changed only inside, or a folder"
+        expect("written again, not changed", repo, [".env"], (), {(".env", unlisted)})
+        expect("a folder", repo, ["."], (), {(".", unlisted)})
+        os.environ["GIT_LITERAL_PATHSPECS"] = "1"
+        expect("under GIT_LITERAL_PATHSPECS", repo, ["moved.py"], {("moved.py", 1, rule)})
+        del os.environ["GIT_LITERAL_PATHSPECS"]
+        with open(os.path.join(repo, ".gitattributes"), "w") as fh:
+            fh.write("* filter=evil\n")
+        g(repo, "config", "filter.evil.clean", "cat")
+        expect("a link has no filter", repo, ["link", "untracked.py"], {("untracked.py", 2, rule)},
+               {("untracked.py", "a filter driver applies to it and was not run")})
+        try:
+            put(repo, "bad\udcff.py", secret)
+        except OSError:
+            print("skipped: a name that is not UTF-8, which this file system refuses")
+        else:
+            g(repo, "add", "-N", "bad\udcff.py")
+            expect("a name that is not UTF-8", repo, ["bad\udcff.py"], {("bad\udcff.py", 1, rule)},
+                   {("bad\udcff.py", "a filter driver applies to it and was not run")})
 
         # A submodule changed inside, then moved to another commit; and a path git does not track.
         repo = new_repo(os.path.join(tmp, "super"))
@@ -467,7 +536,6 @@ def selftest_reads(failures):
         g(repo, "commit", "-q", "-m", "base")
         put(sub, "a.py", secret)
         put(repo, "never-added.py", secret)
-        unlisted = "git lists no change there, as for a submodule changed only inside"
         expect("submodule changed inside", repo, ["sub", "never-added.py"], (), {("sub", unlisted), ("never-added.py", unlisted)})
         g(sub, "commit", "-q", "-a", "-m", "secret")
         os.remove(os.path.join(repo, "never-added.py"))
@@ -645,7 +713,7 @@ def selftest():
             failures.append("reshaped diff: got %r" % sorted(got, key=str))
         # 5. a long dotted or base64url line scans in linear time.
         with open(os.path.join(tmp, "long.js"), "w") as fh:
-            fh.write("a." * 10000 + "\n")  # 20 KB: 3 ms linear, about 13 s the quadratic way
+            fh.write("a." * 100000 + "\n")  # 200 KB: well under a second linear, minutes the quadratic way
         run("add", "-N", "--", "long.js")
         started = time.time()
         scan(tmp, ["long.js"])

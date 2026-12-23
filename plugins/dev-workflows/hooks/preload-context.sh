@@ -104,16 +104,18 @@ emit_model_routing() {
 # The status and the last commits, by git-read.py's inert read (workflows-core:read-only-repos
 # section 9; the copy in this plugin's scripts/): a plain `git status` or `git log` runs the
 # programs the repository's own configuration names. One python3 makes both reads, since each
-# call of git-read.py as a command starts its own. The status is the module's changes(), whose
-# lines are those of `git status --short`, a submodule changed inside among them (as M). A read
-# that is not made says so: nothing under `Status:` means that nothing changed.
+# call of git-read.py as a command starts its own. The status is the module's changes(), printed
+# as `git status --short` prints it by default, save that a name in another script stands as it is
+# and a submodule changed inside has an M. A read that is not made says so: nothing under
+# `Status:` means that nothing changed.
 emit_git_reads() {
     python3 -I -c '
 import importlib.util, json, os, subprocess, sys
 
 def name(path, base):
     path = os.path.relpath("/" + path, "/" + base) + ("/" if path.endswith("/") else "")
-    return path if path.isprintable() and " " not in path else json.dumps(path, ensure_ascii=not path.isprintable())
+    plain = path.isprintable()
+    return path if plain and not set(path) & set(" \"\\") else json.dumps(path, ensure_ascii=not plain)
 
 sys.stdout.reconfigure(errors="backslashreplace")
 print("Status:")
@@ -128,7 +130,8 @@ except Exception as e:
 try:
     changed, doubt = gr.changes(read)
     base = os.fsdecode(gr.run(read, "rev-parse", "--show-prefix", stdout=subprocess.PIPE).stdout).rstrip("\n")
-    for xy, paths in changed[:20]:
+    # changes() puts a submodule changed inside last: ahead of the untracked files, as git has it, the cut spares it.
+    for xy, paths in sorted(changed, key=lambda entry: entry[0] == "??")[:20]:
         note = "  (%s)" % gr.FILTERED if paths[0] in doubt else ""
         print(xy, " -> ".join(name(p, base) for p in reversed(paths)) + note)
 except Exception as e:

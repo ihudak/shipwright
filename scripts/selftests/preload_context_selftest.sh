@@ -37,8 +37,8 @@ commits() { section "Recent commits:" "Directory:"; }
 
 r="$work/ordinary"; repo "$r"; mkdir "$r/d"
 ask "$r"; check "a clean tree has nothing under Status" '[ "$RC" = 0 ] && [ -z "$(status)" ] && commits | grep -q "first commit$"'
-for f in one two "sp ace"; do echo "$f" > "$r/d/$f"; done; g "$r" add -A; g "$r" commit -q -m second
-g "$r" mv d/one d/uno; echo more >> "$r/d/sp ace"; echo more >> "$r/a.txt"; echo new > "$r/new"
+for f in one two "sp ace" 'qu"ote' 'back\slash'; do echo "$f" > "$r/d/$f"; done; g "$r" add -A; g "$r" commit -q -m second
+g "$r" mv d/one d/uno; for f in "sp ace" 'qu"ote' 'back\slash'; do echo more >> "$r/d/$f"; done; echo more >> "$r/a.txt"; echo new > "$r/new"
 ask "$r"; check "the lines are git's own" '[ "$(status)" = "$(git -C "$r" status --short)" ]'
 ask "$r/d"; check "from a subfolder too" '[ "$(status)" = "$(git -C "$r/d" status --short)" ]'
 ask "$r" "/dev-workflows:upgrade x"; check "a qualified /upgrade is matched" '[ -n "$(status)" ]'
@@ -52,6 +52,14 @@ ask "$work"; check "no repository" '[ "$RC" = 0 ] && grep -qx "(not a git reposi
 
 r="$work/super"; repo "$r"; repo "$r/sub"; g "$r" add sub 2>/dev/null; g "$r" commit -q -m sub; echo more >> "$r/sub/a.txt"
 ask "$r"; check "a submodule changed inside is listed" '[ "$(status)" = " M sub" ]'
+for i in $(seq 30); do echo new > "$r/new$i"; done
+ask "$r"; check "twenty lines at most, and the submodule ahead of the untracked files" '[ "$(status | wc -l)" -eq 20 ] && [ "$(status | head -1)" = " M sub" ]'
+git init -q --bare "$work/bare.git"
+ask "$work/bare.git"; check "a status that cannot be made is named" '[ "$RC" = 0 ] && status | grep -q "^(not read: "'
+r="$work/odd"; git init -q -b main "$r"
+if echo x > "$r/bad"$'\xff' 2>/dev/null; then
+  ask "$r"; check "a name that is not UTF-8" 'status | grep -q "bad.*udcff" && commits | grep -q "^(not read"'
+else echo "skipped: a name that is not UTF-8, which this file system refuses"; fi
 
 # The programs: mark <name> notes its name, and passes a filter's text through.
 marks="$work/marks"
@@ -100,6 +108,9 @@ HOOK="$work/alone.sh" ask "$work/ordinary"; check "no git-read.py: named" '[ "$R
 mkdir "$work/bin"; for t in bash cat dirname head ls tr wc; do ln -s "$(command -v "$t")" "$work/bin/$t"; done
 ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$work/bin/python3"  # not a version manager's stand-in for it
 PATH="$work/bin" ask "$work/ordinary"; check "no git: exit 0" '[ "$RC" = 0 ] && grep -q "(not a git repository)" <<<"$OUT"'
+rm "$work/bin/python3"; ln -s "$real" "$work/bin/git"
+printf '#!%s\ncase "$*" in *git-read.py) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v bash)" "$(python3 -c 'import sys; print(sys.executable)')" > "$work/bin/python3"; chmod +x "$work/bin/python3"
+PATH="$work/bin" ask "$work/ordinary"; check "a python3 that dies is named" '[ "$RC" = 0 ] && grep -q "were not read in full" <<<"$OUT"'
 rm "$work/bin/python3"
 PATH="$work/bin" ask "$work/ordinary"; check "no Python: exit 0, and nothing printed" '[ "$RC" = 0 ] && [ -z "$OUT" ]'
 
