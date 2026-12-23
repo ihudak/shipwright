@@ -8,11 +8,11 @@ stamp takes --capture once or more, and records the entries of every capture fil
 an entry repeated exactly is recorded once, and one path at two blobs is refused.
 
 Every git call is git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this script), the
-capture's `add` into a scratch index included: none runs a program the repository's configuration names, and none
-fetches, save the fetch subcommand's, which is there to. So a document git runs a filter driver for, as git-lfs's does, is not captured from disk: the blob a commit
-would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose content or folder
-was never fetched is an error naming the command that fetches it, never a document that is absent, empty or without a
-record, and never a recorded copy the clone "does not hold".
+capture's `add` into a scratch index included: none runs a program the repository's configuration names, and only the
+fetch subcommand fetches. So a document git runs a filter driver for, as git-lfs's does, is not captured from disk: the
+blob a commit would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose
+content or folder was never fetched is an error naming the command that fetches it, never a document that is absent,
+empty or without a record, and never a recorded copy the clone "does not hold".
 """
 
 import collections
@@ -325,18 +325,20 @@ def fetch(specs, folder):
     """Have git fetch what a partial clone lacks of the documents under folder: every version on every branch, local and
     origin's, and on HEAD, by a log that reads them all, each merge against each parent, since a merge commit can hold a
     copy no other commit wrote. It is the inert read less what stops a fetch, so the remote's transport alone runs, as a
-    fetch made on purpose has it. A git command printed in its place could not switch off a hook the configuration
+    fetch made on purpose has it; git's own maintenance, which ends a fetch, is off, since its gc runs
+    gc.recentObjectsHook. A git command printed in its place could not switch off a hook the configuration
     defines, which the fetch would run."""
     import subprocess
     gr, read = _inert(specs)
     env = {k: v for k, v in read.env.items() if k not in _STOPS_A_FETCH}
     env.update((k, os.environ[k]) for k in _STOPS_A_FETCH if k in os.environ)
-    r = subprocess.run(gr.argv(read, "log", *_ALL_VERSIONS, f":(literal)./{folder}", settings=_EACH_PARENT), env=env, capture_output=True)
+    r = subprocess.run(gr.argv(read, "log", *_ALL_VERSIONS, f":(literal)./{folder}", settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), env=env, capture_output=True)
     if r.returncode != 0:
-        raise LineageError(f"git could not fetch them (exit {r.returncode}); what it said is not shown, since it can quote origin's URL with a credential")
+        raise LineageError(f"git could not fetch them (exit {r.returncode}); what it said is not shown, since it can quote origin's URL with a credential; a plain git fetch there, in your own terminal, shows why")
     return {"fetched": folder}
 
 
+_NO_MAINTENANCE = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")
 _STOPS_A_FETCH = ("GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL", "GIT_TERMINAL_PROMPT")
 _ALL_VERSIONS = ("-p", "-m", "--format=", "--output=/dev/null", "--branches", "--remotes=origin", "HEAD", "--")
 
@@ -2007,6 +2009,16 @@ def test_the_command_printed_fetches_and_runs_nothing_else():
                 c = _Repo.__new__(_Repo)
                 c.root, c.sp = _partial(r, tmp, f"it's a clone {plain}", "blob:none", "--no-checkout"), r.sp
                 marks = _hostile(c, "*.md diff=evil filter=evil merge=evil\n", hook_evil_event="reference-transaction", log_diffMerges="remerge" if plain else "none")
+                # and git's own maintenance, whose gc asks a program which old objects to keep
+                recent = os.path.join(c.root, ".git", "mark-recent")
+                with open(recent, "w", encoding="utf-8") as fh:
+                    fh.write(f'#!/bin/sh\necho recent >> "{marks}"\n')
+                os.chmod(recent, 0o755)
+                for key, value in (("gc.recentObjectsHook", f'"{recent}"'), ("gc.autoPackLimit", "1"), ("maintenance.strategy", "gc"),
+                                   ("gc.autoDetach", "false"), ("maintenance.autoDetach", "false")):
+                    c.run("config", key, value)
+                old = r.sp.run(["git", "-C", c.root, "hash-object", "-w", "--stdin"], input="old\n", capture_output=True, text=True).stdout.strip()
+                os.utime(os.path.join(c.root, ".git", "objects", old[:2], old[2:]), (1, 1))
                 open(marks, "w").close()
                 try:
                     line = json.dumps(check(c.root, "origin/main", [r.design]))

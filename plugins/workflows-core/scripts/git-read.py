@@ -67,7 +67,8 @@ What an inert read answers otherwise than a plain one, most of it without an err
     configuration ignores it, and changes inside one do not show. The caller's own --ignore-submodules=all still hides
     the submodule.
     For a script, changes() gives a status that is right in each of these three, or raises: only a file written again
-    under a driver that changes content is still listed, and named as in doubt.
+    under a driver that changes content is still listed, and named as in doubt. One stored before the driver covered it,
+    which a plain status lists once it is touched, is not listed.
   - No signature is verified: what %G? and its like answer for a signed commit means nothing here.
   - log and show use the medium format, and a submodule's diff the short one, unless the caller asks for another.
   - rev-parse --git-path hooks names /dev/null, never the hooks directory, and under run() `git config` answers with the
@@ -219,7 +220,7 @@ def inert(repo: str, env: "Mapping[str, str] | None" = None, timeout: "float | N
     for key, value in overrides.items():
         if last.get(key) != value:
             version = _answer(read, "version", timeout=timeout)
-            raise NotRun(_line("%s did not take the override of %s" % (version.strip(), key)))
+            raise NotRun(_line("%s did not take the override of %s: update git to 2.31 or newer" % (version.strip(), key)))
     return read
 
 
@@ -249,7 +250,7 @@ def filtered(read: Inert, paths: Sequence[str], timeout: "float | None" = None) 
     NotRun where git does not answer for each path, as for one outside the repository."""
     if not paths or not read.drivers:
         return []
-    _here(read, ".gitattributes", timeout)
+    _here(read, ".gitattributes", timeout, paths)
     # On stdin, since a work tree can hold more paths than an argument list takes.
     listed = b"".join(os.fsencode(path) + b"\0" for path in paths)
     fields = _answer(read, "check-attr", "-z", "--stdin", "filter", input=listed, timeout=timeout).split("\0")
@@ -281,7 +282,7 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     if untracked != "no":
         _here(top, ".gitignore", timeout)
     doubt = set(filtered(top, [paths[0] for xy, paths in records if xy[1] == "M"], timeout))
-    hidden, inside = _submodules(read, top, pathspecs, timeout)
+    hidden, inside = _submodules(read, top, pathspecs, untracked, timeout)
     unchanged = hidden | (_unwritten(read, top.repo, pathspecs, timeout) & doubt if doubt else set())
     doubt -= unchanged
     for record in records:
@@ -300,17 +301,29 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     return [(xy, paths) for xy, paths in records], doubt
 
 
-def _here(read, name, timeout):
+def _here(read, name, timeout, paths=None):
     """NotRun where the index holds a file of this name that is not in the work tree and whose content the clone has not
-    fetched: git reads its rules from the index then, and passes over what it cannot read without a word."""
+    fetched: git reads its rules from the index then, and passes over what it cannot read without a word. They are for
+    what its folder holds, so it matters only above one of the paths or, where none are given, in a folder that stands
+    in the work tree: a sparse checkout leaves out most of a large repository's."""
     read = Inert(read.repo, {k: v for k, v in read.env.items() if not k.endswith("_PATHSPECS")}, read.drivers)
     entries = _answer(read, "ls-files", "-s", "-z", "--", ":(top,glob)**/" + name, timeout=timeout).split("\0")
-    ids = {path: head.split(" ")[1] for head, _, path in (e.partition("\t") for e in entries if e)
-           if not os.path.lexists(os.path.join(read.repo, path))}
+    base, above = os.path.realpath(read.repo), set()
+    for path in paths or ():
+        folder = os.path.dirname(os.path.normpath(os.path.join(base, path)))
+        while folder not in above:
+            above.add(folder)
+            folder = os.path.dirname(folder)
+    ids = {}
+    for head, _, path in (entry.partition("\t") for entry in entries if entry):
+        folder = os.path.dirname(os.path.normpath(os.path.join(base, path)))
+        if (os.path.isdir(folder) if paths is None else folder in above) and not os.path.lexists(os.path.join(read.repo, path)):
+            ids[path] = head.split(" ")[1]
     said = _answer(read, "cat-file", "--batch-check", timeout=timeout, input="\n".join(ids.values()).encode()) if ids else ""
     lost = [path for path, line in zip(ids, said.split("\n")) if line.endswith(" missing")]
     if lost:
-        raise NotRun(_line("this partial clone has not fetched %s, whose rules apply here" % lost[0]))
+        raise NotRun(_line("this partial clone has not fetched %s, whose rules apply to files here: check that file out, "
+                           "or have git show it, and start again" % lost[0]))
 
 
 def _unwritten(read, top, pathspecs, timeout):
@@ -331,7 +344,7 @@ def _unwritten(read, top, pathspecs, timeout):
     return out
 
 
-def _submodules(read, top, pathspecs, timeout):
+def _submodules(read, top, pathspecs, untracked, timeout):
     """Of the submodules under the pathspecs: ({those the settings hide altogether, at another commit or gone}, [(path,
     whether each change in it is in doubt) for each that has a change inside])."""
     entries = _answer(read, "ls-files", "-s", "-v", "-z", "--full-name", "--", *pathspecs, timeout=timeout).split("\0")
@@ -339,7 +352,8 @@ def _submodules(read, top, pathspecs, timeout):
     paths = [entry.partition("\t")[2] for entry in entries if entry.startswith("H 160000 ")]
     if not paths:
         return set(), []
-    ignore, inside = _ignore_settings(top, timeout), []
+    ignore, shown = _ignore_settings(top, timeout)
+    without, inside = (untracked or shown) in ("no", "false", "off", "0"), []
     # As git runs its own status there: none of what names this repository, all of the settings, and no search for the
     # repository, which could end at another one or ask who owns it.
     local = set(_answer(read, "rev-parse", "--local-env-vars", timeout=timeout).split())
@@ -351,16 +365,20 @@ def _submodules(read, top, pathspecs, timeout):
         if setting in ("dirty", "all") or not os.path.exists(os.path.join(sub, ".git")) \
                 or os.path.realpath(sub) != os.path.join(os.path.realpath(top.repo), path):
             continue
-        records, doubt = changes(inert(sub, env, timeout), untracked="no" if setting == "untracked" else None, timeout=timeout)
+        try:
+            records, doubt = changes(inert(sub, env, timeout), timeout=timeout, untracked="no" if setting == "untracked"
+                                     or without and path not in ignore else None)
+        except NotRun as e:
+            raise NotRun(_line("in the submodule %s: %s" % (path, e))) from None
         if records:
             inside.append((path, all(xy == " M" and inner[0] in doubt for xy, inner in records)))
     return {path for path in paths if ignore.get(path, ignore.get(None)) == "all"}, inside
 
 
 def _ignore_settings(top, timeout):
-    """{path: submodule.<name>.ignore} for each submodule .gitmodules or the configuration names, the configuration's
-    winning, and {None: diff.ignoreSubmodules} for the others."""
-    named, default, files = {}, None, []
+    """({path: submodule.<name>.ignore} for each submodule .gitmodules or the configuration gives one, the
+    configuration's winning, and {None: diff.ignoreSubmodules} for the others; status.showUntrackedFiles)"""
+    named, default, shown, files = {}, None, None, []
     if os.path.isfile(os.path.join(top.repo, ".gitmodules")):
         files = [("-f", ".gitmodules")]
     elif _answer(top, "ls-files", "--", ".gitmodules", timeout=timeout):
@@ -374,7 +392,9 @@ def _ignore_settings(top, timeout):
                 named.setdefault(name, {})[variable] = value
             elif key == "diff.ignoresubmodules" and not source:
                 default = value
-    return {None: default, **{s["path"]: s.get("ignore", default) for s in named.values() if "path" in s}}
+            elif key == "status.showuntrackedfiles" and not source:
+                shown = value
+    return {None: default, **{s["path"]: s["ignore"] for s in named.values() if "path" in s and "ignore" in s}}, shown
 
 
 def _answer(read, sub, *args, timeout, input=None):
@@ -1042,7 +1062,7 @@ def _other_cases(lab):
 
     def plainly(repo, *args, env=None):
         """What a plain status lists there, in changes()' form."""
-        raw = lab.git(repo, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", *args, env=env)
+        raw = lab.git(repo, "--no-optional-locks", "status", "--porcelain", "-z", *args, env=env)
         fields = iter(raw.stdout.decode().split("\0"))
         return [(f[:2], [f[3:]] + ([next(fields)] if "R" in f[:2] else [])) for f in fields if f]
 
@@ -1070,7 +1090,12 @@ def _other_cases(lab):
                                                         lab.put("nest/outer/inner/g.txt", b"one\n"), lab.put("nest/outer/new", b"")), None, ()),
                 ("a new file", lambda: lab.git("nest", "config", "submodule.s.ignore", "none"), None, ()),
                 ("a new file, and a setting of the caller's that hides it", None, tracked, ()),
-                ("diff.ignoreSubmodules", lambda: (lab.git("nest", "config", "--unset", "submodule.s.ignore"), lab.git("nest", "checkout", "--", ".gitmodules"),
+                ("a new file, hidden by the superproject's own setting", lambda: lab.git("nest", "config", "status.showUntrackedFiles", "no"), None, ()),
+                ("and shown again", lambda: lab.git("nest", "config", "--unset", "status.showUntrackedFiles"), None, ()),
+                ("a new file, and no setting for that submodule", lambda: lab.git("nest", "config", "--unset", "submodule.s.ignore"), None, ("outer",)),
+                ("and no .gitmodules with one", lambda: lab.git("nest", "config", "-f", ".gitmodules", "--unset", "submodule.s.ignore"), None, ()),
+                ("the same, hidden by the superproject's own setting", lambda: lab.git("nest", "config", "status.showUntrackedFiles", "no"), None, ()),
+                ("diff.ignoreSubmodules", lambda: (lab.git("nest", "config", "--unset", "status.showUntrackedFiles"), lab.git("nest", "checkout", "--", ".gitmodules"),
                                                    lab.git("nest", "config", "diff.ignoreSubmodules", "dirty")), None, ()),
                 ("at another commit, and a new file", lambda: (lab.git("nest", "config", "--unset", "diff.ignoreSubmodules"),
                                                                lab.git("nest/outer", "commit", "-q", "--allow-empty", "-m", "three")), None, ()),
@@ -1082,18 +1107,29 @@ def _other_cases(lab):
                 ("marked to be passed over", lambda: (lab.git("nest", "reset", "-q"), lab.git("nest", *index, "outer")), None, ())):
             if setup:
                 setup()
-            want = plainly("nest", "--", *spec, env=env)
+            want = plainly("nest", "--untracked-files=all", "--", *spec, env=env)
             lab.before("nest")
             got, doubt = changes(inert(lab.path("nest"), env or lab.env), *spec, untracked="all")
             listed += any("outer" in p for _, p in got)
-            if not spec and changes(inert(lab.path("nest", "dir"), env or lab.env), untracked="all") != (got, doubt):
-                wrong.append((state, "asked from a folder below"))
             if sorted(got) != sorted(want) or doubt or lab.marks():
                 wrong.append((state, got, doubt, want, lab.marks()))
+            for asked in (None, "no"):  # with no flag, and with it
+                flag = ["--untracked-files=" + asked] if asked else []
+                plain = plainly("nest", *flag, "--", *spec, env=env)
+                if sorted(changes(inert(lab.path("nest"), env or lab.env), *spec, untracked=asked)[0]) != sorted(plain):
+                    wrong.append((state, "untracked=%s" % asked, plain))
+            if not spec and changes(inert(lab.path("nest", "dir"), env or lab.env), untracked="all") != (got, doubt):
+                wrong.append((state, "asked from a folder below"))
         os.rename(outer + "/.git", outer + "/was")
         lab.git("nest", "update-index", "--no-skip-worktree", "outer")
         os.symlink("nowhere", outer + "/.git")  # no repository: git's search would find `nest` again
         got, _ = changes(inert(lab.path("nest"), lab.env))
+        os.remove(outer + "/.git")
+        lab.put("nest/outer/.git", b"gitdir: nowhere\n")
+        try:
+            wrong.append(("a submodule whose repository is gone", changes(inert(lab.path("nest"), lab.env))))
+        except NotRun as e:
+            wrong += [] if str(e).startswith("in the submodule outer: ") else [str(e)]
         return _problem(not wrong and listed >= 7 and not any("outer" in p for _, p in got), wrong, listed, got)
 
     def changes_under_a_filter():
@@ -1143,6 +1179,9 @@ def _other_cases(lab):
         lab.git("sparse", "read-tree", "HEAD")
         lab.git("sparse", "update-index", "--skip-worktree", "d/.gitignore", "d/.gitattributes", "d/x")
         read, said = inert(lab.path("sparse"), {**lab.env, "GIT_LITERAL_PATHSPECS": "1"}), []
+        lab.git("sparse", "config", "filter.up.clean", "cat")
+        elsewhere = changes(read, untracked="all"), filtered(inert(lab.path("sparse"), lab.env), ["x", "e/y"])
+        lab.git("sparse", "config", "--unset", "filter.up.clean")
         lab.put("sparse/.git/info/exclude", b"*.log\n")
         lab.put("sparse/d/keep.log", b"")
         try:
@@ -1159,7 +1198,7 @@ def _other_cases(lab):
         for name in (".gitignore", ".gitattributes"):
             lab.git("sparse", "cat-file", "blob", "HEAD:d/" + name)
         then = changes(read, untracked="all"), filtered(inert(lab.path("sparse"), lab.env), ["d/a.bin"])
-        return _problem(all(isinstance(s, str) for s in said) and then == (([("??", ["d/keep.log"])], set()), ["d/a.bin"]), said, then)
+        return _problem(elsewhere == (([], set()), []) and all(isinstance(s, str) for s in said) and then == (([("??", ["d/keep.log"])], set()), ["d/a.bin"]), elsewhere, said, then)
 
     def repo_held_absolute():
         """A read made from another directory, where the relative name it was built with leads to the hostile clone; and
