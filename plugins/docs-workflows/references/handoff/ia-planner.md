@@ -5,7 +5,7 @@ The input and output contract for `ia-planner`, read by the agent itself. Its in
 ## Input
 
 ```yaml
-surfaces:                              # docs-auditor's surfaces[], verbatim
+surfaces:                              # docs-auditor's surfaces[], verbatim save an id the caller changed
   - id: order-placement
     kind: task
     title: "Place an order"
