@@ -353,7 +353,7 @@ def _submodules(read, top, pathspecs, untracked, timeout):
     if not paths:
         return set(), []
     ignore, shown = _ignore_settings(top, timeout)
-    without, inside = (untracked or shown) in ("no", "false", "off", "0"), []
+    without, inside = (untracked or shown).lower() in ("", "no", "false", "off", "0"), []
     # As git runs its own status there: none of what names this repository, all of the settings, and no search for the
     # repository, which could end at another one or ask who owns it.
     local = set(_answer(read, "rev-parse", "--local-env-vars", timeout=timeout).split())
@@ -378,14 +378,14 @@ def _submodules(read, top, pathspecs, untracked, timeout):
 def _ignore_settings(top, timeout):
     """({path: submodule.<name>.ignore} for each submodule .gitmodules or the configuration gives one, the
     configuration's winning, and {None: diff.ignoreSubmodules} for the others; status.showUntrackedFiles)"""
-    named, default, shown, files = {}, None, None, []
+    named, default, shown, files = {}, None, "true", []
     if os.path.isfile(os.path.join(top.repo, ".gitmodules")):
         files = [("-f", ".gitmodules")]
     elif _answer(top, "ls-files", "--", ".gitmodules", timeout=timeout):
         files = [("--blob", ":.gitmodules")]
     for source in (*files, ()):
         for entry in _answer(top, "config", "-z", *source, "--list", timeout=timeout).split("\0"):
-            key, _, value = entry.partition("\n")
+            key, given, value = entry.partition("\n")
             section, _, rest = key.partition(".")
             name, _, variable = rest.rpartition(".")
             if section == "submodule" and variable in ("path", "ignore"):
@@ -393,7 +393,7 @@ def _ignore_settings(top, timeout):
             elif key == "diff.ignoresubmodules" and not source:
                 default = value
             elif key == "status.showuntrackedfiles" and not source:
-                shown = value
+                shown = value if given else "true"
     return {None: default, **{s["path"]: s["ignore"] for s in named.values() if "path" in s and "ignore" in s}}, shown
 
 
@@ -1094,7 +1094,7 @@ def _other_cases(lab):
                 ("and shown again", lambda: lab.git("nest", "config", "--unset", "status.showUntrackedFiles"), None, ()),
                 ("a new file, and no setting for that submodule", lambda: lab.git("nest", "config", "--unset", "submodule.s.ignore"), None, ("outer",)),
                 ("and no .gitmodules with one", lambda: lab.git("nest", "config", "-f", ".gitmodules", "--unset", "submodule.s.ignore"), None, ()),
-                ("the same, hidden by the superproject's own setting", lambda: lab.git("nest", "config", "status.showUntrackedFiles", "no"), None, ()),
+                ("the same, hidden by the superproject's own setting", lambda: lab.git("nest", "config", "status.showUntrackedFiles", "False"), None, ()),
                 ("diff.ignoreSubmodules", lambda: (lab.git("nest", "config", "--unset", "status.showUntrackedFiles"), lab.git("nest", "checkout", "--", ".gitmodules"),
                                                    lab.git("nest", "config", "diff.ignoreSubmodules", "dirty")), None, ()),
                 ("at another commit, and a new file", lambda: (lab.git("nest", "config", "--unset", "diff.ignoreSubmodules"),

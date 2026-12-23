@@ -8,9 +8,9 @@ stamp takes --capture once or more, and records the entries of every capture fil
 an entry repeated exactly is recorded once, and one path at two blobs is refused.
 
 Every git call is git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this script), the
-capture's `add` into a scratch index included: none runs a program the repository's configuration names, and only the
-fetch subcommand fetches. So a document git runs a filter driver for, as git-lfs's does, is not captured from disk: the
-blob a commit would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose
+capture's `add` into a scratch index included: none runs a program the repository's configuration names, save the
+remote's transport under the fetch subcommand, the only one that fetches. So a document git runs a filter driver for, as
+git-lfs's does, is not captured from disk: the blob a commit would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose
 content or folder was never fetched is an error naming the command that fetches it, never a document that is absent,
 empty or without a record, and never a recorded copy the clone "does not hold".
 """
