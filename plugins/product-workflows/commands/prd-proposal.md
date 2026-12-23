@@ -73,7 +73,7 @@ feature is described and not at all on what it costs to build. The inputs to an 
 specs tree and the profile. There is no flag to turn off, no `resolve-docs-grounding` call, and no
 `docs grounding:` line in this command's report.
 
-**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, Phase 2's and Phase 7's `PRD_PROPOSAL_RECORD_FAILED`), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no `resume.md`, no follow-ups and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop after Phase 7 leaves `proposal.md` written and uncommitted: the tail commits only the bookkeeping paths. A stop after Phase 0 step 6 removes the landed copies' directory that step made before it reports, so no copy outlives the run. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 11 and 12.
+**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, Phase 2's and Phase 7's `PRD_PROPOSAL_RECORD_FAILED`), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop after Phase 7 leaves `proposal.md` written and uncommitted: the tail commits only the bookkeeping paths. A stop after Phase 0 step 6 removes the landed copies' directory that step made before it reports, so no copy outlives the run. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 11 and 12.
 
 ---
 
@@ -99,13 +99,13 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    A token `read-key` finds `misnamed` takes `workflows-core:addressing` §3's `ADDRESS_FOLDER_NAME` stop, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
    `PRD_PROPOSAL_NEEDS_KEY: /prd-proposal needs an address (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-1234 or the slice ACME-1234-01) — re-run '/product-workflows:prd-proposal <ADDRESS>'.`
    A key is validated for shape only and checked against nothing (§1) — it names a folder in `$SPECS_PATH`; a whole folder name is matched against that tree's folder names.
-   `status: absent` stops with
+   `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `PRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
    `PRD_PROPOSAL_NOT_FOUND: no folder found for <KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — /prd-proposal prices an existing PRD folder and creates none.`
    This command creates no folder in the specs tree.
 
 3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`
    and execute its `specs-preflight` entry point (§3) inline, before step 4's container refusal, step 4a's Epic refusal and step 5's gate — `require-on-main` performs no fetch of its own
-   (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one. Prompt-free; it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5
+   (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5
    notice; if it returns `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the
    terminal `commit-artifacts` step skips on it.
    Its run key set (`workflows-core:specs-repo-git` §3.2) is fixed from what step 2 returned and
@@ -399,7 +399,7 @@ model_routing:
   current_model: <the model this orchestrator/grill is running under>
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # impl-maintenance
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # impl-maintenance
   review_model:    <§2 Opus chain>     # proposal-reviewer (frontmatter-pinned; recorded, no override unless §10 enforces a model)
   authoring_model: <= current_model>   # the profile grill + both artifacts (session model, not a delegated subagent)
   opus_available: <true if a §2 Opus model resolved, else false>
@@ -1003,7 +1003,7 @@ Guidance only — see `workflows-core:session-hygiene` §5.
 
 Terminal phase — runs after Phase 11, and NEVER interrupts an earlier phase. A run that took *Ending early*'s refusal tail runs only this phase's cost-entry and commit steps. The order below is the
 canonical emitter tail (`workflows-core:session-hygiene` §5 rule 2): feedback → follow-ups → cost →
-`resume.md` → `commit-artifacts`.
+the resume pointer → `commit-artifacts`.
 
 **Capture-at-block invariant.** If an EARLIER phase halts on a plugin / skill / command / reference
 gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **before** escalating.
@@ -1034,7 +1034,7 @@ plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: wher
    items also stay in the final report.
 4. **Session cost (ALWAYS runs).** **Under `run_flags.skip_costs`**, do not call `emit-cost` and do not load `cost-emission`: execute `skip-cost` (`Skill(skill: "workflows-core:reference", args: "run-flags skip-cost")`) instead, which advances the checkpoint and drops any deferred record, and surface `Session cost: skipped (--skip-costs)` (or `(WORKFLOWS_SKIP_COSTS)`). The resume-pointer write and the terminal `commit-artifacts` step below run unchanged either way. Otherwise, invoke `Skill(skill: "workflows-core:reference", args: "cost-emission emit-cost")` and call its `emit-cost` entry point with `command: /prd-proposal`, `phase: proposal`, `role: pm`, the run's `key`, `source`, and `plugin_version` (read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`). Surface the persisted path (or the report-only notice). **This entry records model spend in USD and has no relationship whatever to the human hours the artifacts contain.**
 5. **Write the resume pointer** — not on a run that took *Ending early*'s refusal tail, which writes none. Invoke `Skill(skill: "workflows-core:reference", args: "session-hygiene resume-pointer")`
-   and, per its §1, write/overwrite `<PRD-dir>/dev-workflows/resume.md` now — after the cost entry
+   and, per its §1, write this run's resume pointer, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, now — after the cost entry
    above, so the pointer reflects the completed run, and before the commit step below, so it is
    included in it. Redact per §1. Silent; the printed `### Context hygiene` guidance already appeared.
 6. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")`

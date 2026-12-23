@@ -5,6 +5,175 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.101.0] — 2026-12-23
+
+With `workflows-core` 1.121.0.
+
+### Added
+
+- **`/init-architecture`** sets up an architecture repository for a project that has none, in one run and one pull request. A foundation: guides, a catalog, a glossary, templates, ADR-0001 and the tests that hold them to one another. A radar, from the npm, Composer, Python and container files of the project's code. And standards, drafted only from the documents the architect names, each rule citing its section, each `active`, `draft` or left out as the architect decides. Every section of every document is accounted for. Patterns and principles are suggested, never written.
+- `scripts/architecture-init.py`, with its self-test, reads the repository's state and the package files, and writes the foundation and the radar. The foundation's files are in `scaffold/architecture/`.
+
+### Changed
+
+- `/apply-decisions` and `/promote-decisions` name `/init-architecture` where they find no architecture repository.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
+## [3.100.1] — 2026-12-23
+
+GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowers/plans/2026-12-22-git-g1-2b-followups.md`; `workflows-core` 1.120.1): `/brd-package`'s consent at Phase 7 no longer asks about another open run, and a run that stops after declining there names the decline at its end. It narrows `docs/superpowers/to-fix.md`'s M4-ENDING-EARLY to the eight other commands TAIL-G1's batch 2 owns (PREPARE-ASKS-BEFORE-CONSENT and LATER-DECLINE-STOP, closed in `workflows-core` 1.120.1, are that plugin's). **What changes for you.**
+
+- **`/brd-package`'s Phase 7 consent asks the consent question alone.** Its `handoff prepare` call takes no `--later`, which `workflows-core` 1.120.1 refuses on `prepare`. Where another run of this session is open on HEAD's branch, the question about it comes at Phase 9, from `handoff act`, before the move and only on the first option; Phase 9's opening says it is a question no consent step asks.
+- **A decline at Phase 7, then a stop in Phase 8, is named.** Where you chose *Just write the files* or *Cancel* at the delivery note and the run stopped before its handoff phase, the run's end prints `Phase handoff: skipped at your request — …`, naming the files the decline recorded, before the `Specs repo:` line, which says they stay uncommitted as you asked. Phase 7 step 1 and the command's page say so.
+- **`/brd-package`'s *Ending early* names the lines that end a stopped run (M4-ENDING-EARLY, narrowed).** The stop message, then the cost line, then the `Specs repo:` line end the run — with one line between those two where the run stops after Phase 7 recorded the handoff answer and before Phase 9 acts on it or records it again: the one `Phase handoff:` line the end prints for it, `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` after the first option, `Phase handoff: skipped at your request — …` after the second or third. The sentence it replaces, unchanged from 3.99.14 to 3.100.0, named one line fewer. The same sentence in eight other commands — `dev-workflows`' `/conformance` and `/ready`, and this plugin's `/brd-intake`, `/brd-interview`, `/brd-reconcile`, `/brd-split`, `/prd-ground` and `/prd-proposal` — is left to TAIL-G1's batch 2, by the maintainer's decision of 2026-12-22.
+
+### Changed
+
+- **`commands/brd-package.md`**: Phase 7 step 1 (its `prepare` call; the decline's line where the run stops first), Phase 9's opening and *Ending early*. **`docs/commands/brd-package.md`**: the stopped-run paragraph names the decline's line beside the *NOT handed off* one.
+
+### Known limits
+
+- **M4-ENDING-EARLY, the eight**: the commands named above still name the lines of a stopped run one short where `workflows-core`'s `[M4]` line prints, which only a stop between a recorded answer 1 and its `act` reaches.
+- **RO-SIZE**: `/brd-package`'s Phase 7 no longer cites `phase-handoff` §2.2, but its citation of §2.1's gate conditions still makes the loader read `handoff-to-main.md` there; the other commands 3.99.14 named are as they were. `workflows-core`'s RO-SIZE entry owns it.
+
+Released with `workflows-core` 1.120.1, which refuses `--later` on `handoff prepare` and prints the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.100.0] — 2026-12-22
+
+With `workflows-core` 1.120.0.
+
+### Added
+
+- **`/apply-decisions`** carries accepted decisions into the chapters of an architecture repository: its standards, patterns, principles, reference architectures, radar and glossary, and its templates, tests and contribution rules where a decision bears on them. It finds what they do not say yet — accepted ADRs, live team decisions, ARD statements, and the architecture reviews ARDs have left open — proposes the exact edits, writes the ones the architect approves, runs the repository's tests, has the result reviewed against the decisions, and opens one pull request. `--list` shows what is waiting and writes nothing.
+- **`applied.yaml`**, in the architecture repository, remembers each outcome — applied, not needed, refused, or waiting for an ADR — so a decision is asked about once. ARD text is tracked statement by statement: one that only moved or was re-wrapped does not come back.
+- `scripts/architecture-apply.py`, with its self-test, finds what is waiting and is the only writer of that file.
+
+### Changed
+
+- **`/create-ard` closes the architecture reviews the organisation has settled.** On a refine it ticks an entry whose departure was allowed, puts a refused one back to the architect, and leaves one that waits for an ADR as it stands. Until now no command closed such an entry.
+- **`/promote-decisions` offers to supersede an ADR a review asked to**, where it waited for departures from two folders. Its closing step, and `/harvest-decisions`' where `ARCHITECTURE_REPO_PATH` is set, name `/apply-decisions`.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
+## [3.99.19] — 2026-12-22
+
+With `workflows-core` 1.119.0.
+
+### Changed
+
+- **`/specify`, `/update-spec` and `/create-ard` check that their inputs still stand**, before each reviewer dispatch and before they stamp the document: an input the default branch changed while the run was under way is shown, and taken in or left (`workflows-core:document-lineage` §8, `inputs-check`). In `/update-spec` a change taken in joins the change list as an upstream item.
+- The three commands' pages say so, and how the lineage question now recommends on an Epic.
+
+## [3.99.18] — 2026-12-22
+
+Pages only; no command changes (`workflows-core` 1.118.1).
+
+### Fixed
+
+- **The *Resume and checkpoints* page** says a pointer reopens the legacy `resume.md` only where it is readable, which it left out in two places; that a pointer the run cannot read, or that lacks one of its *Last completed*, *Next step*, *Carry-forward decisions* and *Read* lines or holds one twice, supersedes no other; and that a pointer name already taken prints a warning of its own, not the `set $SPECS_PATH` one.
+
+## [3.99.17] — 2026-12-22
+
+### Changed
+
+- **Every command that writes a resume pointer writes this run's own**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md` (`<BRD-dir>/…` on the BRD route), created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1): the BRD route's six commands, `/brd-proposal`, `/prd-proposal`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics`. `/idea` and `/harvest-decisions`, which write none, say "resume pointer" where they said `resume.md`. The *Resume and checkpoints* page describes the per-run pointers, the `Read:` line, which pointers a run reads, that a run deletes and changes none, and the legacy `resume.md`, read and never written, which can hold the latest position where an earlier release rewrote it after the newest pointer; the environment page names the pointer by its new noun.
+
+## [3.99.16] — 2026-12-22
+
+macOS: one fix, and self-tests that pass there. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`/harvest-decisions` reads an ARD whose file name is stored with a decomposed accent on macOS** (`scripts/architecture-harvest.py`). A repository can hold `ü` as `u` and a combining mark, and git on macOS rewrites such a name when it is handed back, so the harvest stopped with `path … does not exist`. The script now turns that rewriting off for its own reads, which all read commits and never the work tree. Linux was never affected.
+- **The self-tests of `architecture-harvest.py`, `bundle-scan.py` and `proposal-record.py` pass on macOS.** Each built a fixture macOS cannot hold: two names that differ only in case or Unicode form, or a name that is not UTF-8. Two now put the name into git alone, so the check runs on macOS too; `bundle-scan.py`'s case needs both files on disk, so it is skipped with a line saying so where the file system folds them.
+
+## [3.99.15] — 2026-12-22
+
+### Changed
+
+- **Opus 5.6 and Sonnet 5.6 are named first** wherever a command or page names the routing chains, with each 5.5 as the first fallback (`workflows-core` 1.117.0, which holds the chains and the prices). The model-routing page says that an agent of your session's own family runs on your session's version, so Opus 5.6 agents need a session on Opus 5.6.
+
+### Fixed
+
+- **`ard-reviewer`, `code-grounder` and `grounding-verifier` can search a working tree.** Each now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL each listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too. `ard-reviewer`'s limit on Bash admits it, and `grounding-verifier`'s blindness rule is unchanged.
+
+## [3.99.14] — 2026-12-22
+
+GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `dev-workflows` 4.73.6, `docs-workflows` 1.56.2): `/brd-reconcile` reads the right package's self-review after its handoff, `/brd-package` asks for its handoff's consent where it asked for the bundle and acts on it where the bundle exists, and the release-note offers stop warning about a limit `workflows-core` has fixed. **What changes for you.**
+
+- **`/brd-reconcile` no longer hands the reader another package's self-review** (INGEST-PACKAGE, closed). *Ingest the review* resolved the package a review answers against the dated prompts the folder held after Phase 2's handoff, which can reuse an unmerged `brd/` branch lacking a newer prompt. A review of that newer package then fell to *the only package on file*, and its `[SR#n]` answers were matched against the older package's findings, with nothing printed. Phase 0 now notes the known set of packages — each dated prompt, with the commit it can be read from again — before its package gate's first call, and *Ingest the review* resolves against that set. A date the review names that matches no package of the set goes to the operator, who is told it matched no prompt this run found and how a package a switch took out comes back; the set's only package is taken only where the review names none. A re-run that finishes an interrupted reconciliation takes the package that reconciliation resolved. Where the package resolved is one whose prompt a switch took out of the folder, the run stops before the review is read (`BRD_RECONCILE_PACKAGE_NOT_IN_FOLDER`), naming the files the folder lacks and the merge of the default branch, or the switch back, that brings them back.
+- **`/brd-package` splits its handoff's consent from its act.** Phase 7 prepares the handoff and records your answer (`handoff prepare --later`, `handoff answer --later`), and Phase 9 answers again at the bundle's execution and acts (`handoff act`, `handoff pr`). A decline prints *Declined by the user* naming the bundle's paths once, at Phase 9; a stop between the two prints `workflows-core`'s `[M4]` line before the `Specs repo:` line; a declared path an ignore rule hides is staged with `git add -f` and named (`[M7]`), so the clause that listed ignored paths among the unaccounted is gone.
+- **The release-note offers say the release note reads the PRD from this run's branch.** `/create-prd`'s and `/update-prd`'s offers no longer print, after a handoff whose outcome line carries *Branch name substituted*, that the release note's branch check takes the suffixed `prd/` branch for one it builds nothing on: `workflows-core`'s BRANCHCHECK-SUFFIX fix has that check take it as the run's own, whatever `-<n>` suffix the name carries. Their pages say the same.
+
+### Changed
+
+- **The resumed-run wording** of `/brd-interview` (the *On `started`* clause of its Phase 10 handoff guard, `commands/brd-interview.md`) and `/prd-ground` (the *On `started`* clause of its Phase 9 handoff guard, `commands/prd-ground.md`) and the `/prd-ground` page: a branch an earlier session cut is reused where it is still unmerged and, in a complete clone, shares a commit with the default branch, a suffix rule 4 gave it included — `workflows-core` 1.116.0's `phase-handoff` §2.2 rule 3.
+- **The slice-register B′ stops** of `/create-prd`, `/create-ard` and `/specify` (`commands/create-prd.md`, `create-ard.md`, `specify.md`) name the no-merge case for histories that share no commit in a complete clone: the switch onto `<default>` and a read of what the branch holds (UNRELATED-HISTORIES-MERGE, closed in `workflows-core`); `/brd-reconcile` and its page say a complete clone's branch with no shared commit takes neither a deepening nor a merge.
+- **`/specify`'s per-Epic loop** (`commands/specify.md`, at its handoff request): a per-Epic spec picked from Step A's two-or-more-Epics picker carries each Epic's key as its handoff's label from the first Epic on, the label it is offered under, which the next Epic's offer must not share, so one Epic's decline or branch record never stands for the next's. The same sentence says the handoff derives the `spec/` branch name from the feature folder without citing `phase-handoff` §2.2 for it, so a `/specify` handoff no longer reads `handoff-to-main.md` for a name the script already derives (RO-SIZE, narrowed).
+- **`/create-prd`'s and `/update-prd`'s Phase text and pages** say the release note reads the PRD from this run's branch whatever `-2`, `-3` suffix its name carries.
+- **`/brd-package`'s page** (`docs/commands/brd-package.md`) says that where you chose to hand the package off at the delivery note and the run stops before its handoff runs, a `Phase handoff: NOT handed off — …` line goes ahead of the `Specs repo:` line.
+- **Pages** `docs/commands/brd-intake.md`, `brd-interview.md`, `brd-package.md`, `brd-proposal.md`, `brd-reconcile.md`, `brd-split.md`, `create-ard.md`, `create-prd.md`, `epics.md`, `idea.md`, `prd-ground.md`, `prd-proposal.md`, `specify.md` and `update-prd.md` sum up `branch-check`'s remedy with the deepening first where a shallow clone holds no commit the two share and the switch onto the default branch where a complete clone holds none, since git will not merge them; that sentence is the only change to most of them.
+
+### Known limits
+
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: unchanged from 3.99.13; the handoff's own move asks (`workflows-core` 1.116.0), but a stop of this plugin's that prints its landing's commands whole still names its move or its commit while another run of this session is open on HEAD's branch.
+- **BRANCHCHECK-SUFFIX is fixed**: 3.99.13's and 3.99.12's sentences that the release-note offers say it stays open are history.
+- **RO-SIZE, narrowed**: a `/specify` handoff reads no entry file now (above), but other commands' handoff sentences still cite a `phase-handoff` §2 subsection the skill does not serve — `/brd-interview`'s §2.1, `/brd-package`'s §2.2, `/brd-reconcile`'s, `/create-ard`'s and `/prd-proposal`'s §2.3, `/brd-split`'s §2.3 and §2.6, and `/brd-intake`'s and `/prd-ground`'s §2.6 — so each such handoff still makes the loader read `handoff-to-main.md`; `workflows-core`'s RO-SIZE entry owns it.
+- **`/brd-package`'s *Ending early*** names the run's end as the stop message, then the cost and `Specs repo:` lines, and does not name the `[M4]` line the end now prints after a Phase 7 consent of 1; the end-of-run tail's wording is TAIL-G1's.
+
+Released with `workflows-core` 1.116.0, whose `specs-git` skill the commands call for the handoff and whose `branch-check` the offers describe, and `dev-workflows` 4.73.6 and `docs-workflows` 1.56.2; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.13] — 2026-12-20
+
+GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin (`workflows-core` 1.115.0, `dev-workflows` 4.73.5, `security-workflows` 0.13.20, `docs-workflows` 1.56.1): this plugin's not-found stops look on the refs first, `/update-spec` tells a pending change from a stale copy before its gate, and `/brd-reconcile`, where it stops once its review is written, stops in words of its own. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for this plugin's stops and closes D15's `/update-spec` bullet. **What changes for you.** With `workflows-core` 1.115.0, any of this plugin's seventeen commands typed while another run of this session is still open on the branch your specs checkout stands on first asks whether that run is finished or abandoned, and starts nothing beside one still in progress. Their `require-on-main` and `branch-check` gates run in `workflows-core`'s script: each path in a stop's commands is single-quoted, so that it pastes as one word, a `require-on-main` stop prints in one frame, and neither gate's stop names a command to run while another run of this session is open on HEAD's branch; and a `require-on-main` gate on a re-run's own unmerged branch, where the preflight's dirty-tree guard left the checkout, reads the run's uncommitted work there as its own. Where a key names no folder in your checkout, thirteen of its commands look for it on the refs first — in your checkout's last commit, on another branch, or on the default branch at origin — and, where they find it or cannot tell, say where it is and what brings it in, or what could not be read, and stop there, naming no run that would author it again.
+
+### Changed
+
+- **The not-found stops look on the refs first.** Phase 0's `absent` on a key address in `/brd-interview`, `/brd-package`, `/brd-proposal`, `/brd-reconcile`, `/brd-split`, `/create-ard`, `/epics`, `/prd-ground`, `/prd-proposal`, `/specify` (its address, and the Epic it names), `/update-prd` and `/update-spec`, and `/create-prd`'s `--from-prd` seed that resolves to no folder, first call `locate` through `workflows-core`'s `specs-git` skill and print its lines. Where it found the folder, or could not tell, each stops on that line and names no command that would create the folder — `/update-prd` asking for no other key, `/create-prd` with `CREATE_PRD_SEED_NOT_FOUND`, which names `--from-prd <seed>` and the drop of `--from-prd`, and the others in their `*_NOT_FOUND` stop's new form, `<CODE>: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.`; where it found none, or on an `@<path>` address, the stop is as before. `/create-prd`'s seed call passes no `--kind`, since a slice's carrier, its `brd-link.md`, asserts `brd`. `/create-ard` and `/specify` say a stop before their preflight reads nothing in the checkout, its `locate` call fetching `<default>` itself. Their pages say so.
+- **`/update-spec` tells a pending change from a stale copy before its gate's call** (Phase 0 step 5). Where `$SPECS_PATH` is a git repository, HEAD a branch in `specs-repo-git` §3.2's safe class, and the default branch holds the specification, an uncommitted change to it — a copy an ignore rule hides among them, which the `specs-git` skill's `ignored` read names — or a change HEAD's branch committed since it forked stops the run with `UPDATE_SPEC_PENDING_CHANGE`, naming the checkout, before the gate, whose row C would otherwise show its switch onto `<default>` first and leave that change behind. Its `UPDATE_SPEC_PENDING_CHANGE` calls a copy that read named `untracked, hidden by <rule>`, since `git status` does not list it.
+- **`/brd-reconcile`'s gates that go on past a stop.** The *cross-BRD write guard*'s `require-on-main` puts no repair offer on row C, whose switch and pull would move this run's own checkout under the writes it has made, and its `branch-check` stop is never printed while the run goes on: it is recorded by its state alone, `branch-check stopped: <state>` — the branch the checkout stands on and the paths under that root the default branch changed since it was cut, or that this clone cannot tell — never by its finding, which names a switch and a re-run. Phases 12 and 14, and the page, say what clears such a dependent. Phase 0, stopping on the most recent prompt after no older one passed, prints the frame the gate withheld when it went on past that return, gating that prompt again first where a row C repair on an older prompt has moved the checkout since.
+- **`/brd-reconcile`'s *Ingest the review* stops in its own words.** Its two gates offer no repair, and a stopping row or row F there stops as the new `BRD_RECONCILE_PACKAGE_GATE_STOPPED`, never with a frame saying the run stopped before reading its input, since the review is written by then: the four parts written for that state, row F's message with its commands and its pull-request step kept, the switch back to the branch HEAD stood on before the review's handoff where that handoff took a package file out of the folder, and, last, the review's handoff line, which a stop otherwise leaves unprinted. Phase 2 notes the branch HEAD stands on before its handoff, for that stop.
+- **`/brd-package`'s row C″ mapping** (Phase 0 step 6, *Row C″*): its form, which lands the round's other files with the register, is C″'s first finding's, a change to the register made here; on its second — a `<default>` here lacking `origin`'s change to the register and holding commits `origin` lacks, none of them touching it — the run stops with the gate's own stop, whose commands merge `origin`'s commits in and land nothing. Its page says pushing your own commits is left to you.
+- **The register stops under an open run** (`/create-ard`, `/create-prd` and `/specify`, the BRD route's `*_REGISTER_NOT_HANDED_OFF` and `*_REGISTER_NOT_ON_MAIN`): where another run of this session is open on HEAD's branch, `phase-handoff` §4.4's mid-run line, which names nothing to run, stands in place of the commands; their pages say so.
+- **The preflight names the start's question** (the specs-repo preflight in `commands/brd-intake.md`, `brd-interview.md`, `brd-package.md`, `brd-proposal.md`, `brd-reconcile.md`, `brd-split.md`, `create-ard.md`, `create-prd.md`, `epics.md`, `idea.md`, `prd-ground.md`, `prd-proposal.md`, `specify.md` and `update-prd.md`): it asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything, where each called the preflight prompt-free.
+- **`docs/commands/epics.md`** says that `EPICS_PRD_NO_REQUIREMENTS` stops before Phase 1 asks anything, as the command says, where it said before any question, which the start's question now precedes.
+- **The start's *Still in progress* is named where each command says how it ends** (`/create-ard`, `/create-prd`, `/epics`, `/idea`, `/specify`, `/update-prd`, `/update-spec`): a run-ending answer that takes the refusal tail before the preflight.
+- **`docs/reference/session-cost.md` and `docs/reference/session-feedback.md`** say that a command typed under an open run asks first, save the five logging commands, of which the unpushed-commit sentence now speaks, and that answering *Finished or abandoned* ends that run.
+
+### Known limits
+
+- **CREATE-BEFORE-FETCH**: `/idea`, `/create-prd` and `/brd-intake` create the folder they did not find without calling `locate`, so one on an unmerged branch or a default branch not pulled here is created again; which way a creating command should go where `locate` finds the folder is a decision no one has made.
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: a stop of this plugin's that prints its landing's commands whole, or words its own — row F's landing, a `*_NOT_HANDED_OFF` stop, `/brd-reconcile`'s "landing it on <default> yourself" — still names its move or its commit while another run of this session is open on HEAD's branch, since the gate's JSON names no open run.
+- **BRANCHCHECK-SUFFIX**, `workflows-core`'s, stays open: `branch-check` runs in the script now and still takes `/create-prd`'s or `/update-prd`'s rule-4-suffixed `prd/` branch for one the run builds nothing on, as the release-note offers say.
+
+Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` and `ignored` these commands call, and `dev-workflows` 4.73.5, `security-workflows` 0.13.20 and `docs-workflows` 1.56.1; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.12] — 2026-12-18
+
+The docs-workflows to-fix release's share in this plugin, from its batch 2, "the gated reads" (`docs-workflows` 1.56.0, `workflows-core` 1.114.6), which fixed `docs/superpowers/to-fix.md`'s DOCS-UNGATED-READS: `/create-prd` and `/update-prd` offer `/docs-workflows:release-notes` as `docs-workflows` 1.56.0 reads the PRD, and `coverage-ledger-format` §5.2 names that release's two tables among the default branch's readers. **What changes for you.** `docs-workflows` 1.56.0's `/release-notes` reads a PRD as its own unmerged `prd/` branch commits it, where the specs checkout stands there, and otherwise as the default branch holds it — never an uncommitted copy. So after a `/create-prd` handoff that committed nothing — you declined it, or its gate, its switch or its commit failed — the release-note offer prints, beside its options, that a note drafted before the PRD is committed on its branch, or merged, is drafted without it; after such an `/update-prd` handoff it says, before the list, that a re-draft then reads the PRD from before the update. And where either handoff's branch took rule 4's `-<n>` suffix — a re-run of `/create-prd` after the PRD's earlier `prd/` branch merged, or an `/update-prd` cut once it had — it says that the note's branch check can stop on that branch, once the default branch changes under the PRD folder, and name a switch to the default branch: merge the PRD's pull request first.
+
+### Fixed
+
+- **`commands/create-prd.md`, the `/docs-workflows:release-notes` offer.** Where the specs tree is a git repository and the handoff's outcome line is `workflows-core:phase-handoff` §4.1's *Declined by the user*, *Gate failed*, *Switch refused* or *Commit failed* — never *Nothing to commit*, where the PRD may be committed already — it prints `/docs-workflows:release-notes reads this PRD only once it is committed on its own prd/ branch, with the specs checkout on that branch, or merged — it reads no uncommitted copy — so a note drafted before then is drafted without it.`; and where the outcome line carries §4.1's *Branch name substituted* clause, it says beside the options that the note's branch check can stop on that branch and name a switch to the default branch, which lacks this run's PRD. The paragraph after the options, which checks that the release-note option carries no `<merge-clause>`, gives why — `/release-notes` runs no `require-on-main` and reads the PRD from its own unmerged branch, so it waits on no merge — and names those two lines as the cases it does not cover.
+- **`commands/update-prd.md`, the same offer.** After a handoff that left the update committed nowhere, it says before the list that a re-draft before the update is committed on its branch, with the checkout there, or merged, reads the PRD from before this update and would repeat what the update reversed; and where the outcome line carries the *Branch name substituted* clause, that the note's branch check can stop on that branch and name a switch to the default branch, whose `prd.md` is the one before the update.
+- **`references/coverage-ledger-format.md` §5.2** names `/docs-workflows:document`'s `DOCUMENT_NO_PRD` and `/docs-workflows:release-notes`' `RELEASE_NOTES_NO_PRD` among the readers that name what a slice's ledger tests name, as the default branch holds them, where it said those two read the files from the working tree, a defect that plugin held.
+- **`docs/commands/create-prd.md` and `docs/commands/update-prd.md`** say what the offers now say.
+
+### Known limits
+
+- **ARGV-LOCALE-FAMILY**: this plugin's inline programs still run without `-X utf8`, so on a Python older than 3.15, under a locale that is neither UTF-8 nor C or POSIX, one that compares an argument with text it reads as UTF-8 can fail to match a non-ASCII value; `docs/superpowers/to-fix.md` enters it, with the family's count. BRANCHCHECK-SUFFIX, `workflows-core`'s, reaches the release-note offers, which say so.
+
+Released with `docs-workflows` 1.56.0, whose `/release-notes` these offers describe, and `workflows-core` 1.114.6; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.11] — 2026-12-15
+
+`threat-modeler` is dispatched again. **What changes for you.** `/create-ard`'s threat model proposes candidate threats where, until now, in an interactive session on Claude Code 2.1.347, every dispatch of its agent was refused with `would be spawned with zero tools — refusing. Its tools list resolved to nothing: not available to subagents [CronList, ListAgents]` and the run went on proposing none: an interactive session runs its subagents in the background, and neither tool the agent declared is granted to a background subagent.
+
+### Fixed
+
+- **`agents/threat-modeler.md`** declares `tools: ["Glob"]` — a tool that opens no file, makes no request and executes nothing, and that a background subagent holds — in place of `["CronList", "ListAgents"]`. Its rule is unchanged: it calls no tool, and everything it works from arrives in its brief.
+- **`references/create-ard-threat-model.md`** dispatches it once, with no `run_in_background: false` and no sentence saying a background dispatch is refused.
+- **`docs/reference/agents.md`** names its tool as `Glob (never called)`.
+
 ## [3.99.10] — 2026-12-13
 
 Two pages say which commands read an ARD and where a code defect's fix goes. **What changes for you.** Nothing a run does: the `/create-ard` page counts nine commands that read an ARD through `ard-resolution`, adding `/update-spec`, which it left out, and naming `/dev-workflows:fix` last, with what its review does with the ARD; and the workflow page says `/dev-workflows:fix` fixes a defect `/dev-workflows:conformance` or the security scan queues on a delivered unit, since `/conformance` names `/dev-workflows:implement` for an Epic not built yet.
@@ -2270,7 +2439,6 @@ Needs `workflows-core` 1.36.6, whose `key-summary` the three missing-key stops b
 
 ### Changed
 - **The model-routing reference names Claude Haiku 5.5 as the newest Haiku** — `claude-haiku-5-5`, so `haiku5.5` is the version-specific Haiku form a family-only harness accepts (`workflows-core` 1.34.0).
-
 
 ## [3.28.0] — 2026-10-07
 

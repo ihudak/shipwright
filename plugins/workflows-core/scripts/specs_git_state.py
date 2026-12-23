@@ -36,8 +36,13 @@ start's. midrun is null, or {command, started, branch, keys}: the open run this 
 protects is true, save on a record a later start of the same command with the same run key set, or where either start
 recorded none, parked or marked so (stop_protecting) -- a restart, after which it no longer protects its branch, and
 the later run's own record protects it while that run stands (§3.5); one parked by a later start whose key set
-differs keeps it true. park sets it by the two starts' key sets (the start passes protects), stop_protecting writes it
-false, unpark keeps it as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
+differs keeps it true; and it is false on a record whose protection a later start's question ended (specs-repo-git
+§3.5, *A pipeline command asks first*), or a re-run's before one of its moves (*A re-run asks before it moves*), or
+the one row C's repair asks before its switch (phase-handoff §3.3's *Row C's repair*), or the one branch-check's switch
+asks before it moves (phase-handoff §6.2's *Switch*), or the one a handoff asks before its own move (phase-handoff
+§2.2's *The move asks first*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
+start passes protects), or false where a question's answer parks it, stop_protecting writes it false, unpark keeps it
+as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
 re-run of the record at <command>.json saves a new record, its protects true. parked is true on a record park moved aside,
 and only there: unpark takes no other, so a record a declined call made at a derived path (find) is never taken for a
 parked one. started_before lists the started of each earlier start of the run whose record a re-run, or a continuation that
@@ -50,12 +55,52 @@ record over that one, removes it. call_returned is false from the first write of
 no --started -- calls whose run learns the stamp only from their JSON -- until that call returns its JSON, an error's
 included; a named call or a re-run, whose run holds a stamp already, never writes it false. So a record such a call
 left where the harness stopped it keeps it false -- until a later start parks it and an end restores it (unpark),
-which marks it true. tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
+which marks it true. ask_ended_by is null, or {command, at}: the command whose question -- its start's, its
+re-run's, its row C repair's, its branch-check switch's or its handoff move's -- was
+answered "Finished or abandoned" for this record's run, and the stamp of the answer call that ended its protection (park or
+stop_protecting, given ended_by). gate_repaired lists the gated paths whose row C repair the run has made
+(workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
+switch: the gate offers no second repair of a path it holds, and a second --repair call for one is a usage error.
+gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
+*Switch*), each once, written once the switch went through from another branch: require-on-main's row B reads a
+branch it holds as the run's own (§3.3), the script having moved the run there. handoff_consent is {} until a
+handoff's consent step is prepared (workflows-core:phase-handoff §4.3): each handoff's
+entry, under its label ("" where it has none), is {class, remote, noted, answer, acted, at} -- class the array its
+--class named; remote and noted what §2.1's probe found (origin, none or unreachable; null, fetch-failed or
+no-default); answer null until handoff answer records the option picked (1, 2 or 3), a later answer replacing it;
+acted false until handoff act reaches an outcome of its own on that answer -- marked true before its gate's or HEAD's
+refusal, before the Gate failed row of a failure it meets past its consent check and before its move, or once its
+open-run test found no run open or the answer ended each, before its move or git's refusal of it, and never while its
+moving question stands (phase-handoff §2.2's *The move asks first*) -- or until handoff answer --not-run closes that
+answer, printing its Gate failed line (§4.3's *Where the script records the answer*), which also sets closed true, an
+answer recorded again without it reopening the entry, acted and closed false; at the stamp of the call
+that last wrote it -- written afresh by each prepare call for its label, the choice asked again; and, once handoff
+answer has recorded an answer, paths, the handoff's declared paths that call was given, which specs-git.py end names
+in its line for an answer 1 -- an answer the run did not close with --not-run -- never acted on [M4], later,
+whether that call was given --later (true or false; an entry an earlier version wrote holds none, read as false) --
+on an answer 2 or 3 recorded with it and never recorded again without it, specs-git.py end prints the Declined by
+the user line that call did not, naming those paths, and adds them to its declined list (phase-handoff §4.3's *Where
+the script records the answer*) -- and declined, the paths that call recorded in the record's declined list
+(add_declined; [] on option 1 and under --later), which an answer recorded again, or a prepare call made again,
+takes off that list, save a path another label's entry declares in its declined (phase-handoff §4.1's *A consent
+choice asked again*). handoff_branches is
+[] until a handoff act call stands on the branch phase-handoff §2.2 settled for its handoff: each entry is {label,
+branch, how, prefix, at} -- label the handoff's ("" where none), branch the branch, how create, suffix or reuse as
+§2.2's rules settled it, prefix the call's --prefix, at the stamp of that call -- one per label, a later call for the
+label replacing it; once that call has reached §4.1's row, the entry also holds what handoff pr's line carries (§2.2's
+*Where the script runs the handoff*): row, the row reached; sha, the commit made or the tip a re-publish pushed, else
+null; paths, the paths the commit carried; clauses, §4.1's clauses the line carries; line, §2.3's Nothing to commit
+line where §2.6's *An earlier session's push* or *A reused branch with no pull request* names handoff pr, else null;
+and nothing_at, where §2.3's two tests placed a deliverable nothing committed, else null.
+tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
 member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
 as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
-parked, started_before, call_returned and tail: load gives each its default (call_returned true: returned; tail {}: no
-member called). held_changed holds
+parked, started_before, call_returned, tail, ask_ended_by, gate_repaired, gate_switched, handoff_consent and
+handoff_branches: load gives each its default (call_returned true: returned; tail {}: no member called; ask_ended_by
+null: no question ended it; gate_repaired []: no path repaired; gate_switched []: no switch made; handoff_consent
+{}: no consent step prepared; handoff_branches []: no handoff
+stands on a branch). held_changed holds
 the paths the held stage took out of their held entries as changed since they were held (specs-repo-git §3.2), which
 the flush reports for each it commits (§3.4); a record that lacks it reads as holding none. held_attempted holds the
 held entries (each held commit's id) the held stage has tried in this start and reported held again or stuck, which a
@@ -131,6 +176,11 @@ FIELDS = {
     "budget": None,  # a start call's --budget where it was not the default; never part of args
     "end_commit": None,
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
+    "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
+    "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
+    "gate_switched": [],  # the branches branch-check --switch moved this run onto (phase-handoff §6.2), each once
+    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, later, closed]}: §4.3
+    "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)
 }
 
 
@@ -174,6 +224,19 @@ def _check_keys(rec):
         raise ValueError("unknown record key: %s" % ", ".join(unknown))
 
 
+def add_declined(rec, paths):
+    """The paths a run's user declined to stage (phase-handoff §4.3, options 2 and 3) appended to <rec>'s declined list,
+    each once and in order, a path it holds already left where it stands: the paths given, each once, returned. The
+    one rule by which specs-git.py's declined and handoff answer record a decline."""
+    added = []
+    for p in paths:
+        if p not in added:
+            added.append(p)
+    held = list(rec.get("declined") or [])
+    rec["declined"] = held + [p for p in added if p not in held]
+    return added
+
+
 def new(command, **values):
     rec = copy.deepcopy(FIELDS)
     _check_keys(values)
@@ -204,7 +267,8 @@ def _read(target):
             rec["stay"] = {"branch": old["branch"], "kind": "merged", "reason": old.get("reason"), "merged": True,
                            "command": None}
     # fields a record an earlier version wrote can lack, each taking its default
-    for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail"):
+    for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail",
+                "ask_ended_by", "gate_repaired", "gate_switched", "handoff_consent", "handoff_branches"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 
@@ -212,22 +276,31 @@ def _read(target):
 def save(session, command, rec, at=None):
     """<rec> written as the record of <session> and <command> -- at <at>, the record file to write in place of
     <command>.json, where given -- its updated stamp set to now; then each file it left behind removed
-    (_remove_left_behind). Where <at> already holds a record -- another run's among them -- each file that record
-    left behind is removed first, as its own removal would: once it is overwritten, nothing lists their stamps, and they
-    would be listed, restored and named again. Whose record it is goes untested, since a started stamp tells two runs
-    apart only to the second: for one of this run's records the files are the ones <rec> lists too."""
+    (_remove_left_behind). Where <at> already holds a record -- another run's among them -- it is read before the
+    write, and each file it left behind is removed once <rec> is written, as its own removal would: once it is
+    overwritten, nothing lists their stamps, and they would be listed, restored and named again. Nothing is removed
+    before the write, so a save the disk refuses removes nothing. Whose record it is goes untested, since a started
+    stamp tells two runs apart only to the second: for one of this run's records the files are the ones <rec> lists
+    too."""
     _check_keys(rec)
     rec["updated"] = _now()
     target = at or path(session, command)
     there = _read(target)
+    _write(target, rec)
     if there is not None:
         _remove_left_behind(session, command, there, target)
-    _write(target, rec)
     _remove_left_behind(session, command, rec, target)
 
 
+# The record files this process has written (_write), each counted once it is in place: a caller making several
+# writes one after another tells by it whether one the disk refused came after one it made -- specs-git.py's start,
+# whose writes before its first save exit 2 only where none was made.
+WRITES = [0]
+
+
 def _write(target, rec):
-    """<rec> written to <target> whole or not at all: a temporary file beside it, then replaced."""
+    """<rec> written to <target> whole or not at all: a temporary file beside it, then replaced; counted in WRITES
+    once replaced."""
     directory = os.path.dirname(target)
     os.makedirs(directory, mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
@@ -242,6 +315,7 @@ def _write(target, rec):
         except OSError:
             pass
         raise
+    WRITES[0] += 1
 
 
 def saved_within(rec, minutes=15):
@@ -375,32 +449,42 @@ def stamped(session, command, started):
     return _parked_path(session, command, started)
 
 
-def park(session, command, protects=False):
+def park(session, command, protects=False, ended_by=None):
     """<command>.json moved aside to <name>.<stamp>.json, the stamp its started with "-" and ":" removed (-2, -3
     before .json where taken), marked parked: true, its updated stamp kept: the record of an open run of the same
     command typed twice (specs-repo-git §3.5), for that run's own end. <protects>: true where the two starts' run key
     sets differ -- that run stays protected, and the later run is typed under it -- else false, a restart: it protects
-    nothing from then on, and the later run's own record protects the branch while it stands. Its new path, or None
-    where no record stood."""
+    nothing from then on, and the later run's own record protects the branch while it stands. <ended_by>, where given
+    ({command, at}), is written as its ask_ended_by: a question was answered "Finished or abandoned" for that run, at a
+    start, before a re-run's move, before row C's repair, before branch-check's switch or before a handoff's own move
+    (§3.5, *A pipeline command asks first* and *A re-run asks before it moves*; phase-handoff §3.3's *Row C's repair*,
+    §6.2's *Switch* and §2.2's *The move asks first*). Its new path, or None where no record stood."""
     src = path(session, command)
     rec = _read(src)
     if rec is None:
         return None
     target = _parked_path(session, command, rec.get("started") or _now())
     rec.update(parked=True, protects=bool(protects))
+    if ended_by is not None:
+        rec["ask_ended_by"] = dict(ended_by)
     _write(target, rec)
     os.unlink(src)
     return target
 
 
-def stop_protecting(target):
+def stop_protecting(target, ended_by=None):
     """The record file <target> -- a parked record of an open run whose command a later start typed again with the
-    same run key set (specs-repo-git §3.5) -- marked protects: false, its updated stamp kept. False where none stands
-    there."""
+    same run key set (specs-repo-git §3.5), or, with <ended_by> ({command, at}), any record of an open run a question,
+    at a start, before a re-run's move, before row C's repair, before branch-check's switch or before a handoff's own
+    move, was answered "Finished or abandoned" for (§3.5, *A pipeline command asks first* and *A re-run asks before it
+    moves*; phase-handoff §3.3's *Row C's repair*, §6.2's *Switch* and §2.2's *The move asks first*), written
+    as its ask_ended_by -- marked protects: false, its updated stamp kept. False where none stands there."""
     rec = _read(target)
     if rec is None:
         return False
     rec["protects"] = False
+    if ended_by is not None:
+        rec["ask_ended_by"] = dict(ended_by)
     _write(target, rec)
     return True
 

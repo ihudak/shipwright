@@ -28,7 +28,7 @@ Three pages orient you before you touch a command: [Getting started](getting-sta
 - [`/upgrade`](commands/upgrade.md) — plan and execute a library, framework, runtime, or build-tool upgrade.
 - [`/vuln`](commands/vuln.md) — research and fix a CVE, one dependency or code change at a time.
 
-The PM/PA/PE commands — `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/epics`, `/specify`, `/update-spec`, `/harvest-decisions`, `/promote-decisions`, the six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — ship in the companion `product-workflows` plugin, alongside the agents and reference files that support them.
+The PM/PA/PE commands — `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/epics`, `/specify`, `/update-spec`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`, `/init-architecture`, the six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — ship in the companion `product-workflows` plugin, alongside the agents and reference files that support them.
 
 ## Reference
 

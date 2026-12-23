@@ -35,8 +35,8 @@ and asks nothing.
 At command finalization — AFTER the deliverable artifact is saved/committed, AFTER
 `emit-cost` / feedback / follow-up, and BEFORE the terminal `commit-artifacts` step
 (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4) — a PRD-scoped run
-writes/overwrites a **resume pointer**. It runs regardless of which suggestion (or none)
-fires: **prepare always, suggest adaptively.**
+writes a **resume pointer**, a new file of its own (*Location*). The write runs regardless of which
+suggestion (or none) fires: **prepare always, suggest adaptively.**
 
 **The write is its own terminal step — not part of the printed suggestion, and not part
 of `emit-cost`.** The `### Context hygiene` block in a command's report carries the
@@ -44,9 +44,9 @@ of `emit-cost`.** The `### Context hygiene` block in a command's report carries 
 step that runs after the cost phase's `emit-cost` call has returned and before
 `commit-artifacts`** — placed at the end of the command's terminal cost phase, but never
 folded into `emit-cost`'s own procedure. `cost-emission.md` owns that procedure and
-writes no resume pointer; giving it one would split ownership of `resume.md` across two
+writes no resume pointer; giving it one would split ownership of the resume pointer across two
 references. The order is three separate steps, as §5 rule 2 states: **cost →
-`resume.md` → `commit-artifacts`**.
+the resume pointer → `commit-artifacts`**.
 
 Binding the write to the printed block instead would break it twice over: several
 commands compose their Final Report *before* their follow-up and cost phases run, so the
@@ -59,7 +59,7 @@ printed suggestion.
 
 **Not written on a run that carries `specs_git: misrooted`** (`specs-repo-git.md` §3.1): where `$SPECS_PATH` is misplaced, the pointer would land where the next run, with the variable corrected, never looks; where this reference's §6 *Stop* or §7's `env-check` set the flag, the run is no longer in the environment it recorded or started in, and writes nothing more.
 
-**Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — writing the pointer is effect `tail-resume-pointer` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). `done` — skip it. `none` — `effect <folder> tail-resume-pointer start`, write it as this section says, `effect <folder> tail-resume-pointer done`. `started` — an earlier session began it and never recorded its end: write it again, as this section says — the pointer is overwritten, never appended to, and the pointer this write reads first is the one that session wrote where it got that far, so this run's position stands in it once — then `done`. Without a run folder, and on a stop that writes one, it is written as this section says, unguarded.
+**Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — writing the pointer is effect `tail-resume-pointer` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). `done` — skip it. `none` — `effect <folder> tail-resume-pointer start`, write it as this section says, `effect <folder> tail-resume-pointer done`. `started` — an earlier session began it and never recorded its end: write it again, as this section says — the earlier attempt's pointer, where that session got as far as writing one, stands in the folder under its own name, and this write reads it and carries it like any other open pointer (*Read the folder's open pointers first*), so its items stand in the new pointer once — then `done`. Without a run folder, and on a stop that writes one, it is written as this section says, unguarded.
 
 **Skipped**: `/idea` (its brief is the anchor, and it is written and handed off in the same run), `/implement`
 **direct** mode, `/document` **doc-edit** mode (Mode B), `/vuln`, `/upgrade`, `/frames`. There the
@@ -76,13 +76,29 @@ command rather than writing one.
 
 **Location** (mirror `followup-emission.md` §2 resolution):
 
-1. `$SPECS_PATH` resolvable + writable + the PRD dir exists → `<PRD-dir>/dev-workflows/resume.md`. *[primary]*
+1. `$SPECS_PATH` resolvable + writable + the PRD dir exists →
+   `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, the `resume/` folder made where it is not
+   there yet. *[primary]* `<stamp>` is the UTC time of the write, `YYYYMMDDTHHMMSSZ`, as
+   `date -u +%Y%m%dT%H%M%SZ` prints it immediately before the write. `<id8>` is what
+   `printenv CLAUDE_CODE_SESSION_ID | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9' | cut -c1-8` prints,
+   or, where that prints fewer than eight characters, what
+   `python3 -I -c 'import secrets;print(secrets.token_hex(4))'` prints. The file is **created, never
+   overwritten**: test the name with `test ! -e '<path>'` immediately before the write, or write it
+   through a shell redirect under `set -o noclobber`; a name that already stands is a failed write,
+   which writes nothing and removes nothing, and is reported with a line of its own, never tier 3's,
+   whose remedy does not apply to it:
+   `⚠ could not persist a resume pointer — its name is already taken, and nothing was overwritten; write it again in the next second`.
+   Written in a later second, the pointer takes a later `<stamp>`, and so a name of its own.
 2. `$SPECS_PATH` writable but no PRD dir matched → skip the file; rely on the printed `### Next step`.
 3. `$SPECS_PATH` not writable → skip the file; the suggestion still fires with a one-line
    `⚠ could not persist a resume pointer — set $SPECS_PATH`.
 
-`resume.md` is a **"last known position" pointer, OVERWRITTEN by each run that writes it** (NOT an append
-log). It is intentionally tiny — one line per item, and an item leaves it once it is settled:
+Each pointer is a **"last known position" record, written once by one run and never changed or
+deleted by a run** (NOT an append log). The folder holds one per run since the last cleanup; the
+newest — the last name, since the names sort by time — carries everything open in what its run
+saw, and the folder's open pointers (*Read the folder's open pointers first*) carry, together,
+everything open. Each is intentionally tiny — one line per item, and a settled item is not
+carried into the next:
 
 ```markdown
 # Resume — <KEY>[ / <EPIC-KEY>] (<role>)
@@ -91,16 +107,57 @@ log). It is intentionally tiny — one line per item, and an item leaves it once
 - **Artifact:** <relative path to the deliverable just written/committed, or 'none (read-only)'>
 - **Next step:** <the exact next command from ### Next step, or 'PRD fully processed'>
 - **Suggested session name:** <KEY>-<slug>-<role>   (omit this line on a run whose own `### Context hygiene` block carries no `/rename` suggestion — that block is this command's own, so the test is decidable from the command being executed and needs no list to look up; §4 names which commands carry the line and why the rest do not)
-- **Carry-forward decisions:** <0–N one-line items: the decisions the next phase needs that are NOT already in the artifact, and every item the pointer being overwritten carried that is not settled, by the one test *Read the pointer you overwrite first* gives — each of its carry-forward items, and each open item of its Next step that this run's Next step does not name, each such item that asks for a command to run ending `(waiting since <ISO datetime>)`, its waiting datetime; 'none' if none>
+- **Carry-forward decisions:** <0–N one-line items: the decisions the next phase needs that are NOT already in the artifact, and every item a pointer this run read carried that is not settled, by the one test *Read the folder's open pointers first* gives — each of its carry-forward items, and each open item of its Next step that this run's Next step does not name, each such item that asks for a command to run ending `(waiting since <ISO datetime>)`, its waiting datetime; 'none' if none>
+- **Read:** <the file names of the per-run pointers this run read, and `resume.md (<that file's Last completed datetime, as it reads>)` where it read the legacy file, comma-separated; 'none' if none>
 ```
 
-**Read the pointer you overwrite first.** It is the one `resume.md` its folder holds, written by
-each run that writes one, of every Epic and every role under that folder, so an item it carries may be another
-Epic's or another lane's — a pending refine, a PRD update, a re-run, a push, a merge order — that
-the next phase of this run's own lane never needs. The overwrite replaces the position, never an
-open item: each item the old pointer carried — each of its carry-forward items, and each open item
-of its *Next step* that this run's *Next step* does not name — goes into the new *Carry-forward
-decisions* line, one line each, unless it is settled. **An item is settled where this run settled
+**Read the folder's open pointers first.** Before it writes, the run reads the folder's **open**
+pointers in the working tree: each `dev-workflows/resume/*.md` whose file name no other readable
+pointer of the folder lists in its *Read* line, and the legacy `dev-workflows/resume.md`, where it
+stands, unless a readable pointer lists `resume.md` with the datetime that file's *Last completed*
+line holds now — an earlier release still rewrites that file, so a changed datetime makes it open
+again. A pointer is **readable** where the run can read it and, for a per-run one, it holds the
+template's *Last completed*, *Next step*, *Carry-forward decisions* and *Read* lines, each once,
+and **unreadable** otherwise; **only a readable pointer's *Read* line supersedes anything** — an
+unreadable pointer's *Read* line counts for nothing, whatever it names. Find the open pointers in
+this order, never by opening every pointer:
+1. **List every *Read* line in one call.**
+   `grep -H '^- \*\*Read:\*\*' '<PRD-dir>/dev-workflows/resume/'*.md`, the folder single-quoted and
+   each `'` it holds written `'\''`, prints each per-run pointer's *Read* line after its file name,
+   and nothing for a pointer that holds none. Each line it prints counts until step 2 finds its
+   pointer unreadable. Take as open each per-run pointer no counted line lists, and the legacy file,
+   which the run reads in full where it stands, unless a counted line lists `resume.md` with the
+   datetime its *Last completed* line holds now.
+2. **Read each pointer taken as open in full, and test it.** Where one is unreadable, its *Read*
+   line stops counting: take as open, in turn, each per-run pointer it listed that no counted line
+   lists now, and the legacy file, where it listed that, unless a counted line lists `resume.md`
+   with the datetime its *Last completed* line holds now — a counted line naming an older datetime
+   does not keep it closed; read each per-run pointer so taken in full, and test it the same way,
+   until no pointer is newly taken as open. A per-run pointer a counted line lists is not opened to
+   test it: the run that wrote that line read it in full and found it readable by the test of the
+   release that wrote the line — a run leaves an unreadable pointer out of its *Read* line — and a
+   per-run pointer is never changed once written.
+
+A pointer the run finds named `resume.md` is the legacy one, which only an earlier release
+writes. A pointer that is not open — a per-run one another readable pointer lists, or the legacy
+file listed with the datetime it holds now — is **superseded**, and is skipped whole: each of its
+open items reached the pointer that read it, and was carried or settled there. The new pointer's
+*Read* line lists each pointer this run read — a per-run one by its file name, the legacy one as
+`resume.md (<its Last completed datetime, as it reads>)` — or `none`. The folder's pointers are
+written by every run that writes one, of every Epic and every role under that folder, so an item
+one carries may be another Epic's or another lane's — a pending refine, a PRD update, a re-run, a
+push, a merge order — that the next phase of this run's own lane never needs. The new pointer
+records a new position, never dropping an open item: each item an open pointer carried — each of
+its carry-forward items, and each open item of its *Next step* that this run's *Next step* does not
+name — goes into the new *Carry-forward decisions* line, one line each, unless it is settled. In
+this section's checks, an item's **old pointer** is the pointer the run read it from: each copy of
+an item is held to the checks with its own old pointer's datetimes, and the unsettled copies of one
+item — the same line in two or more open pointers, its `(waiting since <ISO datetime>)` marker
+aside, an item of a *Next step* comparing as its command text — are carried as one line, keeping
+the **earliest** of their waiting datetimes, so carrying from several pointers never makes an item
+look newer than it is. An unreadable pointer lists nothing, whatever its *Read* line names, so it
+supersedes nothing; it contributes nothing, is kept, is left out of the new pointer's *Read* line,
+and is named in the run's final report. **An item is settled where this run settled
 it, or where the check for what the item waits on shows it settled** — each check a read that
 fetches nothing and writes nothing, each settling only the kind of item named beside it. An item
 that waits on more than one of these — a push and then its pull request's merge, say — is settled
@@ -128,8 +185,8 @@ and is carried:
   run — in the item's own mode and role, and in or for the repository the item names where it names
   one — is later than the item's **waiting datetime**, the datetime it waits from: the one its line
   ends with as `(waiting since <ISO datetime>)`, or, for an item of the old pointer's *Next step* or
-  one whose line ends with none — an older pointer's, say — the old pointer's *Last completed*
-  datetime. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
+  one whose line ends with none — one a pointer an earlier release wrote, say — the old pointer's
+  *Last completed* datetime. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
   item is carried, never dropped. In the folder the item names, that record is an
   `implementation.md` block whose heading names the command the item asks for, a `_conformance.md` entry or a `_security.md` block whose `kind` and
   role are the item's and whose `repo` is the item's where it names one. For
@@ -155,7 +212,7 @@ and is carried:
   key, in the register of the repository the item names or, where it names none, in any — the only
   record a `--triage` on a key leaves, since a run appends to `_security.md` only where it recorded
   a scan. A record that holds no mode or role of its own is of the mode and role its command and
-  its folder fix. A record is dated by the datetime it records, `_readiness.md`'s compared with the waiting datetime directly. A waiting datetime written with no UTC offset — an older pointer's — is read as UTC, and one with no time as the end of its UTC day; either reading errs to carrying wherever it is no earlier than the pointer was written. **A record that carries an instant is dated by it**, with no git call: an `implementation.md` block that has the instant `workflows-core:implementation-format` §1 gives it — a valid `at:` by that section's tests on the field, read by its *A block's instant*, so a block whose entries carry different ones has none — and a `_conformance.md` that has the instant `workflows-core:source-truth` §7.8's *When a record's run started* gives it, by that paragraph's tests, its guard against the record's `Run:` date among them. This check holds such an instant to one test more, its own: it reads the clock once in the step that writes the pointer, before that step's first comparison, with `date -u +%Y-%m-%dT%H:%M:%SZ`, and an instant later than that reading is no instant here — a record read as later drops an item, so an instant from a clock running ahead never settles one: the record is dated by its day and then by blame, as one with no instant is, and that route keeps its own exposure to the same clock. Each comparison is one call of the following program, the instant first and the value it is compared with second, each single-quoted, each `'` a value holds written `'\''`:
+  its folder fix. A record is dated by the datetime it records, `_readiness.md`'s compared with the waiting datetime directly. A waiting datetime written with no UTC offset — one a pointer an earlier release wrote — is read as UTC, and one with no time as the end of its UTC day; either reading errs to carrying wherever it is no earlier than the pointer was written. **A record that carries an instant is dated by it**, with no git call: an `implementation.md` block that has the instant `workflows-core:implementation-format` §1 gives it — a valid `at:` by that section's tests on the field, read by its *A block's instant*, so a block whose entries carry different ones has none — and a `_conformance.md` that has the instant `workflows-core:source-truth` §7.8's *When a record's run started* gives it, by that paragraph's tests, its guard against the record's `Run:` date among them. This check holds such an instant to one test more, its own: it reads the clock once in the step that writes the pointer, before that step's first comparison, with `date -u +%Y-%m-%dT%H:%M:%SZ`, and an instant later than that reading is no instant here — a record read as later drops an item, so an instant from a clock running ahead never settles one: the record is dated by its day and then by blame, as one with no instant is, and that route keeps its own exposure to the same clock. Each comparison is one call of the following program, the instant first and the value it is compared with second, each single-quoted, each `'` a value holds written `'\''`:
   ```
   python3 -I -c 'import sys,re,datetime as d;i=d.datetime.strptime(sys.argv[1],"%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=d.timezone.utc);m=re.fullmatch(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:(?:T| )([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(Z|[+-][0-9]{2}:[0-9]{2})?)?",sys.argv[2]);w=d.datetime.fromisoformat(m[1]+"T"+(m[2] or "23:59:59.999999")+(m[3] or "Z").replace("Z","+00:00"));print("later" if i>w else "not-later")' '<instant>' '<value>'
   ```
@@ -181,7 +238,8 @@ and is carried:
 - **a decision or a fact it states, or an open question** — recorded, the question with its
   answer, in a deliverable the next phase reads at the top level of the folder it belongs to:
   `prd.md`, `ard.md`, `epic.md`, `specification.md`, `design.md`, a `decisions.md` register or a
-  `_*.md` record, never `resume.md` itself or a session file under `dev-workflows/`. This is the
+  `_*.md` record, never a resume pointer — one under `dev-workflows/resume/` or the legacy
+  `resume.md` — or a session file under `dev-workflows/`. This is the
   template's *NOT already in the artifact* test, applied to each of those deliverables rather than
   to this run's own artifact alone;
 - **an item that asks for a path to be removed, or to be written or committed** — a path inside a
@@ -199,7 +257,8 @@ and is carried:
   remove — the line that version's resume-pointer step wrote into *Carry-forward decisions* — is
   settled at once, as one the pointer never carries.
 
-A settled item is dropped. The run that settled an item may keep one line saying so instead, and
+A settled item is dropped — not carried; its old pointer keeps it, since a run removes nothing
+(*A run removes nothing*). The run that settled an item may keep one line saying so instead, and
 the next run drops that line: a line saying its item is settled is settled. An item not settled —
 by this run or by the check for what it waits on — is carried, without the run having to show it
 still open; one a file the next run reads already records — `follow-ups.md`, say — is carried as
@@ -208,7 +267,7 @@ and its repository, so a later run can make the merged check, and an item that a
 be removed, written or committed names the repository it lies in and the path from that
 repository's root, so a later run can make the absence or presence check. An item that asks for a
 command to run is carried with its line ending `(waiting since <ISO datetime>)`, its waiting
-datetime copied as the old pointer writes it, and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
+datetime copied as the old pointer writes it — the earliest copy's, where several pointers carry the item — and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
 datetime, never replacing it with the run's own *Last completed* datetime: so a record that reaches
 the checkout only after a later run wrote its pointer — pushed from another clone while a run that
 carried the item was under way, held on another session branch until its pull request merged, or
@@ -221,7 +280,12 @@ another. A run that leaves one names it in its final report and its feedback ins
 longer than they need:
 a code repository's branch merged by a squash or a rebase, until a run applies
 `workflows-core:implementation-format` §5's merged test to it — a run of the Epic the branch
-belongs to, or `/dev-workflows:conformance <PRD>`; a branch or a path in a repository the run
+belongs to, or `/dev-workflows:conformance <PRD>`; an item a run on one branch settled itself,
+leaving no record a check here reads — a *Next step* `/product-workflows:create-ard <KEY>` the
+`/create-ard` run that wrote the next pointer settled, say — while a pointer written on a parallel
+branch, whose run never read that run's pointer, still carries it: once both branches merge, that
+pointer is open and the item is carried again, until a run of that command writing a pointer in
+this folder settles it itself; a branch or a path in a repository the run
 holds no ref for, or only refs older than the merge, the removal or the write — a code repository
 the run did not open or did not fetch, or a branch never fetched here — until a run holding
 current refs settles it; a specs-repository
@@ -237,16 +301,17 @@ merges — by a merge or a rebase, or by a squash on the block's own day — and
 branch the checkout stands on; an item only a day-dated block or `Run:` line — a block, or a `_conformance.md`, with no instant — can settle whose commit
 falls on a later UTC day than the line's own day — a pull request a squash merged on a later day, a
 later run's flush, a run past midnight UTC, a heading written in a local date behind UTC — until a
-record of a later day settles it, or a run of the item's command writing this pointer settles it
-itself, and for good where that command writes another folder's pointer and nothing runs it again:
+record of a later day settles it, or a run of the item's command writing a pointer in this folder
+settles it itself, and for good where that command writes another folder's pointer and nothing runs it again:
 `/product-workflows:prd-ground <CHILD-KEY>` in a root BRD's pointer after a *Ground now* whose pull
-request a squash merged on a later day; an item only a `_conformance.md` can settle whose `At:` a re-run by a `dev-workflows` older than 4.63.0 kept, stale, within a day of the `Run:` date that re-run wrote — the stale `At:` `workflows-core:source-truth` §7.8's guard lets pass — where the item's waiting datetime falls between that `At:` and the re-run, since the record then reads as no later than the waiting datetime, and an item only a `_conformance.md` can settle whose run started before the item's waiting datetime and wrote its record after it, since its `At:` is when that run started — each until a `/dev-workflows:conformance` run that started after the waiting datetime records its own `At:`, or a run of it writing this pointer settles the item itself; an item asking for a command that leaves none of the
+request a squash merged on a later day; an item only a `_conformance.md` can settle whose `At:` a re-run by a `dev-workflows` older than 4.63.0 kept, stale, within a day of the `Run:` date that re-run wrote — the stale `At:` `workflows-core:source-truth` §7.8's guard lets pass — where the item's waiting datetime falls between that `At:` and the re-run, since the record then reads as no later than the waiting datetime, and an item only a `_conformance.md` can settle whose run started before the item's waiting datetime and wrote its record after it, since its `At:` is when that run started — each until a `/dev-workflows:conformance` run that started after the waiting datetime records its own `At:`, or a run of it writing a pointer in this folder settles the item itself; an item asking for a command that leaves none of the
 records this check reads — one whose only record is its deliverable, a whole file the check does not read:
 most name no date of their own, and other commands commit into several — or asking for one in a
 mode those records do not tell — `/product-workflows:prd-ground`'s `--rebaseline`, or a run of it
 that grounds design while `design-grounding.md`'s `## Frame sets covered` records a set
-`skipped: --no-design` — until a run of that command writing this pointer settles it itself, so
-one whose command ran on another clone without this pointer in front of it stays until then, and
+`skipped: --no-design` — until a run of that command writing a pointer in this folder settles it
+itself, so one whose command ran on another clone without this folder's pointers in front of it
+stays until then, and
 for good where that command writes another folder's pointer or none:
 `/product-workflows:brd-proposal` in a slice's pointer and `/product-workflows:prd-proposal` in its
 root's or a sibling's, whose `priced-against` record names each input's content and no time, and
@@ -257,16 +322,23 @@ register slug beside it — a Security Engineer offer an older `/security-workfl
 `git -c safe.bareRepository=explicit -C '<path>' rev-parse --show-toplevel` printing its resolved
 path, the path single-quoted, each `'` it holds written `'\''`, with an `origin` — settles it by the command check, with the slug it
 derives there as `/security-workflows:scan` does (`workflows-core:components` §1), every other run
-carrying it; and an item an older pointer wrote naming a pull request by its number alone, until a run settles
+carrying it; and an item a pointer an earlier release wrote naming a pull request by its number alone, until a run settles
 it. One can leave sooner than it should: blame names the commit that put a line on the branch the
 checkout stands on, so a block or a `_conformance.md` with no instant, of an item's waiting datetime's own day, that a
 later commit of that same day carried — a squash merge, a hand commit of a handoff its run
 declined, a later run's flush — is dated by that commit and can settle the item though it was
 written before that datetime; and so can such a block whose heading, or such a `_conformance.md` whose `Run:` line, carries a local date ahead of UTC,
 written between local midnight and UTC midnight: its day is later than the UTC day it was written
-on, so the day-first rule reads it as later than a waiting datetime of that UTC day that came after it; and an item whose waiting datetime an older pointer wrote in a local time behind UTC with no offset, or as a date alone written behind UTC after UTC midnight, can leave sooner too, since that datetime is read as UTC, or as the end of its UTC day, and so as earlier than it was; and so can an item a record's instant settles where that record's writer's clock ran ahead of the clock that wrote the waiting datetime, by less than this check's test against its own clock catches, since the record can then read as later than a waiting datetime it was written before. Each instant comes from its writer's clock, as each `author-time` blame reads comes from its committer's, so dating by the instant adds no class of error the blame route did not have; the test against this check's own clock drops only an instant later than that clock.
+on, so the day-first rule reads it as later than a waiting datetime of that UTC day that came after it; and an item whose waiting datetime a pointer an earlier release wrote in a local time behind UTC with no offset, or as a date alone written behind UTC after UTC midnight, can leave sooner too, since that datetime is read as UTC, or as the end of its UTC day, and so as earlier than it was; and so can an item a record's instant settles where that record's writer's clock ran ahead of the clock that wrote the waiting datetime, by less than this check's test against its own clock catches, since the record can then read as later than a waiting datetime it was written before. Each instant comes from its writer's clock, as each `author-time` blame reads comes from its committer's, so dating by the instant adds no class of error the blame route did not have; the test against this check's own clock drops only an instant later than that clock.
 Where
-no pointer stands yet, there is nothing to carry.
+no pointer stands yet — no file under `dev-workflows/resume/` and no legacy `resume.md` — there is
+nothing to carry.
+
+**A run removes nothing.** It never deletes or edits another pointer, nor the legacy `resume.md`,
+however settled their items: two branches that each delete a pointer and add one carrying its
+items conflict as a `rename/rename`, since git pairs each deletion with the near-copy beside it as
+a rename, while branches that only add pointers merge clean. Removing pointers is a later
+cleanup's, never a run's.
 
 **Redact before writing.** The `Carry-forward decisions` line may summarize
 content pulled from a PRD or the session — redact any secret,
@@ -302,7 +374,7 @@ own `next-phase-offer` output already carries. The role graph is owned by
   carries the run across an automatic compaction; a step list past one run's reach is
   decomposed into a unit of its own (`context-management.md`'s *Decompose*).
 - **`/vuln`, `/upgrade`** (big, non-pipeline, no role transition) → a plain end-of-run
-  **`/compact`** suggestion only; no `resume.md` (durable state is the branch/PR).
+  **`/compact`** suggestion only; no resume pointer (durable state is the branch/PR).
 
 ## 4. Session-name aid
 
@@ -351,10 +423,10 @@ folder, and carries no line there either.
    ends, so acting on the printed suggestion is safe. Prepare is unconditional
    (PRD-scoped, on a run that takes the whole emitter tail), save on a run carrying `specs_git: misrooted` (§1); only the
    suggestion is adaptive. The canonical terminal order is:
-   **deliverable + handoff → feedback → follow-ups → cost → `resume.md` →
+   **deliverable + handoff → feedback → follow-ups → cost → the resume pointer →
    `commit-artifacts` → the run's last printed output**. What binds every
    command is the **emitter tail** — feedback → follow-ups → cost →
-   `resume.md` → `commit-artifacts`. A command's deliverable-side finish may
+   the resume pointer → `commit-artifacts`. A command's deliverable-side finish may
    sit anywhere relative to the tail, including between its members, at
    whatever point suits it: `/document`'s conditional `Phase 8.5 — Finish &
    handoff` sits between feedback and follow-ups — it is the docs-repo git
@@ -364,7 +436,7 @@ folder, and carries no line there either.
 3. **Role-aware via a single graph** — the compact/clear split reads
    `next-phase-offer.md`'s role labels; the role graph is not duplicated here.
 4. **Mode-aware** — direct / doc-edit / non-pipeline / pre-PRD runs → no
-   `resume.md`, no `/rename`, and the suggestion degrades to a plain optional `/compact`
+   resume pointer, no `/rename`, and the suggestion degrades to a plain optional `/compact`
    note (or is omitted, consistent with `next-phase-offer`'s mode-aware omission).
    **Three reasons sit in that set and only one of them is "no PRD anchor"**, exactly as §1
    separates them: `/implement` direct mode and `/document` Mode B have no PRD directory to
@@ -445,7 +517,7 @@ and `<session file path>` the run-state file's path. `/implement` compares at po
    that resolves none, straight after the preflight, and before anything the resumed run writes
    after Phase 0's preflight.
 2. **Before the deliverable write that leads to `handoff-to-main`**, and so before the handoff.
-3. **Before the run's first write in its emitter tail** — feedback, follow-ups, cost, `resume.md`
+3. **Before the run's first write in its emitter tail** — feedback, follow-ups, cost, the resume pointer
    (§5 rule 2) — and so before the terminal `commit-artifacts`, unless an earlier comparison this
    run ended in *Stop*.
 
@@ -498,7 +570,7 @@ as the notice that set it — reusing that flag's handling, `workflows-core:spec
 than adding a flag, because the case is one it records: the run is no longer in the environment
 it recorded. So the run writes and hands off nothing more — `handoff-to-main` refuses on the flag
 — and goes on to its terminal phases, where every emitter of the tail falls to report-only, no
-`resume.md` is written, and `commit-artifacts` skips, re-emitting the stop line. `specs-repo-git` §4 step 1 and
+resume pointer is written, and `commit-artifacts` skips, re-emitting the stop line. `specs-repo-git` §4 step 1 and
 `workflows-core:phase-handoff` §2.1, which repeat the notice that set the flag, name this stop line
 as that notice. What the run already wrote
 stays where it is. The stop line is:
@@ -509,7 +581,7 @@ stays where it is. The stop line is:
 <!-- part: env-check -->
 ## 7. `env-check` — the environment a run started in, compared before it writes
 
-A conversation resumed in another container — `claude --resume`, a continuation — goes on against whatever `$SPECS_PATH` and `$REPOS_PATH` name there, and only the commands §6 serves keep a record to compare it with, at the points each names — `/implement` only when a later invocation resumes its run. So every run prints its environment once, at its start, and `env-check` compares the environment it stands in with that line before the run writes into the specs repository. Prompt-free, as `workflows-core:specs-repo-git`'s two entry points are (its §1 rule 7): a question at the first write would come after the work, and the operator re-runs where the run started instead.
+A conversation resumed in another container — `claude --resume`, a continuation — goes on against whatever `$SPECS_PATH` and `$REPOS_PATH` name there, and only the commands §6 serves keep a record to compare it with, at the points each names — `/implement` only when a later invocation resumes its run. So every run prints its environment once, at its start, and `env-check` compares the environment it stands in with that line before the run writes into the specs repository. Prompt-free, as `workflows-core:specs-repo-git`'s two entry points are (its §1 rule 7), save the open-run question `specs-preflight` asks under that reference's §3.5: a question at the first write would come after the work, and the operator re-runs where the run started instead.
 
 **The line.** `specs-preflight` (`workflows-core:specs-repo-git` §3) prints, on every run and before its first act, what this one Bash call prints, which `scripts/specs-git.py` runs as written — its selftest holds the two equal:
 
@@ -535,7 +607,7 @@ The conversation carries the line, and the conversation is the one thing a resum
 
    `<the values the line recorded>` is the line `redact-url --env-line-of` printed in step 3, without its `Environment: ` label, so the notice names no credential the line step 1 found held; where that call printed nothing, it is the line step 1 found, without its label, with its origin value — the text between ` (origin ` and `), REPOS_PATH=` — written `not shown`.
 
-**The flag does the rest, everywhere it is read** — `workflows-core:specs-repo-git` §3.1 records this as one of its setters: `handoff-to-main` refuses (`workflows-core:phase-handoff` §2.1, which repeats this notice), every emitter of the tail falls to its report-only tier, no `resume.md` is written, and `commit-artifacts` skips, repeating the notice. A new flag would need every one of those consumers taught it; this one is already honoured by all of them, and the case is one it records: the run is no longer in the environment it started in.
+**The flag does the rest, everywhere it is read** — `workflows-core:specs-repo-git` §3.1 records this as one of its setters: `handoff-to-main` refuses (`workflows-core:phase-handoff` §2.1, which repeats this notice), every emitter of the tail falls to its report-only tier, no resume pointer is written, and `commit-artifacts` skips, repeating the notice. A new flag would need every one of those consumers taught it; this one is already honoured by all of them, and the case is one it records: the run is no longer in the environment it started in.
 
-**Callers.** `handoff-to-main`, first in its §2.1 gate, and the first step of every write of the tail: `workflows-core:feedback-emission` §2, `workflows-core:followup-emission` §2, `workflows-core:cost-emission` §8, and this reference's §1 before it writes `resume.md`. So a command that never hands off — `/dev-workflows:vuln`, `/docs-workflows:document`, `/security-workflows:scan` — is still checked before its first write of the tail. And, where the record the run's start made stands (`workflows-core:specs-repo-git` §7), that reference's §4 step 1 compares the `SPECS_PATH` half of the run's `Environment:` line itself, at the end, so a run whose tail wrote nothing is still checked before its commit. A deliverable a command writes before its handoff is not covered: it lands where `$SPECS_PATH` names at that moment, and §6 alone checks before that write, for the commands that name its point 2.
+**Callers.** `handoff-to-main`, first in its §2.1 gate, and the first step of every write of the tail: `workflows-core:feedback-emission` §2, `workflows-core:followup-emission` §2, `workflows-core:cost-emission` §8, and this reference's §1 before it writes the resume pointer. So a command that never hands off — `/dev-workflows:vuln`, `/docs-workflows:document`, `/security-workflows:scan` — is still checked before its first write of the tail. And, where the record the run's start made stands (`workflows-core:specs-repo-git` §7), that reference's §4 step 1 compares the `SPECS_PATH` half of the run's `Environment:` line itself, at the end, so a run whose tail wrote nothing is still checked before its commit. A deliverable a command writes before its handoff is not covered: it lands where `$SPECS_PATH` names at that moment, and §6 alone checks before that write, for the commands that name its point 2.
 <!-- /part -->

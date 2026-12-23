@@ -12,6 +12,14 @@ the reference its id's prefix names in TAIL_SOURCES -- save cost.lower-bound, th
 fenced block, which the call prints as three; tail_pins() finds each one there, and fill() takes an id TAIL_T holds
 where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
 
+Each template in PH_T is, in the same way, the exact text of one line or finding a scripted gate of
+workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom., bc.), or one
+the scripted handoff prints or presents (hand.: §4.3's lines and arrays, consent_choices, §2.1's and §2.2's Gate
+failed lines, §4.1's rows, clauses and <downstream-clause>s, §2.6's clauses and reasons, and §4.2's text) -- save
+the loc. lines locate prints, workflows-core:addressing §3's; ph_pins() finds each one in its reference, and fill()
+takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside the single quotes of a command
+such a line prints, in B78's form.
+
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
 
@@ -390,6 +398,31 @@ T = {
     # §3.2's offline note: carried as start's offline_clause, never printed by the script.
     "text.offline": "offline — ancestry checked against the last-fetched ref",
 
+    # §3.5's *A pipeline command asks first*: the start's question, which start returns in its JSON's ask and never
+    # prints. ask.open-run is the line the skill prints above the array; ask.run renders one open run, and <runs> is
+    # each open run's rendering joined by "; "; ask.choice.finished and ask.choice.stop are the start's array, in its
+    # order; ask.stopped is the line the run prints on its second option.
+    "ask.open-run": "Another run of this session is still open on <branch>: <runs>. <this command> starts nothing beside a run still in progress, so say whether it is.",
+    "ask.run": "<command>, started <started>[ with <keys>]",
+    "ask.choice.finished": "Finished or abandoned — end its protection and go on",
+    "ask.choice.stop": "Still in progress — stop <this command> here",
+    "ask.stopped": "Run stopped: <runs> is still in progress on <branch>, so <this command> did not start. Finish that run, then type <this command> again; if you stopped it and will not go back to it, type <this command> again and answer \"Finished or abandoned\".",
+    # §3.5's *A re-run asks before it moves*: the moving question, which each scripted move of the checkout returns in
+    # its JSON's ask where another run of the session is open on HEAD's branch (specs_git_handoff.others_open) -- a
+    # start --rerun's, row C's repair's, branch-check's switch's, and a handoff's at its consent step and before its
+    # move. ask.open-run.moving is the line above its array; the array is ask.choice.finished, then ask.choice.wait;
+    # ask.wait is the line the run prints on its second option, its <the move> the move's name: one of the ask.rerun.*
+    # names below, each filled with its <target>, or rom.repair.move, bc.switch.move or hand.switch.move.
+    "ask.open-run.moving": "Another run of this session is still open on <branch>: <runs>. <this command> moves nothing under a run still in progress, so say whether it is.",
+    "ask.choice.wait": "Still in progress — move nothing and wait",
+    "ask.wait": "Nothing moved: <runs> is still in progress on <branch>, so <the move> waits. Say when to go on, and the run makes it again.",
+    "ask.rerun.switch-back": "the re-run's switch back of <target>",
+    "ask.rerun.catch-up": "the re-run's catch-up of <target>",
+    "ask.rerun.merged-leave": "the re-run's merged-branch leave of <target>",
+    "ask.rerun.b2": "the re-run's B2 leave of <target>",
+    "ask.rerun.b4": "the re-run's B4 leave of <target>",
+    "ask.rerun.replay": "the re-run's replay of <target>",
+
     # addressing §3 specs-root-check's stop, each form the text inside its label.
     "root.one-line": "SPECS_PATH_INSIDE_TREE: SPECS_PATH is <value>, which <is itself a specifications/ directory | is inside the specifications/ directory | is itself a specs folder, asserting key <key> | holds the specs folder <subdirectory> directly> — every folder lives under $SPECS_PATH/specifications/, so this run would look for and create folders in the wrong place; it wrote nothing under that path, and its cost and feedback are reported here instead. Set SPECS_PATH to <the value the walk found | the directory that holds specifications/> where it is set, and re-run.[ <the value the walk found> is not the top level of its repository (<that repository's top level>), and a specs tree inside a larger repository is unsupported: this plugin switches branches and commits in that repository.]",
     "root.stray": "SPECS_PATH_INSIDE_TREE: SPECS_PATH is <value>, <the top level of its repository | which holds <value>/specifications/>, and holds the specs folder(s) <subdirectory>[, <subdirectory>…] outside <value>/specifications/, where every folder lives. SPECS_PATH names the right directory; move <subdirectory>[, <subdirectory>…] into <value>/specifications/ yourself, commit the move, then re-run — the plugin moves nothing. This run wrote nothing under <value>, and its cost and feedback are reported here instead.[ <value> is not the top level of its repository (<that repository's top level>), and a specs tree inside a larger repository is unsupported: this plugin switches branches and commits in that repository.]",
@@ -461,15 +494,404 @@ TAIL_T = {
     # printed by tail skip-cost once.
     "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
     # session-hygiene §1's *Location*, third rung: the line where the resume pointer cannot be persisted, printed by
-    # tail resume where SPECS_PATH is unset or not writable, or its write fails.
+    # tail resume where SPECS_PATH is unset or not writable, or its write fails for any reason but rp.taken's.
     "rp.no-specs": "⚠ could not persist a resume pointer — set $SPECS_PATH",
+    # session-hygiene §1's *Location*, first rung: the line where the pointer's name already stands, printed by tail
+    # resume in place of rp.no-specs, whose remedy does not apply to it.
+    "rp.taken": "⚠ could not persist a resume pointer — its name is already taken, and nothing was overwritten; "
+                "write it again in the next second",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
                 "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
 
+# The lines a scripted gate of workflows-core:phase-handoff prints (specs_git_handoff.py), and the lines and arrays its
+# scripted handoff prints or presents (hand.), each the exact text of one line, option or finding of that reference, as it writes it (a table cell's \| read as |) -- save the loc. lines, the exact
+# text of workflows-core:addressing §3's; ph_pins() finds each one in its reference. A
+# <path> a line shows is written by shown_path; one inside single quotes in a command is written by sq_path, given as
+# its occurrence of <path> in a list, in the template's order (fill), so a path holding $(, a backtick, a quote or a
+# space is one word where the line is pasted.
+PH_T = {
+    # §3.3 row B's pass line, and the line row B prints where the branch is the run's own by G1's ending alone and
+    # <path> holds an uncommitted change on it [M1].
+    "rom.pass.amending": "reading <path> from your in-progress <branch>, which amends the approved version on <default>",
+    "rom.pass.amending-g1": "reading <path> from your in-progress <branch>, which amends the approved version on <default>; <path> holds uncommitted changes this run did not make, which it reads as part of that amendment",
+    # §3.3 row A's untracked-copy line, in B78's two forms: the first alternative where §2.2's *An untracked copy that
+    # holds the default branch's bytes* finds the copy holding <default-ref>'s bytes, the second where git's filters
+    # alone make it identical. <path>: shown twice, then sq_path in every command.
+    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git will refuse any switch or merge onto a branch that holds <path> while it stands. Before one, <remove it (rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- ':(literal)<path>').",
+    # §3.6's degraded clause, printed where the preflight could not fetch (the record's offline) or on a read-only mount
+    # with origin.
+    "rom.degraded": "offline — ancestry checked against the last-fetched ref",
+    # §3.7's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or row C's question's,
+    # above its finding -- where its --started names no record of <command> in this session; never on row H, nor on the
+    # --repair and --repair-declined calls.
+    "rom.started-none": "Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds: the run key set and the branches this run's handoffs stood on, its preflight kept and its branch-check switched it to, so no branch here reads as this run's own (row B), and row C's repair, where it is offered, can switch off a branch this run amends; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; the paths whose row C repair it has made; and its session-branch mode, read from the checkout instead.",
+    # §3.3's finding of each stopping row: what its stop names as found.
+    "rom.finding.i": "HEAD is detached, or on a branch whose name no command may name, so <path> is not checked",
+    "rom.finding.g": "<default-ref> does not exist here, so <path> cannot be checked against <default>",
+    "rom.finding.g.unread": "git could not read <path> here (<git's first line>), so it cannot be checked against <default>",
+    "rom.finding.bprime.no-base": "<path> differs from <default>'s copy, and this clone holds no commit <branch> and <default> share, so whether <default> changed <path> after <branch> was cut cannot be told",
+    "rom.finding.bprime.first": "<path> changed on <default> after <branch> was cut, and <branch> has not changed it",
+    "rom.finding.bprime.last": "<path> changed on <default> after <branch> was cut, and <branch> changed it too, so its copy lacks what <default> changed",
+    "rom.finding.cprime": "<path> differs from <default>'s copy, and the switch to <default>, or the pull after it where origin exists, would not carry these files, or would carry them unsettled: <path list>",
+    "rom.finding.cdoubleprime": "<path> differs from <default-ref>'s copy by a change made here on <default> — not committed, or committed and not pushed — which no switch or pull settles",
+    # C″'s, where no commit <default> here holds that <default-ref> lacks touches <path>, and its working copy is HEAD's.
+    "rom.finding.cdoubleprime.diverged": "<path> differs from <default-ref>'s copy by a change <default> here lacks, and <default> here holds commits <default-ref> lacks, so no fast-forward pull brings it level",
+    "rom.finding.c": "<path> here differs from <default-ref>'s copy",
+    "rom.finding.c.misrooted": "<path> here differs from <default-ref>'s copy, and this run carries specs_git: misrooted (<that notice's first line>), so no switch or pull is offered",
+    "rom.finding.c.read-only": "<path> here differs from <default-ref>'s copy, and $SPECS_PATH is mounted read-only here, so no switch or pull is offered",
+    # §3.3's *Row C's repair*: row C's finding where the --repair call stopped at its switch -- git's first line, or
+    # specs-repo-git §8.3's lift found line where a second unpreserved skipped it -- or at its pull, its cap ending it or
+    # the local <default> holding no commit <default-ref> lacks; where it holds one, the repair re-tests instead.
+    "rom.finding.c.refused": "<path> here differs from <default-ref>'s copy, and the repair could not switch to <default> (<git's first line>)",
+    "rom.finding.c.pull": "<path> here differs from <default-ref>'s copy, and the repair's pull of <default> failed (<git's first line>)",
+    "rom.finding.d": "<path> is on branch <branch> with PR #<n> open, not merged",
+    "rom.finding.e": "<path> is on branch <branch> and was never handed off",
+    # §3.5: row E's wording plus its note, where the pull-request probe could not answer.
+    "rom.finding.e.unchecked": "<path> is on branch <branch> and was never handed off, as far as this run can tell — whether a pull request is open from <branch> could not be checked",
+    # §3.3's repair offer, by remote: origin's array, then none's, each presented verbatim.
+    "rom.choice.repair": "Switch to <default> and pull --ff-only, then continue (Recommended)",
+    "rom.choice.repair.no-remote": "Switch to <default>, then continue (Recommended)",
+    "rom.choice.cancel": "Cancel",
+    # §3.3's *Row C's repair*: <the move> in ask.wait where the --repair call asks before it moves (specs-repo-git
+    # §3.5's moving question, specs_git_handoff.others_open); and its line where a session-branch.py call around its
+    # moves cannot run; and, above a stop's frame, the line saying its switch moved HEAD off another branch, which a
+    # caller that withholds the frame (§3.7) still prints.
+    "rom.repair.move": "row C's repair",
+    "rom.repair.session-not-run": "Phase handoff: session-branch.py could not run (<the first line of its stderr>)",
+    "rom.repair.moved": "Phase handoff: row C's repair switched HEAD to <default>, and nothing moved it back.",
+    # §4.4's frame, which a stop on a stopping row prints (specs_git_handoff._stop): its heading, then one line per
+    # part, each filled with the part's text; a Fix: line after the first stands under it, indented to <fix>.
+    "rom.stop.heading": "⚠ PHASE HANDOFF — THIS RUN STOPPED BEFORE READING ITS INPUT",
+    "rom.stop.found": "Found:    <finding>",
+    "rom.stop.not-done": "Not done: <not done>",
+    "rom.stop.fix": "Fix:      <fix>",
+    "rom.stop.if-ignored": "If ignored: <if ignored>",
+    # The Fix: part's last line, the re-run clause (rerun), and its first on a read-only mount where it names a command.
+    "rom.stop.rerun": "Then re-run <command>.",
+    "rom.stop.read-only": "$SPECS_PATH is mounted read-only here, so run this where the repository it shows can be written:",
+    # §4.4's *Under an open run, the Fix: names nothing to run* (R4): the whole Fix: where another run of the session is
+    # open on HEAD's branch, one line per run -- <command> that run's, <keys> its key set joined by " and ".
+    "rom.midrun": "<command>'s run in this session is still open on <branch>, so nothing is named here to run: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
+    # §4.4's *An ignored copy before a switch, a merge or a pull* (D15, L7): the line that opens the Fix: where a
+    # command of WARNS would meet a copy of <path> an ignore rule hides, and the two commands it quotes; <rule> the
+    # rule check-ignore names; in another worktree's form, '<worktree>' in place of "<SPECS_PATH>".
+    "rom.ignored": "An ignore rule (<rule>) hides the copy of <path> these commands meet, and git overwrites such a copy without a word where a switch, a merge or a pull below writes <path>; commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>').",
+    "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
+    "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
+    # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.
+    "rom.stop.not-done.i": "<command> did not check <path> and did not go on: the phase that reads it did not start, and nothing was switched or committed.",
+    "rom.stop.if-ignored.i": "the next run of <command> stops here again, until HEAD is on a branch a command may name.",
+    "rom.stop.not-done.g": "<command> did not check <path> against <default> and did not go on: the phase that reads it did not start, and nothing was fetched, pushed or committed.",
+    "rom.stop.if-ignored.g": "the next run of <command> stops here again, until <path> can be checked against <default> here.",
+    "rom.stop.not-done.bprime": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was merged.",
+    "rom.stop.if-ignored.bprime": "the next run of <command> stops here again, until <branch> holds what <default> changed in <path>.",
+    "rom.stop.not-done.cprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and no switch or pull was offered, since git would refuse it or carry these files unsettled.",
+    "rom.stop.if-ignored.cprime": "the next run of <command> stops here again, until these files are committed, set aside or discarded.",
+    "rom.stop.not-done.cdoubleprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was committed, pushed or discarded.",
+    "rom.stop.if-ignored.cdoubleprime": "the next run of <command> stops here again, until <path> here is <default-ref>'s copy.",
+    "rom.stop.not-done.c": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was switched or pulled.",
+    # Every row's, in place of its own, where row C's repair's switch moved HEAD off another branch and the call then
+    # stopped: on row C where its pull failed, or on whatever row its re-test read.
+    "rom.stop.not-done.moved": "<command> did not read <path> and did not go on: the phase that reads it did not start, and HEAD was not moved back from <default>, where the repair's switch left it.",
+    "rom.stop.if-ignored.c": "the next run of <command> stops here again, offering the repair where it can, until <path> here is <default-ref>'s copy.",
+    "rom.stop.not-done.de": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was pushed or merged.",
+    "rom.stop.if-ignored.d": "the next run of <command> stops here again, until pull request #<n> is merged into <default>.",
+    "rom.stop.if-ignored.e": "the next run of <command> stops here again, until <branch> is merged into <default>.",
+    # §4.4's commands and the prose lines among them, each a Fix: line of its own (_render: each "$SPECS_PATH" the
+    # resolved path, or <writable path>, double-quoted; a <path>, <file> or <worktree> in single quotes in B78's form,
+    # a pathspec's with :(literal) inside the quotes, as phase-handoff §3.2 writes it).
+    # The switch onto <default> in §3.3's two forms (*A switch onto <default> that a stop names*), and the lift.
+    "rom.stop.switch": "git -C \"$SPECS_PATH\" switch <default>",
+    "rom.stop.switch.make": "git -C \"$SPECS_PATH\" branch --no-track <default> <default-ref> && git -C \"$SPECS_PATH\" branch --set-upstream-to=<default-ref> <default>; git -C \"$SPECS_PATH\" switch --no-guess <default>",
+    "rom.stop.lift": "python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>",
+    # §3.3's *Another worktree that holds <default>* (specs_git_handoff._held): the line before the switch where a
+    # worktree other than this checkout holds <default>, and, where each that holds it is prunable -- git cannot find
+    # it from here -- the line that quotes the prune's dry run, then the prune; also row D's, <the branch> its
+    # <branch> (§4.4's D). <worktree> single-quoted in B78's form.
+    "rom.stop.switch.held": "Another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does: switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it.",
+    "rom.stop.switch.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <the branch> checked out, and git will not switch to <the branch> here until it is pruned: see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone.",
+    "rom.stop.switch.prune-dry": "git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose",
+    "rom.stop.switch.prune": "git -C \"<SPECS_PATH>\" worktree prune",
+    # §2.2's words for an untracked copy that holds the default branch's bytes, and the rm they quote (C′).
+    "rom.stop.default-copy": "<path> is untracked here and holds <default>'s own copy byte for byte, so removing it (rm -- \"<SPECS_PATH>\"/'<path>') loses nothing",
+    "rom.stop.rm-copy": "rm -- \"<SPECS_PATH>\"/'<path>'",
+    # I
+    "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
+    # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
+    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on every branch, local and origin's, and on HEAD, so git fetches what it lacks:",
+    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./<path>'",
+    "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty --only -m 'Start the specs repository'",
+    "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
+    "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
+    "rom.stop.g.push": "git -C \"$SPECS_PATH\" push -u origin <default>",
+    # B′: *Row B′'s remedy*'s forms, each its text after `<finding> — ` -- a line quoting the commands after it -- and
+    # the lines §4.4 puts around it.
+    "rom.stop.bprime.plain": "merge <default> into <branch> ('git -C \"$SPECS_PATH\" merge <default-ref>'); where git stops on a conflict in a file the plugin commits beside the documents, keep every line either side holds — a line one side changed in place, such as a ticked follow-up, in its changed form, and a heading both sides wrote, once — and either side of the legacy dev-workflows/resume.md, which only an earlier release still rewrites whole, then commit the merge, before the re-run. You push the merge — 'git -C \"$SPECS_PATH\" push origin <branch>', where <branch> is on origin — or the next handoff of <branch> does; this plugin pushes only commits of its own, so the session commits later runs make on <branch> stay unpushed until then.",
+    "rom.stop.bprime.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not merge over them, then merge <default> into <branch> ('git -C \"$SPECS_PATH\" merge <default-ref>'); the re-run puts them back. You push the merge — 'git -C \"$SPECS_PATH\" push origin <branch>', where <branch> is on origin — or the next handoff of <branch> does; this plugin pushes only commits of its own, and session files go to <session branch>, not to <branch>.",
+    "rom.stop.bprime.misrooted": "this run carries specs_git: misrooted, so no merge is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
+    "rom.stop.merge": "git -C \"$SPECS_PATH\" merge <default-ref>",
+    "rom.stop.push-merge": "git -C \"$SPECS_PATH\" push origin <branch>",
+    "rom.stop.bprime.deepen": "git -C \"$SPECS_PATH\" fetch --unshallow origin",
+    "rom.stop.bprime.keep": "Commit what <branch> holds uncommitted at <path> first, since git will not merge over any other uncommitted copy and overwrites an ignored one without a word — add -f takes it where an ignore rule hides it:",
+    "rom.stop.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<path>'",
+    "rom.stop.bprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Keep the uncommitted work before merging <default>' -- ':(literal)<path>'",
+    "rom.stop.bprime.settle": "Where the merge stops on <path> itself, settle it by hand: it is a document both sides changed.",
+    # §3.3's *No merge is named where the histories share no commit*: on *No fork point* in a complete clone, in place
+    # of the plain, lift and read-only forms (specs_git_handoff._unrelated), the opening, then -- where the run carries
+    # session_branch -- the lift's words and a space, then the switch's words: row B′'s, quoting rom.stop.bprime.list
+    # as <the list> and rom.stop.bprime.read as <the read>, or branch-check's (bc.unrelated.switch), quoting bc.read;
+    # <the switch> rom.stop.switch or rom.stop.switch.make rendered.
+    "rom.stop.bprime.unrelated": "<branch> shares no commit with <default>, so git will not merge them:",
+    "rom.stop.bprime.unrelated.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, and the re-run puts them back; then",
+    "rom.stop.bprime.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds, which these reads show without changing anything: each path where it differs from <default> (<the list>), and how <path> differs (<the read>); the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.",
+    "rom.stop.bprime.list": "git -C \"$SPECS_PATH\" diff --name-status <default-ref> refs/heads/<branch>",
+    "rom.stop.bprime.read": "git -C \"$SPECS_PATH\" diff <default-ref> refs/heads/<branch> -- ':(literal)./<path>'",
+    # C′: the three ways, all printed; <file> every file a command takes.
+    "rom.stop.cprime.commit.say": "Either commit them:",
+    "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<file>'",
+    "rom.stop.cprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Save work before switching to <default>' -- ':(literal)<file>'",
+    "rom.stop.cprime.stash.say": "or set them aside:",
+    "rom.stop.cprime.stash": "git -C \"$SPECS_PATH\" stash push -a -- ':(literal)<file>'",
+    "rom.stop.cprime.discard.say": "or discard them — restore reverts a tracked file, staged or not, and rm removes an untracked one:",
+    "rom.stop.cprime.restore": "git -C \"$SPECS_PATH\" restore --staged --worktree -- ':(literal)<file>'",
+    "rom.stop.rm": "rm -- \"$SPECS_PATH\"/'<file>'",
+    # C″
+    "rom.stop.cdoubleprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Commit the change made here on <default>' -- ':(literal)<path>'",
+    "rom.stop.cdoubleprime.pull.say": "origin holds commits your <default> lacks, so it refuses the push until they are merged in; settle any conflict and commit the merge before the push:",
+    "rom.stop.cdoubleprime.pull": "git -C \"$SPECS_PATH\" pull --no-rebase --no-autostash origin <default>",
+    # C″'s second finding (ruling R-AB): the merge alone, before the pull above, and the line after it.
+    "rom.stop.cdoubleprime.merge.say": "origin holds a change to <path> your <default> lacks, and your <default> holds commits origin lacks, so no fast-forward brings it in; merge origin's commits in, settling any conflict and committing the merge:",
+    "rom.stop.cdoubleprime.own": "That brings <path> level; your own commits stay on your <default>, unpushed, and pushing them, or opening a pull request for them, is yours to choose and no part of this fix.",
+    "rom.stop.cdoubleprime.publishes": "The push, or the pull request below, publishes these commits of your <default> too: <commits>",
+    "rom.stop.cdoubleprime.push": "git -C \"$SPECS_PATH\" push origin <default>",
+    "rom.stop.cdoubleprime.protected.say": "Or, where <default> is protected, put the commit on a branch of its own and open a pull request from it into <default>, in the forge — that needs no pull:",
+    "rom.stop.cdoubleprime.branch": "git -C \"$SPECS_PATH\" switch --no-track -c <new-branch>",
+    "rom.stop.cdoubleprime.push-new": "git -C \"$SPECS_PATH\" push -u origin <new-branch>",
+    # C
+    "rom.stop.c.misrooted": "this run carries specs_git: misrooted, so no switch or pull is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
+    "rom.stop.c.pull": "git -C \"$SPECS_PATH\" pull --ff-only --no-rebase origin <default>",
+    # D and E
+    "rom.stop.push-branch": "git -C \"$SPECS_PATH\" push -u origin <branch>",
+    "rom.stop.d.switch": "git -C \"$SPECS_PATH\" switch <branch>",
+    "rom.stop.d.pull": "git -C \"$SPECS_PATH\" pull --no-rebase --no-autostash origin <branch>",
+    "rom.stop.d.settle": "Where the pull stops on a conflict, settle it and commit the merge before going on.",
+    "rom.stop.d.back": "git -C \"$SPECS_PATH\" switch <the branch the run stands on>",
+    "rom.stop.d.wt.pull": "git -C '<worktree>' pull --no-rebase --no-autostash origin <branch>",
+    "rom.stop.d.wt.push": "git -C '<worktree>' push -u origin <branch>",
+    "rom.stop.d.forge": "Then merge pull request #<n> in the forge.",
+    "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
+    "rom.stop.e.merge": "git -C \"$SPECS_PATH\" merge <branch>",
+    # phase-handoff §6's branch-check (specs_git_handoff.branch_check, branch_switch). A stop is bc.stop, <the stop>
+    # its finding, " — ", the form's words and, after a space, rom.stop.rerun; a §6.1 form that names a merge is
+    # *Row B′'s remedy*'s (rom.stop.bprime.*, its read-only opening rom.stop.read-only), and one that names a switch is
+    # bc.nobuild's. <the switch> is rom.stop.switch or rom.stop.switch.make, rendered.
+    "bc.stop": "Branch check: stopped — <the stop>",
+    "bc.finding": "<n> path(s) under <root> changed on <default> after <branch> was cut: <path list>[ and <m> more]",
+    # §6.1's *No fork point*: its finding, and the deepening a form naming a merge opens with, then "; then ".
+    "bc.finding.no-base": "this clone holds no commit <branch> and <default> share, so whether <default> changed anything under <root> after <branch> was cut cannot be told",
+    "bc.deepen": "deepen this clone first ('<the deepening>'), since git refuses to merge histories that share no commit",
+    # In a complete clone, the switch's words *Row B′'s remedy*'s forms for histories that share no commit take here,
+    # and the read they quote (<the read>): what HEAD's branch holds under <root>, <root> single-quoted.
+    "bc.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds under <root>, which this read shows without changing anything (<the read>); the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.",
+    "bc.read": "git -C \"$SPECS_PATH\" diff <default-ref> refs/heads/<branch> -- ':(literal)./<root>/'",
+    # §6.1's mid-run forms, one sentence per open run, oldest first: <command> and <keys> that run's.
+    "bc.midrun.merge": "<command>'s run in this session is still open on <branch>, so no merge is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
+    "bc.midrun.switch": "<command>'s run in this session is still open on <branch>, so no switch is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
+    # §6.1's second bullet: its opening, then its plain, lift, misrooted and read-only forms.
+    "bc.nobuild": "this run builds nothing on <branch>:",
+    "bc.nobuild.switch": "switch to <default> ('<the switch>'); the re-run's preflight brings <default> up to date, and its handoff cuts this run's own branch from it.",
+    "bc.nobuild.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, then switch to <default> ('<the switch>'); the re-run puts them back.",
+    "bc.nobuild.misrooted": "this run carries specs_git: misrooted, so no switch is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
+    "bc.nobuild.read-only": "$SPECS_PATH is mounted read-only here, so no switch can run in it:",
+    "bc.nobuild.read-only.switch": "switch the repository it shows to <default> where it can be written ('<the switch>').",
+    # §6.1's *An ignored copy the merge or the switch would meet* (D15): one per copy, joined by "; ", then "; then "
+    # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
+    "bc.ignored": "an ignore rule (<rule>) hides the copy of <path> here, which git overwrites without a word where a merge or a switch writes it, so commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>')",
+    # §6.1's *Another worktree that holds <default>*: before a form's words that name the switch onto <default>, after
+    # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune-dry, then
+    # rom.stop.switch.prune.
+    "bc.held": "another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does, so switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it",
+    "bc.prunable": "another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned, so see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone",
+    # §6.2's question (kind reuse), presented verbatim, its offline line above it and its Stop option's line.
+    "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
+    "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
+    "bc.offline": "Branch check: origin could not be fetched at this run's start, so <branch> may already be merged there — check its pull request before you switch to it.",
+    # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
+    # in the offline line's place -- where its --started names no record of <command> in this session; never where
+    # §6's gate fails, nor on the --switch call.
+    # §6.2's *Switch*: after bc.switched, where the disk refuses the record of the switch (gate_switched), so no
+    # later require-on-main of the run can read <branch> as its own (§3.3 row B).
+    "bc.record.refused": "Branch check: the switch to <branch> could not be recorded in the run's record (<the reason>), so no later require-on-main of this run reads <branch> as its own: this run runs each of them by hand, where row B knows <branch> from the line above.",
+    "bc.started-none": "Branch check: --started <stamp> names no record of <command> in this session, so this check read none of what that record holds: the run key set, so no branch of this run's name with a numeric suffix such as -2 reads as its own, and the branch its handoff would reuse is resolved by that name alone; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; and its session-branch mode, read from the checkout instead.",
+    "bc.reuse.stop": "Branch check: stopped — <branch> holds open work under <root>, which this run's handoff would switch onto: merge its pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run.",
+    # §6.2's *Switch*, the --switch call: <the move> in ask.wait; its lines, and its stops' words after bc.stop's lead.
+    "bc.switch.move": "the switch to <branch>",
+    "bc.already": "Branch check: <branch> is checked out already, so nothing was switched",
+    "bc.switch.ignored": "the switch to <branch> would overwrite without a word a copy an ignore rule hides here, so nothing was switched:",
+    "bc.refused": "git would not switch to <branch> (<git's first line>), and nothing was moved or removed<: commit or remove what git names yourself, then re-run | ; re-run once the cause is fixed>.",
+    "bc.switch.skipped": "the switch to <branch> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
+    "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
+    "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
+    "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
+    # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place
+    # of the no-remote line, its two alternations picked together (blocked's, or misrooted's).
+    "hand.flags": "This run carries specs_git: <blocked | misrooted> (<a detached HEAD, or a branch name it will not write into a command, in the specs repository | a misplaced SPECS_PATH>), so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted whichever option you pick.",
+    # §4.3's no-remote line: the notices that apply, in this order, each after the one before and a space (_hp_line).
+    "hand.no-remote.none": "This specs repo has no `origin` remote: the first option will branch and commit locally, and the push and pull request cannot run.",
+    "hand.no-remote.unreachable": "This specs repo's origin could not be fetched at this run's start, and did not answer now: the first option will branch and commit locally and print the push for you to run once origin can be reached, but it will not push or open a pull request — and a branch it reuses may already be merged on origin, since it tests that against origin/<default> as last fetched.",
+    "hand.no-remote.fetch-failed": "This specs repo's origin answers, but could not be fetched at this run's start or now: the first option will push as ever, and a branch it reuses may already be merged on origin, since it tests that against origin/<default> as last fetched.",
+    "hand.no-remote.no-default": "This specs repo's origin holds no <default> for a pull request to go into: before you pick the first option, run git -C \"<SPECS_PATH>\" push -u origin <default>, since that option pushes its own branch, which can otherwise become origin's default, as GitHub makes the first branch pushed to an empty repository; where <default> is not on origin by then, the pull request is opened by hand once it is.",
+    "hand.no-remote.no-slug": "This specs repo's origin names no repository gh can address: the first option will branch, commit and push, then print how to open the pull request by hand.",
+    "hand.no-remote.not-github": "This specs repo's origin is not on github.com: the first option will branch, commit and push, and opens the pull request only where gh is logged in to origin's host, as on GitHub Enterprise; otherwise it prints how to open it by hand.",
+    # §4.1's Not offered row [M5]: <reason> the words the producer's text names.
+    "hand.not-offered": "Phase handoff: not offered — <reason>",
+    # §2.2's *The move asks first*: <the move> in ask.wait.
+    "hand.switch.move": "the handoff's switch to <branch>",
+    # §4.3's four arrays (consent_choices): the first and the third option shared, the second by class.
+    "hand.choice.go": "Branch + commit + push + open PR to main (Recommended)",
+    "hand.choice.gated-stopping": "Just write the files — I'll handle git (the next phase will stop until this is on main)",
+    "hand.choice.gated-fallback": "Just write the files — I'll handle git (the next phase does not stop on this, but until this is on main it might not read your copy)",
+    "hand.choice.advisory": "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)",
+    "hand.choice.unread": "Just write the files — I'll handle git (nothing downstream reads this, so no command stops on it)",
+    "hand.choice.cancel": "Cancel",
+    # handoff act (specs_git_handoff.handoff_act): §2.1's Gate failed lines, by the condition that failed -- the flags
+    # first, blocked then misrooted, each after the notice that set it, then the path, repository and permission tests
+    # -- <SPECS_PATH> the path as set, shown; and the Gate failed line of a cut git refuses at HEAD (§2.2).
+    "hand.gate.unset": "Phase handoff: NOT handed off — SPECS_PATH is unset",
+    "hand.gate.not-a-repo": "Phase handoff: NOT handed off — <SPECS_PATH> is not a git repository",
+    "hand.gate.read-only": "Phase handoff: NOT handed off — <SPECS_PATH>'s git directory is not writable",
+    "hand.gate.blocked": "Phase handoff: NOT handed off — specs_git: blocked (<that notice's first line>)",
+    "hand.gate.misrooted": "Phase handoff: NOT handed off — specs_git: misrooted (<that notice's first line>)",
+    "hand.cut.refused": "Phase handoff: NOT handed off — git would not create <branch> (<git's first line>)",
+    # §4.1's Switch refused row: git's refusal of rule 3's switch, or of a reused suffixed branch's, or a lift that
+    # skips the move (its lift found line in place of git's); <paths> each shown and joined by ", ", hand.more after
+    # the eighth, the slot's second alternative empty; each Untracked default copy clause before its closing period.
+    "hand.switch.refused": "Phase handoff: refused — git would not switch to <branch> (<git's first line>)<, naming <paths>, which this run changed and <branch> changed too | >. Nothing was committed, pushed or opened, and nothing was moved or removed: the deliverable stays written and uncommitted on <current>. Merge <branch>'s pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run this command.",
+    "hand.more": "…and <n> more",
+    # §4.1's Stacked on another phase's branch clause, which the outcome line appends (handoff act's clauses).
+    "hand.stacked": "; cut from <HEAD's branch>, whose unmerged commits this pull request carries — <it changed <path>, which this run builds on | git refused the switch to <default-ref>: <git's first line> | the test of what it changed could not run (<why>)>",
+    # handoff act past the move (§2.3-§2.5): §4.1's rows it prints -- Gate failed, its reason one of §2.3's two; Nothing
+    # to commit, its two alternations picked by what became of the branch the run cut and where §2.3's two tests place
+    # the deliverable; Commit failed; Push failed and Push refused for access (§2.5's script form); No remote and
+    # Origin unreachable -- the committed paths beneath each that committed, two spaces in; and the clauses §4.1
+    # appends, each opening "; ", before the line's closing period, in *Where the appended clauses go*'s order.
+    "hand.gate.failed": "Phase handoff: NOT handed off — <reason>",
+    # The Gate failed reason of a failure handoff act meets past its consent check and before its move (§2.2, R-AC).
+    "hand.act.stopped": "handoff act stopped before its move (<the first line of its error>) — nothing was moved, committed or pushed",
+    "hand.stage.not-run": "the staging could not run (<the first line of its stderr>)",
+    "hand.stage.refused": "git would not stage the deliverable on <branch> (<git's first line>)",
+    "hand.nothing": "Phase handoff: no deliverable changes to commit on <branch><, which this run cut and has removed | , which this run cut and left in place, holding no commit of its own, since git would not delete it (<git's first line>) — a later run standing on <default> deletes it | , which this run cut and stays on, since git refused the switch back (<git's first line>) | >. Nothing was pushed, and no pull request was opened; the deliverable <is already on <default> | sits on <current>, unmerged | changed on <default> after <current> was cut, and <current> has not changed it | changed on <default-ref>, which your local <default> is behind | could not be placed, since the test that places it failed (<the first line of its stderr>)>.",
+    "hand.commit.failed": "Phase handoff: NOT handed off — the commit failed (<the first line of git's error or the hook's output>). The deliverable is staged on <branch>, not committed. Nothing was pushed, and no pull request was opened.",
+    "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. Once the cause is fixed, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).",
+    "hand.push.refused": "Phase handoff: committed <sha7> on <branch> — push REFUSED: this identity may not push to origin (<git's first error line>). The phase is NOT handed off; <sha7> stays on local <branch>. Once you have push access, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>.",
+    "hand.remote.none": "Phase handoff: committed <sha7> on <branch> — this specs repo has no origin remote, so nothing was pushed and no PR was opened. The phase is NOT handed off.",
+    "hand.remote.unreachable": "Phase handoff: committed <sha7> on <branch> — origin could not be fetched at this run's start, and did not answer before this offer, so nothing was pushed and no PR was opened. The phase is NOT handed off; <sha7> stays on local <branch>. Once origin can be reached, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>.",
+    "hand.substituted": "; branch name <intended> was taken, used <actual>",
+    "hand.unfetched": "; <branch> was reused on a merge test against origin/<default> as last fetched, and may already be merged on origin — check its pull request< before you push it | >",
+    "hand.ignored": "; an ignore rule (<rule>) hides <path> here, so <this run staged it with git add -f | git would not stage it with git add -f (<git's first line>), and this run put nothing on <branch> for it>",
+    "hand.unaccounted": "; <path> was declared but staged by nothing — this run put nothing on <branch> for it",
+    "hand.unreadable": "; a status record could not be read as a path (<record>) — nothing was staged for it",
+    # handoff pr (specs_git_handoff.handoff_pr, §2.6's *Where the script runs §2.6*): §4.1's three pull-request rows,
+    # the clauses act recorded before the line's closing period and §2.6's after them; §2.6's three appends; the
+    # <reason>s the call gives; the <downstream-clause>, by the class the consent step recorded (§4.1); and §4.2's
+    # text, its lines in order, each printed after the PR not opened line and the paths beneath it.
+    "hand.pr.opened": "Phase handoff: <branch> pushed — PR #<n> open (<url>). <downstream-clause>",
+    "hand.pr.existed": "Phase handoff: <branch> pushed to existing PR #<n> (<url>). <downstream-clause>",
+    "hand.pr.not-opened": "Phase handoff: <branch> pushed — PR NOT opened (<reason>). Open it manually. <downstream-clause>",
+    "hand.pr.not-opened.no-default": "Phase handoff: <branch> pushed — PR NOT opened (<reason>); origin held no <default> when this run probed it. Where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin <default> — and, where origin made <branch> its default, as GitHub does with the first branch pushed to an empty repository, make <default> its default — then open the pull request from <branch> into <default>. <downstream-clause>",
+    "hand.pr.closed": "; its pull request #<n> is <merged | closed — no re-run opens another for this commit: reopen it, or open one from <branch> into <default>>",
+    "hand.pr.other-head": "; pull request #<n>, opened for another commit of <branch>, is <closed | merged>",
+    "hand.pr.unchecked": "; whether <branch> has a pull request could not be checked (<reason>) — where it has none, open one from <branch> into <default>",
+    "hand.pr.no-target": "no gh target for origin",
+    "hand.pr.capped": "gh did not finish within 30 s",
+    "hand.pr.unread": "gh's answer could not be read",
+    "hand.pr.no-url": "gh pr create printed no pull request URL",
+    "hand.pr.misrooted": "specs_git: misrooted (<that notice's first line>)",
+    "hand.downstream.gated": "The next phase runs once it is merged.",
+    "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
+    "hand.downstream.advisory": "No command waits on this; what reads it reads it as advice.",
+    "hand.downstream.unread": "Nothing downstream reads it, so no command waits on this.",
+    "hand.nogh.lead": "The branch is pushed but no pull request was opened (<reason>).",
+    "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin <default> first.",
+    "hand.nogh.open": "Open one from <branch> into <default> in the web UI, using this title:",
+    "hand.nogh.title": "  <title>",
+    "hand.nogh.body": "The body is at <body-path>.",
+    # handoff answer on option 2 or 3 (specs_git_handoff.handoff_answer, §4.3's *Where the script records the answer*):
+    # §4.1's Declined by the user row, <artifacts> the declared paths (artifacts), <next-phase-clause> the value §4.1's
+    # bullets pair with the class the prepare call recorded -- which end prints too, before its Specs repo: line, for
+    # an answer 2 or 3 recorded with --later that no call recorded again, <artifacts> the paths that call recorded; and
+    # the row end prints there for an answer 1 no handoff act acted on [M4], <artifacts> the paths that answer recorded
+    # (specs-git.py _owed_lines, both). Each takes labelled()'s prefix where the handoff carries a label.
+    "hand.declined": "Phase handoff: skipped at your request — this run's deliverable (<artifacts>) is written but not on <default>. <next-phase-clause>",
+    "hand.next.gated-stopping": "The next phase will stop until it is.",
+    "hand.next.gated-fallback": "The next phase does not stop on that: it falls back to what it does when the deliverable is missing, and that might not read your copy.",
+    "hand.next.advisory": "Nothing stops on this; the phase that reads it reads your working copy, so it still sees this run's result.",
+    "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
+    "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; it left <artifacts> written and uncommitted.",
+    # §2.2's *Where the script runs the handoff*: where the disk refuses the record of the branch the handoff stands on
+    # (handoff_branches), before the row's line -- the call's whole print where §2.6 would have run; and the reason its
+    # next then gives in place of the handoff pr call it names no more, the <reason> of the line the run prints for it.
+    "hand.pr.unrecorded": "this handoff's branch could not be recorded in the run's record, so handoff pr could not run",
+    "hand.record.refused": "Phase handoff: this handoff's branch <branch> could not be recorded in the run's record (<the reason>), so no later require-on-main of this run reads <branch> as its own: this run runs each of them by hand, where row B knows <branch> from this handoff's line.",
+    # §2.2's *Where the disk refuses that record of its outcome*: the reason next gives in place of the handoff pr call it
+    # names no more where the disk refuses the outcome act records beside the branch, which handoff pr reads.
+    "hand.pr.outcome-unrecorded": "this handoff's outcome could not be recorded in the run's record, so handoff pr could not run",
+    # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
+    # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
+    # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
+    # that could not be read.
+    # addressing §3's *What it reads*: opening the print where --started names no record of <command> in this session.
+    "loc.started-none": "locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag and its Environment: line; and its session-branch mode, read from the checkout instead.",
+    "loc.head": "Not found here: <folder> is in this checkout's last commit, but its working tree no longer holds it as that commit does: it was removed or changed here, and that is not committed. Bring it back from that commit, then re-run; do not author <folder> again.",
+    "loc.default": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled. Bring <default> up to date (git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>, on <default>), then re-run.",
+    "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run.",
+    "loc.default.merge": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and your <default> holds commits origin's lacks, so no fast-forward brings it in. On <default>[ (switch to it first: <the switch>)], merge origin's in (git -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin <default>), settling any conflict and committing the merge, then re-run.",
+    "loc.default.here": "Not found here: <folder> is on your <default> here, which this checkout is not on. Switch to it (<the switch>), then re-run.",
+    # Where the local <default> is ahead of <default-ref> and lacks the folder: commits of its own took it out.
+    "loc.default.removed": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it. Bring it back on your <default> — from <default-ref>, or by dropping those commits — and re-run from there; do not author <folder> again.",
+    # The first sentence of loc.default and of loc.default.here, which stands alone before the mid-run line
+    # (rom.midrun, one per open run) or loc.misrooted, in place of the line's second; and loc.default.removed's, which
+    # stands alone before the mid-run line.
+    "loc.default.found": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled.",
+    "loc.default.here.found": "Not found here: <folder> is on your <default> here, which this checkout is not on.",
+    "loc.default.removed.found": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it.",
+    # The first sentence of loc.none and of loc.unread, which stands alone before loc.misrooted.
+    "loc.none.found": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>].",
+    "loc.unread.found": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told.",
+    # Where a read after the fetch that guards or chooses a loc.default form fails: the ignored-copy read's line, above
+    # the form, and the line after loc.default.found where the read of how the local <default> stands fails.
+    "loc.ignored.unread": "Whether an ignore rule hides a copy the command below would overwrite could not be read here (<git's first line>); git overwrites such a copy without a word, so look first (git -C \"<SPECS_PATH>\" status --short --ignored).",
+    "loc.move.unread": "Which move brings it in could not be read here (<git's first line>), so none is named: bring <default> into this checkout as origin holds it, then re-run.",
+    # The line above a loc.default form in session-branch mode; <the lift> rom.stop.lift rendered.
+    "loc.lift": "Lift the session files first (<the lift>), since git will not switch or pull over them; the re-run puts them back.",
+    "loc.misrooted": "This run carries specs_git: misrooted, so nothing is named here to run: do what its misrooted notice says, then re-run.",
+    # Its first bracket holds no placeholder: the renderer keeps it on every line, since no fetch made here refreshes the
+    # branch it names (ruling R-AH), before fill().
+    "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
+    "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
+    "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
+    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This reads every version of specifications/ on every branch, local and origin's, and on HEAD, so git fetches what the clone lacks: git -C \"<SPECS_PATH>\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./specifications/'; then re-run.",
+}
+
+# The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then
+# one of the three -- before which a stop reads whether a copy of the gated path an ignore rule hides would meet it
+# (phase-handoff §4.4, *An ignored copy before a switch, a merge or a pull*; the design's L7, ruling R-C). Computed
+# from the pins when this module loads, never listed, so a template added later is in the set by what it says; prose
+# that only says "pull request" is not.
+WARNS = frozenset(tid for tid, text in PH_T.items()
+                  if tid.startswith("rom.stop.") and re.search(r"""git -C ["'][^"']*["'] (switch|merge|pull)\b""", text))
+
 # A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
 _BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")
+
+
+def consent_choices(cls):
+    """phase-handoff §4.3's array for the class <cls> -- gated-stopping, gated-fallback, advisory or unread -- as the
+    consent step returns it, verbatim: hand.choice.go, the class's second option, hand.choice.cancel. KeyError for any
+    other class."""
+    return [PH_T["hand.choice.go"], PH_T["hand.choice." + cls], PH_T["hand.choice.cancel"]]
 
 
 def source_of(tid):
@@ -565,6 +987,26 @@ def shell_path(path):
     return ShellWords("$'" + "".join(out) + "'")
 
 
+def sq_path(path):
+    """A path as B78's form writes it inside single quotes, in a command a line prints for the operator to paste
+    (phase-handoff §3.2): each ' written '\\'' -- the quote closed, an escaped quote, the quote opened again -- so a
+    path holding $(, a backtick, a " or a space is one word that runs nothing. A character that keeps the path from
+    being a printable value is spliced in as a $'…' word, each byte \\xHH, between two single-quoted ones -- '…'$'\\x0a''…'
+    -- so the line never breaks and bash and zsh read back the path itself. An AsIs: the text between the template's
+    own two quotes."""
+    out = []
+    for c in path:
+        if c == "'":
+            out.append("'\\''")
+        elif 0xDC80 <= ord(c) <= 0xDCFF:  # os.fsdecode's stand-in for a byte that is not UTF-8
+            out.append("'$'\\x%02x''" % (ord(c) - 0xDC00))
+        elif _unprintable(c):
+            out.append("'$'%s''" % "".join("\\x%02x" % b for b in c.encode("utf-8", "surrogatepass")))
+        else:
+            out.append(c)
+    return AsIs("".join(out))
+
+
 def shell_paths(paths):
     """G1's <path list> for its Fix line's update-index (specs-repo-git §5): each path as it stands, written by
     shell_path, space-separated, after the line's --, so git reads no name opening with - as an option and, update-index
@@ -599,6 +1041,16 @@ def artifacts(paths):
         return Shown(", ".join(paths))
     common = posixpath.commonpath([posixpath.dirname(p) for p in paths])
     return Shown("%d files under %s" % (len(paths), common or "."))
+
+
+def labelled(line, label):
+    """phase-handoff §4.1's line of a producer that offers more than one handoff: <line>'s opening "Phase handoff: "
+    written "Phase handoff (<label>): " where <label> -- the handoff's --label, one printable line -- is not empty;
+    <line> as it stands otherwise."""
+    lead = "Phase handoff: "
+    if label and line.startswith(lead):
+        return "Phase handoff (%s): %s" % (label, line[len(lead):])
+    return line
 
 
 _COMMITTED = re.compile(r"Specs repo: committed \S+ \((?:1 file|\d+ files)\) on (\S+)")
@@ -681,10 +1133,10 @@ def _spans(text):
 
 
 def placeholder(tid, start):
-    """The placeholder of T[tid] -- or of TAIL_T[tid] where T holds no <tid> -- that is <start>, or the one placeholder
-    it begins — any key fill() takes for that template, an alternation's whole text and the placeholders inside its
-    alternatives included. ValueError where none, or more than one, matches."""
-    spans = _spans(T[tid] if tid in T else TAIL_T[tid])
+    """The placeholder of T[tid] -- or of TAIL_T[tid], else PH_T[tid], where T holds no <tid> -- that is <start>, or the
+    one placeholder it begins — any key fill() takes for that template, an alternation's whole text and the
+    placeholders inside its alternatives included. ValueError where none, or more than one, matches."""
+    spans = _spans(T[tid] if tid in T else TAIL_T[tid] if tid in TAIL_T else PH_T[tid])
     if start in spans:
         return start
     found = sorted({s for s in spans if s.startswith(start)})
@@ -746,7 +1198,7 @@ def _render(t, values, used, root):
 
 
 def fill(template_or_id, values):
-    """Render a template (or the one T, else TAIL_T, names by that id) with <values>, keyed by placeholder as the
+    """Render a template (or the one T, else TAIL_T, else PH_T, names by that id) with <values>, keyed by placeholder as the
     template writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or
     ", …" straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
     not opening "[SEC#", kept without its brackets where every placeholder in it has a value that is not None and
@@ -760,7 +1212,7 @@ def fill(template_or_id, values):
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
     placeholder reaches a user; so does a TAIL_T id whose template holds a bare N, which fill_count() renders. A
     template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's."""
-    t = T.get(template_or_id, TAIL_T.get(template_or_id, template_or_id))
+    t = T.get(template_or_id, TAIL_T.get(template_or_id, PH_T.get(template_or_id, template_or_id)))
     if template_or_id not in T and template_or_id in TAIL_T and _BARE_N.search(t):
         raise ValueError("fill: %s's count is a bare N; render it with fill_count" % template_or_id)
     if "; …" in t:
@@ -882,4 +1334,26 @@ def tail_pins(texts):
             failures.append("%s: no prefix of TAIL_SOURCES begins this id" % tid)
         elif _collapse(text) not in sources.get(name, ""):
             failures.append("%s: not found in %s" % (tid, name))
+    return failures
+
+
+def ph_pins(ph, addressing=""):
+    """One failure per PH_T template its reference does not hold -- workflows-core:phase-handoff, <ph>'s text, for a
+    rom., bc. or hand. id; workflows-core:addressing, <addressing>'s, for a loc. id (§3's *A not-found stop looks on the refs
+    first*) -- each compared whitespace-collapsed on both sides, as pins() compares T's, a table cell's \\| read as |.
+    A template whose id T or TAIL_T holds too fails, since fill() takes theirs, and so does one whose id opens with none
+    of the gates' and the handoff's prefixes (rom., bc., loc., hand.)."""
+    failures = []
+    source = _collapse(ph.replace("\\|", "|"))
+    loc = _collapse(addressing or "")
+    for tid, text in PH_T.items():
+        if tid in T or tid in TAIL_T:
+            failures.append("%s: T or TAIL_T holds this id too, and fill() takes theirs" % tid)
+        elif not tid.startswith(("rom.", "bc.", "loc.", "hand.")):
+            failures.append("%s: no gate's prefix begins this id" % tid)
+        elif tid.startswith("loc."):
+            if _collapse(text) not in loc:
+                failures.append("%s: not found in addressing.md" % tid)
+        elif _collapse(text) not in source:
+            failures.append("%s: not found in phase-handoff.md" % tid)
     return failures

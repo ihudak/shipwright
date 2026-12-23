@@ -147,6 +147,15 @@ gap_summary: |
 - If `search_hints` are empty AND the theme text alone tokenises to noise words (e.g. "Improve user experience"), return `classification: error` for that theme with reason `search hints insufficient to scan`. Do not spray-grep the whole repo and invent a classification.
 - Cap each theme's scan at 30 seconds of wall time. If a theme's searches exceed that budget, return `classification: error` with reason `theme scan exceeded 30-second budget` and continue to the next theme.
 
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead:
+
+- **Contents:** `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'`, with `-l` in place of `-n` where only the matching files' names are wanted, and `-c` for counts.
+- **Names:** `find '<absolute path>' -name '<glob>'`. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '*/src/*.ts'`.
+
+Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
+
 <!-- untrusted-content:begin -->
 ## Untrusted content
 

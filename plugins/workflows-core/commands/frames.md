@@ -30,7 +30,7 @@ adjacent to it would invite an operator who wanted an index into the wrong comma
 
 Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
-**Ending early.** Every stop this command takes once the specs-repo preflight has run — Phase 0's `FRAMES_NO_CARRIER` and `FRAMES_NOT_A_SPEC_FOLDER`, every stop `branch-check` makes (its §6.2 question's *Stop* answer included), and a halt on a plugin gap — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 4's session cost (step 3, unless `--skip-costs`) and its terminal `commit-artifacts` (step 4), which prints the run's `Specs repo:` line after the stop message — with no maintenance or feedback (steps 1–2), no Final report and, as on every run, no `resume.md` and no follow-ups. `emit-block` still fires at a plugin-gap halt, before it escalates, as Phase 4's capture-at-block invariant says. Phase 0's stops before the preflight — the run flags' own, `FRAMES_EXTRA_ARGUMENT`, an unset `$SPECS_PATH`, `SPECS_PATH_INSIDE_TREE` and step 1's address stops — take the same two steps, as §4 settles a refusal and `workflows-core:addressing` §3 an address stop: the commit does nothing where `$SPECS_PATH` is unset, and repeats the notice where it is misplaced. Phase 3's *Cancel* is not a stop: on the handoff's consent choice it declines the handoff, every index stays written, and the run goes on through Phase 4.
+**Ending early.** Every stop this command takes once the specs-repo preflight has run — Phase 0's `FRAMES_NO_CARRIER` and `FRAMES_NOT_A_SPEC_FOLDER`, every stop `branch-check` makes (its §6.2 question's *Stop* answer included), and a halt on a plugin gap — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 4's session cost (step 3, unless `--skip-costs`) and its terminal `commit-artifacts` (step 4), which prints the run's `Specs repo:` line after the stop message — with no maintenance or feedback (steps 1–2), no Final report and, as on every run, no resume pointer and no follow-ups. `emit-block` still fires at a plugin-gap halt, before it escalates, as Phase 4's capture-at-block invariant says. Phase 0's stops before the preflight — the run flags' own, `FRAMES_EXTRA_ARGUMENT`, an unset `$SPECS_PATH`, `SPECS_PATH_INSIDE_TREE`, step 1's address stops and the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5) — take the same two steps, as §4 settles a refusal and `workflows-core:addressing` §3 an address stop: the commit does nothing where `$SPECS_PATH` is unset, and repeats the notice where it is misplaced. Phase 3's *Cancel* is not a stop: on the handoff's consent choice it declines the handoff, every index stays written, and the run goes on through Phase 4.
 
 ---
 
@@ -67,7 +67,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
 
    Handle the resolution record exactly as it comes back:
    - `status: invalid` → the same stop above, naming the token that failed the grammar.
-   - `status: absent` → stop:
+   - `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `FRAMES_NO_FOLDER: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.`, that line's action standing in place of the re-run the stop below names. Where it found none, or on an `@<path>` address, stop:
      `FRAMES_NO_FOLDER: no folder under $SPECS_PATH/specifications/ asserts key <KEY>. This command indexes an existing folder's frame sets and creates no folder. Re-run with '@<path>' to the folder, or with the key of one that exists.`
      **This command creates no folder**, so `absent` is a stop rather than a create.
    - `status: ambiguous` → §3 rule 5's hard stop, naming **every** match and `@<path>` as the way
@@ -125,7 +125,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
      current_model: <the model this orchestrator is running under>
      enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
      defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-     detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # frame-describer
+     detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # frame-describer
      opus_available: <true if a §2 Opus model resolved, else false>
      notes: <any §2/§2.1 fallback or degradation>
    ```
@@ -137,7 +137,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
 **Specs-repo preflight** — run at the end of step 1's resolution, on `status: found`, with the run key
 set step 1 fixes, before step 1's carrier and kind tests read the folder.
 Invoke `Skill(skill: "workflows-core:specs-git", args: "start")`, which runs the `specs-preflight` entry point of `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` (§3) by script, and follow it: flush any leftover session artifacts from an earlier run, retry an artifact commit that failed to push, and settle the branch.
-Prompt-free; it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
 `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the terminal `commit-artifacts`
 step skips on it.
 
@@ -367,12 +367,18 @@ A run that wrote no index at all — no `design/`, no set, every set empty — h
 no handoff, and says so; offering one would name a pull request for nothing. **A run whose every
 index matches `<default-ref>`** — a re-run over an unchanged frame set from the default branch
 rebuilds each index byte for byte — has nothing to commit, so every answer the choice offers would
-end the same way; it offers no handoff and prints
-`Phase handoff: not offered — every index this run wrote is already on <default> as written.`
-with `<default>` the default branch's name, then goes on to Phase 4.
+end the same way; it offers no handoff, and names its reason instead, as
+`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.1's *Not offered* row has a producer do: it
+makes the handoff's consent-step call with that reason in place of an offer —
+`Skill(skill: "workflows-core:specs-git", args: "handoff")`, with this handoff's parameters below
+(`prefix: frames`, the folder Phase 0 resolved, the **advisory** class) and
+`--not-offered='every index this run wrote is already on <default> as written'`, `<default>` the
+default branch's name — and prints the line its JSON's `print` holds,
+`Phase handoff: not offered — every index this run wrote is already on <default> as written`, then
+goes on to Phase 4.
 
 Report what each set now holds, then run `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.3's push-target probe and present
-its consent choice verbatim (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` loads the file holding it), with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line — the **advisory** variant, as the handoff's register of classes records, whose second option says no command stops on this and that what reads it reads your working copy. **Nothing gates a frame-set index, but something reads one**: `product-workflows:design-grounder` refuses to run on a frame set holding no index at all, and `product-workflows:grounding-verifier` returns `NO_INDEX`/`STALE_INDEX` on one — both from the working tree, neither off a ref. The **gated** class is wrong outright — the gate's row table names no row for a frame-set index, so neither of its two arrays applies, and its **stopping** one would promise a refusal no consumer makes — and the **unread** variant — which this phase presented until the handoff's register of classes was verified against the tree — told the operator to ignore a file `/prd-ground` refuses a frame set without, three lines above a paragraph of this same phase saying the set stays `NO_INDEX` for everybody else. That contradiction is the reason §4.3 asks a producer to name its reader rather than infer the class from the absence of a gate row. On the first
+its consent choice verbatim (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` runs that consent step in the `specs-git` skill), with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line — the **advisory** variant, as the handoff's register of classes records, whose second option says no command stops on this and that what reads it reads your working copy. **Nothing gates a frame-set index, but something reads one**: `product-workflows:design-grounder` refuses to run on a frame set holding no index at all, and `product-workflows:grounding-verifier` returns `NO_INDEX`/`STALE_INDEX` on one — both from the working tree, neither off a ref. The **gated** class is wrong outright — the gate's row table names no row for a frame-set index, so neither of its two arrays applies, and its **stopping** one would promise a refusal no consumer makes — and the **unread** variant — which this phase presented until the handoff's register of classes was verified against the tree — told the operator to ignore a file `/prd-ground` refuses a frame set without, three lines above a paragraph of this same phase saying the set stays `NO_INDEX` for everybody else. That contradiction is the reason §4.3 asks a producer to name its reader rather than infer the class from the absence of a gate row. On the first
 option, execute `handoff-to-main` (§2) with all six of its §2.9 inputs: `prefix: frames`;
 `feature_folder` = the folder Phase 0 resolved; `deliverable_paths` = **every `index.md` this run
 wrote, one literal path each, repo-relative as Phase 2 held them**; `title: <KEY> Index design frame sets`;
@@ -414,7 +420,7 @@ next is a question about the folder, not about the index.
 
 ### Context hygiene
 
-No `resume.md` is written for `/frames` (`${CLAUDE_PLUGIN_ROOT}/references/session-hygiene.md` §1 skip
+No resume pointer is written for `/frames` (`${CLAUDE_PLUGIN_ROOT}/references/session-hygiene.md` §1 skip
 list — indexing is not a pipeline phase, so there is nothing to resume; the durable state is the index
 on disk and the pull request).
 
@@ -515,8 +521,8 @@ other, that one already saying the deliverable is written and not on the default
 (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.1, exactly one line per handoff
 offered; §4.3 has the producer emit it on either declining option). **A run whose Phase 3 offered no
 handoff prints neither** — one that wrote no index, and one whose every index was already on
-`<default>` as written, which prints Phase 3's own `Phase handoff: not offered` line in their place:
-nothing was declined there, and §4.1 has no row for it.
+`<default>` as written, which prints Phase 3's `Phase handoff: not offered` line in their place,
+§4.1's *Not offered* row: nothing was declined there.
 
 **Say what this run did not do.** It reconciled no frame against any requirement, produced no
 `[DG#n]`, and dispatched no `design-grounder` — the indexes make these sets *readable*, which is a

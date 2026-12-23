@@ -11,6 +11,7 @@ This file holds parts `core` and `branch-prefix`.
 Every rule name in `escalation-rules`, with the part that holds it; `core` comes with every part. Load a part with `Skill(skill: "workflows-core:reference", args: "escalation-rules <part>")`, unless it is already in this conversation word for word.
 
 - `§0 — Array shape: two to four options, and the free-text option is the harness's` → `core`
+- `A question's own text has a limit` → `core`
 - `Choice lists are presented verbatim` → `core`
 - ``The `(Recommended)` marker is unconditional`` → `core`
 - `When a choice list fires` → `core`
@@ -100,6 +101,15 @@ question instead. A plain-text question may still name its own way out in the qu
 (`…, or type cancel`), as the *Branch prefix undetected* identity variant does, and needs no array
 for it.
 
+### A question's own text has a limit
+
+`AskUserQuestion` refuses a question of more than about 2,000 characters, so a rule that puts content in *the question's own text* — a play-back, a list of findings, a conflict quoted whole — is kept by fitting the content, never by asking a question the tool refuses or by moving the content into prose printed before it. Count the text before the call and keep it under 1,900 characters. Where it does not fit, take the first of these that does:
+
+1. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
+2. **One line per item, with the whole text in a file.** Write the content to a file where the run keeps its temporary files, or name the artifact where it is already written there, and give in the question the file's absolute path and one line per item: its id and what it says happens. Split those lines by step 1 where they need it, over more than one call where four questions do not hold them.
+
+**No item is dropped, and none is replaced by a count.** *"62 test cases"* asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
+
 ## Choice lists are presented verbatim
 
 **A choice list written into a command phase is presented to the user verbatim. Its options, their
@@ -178,7 +188,7 @@ This rule binds every command in the family — this plugin's own and those of e
 
 `choices: ["Use `<fallback>` (default for this command)", "Use my initials (you'll be prompted for them)"]`
 
-Used by every branch-creating command (`/implement`, `/fix`, `/document` (keyed mode only — a direct-mode run creates no branch), `/docs-profile`, `/docs-init`, `/docs-brand` standalone, `/docs-write`, `/docs-verify`, `/docs-capture`, `/upgrade`, `/vuln`, and `/promote-decisions` for its branch in the architecture repository) when the `branch-naming.md` §2 identity ladder — `$GIT_USER_INITIALS`, `git config user.initials`, then inference from existing branches — yields nothing. `<fallback>` is that command's own default (`feat/`, `docs/`, `fix/`, `chore/`).
+Used by every branch-creating command (`/implement`, `/fix`, `/document` (keyed mode only — a direct-mode run creates no branch), `/docs-profile`, `/docs-init`, `/docs-brand` standalone, `/docs-write`, `/docs-verify`, `/docs-capture`, `/upgrade`, `/vuln`, and `/promote-decisions`, `/apply-decisions` and `/init-architecture` for their branches in the architecture repository) when the `branch-naming.md` §2 identity ladder — `$GIT_USER_INITIALS`, `git config user.initials`, then inference from existing branches — yields nothing. `<fallback>` is that command's own default (`feat/`, `docs/`, `fix/`, `chore/`).
 
 **Identity variant.** When the value is filling an **identity** placeholder in a convention documented by the repo itself (`<your-name-or-initials>`, `<user>`, …), the fallback choice is omitted — a generic prefix is not a name, and the documented convention requires a real identity — and so is the picker: an answer that is text with no default is asked in plain text, its way out named in the question (§0, *A selection carries no text*), as `branch-naming.md` §2.5 asks it, in one prompt whose opening line names the convention:
 

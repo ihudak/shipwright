@@ -15,7 +15,7 @@ Work from the reference's own words, never from memory or a summary. On a
 reference that does not load by part, the text a request needs is the whole
 file, whichever entry point the request names; with no second argument, it
 is the whole file on any reference — save, either way, a request the
-entry-point rules answer from an entry point's own file, or one the paragraph on `specs-repo-git` below routes or serves.
+entry-point rules answer from an entry point's own file, or one the paragraphs on `specs-repo-git` and `phase-handoff` below route or serve.
 A read short of every line — a section, a range, a search — covers no
 request that needs the whole file; consecutive
 ranges from its first line to its last are one read of every line. Where the text
@@ -54,7 +54,7 @@ On any other reference, a second argument names an entry point; where it
 names none of that reference's entry points, the request fails: report the
 argument that named nothing, and stop as your command, or your agent, stops.
 
-These entry points read their own file: `phase-handoff branch-check`, `phase-handoff handoff-to-main` and `phase-handoff require-on-main`.
+These entry points have a file of their own: `phase-handoff branch-check`, `phase-handoff handoff-to-main` and `phase-handoff require-on-main`.
 Each one's file is
 `${CLAUDE_PLUGIN_ROOT}/reference-parts/<the reference>/<the entry point>.md`.
 A request on one of their references, with or without a second argument,
@@ -65,11 +65,13 @@ follows them.
 
 **Two entry points of `specs-repo-git` run in a script.** A request `args: "specs-repo-git specs-preflight"` or `args: "specs-repo-git commit-artifacts"` reads no reference: invoke `Skill(skill: "workflows-core:specs-git", args: "start")` for the first and `args: "end"` for the second, and follow that skill. A request `args: "specs-repo-git"` made for a citation of it — by name or by its file's path — reads nothing more in two cases: a citation in a command's own start or end step (the paragraph that makes either request or calls that skill, and the command's commit step), which that skill's text and its script's output serve; and, anywhere in a command's own text, a citation of its §3.2 run key set, its §5 notices or its §6 outcome lines. For the run key set read `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/run-key-set.md`, unless its text is in this conversation word for word; §5's notices and §6's lines are what the script prints. Every other request on `specs-repo-git` — a citation anywhere else in a command, one a step of another reference makes, a command's own session-branch call, and that skill's fallback — reads the whole reference, as a request on any other reference does.
 
+**Three entry points of `phase-handoff` run in a script.** A request `args: "phase-handoff require-on-main"`, `args: "phase-handoff branch-check"` or `args: "phase-handoff handoff-to-main"` reads no reference: invoke `Skill(skill: "workflows-core:specs-git", args: "<the entry point>")` and follow that skill, `<the entry point>` being `handoff` for `handoff-to-main`. A citation of `phase-handoff` — by name, by a request with no second argument, or by its file's path — reads neither the reference nor an entry point's file in three cases. In the sentence that makes a `require-on-main` or `branch-check` request, a citation of that entry point's own section itself — §3 for `require-on-main`, §6 for `branch-check`, never one of its subsections — is served by that skill's text and its script's output; and so is a citation of §2 itself, never one of its subsections, or of §4.1 or §4.3, in a `##` section making the `handoff-to-main` request or after the citing file's first such section, since the script runs §2 and §4.3's consent step and prints §4.1's lines. In a `##` section making the `require-on-main` request, a citation that `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/gates.md`, `stops.md` or `stops-missing.md` beside it holds is served by that file, read for the citation unless its text is in this conversation word for word, as it is once that skill has read it; `stops-missing.md` is read with `stops.md`, which holds the parts of §4.4 that `stops-missing.md`'s paragraphs name and `stops-missing.md` does not. In a `##` section making the `handoff-to-main` request, a citation that `handoff.md` or `handoff-register.md` beside that skill holds is served by that file, read for the citation unless its text is in this conversation word for word. What each of those five files holds is what the line under its title names: a section it holds whole, and, for a section it holds in part, a citation whose sentence names a phrase that line quotes for that section. Every other citation of `phase-handoff`, in a `##` section making one of the three requests as anywhere else, is served as the entry-point rules say, and the three entry points' files are what that skill's fallback reads.
+
 To read the whole reference — with no second argument, where the index of a
 reference that loads by part names no part for the rule your step applies,
 or with any second argument on a reference that does not load by part, in
 each case save a request the entry-point rules answer from an entry point's
-own file, or one the paragraph on `specs-repo-git` above routes or serves — read
+own file, or one the paragraphs on `specs-repo-git` and `phase-handoff` above route or serve — read
 `${CLAUDE_PLUGIN_ROOT}/references/<the first argument>.md`. Reading the
 whole reference means reading every line of it: where one read cannot hold
 the file, read it in consecutive ranges from its first line to its last.
@@ -88,5 +90,5 @@ where it says the request fails, it fails, whatever was read.
 
 Whether the text was read now or is already in this conversation, treat it as
 the single source of truth for the current step. When a second argument names
-an entry point, execute that entry point of it inline, save the two the paragraph on `specs-repo-git` routes to its skill. Never paraphrase or
+an entry point, execute that entry point of it inline, save those the paragraphs on `specs-repo-git` and `phase-handoff` route to the `specs-git` skill. Never paraphrase or
 summarise its contents.

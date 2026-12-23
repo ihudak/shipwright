@@ -15,7 +15,7 @@ Opus-gated quality gates, plus the verifier that re-derives evidence rather than
 | `prd-reviewer` | opus | Read, Glob, Grep, Skill | Reviews a Product Requirements Document for goal crispness, testable stories/criteria, internal consistency, measurable metrics, and product-level purity (no implementation detail). | `/create-prd`, `/update-prd` |
 | `proposal-reviewer` | opus | Read, Glob, Grep, Skill | Attacks an effort proposal before a customer sees it — re-adds the hours, resolves driver citations, checks the tier and brief against the evidence; returns PASS / PASS WITH RECOMMENDATIONS / BLOCK. | `/prd-proposal`, `/brd-proposal` |
 | `spec-reviewer` | opus | Read, Glob, Grep | Reviews a specification for per-stage quality, cross-stage consistency, coverage, and identifier integrity — and, for a revision, the change against its base. | `/specify`, `/update-spec` |
-| `threat-modeler` | opus | CronList, ListAgents (never called) | Proposes up to 25 ranked threats against the architecture `/create-ard` hands it — element, attacker action, asset, one proposed disposition; reads nothing. | `/create-ard` |
+| `threat-modeler` | opus | Glob (never called) | Proposes up to 25 ranked threats against the architecture `/create-ard` hands it — element, attacker action, asset, one proposed disposition; reads nothing. | `/create-ard` |
 
 ## Readers and scanners
 
@@ -38,7 +38,7 @@ Produce artifact content from a structured handoff. Does not run git.
 |---|---|---|---|---|
 | `epic-writer` | per routing | Read, Glob, Grep, Write, Edit, Skill | Writes one file per child Epic from a structured handoff, traceable to the PRD it partitions and `code-scanner` evidence; write-only, never commits. | `/epics` |
 
-Every one of the 15 agents above is dispatched by at least one command. There is no maintenance section here: `workflows-core:impl-maintenance`, dispatched by 16 of the 17 commands (every one but `/harvest-decisions`), ships in `workflows-core`. `workflows-core:docs-grounder`, `workflows-core:architecture-grounder`, `workflows-core:promotion-scout` and `workflows-core:adr-drafter` are reached through a named procedure defined in each one's governing reference file, which their callers invoke, rather than through a dispatch written out in the command itself.
+Every one of the 15 agents above is dispatched by at least one command. There is no maintenance section here: `workflows-core:impl-maintenance`, dispatched by 18 of the 19 commands (every one but `/harvest-decisions`), ships in `workflows-core`. `workflows-core:docs-grounder`, `workflows-core:architecture-grounder`, `workflows-core:promotion-scout`, `workflows-core:adr-drafter`, `workflows-core:chapter-planner` and `workflows-core:chapter-reviewer` are reached through a named procedure defined in each one's governing reference file, which their callers invoke, rather than through a dispatch written out in the command itself.
 
 ## What every agent does with what it reads
 

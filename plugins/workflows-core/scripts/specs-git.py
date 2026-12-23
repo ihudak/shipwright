@@ -21,10 +21,30 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs "<value>" specs-root-check
   specs-git.py --specs "<value>" start --command /<name> [--key <K>]... [--commit-key <K>] [--register-rebuild <path>]
                [--rerun] [--resume] [--budget <seconds>] [--started <stamp>, with --rerun or --resume]
+               [--ended <stamp>]...
   specs-git.py --specs "<value>" end --command /<name> [--commit-key <K>] [--register-rebuild <path>] [--no-preflight]
                [--misrooted-stdin] [--session-branch-created <sha7>] [--declined <p>]... [--declined-from <file>]...
                [--resume] [--started <stamp>]
                [--superseded] [--profile full|no-resume|refusal|none]
+  specs-git.py --specs "<value>" require-on-main --command /<name> [--started <stamp>] --path=<p> [--prefix <pfx>]...
+               [--no-repair | --repair | --repair-declined] [--misrooted-stdin] [--ended <stamp>]...
+  specs-git.py --specs "<value>" branch-check --command /<name> [--started <stamp>] --folder=<f>... [--prefix <pfx>]
+               [--reuse-later] [--misrooted-stdin] [--ended <stamp>]... [--switch <branch>, with --prefix]
+  specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
+  specs-git.py --specs "<value>" locate --command /<name> --key <K> [--kind brd|prd|epic] [--started <stamp>]
+               [--no-fetch] [--misrooted-stdin]
+  specs-git.py --specs "<value>" handoff prepare --command /<name> [--started <stamp>]
+               --class gated-stopping|gated-fallback|advisory|unread --prefix <pfx>
+               (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--recorded-branch <b>]
+               [--not-offered=<reason>] [--misrooted-stdin]
+  specs-git.py --specs "<value>" handoff answer --command /<name> [--started <stamp>] [--label=<the handoff>]
+               --option 1|2|3 [--path=<p>]... [--paths-from=<file>]... [--later] [--not-run=<reason>]
+  specs-git.py --specs "<value>" handoff act --command /<name> [--started <stamp>] --prefix <pfx>
+               (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>]
+               [--recorded-branch <b>, with --effect-started] [--effect-started] [--path=<p>]... [--paths-from=<file>]...
+               [--inputs-from=<file>] --message-file=<file> [--misrooted-stdin] [--ended <stamp>]...
+  specs-git.py --specs "<value>" handoff pr --command /<name> [--started <stamp>] --branch <b>
+               --mode new|earlier|reused --title <title> --body-file <file> [--label=<the handoff>] [--misrooted-stdin]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -48,7 +68,8 @@ redacted, or with --undo, that file written back as HEAD holds it where the reda
 run's start recorded, redacted. declined appends paths to the run's state record (specs_git_state.py, one file per session and command, outside
 every repository), creating the record where the command's start never ran. handoff-stage, handoff-commit and
 handoff-diff are phase-handoff's path work over a handoff's declared paths: §2.3's staging and its account of every
-declared path, §2.4's commit by pathspec and its index restore, and the two-dot or three-dot diff §2.2 and §2.3 test.
+declared path -- one an ignore rule hides staged with add -f, its rule named [M7] -- §2.4's commit by pathspec and its
+index restore, and the two-dot or three-dot diff §2.2 and §2.3 test.
 Every path command here takes its paths as data -- each --path=<path> (the = form, so a path opening with - is never
 read as an option), then each NUL-terminated entry of each --paths-from file -- and hands them to git as :(literal)
 pathspecs in an argument list, never in a shell word, so a name a customer or a designer gave a file, holding a space,
@@ -67,8 +88,40 @@ rejected as non-fast-forward, in a call of its own: it runs session-branch.py's 
 row it gives -- for end, end's object, the record removed; for start, the row in its Specs preflight: form and the
 next call. In session-branch mode (specs-repo-git §8) start and end run session-branch.py's commit, lift and put-back
 in process: start wraps each move of the checkout in lift and put-back and ends the preflight with put-back, end
-commits on the session branch and pushes it, and neither hands out a replay. The state, lines and tail modules load
-only for the subcommands that need them, so a copy of this script without them still runs the primitives above.
+commits on the session branch and pushes it, and neither hands out a replay. A start's --ended stamps answer its
+question: a first start's, asked before it saves anything, and a --rerun's, asked before each move of the checkout it
+makes where another run of the session is open on HEAD's branch (specs-repo-git §3.5). require-on-main is
+phase-handoff §3's gate on one gated path, read for the run whose record --started names (specs_git_handoff.py) --
+where it names none, as with no record, a line opening its print saying so (§3.7): the
+row of §3.3 that holds, with what it prints and, on row C, the repair's question, which it asks no one; its
+--repair call, the question's first option, makes row C's repair -- asking first where another run of the session is
+open on HEAD's branch -- and returns the re-test, and its --repair-declined call, the second, row C's stop.
+branch-check is phase-handoff §6's check of the branch the run stands on, read for the run whose record --started
+names (specs_git_handoff.py) -- where it names none, as with no record, a line opening its print saying so (§6.3):
+§6.2's reuse question, which it asks no one, else §6.1's stop for each root its
+--folder= values lie under where HEAD's plugin branch is behind the default branch there; its --switch call, the
+question's first option, switches to the branch the question named -- asking first where another run of the session
+is open on HEAD's branch -- and returns §6.1's read of it. ignored is
+phase-handoff §4.4's read of a copy an ignore rule hides: for each path given, a copy of which stands untracked in the
+repository at --specs and an ignore rule hides, the rule that does. locate is workflows-core:addressing §3's *A
+not-found stop looks on the refs first*: where the folder of --key is on the refs -- HEAD's commit, the default branch
+at origin after a capped fetch of it, the local default branch, or another branch -- read by resolve-key's filter on
+each ref's tree, and the one line a not-found stop prints. handoff prepare is phase-handoff §4.3's consent step for
+the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, then the consent
+array of --class, in an ask it asks no one -- no question about another open run, which act asks before its move --
+and the handoff's entry in the record's handoff_consent under --label; with --not-offered, §4.1's Not offered line
+alone. handoff answer records the option the user picked in that entry. handoff act is phase-handoff
+§2's handoff-to-main on that answer, 1, for the same run and label: §2.1's gate, §2.2's branch, and the switch or cut
+onto it -- asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*) --
+marking that entry acted and recording the branch in the record's handoff_branches; then §2.3's stage, §2.4's commit
+with the run's --message-file and §2.5's push, capped, or §2.3's *Nothing staged*, and §4.1's line of the row it ends
+on, save where §2.6 runs, whose call, handoff pr, it names in next, recording beside the branch what that call's line
+carries -- or, where the disk refused that record, naming no call there, its reason the line's. handoff pr is phase-handoff §2.6 for that branch: B78's probe, capped, then, where none answers for it, gh auth
+status and gh pr create with the run's --title and --body-file, and the one line of §4.1's row it reaches, the
+clauses act recorded in it. The sibling modules (state,
+lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
+primitives above: specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, handoff, and where a
+start --rerun reaches a move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
@@ -79,7 +132,8 @@ landing refused is kept as a held commit under refs/workflows/held/, listed in t
 --git-path workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits
 again, and --drop-held <sha7> drops one, its files left as they stand.
 
-tail runs one call of TAIL-G1's end-of-run tail, and loads all three modules, the tail module being specs_git_tail.py:
+tail runs one call of TAIL-G1's end-of-run tail, and loads the state and lines modules and the tail module,
+specs_git_tail.py:
 <call> is one of its CALLS, run where its BUILT holds it; its input is one JSON object in UTF-8, read from --input's
 file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
 outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp
@@ -111,23 +165,37 @@ it can be -- a record list it cannot delete being the error; it writes nothing i
 cost-relocate moves the pending cost files the user chose into the PRD directory's cost files, by cost-emission §9,
 each file deleted once its entries stand there; it records no member. tail resume is session-hygiene §1's Location for
 the resume pointer, its input the pointer's whole text, which the run composed: it is written, redacted by
-redact_text over the whole body, with a final line end where it has none, over the pointer standing in
-<PRD-dir>/dev-workflows/resume.md -- the parent PRD's directory for an Epic -- through the tail module's _write_entry,
+redact_text over the whole body, with a final line end where it has none, to a new file of the run's own,
+<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md -- the parent PRD's directory for an Epic -- through the tail module's
+_write_entry, created and never overwritten, so a name that already stands is a failed write; no other file there is
+changed or removed;
 and a line diff names every line the redaction changed or removed, by number, in the result; where the run resolved no folder, or the folder is not
 a directory there, it writes and prints nothing, and where SPECS_PATH is unset or not writable, or the write fails or
 is refused, it prints that reference's could-not-persist line.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
-where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
-take is never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but start, end, replay,
-land and tail writes the working tree, the index or a ref -- tail only files, through the tail module's _write_entry --
-save handoff-stage, which writes the index (update-index over the declared paths), and handoff-commit, which commits
-them on HEAD's branch and restores the index. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
+where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end, tail,
+require-on-main, branch-check, locate and handoff take is never checked first, so empty, a file or a subdirectory each reaches
+it.
+Nothing here but start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files,
+through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
+paths, and add -f over a declared path an ignore rule hides), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
+makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
+--switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it, as
+handoff prepare's does, where the run's start could not fetch; handoff prepare and handoff answer write the run's
+record; handoff act writes the run's record,
+ends the protections its moving question's answer names, makes §2.2's switch or cut of the specs checkout, then
+§2.3's stage, §2.4's commit, §2.5's push of the branch to origin, and, where nothing is to commit on a branch it cut,
+the switch back and branch -d (§2.3). Output
+is one JSON object
+on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
-and the run continues. start exits 2 only before it saves its record, its first write; after it, a failure is exit 0
-with error set and the pre.stopped line, the record saved at the stage it reached. end exits 2 only before its first
-write to the repository; after it, a failure is exit 0
+and the run continues. start exits 2 only before its first write: the first of the writes start's docstring
+names immediately before it saves its record, or that save. After it, a failure is exit 0 with error set and the
+pre.stopped line, the record saved at the stage it reached: where the failure came before that save, in a file of the
+run's own, the writes made standing -- and where the disk refuses that save too, started is null, no record of the run
+standing. end exits 2 only before its first write to the repository; after it, a failure is exit 0
 with error set and the end.stopped line, and the record stays for end --resume. replay exits 2 only before it finds
 its record; after it, a failure is exit 0 with error set and the stopped line, and the record stays as it stood; a
 replay a signal ended prints nothing and ends by that signal, the record as it stood for the --timed-out call. land
@@ -138,7 +206,25 @@ exit 0 with error set, --retry-held printing beside it what it had done; where a
 keeps its journal entry for end --resume or the next preflight's held stage, which finish it only where its move is
 verified. snapshot exits 2 only before it prints. tail exits 2 only before its first write: on a usage error, an
 input it cannot read or one its call does not take among them, or a record its attempt could not be saved in; after
-it, a failure is exit 0 with error set.
+it, a failure is exit 0 with error set. require-on-main writes nothing but with --repair: it exits 2 on a usage error
+and where no session id is set, and otherwise 0, its row in its JSON; --repair exits 2 only before its first write --
+a protection its answer ends, the run's record, or a move -- and after it returns its row, save where a signal ends
+the call, as one ends a capped call: a capped pull it ends, or a read a signal recorded meanwhile ends (exit 2, the
+signal named). branch-check writes nothing but with --switch: it exits 2 on a usage error, where no session id is
+set, and on a git failure, and otherwise 0, its stops in its JSON; --switch exits 2 only before its first write -- a
+protection its answer ends, or the switch -- and after it, the record of the switch included (gate_switched, a
+refused one named in a line), returns its JSON, save where a signal ends the call. ignored
+writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0. locate writes
+nothing but its fetch, needs no session id and reads no record but the one --started names: it exits 2 on a usage
+error, and before its fetch where no default branch can be named or git fails; past its fetch a read that fails is
+named in its line and it exits 0, save where a signal ends the call. handoff exits 2 on a usage error, where no session
+id is set, and where the session holds no record of the run (--started naming none, or none given and none of
+--command held), each before it reads anything of the repository; prepare exits 0 past its first write -- its fetch
+or the record -- a record the disk refuses named in error; act exits 2 on a usage error -- a label holding no answer 1 among them, and a --paths-from or --inputs-from
+file it cannot read -- and past its consent check exits 0, a failure before its move its Gate failed row (R-AC), a
+record the disk refuses named in error, save where a failure it did not foresee, or a signal outside its push, ends it
+past its acted mark; answer exits 2 on a usage error -- a --paths-from file it cannot read among them -- and 0 past
+its record's save.
 """
 
 import argparse
@@ -204,7 +290,8 @@ def status(root):
     quoted; a rename or copy record carries its original path as a second field, consumed with it --
     and, where the record is a rename (R in either status column: the index's, or the working tree's for
     an intent-to-add file) and that original is OTHER, listed in OTHER too, so G1 names, and its Fix line
-    commits, both halves of the user's rename."""
+    commits, both halves of the user's rename. A transient path (session-branch.py's transient, §2.1 step 1) is in
+    neither list."""
     fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
         "utf-8", "surrogateescape").split("\0")
     artifact, other = set(), set()
@@ -220,6 +307,8 @@ def status(root):
             i += 1  # the original path, which is no record of its own
             if "R" in record[:2] and original and not sb.classify(original):
                 other.add(original)  # its removal, staged or in the working tree, is the user's as much as the new path
+        if sb.transient(path):
+            continue  # a tail write's temporary file, left by a process killed part way: in neither list
         (artifact if sb.classify(path) else other).add(path)
     return {"artifact": sorted(artifact), "other": sorted(other)}
 
@@ -360,16 +449,30 @@ def _declared(paths, files=(), unread=None):
     return out
 
 
-def handoff_stage(root, declared):
+def _hidden_rules(root, paths):
+    """specs_git_handoff.ignored's read over <paths>, for handoff_stage's step 4: {path: <source>:<line>:<pattern>} for
+    each an ignore rule hides. The module is loaded only here, where a declared path is otherwise unaccounted for, so
+    a copy of this script without it still stages; where it cannot be loaded, or its read fails, no rule is read and
+    each such path stays unaccounted, as before step 4 staged one (phase-handoff §2.3)."""
+    try:
+        return _load_module("specs_git_handoff").ignored(_handoff_host(), root, paths)
+    except NotRun:
+        return {}
+
+
+def handoff_stage(root, declared, hidden=None):
     """phase-handoff §2.3 steps 1-4 over <declared>: status -z with every untracked file, each record's path classified
     against the declared paths (a rename's or copy's original consumed with its record, as status() does), the
     declared paths it reports staged with update-index --add --remove --replace, each path passed literally after --,
     which takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder
-    become a file and a file become a folder, and every other declared path
-    accounted for only where HEAD holds it as a blob (cat-file -t). staged: what update-index was given; unaccounted:
-    the declared paths neither staged nor on HEAD as a blob -- one nothing wrote, one git ignores, a directory, an
-    absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it stands; error:
-    update-index's first line where it failed."""
+    become a file and a file become a folder, and every other declared path accounted for only where HEAD holds it as
+    a blob (cat-file -t) -- save one an ignore rule hides [M7]: the rules of those left, inside the repository, read by
+    <hidden>(root, paths) ({path: rule}; _hidden_rules where None), each path a rule hides staged with add -f by
+    :(literal) pathspec, in one call after update-index. staged: what update-index was given, then what add -f staged;
+    unaccounted: the declared paths neither staged, nor on HEAD as a blob, nor hidden by a rule -- one nothing wrote, a
+    directory, an absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it
+    stands; ignored: {path, rule} for each declared path a rule hides; ignored_error: add -f's first line where it
+    refused, none of those then staged; error: update-index's first line where it failed, nothing then staged."""
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
     fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
@@ -388,17 +491,31 @@ def handoff_stage(root, declared):
         if record[0] in "RC" or record[1] in "RC":
             i += 1  # the original path, consumed with its record
     staged = [p for p in declared if p in reported]
-    out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "error": None}
+    out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "ignored": [], "ignored_error": None,
+           "error": None}
     if staged:
         r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *staged, check=False)  # literal
         if r.returncode != 0:
             return dict(out, staged=[], error=_first_line(r, error=True))
+    left = []
     for p in declared:
         if p in reported:
             continue
         t = sb.git(root, "cat-file", "-t", "HEAD:" + p, check=False)
         if t.returncode != 0 or sb.text(t) != "blob":
-            out["unaccounted"].append(p)
+            left.append(p)
+    inside = [p for p in left if not (p.startswith("/") or posixpath.normpath(p) == ".."
+                                      or posixpath.normpath(p).startswith("../"))]
+    rules = (hidden or _hidden_rules)(root, inside) if inside else {}
+    forced = [p for p in inside if rules.get(p)]
+    if forced:  # §2.3 step 4: a deliverable an ignore rule hides is the run's to hand off all the same [M7]
+        r = sb.git(root, "add", "-f", "--", *_literal(forced), check=False)
+        out["ignored"] = [{"path": p, "rule": rules[p]} for p in forced]
+        if r.returncode == 0:
+            out["staged"] = staged + forced
+        else:
+            out["ignored_error"] = _first_line(r, error=True)
+    out["unaccounted"] = [p for p in left if p not in forced]
     return out
 
 
@@ -411,8 +528,8 @@ def _folder(root, path):
 
 
 def handoff_commit(root, declared, message_file):
-    """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 step 3 staged that git still lists as
-    staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
+    """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 staged (step 3, and step 4's add -f)
+    that git still lists as staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
     nothing under it and a path outside the repository reaches no command, save one the working tree holds as a folder
     (_folder), whose staged removal the files under it carry -- committed by :(literal) pathspec with the
     message read from <message_file> (-F), then the index restore specs-repo-git §4 step 4 gives: the paths the commit
@@ -466,8 +583,8 @@ def handoff_diff(root, declared, base, fork=False):
 
 
 def declined(command, paths, started=None):
-    """The paths the run's user declined to stage, appended (unique, in order) to the record of this session
-    and <command> -- the one <started> names (state.find; specs-repo-git §7's declined --started), else
+    """The paths the run's user declined to stage, appended (unique, in order: state.add_declined) to the record of this
+    session and <command> -- the one <started> names (state.find; specs-repo-git §7's declined --started), else
     <command>.json; a record the command's start never made is created there, marked as not started by the script,
     its started <started> where given (a derived path, P35). A record load() returns None for (another version, or
     unparsable) is overwritten and reported created: it serves no later call."""
@@ -484,11 +601,7 @@ def declined(command, paths, started=None):
         rec = state.new(command, session=session, started_by_script=False)
         if started is not None:
             rec["started"] = started
-    added = []
-    for p in paths:
-        if p not in added:
-            added.append(p)
-    rec["declined"] = rec["declined"] + [p for p in added if p not in rec["declined"]]
+    added = state.add_declined(rec, paths)  # the rule handoff answer records a decline by too
     state.save(session, command, rec, at=at)
     return {"recorded": added, "record": "found" if found else "created"}
 
@@ -2089,6 +2202,14 @@ def _resume_next(command, args, budget=None, started=None):
     (state.find, specs-repo-git §3.5) however long after it is made: past resumable's 15 minutes it starts afresh and
     takes that record over, never setting it aside; in a Bash call of its own, start's 600 s, nothing to run on a
     timeout."""
+    return {"run": _start_call(command, args, budget, started, resume=True), "timeout_ms": START_TIMEOUT_MS,
+            "on_timeout": None}
+
+
+def _start_call(command, args, budget=None, started=None, rerun=False, resume=False, ended=()):
+    """A start call as one line of shell words, every value quoted: --specs, every --key in order, --commit-key and
+    --register-rebuild as <args> hold them, --budget where <budget> is not None, --started <started>, then --rerun,
+    --resume, and one --ended for each stamp of <ended> (§3.5's answer call), in that order."""
     parts = ["--specs", args.get("specs") or "", "start", "--command", command]
     for key in args.get("keys") or []:
         parts += ["--key", key]
@@ -2099,25 +2220,70 @@ def _resume_next(command, args, budget=None, started=None):
         parts += ["--budget", "%g" % budget]
     if started:
         parts += ["--started", started]
-    run = " ".join(["python3", shlex.quote(os.path.abspath(__file__))] + [shlex.quote(p) for p in parts + ["--resume"]])
-    return {"run": run, "timeout_ms": START_TIMEOUT_MS, "on_timeout": None}
+    parts += (["--rerun"] if rerun else []) + (["--resume"] if resume else [])
+    for stamp in ended:
+        parts += ["--ended", stamp]
+    return " ".join(["python3", shlex.quote(os.path.abspath(__file__))] + [shlex.quote(p) for p in parts])
 
 
 def _stop(run, row, printed, line):
     """An outcome of §4 step 1 -- superseded, misrooted, blocked or silent: what it prints, the record removed. A blocked row's
     <line> already carries §6's declined append where it takes one (_declined, _declined_checked); the misrooted row
-    takes none, so no git status runs in a path the run has found wrong (§6), and the silent no-op prints nothing.
-    A line run["pre"] holds by then -- a --declined-from file end could not read -- comes first, save on the silent
-    no-op, which prints none of them; the end.tail-missing lines run["tail_pre"] holds (end --profile, specs-repo-git
-    §6) come after them and print on every outcome, the silent no-op's too, which then prints them alone."""
+    takes none, so no git status runs in a path the run has found wrong (§6), and the silent no-op prints no line of its
+    own. The lines run["hand_pre"] holds -- [M4]'s Stopped before the handoff ran lines and the Declined by the user
+    lines of --later declines no call printed (_owed_lines) -- come first, on every outcome; then a line
+    run["pre"] holds by then -- a --declined-from file end could not read --, save on the silent no-op, which prints
+    none of them; then the end.tail-missing lines run["tail_pre"] holds (end --profile, specs-repo-git §6), on every
+    outcome, the silent no-op's too, which prints those two kinds alone."""
     _remove(run)
+    silent = not printed
     printed = _pre(run) + list(printed) if printed else list(run.get("tail_pre") or [])
+    if silent:  # [M4]: a handoff's line is owed on the silent no-op too, ahead of the tail's
+        printed = list(run.get("hand_pre") or []) + printed
     return _end_result(print=printed, line=line, row=row, record=run["record"])
 
 
 def _pre(run):
-    """The lines a run prints before its outcome line: run["pre"], then the end.tail-missing lines run["tail_pre"] holds."""
-    return list(run.get("pre") or []) + list(run.get("tail_pre") or [])
+    """The lines a run prints before its outcome line: the lines run["hand_pre"] holds, [M4]'s and the --later
+    declines' (_owed_lines), then run["pre"], then the end.tail-missing lines run["tail_pre"] holds."""
+    return list(run.get("hand_pre") or []) + list(run.get("pre") or []) + list(run.get("tail_pre") or [])
+
+
+def _owed_lines(lines, rec):
+    """The phase-handoff §4.1 lines end owes the handoffs of <rec>, a record a start of the script made, for each
+    handoff_consent entry in the record's order (§4.3's *Where the script records the answer*), and the paths it adds
+    to its declined list: (print, declined). [M4]: the Stopped before the handoff ran line for an entry holding the
+    answer 1 -- an answer the run did not close with --not-run -- that no handoff act call acted on (acted false),
+    <artifacts> the paths handoff answer recorded with that answer (lines.artifacts); an entry acted on prints none,
+    whatever row act reached, and so does a closed answer, an entry no answer reached and an entry holding no paths. And
+    the Declined by the user line for an entry holding the answer 2 or 3 that handoff answer recorded with --later
+    (later true) and no call recorded again without it -- the decline no call printed -- <artifacts> the paths that call
+    recorded, <default> the record's default, or main where the run's start resolved none, <next-phase-clause> the
+    hand.next. value of the class its prepare call recorded, those paths added to declined as specs-git.py's declined
+    adds them; an entry with no later field (an earlier release's) prints none, nor does one this cannot render -- a
+    class with no hand.next. template, paths that are no list of paths -- which is skipped, never raised: end calls this
+    before its try. Each line takes the prefix naming the entry's label where it has one (lines.labelled). ([], []) for
+    a record no start of the script made."""
+    if not isinstance(rec, dict) or not rec.get("started_by_script"):
+        return [], []
+    out, declined = [], []
+    for label, entry in (rec.get("handoff_consent") or {}).items():
+        if isinstance(entry, dict) and entry.get("answer") == 1 and not entry.get("acted") and entry.get("paths"):
+            out.append(lines.labelled(lines.fill("hand.not-acted", {"<artifacts>": lines.artifacts(entry["paths"])}),
+                                      label))
+        elif isinstance(entry, dict) and entry.get("answer") in (2, 3) and entry.get("later") is True:
+            paths, clause = entry.get("paths"), lines.PH_T.get("hand.next." + str(entry.get("class")))
+            if clause is None or not paths or not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+                continue  # an entry this cannot render is skipped
+            try:
+                line = lines.labelled(lines.fill("hand.declined", {
+                    "<artifacts>": lines.artifacts(paths), "<default>": rec.get("default") or "main",
+                    "<next-phase-clause>": clause}), label)
+            except Exception:  # never raised: end calls this before its try (specs-repo-git §1 rule 5)
+                continue
+            out.append(line)
+            declined += [p for p in paths if p not in declined]
+    return out, declined
 
 
 def _put(run, rec):
@@ -2334,9 +2500,16 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     <superseded>, or without the <started> of a start the script made, which checks no profile and says nothing about
     it (specs-repo-git §6), end prints before its outcome line one end.tail-missing line for each member
     specs_git_tail.missing names -- a member the profile runs, that SCRIPTED lists for <command> and that the record's
-    tail holds no call for -- in the profile's order, on every outcome that prints a line (the silent no-op prints
-    them alone, kept in run["tail_pre"]), never fatal; <resume> checks as a first call does. The result's tail_missing
-    lists them, [] where nothing was checked."""
+    tail holds no call for -- in the profile's order, on every outcome that prints a line (kept in run["tail_pre"];
+    the silent no-op prints them alone, save the handoff lines below), never fatal; <resume> checks as a first call does. The result's tail_missing
+    lists them, [] where nothing was checked. Save on an end with <no_preflight>, end prints first, on every outcome,
+    the silent no-op's included, phase-handoff §4.1's Stopped before the handoff ran line for each handoff the run's
+    record holds the answer 1 for -- an answer the run did not close with --not-run -- that no handoff act call acted
+    on [M4], and the Declined by the user line for each handoff whose answer 2 or 3 handoff answer recorded with
+    --later and no call recorded again without it, that call's paths joining those of <declined>, so the Specs repo:
+    line's declined append and the record's saved declined carry them -- one line for each, in the record's order
+    (_owed_lines, kept in run["hand_pre"]), ahead of its Specs repo: line (phase-handoff §4.3's *Where the script
+    records the answer*)."""
     state, lines = _flow()
     if not state.COMMAND_RE.fullmatch(command):
         raise NotRun("usage: --command is /<name>, got %s" % command)
@@ -2356,13 +2529,16 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     # a --declined-from file that cannot be read is named, fill escaping its path, and the end goes on
     for f, why in declined_unread:
         run["pre"].append(lines.fill("end.declined-unreadable", {"<file>": f, "<reason>": why}))
+    owed = []  # the paths of each --later decline no call printed, which join the declined list (_owed_lines)
+    if not no_preflight:  # [M4]: each handoff answered 1, not closed with --not-run and never acted on, first
+        run["hand_pre"], owed = _owed_lines(lines, state.load(session, command, at=run["record_path"]))
     if superseded:  # §4 step 1: the tree is another session's now -- nothing written in it, the record removed
         run["record"] = "missing" if state.load(session, command, at=run["record_path"]) is None else "found"
         line = lines.T["row.superseded"]
         return _stop(run, "superseded", [line], line)
     try:
         return dict(_end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created,
-                         list(declined), resume), tail_missing=run["tail_missing"])
+                         list(declined) + owed, resume), tail_missing=run["tail_missing"])
     except Exception as e:
         if not run["wrote"]:
             raise
@@ -3339,6 +3515,15 @@ class _Stop(Exception):
     """start's budget: the next unit of capped calls could cross it, so the call returns next naming start --resume."""
 
 
+class _Asked(Exception):
+    """A start --rerun's move found another run of the session open (_before_move): the call ends there, nothing
+    moved, its record saved, and returns <ask>, the question, in its JSON."""
+
+    def __init__(self, ask):
+        Exception.__init__(self, "a re-run's move asks first")
+        self.ask = ask
+
+
 class _Budget:
     """One start call's budget: a unit of capped calls goes ahead where it is the call's first, or where the time the
     call has spent plus the unit's caps stays inside <seconds>; otherwise _Stop. So every call makes at least one."""
@@ -3622,6 +3807,55 @@ def _open_run(rec, head, top, now):
     if since is None or now - since > OPEN_DAYS * 86400 or not _on_branch(rec, head):
         return False
     return not _left_since(top, head, since)
+
+
+# specs-repo-git §3.5's *A pipeline command asks first* (L3): the five logging commands, which never ask at their
+# start; every other command asks, a new one among them. SRG §3.5's paragraph lists the same five, the list a run by
+# hand reads, and the selftest holds the two equal.
+ASK_EXEMPT = ("/diagnose-session", "/feedback", "/prompt", "/prompt-brainstorm", "/prompt-grill-me")
+
+
+def open_runs_of(state, session, head, top, now, own=None):
+    """(path, record) for every record of the session <session> -- every command's, parked ones included (state.records)
+    -- save the one at the path <own>, that §3.5's open-run test (_open_run) passes on HEAD's branch <head> in the
+    repository whose top level is <top>, at <now>: oldest started first."""
+    return [(full, rec) for full, rec in state.records(session) if full != own and _open_run(rec, head, top, now)]
+
+
+def end_protection(state, session, command, found, stamps):
+    """§3.5's answer *Finished or abandoned*, given in the call of <command> that carries the stamps <stamps> (--ended)
+    -- a first start's, a start --rerun's before a move, a require-on-main --repair call's before row C's repair, a
+    branch-check --switch call's before its switch, or a handoff act call's before its move
+    (specs_git_handoff.others_open): for each (path, record) of <found>
+    whose started <stamps> names, the run's protection ended, nothing deleted -- a record of this command at
+    <command>.json parked, parked: true and protects: false (state.park), since a start of this command saves its own
+    record there, and a re-run's, a repair's or a switch's answer parks it alike; any other record, parked or not,
+    marked protects: false where it lies (state.stop_protecting) -- each gaining ask_ended_by, {command: <command>,
+    at: now}, so the run's own end still finds it by --started (P3). The stamps it ended, in <found>'s order."""
+    main = state.path(session, command)
+    by = {"command": command, "at": time.strftime(state.STAMP, time.gmtime())}
+    ended = []
+    for full, rec in found:
+        if rec.get("started") not in stamps:
+            continue
+        if full == main:
+            state.park(session, command, protects=False, ended_by=by)
+        else:
+            state.stop_protecting(full, ended_by=by)
+        ended.append(rec.get("started"))
+    return ended
+
+
+def ask_runs(lines, head, found):
+    """§3.5's question's runs, for the open runs <found> ((path, record), oldest first) on HEAD's branch <head>: (each
+    run's command, started, key set and <head>; <runs>, each rendered by ask.run and joined by "; ") -- the start's
+    question's (_ask_start), and the moving question's, a re-run's before a move, row C's repair's before its switch,
+    branch-check's before its switch, or a handoff act call's before its move (specs_git_handoff.others_open)."""
+    runs = [{"command": rec.get("command"), "started": rec.get("started"),
+             "keys": [k for k in rec.get("keys") or [] if k], "branch": head} for _, rec in found]
+    shown = "; ".join(lines.fill("ask.run", {"<command>": r["command"], "<started>": r["started"],
+                                             "<keys>": open_run_keys(r)}) for r in runs)
+    return runs, shown
 
 
 def _parked_keep(rec):
@@ -3946,6 +4180,29 @@ def _closing_put_back(run):
         sess.put_back()
 
 
+def _before_move(run, tid, target):
+    """specs-repo-git §3.5's *A re-run asks before it moves*, on a start --rerun call (run["rerun"]), before one of the
+    moves its stages make -- _fetch's switch back, _flush's catch-up and merged-branch leave and the replay its
+    rejected push of HEAD's branch hands out, _disposition's B2 and B4 -- each before the lift that wraps it in
+    session-branch mode and any budget check made for it:
+    specs_git_handoff.others_open, the only place a start loads that module, over every record of the session but this
+    run's own, whichever started first, the move named by the template <tid> (ask.rerun.*) filled with <target>. Where
+    a run it finds is named by none of the call's --ended stamps (run["ended"]), _Asked, its answer call the same start
+    call as given (run["call"]) with --ended for those stamps and each run it asks about; where every one is, their
+    protection is ended there, after the call's first save, and the move goes on. Nothing on any other call."""
+    if not run.get("rerun"):
+        return
+    lines, call = run["lines"], run["call"]
+    move = {"command": run["command"], "the move": lines.fill(tid, {"<target>": target}),
+            "call": lambda stamps: _start_call(run["command"], call["args"], call["budget"], call["started"],
+                                               rerun=True, resume=call["resume"], ended=stamps),
+            "timeout_ms": START_TIMEOUT_MS}
+    ask = _load_module("specs_git_handoff").others_open(_handoff_host(), run["rec"]["top"], run["session"],
+                                                       run["rec"]["started"], run["ended"], move)[0]
+    if ask is not None:
+        raise _Asked(ask)
+
+
 def _to_default(run, branch, field):
     """B2's and B4's move (specs-repo-git §3.5), which §3.4's merged-branch leave also makes outside session-branch
     mode: switch to the default branch, <field> (b2_left or b4_left) saved as <branch>, then `pull --ff-only --no-rebase
@@ -4061,7 +4318,7 @@ def _fetch(run):
     (§8.1, never under misrooted), with the session branch where it is on -- null with no identity -- and the second
     fetch, of the session branch alone, best-effort and silent where it fails; and, on a --rerun, §3.5's switch back to
     the branch the earlier start's B4 left, where a key of the new set names it, the commit key among them (_run_keys,
-    the keys B3 and B4 read) -- in session-branch mode inside lift
+    the keys B3 and B4 read) -- asked first (_before_move), in session-branch mode inside lift
     and put-back (_Session.wrap), a skipped one reported as a refused one -- left undone, pre.rerun-stay printed, where
     status could not run earlier in the run (pre.status-failed in reported, which --rerun carries), the dirty set
     unknown, as _disposition stays then. A run typed mid-run holds no branch B4 left -- its first start switched
@@ -4099,6 +4356,7 @@ def _fetch(run):
         if "pre.status-failed" in rec["reported"]:
             _emit(run, run["lines"].fill("pre.rerun-stay", {"<current>": current(), "<branch>": left}))
         else:
+            _before_move(run, "ask.rerun.switch-back", left)
             sess = _session(run)
             why = switch_back() if sess is None else sess.wrap(switch_back)[1]
             if why is None:
@@ -4260,7 +4518,10 @@ def _flush(run):
     took out of its entry as changed (held_changed) that the commit carries. Under a run typed mid-run (the record's
     midrun), nothing moves under the open run (P20): no catch-up, and, outside session-branch mode, no merged-branch
     leave, no commit on HEAD and no retry of HEAD's push -- the dirty files may be that run's work in progress; in the
-    mode, whose commit never lands on HEAD, the mode's commit and push as always."""
+    mode, whose commit never lands on HEAD, the mode's commit and push as always. On a start --rerun the catch-up's
+    pull and the merged-branch leave each ask first (_before_move), before the stage's budget check, and so does the
+    replay of HEAD's branch, which sb.replay makes by moving the branch and the checkout with it (read-tree -m -u):
+    tested only where the push was rejected, before next names that replay."""
     rec, specs, lines = run["rec"], run["specs"], run["lines"]
     rec["settle_todo"] = None  # computed on entering the settle loop, after this branch's replay, if any
     checked = []
@@ -4273,8 +4534,13 @@ def _flush(run):
     default = rec["default"]
     sess = _session(run)
     midrun = rec.get("midrun")
+
+    def catching_up():  # just before the pull: a re-run asks first, then the budget
+        _before_move(run, "ask.rerun.catch-up", default)
+        unit()
+
     if not midrun:
-        pulled = catch_up(specs, default, rec["default_ref"], on_write=unit, wrap=sess.wrap if sess else None)
+        pulled = catch_up(specs, default, rec["default_ref"], on_write=catching_up, wrap=sess.wrap if sess else None)
         if pulled:
             _emit(run, pulled)
     if rec["mode"] == "on":
@@ -4290,6 +4556,7 @@ def _flush(run):
     if dirty and head != default and branch_key(head, [])["plugin_branch"]:
         merged = _merged(run, "HEAD", head)
         if merged["merged"]:
+            _before_move(run, "ask.rerun.merged-leave", head)
             unit()
             refused = not _leave(run, head, merged["test"], merged_flush=True)
             head = _head_branch(specs)
@@ -4314,6 +4581,7 @@ def _flush(run):
     unit()
     done = _push(run, head)
     if done["outcome"] == "rejected":
+        _before_move(run, "ask.rerun.replay", head)  # the replay moves HEAD's branch, and the checkout with it
         _save(run)
         return _replay_next(specs, run["command"], head, done["set_upstream"], "start", started=run.get("started"))
     _advance(run, "settle")
@@ -4403,8 +4671,9 @@ def _disposition(run):
     midrun), they stay and print pre.stay.midrun, naming the open run's command -- the branch kept as a mid-run stay,
     reason mid-run, outside session-branch mode (_stay_kind). One line where more than one holds (P14): the misrooted
     one, else the unlisted one, else the mid-run one. B2's and B4's refused switch keeps the branch too (_leave,
-    _b4). B3 and B4 resolve the branch against the run key set with the start's commit key beside it (_run_keys), the
-    keys a stay's kind is read by, so a branch B4 leaves or would have left is always one an unkeyed stay names."""
+    _b4). On a start --rerun B2 and B4 each ask first (_before_move), before the pull's budget check. B3 and B4
+    resolve the branch against the run key set with the start's commit key beside it (_run_keys), the keys a stay's
+    kind is read by, so a branch B4 leaves or would have left is always one an unkeyed stay names."""
     rec, specs, lines = run["rec"], run["specs"], run["lines"]
     head, default = _head_branch(specs), rec["default"]
     if head is not None and head != default and branch_key(head, [])["plugin_branch"]:
@@ -4423,6 +4692,7 @@ def _disposition(run):
                 elif stay == "pre.stay.midrun":
                     _keep_stay(run, head, merged["merged"], "mid-run")
             else:
+                _before_move(run, "ask.rerun.b2" if merged["merged"] else "ask.rerun.b4", head)
                 if _pulls(rec):
                     run["budget"].check(PULL_COST)
                 if merged["merged"]:
@@ -4514,10 +4784,12 @@ def _queued_next(run, rec):
                         started=rec.get("started"))
 
 
-def _start_result(run, nxt, replaced, error):
+def _start_result(run, nxt, replaced, error, ask=None):
     """start's JSON: what this call printed and hands over next, then the run's facts as the record now holds them --
     stay among them, which an end run by hand reads (specs-repo-git §3.3), the run's snapshot (start_dirty), the open
-    run it was typed under (midrun), and started, the record's, which names the run's own record (§7)."""
+    run it was typed under (midrun), and started, the record's, which names the run's own record (§7); and ask: <ask>,
+    the question a start --rerun's move returned (_before_move), next then null, and null on every other call -- a
+    first start's question has a JSON of its own, holding print, [], and ask alone (_ask_start)."""
     rec = run["rec"]
     offline = bool(rec.get("offline"))
     return {"print": run["print"], "next": nxt, "specs_git": rec.get("specs_git"), "gate": rec.get("gate"),
@@ -4526,7 +4798,70 @@ def _start_result(run, nxt, replaced, error):
             "session_branch": rec.get("session_branch"), "mode": rec.get("mode"), "guard": rec.get("guard"),
             "branch": rec.get("branch"), "b2_left": rec.get("b2_left"), "b4_left": rec.get("b4_left"),
             "stay": rec.get("stay"), "start_dirty": rec.get("start_dirty"), "midrun": rec.get("midrun"),
-            "started": rec.get("started"), "replaced": replaced, "error": error}
+            "started": rec.get("started"), "replaced": replaced, "error": error, "ask": ask}
+
+
+def _start_error(e):
+    """start's error for the exception <e>, on one line: a NotRun's reason, any other's type and text."""
+    said = " ".join(str(e).split())
+    return said if isinstance(e, NotRun) else type(e).__name__ + (": " + said if said else "")
+
+
+def _partial_result(run, e, replaced):
+    """start's JSON where the exception <e> -- a write the disk refused, say -- stopped it once it had made one of the
+    writes just before its first save, at one of them or at that save: error set and the pre.stopped line, as after
+    that save (specs-repo-git §1 rule 5), no next, and the writes made standing, each a write the by-hand start takes
+    as made (§3.5's *By hand*). The record is then saved as _close saves one -- branch where HEAD stands,
+    call_returned true -- at its stage, fetch, but in a file of the run's own, <name>.<stamp>.json (state.stamped),
+    never at <command>.json, which, where the park was refused, still holds the record the park was to move aside: the
+    started it returns names that record (state.find), so the run's end meets a start that never finished its
+    preflight (§4 step 1) and its gates read its flags. Where the disk refuses that save too, started is null: no
+    record of the run stands, so its end and its gates run by hand (the specs-git skill's *Where the script cannot
+    start*). replaced is <replaced> where it says parked and <command>.json no longer holds the record it names --
+    that park made, by the question's answer (end_protection) or by the park -- and null otherwise, since a record is
+    set aside only by the first save, and one whose park was not made stands where it stood."""
+    state, lines, rec = run["state"], run["lines"], run["rec"]
+    error = _start_error(e)
+    _emit(run, lines.fill("pre.stopped", {"<the error>": error}))
+    there = state.load(run["session"], run["command"]) if (replaced or {}).get("parked") else None
+    if not (replaced or {}).get("parked") or (there is not None and there.get("started") == replaced.get("started")):
+        replaced = None
+    try:
+        rec["branch"] = _head_branch(run["specs"]) if rec.get("gate") == "pass" else None
+        rec["call_returned"] = True
+        run["record_path"] = run["record_path"] or state.stamped(run["session"], run["command"], rec["started"])
+        state.save(run["session"], run["command"], rec, at=run["record_path"])
+        saved = True
+    except Exception:  # no record of the run stands: started null, its end and gates by hand
+        saved = False
+    out = _start_result(run, None, replaced, error)
+    if not saved:
+        out["started"] = None
+    return out
+
+
+def _ask_start(lines, command, head, found, args, budget, started, rerun, resume, ended):
+    """§3.5's *A pipeline command asks first*: start's JSON where a first start of <command> found the runs <found>
+    ((path, record), oldest first) open on HEAD's branch <head> and named by none of the stamps <ended> -- nothing done,
+    nothing printed, every field null save print, [], and ask: kind open-run; runs, each found run's command, started,
+    key set and HEAD's branch; print, ask.open-run, the line above the array; choices, the start's array; and on, what
+    each option leads to -- "1" the same start call (_start_call: <args>, <budget>, <started>, <rerun>, <resume> as this
+    call was given them) with --ended for every stamp of <ended> and for each run of this ask, in start's 600 s, and "2"
+    the stop, ask.stopped and stop: true."""
+    runs, shown = ask_runs(lines, head, found)
+    pins = {"<branch>": head, "<runs>": shown, "<this command>": command}
+    stamps = []
+    for stamp in list(ended) + [r["started"] for r in runs]:
+        if stamp not in stamps:
+            stamps.append(stamp)
+    ask = {"kind": "open-run", "runs": runs, "print": [lines.fill("ask.open-run", pins)],
+           "choices": [lines.T["ask.choice.finished"], lines.fill("ask.choice.stop", {"<this command>": command})],
+           "on": {"1": {"run": _start_call(command, args, budget, started, rerun, resume, stamps),
+                        "timeout_ms": START_TIMEOUT_MS},
+                  "2": {"print": [lines.fill("ask.stopped", pins)], "stop": True}}}
+    out = dict.fromkeys(_start_result({"print": [], "rec": {}, "lines": lines}, None, None, None))
+    out.update(print=[], ask=ask)
+    return out
 
 
 def _stop_stay(run):
@@ -4587,19 +4922,39 @@ def _take_snapshot(run):
 
 
 def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun=False, resume=False,
-          budget=DEFAULT_BUDGET, started=None):
+          budget=DEFAULT_BUDGET, started=None, ended=()):
     """specs-repo-git §3's specs-preflight for the run of this session and <command>, on <specs> (SPECS_PATH as set,
     "" meaning unset), with the run key set <keys>. A call that is not a resume prints the Environment: line and §3.1's
-    notices (reads only), then saves a fresh record at stage fetch -- its first write -- takes the run's snapshot
+    notices (reads only), then saves a fresh record at stage fetch -- its first save -- takes the run's snapshot
     (_take_snapshot), save on a --rerun, and prunes -- having read, before that save, the open run this one is typed
     under, if any (rec["midrun"]), and parked this command's own record where it is an open run (replaced's parked:
-    true), save on a --rerun or on a resume that does not meet the record as a plain start does (below); a failure before that save raises, so the caller exits 2 with nothing done, and after it every outcome is returned, an exception as error and the pre.stopped line, after
-    _stop_stay's ask on a plugin branch (§4 step 1's stay). The
-    stages (START_STAGES) then run from the record's own, each saved on entering it and resumable from its start.
-    <resume> goes on with the saved stage only where state.resumable holds for this call's arguments; otherwise the
-    call runs fresh. A resume with no <started> or <rerun> uses <command>.json only where that record is marked
-    call_returned false with this call's arguments; any other, marked true or lacking the mark, it meets as a plain
-    start does. <rerun> opens on this command's record, keeping what _carry
+    true), save on a --rerun or on a resume that does not meet the record as a plain start does (below). Every read
+    that decides what it writes is made before its first write, and the writes it makes before that save -- the
+    protection a question's answer ends (end_protection), the park, a restart's stop_protecting -- come immediately
+    before it, one after another: a failure before the first write is made -- the first of them, or that save where
+    none comes before it, refused among them -- raises, so the caller exits 2 with nothing done; after it every
+    outcome is returned, an exception as error and the pre.stopped line: one at a later write among them, or at that
+    save, with the writes made before it standing, each a write the by-hand start takes as made (specs-repo-git §3.5's
+    *By hand*), and the record saved at its stage in a file of the run's own, or, where the disk refuses that too,
+    started null (_partial_result); one after that save with the record saved at the stage it reached, after
+    _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
+    first start -- a plain start, or a --rerun or --resume that finds no record of its own, the skill's remake of a
+    first start the harness stopped among them (L8) -- of a command outside ASK_EXEMPT, the open-run test runs over
+    every record of the session but the run's own (open_runs_of) before anything is saved; where a run it finds is
+    named by none of the stamps <ended> (--ended), the call does nothing, saves nothing and prints nothing, and returns
+    the question (_ask_start); where every one is named, it ends their protection (end_protection), after every read and
+    immediately before its first save, and starts as a plain start, typed mid-run under none of them, its replaced
+    naming a record of this command it parked so (§3.5's *A pipeline command asks first*). A --rerun that finds its
+    record is never asked at its start; it asks before each move of the checkout its stages make instead, after its
+    first save (_before_move, §3.5's *A re-run asks before it moves*), and its <ended> answer that question: at each
+    move, where every run the test finds is named, their protection is ended there and the move made; where one is not,
+    the call ends with nothing moved, its record saved, the question in its JSON's ask (_start_result). <ended> with a
+    --resume given --started that finds its run's record is a usage error: it is no first start and no --rerun, and is
+    never asked. The stages (START_STAGES) then run from the record's own, each saved on entering it and resumable from
+    its start. <resume> goes on with the saved stage only where state.resumable holds for this call's arguments;
+    otherwise the call runs fresh. A resume with no <started> or <rerun> uses <command>.json only where that record is
+    marked call_returned false with this call's arguments; any other, marked true or lacking the mark, it meets as a
+    plain start does. <rerun> opens on this command's record, keeping what _carry
     keeps -- the open run its first start was typed under among them, tested again as end tests it (_midrun_stands),
     and dropped where it no longer stands; a re-run reads no other record for one, save where it finds no record of its
     own (dropped, or a session id changed since), when it reads them as a first start does, taking no snapshot as no
@@ -4635,14 +4990,25 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         raise NotRun("usage: --budget takes seconds, 0 or more, got %s" % budget)
     if started is not None and not (rerun or resume):
         raise NotRun("usage: --started goes with --rerun or --resume, naming the run whose preflight runs again")
+    for stamp in ended:
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --ended takes the started stamp of a run a start's question named, got %s" % stamp)
     session = state.session_id()
     args = {"specs": specs, "keys": list(keys), "commit_key": commit_key, "register_rebuild": register_rebuild}
     main = state.path(session, command)
     at = _record_at(state, session, command, started) or main
     old = state.load(session, command, at=at)
+    if ended and resume and not rerun and started is not None and old is not None:
+        raise NotRun("usage: --ended goes with a run's first start or a --rerun; a --resume given --started that finds "
+                     "its run's record is never asked")
     run = {"state": state, "lines": lines, "specs": specs, "session": session, "command": command, "print": [],
-           "budget": _Budget(budget), "rec": old, "record_path": None if at == main else at, "started": started}
+           "budget": _Budget(budget), "rec": old, "record_path": None if at == main else at, "started": started,
+           # a --rerun's moves ask first (_before_move): its --ended, and the call as given, which the answer repeats
+           "rerun": rerun, "ended": list(ended),
+           "call": {"args": args, "budget": None if budget == DEFAULT_BUDGET else budget, "started": started,
+                    "resume": resume}}
     replaced, park, apart, restarts = None, False, None, []
+    asked_rerun, asked_resume = rerun, resume  # the call as given, which the question's answer call repeats
     # A continuation given no --started is only ever the skill's remake of a first start the harness stopped before
     # it returned its JSON -- every next names the record (_resume_next) -- and that first start, a plain one, marked
     # its record call_returned false at its first write. So it uses <command>.json only where the record is marked so,
@@ -4655,6 +5021,28 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     if fresh:
         env = env_line(specs)
         g = gate(specs)
+        head = _head_branch(specs) if g["state"] == "pass" else None
+        plain = not rerun and not resume
+        now = time.time()
+        # §3.5's *A pipeline command asks first*, before anything is saved: on a run's first start -- every call but a
+        # --rerun or a --resume that finds its run's record (L8) -- of a command outside ASK_EXEMPT, every record of
+        # the session but the run's own that the open-run test passes on HEAD's branch, any command's, this one's
+        # whatever its key set. One named by no --ended: nothing done, the question returned. All named: each one's
+        # protection is to end (end_protection, <ending>) -- this command's <command>.json parked, so <old> is gone
+        # from there -- and the start goes on as a plain start, the midrun search and _restarts below passing over
+        # each of them; end_protection runs after every read, beside the park, immediately before the first save
+        ended_main, ending = None, []
+        if head is not None and not ((rerun or resume) and old is not None) and command not in ASK_EXEMPT:
+            found = open_runs_of(state, session, head, g["top"], now, own=None if plain else at)
+            unnamed = [(full, o) for full, o in found if o.get("started") not in ended]
+            if unnamed:
+                return _ask_start(lines, command, head, unnamed, args, None if budget == DEFAULT_BUDGET else budget,
+                                  started, asked_rerun, asked_resume, ended)
+            ending = found
+            ended_main = next((o for full, o in found if full == main), None)
+            if ended_main is not None and at == main:
+                old = None
+        ending_at = {full for full, _ in ending}
         rec = state.new(command, session=session, specs=specs, env_line=env, gate=g["state"], top=g["top"],
                         keys=list(keys), commit_key=commit_key, register_rebuild=register_rebuild, args=args,
                         stage="fetch")
@@ -4670,6 +5058,8 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
             _carry(rec, old)
         elif old is not None and at == main and not own:
             replaced = {"command": command, "started": old.get("started"), "parked": False}
+        if ended_main is not None:  # parked by the question's answer (end_protection)
+            replaced = {"command": command, "started": ended_main.get("started"), "parked": True}
         if own:  # taken over, never set aside (replaced)
             rec["started_before"] = _earlier_stamps(old)
         # §3.5, read before the first save: on a run's first start, the open run this one is typed under -- the oldest
@@ -4681,28 +5071,28 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         # twice, P4): still protecting where the key sets differ, and marked protects: false where they do not -- the
         # same set, or either empty, a restart -- as is each parked record of this command that is open and holds the
         # same set (_restarts)
-        head = _head_branch(specs) if g["state"] == "pass" else None
-        plain = not rerun and not resume
         if head is not None:
-            now = time.time()
             if rerun and old is not None:
                 if rec["midrun"] and not _midrun_stands(run, rec["midrun"], head, g["top"]):
                     rec["midrun"] = None
             else:
                 own_path = None if plain else at  # a plain start's run has no record yet: every one is another run's
-                found = list(state.others(session, command)) + [o for full, o in state.mine(session, command)
-                                                                if full != own_path and _keys_differ(o, keys)]
-                found.sort(key=lambda o: str(o.get("started") or ""))
-                opened = next((o for o in found if _open_run(o, head, g["top"], now)), None)
+                mine = {full for full, _ in state.mine(session, command)}
+                found = [(full, o) for full, o in open_runs_of(state, session, head, g["top"], now, own=own_path)
+                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]
+                # every other command's before this one's where two started together, as 1.84.0 read them
+                found.sort(key=lambda pair: (str(pair[1].get("started") or ""), pair[0] in mine))
+                opened = found[0][1] if found else None
                 if opened is not None:
                     rec["midrun"] = {"command": opened.get("command"), "started": opened.get("started"),
                                      "branch": head, "keys": list(opened.get("keys") or [])}
             park = plain and old is not None and at == main and _open_run(old, head, g["top"], now)
             if plain:
-                restarts = _restarts(state, session, command, keys, head, g["top"], now)
+                restarts = [full for full in _restarts(state, session, command, keys, head, g["top"], now)
+                            if full not in ending_at]
         if at != main:  # the run --started names keeps its record apart from <command>.json, under a stamp of its own
             rec.update(parked=(old or {}).get("parked") is True, protects=(old or {}).get("protects") is not False)
-            apart, run["record_path"] = at, state.stamped(session, command, rec["started"])
+            apart = at  # its stamp of its own is taken beside the writes below, once end_protection has parked
         run["rec"], run["print"] = rec, [env] + list(g["lines"])
     # Every next this call returns names the record by its own started, named by this call or not (_resume_next)
     run["started"] = run["rec"]["started"]
@@ -4717,17 +5107,32 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     if started is None and not rerun:
         run["rec"]["call_returned"] = False
     if fresh:
-        if park and state.park(session, command, protects=_keys_differ(old, keys)):  # immediately before the first save
-            replaced["parked"] = True
-        for full in restarts:  # each parked open run of this command with the same key set: a restart (§3.5)
-            state.stop_protecting(full)
-        state.save(session, command, run["rec"], at=run["record_path"])  # the first write: exit 2 only before it
-        if apart and old is not None and apart != run["record_path"]:
-            state.remove(session, command, at=apart)
-    nxt = error = None
+        # the writes, each read that decides them made above: the question's answer, then the park, then a restart's,
+        # then the first save. The first of them refused raises, so the caller exits 2 with nothing done; one refused
+        # once an earlier one is made -- state.WRITES counts them -- is returned, as every failure after the first
+        # write is, the writes made standing and the record saved in a file of the run's own (_partial_result)
+        written = state.WRITES[0]
+        try:
+            end_protection(state, session, command, ending, ended)
+            if apart is not None:
+                run["record_path"] = state.stamped(session, command, run["rec"]["started"])
+            if park and state.park(session, command, protects=_keys_differ(old, keys)):  # just before the first save
+                replaced["parked"] = True
+            for full in restarts:  # each parked open run of this command with the same key set: a restart (§3.5)
+                state.stop_protecting(full)
+            state.save(session, command, run["rec"], at=run["record_path"])  # the first save, the writes just before it
+        except Exception as e:
+            if state.WRITES[0] == written:
+                raise
+            return _partial_result(run, e, replaced)
+    nxt = error = asked = None
     try:
         try:
             if fresh:
+                # the parked file a re-run re-ran from, removed after the first save: a refusal is returned as error,
+                # as every later failure is, the file left behind as a re-run cut off there leaves it (§3.5)
+                if apart and old is not None and apart != run["record_path"]:
+                    state.remove(session, command, at=apart)
                 if not rerun:
                     _take_snapshot(run)
                 state.prune(keep_session=session)
@@ -4736,11 +5141,12 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
                 _closing_put_back(run)
         except _Stop:
             nxt = _resume_next(command, run["rec"]["args"], run["rec"]["budget"], run["started"])
+        except _Asked as e:  # a --rerun's move asked first: nothing moved, the record saved below; as at a budget stop,
+            asked = e.ask    # no closing put-back, the test coming before its move's lift
         _close(run)
     except Exception as e:
-        said = " ".join(str(e).split())
-        error = said if isinstance(e, NotRun) else type(e).__name__ + (": " + said if said else "")
-        nxt = None
+        error = _start_error(e)
+        nxt = asked = None
         try:
             _closing_put_back(run)
         except Exception:
@@ -4758,7 +5164,7 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
                 _save(run)
             except Exception:
                 pass
-    return _start_result(run, nxt, replaced, error)
+    return _start_result(run, nxt, replaced, error, asked)
 
 
 # ---- the landing (specs-repo-git §4 step 1): a run's own session-file change on <default>, the checkout unmoved ------
@@ -4997,7 +5403,8 @@ def _held_info(e):
 def snapshot(root):
     """P11, P24: the snapshot a run's start takes -- every ARTIFACT path status() lists, mapped to its working copy's
     blob (written, so a later land reads it), None for a path absent from the working tree. NotRun where status cannot
-    run."""
+    run, or where a folder on an artifact path is a symbolic link (session-branch.py's worktree_blob reads nothing
+    through one)."""
     return {p: sb.worktree_blob(root, p, write=True) for p in status(root)["artifact"]}
 
 
@@ -5916,6 +6323,338 @@ def _tail_host():
                                  session_cost=lambda: _load_module("session-cost"))
 
 
+def _handoff_host():
+    """What specs_git_handoff.py's functions take as host, as _tail_host() is the tail's, so that the module imports
+    nothing from this script and a test can pass a fake: the state and lines modules; open_runs_of, end_protection and
+    ask_runs, §3.5's open-run test, its answer and its question's runs; open_run (_open_run); head_branch
+    (_head_branch), branch_key, branch_merged and owner_repo_of; gate, §3.1's, and resolve_default, §3.2's; env_line,
+    specs_half (_specs_half) and env_values (_values), the Environment: line, the half two compare by and the values
+    env.changed names, as end reads them; redact_text and first_line (_first_line); run_capped (_run_capped), a call
+    capped by bounded.py; script, this script's path, which a call a gate hands out names; sb, session-branch.py, and
+    session_branch_script, its path, which a stop's lift names; session (_Session) and session_subject, §8.3's lift
+    and put-back around row C's repair's moves and branch-check's switch, and §4 step 4's message; signal_of
+    (_signal_of), the signal that ended a call, where one did; today (_today), a remedy's <YYYY-MM-DD>; carrier
+    (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
+    which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
+    subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
+    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; handoff_diff, phase-handoff §2.2's
+    three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
+    handoff_commit, §2.3's stage and §2.4's commit, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
+    is one no command may name; and not_run (NotRun)."""
+    state, lines = _flow()
+    return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
+                                 ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
+                                 branch_merged=branch_merged, owner_repo_of=owner_repo_of, gate=gate,
+                                 resolve_default=resolve_default, env_line=env_line, specs_half=_specs_half,
+                                 env_values=_values, redact_text=redact_text, first_line=_first_line,
+                                 run_capped=_run_capped, script=SG_SCRIPT, sb=sb,
+                                 session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
+                                 session_subject=session_subject, signal_of=_signal_of, today=_today,
+                                 carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
+                                 reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
+                                 key_re=KEY_RE, handoff_diff=handoff_diff, handoff_stage=handoff_stage,
+                                 handoff_commit=handoff_commit,
+                                 g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
+
+
+def _run_capped(seconds, argv, env):
+    """<argv> run by bounded.py, capped at <seconds> as workflows-core:bounded-run caps a call, with <env> added to the
+    environment, its output captured: a CompletedProcess, 124 where the cap ended it, 127 where its program is not
+    found."""
+    return subprocess.run([sys.executable, os.path.join(HERE, "bounded.py"), str(seconds), *argv],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          env=dict(os.environ, **env))
+
+
+def require_on_main_cli(a):
+    """The require-on-main subcommand (phase-handoff §3): its flags checked, then specs_git_handoff.require_on_main,
+    whose JSON it returns, the --path= value handed on normalised (posixpath.normpath). Before anything is read, each is
+    a usage error: a --command outside /<name>; a --path= not given once, empty, absolute, or leaving SPECS_PATH; a
+    --prefix outside specs-repo-git §2.2's eleven; --own-branch, which is retired, row B reading the branches the run's
+    handoffs stood on from its record (phase-handoff §3.3); a --started or --ended that is no started stamp; a call with
+    no --started where the session holds a record of --command, so a run that lost its stamp never reads its own record
+    as no one's; two of --no-repair, --repair and --repair-declined; and a --repair call for a path the run's record
+    holds in gate_repaired, whose repair the run has made (phase-handoff §3.3's *Row C's repair*, once per gated path)
+    -- another path's is no usage error. With no session id it does not run (exit 2): row B and the open-run test need
+    the run's record, so the run follows the reference by hand. A --started that names no record is no usage error: the
+    gate runs as with none, and its line says so (phase-handoff §3.7's *A --started that names no record*).
+    --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted whole, as end
+    reads it."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    norm = posixpath.normpath(a.path[0]) if len(a.path) == 1 and a.path[0] else ""
+    if not norm or norm.startswith("/") or norm == ".." or norm.startswith("../") or "\0" in a.path[0]:
+        raise NotRun("usage: require-on-main takes one --path=<path>, relative to SPECS_PATH and inside it")
+    for prefix in a.prefix:
+        if prefix not in PREFIXES:
+            raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
+    if a.own_branch is not None:
+        raise NotRun("usage: --own-branch is retired: row B reads the branches this run's handoffs stood on from its "
+                     "record (workflows-core:phase-handoff §3.3), so make the call again without it")
+    for stamp in ([a.started] if a.started is not None else []) + a.ended:
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        raise NotRun("no session id: run this entry point by hand from its reference")
+    if a.started is None and state.mine(session, a.command):
+        raise NotRun("usage: --started is required where this session holds a record of %s: pass the started field of "
+                     "the JSON your run's start call printed; a run whose start ran by hand runs this gate by hand, "
+                     "from workflows-core:phase-handoff §3" % a.command)
+    if a.no_repair + a.repair + a.repair_declined > 1:
+        raise NotRun("usage: --no-repair, --repair and --repair-declined are one choice; give one of them at most")
+    held = (state.find(session, a.command, a.started)[1] or {}).get("gate_repaired") if a.started else None
+    if a.repair and norm in (held or []):
+        raise NotRun("usage: --repair: this run has made row C's repair of that path already, and makes it once for "
+                     "each path (workflows-core:phase-handoff §3.3's *Row C's repair*)")
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    return _load_module("specs_git_handoff").require_on_main(
+        _handoff_host(), a.specs, a.command, norm, a.prefix, a.started, a.no_repair, notice, a.ended,
+        "repair" if a.repair else "declined" if a.repair_declined else None)
+
+
+def branch_check_cli(a):
+    """The branch-check subcommand (phase-handoff §6): its flags checked, then specs_git_handoff.branch_check, or, with
+    --switch, branch_switch, whose JSON it returns. Before anything is read, each is a usage error: a --command outside
+    /<name>; no --folder=, or one that is empty or holds a NUL; a --prefix outside specs-repo-git §2.2's eleven; a
+    --started or --ended that is no started stamp; --switch without --prefix, beside --reuse-later, or naming no plugin
+    branch of --prefix inside §3.2's safe class; and a call with no --started where the session holds a record of
+    --command. With no session id it does not run (exit 2): the open-run test needs the run's record, so the run
+    follows the reference by hand. A --started that names no record is no usage error: the check runs as with none,
+    and its line says so (phase-handoff §6.3's *A --started that names no record*). --misrooted-stdin: the notice that
+    set misrooted outside the script, read from stdin and redacted whole, as end reads it."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    if not a.folder or any(not f or "\0" in f for f in a.folder):
+        raise NotRun("usage: branch-check takes one --folder=<folder> or more, each absolute or relative to SPECS_PATH")
+    if a.prefix is not None and a.prefix not in PREFIXES:
+        raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
+    for stamp in ([a.started] if a.started is not None else []) + a.ended:
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
+    if a.switch is not None and (a.prefix is None or a.reuse_later
+                                 or branch_key(a.switch, [])["prefix"] != a.prefix):
+        raise NotRun("usage: --switch goes with --prefix and without --reuse-later, and takes a plugin branch of that "
+                     "prefix inside specs-repo-git §3.2's safe class")
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        raise NotRun("no session id: run this entry point by hand from its reference")
+    if a.started is None and state.mine(session, a.command):
+        raise NotRun("usage: --started is required where this session holds a record of %s: pass the started field of "
+                     "the JSON your run's start call printed; a run whose start ran by hand runs this check by hand, "
+                     "from workflows-core:phase-handoff §6" % a.command)
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    handoff = _load_module("specs_git_handoff")
+    if a.switch is not None:
+        return handoff.branch_switch(_handoff_host(), a.specs, a.command, a.folder, a.started, a.prefix, a.switch,
+                                     notice, a.ended)
+    return handoff.branch_check(_handoff_host(), a.specs, a.command, a.folder, a.started, a.prefix, a.reuse_later,
+                                notice, a.ended)
+
+
+def ignored_cli(a):
+    """The ignored subcommand (phase-handoff §4.4, *An ignored copy before a switch, a merge or a pull*): its paths --
+    each --path=, then each NUL-terminated entry of each --paths-from file (_declared) -- each normalised
+    (posixpath.normpath), then specs_git_handoff.ignored over them in the repository whose top level is --specs:
+    {"ignored": {path: "<source>:<line>:<pattern>"}}, the paths a copy of which stands there, untracked, and an ignore
+    rule hides. It reads no run's record and writes nothing, so it takes no --started and no misrooted flag: its callers
+    apply theirs to what they do with its answer. No path, or one that is empty, absolute or leaves --specs, is a usage
+    error."""
+    paths = []
+    for p in _declared(a.path, a.paths_from):
+        norm = posixpath.normpath(p)
+        if norm.startswith("/") or norm == ".." or norm.startswith("../") or norm == "." or "\0" in p:
+            raise NotRun("usage: ignored takes --path=<path> or --paths-from entries, each relative to --specs and "
+                         "inside it")
+        paths.append(norm)
+    if not paths:
+        raise NotRun("usage: ignored needs at least one --path=<path> or --paths-from entry")
+    return {"ignored": _load_module("specs_git_handoff").ignored(_handoff_host(), a.specs, paths)}
+
+
+def locate_cli(a):
+    """The locate subcommand (workflows-core:addressing §3's *A not-found stop looks on the refs first*): its flags
+    checked, then specs_git_handoff.locate, whose JSON it returns. Before anything is read, each is a usage error: a
+    --command outside /<name>; a --key addressing §1's grammar does not hold; a --kind other than brd, prd or epic (the
+    parser's); and a --started that is no started stamp. It needs neither a session id nor --started: it runs at a
+    not-found stop, often before the run's start, and reads the record --started names only where it is given and a
+    session id is set -- where it names none, a line opening its print says so (addressing §3's *What it reads*).
+    --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted whole, as end
+    reads it. --no-fetch: no fetch of the default branch."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    if not KEY_RE.fullmatch(a.key):
+        raise NotRun("usage: --key takes a key workflows-core:addressing §1's grammar holds")
+    if a.started is not None and not state.STARTED_RE.fullmatch(a.started):
+        raise NotRun("usage: --started takes a started stamp start returned, got %s" % a.started)
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    return _load_module("specs_git_handoff").locate(_handoff_host(), a.specs, a.command, a.key, a.kind,
+                                                     not a.no_fetch, a.started, notice)
+
+
+def _one_line(value, limit=200):
+    """Whether <value>, a label, a reason or a title a handoff call takes, is one printable line: not empty, at most
+    <limit> characters (no limit where None), no space at either end, and holding no character that keeps a path from
+    being addressing §3's printable value."""
+    lines = _load_module("specs_git_lines")
+    return (bool(value) and (limit is None or len(value) <= limit) and value.strip() == value
+            and not any(lines._unprintable(c) for c in value))
+
+
+def handoff_cli(a):
+    """The handoff subcommand (phase-handoff §4.3, §2): its flags checked, then specs_git_handoff.handoff_prepare,
+    handoff_answer, handoff_act or handoff_pr, whose JSON it returns. Before anything is read, each is a usage error: no
+    prepare, answer, act or pr; a --command outside /<name>; a --started, or act's --ended, that is no started stamp; a --label that is not
+    one printable line of at most 200 characters; for prepare and act, a --prefix outside specs-repo-git §2.2's eleven,
+    a --folder= not given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where
+    it is set, a --keyless with a --folder= or with any --prefix but kb, and a --recorded-branch outside specs-repo-git
+    §3.2's safe class or the eleven prefixes -- prepare reading none of them, so a call built wrong fails at the consent
+    step, before the user is asked; for prepare, a --not-offered reason that is not one printable line, and a --later
+    or --ended, which its parser refuses (prepare asks nothing about another open run and defers nothing; answer takes
+    --later); for act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier
+    session recorded only where the caller found the effect guarding the handoff started), no declared path (--path= or
+    a --paths-from entry), a --message-file that names no file, and a --paths-from or --inputs-from file that cannot be read -- the
+    call built wrong, made again once the file is written, never a by-hand handoff beside a recorded answer 1; for
+    answer, no declared path (--path= or a --paths-from entry, the handoff's deliverable paths, which its Declined by
+    the user line -- or end's, for a decline it recorded under --later and no call recorded again -- and end's line
+    for an answer 1 it did not close and act never acted on name), a --paths-from file
+    that cannot be read, as on act, and a --not-run beside any --option but 1, beside --later, or that is not one
+    printable line; for pr, an empty --specs (git -C "" would read the working directory's repository), a --branch
+    outside §3.2's safe class or the eleven prefixes, a --title that is not one
+    printable line, and a --body-file that names no file; and a call with no --started where the session holds a
+    record of --command. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
+    session, or none given where the session holds no record of --command -- it does not run either (exit 2, R-C): the
+    run follows the reference by hand. For answer, the label no prepare call recorded is a usage error too
+    (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7), past which
+    check every failure before its move is an outcome, its Gate failed row, never an exit 2 (R-AC); for pr, a
+    --branch or --mode the record's entry for the label does not name (handoff_pr, phase-handoff §2.6).
+    --misrooted-stdin (prepare, act, pr): the notice that set misrooted outside the script, read from stdin and redacted
+    whole, as end reads it. answer takes none and makes no environment comparison: it reads no repository and writes
+    the run's record alone, so misrooted changes nothing it does (phase-handoff §4.3's *Where the script records the
+    answer*). --later (answer): a handoff whose execution comes phases after its consent, marked later in its entry.
+    --not-run (answer):
+    the reason that closes an answer 1 the run will not act on. A usage error never echoes a label, a reason or a path
+    the caller composed."""
+    state = _load_module("specs_git_state")
+    if a.handoff_cmd not in ("prepare", "answer", "act", "pr"):
+        raise NotRun("usage: handoff takes prepare, answer, act or pr")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    for stamp in ([a.started] if a.started is not None else []) + list(getattr(a, "ended", []) or []):
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
+    if a.label is not None and not _one_line(a.label):
+        raise NotRun("usage: --label takes one printable line of at most 200 characters, no space at either end")
+    folder, declared, inputs = None, [], []
+    if a.handoff_cmd in ("prepare", "act"):
+        if a.prefix not in PREFIXES:
+            raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
+        if a.keyless is not None:
+            if a.folder or a.prefix != "kb":
+                raise NotRun("usage: --keyless goes with --prefix kb and no --folder= (workflows-core:phase-handoff "
+                             "§2.2's keyless form)")
+        else:
+            if len(a.folder) != 1 or not a.folder[0] or "\0" in a.folder[0]:
+                raise NotRun("usage: handoff %s takes one --folder=<folder>, absolute or relative to SPECS_PATH, "
+                             "or --keyless harvest|promote" % a.handoff_cmd)
+            folder = a.folder[0]
+            handoff = _load_module("specs_git_handoff")
+            if a.specs and handoff._bc_rel(a.specs, folder) is None:
+                raise NotRun("usage: --folder= lies outside SPECS_PATH")
+        if a.recorded_branch is not None and not branch_key(a.recorded_branch, [])["plugin_branch"]:
+            raise NotRun("usage: --recorded-branch takes a plugin branch inside specs-repo-git §3.2's safe class")
+        if a.handoff_cmd == "prepare" and a.not_offered is not None and not _one_line(a.not_offered):
+            raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
+                         "end")
+        if a.handoff_cmd == "act":
+            if a.recorded_branch is not None and not a.effect_started:
+                raise NotRun("usage: --recorded-branch goes with --effect-started: the branch an earlier session "
+                             "recorded is tested first only where the effect guarding this handoff was found started "
+                             "(workflows-core:phase-handoff §2.2)")
+            if not os.path.isfile(a.message_file):
+                raise NotRun("usage: --message-file names no file: handoff act takes the file the run wrote its "
+                             "commit message into")
+            try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
+                declared = _declared(a.path, a.paths_from)
+                inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
+            except NotRun as e:
+                raise NotRun("usage: handoff act: a --paths-from or --inputs-from file cannot be read (%s); write it "
+                             "again and make the call again" % str(e).rsplit(": ", 1)[-1])
+            if not declared:
+                raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
+                             "entry (workflows-core:phase-handoff §2.9)")
+    if a.handoff_cmd == "answer":
+        if a.not_run is not None and (a.option != "1" or a.later or not _one_line(a.not_run, None)):
+            raise NotRun("usage: --not-run goes with --option 1 and without --later, and takes one printable line, no "
+                         "space at either end: the reason the run's text names to close an answer 1 it will not act on "
+                         "(workflows-core:phase-handoff §4.3's *Where the script records the answer*)")
+        try:  # a file the call names that cannot be read is the call built wrong, as on act
+            declared = _declared(a.path, a.paths_from)
+        except NotRun as e:  # answer's
+            raise NotRun("usage: handoff answer: a --paths-from file cannot be read (%s); write it again and make the "
+                         "call again" % str(e).rsplit(": ", 1)[-1])
+        if not declared:
+            raise NotRun("usage: handoff answer needs at least one declared path, --path=<path> or a --paths-from "
+                         "entry: the handoff's deliverable_paths and deliverable_paths_file (workflows-core:phase-handoff "
+                         "§4.3's *Where the script records the answer*)")
+    if a.handoff_cmd == "pr":
+        if not a.specs:
+            raise NotRun("usage: handoff pr needs --specs, the repository handoff act ran in")
+        if not branch_key(a.branch, [])["plugin_branch"]:
+            raise NotRun("usage: --branch takes a plugin branch inside specs-repo-git §3.2's safe class")
+        if not _one_line(a.title, None):
+            raise NotRun("usage: --title takes one printable line, no space at either end")
+        if not os.path.isfile(a.body_file):
+            raise NotRun("usage: --body-file names no file: handoff pr takes the file the run wrote the pull "
+                         "request's body into (workflows-core:phase-handoff §2.7)")
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        raise NotRun("no session id: run this entry point by hand from its reference")
+    if a.started is None and state.mine(session, a.command):
+        raise NotRun("usage: --started is required where this session holds a record of %s: pass the started field of "
+                     "the JSON your run's start call printed; a run whose start ran by hand runs its handoff by hand, "
+                     "from workflows-core:phase-handoff §4.3 and §2" % a.command)
+    if a.started is None or state.find(session, a.command, a.started)[1] is None:
+        raise NotRun("no record of this run: %s, so run this handoff by hand from workflows-core:phase-handoff §4.3 "
+                     "and §2" % ("--started names none in this session" if a.started is not None
+                                 else "this session holds none of %s" % a.command))
+    handoff = _load_module("specs_git_handoff")
+    if a.handoff_cmd == "answer":
+        return handoff.handoff_answer(_handoff_host(), a.specs, a.command, a.started, a.label, int(a.option), declared,
+                                      a.later, a.not_run)
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    if a.handoff_cmd == "pr":
+        return handoff.handoff_pr(_handoff_host(), a.specs, a.command, a.started, a.branch, a.mode, a.title,
+                                  os.path.abspath(a.body_file), a.label, notice)
+    if a.handoff_cmd == "act":
+        given = {"path": list(a.path), "paths_from": [os.path.abspath(f) for f in a.paths_from],
+                 "inputs_from": os.path.abspath(a.inputs_from) if a.inputs_from else None,
+                 "message_file": os.path.abspath(a.message_file)}
+        return handoff.handoff_act(_handoff_host(), a.specs, a.command, a.started, a.prefix, folder, a.keyless,
+                                   a.label, a.recorded_branch, a.effect_started, declared, inputs, given, notice,
+                                   a.ended)
+    return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
+                                   a.label, a.not_offered, notice, a.recorded_branch)
+
+
 def tail_cli(a):
     """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
     {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
@@ -5948,7 +6687,9 @@ class Parser(argparse.ArgumentParser):
 
 def main():
     ap = Parser(description="The deterministic git primitives of specs-repo-git and phase-handoff.")
-    ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, SPECS_PATH as set")
+    ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, start, end, tail, "
+                                    "require-on-main, branch-check, locate and handoff, SPECS_PATH as set, empty where "
+                                    "it is unset")
     ap.add_argument("--selftest", action="store_true", help="run the selftest, which the repository keeps under scripts/selftests, and exit")
     ap.add_argument("--group", action="append", metavar="NAME", help="with --selftest: run only this group; repeatable")
     sub = ap.add_subparsers(dest="cmd")
@@ -6012,6 +6753,7 @@ def main():
     p.add_argument("--resume", action="store_true")
     p.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
     p.add_argument("--started")
+    p.add_argument("--ended", action="append", default=[])
     p = sub.add_parser("replay")
     p.add_argument("--for", dest="for_", required=True, choices=("start", "end"))
     p.add_argument("--command", required=True)
@@ -6030,6 +6772,83 @@ def main():
     p.add_argument("--retry-held", action="store_true")
     p.add_argument("--drop-held")
     sub.add_parser("snapshot")
+    p = sub.add_parser("require-on-main")
+    p.add_argument("--command", required=True)
+    p.add_argument("--started")
+    p.add_argument("--path", action="append", default=[])
+    p.add_argument("--prefix", action="append", default=[])
+    p.add_argument("--own-branch", help=argparse.SUPPRESS)  # retired (R3): a usage error, require_on_main_cli
+    p.add_argument("--no-repair", action="store_true")
+    p.add_argument("--repair", action="store_true")
+    p.add_argument("--repair-declined", action="store_true")
+    p.add_argument("--misrooted-stdin", action="store_true")
+    p.add_argument("--ended", action="append", default=[])
+    p = sub.add_parser("branch-check")
+    p.add_argument("--command", required=True)
+    p.add_argument("--started")
+    p.add_argument("--folder", action="append", default=[])
+    p.add_argument("--prefix")
+    p.add_argument("--reuse-later", action="store_true")
+    p.add_argument("--switch")
+    p.add_argument("--misrooted-stdin", action="store_true")
+    p.add_argument("--ended", action="append", default=[])
+    p = sub.add_parser("ignored")
+    p.add_argument("--path", action="append", default=[])
+    p.add_argument("--paths-from", action="append", default=[])
+    p = sub.add_parser("locate")
+    p.add_argument("--command", required=True)
+    p.add_argument("--key", required=True)
+    p.add_argument("--kind", choices=("brd", "prd", "epic"))
+    p.add_argument("--started")
+    p.add_argument("--no-fetch", action="store_true")
+    p.add_argument("--misrooted-stdin", action="store_true")
+    p = sub.add_parser("handoff")
+    hsub = p.add_subparsers(dest="handoff_cmd")
+    q = hsub.add_parser("prepare")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--class", dest="cls", required=True, choices=("gated-stopping", "gated-fallback", "advisory",
+                                                                 "unread"))
+    q.add_argument("--prefix", required=True)
+    q.add_argument("--folder", action="append", default=[])
+    q.add_argument("--keyless", choices=("harvest", "promote"))
+    q.add_argument("--label")
+    q.add_argument("--recorded-branch")
+    q.add_argument("--not-offered")
+    q.add_argument("--misrooted-stdin", action="store_true")
+    q = hsub.add_parser("answer")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--label")
+    q.add_argument("--option", required=True, choices=("1", "2", "3"))
+    q.add_argument("--path", action="append", default=[])
+    q.add_argument("--paths-from", action="append", default=[])
+    q.add_argument("--later", action="store_true")
+    q.add_argument("--not-run")
+    q = hsub.add_parser("act")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--prefix", required=True)
+    q.add_argument("--folder", action="append", default=[])
+    q.add_argument("--keyless", choices=("harvest", "promote"))
+    q.add_argument("--label")
+    q.add_argument("--recorded-branch")
+    q.add_argument("--effect-started", action="store_true")
+    q.add_argument("--path", action="append", default=[])
+    q.add_argument("--paths-from", action="append", default=[])
+    q.add_argument("--inputs-from")
+    q.add_argument("--message-file", required=True)
+    q.add_argument("--misrooted-stdin", action="store_true")
+    q.add_argument("--ended", action="append", default=[])
+    q = hsub.add_parser("pr")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--branch", required=True)
+    q.add_argument("--mode", required=True, choices=("new", "earlier", "reused"))
+    q.add_argument("--title", required=True)
+    q.add_argument("--body-file", required=True)
+    q.add_argument("--label")
+    q.add_argument("--misrooted-stdin", action="store_true")
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)
@@ -6068,7 +6887,7 @@ def main():
             if a.specs is None:
                 raise NotRun("usage: start needs --specs, empty where SPECS_PATH is unset")
             print(json.dumps(start(a.specs, a.command, a.key, a.commit_key, a.register_rebuild, a.rerun, a.resume,
-                                   a.budget, a.started), indent=2, ensure_ascii=False))
+                                   a.budget, a.started, a.ended), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "end":  # the --specs exception, as specs-root-check's
             if a.specs is None:
@@ -6083,6 +6902,26 @@ def main():
                                  a.session_branch_created, declined_paths, a.resume, a.started,
                                  a.superseded, unread, a.profile), indent=2,
                              ensure_ascii=False))
+            return 0
+        if a.cmd == "require-on-main":  # the --specs exception, as start's: SPECS_PATH as set, row H where no repository
+            if a.specs is None:
+                raise NotRun("usage: require-on-main needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(require_on_main_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "branch-check":  # the --specs exception, as require-on-main's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: branch-check needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(branch_check_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "locate":  # the --specs exception, as branch-check's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: locate needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(locate_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "handoff":  # the --specs exception, as branch-check's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: handoff needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(handoff_cli(a), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's
             if a.specs is None:
@@ -6134,6 +6973,8 @@ def dispatch(a):
         return handoff_commit(a.specs, _declared(a.path, a.paths_from), a.message_file)
     if a.cmd == "handoff-diff":
         return handoff_diff(a.specs, _declared(a.path, a.paths_from), a.base, a.fork)
+    if a.cmd == "ignored":
+        return ignored_cli(a)
     raise NotRun("unknown subcommand %s" % a.cmd)
 
 

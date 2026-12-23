@@ -276,7 +276,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   instruction was given. A slice needs no instruction at
   all — its walk takes recommendations from one but does not require it.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level `resolve-address`
-  bounds (three below `specifications/`, plus its legacy fallback) — stops the run with `BRD_SPLIT_NOT_FOUND`. That stop names both ways a folder
+  bounds (three below `specifications/`, plus its legacy fallback) — stops the run with `BRD_SPLIT_NOT_FOUND`. Where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, that stop says which and what to do; otherwise it names both ways a folder
   comes to exist rather than asserting one: `/brd-intake` for a BRD with a source document of its
   own, `/brd-split` on the parent for a slice. With no folder there is no `brd-link.md` to say
   which of the two the key was meant to be, and a key's segment count is a naming convention, not a
@@ -307,7 +307,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   folder — the resolved folder on a root, its parent on a slice — a document there, any slice's
   included, added, changed or removed since that branch was cut, session files aside, the run
   stops, naming the paths and what to run: merge the default branch in, where this run builds on
-  that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on — or switch
+  that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or switch
   to the default branch, where it does not. Where the `brd/` branch this run's handoff would reuse
   is open and has changed something under that folder, it asks first whether to switch to that
   branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.

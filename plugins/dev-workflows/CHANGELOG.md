@@ -5,6 +5,109 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.12] — 2026-12-23
+
+Pages only; no command changes.
+
+### Changed
+
+- The index, the environment page and the model-routing page name `/product-workflows:init-architecture` among the companion plugin's commands (`product-workflows` 3.101.0).
+
+## [4.73.11] — 2026-12-22
+
+Pages only; no command changes.
+
+### Changed
+
+- The index, the environment page and the model-routing page name `/product-workflows:apply-decisions` among the companion plugin's commands (`product-workflows` 3.100.0).
+
+## [4.73.10] — 2026-12-22
+
+With `workflows-core` 1.119.0.
+
+### Changed
+
+- **`/design` checks that its inputs still stand**, before each `design-reviewer` dispatch and before it stamps `design.md`: an input the default branch changed while the run was under way is shown, and taken in or left (`workflows-core:document-lineage` §8, `inputs-check`).
+- The *`/design`*, *`/implement`* and *`/conformance`* pages say how the lineage question now recommends on an Epic.
+
+### Fixed
+
+- **`/implement` hands `code-review` the ARD deviations its documents already record.** The review brief carried only the deviations the run itself logged, so a departure the design had recorded and flagged to the architect came back as an unrecorded one, a BLOCKER.
+
+## [4.73.9] — 2026-12-22
+
+Pages only; no command changes (`workflows-core` 1.118.1).
+
+### Fixed
+
+- **The *Resume and checkpoints* page** says a pointer reopens the legacy `resume.md` only where it is readable, which it left out in two places; that a pointer the run cannot read, or that lacks one of its *Last completed*, *Next step*, *Carry-forward decisions* and *Read* lines or holds one twice, supersedes no other; and that a pointer name already taken prints a warning of its own, not the `set $SPECS_PATH` one.
+
+## [4.73.8] — 2026-12-22
+
+### Changed
+
+- **Every command writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1): `/design`, `/implement`, `/fix`, `/ready` and `/conformance`. `/upgrade` and `/vuln`, which write none, say "resume pointer" where they said `resume.md`. The *Resume and checkpoints* page describes the per-run pointers, the `Read:` line, which pointers a run reads, that a run deletes and changes none, and the legacy `resume.md`, read and never written, which can hold the latest position where an earlier release rewrote it after the newest pointer; the environment page and the `/ready`, `/upgrade` and `/vuln` pages name the pointer by its new noun.
+
+## [4.73.7] — 2026-12-22
+
+### Changed
+
+- **Opus 5.6 and Sonnet 5.6 are named first** wherever a command, agent or page names the routing chains, with each 5.5 as the first fallback (`workflows-core` 1.117.0, which holds the chains and the prices). The model-routing page says that an agent of your session's own family runs on your session's version, so Opus 5.6 agents need a session on Opus 5.6.
+
+### Fixed
+
+- **`code-writer`, `design-reviewer`, `interface-designer`, `risk-planner`, `test-baseliner`, `upgrade-executor` and `vuln-fixer` can search a working tree.** Each now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL each listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too. `design-reviewer`'s limit on Bash admits it.
+
+## [4.73.6] — 2026-12-22
+
+GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `product-workflows` 3.99.14, `docs-workflows` 1.56.2): the text of `/conformance`, `/design`, `/implement` and `/ready` says which branch an earlier session's handoff may be reused on, as `workflows-core`'s `phase-handoff` §2.2 now words it, and `/design`'s per-Epic loop labels each Epic's handoff by its key. **What changes for you.** A resumed run's handoff reuses an earlier session's branch only where it is still unmerged and, in a complete clone, shares a commit with the default branch; a `/design` run over several Epics offers each Epic's handoff under its own label, so one Epic's decline or branch never stands for the next's; and where `/design` or `/conformance` stops on a branch that shares no commit with the default branch, its page names the switch onto the default branch, not a merge git refuses.
+
+### Changed
+
+- **A resumed run's handoff reuses a branch only where `phase-handoff` §2.2's rule 3 lets it** (`commands/conformance.md` Phase 6 — Handoff's `p6-handoff-branch` row, `design.md`'s handoff request, `implement.md`'s `Phase 4.5` row of *Resuming a stopped run* and `ready.md`'s `started` bullet, and the pages `docs/commands/conformance.md`, `design.md` and `ready.md`): the fact's branch is one still unmerged and, in a complete clone, sharing a commit with the default branch; a suffix rule 4 gave the earlier session's branch is included. Before this release the text named a branch "still unmerged" alone.
+- **`/design`'s per-Epic loop** (`commands/design.md` at its handoff request): a per-Epic design picked from Phase 0's two-or-more-Epics picker carries each Epic's key as its handoff's label from the first Epic on, the label the handoff is offered under, which the next Epic's offer must not share. The same sentence, and the one naming the branch fact, say the handoff derives and settles the `design/` branch without citing `phase-handoff` §2.2 for it, so a `/design` handoff no longer reads `handoff-to-main.md` on its ordinary path for a name the script already derives (RO-SIZE, narrowed).
+- **The branch check's remedy on a branch that shares no commit with the default branch** (`docs/commands/conformance.md` and `docs/commands/design.md`): the deepening first where a shallow clone holds no commit the two share, and the switch onto the default branch where a complete clone holds none, since git will not merge them.
+
+### Known limits
+
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: unchanged from 4.73.5 — `/implement` Phase 0's landing of `<prd-path>` and the landings `phase-handoff` §4.4's *The first missing document* words, which `/conformance`, `/design`, `/implement` and `/ready` print in their stops, still name their move or their commit while another run of this session is open on HEAD's branch.
+- **RO-SIZE, narrowed**: `/design`'s resumed-run handoff (the `started` bullet of its handoff guard, `commands/design.md`) and `/implement`'s re-run of Phase 4.5 still cite `phase-handoff` §2.3 and §2.6, which the skill does not serve, so either still makes the loader read `handoff-to-main.md`; `workflows-core`'s RO-SIZE entry owns it.
+
+Released with `workflows-core` 1.116.0, whose `specs-git` skill runs the handoff these commands request, and `product-workflows` 3.99.14 and `docs-workflows` 1.56.2; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [4.73.5] — 2026-12-20
+
+GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin (`workflows-core` 1.115.0, `product-workflows` 3.99.13, `security-workflows` 0.13.20, `docs-workflows` 1.56.1): its not-found stops look on the refs first, and its commands name the start's question where they say what a run typed beside another open run does, or how they end. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for this plugin's stops. **What changes for you.** With `workflows-core` 1.115.0, any of this plugin's seven commands typed while another run of this session is still open on the branch your specs checkout stands on first asks whether that run is finished or abandoned, and starts nothing beside one still in progress; `/implement`'s direct-run line now says so, where it said such a run commits its session files there and does not push them. The `branch-check` of `/conformance`, `/design`, `/fix`, `/implement`, `/ready` and `/vuln`, and the `require-on-main` of `/conformance`, `/design`, `/implement` and `/ready`, run in `workflows-core`'s script: each path in a stop's commands is single-quoted, so that it pastes as one word, a `require-on-main` stop prints in one frame, neither gate's stop names a command to run while another run of this session is open on HEAD's branch, and a `require-on-main` gate on a re-run's own unmerged branch, where the preflight's dirty-tree guard left the checkout, reads the run's uncommitted work there as its own. Where a key names no folder in your checkout, `/conformance`, `/design`, `/fix`, `/implement` and `/ready` look for it on the refs first — in your checkout's last commit, on another branch, or on the default branch at origin — and, where they find it or cannot tell, say where it is and what brings it in, or what could not be read, and stop there, asking for no other key and naming no command that would create it again.
+
+### Changed
+
+- **The not-found stops look on the refs first** (`commands/conformance.md`, `design.md`, `fix.md`, `implement.md` and `ready.md`, Phase 0's address step): `absent` on a key address first calls `locate` through `workflows-core`'s `specs-git` skill, with no `--started`, since each stop comes before the run's start, and prints its lines; where it found the folder, or could not tell, the run stops there, asking for no key; where it found none, or on an `@<path>` address, the stop is as before. `/ready`'s focus Epic that names none of its PRD's Epic folders calls `locate` too, with `--kind epic` and `--started`, and prints its lines above its question. `docs/commands/design.md` and `docs/commands/implement.md` say so.
+- **`/implement`'s direct-run line** (Phase 0, in both its forms, the default and `--no-commit`'s): typed while another run of this session is still open on the branch it stands on, `/implement` "starts nothing beside it: it first asks whether that run is finished or abandoned, and stops before its start where you say it is still in progress", where the line said it commits its session files there and does not push them while that run stays open. `docs/commands/implement.md` says the same.
+- **The preflight names the start's question** (Phase 0's specs-repo preflight in `commands/design.md`, `implement.md`, `ready.md` and `upgrade.md`, and Step 0's in `vuln.md`): it asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything, where each called the preflight prompt-free.
+- **The start's *Still in progress* is named where a command says how it ends** (`commands/conformance.md`, `ready.md`, `upgrade.md` and `vuln.md`): it ends the run as a stop before the preflight does, skipping only the preflight.
+- **`docs/reference/session-cost.md` and `docs/reference/session-feedback.md`** say that a command typed under an open run asks first, save the five logging commands, of which the unpushed-commit sentence now speaks, and that answering *Finished or abandoned* ends that run.
+
+### Fixed
+
+- **`/fix` Phase 1b runs its diagnosis before Phase 2 asks anything** (`commands/fix.md` Phase 1b; `docs/commands/fix.md`): both said the diagnosis ran "before it asks anything", which Phase 0 contradicts. Phase 0 asks the session-model gate and now the start's question, and Phase 1's *Nothing to fix* asks for a description. Both now say "before Phase 2 asks anything", which is true; the command's *One question before the first edit* invariant already listed the earlier questions.
+
+### Known limits
+
+- **CREATE-BEFORE-FETCH**: `/vuln` given a key whose folder is only on an unmerged branch, or on a default branch not pulled here, goes on keyless on `absent`, calling no `locate` and printing no line that says so.
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: `/implement` Phase 0's landing of `<prd-path>`, which prints row D's or row E's commands itself, and the landings `phase-handoff` §4.4's *The first missing document* words, which `/conformance`, `/design`, `/implement` and `/ready` print in their stops, still name their move or their commit while another run of this session is open on HEAD's branch, since the gate's JSON names no open run and no caller form reads one.
+
+Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` these commands call, and `product-workflows` 3.99.13, `security-workflows` 0.13.20 and `docs-workflows` 1.56.1; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [4.73.4] — 2026-12-15
+
+`design-threat-modeler` is dispatched again. **What changes for you.** `/design`'s threat review proposes an answer to each deferred threat where, until now, in an interactive session on Claude Code 2.1.347, every dispatch of its agent was refused with `would be spawned with zero tools — refusing. Its tools list resolved to nothing: not available to subagents [CronList, ListAgents]` and the walk put each threat with no proposal: an interactive session runs its subagents in the background, and neither tool the agent declared is granted to a background subagent.
+
+### Fixed
+
+- **`agents/design-threat-modeler.md`** declares `tools: ["Glob"]` — a tool that opens no file, makes no request and executes nothing, and that a background subagent holds — in place of `["CronList", "ListAgents"]`. Its rule is unchanged: it calls no tool, and everything it works from arrives in its brief.
+- **`commands/design.md`**'s *Threat review* step dispatches it once, with no `run_in_background: false` and no sentence saying a background dispatch is refused.
+- **`docs/commands/design.md`** and **`docs/reference/agents.md`** drop *in the foreground* and name its tool as `Glob (never called)`.
+
 ## [4.73.3] — 2026-12-13
 
 `conformance-format` §6 names one more field the follow-up read-back reads. **What changes for you.** Nothing a run does: `/dev-workflows:fix` and `/dev-workflows:implement` already read it.

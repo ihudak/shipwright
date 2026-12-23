@@ -5,6 +5,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.23] — 2026-12-22
+
+Pages only; no command changes (`workflows-core` 1.118.1).
+
+### Fixed
+
+- **The *Session feedback* page** says a pointer reopens the legacy `resume.md` only where it is readable, which it left out.
+
+## [0.13.22] — 2026-12-22
+
+### Changed
+
+- **`/security-workflows:scan` writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1). The *Session feedback* page says one folder of pointers serves the PRD folder, that a run reads its open pointers before it writes, that it deletes and changes none, and that an open legacy `resume.md` can hold the latest position.
+
+## [0.13.21] — 2026-12-22
+
+### Changed
+
+- **`/security-workflows:scan` names Sonnet 5.6 first** in its routing record, with Sonnet 5.5 as the first fallback (`workflows-core` 1.117.0, which holds the chains and the prices).
+
+## [0.13.20] — 2026-12-20
+
+GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin (`workflows-core` 1.115.0, `product-workflows` 3.99.13, `dev-workflows` 4.73.5, `docs-workflows` 1.56.1): `/security-workflows:scan`'s not-found stop looks on the refs first, and the scan names the start's question where it says how it ends. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for that stop. **What changes for you.** With `workflows-core` 1.115.0, `/security-workflows:scan` typed while another run of this session is still open on the branch your specs checkout stands on first asks whether that run is finished or abandoned, and scans nothing beside one still in progress. Its branch check runs in `workflows-core`'s script: each path in its stop's commands is single-quoted, so that it pastes as one word, and the stop names no merge or switch while another run of this session is open on HEAD's branch. And where a key names no folder in your checkout, the scan looks for it on the refs first — in your checkout's last commit, on another branch, or on the default branch at origin — and, where it finds it or cannot tell, says where it is and what brings it in, or what could not be read, and stops there.
+
+### Changed
+
+- **The not-found stop looks on the refs first** (`commands/scan.md`, Phase 0's *Resolve the address*): `absent` on a key address first calls `locate` through `workflows-core`'s `specs-git` skill, with no `--started`, since the stop comes before the run's start, and prints its lines; where it found the folder, or could not tell, the run stops there, asking for no key; where it found none, or on an `@<path>` address, it stops with the `key dir not found` rule as before.
+- **The start's *Still in progress*** is named among the run-ending answers that take the tail, and among the stops before the preflight, which skip the preflight too.
+
+### Known limits
+
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: the scan's missing-document form, in its *Next step*, prints the landings `phase-handoff` §4.4's *The first missing document* words — a row's commands, a switch and a commit among them — and still names them while another run of this session is open on HEAD's branch, since that form reads no open run.
+
+Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` this command calls, and `product-workflows` 3.99.13, `dev-workflows` 4.73.5 and `docs-workflows` 1.56.1; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.19] — 2026-12-13
 
 A comment in `register.py` says what its replay does to a finding's follow-up line. **What changes for you.** Nothing a run does.

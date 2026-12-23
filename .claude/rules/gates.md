@@ -8,7 +8,7 @@ paths:
 
 Loaded when a file under `scripts/` or `.github/` is read. Repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`), `gates-branch-check.md` (its `check-branch-check`) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
+Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`, its `check-branch-check` included) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
 
 **A gate widening or a scope change is measured before it is taken, and one that would fire only on correct content is refused.** Each refused widening below, and in `.claude/rules/gates-2.md`, records that result; do not re-propose one without new evidence.
 
@@ -86,11 +86,11 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 
 ### Check 14
 
-**Check 14 is a different constraint wearing a similar shape, and the two must not be conflated** — it enforces the organisation-identity half of the identity quarantine, the rule in `CLAUDE.md` § Hard constraints, and it honours no marker. It scans the **whole repository** rather than the plugin, because a name leaks through a script comment or a JSON description as easily as through prose. Its token list is stored base64-encoded, never in clear text. ([why](../../docs/maintainers/rationale.md#check-14))
+**Check 14 is a different constraint from check 13**: it enforces the organisation-identity half of the identity quarantine (`CLAUDE.md` § Hard constraints) over the **whole repository**, with no marker, its token list stored base64-encoded, never in clear text. Why it is not check 13, its scope and the encoding are in `scripts/check-docs.sh`'s check-14 header. ([why](../../docs/maintainers/rationale.md#check-14))
 
 ### Check 15
 
-**Check 15 gates index membership** — every command must appear in `docs/README.md`, in the plugin README, and inside `docs/workflow.md`'s **mermaid diagram**, asserted separately from the page. Check 4 proves a command has a page and check 3 proves that page is reachable from *some* page; neither proves it is findable. A command counts as listed when written `/name` or `plugin:name`, and as the bare `name:` only where that is the edition's form (`CMD_FORM=trigger`, the Copilot edition's) — checks 11 and 15 also name a command that way in their messages. ([why](../../docs/maintainers/rationale.md#check-15))
+**Check 15 gates index membership** — every command must appear in `docs/README.md`, in the plugin README, and inside `docs/workflow.md`'s **mermaid diagram**, asserted separately from the page. Why, the forms a command is listed in (`CMD_FORM`) and the diagram exemption are in `scripts/check-docs.sh`'s check-15 header, and how checks 11 and 15 name a command in their messages in `CMD_FORM`'s comment in its config block. ([why](../../docs/maintainers/rationale.md#check-15))
 
 ### Check 16
 
@@ -99,3 +99,9 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 **The bracketed documentation placeholder is not an argument** — the preamble quotes `args: "<name>"` on scores of files, so a forward direction that resolves every `args:` string it meets reports one defect per file on correct content, and it is the placeholder that relation 3 looks for. **Scope is `commands/`, `agents/` and `references/`, measured rather than chosen**, and the check-16 figures live in `scripts/check-docs.sh`'s check-16 header and nowhere else, deliberately.
 
 **What check 16 cannot see:** the bare-basename class — an unqualified `<name>.md` inside core — which is undecidable by pattern, because `design.md`, `idea.md`, `epics.md` and `ready.md` are artifact filenames in the specs tree as well as command basenames; that is `CLAUDE.md`'s own *Resolve an identifier against a known set; never parse one out of free text* rule met in the wild, and it is left to review.
+
+## macOS self-tests (`.github/workflows/macos.yml`)
+
+It runs the self-test of every script a plugin ships, and the status line's two, on macOS, side by side in one job, on a pull request that touches a plugin's `scripts/` or `hooks/`, `scripts/selftests/` or the workflow itself, and on `main` every night, whatever changed; `gh workflow run macos.yml` starts it by hand. `scripts/selftests/run-shipped.py` finds the scripts, so a new one needs no edit there; its docstring says what it finds and how it fails. The gates over the repository's text stay on Linux alone, since they read the same on every system. A job cancelled with *The job was not acquired by Runner of type hosted* never ran, for want of a free macOS runner: re-run it.
+
+**A self-test case macOS cannot set up is skipped by what the file system does, never by the system's name**, and prints a line saying so: it folds case and Unicode forms, and refuses a name that is not UTF-8. Where the name can go into git's index alone, stage it there and keep the check. **What this cannot see:** a hook or a command's own shell steps on macOS, which no self-test runs.

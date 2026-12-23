@@ -100,14 +100,14 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   then `/brd-package <SLICE-KEY>` on it; where the root already carries package artifacts,
   the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
-  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_PACKAGE_NOT_FOUND`, which names both ways a folder comes to exist
+  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_PACKAGE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to exist
   rather than asserting one.
 - **A specs checkout not behind for the BRD.** Before the torn-write test below and the register
   gate, the run checks the branch the specs checkout stands on. Where it is a plugin branch the default
   branch has moved past under the slice's parent `BRD-` folder — a document there, a sibling
   slice's included, added, changed or removed since that branch was cut, session files aside — the
   run stops, naming the paths and what to run: merge the default branch in, where this run builds
-  on that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on — or
+  on that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or
   switch to the default branch, where it does not. Where the `brd/` branch this run's handoff would
   reuse is open and has changed something under that folder, it asks first whether to switch to
   that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
@@ -150,7 +150,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   where the push would publish other unpushed commits of yours — or, where it is protected, a new
   `brd/` branch and a pull request, so the round
   lands in one stop rather than three or more; it prints the commands that set them aside or discard them
-  too, for packaging without that round.
+  too, for packaging without that round. Where your checkout of the default branch instead lacks a change to
+  the register that origin's copy holds, and holds commits of yours that origin lacks, the stop is the gate's
+  own: it names the merge of origin's commits alone, and leaves pushing your own commits to you.
 - **The question set and the code-defect log on the default branch too, each where it is in the
   folder.** The bundle ships both whole, and the register being merged says nothing about either: a
   handoff declined and landed in part, or a later interview run that lands the register without a
@@ -607,7 +609,7 @@ mark on it.
   empty source side with `BRD_PACKAGE_SET_UNREADABLE`; and a note's commit abbreviated so far that
   it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`.
 
-A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. Where you chose to hand the package off at the delivery note and the run stops before its handoff runs — in assembling the bundle, say — a `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line ahead of the `Specs repo:` line says so and names the files that stay written and uncommitted. Where you declined the handoff there instead — *Just write the files* or *Cancel* — and the run stops before its handoff runs, a `Phase handoff: skipped at your request — …` line takes that place, naming the files the decline recorded, and the `Specs repo:` line says they stay uncommitted as you asked. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## What it does not do
 

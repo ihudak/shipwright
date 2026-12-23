@@ -1,0 +1,56 @@
+name: macOS self-tests
+
+# The plugins support macOS, Linux and WSL2, and validate-catalog.yml runs on Linux alone, where a difference between the
+# two is invisible: macOS's file system folds case and Unicode forms and refuses a name that is not UTF-8, its git
+# composes file names, and its userland is BSD's. This runs the self-test of every script a plugin ships, and the status
+# line's, on macOS. The gates over the repository's text read the same on every system and stay on Linux.
+#
+# scripts/selftests/run-shipped.py finds the scripts, so a new one is covered with no edit here, and runs them side by
+# side. One job, though specs-git.py's takes far longer than the rest: GitHub's macOS runners are few, and a job none
+# takes within its limit is cancelled, "The job was not acquired by Runner of type hosted", which fails the run and says
+# nothing about the code: re-run it. Split in two jobs, none of the first four runs got a runner for both at once.
+#
+# It runs on a pull request that touches a script, and on main once a night rather than on each push: the pull request
+# has tested what a merge brings in, and after several merges in a row no runner was free, so main's run failed with
+# nothing wrong. The nightly run covers two merges that only break together, and a change in GitHub's own macOS image.
+
+on:
+  pull_request:
+    paths:
+      - "plugins/*/scripts/**"
+      - "plugins/*/hooks/**"
+      - "scripts/selftests/**"
+      - ".github/workflows/macos.yml"
+  schedule:
+    - cron: "17 3 * * *"  # 03:17 UTC: off the full hour, when scheduled runs queue
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftests:
+    name: self-tests
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # The README's prerequisite: macOS ships bash 3.2, and the hooks and the status line need 5.
+      - name: Install bash 5
+        run: |
+          brew install bash
+          bash -c '[ "${BASH_VERSINFO[0]}" -ge 5 ]'
+
+      - name: Run the self-tests
+        run: python3 scripts/selftests/run-shipped.py

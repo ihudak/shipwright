@@ -29,8 +29,8 @@ A **surface** is a thing in the product that documentation can be about. Five of
 | `concept` | Domain models, the ubiquitous language in the code, state machines | **explanation** pages |
 | `reference` | API endpoints, configuration keys, jobs, data schemas, CLI | **reference** pages |
 | `service` | Deployables, containers, external integrations | engineering **architecture** pages |
-| `decision` | ADRs and ARDs already present in the specs repo | engineering **decision** records |
-| `release` | `/release-notes` drafts under `$SPECS_PATH`, grouped by release version | **What's new** pages: one per release version, a public one under its major's hub page, plus its maintenance page |
+| `decision` | ADRs and ARDs already on the specs repo's default branch | engineering **decision** records |
+| `release` | `/release-notes` drafts on the specs repository's default branch, grouped by release version — each heading in the release-version class, `references/docs-iteration/backlog-run.md` §3's `VERSION` | **What's new** pages: one per release version, a public one under its major's hub page, plus its maintenance page |
 
 Roles are a coverage **dimension**, not a nice-to-have: *what can a user in role R actually do* is the question user documentation exists to answer, and it is the reason walkthroughs are role-scoped. A `role` surface therefore does two things at once — it earns its own page, and it becomes an axis on every user unit (§6).
 

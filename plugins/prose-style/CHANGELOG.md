@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.7 — 2026-12-22
+
+### Fixed
+
+- **`prose-style-checker` can search a working tree.** It now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL it listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too.
+
 ## 0.8.6 — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`

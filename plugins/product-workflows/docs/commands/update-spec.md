@@ -68,6 +68,8 @@ Five subagents can be dispatched, under the same rules as in [`/specify`](specif
 - **A downstream report**: every document that cites an ID this run superseded or withdrew — for an Epic-level specification, the Epic's `design.md`; for a PRD-level one, the PRD folder's own `design.md` where one exists, each Epic's `## Covers` and `_coverage.md` — with the IDs each cites; and every `design.md` or `epic.md` whose lineage record names this specification, as built on the version this run replaces.
 - Behind Phase 7's consent choice, the files are committed, pushed, and a pull request opened against the specs repo's default branch on a `spec/` branch.
 
+**An input that moves while you work is not missed.** Before each review and once more before it hands off, the run fetches the default branch and compares what it read with what is there now. Where one of its inputs changed meanwhile — another session merged a revision — it shows what moved and asks whether to take the change in now, which it recommends, or go on with the copy it read, in which case the specification records that older copy and the next command to build on it tells you. A change you take in joins the change list as an upstream item. The check above the base recommends proceeding, on an Epic, where nothing the Epic cites moved.
+
 ## Gates
 
 - **Phase 4 — the overlap read**, `workflows-core:overlap-reader` on Opus, over the changed items against what they overlap, then the whole-artifact confirmation gate — as in [`/specify`](specify.md).

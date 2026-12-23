@@ -59,7 +59,7 @@ reviewer**, written out with the repository and the commit substituted, so the c
 the pin against their own checkout rather than taking the package's word for it
 (`workflows-core:grounding-format` §4).
 
-**Ending early.** Every stop this run takes — each `BRD_PACKAGE_*` stop, from Phase 0's through Phase 8's scan, citation and set checks, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), Phase 8's failed `mkdir` or move, the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0 step 7a's **Stop**, an aborted disposition walk, an aborted tier choice — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no `resume.md` and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 11's capture-at-block rule names the stops that do. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written — Phase 2's `depends-on:` merge, the self-review, the dispositions — stays written and uncommitted: the tail commits only the bookkeeping paths, and the handoff that would commit the rest never ran. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 7's handoff consent choice is not one of these: its *Cancel* declines the handoff and nothing else, and the run goes on through Phases 8 to 11.
+**Ending early.** Every stop this run takes — each `BRD_PACKAGE_*` stop, from Phase 0's through Phase 8's scan, citation and set checks, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), Phase 8's failed `mkdir` or move, the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0 step 7a's **Stop**, an aborted disposition walk, an aborted tier choice — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 11's capture-at-block rule names the stops that do. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written — Phase 2's `depends-on:` merge, the self-review, the dispositions — stays written and uncommitted: the tail commits only the bookkeeping paths, and the handoff that would commit the rest never ran. The stop message, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after Phase 7 recorded the handoff answer and before Phase 9 acts on that answer or records it again: the one `Phase handoff:` line `specs-git.py end` prints for it (`Phase handoff: NOT handed off — the run stopped before its handoff ran; …` after the first option, `Phase handoff: skipped at your request — …` after the second or third), which Phase 9 has not printed itself; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 7's handoff consent choice is not one of these: its *Cancel* declines the handoff and nothing else, and the run goes on through Phases 8 to 11.
 
 ---
 
@@ -155,7 +155,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    *Set SPECS_PATH* asks for the path in plain text, as that rule says; *Cancel* ends the run.
 4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
    performs no fetch of its own (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one,
-   the same ordering `/brd-interview` uses and for the same reason. **This run's key set (§3.2) is the one key step 1 read** — the `<BRD-KEY>` it read with `read-key`, or the key an `@<path>` address's carrier asserts — **and never a `--depends-on` key**, though step 2 reads those with `read-key` too: they name other folders, and a branch of theirs is not this run's to stay on — with one in the set, `workflows-core:specs-repo-git` §3.5's B3 would keep the run on a prerequisite's unmerged `brd/` branch, where the checkout stood on one, instead of settling it, so the run would read this slice's files from another BRD's open work, and `workflows-core:phase-handoff` §2.2's *Where a new branch is cut* could cut this slice's handoff branch on top of it. So `workflows-core:specs-repo-git` §3's order for a key set `read-key` reads off the arguments applies, the preflight running before step 5 resolves the folder. Prompt-free; it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+   the same ordering `/brd-interview` uses and for the same reason. **This run's key set (§3.2) is the one key step 1 read** — the `<BRD-KEY>` it read with `read-key`, or the key an `@<path>` address's carrier asserts — **and never a `--depends-on` key**, though step 2 reads those with `read-key` too: they name other folders, and a branch of theirs is not this run's to stay on — with one in the set, `workflows-core:specs-repo-git` §3.5's B3 would keep the run on a prerequisite's unmerged `brd/` branch, where the checkout stood on one, instead of settling it, so the run would read this slice's files from another BRD's open work, and `workflows-core:phase-handoff` §2.2's *Where a new branch is cut* could cut this slice's handoff branch on top of it. So `workflows-core:specs-repo-git` §3's order for a key set `read-key` reads off the arguments applies, the preflight running before step 5 resolves the folder. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
    `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run.
 
    **Record what the run reads.** From here on, note each file under `$SPECS_PATH` that this run or an
@@ -163,7 +163,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `inputs_read`, as it reads it, for the handoff contract, which takes it as a caller input.
 5. **Resolve the BRD folder.** `resolve-address <BRD-KEY>` — or `resolve-address @<path>`, as typed, where step 1 found an `@<path>` address — (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), which searches
    every level `workflows-core:addressing` §3 bounds — three below `specifications/`, plus §5's legacy fallback — and so can return any folder kind it finds there: a `BRD-` folder directly under `specifications/`, a `PRD-` folder (a slice inside a BRD, or an idea-route PRD folder), or an `EPIC-` folder inside a `PRD-` folder. Step 5a answers the level question on what it returns. Absent
-   → stop, without asserting which command would have created it:
+   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_PACKAGE_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it:
    `BRD_PACKAGE_NOT_FOUND: no folder found for <BRD-KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — check the key. A BRD with a source document of its own is created by /product-workflows:brd-intake <BRD-KEY> @<brd-file>; a slice is created by /product-workflows:brd-split on its parent.`
 5a. **The root and Epic refusals — packaging happens at the slice and nowhere else.** Take this the moment
     step 5 returns a resolved folder, before step 6 opens anything — the level question is answered
@@ -285,8 +285,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
    (`workflows-core:phase-handoff` §4.0, never infer an artifact's merged-ness from a sibling's
    gate). This sentence once claimed the question set merged with the register, and before that the
    round records, and each claim was false in the state it did not name. Map the §3.7 return by `stopped` first: any stopping row → stop, naming the
-   concrete branch/PR state it reports — row C″ in the form *Row C″* below gives, which lands the
-   round's other files with the register; `pass` → proceed; `pass_amending` → proceed, printing the
+   concrete branch/PR state it reports — row C″ on its first finding, a change to the register made
+   here, in the form *Row C″* below gives, which lands the round's other files with the register, and
+   on its second, a `<default>` here that lacks `<default-ref>`'s change to the register and holds
+   commits `<default-ref>` lacks, none of them touching it, in the gate's own stop
+   (`workflows-core:phase-handoff` §4.4's C″), whose commands merge `origin`'s commits in and land
+   nothing, since this checkout holds no change to land; `pass` → proceed; `pass_amending` → proceed, printing the
    §3.3 row-B message; `unmanaged` → proceed as before this feature; `absent` (row F — the register
    is on no branch the commands cut) → **split it before stopping**, on a test row F cannot make, exactly as
    `/product-workflows:brd-reconcile` splits its own. Row F covers two states, and sending the second
@@ -343,7 +347,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
      **The committed form's slot rules — this stop's, and step 6b's and step 7's and step 7a's committed forms take them too.** `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says the files it names are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps any warning it carries not to re-run another command. **Where HEAD holds some of the files the test is made on and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<path>"` exiting 1: the first sentence names, folder-relative, the files HEAD holds in place of the file or files it names, and says the others are not committed and, where that commit takes a file HEAD holds, `<those files> changed in the folder since and are not committed`; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, the commit message the uncommitted form's. A path, the `#` rule and the `…` are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
    **Row C″ — the register on `<default>` and changed in the checkout of `<default>` — lands the
-   round's other files with it.** A declined handoff of a second or later `/brd-interview` round
+   round's other files with it.** This is the form for C″'s first finding alone (step 6's mapping,
+   above). A declined handoff of a second or later `/brd-interview` round
    leaves exactly this state, since round 1's register is merged and HEAD stands on `<default>`
    after that run's preflight: the later round's records written over the register, beside a round
    record no ref holds and, where the round wrote them, a question set or a code-defect log it
@@ -913,7 +918,7 @@ model_routing:
   current_model: <the model this orchestrator is running under>
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # impl-maintenance only
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # impl-maintenance only
   review_model:    <§2 Opus chain>     # brd-package-reviewer (frontmatter-pinned; recorded, no override unless §10 enforces a model)
   opus_available: <true if a §2 Opus model resolved, else false>
   notes: <any §2/§2.1 fallback or degradation>
@@ -1930,23 +1935,34 @@ way, all of them held before anything is committed: the specs repository passes 
 `handoff-to-main` opens with, before it commits anything — every condition that gate lists, its run-wide `specs_git` flags as well as its repository
 tests, so a run carrying `specs_git: blocked` or `specs_git: misrooted` fails it here; the handoff's
 push-target probe finds an `origin` remote to push to; and the operator consents to the handoff.
-Take all three here, step 1 loading the handoff contract that states them:
+Take all three here, in step 1 — the handoff's consent step, which the `specs-git` skill runs, and the gate's tests beside it:
 
-1. **Take the handoff's consent now.** Invoke
-   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, test §2.1's gate conditions —
-   each is a read — and run its push-target probe, printing the one line §4.3 puts above the array where one applies —
-   its flag line, or its no-remote line. Then present its §4.3 choice array verbatim:
+1. **Take the handoff's consent now.** Make the handoff's consent step —
+   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, which the `specs-git` skill runs —
+   its `handoff prepare` call with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
+   resolved and the **gated — stopping** class — which runs §4.3's push-target probe and returns, in its `ask`, the
+   one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the array.
+   Print that line, then present the array verbatim, and test §2.1's gate conditions — each is a read:
 
    ```
    choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]
    ```
 
-   Carry the answer and the probe's `remote` value. The *Handoff* phase executes on the answer,
-   hands that `remote` to `handoff-to-main` — which §2.1 and §4.3 expect carried rather than probed
-   a second time — and does not ask again, so the operator answers once and the note and the commit
+   Record the answer — `handoff answer`, through the same skill, with `--later` and one `--path=` for each path
+   of the `deliverable_paths` set the *Handoff* phase names, the delivery note this phase is about to write among
+   them, none of the bundle's files, which do not exist yet — and carry it, with the `remote` value the
+   consent-step call's JSON holds. The *Handoff* phase executes on that answer, which the run's record holds with
+   that `remote` — so `handoff act` reads the `remote` there rather than probing a second time, as §2.1 and §4.3
+   expect — and does not ask the consent question again, so the operator answers once and the note and the commit
    follow the same answer. **Options 2 and 3 decline the handoff and nothing else** (§4.3, *What
    each option means*): the run continues, the note takes the archive route below, and the
-   *Handoff* phase emits the declined outcome line. `Cancel` here is not an abort of the run.
+   *Handoff* phase emits the declined outcome line — `--later` keeps this call from printing it here, before the
+   bundle it names exists; where the run stops before that phase, the end prints it instead, before the run's
+   `Specs repo:` line, naming the paths this call recorded, and records them as declined
+   (`workflows-core:phase-handoff` §4.3's *Where the script records the answer*). `Cancel` here is not an abort of
+   the run. Where either call exits 2 for want of a
+   session id or of the run's record, §4.3 has the run take these steps by hand: the probe, its line, the array,
+   and the answer and the probe's `remote` value carried.
 2. **Settle the route from those facts.** Do not ask a question whose answer the run already holds.
    - **The first option taken, every gate condition met, and `remote: origin`** → ask, once:
 
@@ -2535,14 +2551,16 @@ acknowledged cost is a derived duplicate in the repository, and it is deliberate
 ## Phase 9 — Handoff
 
 The *Render the delivery note* phase has already presented `workflows-core:phase-handoff` §4.3's
-choice array, verbatim, and carried the answer — the one consent this run takes for its handoff,
-taken there because the note's route depends on it — together with the `remote` value its
-push-target probe set. This phase does not ask again, and does not probe again.
+choice array, verbatim, and recorded the answer with `--later` — the one consent this run takes for
+its handoff, taken there because the note's route depends on it — the run's record holding it with
+the `remote` value its push-target probe set. This phase does not ask the consent question again,
+and does not probe again; the move asks its own question where another run of the session is open
+on HEAD's branch (§2.2's *The move asks first*), a question no consent step asks.
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd` (§2.9's
-table, where `brd` is the prefix every `/brd-*` command shares), `feature_folder` as resolved in the
-*Resolve inputs and gate the decided BRD* phase, `deliverable_paths` = every file this run wrote
-under `<BRD-dir>` but the bundle's (`self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md`,
+The handoff takes `prefix: brd` (§2.9's table, where `brd` is the prefix every `/brd-*` command
+shares), `feature_folder` as resolved in the *Resolve inputs and gate the decided BRD* phase,
+`deliverable_paths` = every file this run wrote under `<BRD-dir>` but the bundle's
+(`self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md`,
 `customer-delivery-note-<YYYYMMDD>.md`, and `brd-link.md` when this run added a prerequisite to it),
 `deliverable_paths_file` = every file under `bundle-<YYYYMMDD>/`, listed by the scanner — `python3
 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" declare "<BRD-dir>/bundle-<YYYYMMDD>" --specs
@@ -2552,20 +2570,50 @@ since a bundled name carries a customer's or a designer's own and is never typed
 <YYYYMMDD>`, `inputs_read` = the files the *Resolve inputs and gate the decided BRD* phase's
 *Record what the run reads* noted, and `body_facts` = the degradation tier; the `[SR#n]` counts by disposition; the count
 of `[C]` questions and open `[AS#n]` the prompt carries; every prerequisite named under *what could
-still move*; and the repo→SHA table. Hand it the `remote` value Phase 7's probe set, which §2.1
-has the entry point carry rather than probe a second time. Emit its §4.1 outcome line in the final
-report. The declared-paths file is made before either answer is acted on, serves the decline's
-record too (§4.3), and is kept until this run's `commit-artifacts` has run — the end's fallback can
-take it as `--declined-from` (`workflows-core:specs-git`) — then removed, with `command rm -f --
-"<file>"`. Where `declare` exits other than 0, `handoff-to-main` does not run, since it would
-hand off the package without its bundle: report the first line of its stderr, and the phase as not
-handed off, as §2.8 there says; a decline's record then takes the other paths alone.
+still move*; and the repo→SHA table.
+
+**First make the declared-paths file**, by that `declare` call, before either answer is acted on: it
+serves the decline's record too (§4.3), and is kept until this run's `commit-artifacts` has run — the
+end's fallback can take it as `--declined-from` (`workflows-core:specs-git`) — then removed, with
+`command rm -f -- "<file>"`.
+
+**Where `declare` exits other than 0**, `handoff-to-main` does not run, since it would hand off the
+package without its bundle: print the first line of its stderr, then record the answer again with the
+other paths alone — `handoff answer` (`Skill(skill: "workflows-core:specs-git", args: "handoff")`), the
+same option, without `--later` — and, on the first choice, with this run's own fixed reason,
+`--not-run='the files of the bundle could not be listed, so the package was not handed off without
+them'`: that call prints §4.1's *Gate failed* line, reporting the phase as not handed off, as §2.8 there
+says, and closes the answer, so the end prints no *Stopped before the handoff ran* line for it (§4.3's
+*Where the script records the answer*). The next paragraph, which records the answer with every
+declared path and executes the handoff, does not run then.
+
+**Where `declare` exits 0, record the answer again with every declared path** — `handoff answer`,
+through the same skill, the same option, without `--later`, one `--path=` for each path of
+`deliverable_paths` and `--paths-from=` that file — so that a decline's line and record, and the line
+the end prints for a handoff a stop overtakes, name the whole declared set. On the first choice, then
+execute `handoff-to-main` on that answer — the contract `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` states (§2), run by
+`handoff act` through the `specs-git` skill — with those inputs. It reads the `remote` value Phase
+7's probe recorded, which §2.1 has the entry point carry rather than probe a second time. Where it
+returns the question before its move, present it: on *Still in progress* the run waits on that
+question's wait line and the handoff does not run, so the end prints §4.1's *Stopped before the
+handoff ran* line for it. Emit its §4.1 outcome line in the final report.
+
+**Where a `handoff answer` call exits 2** on a line that begins `specs-git: not run (usage:`, the
+call was built wrong: correct it — where the line names a `--paths-from` file it could not read, write
+that file again — and make the call again. **Where it exits 2 for want of a session id or of the run's record**, §4.3
+has the run take this phase's part by hand: on the first choice, `handoff-to-main` from that contract,
+on the carried answer and `remote`; on the second or third, the *Declined by the user* line printed by
+the run and the declared paths recorded with the `declined` call §4.3's *What each option means*
+names; and, after a `declare` failure, the phase reported as not handed off.
 
 **On the second or third choice `handoff-to-main` does not run, and the final report still carries
-an outcome line**: §4.1's *Declined by the user* row, its `<artifacts>` the `deliverable_paths` set
-above and the bundle's files its `deliverable_paths_file` holds, as that row counts them, and its
-`<next-phase-clause>` the **gated — stopping** one, which is
-what the array's parenthetical promised (`workflows-core:phase-handoff` §4.1, §4.3). Both options
+an outcome line**: §4.1's *Declined by the user* row, which the answer recorded again above prints —
+or the run prints itself, where that call exited 2 (above) — its `<artifacts>` the `deliverable_paths`
+set above and the bundle's files its `deliverable_paths_file` holds — the `deliverable_paths` alone
+where `declare` failed — as that row counts them, and its
+`<next-phase-clause>` the **gated — stopping** one, which is what the array's parenthetical promised
+(`workflows-core:phase-handoff` §4.1, §4.3); that call records the declared paths for the run's
+terminal commit too, so the run makes no `declined` call of its own, save on that by-hand path. Both options
 decline the handoff and nothing else (§4.3, *What each option means*): nothing is branched,
 committed or pushed, every file this run wrote stays in `<BRD-dir>` exactly as written, and none of
 them is deleted or reverted. Either way the run goes on to *Next steps* and the emitter tail, which
@@ -2590,7 +2638,9 @@ only once the bundle is on the default branch, which no outcome line reports:
   committed where nothing was, the branch pushed, and its pull request merged.
 - **The line carries a *Declaration unaccounted for* clause** — `; <path> was declared but staged by
   nothing — this run put nothing on <branch> for it`, one clause per path (§4.1, whose causes §2.3
-  step 4 names: a path nothing wrote, one git ignores, or a declaration git could not place) → the
+  step 4 names: a path nothing wrote, or a declaration git could not place), or an *Ignored
+  declaration* clause in its second form, ending `and this run put nothing on <branch> for it` (a
+  path an ignore rule hides, whose `add -f` git refused) → the
   item names every such path and says the note is **not** true for it on any outcome: nothing was
   put on the branch for that file, so it is not in the bundle a customer pulls once the pull request
   merges, and no merge makes it so. That is settled per path and stands beside whichever bullet
@@ -2615,8 +2665,8 @@ route, the archive command with an absolute path (*Assemble the bundle*); on the
 that no archive command was produced because the customer pulls the committed bundle — so its
 absence is never read as a step that failed — and the
 condition the *Handoff* phase settled — the branch and the pull request whose merge the note waits
-on, every path that phase's outcome line reported declared but staged by nothing, which no merge
-makes the note true for, or, where it pushed nothing, what must happen first. **This item is the one
+on, every path that phase's outcome line reported declared but staged by nothing, or hidden by an
+ignore rule and not staged, which no merge makes the note true for, or, where it pushed nothing, what must happen first. **This item is the one
 place that condition is printed** — *Send it*'s `description` below repeats it in the dialog, which
 is not printed text — and the Final report points back to it rather than repeating it.
 
@@ -2637,7 +2687,7 @@ alongside the same register. So the honest offer is the state this run actually 
 choices: ["Stop here — the package is written and, if you handed it off, committed", "Send it — the delivery note, with whatever has to hold first where anything does", "Reconcile the review once it comes back — /product-workflows:brd-reconcile <BRD-KEY> <review-clause> <merge-clause>", "Package another BRD or slice"]
 ```
 
-*Send it*'s `description` names what it turns on, where the dialog shows it whether or not the note and the delivery-route item were printed (`workflows-core:epic-picker` *The cap*): the note it sends, `<BRD-dir>/customer-delivery-note-<YYYYMMDD>.md` by its path; the route; on the archive route, the archive command; on the repository route, the condition the delivery-route item states — the branch and the pull request whose merge the note waits on, each path declared but staged by nothing, or, where the handoff pushed nothing, what must happen first.
+*Send it*'s `description` names what it turns on, where the dialog shows it whether or not the note and the delivery-route item were printed (`workflows-core:epic-picker` *The cap*): the note it sends, `<BRD-dir>/customer-delivery-note-<YYYYMMDD>.md` by its path; the route; on the archive route, the archive command; on the repository route, the condition the delivery-route item states — the branch and the pull request whose merge the note waits on, every path the handoff's outcome line reported declared but staged by nothing, or hidden by an ignore rule and not staged, or, where the handoff pushed nothing, what must happen first.
 
 `<review-clause>` is `@<review-file>` on the archive route, the review coming back as a file whose
 path only the operator will know; on the repository route it is `(once you merge the customer's
@@ -2734,7 +2784,7 @@ operator's own ruling on what the scan reported as the customer's words. The one
 3. **Session cost (ALWAYS runs).** **Under `run_flags.skip_costs`**, do not call `emit-cost` and do not load `cost-emission`: execute `skip-cost` (`Skill(skill: "workflows-core:reference", args: "run-flags skip-cost")`) instead, which advances the checkpoint and drops any deferred record, and surface `Session cost: skipped (--skip-costs)` (or `(WORKFLOWS_SKIP_COSTS)`). The resume-pointer write and the terminal `commit-artifacts` step below run unchanged either way. Otherwise, invoke `Skill(skill: "workflows-core:reference", args: "cost-emission emit-cost")` and call its `emit-cost` entry point with `command: /brd-package`, `phase: brd-to-prd`, `role: pm`, the
    run's `key`, `source`, and `plugin_version`. Surface the persisted path (or the report-only
    notice).
-4. **Write the resume pointer** — not on a run that took *Ending early*'s refusal tail, which writes none. Invoke `Skill(skill: "workflows-core:reference", args: "session-hygiene resume-pointer")` and, per its §1, write/overwrite `<BRD-dir>/dev-workflows/resume.md` now — after the cost entry, before the commit
+4. **Write the resume pointer** — not on a run that took *Ending early*'s refusal tail, which writes none. Invoke `Skill(skill: "workflows-core:reference", args: "session-hygiene resume-pointer")` and, per its §1, write this run's resume pointer, `<BRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, now — after the cost entry, before the commit
    step below. Redact per §1. Silent.
 5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
    `$SPECS_PATH`, commits `<BRD-KEY> Add dev-workflows session artifacts (/brd-package)` with no

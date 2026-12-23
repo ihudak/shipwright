@@ -26,7 +26,7 @@ Flags: `--deep` switches the grill from bounded (≤10 questions) to relentless 
 
 Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--ground-code [<repo>[,<repo>…]]] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
-**Ending early.** Every stop in this command — each `IDEA_*` stop, the `$SPECS_PATH` *Cancel*, Phase 0's address stops and a `branch-check` stop — and every run-ending answer — Phase 1's *Cancel* at a path that resolved to no file, Phase 1.5's *Stop*, Phase 2's *Cancel*, Phase 2.6's repository *Cancel* and Phase 4's *Cancel* at an existing `idea.md` — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 6's step 3, the cost entry (unless `--skip-costs`), and its step 4, `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no follow-ups and no maintenance phase (this command writes no `resume.md` on any run). A stop before step 1's preflight skips only the preflight (that reference's §3). `emit-block` fires at a halt only where Phase 6's capture-at-block invariant says it does. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping, written all the same. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 5's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, `idea.md` stays written, and the run goes on through Phase 6.
+**Ending early.** Every stop in this command — each `IDEA_*` stop, the `$SPECS_PATH` *Cancel*, Phase 0's address stops and a `branch-check` stop — and every run-ending answer — the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5), Phase 1's *Cancel* at a path that resolved to no file, Phase 1.5's *Stop*, Phase 2's *Cancel*, Phase 2.6's repository *Cancel* and Phase 4's *Cancel* at an existing `idea.md` — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 6's step 3, the cost entry (unless `--skip-costs`), and its step 4, `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no follow-ups and no maintenance phase (this command writes no resume pointer on any run). A stop before step 1's preflight skips only the preflight (that reference's §3). `emit-block` fires at a halt only where Phase 6's capture-at-block invariant says it does. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping, written all the same. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 5's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, `idea.md` stays written, and the run goes on through Phase 6.
 
 ---
 
@@ -140,7 +140,7 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
      current_model: <the model this orchestrator/grill is running under>
      enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
      defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-     detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # idea-reader, docs-grounder, code-scanner, impl-maintenance
+     detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # idea-reader, docs-grounder, code-scanner, impl-maintenance
      extraction_model: <§2 Opus chain>   # figure-reader (frontmatter-pinned to opus; recorded, no override unless §10 enforces a model)
      authoring_model: <= current_model>   # the interactive grill + idea.md authoring (session model, not a delegated subagent)
      opus_available: <true if a §2 Opus model resolved, else false>
@@ -159,7 +159,7 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    `detection_model`.
 
 **Specs-repo preflight** — run in step 1, as soon as `$SPECS_PATH` is known and before the folder is resolved. Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline: flush any leftover session artifacts from an earlier run,
-retry an artifact commit that failed to push, and settle the branch. Prompt-free; it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+retry an artifact commit that failed to push, and settle the branch. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
 `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the terminal `commit-artifacts`
 step skips on it.
 
@@ -812,7 +812,7 @@ abandoned at the block still records the gap. NEVER `emit-block` for an environm
 source-not-found, cancellation). The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
 **Session-hygiene invariant.** End Phase 5 with a `### Context hygiene` note per
-`workflows-core:session-hygiene` §2 — a same-role `/compact` suggestion, and neither a `resume.md`
+`workflows-core:session-hygiene` §2 — a same-role `/compact` suggestion, and neither a resume pointer
 nor a `/rename` label. Two different reasons, neither of them a missing key: no pointer because
 this run hands its brief off in the same run rather than being a phase a later run resumes
 (`workflows-core:session-hygiene` §1), and no label because the ideation phase is short (§4). Guidance only, never auto-run.

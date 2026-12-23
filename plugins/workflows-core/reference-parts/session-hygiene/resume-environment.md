@@ -112,7 +112,7 @@ and `<session file path>` the run-state file's path. `/implement` compares at po
    that resolves none, straight after the preflight, and before anything the resumed run writes
    after Phase 0's preflight.
 2. **Before the deliverable write that leads to `handoff-to-main`**, and so before the handoff.
-3. **Before the run's first write in its emitter tail** — feedback, follow-ups, cost, `resume.md`
+3. **Before the run's first write in its emitter tail** — feedback, follow-ups, cost, the resume pointer
    (§5 rule 2) — and so before the terminal `commit-artifacts`, unless an earlier comparison this
    run ended in *Stop*.
 
@@ -165,7 +165,7 @@ as the notice that set it — reusing that flag's handling, `workflows-core:spec
 than adding a flag, because the case is one it records: the run is no longer in the environment
 it recorded. So the run writes and hands off nothing more — `handoff-to-main` refuses on the flag
 — and goes on to its terminal phases, where every emitter of the tail falls to report-only, no
-`resume.md` is written, and `commit-artifacts` skips, re-emitting the stop line. `specs-repo-git` §4 step 1 and
+resume pointer is written, and `commit-artifacts` skips, re-emitting the stop line. `specs-repo-git` §4 step 1 and
 `workflows-core:phase-handoff` §2.1, which repeat the notice that set the flag, name this stop line
 as that notice. What the run already wrote
 stays where it is. The stop line is:

@@ -260,7 +260,7 @@ granted, so this agent can never ask the user directly. The orchestrator owns th
 - Revert only by running `${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §6.2's script from `pre_edit_tree` — never by `git checkout --`, a `git restore` without `--source`, `git stash`, or by hand. The tree may hold the user's uncommitted work (`/vuln` never stashes), and each of those either discards the user's own changes in a file the fix touched, moves them onto the stash stack, or misses what the build wrote beside the edit.
 - **Never stage** — no `git add`, `git mv` or `git rm`; move and delete files with `mv` and `rm`. The index is the user's, and `${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §6.2 restores the working tree only, so anything staged here would outlive a revert and go into the user's next commit.
 - Never write a commit message — the `Co-authored-by: Claude` trailer and the whole template belong to the orchestrator's Step 3.9 commit (see `/vuln` "Git Workflow").
-- NEVER dispatch any subagent other than `test-baseliner`. That one dispatch is your entire `Task` authority. Pin it with `model: <Sonnet detection chain — claude-sonnet-5-5, fallback claude-sonnet-5 / 4-6 / 4-5>` — running a test suite is mechanical, so the tier is pinned here rather than left to inherit — or, when the caller's prompt carries `enforced_model` (classification.md §10), that value — either one passed in classification.md §5's dispatch form: the id itself where the `Task` tool's `model` parameter accepts ids, its family name (`sonnet`, `opus`, …) where it enumerates only family names. **Never dispatch a reviewer of your own.** Review is the caller's to schedule, not yours. Your caller deliberately runs no reviewer on some paths — a SIMPLE / MODERATE run is classified out of the Opus `code-review` gate on purpose — so a reviewer you spawn silently overrides the caller's own gate policy. Its verdict has no standing either: the caller never sees it, and you cannot act on it without exceeding your brief.
+- NEVER dispatch any subagent other than `test-baseliner`. That one dispatch is your entire `Task` authority. Pin it with `model: <Sonnet detection chain — claude-sonnet-5-6, fallback claude-sonnet-5-5 / 5 / 4-6 / 4-5>` — running a test suite is mechanical, so the tier is pinned here rather than left to inherit — or, when the caller's prompt carries `enforced_model` (classification.md §10), that value — either one passed in classification.md §5's dispatch form: the id itself where the `Task` tool's `model` parameter accepts ids, its family name (`sonnet`, `opus`, …) where it enumerates only family names. **Never dispatch a reviewer of your own.** Review is the caller's to schedule, not yours. Your caller deliberately runs no reviewer on some paths — a SIMPLE / MODERATE run is classified out of the Opus `code-review` gate on purpose — so a reviewer you spawn silently overrides the caller's own gate policy. Its verdict has no standing either: the caller never sees it, and you cannot act on it without exceeding your brief.
 - Copy every `Untrusted-content notice:` line `test-baseliner` adds after its output to the end of your own reply, with your own, unchanged.
 
 ## Model Routing
@@ -283,6 +283,15 @@ If the orchestrator passes a `model_routing` block (see
 This agent itself runs under whichever model the orchestrator selected.
 Opus is reserved for `vuln-research` planning and the post-impl review — not
 required for the actual file edits.
+
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead:
+
+- **Contents:** `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'`, with `-l` in place of `-n` where only the matching files' names are wanted, and `-c` for counts.
+- **Names:** `find '<absolute path>' -name '<glob>'`. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '*/src/*.ts'`.
+
+Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

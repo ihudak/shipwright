@@ -175,7 +175,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   then `/brd-reconcile <SLICE-KEY> @<review-file>` on it — `/brd-reconcile <SLICE-KEY> --contract` on a `--contract` run; where the root already carries
   reconciliation artifacts, the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
-  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_RECONCILE_NOT_FOUND`, which names both ways a folder comes to
+  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_RECONCILE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to
   exist rather than asserting one.
 - **A specs checkout not behind for the BRD.** Once the slice resolves and the specs-repo preflight
   has run, the run checks the branch the specs checkout stands on, before the package gate below.
@@ -183,7 +183,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder — a document there, a sibling slice's included, added, changed or removed since that
   branch was cut, session files aside — the run stops, naming the paths and what to run: merge the
   default branch in, where this run builds on that branch — its own `brd/` branch, or an earlier
-  phase's open branch it stacks on — or switch to the default branch, where it does not. Where the
+  phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or switch to the default branch, where it does not. Where the
   `brd/` branch the review's handoff would reuse is open and has changed something under that
   folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
   is checked too, but only before the run writes into it, and what that check finds never stops the
@@ -200,7 +200,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   `Package reviewed:` line where it can be — before anything else is read, that line excepted, and an unmerged pull
   request stops the run naming the branch/PR state. Where the package is not yet known it gates the
   most recent prompt, but a newer package not yet landed does not stop a review of an older one: the
-  run tries each older prompt, and gates the package it resolves once it has read the review. The gate is the prompt rather than the
+  run tries each older prompt, and gates the package it resolves once it has read the review. A stop there, after the review is written, offers no switch of the specs checkout and names the package, what the gate found and what to do about it (`BRD_RECONCILE_PACKAGE_GATE_STOPPED`), as does one on the most recent package where the run cannot tell which package the review answers; its last line is the review's own handoff line, since a stop prints no final report. The gate is the prompt rather than the
   register because the committed package is what makes a quotation in the returned review checkable
   against the version the customer actually received. Where the gate reports the prompt is on no branch this plugin hands off, the run **splits a state the gate cannot**: no prompt in the folder means no package was
   ever built (`BRD_RECONCILE_NEEDS_PACKAGE`, run `/brd-package`), while a prompt in the folder means
@@ -212,7 +212,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   your own, merging it, or, where the default branch is protected, a new `brd/` branch and a pull
   request). The second must **not** send the operator back to `/brd-package`:
   that command will not rewrite a dated bundle, so it stops today and builds a *different* package on
-  any other date. A re-run that adopts a stopped run's pass, as this page's opening describes, does not gate a prompt whose only changes from the default branch's copy are the banners that run's pass records writing, where the branch you stand on holds the default branch's copy.
+  any other date. That split is made before the review is read; once the review is written, a prompt on no branch this plugin hands off stops as `BRD_RECONCILE_PACKAGE_GATE_STOPPED`, in the second stop's words and with its commands, never as the first, since the run found that prompt in the folder before — and where the review's handoff has since switched the specs checkout off the branch it stood on, a branch of your own or the default branch, that holds some of the package's files committed, taking them out of the folder, that stop names the branch and opens its commands with the switch back to it; where that prompt has left the folder by no such switch, the stop names no command and says to put the prompt back in the folder, then re-run. A re-run that adopts a stopped run's pass, as this page's opening describes, does not gate a prompt whose only changes from the default branch's copy are the banners that run's pass records writing, where the branch you stand on holds the default branch's copy.
 - **The parent's defect log, settled.** On a slice the run writes its defect resolutions into the
   parent's `brd/brd-defect-log.md`, so `require-on-main` runs against that log before any answer is
   confirmed. Where it stops — the log edited in the checkout and not handed off, not on the default
@@ -451,10 +451,8 @@ was offered or what it settles.
 **All three question sets are handed to the reader**, and that is what makes the third shape
 matchable rather than merely asserted: `interview/customer-questions.md`, `decisions.md`, and the
 `self-review-<date>.md` of the package the review answers — named by the `Package reviewed` line
-the prompt prints and the review's section 1 repeats, else by a date section 1 names that matches
-exactly one package, else the only package on file, else the operator's pick from the dated
-prompts on file. Every package numbers its escalated findings from `[SR#1]` again, so no other
-package's file is ever handed over: where the operator cannot tell either, no self-review is
+the prompt prints and the review's section 1 repeats, else by the dates section 1 gives the documents it lists, where they all name one package; where the review names a package neither way, the one package, where the run found only one; and otherwise the operator's pick — a date the review names that matches no package the run found goes to the operator, never to another package. On a re-run that finishes an interrupted reconciliation of the same review, the package that reconciliation resolved comes first. The packages are those whose dated prompts the run found in the slice's folder before it gated the package, never what the folder holds after a later switch of the checkout — the review's own handoff can reuse a branch that lacks a newer prompt. A re-run finds its own: a package an earlier run's switch took out of the folder is not among them until it is switched or merged back, and the question says so where the review names its date. Where the package the review answers is one whose prompt a switch took out of the folder, the run stops before the review is read, the review's own copy the only thing written (`BRD_RECONCILE_PACKAGE_NOT_IN_FOLDER`), naming the files the folder lacks and how to bring them back — a merge of the default branch into the branch the run stands on, where that branch was cut before the package landed, or the switch back to the branch the review's handoff left — then the re-run. A package whose prompt the run can read nowhere any more — one that was not committed as the folder held it, and has since gone from the folder — is never resolved to, even where the review names it: the operator is asked instead, and that package is named above the question and not offered. Every package numbers its escalated findings from `[SR#1]` again, so no other
+package's file is ever handed over: where the operator cannot tell either, or nothing can be resolved — no package can be read to ask about, or the interrupted reconciliation's package cannot be read here — no self-review is
 passed, and every `[SR#n]` answer comes back `unmatched` and goes to a human. A
 reader given only the first two returns every escalated
 finding's answer as `unmatched` — an answer the customer gave, reported as matching nothing, which is
@@ -752,10 +750,10 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   into a parent's figures file, defect resolutions into a parent's log, sweep dispositions into a
   dependent's register, and stale-reference corrections into a sibling slice's artifacts are all
   cross-BRD writes, and each runs `require-on-main` against the
-  target first — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
+  target first — offering no switch of the specs checkout, which holds this run's own writes by then, save at the parent's defect log, which is gated before anything is written and settled before any answer is confirmed (above) — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
   checks, once per such folder, that the branch the specs checkout stands on is not one the default
   branch has moved past there, and that check stopping counts as the gate stopping. Either one stopping — including on the artifact being on no branch the commands cut — or the target already holding uncommitted changes when the run first comes to write into it, none of them the run's own, means **record,
-  never write**, naming the intended change and the branch/PR state — save the parent's defect log,
+  never write**, naming the intended change and the branch/PR state — for that check, the branch the specs checkout stands on and the paths under that folder the default branch changed since it was cut, or that the clone cannot tell, and never a command to move the checkout while the run goes on — save the parent's defect log,
   which the run settles before confirming any answer and waits on rather than record (above).
   Recording never stops the run: letting
   a dependent's open pull request block the prerequisite's own customer loop would let any downstream
@@ -1020,7 +1018,7 @@ is named as waiting behind the re-package, since `/brd-interview` puts its quest
 it opens — [`/brd-package`](brd-package.md) where questions remain for
 the customer, [`/prd-ground --rebaseline`](prd-ground.md) where the review challenged a code claim,
 and a second `/brd-reconcile` pass on this same review once a dependent recorded-not-written has its
-own register on the default branch.
+own register on the default branch — or, where the check of the branch the specs checkout stood on stopped on that dependent's folder, once the branch the second pass starts on holds what the default branch changed there: the default branch merged into it — the clone deepened first (`git fetch --unshallow origin`) where, in a shallow clone, the check could not tell whether the default branch changed anything there, since git will not merge histories that share no commit — or that pass started from the default branch once this run's pull request is merged, the one way left in a complete clone whose branch shares no commit with the default branch, where git refuses both the deepening and the merge.
 
 **Advancing and re-entering are two lists, and a run gets exactly one of them.** Phase 14 decides
 whether the slice can advance from what the run left behind — any reopened decision, any `[C]` still held for the
