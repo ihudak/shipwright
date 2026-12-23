@@ -69,11 +69,11 @@ One entry for every number asked for, in order. `edits` is `[]` for a `team` ite
 
 The repository is new: it holds its foundation and perhaps a radar, and no standard. A contract, a technical specification or a policy states rules every later design has to meet. Turn those into standards. **A requirement you pass over is lost, with nobody told**, so you account for every section.
 
-1. **Read** the repository's `README.md`, `CONTRIBUTING.md`, `templates/STD-template.md` and radar, then every document from its first line to its last, in pieces where it is long. A PDF is read with `Read` and its `pages`. List each document's sections as you go: its headings, or its numbered clauses where those are finer.
+1. **Read** the repository's `README.md`, `CONTRIBUTING.md`, `templates/STD-template.md` and radar, then every document from its first line to its last, in pieces where it is long. A PDF is read with `Read` and its `pages`, and without `pages` where that call fails; only a file neither call reads is an `ERROR`. List each document's sections as you go: its headings, and its numbered clauses or table rows with an id of their own where those are finer. A document that gives one text in two languages has one row for both; draft in the language of the repository's `README.md`, follow the text the document says prevails, and name in `notes` any rule where the two differ.
 2. **Sort each section.** It is a `standard` where it binds how the system is built or run, whichever feature is being built: security, privacy, accessibility, interfaces, data, languages, quality, operations. It is `not-a-rule` where it says what one feature does, names a price, a date, a person or a delivery term, or only explains. One that does both counts as `standard`, its `reason` naming what was left out.
 3. **Group by the area a later design would look under**, never one standard per section: about three to twelve rules each. Two sections that say the same thing are one rule citing both.
-4. **Word each rule** in the template's shape, a sentence or two a design can be checked against, ending with its source, `(<document> § <section>)`, the document called by its title, with its version or date where it states one. Keep the document's own force and every condition, number, unit, exception and closed list: *should* stays *should*, and *at least 12 characters* never becomes *strong*. Add no reason, limit or example it does not give. Quote a wording that could be read two ways, and say so in `notes`.
-5. **Is it built?** As *Method* step 6 says, one search per rule, and never at the cost of a section. What you looked for and did not find goes under `## Known gaps` of that standard, with its evidence; what you could not settle is left out of the file and said in `notes`.
+4. **Word each rule** in the template's shape, a sentence or two a design can be checked against, ending with its source, `(<document> § <section>)`. `<document>` is a short name a reader would use, such as *Annex 1*; the frontmatter's `sources` give it once in full, `<short name>: <title, version or date>`, before the sections. Keep the document's own force and every condition, number, unit, exception and closed list: *should* stays *should*, and *at least 12 characters* never becomes *strong*. Add no reason, limit or example it does not give. Quote a wording that could be read two ways, and say so in `notes`.
+5. **Is it built?** Search as *Method* step 6 says, never at the cost of a section. This output has no `built` field: what you looked for and did not find goes under `## Known gaps` of that standard, saying where you looked, `<repository> @ <commit>`; what you found needs no line; what you could not settle is left out of the file and said in `notes`. Where the clones hold an older product the documents only build on, say so there once.
 6. **Conflicts.** Two documents, or two sections of one, that cannot both be followed, and a rule that needs a technology the radar holds in `hold` or `retire`: return both sides quoted, and leave that rule out of every standard.
 7. **Suggestions**, at most ten: a pattern the clones use in two places or more, or a principle the documents apply without naming it. A title and its evidence, never a text: the architect writes them or not. With `documents: none`, this step is the whole task, and `standards`, `coverage` and `conflicts` come back empty.
 
@@ -89,7 +89,7 @@ standards:
     full_text: |
       <the whole file, its frontmatter included, status: draft>
 coverage:                       # one row for every section of every document, in the document's order
-  - { document: "<the path you were given>", section: "<number and heading>", result: standard | not-a-rule | not-read, standards: [<id>, …], reason: "<one line; for not-read, why>" }
+  - { document: "<its short name>", section: "<number and heading>", result: standard | not-a-rule | not-read, standards: [<id>, …], reason: "<one line; for not-read, why>" }
 conflicts:
   - { a: "<source>: <quoted>", b: "<source>: <quoted>", standard: <id of the standard the rule belongs in> }
 suggestions:
@@ -97,6 +97,8 @@ suggestions:
 notes: ["<one line the architect should know>", …]
 error: <one line — ERROR only>
 ```
+
+A wording that could be read two ways, a document the text points to and you were not given, and a rule stated for one group that others may need are what `notes` are for.
 
 ## Hard rules
 

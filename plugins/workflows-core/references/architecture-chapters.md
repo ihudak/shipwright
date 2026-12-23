@@ -208,7 +208,7 @@ The commit, the consent, the push and the way back to the default branch are tha
 
 With neither a document nor a clone there is nothing to dispatch for. `status: ERROR` or a failed dispatch: say why and ask, `choices: ["Go on without standards", "Stop here — keep the branch"]`.
 
-**Check what it returns** before showing any of it: each `file` is new, under `standards/`, and named after its `id`; each `id` fits the pattern and is there once; each `full_text` has its **Rule:** line, and frontmatter that says what the entry says; each document has rows in `coverage`, and every heading that `grep -nE '^#{1,4} '` finds in a Markdown one has its own; each `standard` row names a standard that is returned. A fault is sent back once, by the same dispatch with the fault named; what fails again is shown as *not planned* and left out.
+Its answer is long, and may arrive as the path of a file that holds it: read that file whole. **Check what it returns** before showing any of it: each `file` is new, under `standards/`, and named after its `id`; each `id` fits the pattern and is there once; each `full_text` has its **Rule:** line, and frontmatter that says what the entry says; each document has rows in `coverage`, and every heading that `grep -nE '^#{1,4} '` finds in a Markdown one has its own; each `standard` row names a standard that is returned. A fault is sent back once, by the same dispatch with the fault named; what fails again is shown as *not planned* and left out.
 
 ### 10.2 Approve
 
