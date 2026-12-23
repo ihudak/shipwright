@@ -1804,7 +1804,8 @@ AGAIN = ("Once a page is right, set the entry's ref to the commit it was read ag
 
 NAMED = 3  # the causes that a page's line names; the others are counted there
 # The words whose sentence says what to do; no-commit's does for some clones alone (_cured).
-CURED = ("entry-form", "form", "unlisted", "specs-unknown", "no-answer", "unreadable", "renamed", "contents", "past-twenty")
+CURED = ("page-unreadable", "entry-form", "form", "unlisted", "specs-unknown", "no-answer", "unreadable", "renamed",
+         "contents", "past-twenty")
 
 
 def _cured(cause):
