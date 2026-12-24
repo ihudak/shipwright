@@ -990,6 +990,17 @@ Install both together, on every machine that harvests one specs repository. No i
 - **NOTE-NO-STALE — a note on a repeated requirement** (DEMO-REVIEW-LEADS). On a slice that is ground, run `/product-workflows:brd-intake` on the parent again, answer *The wording is clear — nothing to ask* for a requirement that repeats another, then `/product-workflows:brd-split`: expect the report to name the slice whose note it renewed. `/product-workflows:brd-interview`: expect no question about the grounding.
 - **What a miss looks like**: a package that stops on the customer's own `§`, or ships one of ours; a question on a half-written PRD that recommends starting again over a colleague's finished one; a printed command that stops the next run `ambiguous`; a decision that waits for a change nobody will make. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A pull request that should not be merged yet — `docs-workflows` 1.65.0
+
+No item below has been run. The commands were run with stand-ins for `gh` and for GitLab, never against a real host.
+
+- **DRAFT-PR-GITHUB — a blocking finding put off** (PUT-OFF-BLOCKER-PR). Setup: a documentation repository on GitHub, and a PRD whose page the review blocks. Run `/docs-workflows:document <KEY>`, answer *Defer* to the finding, then *Push*. Expect: the push question to name the finding and to say that the pull request opens as a draft; a draft whose first line is `DO NOT MERGE until settled`, with that finding; *Ready for review* to make it ready to merge.
+- **DRAFT-PR-AGAIN — one already open** (PUT-OFF-BLOCKER-PR). Setup: a branch of `/docs-workflows:docs-write` whose pull request is open and ready. Run `/docs-workflows:docs-verify` there, *Continue on <branch>*, and answer *Override* to a blocking finding. Expect: the question to say that the open one becomes a draft and gets a comment in your name; both to happen; the report to say so. On a second copy answer *Skip*: expect the pull request untouched.
+- **DRAFT-PR-NO-GH — the same with `gh` logged out.** Expect: the branch pushed, and the report saying that a pull request may be open on it, to be made a draft by hand.
+- **DRAFT-MR-GITLAB — the first test on GitLab.** Expect a merge request titled `Draft: …`, with that line first in its text, and *Mark as ready* to clear it.
+- **DRAFT-NONE — a repository without drafts**, as a private one on GitHub's free plan can be. Expect: the branch pushed, no pull request opened, the reason `gh` gives, and how to open it by hand. Its first line still says not to merge it.
+- **What a miss looks like**: a pull request that can be merged at once over a blocking finding; one of somebody else's turned into a draft; a comment nobody was told of; a report that says *a draft* where there is none. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

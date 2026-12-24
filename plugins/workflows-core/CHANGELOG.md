@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.151.0] — 2026-12-24
 
-Known defects, batch K9. Install with `product-workflows` 3.114.1, `dev-workflows` 4.81.1 and `docs-workflows` 1.64.1; nothing breaks where one side lags. None of it has been run live.
+Known defects, batch K9. Install with `product-workflows` 3.114.1, `dev-workflows` 4.81.1 and `docs-workflows` 1.65.1; nothing breaks where one side lags. None of it has been run live.
 
 ### Security
 
