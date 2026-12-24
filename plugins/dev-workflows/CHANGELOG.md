@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.80.2] — 2026-12-24
+
+With `workflows-core` 1.147.0; nothing breaks where one side lags. None of it has been run live.
+
+### Fixed
+
+- **`/implement` asks about a submodule a check run changed further**, where that submodule had uncommitted changes before the run. Nothing showed it until now. `/ready` and `/conformance` name such a submodule among what changed while their agents ran.
+- A resumed `/upgrade` or `/vuln` names such a submodule among what the agent of the stopped run left in the tree.
+
 ## [4.80.1] — 2026-12-24
 
 Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.

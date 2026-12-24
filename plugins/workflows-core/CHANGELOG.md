@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.146.1] — 2026-12-24
+## [1.147.1] — 2026-12-24
 
 On its own; nothing breaks where one side lags.
 
@@ -19,6 +19,21 @@ On its own; nothing breaks where one side lags.
 - **A hook's words are left out where they could be another program's**: a line that repeats a word of a command line git ran in the call; a shell's message that a command was not found or not run, with what stands ahead of it, save one about the hook's own file; and all of them, with a line that says so, where another program ran and failed in the same call, or could not be started and its command line holds a shell variable, where a git that your hook started without git's environment reports that a program failed, and where git's record breaks off. **What stays possible**: a hook that prints a password in another form than the command line has it, or one that is also the name of a file in the repository; a hook whose own git, started without git's environment, ran such a program and did not report in English that it failed; beside a hook, or on git's standard output, the words of a program that works; beside a hook, those of one that ends with 127 or 126, the exit codes of one that was not found or could not be run, and a piece of a password that git cut in two, as it does with a message at 4,095 bytes; a password in one of the usual messages, in the place of a part that varies there: a host, a user, a login method, a path, a repository or its owner, a kind of key, a signing key's name or a git command's; what a remote helper that is not git's own says, where git repeats it in a message of its own; and what `gh` prints when a call of it fails, of which addresses alone are cleaned.
 - Where git keeps no record, before 2.22 or with no temporary folder to write to, and for calls that only read, a line is taken for git's by its first word, `fatal:` or `error:` say, and of the other lines only the usual messages above and the refs a push did not move are shown, nothing of what a push prints on its standard output, where a hook can write. A program, or a hook, that begins its message so, and repeats a password there, is not caught, nor is a command line of 4,095 bytes or more that a signal ended.
 - git writes the record through `GIT_TRACE2_EVENT`, so where you send those events somewhere yourself, these calls' do not arrive there. The record is in a folder only you can read and is removed when the call ends. A run that is killed (SIGKILL) leaves it until a later run removes it. Where git starts its own file-system monitor in such a call, the run starts that once more, without the record.
+
+## [1.147.0] — 2026-12-24
+
+Known defects, batch K8. Install with `product-workflows` 3.112.2, whose two commands ask for the new call; `dev-workflows` 4.80.2, `docs-workflows` 1.63.3 and `security-workflows` 0.15.2 stand alone. None of it has been run live.
+
+### Added
+
+- **A scan for an open branch asks `origin` first.** The `specs-git` skill has a new call, `ask-origin`: it asks `origin` once which branches it has, brings the ones a command is about to look for, in a clone narrowed to some branches too, and names the ones `origin` has no longer, which that command then leaves out. It deletes no reference. Where `origin` does not answer, one line says so. What it learned serves the rest of the run, so a later gate asks no more. `/update-spec`, `/harvest-decisions` and `/promote-decisions` use it.
+
+### Fixed
+
+- **In session-branch mode, a run's end pushes the session files a branch move committed on the way, and says so.** Where a session file was written between the start and a move of the checkout (a branch check, a gate's repair or a handoff), its commit stayed on your clone until the next start, and the end said that there was nothing to commit.
+- **A pull a run makes brings no submodule along any more**, though you set `submodule.recurse`. The call that did it, since 1.141.0, writes over an ignored file inside the submodule, and git gives it no option that keeps one. Each submodule the pull leaves behind, or that is new, is named in one line, with the command that brings it up and what to save first. A gate's repair and the branch check print the same line, and so does each later start, for one you have checked out, until you run that command. A run's fetches leave submodules alone too, so one whose remote cannot be reached no longer fails a pull or makes the start count as offline.
+- **The notice on uncommitted files no longer tells you to stage a submodule.** Where a pull had left one behind, staging it took it back to the commit before. For a submodule the notice names `git status`, and the line above names the right command after it.
+- **A further change inside a submodule that already had one is seen**: by the comparison of the tree before and after a check run (`tree-snapshot.py`), and by a run folder's record of what a writer left or wrote (`run-folder.py`). A run stopped before this update names such a submodule once more than it has to when it resumes.
 
 ## [1.146.0] — 2026-12-24
 

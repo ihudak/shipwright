@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.63.3] — 2026-12-24
+
+With `workflows-core` 1.147.0; nothing breaks where one side lags.
+
+### Fixed
+
+- `/document` names a submodule that changed further while its agents ran, where that submodule had uncommitted changes before.
+
 ## [1.63.2] — 2026-12-24
 
 Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
