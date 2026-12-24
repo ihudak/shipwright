@@ -346,26 +346,33 @@ def _misrooted(host, root, rec, notice):
     return None
 
 
+def _own_prs(got):
+    """Of the pull requests <got>, as gh pr list --json printed them, those whose head branch is in the repository itself:
+    --head matches a branch of that name in any fork too, and anybody can push one there. None where <got> is no list of
+    pull requests that each say which they are (isCrossRepository)."""
+    if not isinstance(got, list) or not all(isinstance(p, dict) and isinstance(p.get("isCrossRepository"), bool) for p in got):
+        return None
+    return [p for p in got if not p["isCrossRepository"]]
+
+
 def _pr(host, root, branch):
-    """§3.5's probe for <branch>: (number, True) where a pull request is open from it, (None, True) where none is,
-    (None, False) where it cannot be checked -- the derivation does not validate, gh is not installed, or gh fails
+    """§3.5's probe for <branch>: (number, True) where a pull request is open from it, (None, True) where none is, one from
+    a fork aside (_own_prs), (None, False) where it cannot be checked -- the derivation does not validate, gh is not installed, or gh fails
     or prints what this cannot read. gh runs capped (GH_CAP), with GH_PROMPT_DISABLED=1 and -R."""
     slug = host.owner_repo_of(root)["owner_repo"]
     if not slug or shutil.which("gh") is None:
         return None, False
     r = host.run_capped(GH_CAP, ["gh", "pr", "list", "-R", slug, "--head", branch, "--state", "open", "--json",
-                                 "number,url"], {"GH_PROMPT_DISABLED": "1"})
+                                 "number,url,isCrossRepository"], {"GH_PROMPT_DISABLED": "1"})
     if r.returncode != 0:
         return None, False
     try:
-        got = json.loads(r.stdout.decode("utf-8"))
+        got = _own_prs(json.loads(r.stdout.decode("utf-8")))
     except ValueError:
         return None, False
-    if not isinstance(got, list):
-        return None, False
     if not got:
-        return None, True
-    n = got[0].get("number") if isinstance(got[0], dict) else None
+        return None, got is not None
+    n = got[0].get("number")
     return (n, True) if isinstance(n, int) and not isinstance(n, bool) else (None, False)
 
 
@@ -4212,18 +4219,18 @@ def _hr_valid(p):
 
 
 def _hr_probe(ctx, slug, branch):
-    """§2.6's probe, B78's, unchanged: gh pr list -R <slug> --head <branch> --state all --json
-    number,state,url,headRefOid. (the pull requests it lists, None), or (None, the reason) where it cannot answer --
+    """§2.6's probe, B78's: gh pr list -R <slug> --head <branch> --state all --json
+    number,state,url,headRefOid,isCrossRepository. (the pull requests it lists, those from a fork aside (_own_prs), None), or (None, the reason) where it cannot answer --
     the call failed (_hr_gh), or printed no list of pull requests (hand.pr.unread)."""
     r, why = _hr_gh(ctx, "pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json",
-                    "number,state,url,headRefOid")
+                    "number,state,url,headRefOid,isCrossRepository")
     if r is None:
         return None, why
     try:
-        got = json.loads(r.stdout.decode("utf-8"))
+        got = _own_prs(json.loads(r.stdout.decode("utf-8")))
     except ValueError:
         got = None
-    if not isinstance(got, list) or not all(_hr_valid(p) for p in got):
+    if got is None or not all(_hr_valid(p) for p in got):
         return None, ctx.lines.PH_T["hand.pr.unread"]
     return got, None
 

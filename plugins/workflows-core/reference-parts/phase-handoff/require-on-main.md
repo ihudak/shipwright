@@ -2,7 +2,7 @@
 
 # Phase handoff — Shared Reference — entry point require-on-main
 
-This file holds entry point `require-on-main` of `phase-handoff`: §1, §2.6.1, §3 and §4.4, and in part §2.2 ("Intended name", "The keyless form", "rule 1", "rule 2", "rule 3", "rule 4", "Where a new branch is cut", "In session-branch mode" and "An untracked copy that holds the default branch's bytes"), §4.0 ("never infer") and §5 ("rule 2" and "rule 3"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. A lookup of one section reads its lines alone: §1 17-30, §2.2 32-55, §2.6.1 57-79, §3 81-268, §3.1 85-87, §3.2 89-106, §3.3 108-169, §3.4 171-225, §3.5 227-233, §3.6 235-241, §3.7 243-268, §4.0 270-276, §4.4 278-334 and §5 336-341. This file is 341 lines long.
+This file holds entry point `require-on-main` of `phase-handoff`: §1, §2.6.1, §3 and §4.4, and in part §2.2 ("Intended name", "The keyless form", "rule 1", "rule 2", "rule 3", "rule 4", "Where a new branch is cut", "In session-branch mode" and "An untracked copy that holds the default branch's bytes"), §4.0 ("never infer") and §5 ("rule 2" and "rule 3"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. A lookup of one section reads its lines alone: §1 17-30, §2.2 32-55, §2.6.1 57-79, §3 81-270, §3.1 85-87, §3.2 89-106, §3.3 108-169, §3.4 171-225, §3.5 227-235, §3.6 237-243, §3.7 245-270, §4.0 272-278, §4.4 280-336 and §5 338-343. This file is 343 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -228,7 +228,9 @@ For the consumers that predate this gate, rows D and E add the only new stop the
 
 For rows D and E, after §3.2's ref scan finds a carrying branch:
 
-    gh pr list -R "$OWNER_REPO" --head <branch> --state open --json number,url
+    gh pr list -R "$OWNER_REPO" --head <branch> --state open --json number,url,isCrossRepository
+
+Take only an entry whose `isCrossRepository` is `false` (§2.6's *A pull request from a fork is never the branch's*).
 
 **Derive `$OWNER_REPO` first, by §2.6.1's `owner-repo`, and skip this probe when the derivation does not validate.** Its slug test (`^[^/]+/[^/]+$`) is what says whether this remote is a `gh` target at all; running the probe before it means calling `gh` with an unvalidated `-R`. `<branch>` is the bare name §3.2 carried forward, never `origin/`-prefixed. Where the specs repository has no `origin` — `specs-repo-git.md` §3.2 resolving `<default-ref>` to the local branch — no pull request can be open, so there is no probe, and the row is E. Where the probe cannot answer — `gh` fails, or is not installed, or the derivation does not validate and the probe is skipped — use **row E's** wording plus a note that the pull-request state could not be checked: `<path> is on branch <branch> and was never handed off, as far as this run can tell — whether a pull request is open from <branch> could not be checked` — never assert a pull request exists, and never assert one does not. Where the script runs the probe, it runs `gh` capped at 30 seconds, as `bounded-run.md` caps a call, with `GH_PROMPT_DISABLED=1`, so a `gh` that would ask for a login fails rather than waits; it reads the first number the list prints, and an exit other than 0, or a list it cannot read, as a failure.
 

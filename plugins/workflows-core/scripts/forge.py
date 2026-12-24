@@ -29,7 +29,7 @@ find: {"number", "url", "state", "draft"} of the request whose head is the commi
   commits do, and otherwise null: git shows no more. Of several, the open one; one that glab gives to another branch or a fork
   is none. draft: null where glab did not say.
 search: {"requests": [{"number", "url", "state", "draft", "branch", "lines"}]}, those whose title or text holds <text>, newest
-  first, and the lines that hold it; --open: the open ones alone. Through glab alone: exit 2 where it cannot.
+  first, none from a fork, and the lines that hold it; --open: the open ones alone. Through glab alone: exit 2 where it cannot.
 The specs handoff makes the push itself, with plan()'s options, and reads the answer with answer().
 
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not, one line on stderr. No URL printed holds a credential, and
@@ -234,6 +234,12 @@ def _glab(at, rest):
         return None
 
 
+def _inside(x):
+    """Whether GitLab says of the request <x> that its branch is in the project itself: in a fork anybody can push one of that
+    name, and write what they like in the request's text."""
+    return isinstance(x.get("source_project_id"), int) and x["source_project_id"] == x.get("target_project_id")
+
+
 def state(root, at, branch, n, head):
     """(open, closed or merged; whether it is a draft; whether it is <branch>'s) of request <n>, whose head is <head>: None
     where nothing says it. glab says all three. Without it, a commit of origin's, as last fetched, that names the request as
@@ -241,7 +247,7 @@ def state(root, at, branch, n, head):
     head, since a project moved to another server brings commits that name numbers its new requests are given again."""
     got = _glab(at, "merge_requests/%d" % n)
     if isinstance(got, dict) and got.get("iid") == n and got.get("state") in STATES:
-        own = got.get("source_branch") in (None, branch) and got.get("source_project_id") == got.get("target_project_id")
+        own = got.get("source_branch") in (None, branch) and _inside(got)
         return STATES[got["state"]], got["draft"] if isinstance(got.get("draft"), bool) else None, own
     r = git(root, "log", "-1", "--no-show-signature", "--format=%ct", head, "--")  # `show -s` wants the commit's tree, which a partial clone can lack
     when = r.stdout.decode().strip() if r and r.returncode == 0 else ""
@@ -286,7 +292,7 @@ def search(root, text, only_open=False):
         raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there" % (at["host"], at["host"]))
     out, want = [], " ".join(text.split()).lower()
     for x in got:
-        if not isinstance(x, dict) or not isinstance(x.get("iid"), int):
+        if not isinstance(x, dict) or not isinstance(x.get("iid"), int) or not _inside(x):
             continue
         lines = [ln for ln in [str(x.get("title") or "")] + str(x.get("description") or "").splitlines() if want in " ".join(ln.split()).lower()]
         if lines:
@@ -506,6 +512,10 @@ def selftest():
         os.chmod(os.path.join(bin_, "glab"), 0o755)
 
         def glab(**said):
+            here = {"source_project_id": 4, "target_project_id": 4}  # as GitLab gives them with every request
+            if isinstance(said.get("one"), dict):
+                said["one"] = {**here, **said["one"]}
+            said.update({k: {n: {**here, **x} for n, x in v.items()} if k == "by" else [{**here, **x} for x in v] for k, v in said.items() if k in ("by", "many")})
             with open(os.path.join(tmp, "glab.json"), "w") as fh:
                 json.dump(said, fh)
         glab(rc=1)
@@ -672,6 +682,8 @@ def selftest():
         got = look("Proposes to supersede")
         check(got == {"requests": [{"number": 5, "url": url[:-1] + "5", "state": "open", "draft": False, "branch": "arch/promote-1", "lines": ["Proposes to supersede ADR-0001"]},
                                    {"number": 4, "url": url[:-1] + "4", "state": "merged", "draft": False, "branch": "x", "lines": ["ADR-0002 proposes to Supersede"]}]}, "searched, whole text only: %r" % got)
+        glab(many=[dict(many[0], iid=6, source_project_id=5), dict(many[0], iid=7, source_project_id=None)] + many)
+        check([x["number"] for x in look("Proposes to supersede")["requests"]] == [5, 4], "none from a fork, nor one that does not say: %r" % look("Proposes to supersede"))
         check("tok" not in json.dumps(look("https://")) and len(look("https://")["requests"]) == 1, "no credential shown: %r" % look("https://"))
         look("a b&c", "--open")
         check("state=opened" in open(log).read().splitlines()[-1] and "search=a+b%26c" in open(log).read().splitlines()[-1], "the open ones, the text quoted: %r" % open(log).read().splitlines()[-1])

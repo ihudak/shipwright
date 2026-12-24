@@ -9,6 +9,10 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one side lags. Not run live.
 
+### Security
+
+- `/harvest-decisions` no longer names a pull request from a fork, whose branch has the same name, as the open one of an earlier harvest.
+
 ### Fixed
 
 - **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.

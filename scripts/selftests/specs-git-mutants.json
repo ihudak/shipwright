@@ -6846,5 +6846,37 @@
     "old": "    if dirty & moves:  # a submodule that stands at another commit stops no switch and no pull, which leave it as it is",
     "new": "    if False:",
     "fails": "rr_submodule_aside: the repair is offered"
+  },
+  {
+    "id": "rom_d_fork",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [p for p in got if not p[\"isCrossRepository\"]]",
+    "new": "    return got",
+    "fails": "rom_d_fork: alone"
+  },
+  {
+    "id": "hpr_fork",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [p for p in got if not p[\"isCrossRepository\"]]",
+    "new": "    return got",
+    "fails": "hpr_fork: alone"
+  },
+  {
+    "id": "rom_d_fork_unsaid",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not isinstance(got, list) or not all(isinstance(p, dict) and isinstance(p.get(\"isCrossRepository\"), bool) for p in got):",
+    "new": "    if not isinstance(got, list) or [p.setdefault(\"isCrossRepository\", False) for p in got] and False:",
+    "fails": "rom_d_fork: unsaid"
+  },
+  {
+    "id": "hpr_fork_unsaid",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not isinstance(got, list) or not all(isinstance(p, dict) and isinstance(p.get(\"isCrossRepository\"), bool) for p in got):",
+    "new": "    if not isinstance(got, list) or [p.setdefault(\"isCrossRepository\", False) for p in got] and False:",
+    "fails": "hpr_fork: unsaid"
   }
 ]

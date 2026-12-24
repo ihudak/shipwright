@@ -17223,17 +17223,26 @@ def selftest(groups=None):
             log = os.path.join(tmp, "rom-gh-d.log")
             r, env = de_world("d")
             gh = gh_dir("d", 'printf "%%s\\n" "$GH_PROMPT_DISABLED $*" >> %s\n'
-                             'printf \'[{"number": 7, "url": "https://github.com/acme/specs/pull/7"}]\\n\'\n'
+                             'printf \'[{"number": 7, "url": "https://github.com/acme/specs/pull/7", "isCrossRepository": false}]\\n\'\n'
                         % shlex.quote(log))
             got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
             finding = fill("rom.finding.d", {"<path>": EPIC, "<branch>": SPEC, "<n>": 7})
             logged = open(log, encoding="utf-8").read() if os.path.exists(log) else None
             check(is_row(got, "D", True, None) and got.get("pr") == 7 and got.get("branch") == SPEC
                   and shows(got, finding)
-                  and logged == "1 pr list -R acme/specs --head %s --state open --json number,url\n" % SPEC,
+                  and logged == "1 pr list -R acme/specs --head %s --state open --json number,url,isCrossRepository\n" % SPEC,
                   "rom_d_pr_open: on a plugin branch with a pull request open: row D, pr set, gh asked with -R and "
                   "GH_PROMPT_DISABLED (%r, %r)" % (got, logged))
             unchecked = fill("rom.finding.e.unchecked", {"<path>": EPIC, "<branch>": SPEC})
+            # rom_d_fork: SECURITY. gh's --head matches a fork's branch of the same name too, which is never the branch's own
+            fork, mine = ('{"number": %d, "url": "u", "isCrossRepository": %s}' % x for x in ((66, "true"), (7, "false")))
+            for name, listed, row, pr, said in (("alone", "[%s]" % fork, "E", None, None), ("first", "[%s, %s]" % (fork, mine), "D", 7, finding),
+                                                ("unsaid", '[{"number": 66, "url": "u"}]', "E", None, unchecked)):
+                gh_ = gh_dir("d-fork-" + name, "printf '%%s\\n' %s\n" % shlex.quote(listed))
+                got = rom(dict(env, PATH=gh_ + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
+                check(is_row(got, row, True, None) and got.get("pr") == pr and "#66" not in "".join(got.get("print") or [])
+                      and (got.get("finding") == said if said else got.get("finding") != unchecked),
+                      "rom_d_fork: %s: a pull request of a fork's branch (%r)" % (name, got))
             nogh = os.path.join(tmp, "rom-nogh")
             os.makedirs(nogh)
             os.symlink(git_bin, os.path.join(nogh, "git"))
@@ -17259,7 +17268,7 @@ def selftest(groups=None):
             r.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/design.md", "# Design\n")
             r.commit_all("ACME-1-01 design")
             r.git("switch", "-q", "main")
-            gh = gh_dir("d-remote", 'for a in "$@"; do [ "$a" = %s ] && { printf \'[{"number": 8, "url": "u"}]\\n\'; '
+            gh = gh_dir("d-remote", 'for a in "$@"; do [ "$a" = %s ] && { printf \'[{"number": 8, "url": "u", "isCrossRepository": false}]\\n\'; '
                                     'exit 0; }; done\nprintf \'[]\\n\'\n' % shlex.quote(SPEC))
             got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
             check(is_row(got, "D", True, None) and got.get("branch") == SPEC and got.get("pr") == 8
@@ -18585,7 +18594,7 @@ def selftest(groups=None):
 
             gh = os.path.join(tmp, "rs-gh")
             os.makedirs(gh)
-            hook(os.path.join(gh, "gh"), 'printf \'[{"number": 7, "url": "u"}]\\n\'\n')
+            hook(os.path.join(gh, "gh"), 'printf \'[{"number": 7, "url": "u", "isCrossRepository": false}]\\n\'\n')
             nogh = os.path.join(tmp, "rs-gh-none")
             os.makedirs(nogh)
             hook(os.path.join(nogh, "gh"), "printf '[]\\n'\n")
@@ -19212,7 +19221,7 @@ def selftest(groups=None):
             # D and E: the Epic's specification on SPEC, an ignored copy of it on main here
             gh = os.path.join(tmp, "rs-ig-gh")
             os.makedirs(gh)
-            hook(os.path.join(gh, "gh"), 'printf \'[{"number": 7, "url": "u"}]\\n\'\n')
+            hook(os.path.join(gh, "gh"), 'printf \'[{"number": 7, "url": "u", "isCrossRepository": false}]\\n\'\n')
 
             def d(env):
                 return rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
@@ -23210,14 +23219,14 @@ def selftest(groups=None):
             os.makedirs(gh)
             log = os.path.join(tmp, "loc-gh.log")
             hook(os.path.join(gh, "gh"), 'printf "%%s\\n" "$GH_PROMPT_DISABLED $*" >> %s\n'
-                                         'printf \'[{"number": 7, "url": "u"}]\\n\'\n' % shlex.quote(log))
+                                         'printf \'[{"number": 7, "url": "u", "isCrossRepository": false}]\\n\'\n' % shlex.quote(log))
             got = loc(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--key", "ACME-1", "--no-fetch")
             v = V(r, **{"<branch>": "prd/ACME-1-x", "<n>": 7})
             line = lines.fill(LB(True), v)
             logged = open(log, encoding="utf-8").read() if os.path.exists(log) else None
             ok, why = is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", pr=7, fetched=False, printed=[line])
             say("loc_branch_pr: gh finds #7 open: both brackets, pr 7, gh asked with -R and GH_PROMPT_DISABLED",
-                (ok and logged == "1 pr list -R acme/specs --head prd/ACME-1-x --state open --json number,url\n",
+                (ok and logged == "1 pr list -R acme/specs --head prd/ACME-1-x --state open --json number,url,isCrossRepository\n",
                  why + " / logged %r" % logged))
 
         case("loc_branch_pr", branch_pr)
@@ -26886,8 +26895,8 @@ exec '%s' "$@"
         def unchecked(reason):
             return sub(UNCHECKED, {"<branch>": OWN, "<reason>": reason, "<default>": "main"})
 
-        def pull(n, st, oid, url=GH_URL):
-            return {"number": n, "state": st, "url": "%s/pull/%d" % (url, n), "headRefOid": oid}
+        def pull(n, st, oid, url=GH_URL, fork=False):
+            return {"number": n, "state": st, "url": "%s/pull/%d" % (url, n), "headRefOid": oid, "isCrossRepository": fork}
 
         # the fake gh: logs "$GH_PROMPT_DISABLED $*" per call; pr list prints HPR_LIST's file or fails; pr view prints
         # HPR_VIEW, or fails where that is empty, quoting a credential; auth status and
@@ -26941,7 +26950,7 @@ exit 3
             return open(p, encoding="utf-8").read().splitlines() if os.path.exists(p) else []
 
         def probe_line(slug="acme/specs"):
-            return "1 pr list -R %s --head %s --state all --json number,state,url,headRefOid" % (slug, OWN)
+            return "1 pr list -R %s --head %s --state all --json number,state,url,headRefOid,isCrossRepository" % (slug, OWN)
 
         def create_line(slug="acme/specs"):
             return "1 pr create -R %s --base main --head %s --title %s --body-file %s" % (slug, OWN, TITLE, BODY)
@@ -27234,6 +27243,28 @@ exit 3
                  and got.get("print") == [existed(7)] + beneath([NEW]) and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_open_exists", open_exists)
+
+        # hpr_fork: SECURITY. A fork's pull request from a branch of the same name is not this branch's, though it names the
+        # very commit: one is opened, or the repository's own is found behind it; one that does not say is a probe unread
+        def from_a_fork():
+            r, env, s, at = pr_world("fork", "new")
+            env2 = dict(env, **gh(listed=[pull(66, "OPEN", at, fork=True)]))
+            got = pr(env2, s, "new")
+            say("hpr_fork: alone: none is this branch's, so one is opened",
+                (got.get("row") == "pr-opened" and got.get("pr") == 12 and "66" not in "".join(got.get("print") or [])
+                 and logged(env2) == [probe_line(), "1 auth status", create_line()], repr((got, logged(env2)))))
+            r, env, s, at = pr_world("fork-first", "new")
+            got = pr(dict(env, **gh(listed=[pull(66, "OPEN", at, fork=True), pull(7, "OPEN", at)])), s, "new")
+            say("hpr_fork: first: the repository's own is the one named",
+                (got.get("row") == "pr-existed" and got.get("pr") == 7, repr(got)))
+            r, env, s, at = pr_world("fork-unsaid", "new")
+            env2 = dict(env, **gh(listed=[{k: v for k, v in pull(66, "OPEN", at).items() if k != "isCrossRepository"}]))
+            got = pr(env2, s, "new")
+            say("hpr_fork: unsaid: an answer that does not say it is not read, and nothing is opened",
+                (got.get("row") == "pr-not-opened" and PT["hand.pr.unread"] in "".join(got.get("print") or [])
+                 and logged(env2) == [probe_line()], repr((got, logged(env2)))))
+
+        case("hpr_fork", from_a_fork)
 
         # hpr_nopr_reused: act names --mode reused on its own branch on origin, nothing to commit; none for that head:
         # one opened, no path beneath; next's line the Nothing to commit line act recorded
