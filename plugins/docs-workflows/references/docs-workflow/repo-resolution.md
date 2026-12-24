@@ -7,7 +7,7 @@ Single source of truth for **which directory a documentation command works in** 
 - **`resolve-docs-repo`** (§1) — the signal-positive form, for a command that needs a docs repo that already exists.
 - **`resolve-scaffold-target`** (§2) — the inverted form, for the one command that needs a place to make one.
 
-It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section.
+It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section, which also says which of the clones there can be the product's code.
 
 Consumed by `/docs-brand`, `/docs-serve`, `/docs-profile`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture` and `/docs-drift` (`resolve-docs-repo`), and by `/docs-init` (`resolve-scaffold-target`).
 
@@ -159,3 +159,5 @@ print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "u
 **Two clones can share a directory name**, one in each of two folders. Wherever a run shows a clone by its name, it shows the path beside a name two of them share, and an answer that names only that name is asked again, for the path. **Where a run matches a repository by its `origin` and two clones answer**, it takes the first in the listing's order, as `PATH` gives the first of two programs.
 
 **A program that does not answer in the form above**, `python3` missing among the causes, has found nothing out, never `outside` or no clone. A command that has a stop for a `python3` that gives no answer takes it; any other says so and asks for the path, as where it found nothing.
+
+**Which of them can be the product's code.** Where a command asks which of the clones listed hold the product's code — `/docs-init` Phase 2 step 1, `/docs-audit` Phase 0 step 5, `/docs-brand` Phase 2 rung 3 — two are no candidates, and each is named in a line above the question. **The specs repository**, a clone at, in or around `"$SPECS_PATH"` by the containment test of `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3, made both ways: `Not listed: <name> — the specs repository`. No answer can name it. Where `$SPECS_PATH` is unset or empty the test is not made. **The documentation repository this run works in**: `Not listed: <name> — this documentation repository; name it if the product's code lies in it too`. A typed answer can name it, and can name a clone that lies elsewhere by its absolute path, held to the clone test and to the test for the specs repository. Where no candidate is left, the command asks for paths, as where the listing is empty.
