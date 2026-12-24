@@ -18432,10 +18432,10 @@ def selftest(groups=None):
             alone_ = opens(env, "--started", s)
             seed(env, "/feedback", branch="prd/B-2-y", keys=["ACME-1"])
             line = lines.fill(PT["rom.midrun"], {"<command>": "/feedback", "<branch>": "prd/B-2-y", "<keys>": "ACME-1"})
-            first = session_files(env)
             a = rom(env, "--started", s, "--prefix", "spec")
             f = cli("--specs", env["SPECS_PATH"], "require-on-main", "--command", "/specify", "--started", s,
                     "--path=specifications/PRD-ACME-1-x/none.md", env=env)
+            first = session_files(env)  # past row F's return, which notes in the run's record that origin was asked
             apart = opens(env, "--started", s)
             say("rom_open_runs: a return that passes and one that finds nothing each hold the open run's line, and none "
                 "where no run is open", (
