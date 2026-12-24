@@ -174,14 +174,17 @@ of an `<img src="…">`. What is between them is kept exactly, save whatever fol
 — an alias, or an embed's width: `![[Pasted image 1.png|300]]` records `Pasted image 1.png`, and
 `[fields](<appendix/field list.md>)` records `appendix/field list.md`. **A `data:` target holds a
 whole file, a picture as a rule, and is recorded short**: `data:<media type> (embedded, <n> bytes)`,
-`<n>` the target's own length as written. Nothing else is normalised here (§2). This program prints
+`<n>` the target's own length as written — `at least <n>` where the target holds a raw character the
+count stops at, as an unencoded SVG does. Nothing else is normalised here (§2). This program prints
 that form for each `data:` text of a file, after its line number:
 
 ```
 python3 -I -X utf8 -c 'import re, sys
 text = open(sys.stdin.buffer.read().split(b"\n")[0], "rb").read()
 for m in re.finditer(rb"data:([\w.+/-]*)[^\s,<>()\"\x27]*,[^\s<>()\"\x27]*", text):
-    print("L%d data:%s (embedded, %d bytes)" % (text.count(b"\n", 0, m.start()) + 1, m.group(1).decode(), len(m.group(0))))' <<'PATHS_EOF'
+    ends = {b"(": b") \t\r\n", b"<": b">", b"\"": b"\"", b"\x27": b"\x27"}.get(text[m.start() - 1:m.start()], b" \t\r\n")
+    cut = "" if text[m.end():m.end() + 1] in ends else "at least "
+    print("L%d data:%s (embedded, %s%d bytes)" % (text.count(b"\n", 0, m.start()) + 1, m.group(1).decode(), cut, len(m.group(0))))' <<'PATHS_EOF'
 <absolute path of the file the link sits in>
 PATHS_EOF
 ```

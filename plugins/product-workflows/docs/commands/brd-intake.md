@@ -292,7 +292,7 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   source does not hold is never written through: the item's question comes back with it, so you can
   quote again, record that it holds nothing, or stop. Every account is kept in the inventory — an
   image's also shown on its line in the figures file — so a re-run over an unchanged file does not
-  ask about the same section or image again, while a changed file's accounts are asked afresh. On a
+  ask about the same section or image again, while a changed file's accounts, and that of an image read for the first time, are asked afresh. On a
   first intake the rows are numbered once, after the last read and any row a quote added, in reading
   order. **Section granularity is
   the point and was measured**: real BRDs carry fifty or sixty headings under about fifteen

@@ -460,12 +460,16 @@ nothing else writes it: an entry for every item that run accounted for, asked or
 entry already on file for an item in a file that run did not capture, kept as it stands; an item
 that now holds or illustrates a row has no entry. **A later run carries an item's account, and does
 not ask again, only where its Phase 2 recorded the item's file unchanged** — the file a section sits
-in, or the image itself — and the item still holds or illustrates no row; a section of the document
+in, or the image itself — and the item still holds or illustrates no row — save an image that run
+read for the first time, its section having recorded a failed read: its entry is dropped, and it is
+asked about afresh; a section of the document
 is judged by the document's own state, against `document:` as above. **Every write of the map drops
-the entry of every item in a file Phase 2 recorded replaced**, save one that run asked afresh — the
+the entry of every item in a file Phase 2 recorded replaced, and of every image that run read for the
+first time**, save one that run asked afresh — the
 write after the coverage step, and the one relation 1's stop makes before anything is asked
 (`commands/brd-intake.md` Phase 3) — so an account the operator gave about a file's earlier bytes
-never stands beside a `captured:` entry recording its new ones. An image's *Rows* line shows its
+never stands beside a `captured:` entry recording its new ones, nor one given for a picture nobody had
+read beside its transcription. An image's *Rows* line shows its
 account (§1.2) and is never where one is read from. A slice's inventory carries no `accounts:`
 either, for the reason above.
 
