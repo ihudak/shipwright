@@ -67,7 +67,7 @@ feature is described and not at all on what it costs to build — and this run's
 still: the slice proposals, the coverage ledgers and the profile. There is no flag to turn off, no
 `resolve-docs-grounding` call, and no `docs grounding:` line in this command's report.
 
-**Ending early.** Every stop this run takes — each `BRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME` and `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` — which Phase 5 takes again where the default branch moved mid-run — Phase 4's `BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, Phase 5's `BRD_PROPOSAL_NEEDS_PROFILE`, and `BRD_PROPOSAL_RECORD_FAILED` wherever a script fails), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 4's `require-on-main` sweep), the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 10 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 13's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. Three ends keep the route their own text names — the whole emitter tail, as a completed run takes it: Phase 2's **Stop — the umbrella is current**, Phase 3's "Price the slice first", "Re-price it first" and "Land it first", and Phase 6's *End the run* answer. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 13's capture-at-block rule names the cause of `BRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop after Phase 8 leaves `proposal.md` written and uncommitted: the tail commits only the bookkeeping paths. Every end the run takes once Phase 3 or Phase 5 has made the landed copies' directory — a stop, or one of the three ends above — removes that directory before it reports, so no copy outlives the run. Phase 11's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 12 and 13.
+**Ending early.** Every stop this run takes — each `BRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME` and `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` — which Phase 5 takes again where the default branch moved mid-run — Phase 3's and Phase 6's `BRD_PROPOSAL_NO_SLICE_INCLUDED`, Phase 4's `BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, Phase 5's `BRD_PROPOSAL_NEEDS_PROFILE`, and `BRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails, save where a step gives that failure a meaning of its own), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 4's `require-on-main` sweep), the one the *Git reads* paragraph above words, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 10 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 13's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. Three ends keep the route their own text names — the whole emitter tail, as a completed run takes it: Phase 2's **Stop — the umbrella is current**, Phase 3's "Price the slice first", "Re-price it first", "Land it first" and "End the run", and Phase 6's *End the run* answer, which Phase 10 can put again. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 13's capture-at-block rule names the cause of `BRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop, or an *End the run*, from Phase 8 on leaves what that phase and Phase 9 have written by then — `proposal.md`, the brief, an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 6). Every end the run takes before its handoff — a stop, or one of the three ends above — removes, before it reports, what the run made for itself: the landed copies' directory, once Phase 3 or Phase 5 has made it, so no copy outlives the run; the profile Phase 2 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 5 made and the coverage beside it. Phase 11's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 12 and 13.
 
 ---
 
@@ -1425,7 +1425,7 @@ gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **
 **None of this command's own stops qualifies**, and that is the point of naming them here:
 `BRD_PROPOSAL_NEEDS_KEY`, `BRD_PROPOSAL_NOT_FOUND`, `BRD_PROPOSAL_NOT_A_CONTAINER`,
 `BRD_PROPOSAL_EPIC_FOLDER`, `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME`,
-`BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, `BRD_PROPOSAL_NEEDS_PROFILE`,
+`BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, `BRD_PROPOSAL_NEEDS_PROFILE`, `BRD_PROPOSAL_NO_SLICE_INCLUDED`,
 `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` and an unset `$SPECS_PATH` each report the state of the operator's own
 argument list, tree or environment — not a capability this plugin lacks. **`BRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a folder the commit holds named outside `workflows-core:addressing` §2's class, a `<default-ref>` that names no commit, a missing `git` (the last the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one
 either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
@@ -1434,9 +1434,11 @@ either: that is the gate working. The one exception is a halt on a tool the ai-c
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model — §2.1 Sonnet chain>`) with a compact handoff: command `/brd-proposal`; what was
-   produced (the umbrella, the brief or the reason there is none, the archived prior); key events (the
-   slices included and excluded with the walk's recommendation for each, what the container-level defect
-   sweep found, de-duplication flags and how the operator resolved them, the umbrella tier and the
+   produced (the umbrella, the brief or the reason there is none, the archived prior — or which of the
+   ends of *Ending early* the run took, and that nothing was); key events (the
+   slices included and excluded with the walk's recommendation for each, which copy was the anchor where
+   the operator was asked, where a profile was brought in from, what the container-level defect
+   sweep found, each group of shared work and its ruling, the umbrella tier and the
    slice that set it, BLOCK reviews — or 'none'); workarounds; the `proposal-reviewer` verdict; test result N/A; project root = the resolved
    folder.
 2. **Persist plugin feedback (automatic).** Invoke `Skill(skill: "workflows-core:reference", args: "feedback-emission emit-auto")`
@@ -1446,8 +1448,10 @@ either: that is the gate working. The one exception is a halt on a tool the ai-c
 3. **Emit follow-up tasks.** Invoke `Skill(skill: "workflows-core:reference", args: "followup-emission")`
    and execute its steps inline over this run's qualifying follow-ups — every slice the walk
    recommended pricing or re-running, every slice the walk recommended landing, the slice a Phase 6
-   *End the run* answer ended the run over, every slice excluded from the roll-up, and every de-duplication
-   flag the operator left as two pieces of work against the run's own reading, each of which is work
+   *End the run* answer ended the run over, what each slice without a merged `prd.md` needs first,
+   every slice excluded from the roll-up, every row Phase 7 found taken on by a slice whose PRD leaves it
+   out, or that the container's ledger has yet to place, and, on a run Phase 2's *Stop* ended, the merge
+   of a current umbrella that is not merged, each of which is work
    somebody has to do outside this run. Filter with the reference's §6 predicate, resolve the write
    target via its §2 ladder, dedupe per §5, and preview + confirm per §7. ADDITIVE: the same items
    also stay in the final report.
@@ -1498,7 +1502,7 @@ read and from where; and the slice the run ended over, quoting what could not be
 with the re-pricing run the answer named. It says
 plainly that no umbrella artifact was written — no `proposal.md`, no brief, no archive, no handoff —
 and, where Phase 5 wrote the profile, that it stays written and uncommitted, since this run commits
-it only in Phase 11's handoff, which an ended run never reaches.
+it only in Phase 11's handoff, which an ended run never reaches; one Phase 2 only brought in is removed.
 The rest of this list describes a run that reached Phase 8.
 Every run that prints this report, an ended one included, carries at the end of this list the
 resolved model routing, with any Opus gate override or degradation, or

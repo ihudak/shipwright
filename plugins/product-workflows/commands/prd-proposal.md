@@ -74,7 +74,7 @@ feature is described and not at all on what it costs to build. The inputs to an 
 specs tree and the profile. There is no flag to turn off, no `resolve-docs-grounding` call, and no
 `docs grounding:` line in this command's report.
 
-**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, Phase 2's and Phase 7's `PRD_PROPOSAL_RECORD_FAILED`), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. The stop message, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop after Phase 7 leaves `proposal.md` written and uncommitted: the tail commits only the bookkeeping paths. A stop after Phase 0 step 6 removes the landed copies' directory that step made before it reports, so no copy outlives the run. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 11 and 12.
+**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, and `PRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails in Phases 0 to 9), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the one the *Git reads* paragraph above words, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. One end keeps the route its own text names — the whole emitter tail, as a completed run takes it: Phase 0's **Stop — the proposal is current**. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop from Phase 7 on leaves what that phase and Phase 8 have written by then — `proposal.md`, the brief, an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 0). Every end the run takes before its handoff — a stop, or the one end above — removes, before it reports, what Phase 0 made: the landed copies' directory (step 6), so no copy outlives the run, and the profile step 7 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 2 made and the hours file of Phase 6, where it still stands. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 11 and 12.
 
 ---
 
@@ -716,7 +716,8 @@ copy, run it again with `--working-copy`, and on a specs tree that is no git rep
 prints it as it was priced, `<id>` standing beside its path in the anchor's record: set it beside the
 landed copy. A figure moves only where one of these changes feeds it, and that change is its cause in the
 changelog (§8, §12). Where the anchor carries no record, or git no longer holds the blob, say so and
-judge by the landed copies alone.
+judge by the landed copies alone. A `proposal-record.py` call that fails in this phase stops the run with
+`PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 **An anchor an earlier release wrote** (§4.1) has the same standing. Run `figures` on it, with
 `--specs "$SPECS_PATH" --ref "<the commit Phase 0 step 6's land printed>"` where it is the default
@@ -1297,9 +1298,12 @@ plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: wher
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model — §2.1 Sonnet chain>`) with a compact handoff: command `/prd-proposal`; what was
-   produced (the proposal, the brief or the reason there is none, the archived prior); key events (the
-   tier and what capped it, defect candidates confirmed and rejected, drivers dropped for want of
-   evidence, band deviations and their reasons, BLOCK reviews — or 'none'); workarounds; the
+   produced (the proposal, the brief or the reason there is none, the archived prior — or that Phase 0's
+   *Stop* ended the run and nothing was); key events (the
+   tier and what capped it, which copy was the anchor where the operator was asked, where a profile was
+   brought in from, defect candidates confirmed and rejected, drivers dropped for want of
+   evidence, band deviations and their reasons, packages the operator corrected, figures the tables'
+   script had put right, BLOCK reviews — or 'none'); workarounds; the
    `proposal-reviewer` verdict; test result N/A; project root = the resolved folder.
 2. **Persist plugin feedback (automatic).** Invoke `Skill(skill: "workflows-core:reference", args: "feedback-emission emit-auto")`
    and call its `emit-auto` entry point (§6) with the report, `command: /prd-proposal`, the run's
@@ -1307,7 +1311,8 @@ plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: wher
    Surface the persisted path (or "no plugin-facing signal — nothing persisted").
 3. **Emit follow-up tasks.** Invoke `Skill(skill: "workflows-core:reference", args: "followup-emission")`
    and execute its steps inline over this run's qualifying follow-ups — the open items §8's sweep
-   surfaced (Phase 5) and every candidate driver dropped for want of a citation, each of which is
+   surfaced (Phase 5), every candidate driver dropped for want of a citation, and, on a run Phase 0's
+   *Stop* ended, the merge of a current proposal that is not merged, each of which is
    work somebody has to do outside this run. Filter with the reference's §6 predicate, resolve the
    write target via its §2 ladder, dedupe per §5, and preview + confirm per §7. ADDITIVE: the same
    items also stay in the final report.
