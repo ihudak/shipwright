@@ -688,8 +688,8 @@ option is picked.
   closes what it covers; nothing is closed on a guess. The end-of-sitting list shows every question closed without being asked singly, each
   applied one grouped by the decision it follows, and the operator confirms it all or names what
   to reopen — a reopened applied answer or table row takes every answer applied from it back to
-  the queue with it, a question it had narrowed or re-tagged goes back to how it stood, one answered
-  since in the narrowed words is asked again, and nothing it lists was recorded as decided before that answer. A question
+  the queue with it, a question it had narrowed or re-tagged goes back to how it stood, one answered, applied or
+  deferred since in the narrowed words is asked again, and nothing it lists was recorded as decided before that answer. A question
   you reopen there, or name as an exception to a table, is put to you singly for the rest of the
   run: no later plan applies it or tables it again, no strategic answer closes it through what it
   covers, and no later answer is read against it.

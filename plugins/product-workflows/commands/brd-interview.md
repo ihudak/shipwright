@@ -2143,7 +2143,7 @@ run took and freed*); and what this run saved for an answer to the question is t
 whatever a refused call left in the registry**: it takes a proposal, or a proposal's withdrawal,
 and nothing else, each going into its round record alone, and it is written *held for the customer*, with no re-tag line
 and no `[VD#n]`. The final report names each, with what was undone, and each question closed since in
-words its answer had narrowed, which stands.
+words its answer had narrowed, which stands, with its text before the narrowing.
 
 **Decision ids.** Every `[VD#n]` this run takes — asked, applied, or confirmed in a table — takes,
 as it is recorded, one past the highest of three: the `[VD#n]`s `decisions.md` holds, torn writes
@@ -3163,7 +3163,8 @@ answer is a re-decision* says, no result of this answer proposing again.
    Once every result is recorded, or once the answer is applied no further than its coverage, the
    dispatch having failed twice — and, either way, every withdrawal above recorded — set fact
    `p6-applied-<round>-<position>` to `done`. **A resumed run first finishes every answer an earlier
-   session recorded and left unapplied**: before it puts a question, each question the registry
+   session recorded and left unapplied**: before it puts a question, and once any interrupted reopen
+   is complete (*The end-of-sitting list*, below), each question the registry
    records `answered` or `table` in a sitting of this run (its `sitting` 1 or more) whose fact is unset is
    applied as above, its input file read and its dispatch reused where its fingerprint still
    matches.
@@ -3247,11 +3248,11 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   strategic sitting, and otherwise to *Hold every `[C]`*.
 - ***Let me name the ones to reopen*** — ask in plain text which, by address, or a whole group by
   the decision it follows. **First fix what the answer reopens**: each named question — every one of
-  a named group, and the question of each named merge or drop — and, in turn, each question answered
-  or applied since an answer among these narrowed it (`narrowed`, in that answer's `p6-apply-`
+  a named group, and the question of each named merge or drop — and, in turn, each question answered,
+  applied or deferred since an answer among these narrowed it (`narrowed`, in that answer's `p6-apply-`
   result), since what closed it took that answer as given, each of them named to the operator; with the
   `decision` the registry file records for each, written as one JSON list of `{"qid", "decision"}` objects
-  (`decision` `null` for a merge or drop) with
+  (`decision` `null` for a merge, a drop or a deferral) with
   `put <folder> 'scratch/p6/reopen-<sitting>.json' --from -` — a resumed run that finds the file
   reads it and builds none — then fact `p6-sitting` set to the next number. **Then reopen**, for
   each entry in order: `reopen --qid <its qid>`, skipped where the registry already records it
@@ -3262,9 +3263,12 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   `p6-apply-` dispatch that applied it, under the name it had then: each question the result narrowed
   takes again the text the input holds — the input of the lowest `[VD#n]` undone, where two of them
   narrowed it — by `record`, event `narrowed`; and each it re-tagged that is not of the put-singly set
-  (below) is a held `[C]` again, by `record`, event `retagged`, its `tag` `C` and its `reason`
-  `the answer that re-tagged it was undone`; both only on a question the registry records open and not
-  carried, and the second only on one it records tagged `[V]`. Then set
+  (below) is a held `[C]` again — reopened first, as an entry of the list is, where it was applied from
+  another answer or deferred since — by `record`, event `retagged`, its `tag` `C` and its `reason`
+  `the answer that re-tagged it was undone`; both only on a question the registry then records open and not
+  carried, and the second only on one it records tagged `[V]`. A re-tagged one the operator has
+  answered since stands as theirs: name it to them, here and in the final report, and `put`
+  `the operator answered it as the delivery team's` as its `retagged/` reason. Then set
   fact `p6-reopen-<sitting>` to `done`. Each is open in the registry again, and a reopened
   question's answer was never recorded as decided, since the list comes before the write. Then the
   code-defect questions of what the sitting closed without putting it singly and the reopen left
@@ -3510,7 +3514,8 @@ and each `- **Rejected row:**` line the dropped question's entry was to carry, t
 entry's last line, as *One question per row* appends one (*Resolve the round*) — the customer's answer
 to `<qid>` then settles the defects, and no later round asks them again. **Where `<qid>`'s last state
 on file is no longer *held for the customer*** — answered between two sessions of this run — that
-answer settles none of them: `reopen --qid` the dropped question instead, and build its entry.
+answer settles none of them: `reopen --qid` the dropped question, where it was to carry such a line,
+instead, and build its entry.
 
 Each `[C]` is recorded in the round with the **holding state** *held for the customer* — save one
 the registry records merged or dropped, which carries that terminal disposition instead (*Write the
