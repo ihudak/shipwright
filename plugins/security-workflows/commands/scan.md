@@ -299,7 +299,7 @@ Where `files` is not empty, scan them as below, and the report's `### Register` 
 **`--triage`:** no scan. Plan the triage:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/register.py" plan --specs "$SPECS_PATH" --slug <repo-slug> --repo <repo root> [--unit <KEY> --followups "<unit folder>/follow-ups.md"] --reserve-dir "$run_dir/reserve-<repo-slug>" --default-ref <default ref> > "$run_dir/plan.json"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/register.py" plan --specs "$SPECS_PATH" --slug <repo-slug> --repo <repo root> [--unit <KEY> --followups "<unit folder>/follow-ups.md"] --reserve-dir "$run_dir/reserve-<repo-slug>" --default-ref <default ref> >| "$run_dir/plan.json"
 ```
 
 `--unit` and `--followups` are given with a key — `--followups` names the unit's `follow-ups.md`,
@@ -382,7 +382,7 @@ stop:
 3. **Plan.** Run:
 
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/register.py" plan --specs "$SPECS_PATH" --slug <repo-slug> --repo <repo root> --scan <folder> [--unit <KEY> --followups "<unit folder>/follow-ups.md"] --reserve-dir "$run_dir/reserve-<repo-slug>" --default-ref <default ref> > "$run_dir/plan.json"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/register.py" plan --specs "$SPECS_PATH" --slug <repo-slug> --repo <repo root> --scan <folder> [--unit <KEY> --followups "<unit folder>/follow-ups.md"] --reserve-dir "$run_dir/reserve-<repo-slug>" --default-ref <default ref> >| "$run_dir/plan.json"
    ```
 
    - `--repo` is `<repo root>` on every run, `--verify-fixes` included: `register.py` reads objects and refs, which the temporary worktree shares with the clone, so the plan never depends on the worktree standing, and, for a scan of a dirty tree alone, which files are edited in the clone.
@@ -526,7 +526,7 @@ decided nothing (its decisions file holds no decision). Just before recording (s
 Skipped where 7.1 says. Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/register.py" commit --specs "$SPECS_PATH" --slug <repo-slug> --plan "$run_dir/plan.json" --decisions "$run_dir/decisions.json" --answered-plan "$run_dir/answered-plan.json" --by '<by>' --kind <scan|import|triage|verify> --role "$run_role" [--unit <KEY>] --repo-name <repo-slug> > "$run_dir/commit.json"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/register.py" commit --specs "$SPECS_PATH" --slug <repo-slug> --plan "$run_dir/plan.json" --decisions "$run_dir/decisions.json" --answered-plan "$run_dir/answered-plan.json" --by '<by>' --kind <scan|import|triage|verify> --role "$run_role" [--unit <KEY>] --repo-name <repo-slug> >| "$run_dir/commit.json"
 ```
 
 `--kind` is `scan` for a change scan or a path's codebase scan, `import`, `triage` or `verify`; `--unit`
