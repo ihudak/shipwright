@@ -4331,8 +4331,8 @@
     "id": "i_filter_command",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND):",
-    "new": "    if True:",
+    "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND) \\",
+    "new": "    if True or False \\",
     "fails": "i_filter_command_quoted:"
   },
   {
@@ -4486,5 +4486,21 @@
     "old": "        if \"@\" in asked:  # what stands before it can be a password's own text",
     "new": "        if False:",
     "fails": "owner-repo: https://usr7:FAKE#0000@git.example.com/acme/docs.git's"
+  },
+  {
+    "id": "i_filter_shell_line",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and all(plain(m[1]) or os.path.isfile(m[1]) for m in _SHELL_LINE.finditer(text)):",
+    "new": "            and True:",
+    "fails": "i_filter_killed_words:"
+  },
+  {
+    "id": "i_filter_shell_line_hook",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and all(plain(m[1]) or os.path.isfile(m[1]) for m in _SHELL_LINE.finditer(text)):",
+    "new": "            and not _SHELL_LINE.search(text):",
+    "fails": "i_filter_killed_words:"
   }
 ]

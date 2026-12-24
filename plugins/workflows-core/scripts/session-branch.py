@@ -313,17 +313,26 @@ _NAMES_COMMAND = (
     re.compile(r"(waitpid for )(.*)( failed)", re.DOTALL),
     re.compile(r"(waitpid is confused \()(.*)(\))", re.DOTALL),
 )
+# The shell's own line about a command git had it run: it opens with that command, whole. Where a filter's program is
+# missing, an older git, 2.43 among them, says nothing else that names the filter.
+_SHELL_LINE = re.compile(r"^(?!(?:fatal|error|warning|hint|remote): )(.+?): (?:line )?\d+: ", re.MULTILINE)
 
 
 def without_commands(text):
     """<text>, what git printed, without the command of a filter it says failed, since a command line can hold a password:
     of git's own messages, each of which opens with fatal:, error:, warning: or hint: at a line's start, the command one
     names goes (_NAMES_COMMAND), over the lines it runs, save a name that is one plain word, as gpg or ssh; and what else
-    stands between two of them, the shell's line that names the command among it, goes whole."""
-    def masked(m):
-        return m[1] + (m[2] if re.fullmatch(r"[\w./+-]+", m[2]) and "filter" not in m[1] else "'...'") + m[3]
+    stands between two of them, or ahead of the first, goes whole, the shell's line that names the command among it. That
+    line alone (_SHELL_LINE) says that a command is named too, save where it opens with one plain word or a file's path, as
+    a hook's own does."""
+    def plain(name):
+        return re.fullmatch(r"[\w./+-]+", name)
 
-    if not re.search(r"(?:clean|smudge) filter '", text) and not any(shape.search(text) for shape in _NAMES_COMMAND):
+    def masked(m):
+        return m[1] + (m[2] if plain(m[2]) and "filter" not in m[1] else "'...'") + m[3]
+
+    if not re.search(r"(?:clean|smudge) filter '", text) and not any(shape.search(text) for shape in _NAMES_COMMAND) \
+            and all(plain(m[1]) or os.path.isfile(m[1]) for m in _SHELL_LINE.finditer(text)):
         return text
     out = []
     for said in re.split(r"^(?=(?:fatal|error|warning|hint): )", text, flags=re.MULTILINE)[1:]:
