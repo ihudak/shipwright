@@ -239,7 +239,8 @@ yet checked goes to the manual table. For each server:
    hold the pid alone, and step 5 stops it by its path for a server without a group.
 3. Readiness poll: GET `http://localhost:<port><base_path>/`, that server's own, until HTTP 200 or
    `profile.dev_servers.readiness_timeout_seconds` seconds elapse (fall back to **120** when the
-   field is absent). **At every interval at which the GET gets no response** — it prints `000` —
+   field is absent), in calls of at most 60 seconds each, since a Bash call ends at 120 seconds and
+   one cut off reports nothing. **At every interval at which the GET gets no response** — it prints `000` —
    **test the group too**, where step 2 holds a `<pgid>`, by step 5's test for a gone group: the
    process table names no member of it, or every member it names is a zombie — never a failing
    `kill -0` on its own, which a group this user may not signal also produces. **A gone group
@@ -318,7 +319,7 @@ yet checked goes to the manual table. For each server:
    **A server's `<log>` goes once the server is confirmed stopped.** Wherever step 5's two things
    are confirmed — after its pages, after a readiness timeout, or after step 3 found its group gone
    — and wherever a server without a group of its own is stopped with its port quiet and no timeout
-   behind it, remove its log with `command rm -f -- "<log>"`, once any record has quoted what it
+   behind it, remove its log with `command rm -f -- '<log>'`, each `'` in it written `'\''`, once any record has quoted what it
    needs from it: nothing else would remove it, and `command` keeps an `rm` alias or function of the
    user's out of it (**Portability**). A server the check cannot show stopped — one it leaves
    running, one without a group of its own that timed out, or one it signalled when `curl` could not
@@ -352,6 +353,8 @@ On every one of them, every page not yet checked falls back to the manual table 
 them blocks the run.
 
 **Portability.** The shell semantics above are bash's, by step 2's and step 5's explicit `command bash -c`.
+`<pid>`, `<pgid>` and `<port>` in these forms are digits alone: a caller that reads one from a file
+holds it to that first, as `/docs-serve` Phase 7 does.
 `curl -s -o /dev/null --noproxy '*' --max-time 2`, the GET's
 `curl -g -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10`, `awk -v`, and `mktemp -t` —
 which BSD reads as a prefix rather than a template and which still names a fresh file, and whose
