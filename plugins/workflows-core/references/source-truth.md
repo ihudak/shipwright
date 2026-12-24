@@ -482,7 +482,8 @@ Pass this record to Phase 6.3 (writer). The writer:
 
 - For `document-as-spec` decisions: use the intended phrasing verbatim in the
   docs — the `spec_phrasing` when a spec was provided, the `prd_phrasing`
-  when it was `(no spec)`. When the code lags the intended phrasing, also
+  when it was `(no spec)`. When the code lags the intended phrasing
+  (`/document` sets it as the decision's `lags`, in its Phase 6.3), also
   insert an intentional-discrepancy marker (see §7.6) at the start of the
   enclosing section.
 - For `document-as-code` decisions: use the source phrasing verbatim in the
