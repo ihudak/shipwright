@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.108.0] — 2026-12-24
+
+With `workflows-core` 1.134.0; nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and nothing left out by `--filter`, a run answers as before.
+
+### Changed
+
+- **SECURITY: the commands, `code-grounder`, `grounding-verifier` and `ard-reviewer` read your specs repository and your code clones without running any program the repository's `.git/config` names**: a file-system monitor, a filter, an external diff, a hook, gpg, or the helper of a partial clone's remote. Until now only the bundled scripts did. Commits, pushes, pulls and switches are ordinary git, with your hooks and filters, and `workflows-core`'s shared steps still make plain reads of their own, so go on reading the `.git/config` of a repository that came with one before you work in it.
+- **SECURITY: no message of git's is shown for a read of the specs repository.** In a clone made with `git clone --filter=…`, a failed read could print the address of `origin` with a password in it. The run says in its own words what git could not read.
+- **What git could not read never counts as a file that is not there, as an unchanged one, or as an empty list.** In a clone that left files out, a run that needs one to decide something stops, names it, and gives the command that fetches it, where it fetched the file by itself or took it for missing. `/update-spec` lists by name each branch it could not test for a pending change.
+- **`/prd-ground` in a clone under git-lfs** tells a file whose content changed from one that was only written again: where it cannot tell, the stop says so, and that your own `git status` settles it.
+- **`/brd-intake`** names a source file whose mode an earlier run reset, where git-lfs covers it and nobody committed the reset, in place of handing it off: it cannot tell whether the content changed too.
+- **`/brd-reconcile`**, where a filter such as git-lfs's covers a dated snapshot, writes the snapshot's banner without the line by which a re-run recognises it, and says so.
+
+### Fixed
+
+- `/brd-reconcile` no longer takes a customer's review it has reconciled already for one still waiting to be merged, where `SPECS_PATH` is a folder below its repository's top level.
+
 ## [3.107.1] — 2026-12-24
 
 With `workflows-core` 1.134.0; nothing breaks where one side lags.
