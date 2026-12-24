@@ -5,13 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.62.2] — 2026-12-24
+## [1.63.1] — 2026-12-24
 
-With `workflows-core` 1.143.0; nothing breaks where one side lags.
+With `workflows-core` 1.144.0; nothing breaks where one side lags.
 
 ### Changed
 
 - The page on session cost says that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
+## [1.63.0] — 2026-12-24
+
+With `workflows-core` 1.143.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Changed
+
+- **The style check of `/document`, `/docs-write` and `/docs-verify` runs your repository's lint command only where it knows every program and option in it to only read**: Vale, markdownlint, remark, textlint, ESLint and Prettier. A command with anything else, a spelling checker or a script of your own among them, is not run, and neither is a linter whose configuration makes it write. The check goes on with the next linter. The report says why a command was not run where no other linter gave a result (Q1-33, question 22).
+- `/release-notes` no longer prints the commands that merge a PRD a stopped `/create-prd` left half-written. It names `/create-prd`, which starts it again (P7-3).
 
 ## [1.62.1] — 2026-12-24
 

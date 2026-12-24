@@ -30,7 +30,7 @@ Per file name:
 | An overlay file's name matches no baseline file | It is read as an additional rule source, at overlay authority |
 | A baseline file has no overlay counterpart | It is fully in force |
 
-Only `.md` files in the overlay directory are rules; `README.md`, a `source.yml` or an editor's leftovers are ignored. An overlay can therefore add rules, tighten them, contradict them and switch them off, without editing anything the plugin ships.
+Only `.md` files in the overlay directory are rules; `README.md`, `/prose-style-refresh`'s `source.yml` and `kept.yml`, or an editor's leftovers are ignored. An overlay can therefore add rules, tighten them, contradict them and switch them off, without editing anything the plugin ships.
 
 **A heading a calling plugin names as fixed is never checked.** A plugin writing a format whose section headings are fixed — a PRD's `## User Stories`, an Epic's `## Independent Test` — passes those headings, and no rule, the overlay's included, raises anything on them, because renaming one would break every check and reader that finds the section by it.
 
@@ -115,4 +115,4 @@ Note what the `replace` marker cost: the baseline's heading, number, date, acron
 
 ## Sharing and refreshing an overlay
 
-Put the rules directory somewhere central and point [`$PROSE_STYLE_PATH`](environment.md) at it; a repository's own `.prose-style/rules/` still wins, so a team can keep a house style everywhere and let one repository diverge. [`/prose-style-refresh`](../commands/prose-style-refresh.md) regenerates the overlay from your style guide's own source.
+Put the rules directory somewhere central and point [`$PROSE_STYLE_PATH`](environment.md) at it; a repository's own `.prose-style/rules/` still wins, so a team can keep a house style everywhere and let one repository diverge. [`/prose-style-refresh`](../commands/prose-style-refresh.md) regenerates the overlay from your style guide's own source, and asks before it drops a rule of yours that the source does not state.

@@ -132,7 +132,7 @@ real record of the wrong package and the check goes green.
 - **A code defect is never a customer question.** The customer sees every entry, because the log
   ships; the operator settles every disposition. A defect does not become a `[C]` and never reaches
   `interview/customer-questions.md`. A customer who disagrees says so in the returned review, which
-  `commands/brd-reconcile.md` already reads.
+  `commands/brd-reconcile.md` writes as a flag on the entry (§7).
 - **This log holds no requirement defects.** Those are `[DEF#n]`, in `brd/brd-defect-log.md`, owned
   by the BRD that owns the source document and reached one hop up from a slice
   (`references/brd-format.md` §4). This log is **slice-owned** and there is no hop: a code defect
@@ -144,10 +144,12 @@ real record of the wrong package and the check goes green.
 flag gate asks before shipping a log that holds one; both read the flag and its answer as this
 section states, and where either names the records it reads, or spells one, this section governs.
 
-**An entry is flagged where a reconciliation's stale cross-reference sweep sent it to a human and
-no round record has answered that flag.** That sweep reaches the **flagged slice**'s log — the
-slice whose `code-defect-log.md` holds the entry — from any slice under the flagged slice's parent,
-and from a slice under another parent whose key the flagged slice's own `brd-link.md` names in
+**An entry is flagged where a reconciliation sent it to a human and no round record has answered
+that flag** — its stale cross-reference sweep, or, in the reconciliation of the slice whose log holds
+the entry, the customer's review disputing it, whose hit line quotes the customer
+(`commands/brd-reconcile.md`, *Write the reconciliation record*). The sweep reaches the **flagged
+slice**'s log — the slice whose `code-defect-log.md` holds the entry — from any slice under the
+flagged slice's parent, and from a slice under another parent whose key the flagged slice's own `brd-link.md` names in
 `depends-on:` — its first search follows a declared dependency out of its root, and nothing else
 takes it there, since only a slice is reconciled and a slice's `covered-by` names a sibling or the
 parent (`references/coverage-ledger-format.md` §3) — and sends every hit in a `code-defect-log.md`

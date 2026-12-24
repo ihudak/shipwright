@@ -108,8 +108,8 @@ reconstruct it.
      status this agent returns, and reads the same marks off its own capture besides.
 
 2. **Create the fix branch — before any file is touched** — first check the request carries `branch:`
-   and `pre_edit_tree:`, and that the report still describes the tree (both below), then run `git checkout --no-track -b <the branch name the
-   orchestrator supplied>` — `--no-track` because a user's `branch.autoSetupMerge=always` would otherwise make the new branch track the one HEAD stands on, a write that, where `.git/config` cannot be written, leaves the branch made and HEAD where it was, exit 1. The name is **always** supplied in the input (`branch:`); never derive
+   and `pre_edit_tree:`, and that the report still describes the tree (both below), then run `git checkout --no-track -b '<the branch name the
+   orchestrator supplied>'` — `--no-track` because a user's `branch.autoSetupMerge=always` would otherwise make the new branch track the one HEAD stands on, a write that, where `.git/config` cannot be written, leaves the branch made and HEAD where it was, exit 1. The name is **always** supplied in the input (`branch:`); never derive
    one yourself, because `/vuln` Step 3.9 pushes the name *it* resolved and a name you invented
    would fail that step's gate on the mismatch. A missing `branch:` is an orchestrator bug: return
    `status: BLOCKED` naming it, and change nothing — no branch either. So is a missing `pre_edit_tree:`,
@@ -118,26 +118,27 @@ reconstruct it.
    without it the only revert left would discard the user's own changes in any file this fix touches.
 
    **Then check the report still describes the tree**, before the branch is cut. For every entry in the
-   report's `files` whose `change` edits an existing pin of `library`, read the file at its `path`: it
-   must pin `library` at the report's `current_version`. A file that pins another version, or no longer
-   exists, returns `status: BLOCKED` naming the file, the version the report expected and the one the file
-   holds (or that it is gone), and changes nothing — no branch either. The report was read off a tree this
+   report's `files`, read the file at its `path`: it must hold the entry's `old:` text as it stands. Compare
+   that text and nothing derived from it: a manifest that says `^4.17.11` where the report's `current_version`
+   is the `4.17.20` it resolves to is as it should be. A file that does not hold it, or no longer
+   exists, returns `status: BLOCKED` naming the file, the text the report expected and what the file
+   holds there (or that it is gone), and changes nothing — no branch either. The report was read off a tree this
    one is not, and applying "bump X from A to B" where X is not at A is a downgrade, or an edit to a line
-   that no longer exists. An entry that adds what the file does not hold yet — an override, a constraint
-   or a `dependencyManagement` entry for a transitive library, a version a parent or BOM manages, a file
-   the change creates — pins nothing to compare: check only that a file it edits exists.
+   that no longer exists. An entry whose `old:` is `null`, or missing, adds what the file does not hold yet — an override, a
+   constraint or a `dependencyManagement` entry for a transitive library, a file the change creates: check only
+   that a file it edits exists.
 
    **A rerun is the one exception.** When the branch already exists and points at HEAD itself
-   (`git rev-parse <branch>` prints what `git rev-parse HEAD` prints) — an earlier run's `BUILD_FAILED`
+   (`git rev-parse '<branch>'` prints what `git rev-parse HEAD` prints) — an earlier run's `BUILD_FAILED`
    left it in place and empty, and a rerun with `--allow-install-scripts` is the ordinary way back — run
-   `git switch --no-overwrite-ignore <branch>` in place of `git checkout --no-track -b`. A switch that fails returns `status: BLOCKED`
+   `git switch --no-overwrite-ignore '<branch>'` in place of `git checkout --no-track -b`. A switch that fails returns `status: BLOCKED`
    with git's error, and changes nothing else.
 
    **On a collision, stop — do not improvise.** If the branch already exists and points anywhere
    else — it holds commits HEAD lacks, or it is an empty one left behind HEAD because the base moved on
-   since the run that left it — do **not** fall back to a suffixed name and do **not** proceed on the
-   current HEAD: return `status: BLOCKED` naming the collision — and where the branch holds
-   nothing HEAD lacks (`git rev-list --count HEAD..<branch>` prints 0), name `git branch -d <branch>` as
+   since the run that left it — do **not** fall back to a suffixed name (`/vuln` takes none: a branch by a CVE's name is an earlier run's work on it) and do **not** proceed on the
+   current HEAD: return `status: BLOCKED` naming the collision and what the user can do — merge that branch or its pull request, or delete the branch, and run again — and where the branch holds
+   nothing HEAD lacks (`git rev-list --count 'HEAD..<branch>'` prints 0), name `git branch -d '<branch>'` as
    the user's way back: it refuses a branch holding anything unmerged, and a rerun then creates the
    branch afresh on the current base. Proceeding would edit files while
    HEAD is on the base branch, which this agent's invariants forbid and which `/vuln` Step 3.9 would
@@ -157,11 +158,13 @@ reconstruct it.
    Use the ecosystem-appropriate update command (see `${CLAUDE_PLUGIN_ROOT}/references/fix-vuln/build-systems.md`).
    It installs without the new release's install-time code (`${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`): record what it skipped in
    `skipped_install_scripts:`, and where the request carries `allow_install_scripts:`, run that file's allow
-   step for exactly those packages before step 4.
+   step for exactly those packages before step 4. A line that file has you write in `notes`, `GIT-UNCHECKED: ` among them, goes there word for word.
 
 4. **Build** — Run the project build (compile only, no tests). On failure see "Build failure" below.
 
-5. **Verify** — Invoke `test-baseliner` in `verify` mode, passing the **whole** `baseline_block` the
+   **Then see that the vulnerable version is gone.** Read every installed version of `library` as `build-systems.md`'s *Confirming the fix* says, and hold each against every range in the report's `vulnerable_range:`. Where one is still inside, apply *Transitive dependency strategy* there to that copy, once, install and build again, and read them again; where that second change is what breaks the build, take it out again with `Edit`, install and build once more, and keep the first. List each version still inside a range in `still_vulnerable:`, as `<library>@<version> — brought in by <what>`, on this call's return whatever its status, `[]` where none is.
+
+5. **Verify** — **Where the library is a Python package, first see that the tests will run on the new version**: `'<that python>' -m pip show '<library>'`, `<that python>` as `install-time-code.md`'s *Into which Python* finds it, or `uv pip show` where uv keeps the project's environment. Where it still shows the old version, or there was no environment to install into, run no verify: return `status: TESTS_NOT_RUN`, `notes` naming the environment and the version it holds. A pass there would vouch for the old version. Otherwise invoke `test-baseliner` in `verify` mode, passing the **whole** `baseline_block` the
    orchestrator supplied and a `Project root:` line set to this request's own `repo:` value — the root
    `/vuln` Step 3's capture scanned, which is the same value it sends here as `repo:`.
    **It is required and it must be that one**: verify has no working-directory fallback, and `### Suites`
@@ -214,10 +217,10 @@ reconstruct it.
 ## Build failure
 
 1. Read the full error; attempt an obvious automatic fix (wrong API, missing plugin). Running a
-   dependency's install-time code by any route — dropping `--ignore-scripts`, `--only-binary=:all:`, uv's `--no-build` or
+   dependency's install-time code by any route — dropping `--ignore-scripts`, `--allow-git=none`, `--only-binary=:all:` or pip's closing file, uv's `--no-build` or
    Composer's `--no-scripts` or `--no-plugins`, a rebuild, a `--no-binary` install, a configuration that enables scripts — is never one: a failure
    after such an install is what `skipped_install_scripts:` names for the user (`${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`). A package pip or uv refused for want of a
-   wheel is a build failure here, with that package in the list.
+   wheel, and a git dependency npm refused, is a build failure here, with that package in the list.
 2. If unfixable in one attempt: revert by running `${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md`
    §6.2's script from the request's `pre_edit_tree:`, then restore `node_modules` as `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`'s "After a revert" says, set `status: BUILD_FAILED`, report clearly, and
    return what §6.2 says to return.
@@ -271,8 +274,8 @@ If the orchestrator passes a `model_routing` block (see
 - Record it in the output result record so the final report can quote it.
 - If the block contains `gate_tests_on_review: true` (set by the orchestrator
   for SIGNIFICANT / HIGH-RISK CVEs), **stop after step 4 (Build)** and return
-  `status: AWAITING_REVIEW` with the branch name, the list of files changed, and
-  the build outcome. **Do NOT run `test-baseliner verify`.** The branch from step 2
+  `status: AWAITING_REVIEW` with the branch name, the list of files changed,
+  the build outcome, and `skipped_install_scripts:` and `still_vulnerable:`, which no later call can give. **Do NOT run `test-baseliner verify`.** The branch from step 2
   exists and carries the uncommitted fix — that is what lets the orchestrator commit
   the work even if its review never clears.
   The orchestrator will perform an Opus code review, then
