@@ -276,7 +276,7 @@ one embedded in the text, one on the web — print one line beneath the counts l
 picture by its `target` and the file that links it, ten at most, then `and <m> more`:
 `Pictures in no file this run can read: <target> (in <file>), … — nothing they show reaches the idea. Say in the interview what one that matters shows, or stop here, write it out as an image file, link it, and run this command again.`
 
-Where it reached past any of them, **print the counts line all the same** — the Final report reports
+Where the walk reached past any of those three bounds, **print the counts line all the same** — the Final report reports
 the walk in both branches, and this is where it comes from — then find the set that is past a bound:
 the union of every markdown file deeper than 2 (the depth bound is on pages, never on images), the
 markdown files after the twelfth in the walk's order (the source counted first — so this ordering
