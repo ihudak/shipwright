@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.110.1] — 2026-12-24
+
+With `workflows-core` 1.138.0; nothing breaks where one side lags. Known defects, batch K6.
+
+### Fixed
+
+- **`/specify`, `/update-prd` and `/brd-proposal` keep the git settings your environment gives.** Their read of a folder's Epics or slices on the default branch set one of its own in their place, so where a container or a CI runner allows the specs repository through those variables (`safe.directory`), git refused the read and the command took the folder for one it could not read.
+- **`/brd-split` and `/epics` give no child folder a number a teammate's open branch holds already.** With `workflows-core` 1.138.0 both ask `origin` about that branch before they number anything, and offer to continue on it. Nothing in the two commands changed.
+
 ## [3.110.0] — 2026-12-24
 
 With `workflows-core` 1.137.0; nothing breaks where one side lags. Beside an older one, a look that passes `--path` or `--create` is refused, and the run goes on without it, as before.

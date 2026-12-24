@@ -710,7 +710,7 @@ says, `<P>` the PRD folder's path (`workflows-core:epic-picker` step 1).
 **Then check the listing against the default branch**, every time this step lists them, and again where
 Phase 7's *Next Epic* is taken: list the `EPIC-` folders `<default-ref>` holds under the PRD folder
 as `workflows-core:components` §3's `epics_at` lists them —
-`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`,
+`n=$(printenv GIT_CONFIG_COUNT); n=${n:-0}; env "GIT_CONFIG_COUNT=$((n + 1))" "GIT_CONFIG_KEY_$n=core.quotePath" "GIT_CONFIG_VALUE_$n=false" python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`,
 `<P>` here relative to `$SPECS_PATH`, a line counting only where it is, whole, `<P>/` followed by one
 path component, that component held to the same class before it is used. **A folder that listing
 holds and the working tree does not stops the run**, before the branch below, every such folder
