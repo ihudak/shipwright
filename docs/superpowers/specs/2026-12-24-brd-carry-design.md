@@ -90,7 +90,7 @@ Batch 2 is the largest. It changes the confirmation walk and the freeze of the r
 
 ## What this leaves alone
 
-- `/prd-ground` and its agents, `/create-ard`, `/specify`, `/brd-split` and the bundle do not change.
+- `/prd-ground` and its agents, `/create-ard`, `/specify`, `/brd-split` and the bundle's documents do not change; the prompt's review scope does (the answer of 2026-12-24, below the questions).
 - `/prd-ground` checked the *original* text of a requirement the customer corrects. The offer names each such correction; nothing is checked again by itself.
 - The hold is a line `/brd-reconcile` prints, and no more. A later run, over another file, does not know of it. `/create-prd` typed by hand is stopped by nothing, as today, and names the open point only where the register holds it, as it does a reopened decision.
 - A slice left with no requirement of its own gets no PRD, as today, even where the customer added one. The report says so.
@@ -113,7 +113,7 @@ Batch 2 is the largest. It changes the confirmation walk and the freeze of the r
 7. **For the changes the customer requires in section 12, does the run propose and the operator confirm the list once?** Recommended: yes.
 8. **Does `/update-prd` mark in the register which decisions it took into the PRD, as `/create-prd` does?** It would write the register for the first time. Recommended: yes. Without it, the list of decisions no document has used yet, which `/create-prd` and `/brd-interview` print, is wrong after any update that takes in a new decision or one decided again.
 
-**After the approval, 2026-12-24, 12:21**, the maintainer answered three questions the review of the plan raised. (a) "why would a declined requirement show up again for confirmation? Such behavior looks like a bug": a correction or a drop stands until the customer says that the requirement holds after all, and `/brd-package` lists a requirement the customer dropped, or agreed not to have built, and asks nothing about it. So the prompt does change, against *What this leaves alone*, and a corrected requirement is put as corrected, which answers the risk named above. (b) The reader runs on the Opus chain. (c) A customer's decision on a requirement that the PRD passes over blocks the PRD.
+**After the approval, 2026-12-24, 12:21**, the maintainer answered three questions the review of the plan raised. (a) "why would a declined requirement show up again for confirmation? Such behavior looks like a bug": a correction or a drop stands until the customer says that the requirement holds after all, and `/brd-package` lists a requirement the customer dropped, or agreed not to have built, and asks nothing about it. So the prompt's review scope changes, and a corrected requirement is put as corrected, which answers the risk named above. (b) The reader runs on the Opus chain. (c) A customer's decision on a requirement that the PRD passes over blocks the PRD.
 
 ---
 
@@ -133,7 +133,7 @@ Tree: `771197c7f`. Findings covered: P5-7, P6-1 to P6-5, P6-7, P6-9 to P6-11, P6
 
 ## A2. Rule 2: the new `[CD#n]`
 
-- **Which rows.** One that says other than the package says, or that speaks to a record on which a decision of this kind already stands.
+- **Which rows.** One that says other than the package says, or that speaks to a `[VD#n]` a decision of this kind stands on and the team has taken again since.
 - **Its target** is a `[BR#n]` this slice claims, a live `[VD#n]` of this slice's register, or, for a missing requirement, its place among section 4's `missing` rows. Each is checked against the inventory and the register. A row naming neither, or one of the customer's own earlier decisions without its question, stays unmatched and is recorded for a human.
 - **Its fields.** `options_considered` is the pair `as the package states` and `not as the package states`; `chosen` is one of the two. `statement` says in one sentence what the customer wants, and names the record it is about by its id. `argumentation` is the customer's row, quoted whole: an exception to the register's rule that a reason is never the answer said again, stated in the format as one. `altitude` is `product` for a requirement, and the rejected decision's own for a `[VD#n]`. `evidence` is empty and `round` is left out: one more kind of record with no round.
 - **An answered `[SR#n]`** takes as `evidence` the findings of its `rests_on`, and as `round` that of the record or question it names, else none.
