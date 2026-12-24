@@ -2467,8 +2467,8 @@
     "id": "hprep_hprep_rule4_reuses_own_suffix",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        for k, candidate in enumerate(_rb_suffixes(host, root, name)):  # rule 4 reuses the run's own (R-P)",
-    "new": "        for k, candidate in ():",
+    "old": "        for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)",
+    "new": "        for n, candidate in ():",
     "fails": "hprep_rule4_reuses_own_suffix:"
   },
   {
@@ -5907,8 +5907,8 @@
     "id": "hprep_free_beside_suffix",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        for k, candidate in enumerate(_rb_suffixes(host, root, name)):  # rule 4 reuses the run's own (R-P)",
-    "new": "        for k, candidate in enumerate(_rb_suffixes(host, root, name) if ref is not None else ()):",
+    "old": "        for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)",
+    "new": "        for n, candidate in _rb_suffixes(host, root, name) if ref is not None else ():",
     "fails": "hprep_free_beside_suffix: free"
   },
   {
@@ -5923,9 +5923,9 @@
     "id": "hprep_free_beside_suffix_gone",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                if _rb_ref(host, root, candidate, remote, heads) is None:",
-    "new": "                if False:",
-    "fails": "hprep_free_beside_suffix: the same with"
+    "old": "                free = True",
+    "new": "                pass",
+    "fails": "hprep_free_beside_suffix: -2 free by rule 1"
   },
   {
     "id": "hact_free_beside_suffix",
@@ -5939,23 +5939,23 @@
     "id": "hprep_free_beside_suffix_elsewhere",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            elif not _rb_open(host, root, candidate, held, folder, remote, default_ref, heads):",
-    "new": "            elif False:",
+    "old": "                    not free or _rb_open(host, root, candidate, held, folder, remote, default_ref, heads)):",
+    "new": "                    True):",
     "fails": "hprep_free_beside_suffix: another document's"
   },
   {
     "id": "hprep_free_beside_suffix_deleted",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if remote != \"origin\" or not host.sb.rev(root, \"refs/remotes/origin/\" + name):",
-    "new": "    if True:",
+    "old": "    if remote != \"origin\" or not host.sb.rev(root, there) and host.sb.text(host.sb.git(",
+    "new": "    if True or not host.sb.rev(root, there) and host.sb.text(host.sb.git(",
     "fails": "hprep_free_beside_suffix: a local branch deleted"
   },
   {
     "id": "hprep_recorded_free",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "if _rb_ref(host, root, name, \"none\") is None else {}))",
+    "old": "if _rb_ref(host, root, name, remote, heads) is None else {}))",
     "new": "if False else {}))",
     "fails": "hprep_recorded_first: the recorded branch reused where"
   },
@@ -5982,5 +5982,37 @@
     "old": "                                          1 if refused else 0)})",
     "new": "                                          0)})",
     "fails": "e_beside_no_push: a refusal"
+  },
+  {
+    "id": "hprep_free_beside_suffix_pruned",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            root, \"for-each-ref\", \"--format=%(upstream)\", \"refs/heads/\" + name)) != there:",
+    "new": "            root, \"for-each-ref\", \"--format=%(upstream)\", \"refs/heads/\")) != there:",
+    "fails": "hprep_free_beside_suffix: its tracking ref pruned"
+  },
+  {
+    "id": "bcheck_bc_own_silent_read",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered",
+    "new": "        pass",
+    "fails": "bc_own_silent: answered"
+  },
+  {
+    "id": "bcheck_bc_own_silent_diff",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if has or host.signal_of(e) is not None:",
+    "new": "            if True:",
+    "fails": "bc_own_silent: asked"
+  },
+  {
+    "id": "bcheck_bc_own_submodule_absent",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            and os.path.lexists(os.path.join(ctx.top, p, \".git\"))]",
+    "new": "            and True]",
+    "fails": "bc_own_submodule: a submodule not checked out"
   }
 ]

@@ -2066,9 +2066,16 @@ def _bc_own(ctx, lead, asked, short):
     _mode(ctx)  # read, with what follows, before the call's first write
     ctx.subs = _bc_submodules(ctx, "refs/heads/" + head)
     runs = [r for r in _others_open(ctx) if r[1].get("started") not in ctx.ended]
+    if not has:
+        _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered
     if runs:  # nobody is asked to end a run's protection for a move git then refuses
-        paths = _bc_diff(ctx, "HEAD", ctx.theirs)
-        way = _bc_in_way(ctx, paths, _lift(ctx))[2]
+        try:
+            way = _bc_in_way(ctx, _bc_diff(ctx, "HEAD", ctx.theirs), _lift(ctx))[2]
+        except (host.not_run, _Unread) as e:
+            if has or host.signal_of(e) is not None:
+                raise
+            behind(_first_said(host, e))  # a partial clone that cannot fetch what the read needs
+            return None
         if way and has:
             return _bc_apart(ctx, None, lead, None, runs, way)
         if way:
@@ -2105,13 +2112,14 @@ def _bc_merge(ctx):
 
 
 def _bc_submodules(ctx, mine):
-    """The submodules that merge would move from <mine>'s commit of them, which it leaves where they stand: where
-    submodule.recurse is set, git's own pull and switch bring them along. Named after it, never brought up here, since
-    `submodule update` takes no option that keeps a file an ignore rule hides in one."""
+    """The submodules checked out here of which the merge brings another commit than <mine> names, and which it leaves
+    where they stand: where submodule.recurse is set, git's own pull and switch bring them along. Named after it, never
+    brought up here, since `submodule update` takes no option that keeps a file an ignore rule hides in one."""
     if ctx.sb.config(ctx.root, "submodule.recurse", as_bool=True) != "true":
         return []
     raw = ctx.sb.nul_list(ctx.sb.git(ctx.root, "diff-tree", "-r", "-z", "--raw", "--no-renames", mine, ctx.theirs))
-    return [p for head, p in zip(raw[::2], raw[1::2]) if head.split(" ")[1] == "160000"]
+    return [p for modes, p in zip(raw[::2], raw[1::2]) if modes.split(" ")[:2] == [":160000", "160000"]
+            and os.path.lexists(os.path.join(ctx.top, p, ".git"))]
 
 
 def _bc_brought(ctx, branch):
@@ -2120,6 +2128,11 @@ def _bc_brought(ctx, branch):
     if ctx.subs:
         out.append(_render(ctx, "bc.submodules", {"<path list>": ctx.lines.shown_list(ctx.subs)}))
     return out
+
+
+def _first_said(host, e):
+    """The first line of what <e> says, redacted, else its type."""
+    return next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
 
 
 def _bc_moved(ctx, lead, switched):
@@ -2133,7 +2146,7 @@ def _bc_moved(ctx, lead, switched):
     except Exception as e:  # past the first write no read exits 2: the stop says the check could not be read
         if host.signal_of(e) is not None:
             raise
-        first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
+        first = _first_said(host, e)
         rerun = _render(ctx, "rom.stop.rerun")
         text = lines.fill("bc.unread", {lines.placeholder("bc.unread", "<switched to"): 0 if ctx.switches else 1,
                                         "<branch>": branch, "<default>": ctx.default, "<git's first line>": first,
@@ -2875,8 +2888,8 @@ def _rb_ref(host, root, name, remote, heads=None):
 
 
 def _rb_suffixes(host, root, name):
-    """The names rule 4 gives <name> a suffix by, <name>-2 and on, that a ref of this clone holds, its own or origin's,
-    the lowest number first."""
+    """(number, name) of each name rule 4 gives <name> a suffix by, <name>-2 and on, that a ref of this clone holds, its
+    own or origin's, the lowest number first."""
     r = host.sb.git(root, "for-each-ref", "--format=%(refname)", "refs/heads/" + name.split("/")[0] + "/",
                     "refs/remotes/origin/" + name.split("/")[0] + "/")
     found = set()
@@ -2885,21 +2898,24 @@ def _rb_suffixes(host, root, name):
                                                                        "refs/remotes/origin/" + name + "-")) else ""
         if re.fullmatch(r"[1-9][0-9]*", tail, re.ASCII) and 1 < int(tail) < SUFFIX_LIMIT:
             found.add(int(tail))
-    return ["%s-%d" % (name, n) for n in sorted(found)]
+    return [(n, "%s-%d" % (name, n)) for n in sorted(found)]
 
 
 def _rb_open(host, root, name, ref, folder, remote, default_ref, heads):
     """Whether a suffixed branch that stands past a free name is this document's open one, <ref> its ref here: it changed
     something under the folder's root since it forked, since a number after a name can be anything a person typed; and
-    origin, where this clone holds its remote-tracking ref and origin can be asked, has it still, since one deleted there
-    was closed or merged. False where no fork point tells what it changed."""
+    origin, where it was pushed there -- its remote-tracking ref stands here, or, once that one is pruned, its upstream
+    still names it -- and can be asked, has it still, since one deleted there was closed or merged. False where no fork
+    point tells what it changed."""
     top = _bc_root(_bc_rel(root, folder)) if folder else None
     mb = host.sb.git(root, "merge-base", ref, default_ref, check=False)
     if top is None or mb.returncode != 0 or not host.sb.nul_list(host.sb.git(
             root, "diff", "--name-only", "-z", "--no-renames", "--relative", host.sb.text(mb), ref, "--",
             ":(literal)./" + top + "/")):
         return False
-    if remote != "origin" or not host.sb.rev(root, "refs/remotes/origin/" + name):
+    there = "refs/remotes/origin/" + name
+    if remote != "origin" or not host.sb.rev(root, there) and host.sb.text(host.sb.git(
+            root, "for-each-ref", "--format=%(upstream)", "refs/heads/" + name)) != there:
         return True
     return name in heads if heads is not None else host.sb.git_bounded(
         root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + name).returncode != 2
@@ -2974,21 +2990,20 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
             ref = _rb_ref(host, root, recorded, remote)
             if ref is not None and _rb_own(host, root, recorded, ref, prefix, keys, default_ref):
                 return dict({"name": recorded, "how": "reuse", "ref": ref, "substituted": True},
-                            **({"free": True} if _rb_ref(host, root, name, "none") is None else {}))
+                            **({"free": True} if _rb_ref(host, root, name, remote, heads) is None else {}))
         ref = _rb_ref(host, root, name, remote, heads)
         if ref is not None and _rb_own(host, root, name, ref, prefix, keys, default_ref):
             return {"name": name, "how": "reuse", "ref": ref, "substituted": False}
-        for k, candidate in enumerate(_rb_suffixes(host, root, name)):  # rule 4 reuses the run's own (R-P)
-            held = _rb_ref(host, root, candidate, "none")  # origin is asked only about one the run would reuse
-            if held is None or not _rb_own(host, root, candidate, held, prefix, keys, default_ref):
-                continue
-            if ref is not None and candidate == "%s-%d" % (name, k + 2):  # no free name below it
-                if _rb_ref(host, root, candidate, remote, heads) is None:
-                    continue
-            elif not _rb_open(host, root, candidate, held, folder, remote, default_ref, heads):
-                continue
-            return dict({"name": candidate, "how": "reuse", "ref": held, "substituted": True},
-                        **({"free": True} if ref is None else {}))
+        free, due = ref is None, 2  # whether a free name stands below the candidate, and the number due next
+        for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)
+            free, due = free or n != due, n + 1
+            held = _rb_ref(host, root, candidate, "none" if free else remote, heads)  # past a free one _rb_open asks origin
+            if held is None:
+                free = True
+            elif _rb_own(host, root, candidate, held, prefix, keys, default_ref) and (
+                    not free or _rb_open(host, root, candidate, held, folder, remote, default_ref, heads)):
+                return dict({"name": candidate, "how": "reuse", "ref": held, "substituted": True},
+                            **({"free": True} if ref is None else {}))
         if ref is None:
             return {"name": name, "how": "create", "ref": None, "substituted": False}
         for n in range(2, SUFFIX_LIMIT):

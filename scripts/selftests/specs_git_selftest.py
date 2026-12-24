@@ -21168,6 +21168,28 @@ def selftest(groups=None):
                     "file and the run, and nothing to run" % name,
                     (bc_ok(got, [under_open(D + "/notes/late.md")], [], v)[0] and got.get("ask") is None and standing(r) == before
                      and (record(env, "/feedback") or {}).get("protects") is not False, repr(got)))
+            for name, args in (("asked", ()), ("answered", ("--ended",))):
+                r, env, s, tip = world_("silent-open-" + name, offline=True)
+                r.git("fetch", "-q", "origin")
+                seed(env, "/feedback", branch=OWN, keys=[])
+                fb = stamp(env, "/feedback")
+
+                def broken(*a, **kw):
+                    raise sb.NotRun("git diff: a read that cannot fetch")
+                real = getattr(mod_, "_bc_diff" if not args else "_bc_behind")
+                setattr(mod_, "_bc_diff" if not args else "_bc_behind", broken)
+                try:
+                    with in_env(env):
+                        got = mod_.branch_check(_handoff_host(), r.path, "/specify", [D], s, "spec", ended=[fb] if args else ())
+                except sb.NotRun:
+                    got = "exit 2"
+                finally:
+                    setattr(mod_, "_bc_diff" if not args else "_bc_behind", real)
+                kept = (record(env, "/feedback") or {}).get("protects") is not False
+                say("bc_own_silent: %s under an open run, origin silent, a read that fails: no run's protection is ended by a call "
+                    "that then exits 2, and the asking one goes on" % name,
+                    (kept and (got == "exit 2" if args else got != "exit 2" and got.get("stopped") is False and "a read that cannot fetch" in (
+                        got.get("print") or [""])[-1]), repr((kept, got))))
             r, env, s, tip = world_("untracked")
             r.write(D + "/notes/late.md", "a note of my own\n")
             old, v = r.git("rev-parse", "HEAD"), V(r, OWN)
@@ -21224,7 +21246,7 @@ def selftest(groups=None):
             say("bc_own_unread: a read after the fast-forward that fails ends no call: the move is printed, then the stop",
                 (got.get("stopped") is True and (got.get("print") or [None])[0] == brought(tip)
                  and (got.get("finding") or "").startswith(text) and got.get("switched") is None, repr(got)))
-            for name, recurse in (("set", True), ("not-set", False)):
+            for name, recurse in (("set", True), ("not-set", False), ("not-checked-out", True)):
                 r, env, s, tip = world_(name, push=False)
                 lib = new_repo(tmp, "bc-lib-" + name)
                 lib.write("f", "1\n")
@@ -21242,6 +21264,12 @@ def selftest(groups=None):
                 o.commit_all("the submodule moved")
                 o.git("push", "-q", "origin", OWN)
                 r.git("config", "submodule.recurse", "true" if recurse else "false")
+                if name == "not-checked-out":
+                    r.git("submodule", "deinit", "-q", "-f", "lib")
+                    got = run(env, s)
+                    say("bc_own_submodule: a submodule not checked out here has nothing to bring up, and is not named",
+                        (passed(got, [brought(o.git("rev-parse", "HEAD"))]) and r.git("status", "--porcelain") == "", repr(got)))
+                    continue
                 r.write("lib/mine.local", "my notes\n")
                 got = run(env, s)
                 v = V(r, OWN)
@@ -23883,6 +23911,27 @@ def selftest(groups=None):
             say("hprep_free_beside_suffix: a local branch deleted at origin: past a free name it is no open one, save where origin "
                 "cannot be asked", (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}
                                     and away.get("name") == OWN + "-2", repr((got, away))))
+            r, env, s = hp_world("rb-beside-pruned")
+            pushed(r, OWN + "-2", {D + "/notes/second.md": "as before, and its tracking ref pruned\n"})
+            r.git("config", "branch.%s-2.remote" % OWN, "origin")
+            r.git("config", "branch.%s-2.merge" % OWN, "refs/heads/%s-2" % OWN)
+            subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN + "-2"], check=True)
+            r.git("fetch", "-q", "--prune", "origin")
+            got = resolve(r)
+            r.git("config", "--remove-section", "branch.%s-2" % OWN)
+            mine = resolve(r)
+            say("hprep_free_beside_suffix: its tracking ref pruned too: the upstream still says that it was pushed; one never pushed, "
+                "with neither, is the run's own open branch", (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}
+                                                              and mine.get("name") == OWN + "-2", repr((got, mine))))
+            r, env, s = hp_world("rb-beside-gap-stale")
+            r.git("branch", "-q", OWN, "main")
+            pushed(r, OWN + "-2", {D + "/notes/second.md": "deleted at origin, its tracking ref here\n"})
+            r.git("branch", "-q", "-D", OWN + "-2")
+            subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN + "-2"], check=True)
+            pushed(r, OWN + "-3", {"specifications/PRD-OTHER-9-y/notes.md": "somebody's own\n"})
+            got = resolve(r)
+            say("hprep_free_beside_suffix: -2 free by rule 1, though its tracking ref stands here: -3, somebody's own, stands past a "
+                "free name, and -2 is cut", (got == {"name": OWN + "-2", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
             r, env, s = hp_world("rb-recorded-free")
             pushed(r, OWN + "-3", {D + "/notes/third.md": "the earlier session's push\n"})
             got = resolve(r, recorded=OWN + "-3")

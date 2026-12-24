@@ -984,15 +984,16 @@ def parse_entry_source(root: Path, path: Path):
     ref.extent = extent
     # A numbered heading inside a numbered section, deeper than its own and not numbered under it, would end the section
     # there for every line its files' lines name, though it reads as a part of it.
-    inside = None
+    inside = []   # (level, §) of each numbered section still open
     for n, level, num in heads:
-        if num and inside and level > inside[0] and not num.startswith(inside[1] + "."):
+        while inside and inside[-1][0] >= level:
+            inside.pop()
+        cut = next((sec for _, sec in reversed(inside) if not num.startswith(sec + ".")), None) if num else None
+        if cut:
             ref.err(n, "a heading numbered %s inside §%s ends that section here, for its lines and for what holds it -- "
-                       "number it under §%s, or word it without a number" % (num, inside[1], inside[1]))
+                       "number it under §%s, or word it without a number" % (num, cut, cut))
         elif num:
-            inside = (level, num)
-        elif inside and level <= inside[0]:
-            inside = None
+            inside.append((level, num))
 
     # The text before the first numbered heading, which no § names: whether a region of each entry
     # holds any of it.
@@ -1680,10 +1681,10 @@ LOAD_WHOLE = (re.compile(r"\bwhole\b(?! (?:folder|file|tree|run|set|list)\b)[^.;
               re.compile(r"^[^A-Za-z]*(?:the )?whole reference\b", re.I))                         # right after it
 
 
-def sections_of(ref, sentence):
-    """The §§ of a sentence that belong to `ref`: each whose nearest name of a reference before it is `ref`'s, or, with
-    none before it, any."""
-    names = [(m.start(), m.group(1) or m.group(2)) for m in NAMED.finditer(sentence)]
+def sections_of(ref, sentence, known):
+    """The §§ of a sentence that belong to `ref`: each whose nearest name of a reference before it, one of `known`, is
+    `ref`'s, or, with none before it, any."""
+    names = [(m.start(), n) for m in NAMED.finditer(sentence) for n in [(m.group(1) or m.group(2)).split("/")[-1]] if n in known]
     out = []
     for m in SECTION_NUM.finditer(sentence):
         near = [n for at, n in names if at < m.start()]
@@ -1692,9 +1693,9 @@ def sections_of(ref, sentence):
     return out
 
 
-def loads_whole(toks, ref, entries, sentence, at):
+def loads_whole(toks, ref, entries, sentence, at, known):
     """Whether a loader call's tokens, the call standing at `at` in its sentence, load all of `ref`, a reference
-    declaring entry-point files `entries`: no second token, save in a sentence that names a § of `ref`, each it names
+    declaring entry-point files `entries`, `known` the names of every plugin's references: no second token, save in a sentence that names a § of `ref`, each it names
     held by one of those files, and does not say beside the call to load it *whole*, whose call is a lookup of these
     sections alone, as the loader reads one; or a second naming an entry point with no file of its own, which the loader
     answers with the whole reference; a placeholder loads nothing."""
@@ -1702,7 +1703,7 @@ def loads_whole(toks, ref, entries, sentence, at):
         return False
     if len(toks) > 1:
         return toks[1] not in entries
-    cited, end = sections_of(ref, sentence), sentence.find(")", at)
+    cited, end = sections_of(ref, sentence, known), sentence.find(")", at)
     if not cited or LOAD_WHOLE[0].search(sentence[:at]) or LOAD_WHOLE[1].search(sentence[end + 1:] if end >= 0 else ""):
         return True
     return not all(any(holds_cited(d, n, sentence) for d in entries.values()) for n in cited)
@@ -1848,6 +1849,8 @@ def cmd_check_citations(root, verbose):
     preamble = PREAMBLE.format(list=listing(split), loader=LOADER_SKILL)
     plugins_dir, resolved = root / os.path.dirname(CORE_PLUGIN_REL), {}
 
+    known = {f.stem for f in (root / Path(CORE_PLUGIN_REL).parent).glob("*/%s/**/*.md" % REF_DIR)}   # every plugin's references
+
     def is_reference(plugin, name):
         """Whether `<plugin>:<name>` names a reference file the tree holds -- resolved, never
         guessed. A directory is no reference: a command or skill shares its name with one."""
@@ -1918,7 +1921,7 @@ def cmd_check_citations(root, verbose):
                 if not t or t[0] not in asked or t[0] in first_whole:
                     continue
                 i, a, b = next((i, a, b) for i, (a, b) in enumerate(sentences(joined, table)) if a <= m.start() < b)
-                if loads_whole(t, t[0], declared[t[0]], joined[a:b], m.start() - a):
+                if loads_whole(t, t[0], declared[t[0]], joined[a:b], m.start() - a, known):
                     first_whole[t[0]] = (bi, i)
         for r, secs in asked.items():
             for es in secs.values():
@@ -2051,7 +2054,7 @@ def cmd_check_citations(root, verbose):
                     if late and r in first_whole and (bi, u) > first_whole[r]:
                         break
                     calls = [(m.start(), m.group(1).split()) for m in CALL.finditer(joined) if a <= m.start() < b]
-                    whole = any(loads_whole(t, r, decls, joined[a:b], o - a) for o, t in calls if t)
+                    whole = any(loads_whole(t, r, decls, joined[a:b], o - a, known) for o, t in calls if t)
                     requests = {o for o, t in calls if len(t) == 2 and t[0] == r and t[1] in decls}
                     ours = [c for c in cites if a <= c[0] < b and c[2] == rpath]
                     if early:  # a § in a sentence citing nothing leans on a citation judged by itself
@@ -3025,6 +3028,8 @@ CASES = [
              pre=_rewrite(G + '/gamma/check-it.md', ('§1 13-18', '§1 13-17'))),
         Step(['check-parts'], 1, ['a heading numbered 1 inside §3.2 ends that section here'], errors=1, on_copy=True,
              pre=_rewrite(GS, ('#### Read it so', '#### 1. Read it so'))),
+        Step(['check-parts'], 1, ['a heading numbered 1 inside §3 ends that section here'], errors=1, on_copy=True,
+             pre=_rewrite(GS, ('#### 1. Read it so', '### Read it so\n\n#### 1. One row'))),
     ]),
     # entry_minimal's tree with a second entry point, make-it, holding §1 and §2: §1 lies in one region
     # naming both entries, so each file holds it. The consumer requests check-it in Phase 0 and make-it
@@ -3344,8 +3349,10 @@ CASES = [
              ('says, loading it whole with\n`Skill(skill: "workflows-core:reference", args: "gamma")`.', 'says.\n'))),
         Step(['check-citations'], 1, [U + ':28: cites workflows-core:gamma §2.3'], errors=1, on_copy=True, pre=_rewrite(U,
              ('args: "gamma")`).', 'args: "gamma")`), for the whole folder, on the item `workflows-core:notes` §7 names.'))),
+        Step(['check-citations'], 1, [U + ':28: cites workflows-core:gamma §2.3'], errors=1, on_copy=True, pre=_rewrite(U,
+             ('`workflows-core:gamma` §3.1 gives it (', "`workflows-core:gamma`'s `check-it` gives it in §3.1 ("))),
         Step(['check-citations'], 0, ['check-citations: PASS'], errors=0, on_copy=True, pre=_rewrite(U,
-             ('gives it (`Skill', 'gives it (load it whole, `Skill'))),
+             ('gives it in §3.1 (`Skill', 'gives it in §3.1 (load it whole, `Skill'))),
     ]),
     # Phase 8 loads gamma whole, so Phase 9's §2.3 after it is a lookup that read serves: not judged.
     ('entry_cite_later_section_after_whole_load', 'a citation in a later section after a whole load of the reference '
