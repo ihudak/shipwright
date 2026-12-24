@@ -119,7 +119,7 @@ Same run, now including four slices. The prior umbrella is archived under `revis
 
 Phase 12 offers no forward step — the umbrella is the end of this branch, not a phase of the build ladder — and runs nothing itself. No option waits on a merge, since no command it names gates what this run wrote.
 
-- **A slice the readiness walk flagged** (stale, unreadable, recommended for pricing first, or left out though it holds a merged PRD) → [`/prd-proposal <SLICE-KEY>`](prd-proposal.md), to re-price it — never one whose re-priced proposal only waits to land, which the run names with its landing instead, and never one without a merged PRD, which it names with what that slice needs first. Dropped where the walk flagged nothing else.
+- **A slice the readiness walk flagged** (stale, unreadable, recommended for pricing first, or left out though it holds a merged PRD) → [`/prd-proposal <SLICE-KEY>`](prd-proposal.md), to re-price it — never one whose proposal only waits to be merged, which the run names with its landing instead, and never one without a merged PRD, which it names with what that slice needs first. Dropped where the walk flagged nothing else.
 - **Re-run the umbrella once those land** → `/brd-proposal <BRD-KEY>`.
 - **Stop here.**
 

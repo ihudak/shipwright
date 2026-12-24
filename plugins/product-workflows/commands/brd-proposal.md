@@ -1493,8 +1493,8 @@ says plainly that no artifact
 was written and that answer excluded nothing.
 **On a run Phase 6 ended** — the operator answered *End the run* at Phase 6 step 1, over a slice
 whose figure could not be read — the report is the walk, as this section's first sentence lists
-it; the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held
-no umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
+it; the umbrella check's verdict at Phase 2 with every reason it printed, or that neither the folder nor
+the default branch held an umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
 each included slice; the profile's `engagement_model`, whether the profile was read back, corrected,
 re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with
 the slices it affects; every slice step 1 excluded before that answer, and why, with what could not be
@@ -1511,8 +1511,8 @@ is set; the `Run flags: …` line, repeated, whenever Phase 0 printed one during
 (`workflows-core:run-flags` §6); and the emitter tail's lines — the feedback, follow-up and cost
 paths, or their skip lines, and the `Specs repo:` line.
 Otherwise:
-the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held no
-umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for each included slice; **the umbrella's readiness tier, the slice that
+the umbrella check's verdict at Phase 2 with every reason it printed, or that neither the folder nor the
+default branch held an umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for each included slice; **the umbrella's readiness tier, the slice that
 set it, and the full tier mix**, with the confidence ceiling that tier sets; the slices' lines and
 their total, the programme's own packages, what came off, and **the programme's expected hours with
 its summed low and high** (hours, never money); every group of shared work with its ruling, those
