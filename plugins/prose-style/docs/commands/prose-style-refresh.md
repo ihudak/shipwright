@@ -45,23 +45,25 @@ targets: [terminology, word-list]  # optional; all eight when omitted
 mode: layer                        # optional; `replace` marks every file written to replace its baseline file
 ```
 
-Several sources are read in order and merged, a later one winning on a conflict. The page keys are the eight baseline file names, listed in [References](../reference/references.md). A page is a source of the file it is listed under, and any other source, `--source` and `--from` included, is a source of every file. **A file is written only where every source of it was read and at least one of them states a rule for it.** Any other file of yours stays as it is, and under `replace` the baseline's rules for a subject without a file stay in force.
+Several sources are read in order and merged, a later one winning on a conflict. The page keys are the eight baseline file names, listed in [References](../reference/references.md). A page is a source of the file it is listed under, and any other source, `--source` and `--from` included, is a source of every file. **A file is written only where every source of it was read whole and at least one of them states a rule for it.** Any other file of yours stays as it is, and under `replace` the baseline's rules for a subject without a file stay in force.
 
 ## The rules your sources do not state
 
-A rule you wrote by hand, or one your style guide no longer states, is in your overlay and not in what the run read. Where a file it writes would lose any — a rule, a term, an entry under `## Allowed` that a source contradicts, or a `replace` marker while `source.yml` sets no `mode` — it lists them by file and asks once, before it writes anything:
+A rule you wrote by hand, or one your style guide no longer states, is in your overlay and not in what the run read. So is what you added to a rule the guide does state: a severity, another banned form, an exception or a note. Where a file it writes would lose any of these, an entry under `## Allowed` that a source contradicts, or a `replace` marker, unless `source.yml` sets `mode: replace`, it lists them by file and asks once, before it writes anything. With `--source` or `--from`, the question also says that the sources your `source.yml` names were not read and may state them.
 
 | Answer | What happens |
 |---|---|
-| *Keep them* (recommended) | They stay in the refreshed files |
+| *Keep them* (recommended) | They stay in the refreshed files, and later refreshes keep them without asking |
 | *Remove them* | They are dropped from the refreshed files |
-| *Write nothing* | Every rule file stays as it was |
+| *Write nothing* | Your overlay stays as it was |
 
 You can also type which to keep and which to remove; one you do not name is kept. A rule your sources state differently is no loss: it is changed, and the report lists it.
 
+**What you keep is recorded in `kept.yml`**, beside the rules, with what your sources said of it then. You are asked about it again only where you have since edited the rule, or your sources state something new of it. The checker does not read the file; delete it to be asked about everything again.
+
 ## What it produces
 
-The overlay files, written into the overlay directory — a file that would come out identical is left untouched — and a report, per file, of the rules and terms added, changed, removed and kept though no source states them, of each file left as it was and why, and of any source that failed — under `replace`, also of the baseline rules each file switches off — closing with the resolved source, overlay and baseline paths. **The shipped baseline is never a write target**: a `--rules` path inside the installed plugin is refused, since anything written there is lost on the next update.
+The overlay files and `kept.yml`, written into the overlay directory — a file that would come out identical is left untouched — and a report, per file, of the rules and terms added, changed, removed and kept though no source states them, of each file left as it was and why, and of any source that failed — under `replace`, also of the baseline rules each file switches off — closing with the resolved source, overlay and baseline paths. **The shipped baseline is never a write target**: a `--rules` path inside the installed plugin is refused, since anything written there is lost on the next update.
 
 ## See also
 
