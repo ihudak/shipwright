@@ -14361,19 +14361,28 @@ def case_release_page_hash_refused(tmp):
 
 def case_release_page_surface_on_one_line(tmp):
     """E9-12: a release surface a hand wrote as a flow mapping on its line, its lists in it, is read as one in block form
-    is: the page is written, and a version, a kind and an id that is not its own are refused for what they are."""
-    for k, (title, word) in enumerate((("\"2.4\"", None), ("'2.4'", None), ("2.4", None), ("\"2.5\"", "version"),
-                                       ("\"2.4\", kind: task", "unit"), ("[2.4]", "version"))):
+    is, a comma after its last pair or none: the page is written, and a version, a kind and an id that is not its own are
+    refused for what they are. A walkthrough's mapping, which a walk verb writes without that comma, is no such mapping."""
+    for k, (title, word, comma) in enumerate((
+            ("\"2.4\"", None, ""), ("'2.4'", None, ""), ("2.4", None, ""), ("\"2.5\"", "version", ""),
+            ("\"2.4\", kind: task", "unit", ""), ("[2.4]", "version", ""), ("\"2.4\"", None, ","), ("2.4", None, " , "),
+            ("\"2.5\"", "version", ","), ("\"2.4\", kind: task", "unit", ","))):
         units = _rp_units(("U-1", '"2.4"', "public"))
         at, end = units.index("  - id: S-U-1\n"), units.index("units:\n")
         units = units[:at] + ("  - { id: S-U-1, kind: release, title: %s, roles: [customer, admin], evidence: "
-                              "[{ repo: specs, path: %s }], volatility: medium }   # by hand\n" % (title, RD_A)) + units[end:]
+                              "[{ repo: specs, path: %s }], volatility: medium%s }   # by hand\n" % (title, RD_A, comma)
+                              ) + units[end:]
         top = _nav_repo(tmp, {"docs/whats-new/index.md": RP_NONE, BACKLOG_PATH: units}, "docs%d" % k)
         _eq(_check(top)["shape"], "ok", title)
         if word is None:
             _rp_ok(top, "U-1", "docs/whats-new/2.4.md", "2.4", _rp_body(tmp))
         else:
             _rp_refused(top, word, "U-1", "docs/whats-new/2.4.md", "2.4", _rp_body(tmp))
+    for text in ("{ a: 1, }", "{ a: 1 , }", "{ a: [1], }", "{ a: [1] }"):
+        _eq(_flow_pairs(text), None, "without nested: " + text)
+        _eq([key for key, _ in _flow_pairs(text, True)], ["a"], "with it: " + text)
+    for text in ("{ , }", "{ a: 1,, }", "{ a: 1, b }", "{ \"a\": 1 }"):
+        _eq((_flow_pairs(text), _flow_pairs(text, True)), (None, None), "either way: " + text)
 
 
 def case_release_page_exclusive(tmp):

@@ -228,11 +228,13 @@ and a squash or a rebase leaves it no ancestor of the base: no unit is moved on 
 since that merge base, in a backlog of the base's first-parent line, `git log --first-parent --raw --no-abbrev
 --format= -n 200 <merge base>..<base oid> -- <the backlog>`, each read within a kept ref's limits. What of that line
 git does not give, what those limits make unreadable, and what lies past its 200 newest commits that changed the
-backlog hide no move: the ref is named as one that did not land. A limit: an open branch that gives a unit a status the
-base took since that branch left it, by another branch, and left again, moves it nowhere -- a capture from a folder,
-say, beside one landed and taken back; an interactive capture is seen by its record all the same. Without it a merge
-base's backlog is compared with the ref's by tree entry alone, never read. The flag does not change how the base or the
-local <base> is read. moved holds a whole-call budget of 240 seconds, its clock started with the
+backlog hide no move: the ref is named as one that did not land. So is one whose status the base never held, as where a
+branch cut from it landed by one squash. A limit: an open branch that gives a unit a status the base took since that
+branch left it, by another branch or by that branch's own landing, and left again, moves it nowhere -- a capture from a
+folder, say, beside one landed and taken back, or a draft landed by a squash, reverted, and gone on with on its branch;
+an interactive capture is seen by its record all the same. Without it a merge base's backlog is compared with the ref's
+by tree entry alone, never read. The flag does not change how the base or the local <base> is read. moved holds a
+whole-call budget of 240 seconds, its clock started with the
 verb: its calls up to the listing, four or five -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
 rev-parse, made twice where origin/<base> does not resolve, and the listing -- take the 30-second timeout alone, and
 every git call after the listing -- the status read's, and under --records the records read's (below) -- is checked
@@ -1132,8 +1134,9 @@ the version's minor and less its patch -- the leading ASCII digits of its second
 where a part is absent or opens with no digit, each capped at 999 --; ---; a blank line; on an internal unit's page
 <!-- docs-visibility: internal --> and a blank line; the page-level marker; and, where the body holds any byte, a
 blank line, <!-- prettier-ignore-start -->, a blank line, the body's bytes, a blank line and <!-- prettier-ignore-end -->,
-between which two Prettier changes nothing, so that a page it formatted still reads as unedited. title's and description's values are double-quoted, and each other value is written
-as unit-brief.md section 3.3 step 2 says, plain where a plain scalar holds it and otherwise double-quoted, \ and "
+between which two Prettier changes nothing, so that a page it formatted still reads as unedited. title's and
+description's values are double-quoted, and each other value is written as unit-brief.md section 3.3 step 2 says, plain
+where a plain scalar holds it and otherwise double-quoted, \ and "
 escaped: one holding ": " or " #", opening with a YAML indicator, or holding [, ], {, } or , inside evidence:'s flow
 mappings, and one a plain scalar would not hold as its text -- empty, opening or ending with a space, ending with a
 colon, or one YAML reads as no string, as an object id of digits alone would be; the dates and the order are plain.
@@ -2253,8 +2256,9 @@ def _mark(data):
 
 def _read_lines(data, cap, reader):
     """The line rules every shape this script reads shares, the backlog's and a walkthrough's: Out(0, too-large)
-    above `cap` bytes; a byte order mark before line 1 passed over, and in no line's text; each line decoded as UTF-8, strictly, split on \\n alone, a CR ending a line only before its
-    \\n, and held to _chars; `---` as line 1 only; indentation ASCII spaces only; a line opening `- ` at column 0 out
+    above `cap` bytes; a byte order mark before line 1 passed over, and in no line's text; each line decoded as UTF-8,
+    strictly, split on \\n alone, a CR ending a line only before its \\n, and held to _chars; `---` as line 1 only;
+    indentation ASCII spaces only; a line opening `- ` at column 0 out
     of shape. Each line that is neither blank nor a comment goes to reader.line(n, line, indent, seq). Returns the
     lines' texts, each with its CR, and the number of the last line."""
     if len(data) > cap:
@@ -4082,8 +4086,9 @@ def _as_held(repo, commit, path):
 
 def _path_states(paths, listed, written, omits=()):
     """{<p>: exported | absent | skipped | omitted} for each --path, `paths` giving each as the tree spells it
-    (_as_held): omitted where it lies under an --omit, compared by segments as an --omit is; otherwise exported where it, or a path under it, is a repository path `written`
-    holds; absent where the listing holds neither; skipped otherwise. A path is compared as git reads a pathspec --
+    (_as_held): omitted where it lies under an --omit, compared by segments as an --omit is; otherwise exported where
+    it, or a path under it, is a repository path `written` holds; absent where the listing holds neither; skipped
+    otherwise. A path is compared as git reads a pathspec --
     ./, // and /./ collapsed, . the whole tree, and a trailing / or /. naming a directory alone."""
     states = {}
     for p, held in paths.items():
@@ -4279,7 +4284,7 @@ def _flow_pairs(text, nested=False):
     """[(key, _Value)] of a flow mapping `_flow` admitted, one level deep: `{}`, or `{ key: value, ... }`, each key in
     the key grammar followed by `: ` and each value empty, a quoted scalar or a plain one that opens with no indicator,
     or, with `nested`, a collection, given whole; None where it holds anything else -- an entry that is no `key: value`,
-    a trailing comma."""
+    and, without `nested`, a trailing comma."""
     if not (text.startswith("{") and text.endswith("}")):
         return None
     end, pairs = len(text) - 1, []
@@ -4329,7 +4334,7 @@ def _flow_pairs(text, nested=False):
             return None
         i = skip(j + 1)
         if i == end:
-            return None
+            return pairs if nested else None
 
 
 # A double-quoted scalar's escapes, as YAML defines them: one character each, and \x, \u and \U with their hex digits.
@@ -7345,7 +7350,8 @@ def _nav_json_tokens(text):
 def _nav_pages(top, root, page, file, index):
     """The pages git tracks under `root`, in `git ls-files`' order: each a tracked path ending .md or .mdx, in the
     relative-path class, neither `page` nor `file`, and, unless `index`, whose name without its extension is none of
-    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
+    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. :(literal) is defence alone, since
+    --root, a prefix of --page, holds no pathspec magic."""
     r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0:
         raise NotRun(WHY_NAV_LIST)
@@ -9269,8 +9275,9 @@ def _rp_unit(top, uid, version):
     one-line scalar (_rp_text) held to its class -- type and audience --status's class, visibility public or internal
     -- else NotRun(WHY_RP_UNIT); or a refusal word. unit where no entry, or two, hold --id, or where the entry names
     no one release surface: the one surface whose id is the text of its surface: and whose kind is release -- the
-    entry naming none (null, ~ or empty), no surface or two of that id, or its kind absent, given twice or not release, among the causes. version where --version is not, whole, the text of that
-    release surface's title -- absent, given twice or not a one-line scalar among the causes. A backlog out of shape
+    entry naming none (null, ~ or empty), no surface or two of that id, or its kind absent, given twice or not release,
+    among the causes. version where --version is not, whole, the text of that release surface's title -- absent, given
+    twice or not a one-line scalar among the causes. A backlog out of shape
     is NotRun(WHY_WORKING_SHAPE)."""
     data, _ = _read_backlog(top)
     try:
