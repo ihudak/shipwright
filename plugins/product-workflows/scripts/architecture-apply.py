@@ -497,7 +497,7 @@ def _organisation(arch, sha, files):
     every one a chapter may cite it by; its `successor`, by its frontmatter, its status text or the accepted ADR that
     supersedes it, which makes it superseded whatever its own status says; and `rejected`, the ADRs that would have
     superseded it and were turned down."""
-    adrs, known, problems = [], {"ids": {}, "paths": set(), "repo": _repo_path(arch)}, []
+    adrs, known, problems = [], {"ids": {}, "paths": set(), "left": set(), "repo": _repo_path(arch)}, []
     for p in files:
         base = p.rsplit("/", 1)[-1]
         in_adrs = p.startswith(S.ADR_DIRS)
@@ -517,6 +517,7 @@ def _organisation(arch, sha, files):
             if H.fm_scalar(b, "id") or not alone:
                 problems.append(H.problem("invalid-id", p, 0, "its id is outside the safe class, so %s: give it one of letters, digits and . _ -" % ("it goes by its number" if alone else "it is left out")))
             if not alone:
+                known["left"] |= {aid, base[:-3]}  # it is there all the same: what was settled of it stands
                 continue
             aid = "ADR-" + number.group(1)
         if in_adrs:
@@ -842,7 +843,7 @@ def _prior(item, entries, standing, name=lambda source: source):
     links, and only one refused or waiting for an ADR is reworded: one that was allowed is ticked, and another review of the
     same artifact is another departure. name gives an entry's source as it is called now."""
     best, score = None, 0.0
-    link = _words(" ".join(re.findall(r"\[([^\]]*)\]\(", item["text"]))) if item["kind"] == "review" else set()
+    link = _words(" ".join(re.findall(r"\[([^\]]{0,1000})\]\(", item["text"]))) if item["kind"] == "review" else set()
     near = lambda e: item["kind"] == "statement" and " ARD § " in e["source"] and _base(e["source"]) == _base(item["source"])
     kind = {"statement": " ARD § ", "review": " ARD review"}.get(item["kind"])
     for e in entries:
@@ -926,7 +927,7 @@ class _Survey:
 
     def __init__(self, specs, sha, adrs, known):
         files = H.list_files(specs, sha)
-        self.name, self.by = _specs_name(specs), _by_name(adrs)
+        self.name, self.by, self.left = _specs_name(specs), _by_name(adrs), known["left"]
         self.ards, self.problems = H.discover_prd(specs, sha, files, set(files))
         for p in files:  # `ARD.md` is no ARD to any command, and looks like one to a person
             base = p.rsplit("/", 1)[-1]
@@ -1054,7 +1055,7 @@ class _Survey:
             return "stands", None
         if S.RECORD_ID_FULL.match(s):
             return ("gone", "its record is gone") if self.recs and self.named(e) else ("unknown", None)
-        return "gone", "no longer there"
+        return ("unsure", "its ADR is there, and is left out for its id") if s in self.left else ("gone", "no longer there")
 
 
 def collect(specs, specs_ref, arch, arch_ref, heads=None):
@@ -1145,7 +1146,7 @@ def collect(specs, specs_ref, arch, arch_ref, heads=None):
 def reviews(arch, arch_ref, ard):
     asha = H.resolve(arch, arch_ref)
     with open(ard, encoding="utf-8", newline="") as fh:
-        text = fh.read().replace("\r\n", "\n")
+        text = H.evened(fh.read().replace("\r\n", "\n"))
     base, folder = os.path.basename(ard), os.path.basename(os.path.dirname(os.path.abspath(ard)))
     _, blocks = H.fm_blocks(H.split_frontmatter(text)[0])
     m, km = H.PRD_ARD_RE.match(base), H.KIND_FOLDER_RE.match(folder)
@@ -2471,6 +2472,29 @@ def selftest():
         check(code == 2 and err.count("\n") == 1 and err.rstrip("\n").isprintable(), "an exit 2 is one line that can be read: %r" % err)
 
     @part
+    def part_left_out(tmp):
+        """An ADR that is there and is left out for its id is not gone: what was settled of it stands, and is asked again of nobody."""
+        sp = os.path.join(tmp, "specs")
+        os.makedirs(sp), init(sp)
+        commit(sp, {"specifications/README.md": "x\n"})
+        adr = lambda title, id_="": "---\n%sstatus: accepted\n---\n# %s\n\n## Decision\n\nD.\n" % (id_, title)
+        settled = lambda source, title, outcome: dict({"source": source, "digest": digest("%s \u2014 D." % title), "outcome": outcome}, **({"chapters": ["GLOSSARY"]} if outcome == "applied" else {"note": "n"}))
+        rows = (("words before the number", {"ADR 0001 record.md": "R", "ADR 0002 use an outbox.md": "O"}, ("ADR 0001 record", "R"), ("ADR 0002 use an outbox", "O"), []),
+                ("one number twice", {"0002 - use an outbox.md": "O", "0002 - use a ledger.md": "L"}, ("0002 - use an outbox", "O"), ("0002 - use a ledger", "L"), []),
+                ("a second one comes", {"0002 - use an outbox.md": "O", "0002-other.md": "T"}, ("0002 - use an outbox", "O"), None, ["0002-other"]))
+        for n, (what, files, one, two, waits) in enumerate(rows):
+            ar = os.path.join(tmp, "arch%d" % n)
+            os.makedirs(ar), init(ar)
+            commit(ar, dict({"docs/adr/" + f: adr(t) for f, t in files.items()}, **{"GLOSSARY.md": "# G\n\nD.\n", LEDGER: render_ledger([settled(*x, outcome) for x, outcome in ((one, "applied"), (two, "not-needed")) if x])}))
+            at = ("--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect")
+            code, out, err = cli(*at)
+            check(code == 0 and out["orphans"] == out["over"] == [] and [(e["source"], e["why"]) for e in out["unknown"]] == [(x[0], "its ADR is there, and is left out for its id") for x in (one, two) if x]
+                  and [i["source"] for i in out["items"]] == waits, "left_out: %s: %s %s" % (what, err, out and {k: out[k] for k in ("orphans", "over", "unknown", "items")}))
+            commit(ar, {"docs/adr/" + next(f for f, t in files.items() if t == one[1]): adr(one[1], "id: ADR-0077\n")})
+            code, out, err = cli(*at)
+            check(code == 0 and out["done"] == 1 and one[0] not in [e["source"] for e in out["unknown"]], "left_out: %s: settled as before once it has an id: %s %s" % (what, err, out and (out["done"], out["unknown"])))
+
+    @part
     def part_long_lines(tmp):
         """A line made to hurt, in an ARD, an ADR or a chapter, costs a moment, and a value too long to be read is told of."""
         for what, f in (("digest", lambda: digest("x@" * 20000)), ("a radar's review", lambda: UNLISTED_RE.search("radar: " * 6000))):
@@ -2480,18 +2504,18 @@ def selftest():
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
         for r in (sp, ar):
             os.makedirs(r), init(r)
-        hurt = [(u * 16000)[:16000] + "!" for u in ("[", "[A-1 ", "_", "1", "1.", "-", "|-", "x@", "radar: ", "[x](", "a/")]
-        commit(sp, {"specifications/PRD-ACME-1-a/ard.md": "---\nkey: ACME-1\n---\n# T\n\n## Contracts\n\n%s\n\n## Open questions\n\n%s\n" % ("\n\n".join(hurt), "\n\n".join("- [ ] " + h for h in hurt))})
+        hurt = [(u * 16000)[:16000] + "!" for u in ("[", "[A-1 ", "_", "1", "1.", "-", "|-", "x@", "radar: ", "[x](", "a/")] + ["x" + u * 16000 + "y" for u in (" ", "\t")]
+        commit(sp, {"specifications/PRD-ACME-1-a/ard.md": "---\nkey: ACME-1\n---\n# T\n\n## Architecture decisions\n\n### [AD#1]: One%sone\n\n**Binds:** b\n\n**Prevents:** p\n\n**Rule:** r%sr\n\n**Alternatives:** a\n\n## Contracts\n\n%s\n\n## Open questions\n\n%s\n" % (" " * 16000, "\t" * 16000, "\n\n".join(hurt), "\n\n".join("- [ ] " + h for h in hurt))})
         commit(ar, dict({"docs/adr/%04d-a.md" % n: "---\nid: ADR-%04d\nstatus: accepted\nsupersedes: %s\nsuperseded_by: %s\n---\n# A\n\n## Status\n\nAccepted, superseded by %s\n\n## Decision\n\nD.\n\nProposes to supersede: %s\n" % (n, h, h, h, h)
                          for n, h in enumerate(hurt, 1)}, **{"docs/adr/0100-b.md": "---\nid: ADR-0100\nstatus: accepted\nsupersedes: [%s]\n---\n# B\n\n## Decision\n\nD.\n" % ", ".join("ADR-%04d" % n for n in range(101, 160))}))
         try:
-            r = subprocess.run([sys.executable, me, "--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
+            r = subprocess.run([sys.executable, me, "--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
         except subprocess.TimeoutExpired:
             check(False, "a line made to hurt stalls --collect")
             return
         out = json.loads(r.stdout or "{}")
         told = [p["file"] for p in out.get("problems", []) if "is longer than 2,000 characters" in p["detail"]]
-        check(r.returncode == 0 and len(set(told)) == len(hurt) and "docs/adr/0100-b.md" not in told, "a value too long to be read is told of: %s %s" % (told, r.stderr[-300:]))
+        check(r.returncode == 0 and len(set(told)) == len([h for h in hurt if h[1] not in " \t"]) and "docs/adr/0100-b.md" not in told, "a value too long to be read is told of: %s %s" % (told, r.stderr[-300:]))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(6, os.cpu_count() or 2))) as pool:
         list(pool.map(run_part, parts))

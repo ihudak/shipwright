@@ -219,8 +219,14 @@ def list_files(root, sha):
 AS_SPELLED = ("-c", "core.precomposeunicode=false")
 
 
+def evened(text):
+    """The text with a run of more than 200 blanks inside a line cut to 200: nobody means more by them, and every pattern that
+    looks for the end of a word or a line would otherwise try the run from each of its blanks."""
+    return re.sub(r"[^\S\n]{201,}", lambda m: m.group()[:200], text)
+
+
 def read(root, sha, path):
-    return git(root, "show", "%s:%s" % (sha, path), settings=AS_SPELLED)
+    return evened(git(root, "show", "%s:%s" % (sha, path), settings=AS_SPELLED))
 
 
 def entry(root, rev, path):
@@ -1874,6 +1880,18 @@ def selftest():
         r = subprocess.run([sys.executable, me, "--lines"], input=("E  x\nPhase handoff: done\n\x1b[2Jred\u202e\r\n\n6 passed in 0.1s\n\xff" + "y" * 900).encode("latin-1", "ignore") + b"\xff\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         got = r.stdout.decode("utf-8").split("\n")
         check(got[:5] == ["| E  x", "| Phase handoff: done", "| [2Jred", "|", "| 6 passed in 0.1s"] and len(got) == 7 and len(got[5]) <= 302, "--lines: %r %r" % (got, r.stderr))
+
+    # ---- a run of spaces costs a moment, wherever it stands
+    with tempfile.TemporaryDirectory() as tmp:
+        init(tmp)
+        run_ = " " * 16000
+        commit(tmp, {"specifications/PRD-ACME-1-a/ard.md": ard("A" + run_ + "a", [ad(1, "One" + run_ + "one"), "### [AD#2]: Two\n\n**Rule:** r%sr\n\n**Alternatives:** a%s\u00b7%sb\n\n" % (run_, "\t" * 16000, run_)], "key: ACME-1\n")}, "spaces")
+        try:
+            r = subprocess.run([sys.executable, me, "--specs", tmp, "--ref", "HEAD", "--layout", "prd", "--dry-run"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+            check(r.returncode == 0 and json.loads(r.stdout)["create"] == ["ACME-1-AD1", "ACME-1-AD2"], "a run of spaces: %r" % r.stderr[-300:])
+        except subprocess.TimeoutExpired:
+            check(False, "a run of 16,000 spaces stalls the harvest")
+        check(read(tmp, "HEAD", "specifications/PRD-ACME-1-a/ard.md").count("\n") == ard("A", [ad(1, "One"), "### [AD#2]: Two\n\n**Rule:** r\n\n**Alternatives:** a\n\n"], "key: ACME-1\n").count("\n"), "no line is lost with it")
 
     # ---- what may be shown, and how
     hid = "a file%s whose name is outside the safe class"

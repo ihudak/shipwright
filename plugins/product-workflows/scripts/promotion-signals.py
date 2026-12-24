@@ -56,6 +56,10 @@ def _harvest():
                                                   os.path.join(HERE, "architecture-harvest.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    if not hasattr(mod, "evened"):  # the other two load this script, so this is said for them too
+        print("%s: not run (the architecture-harvest.py beside it is older: the four architecture scripts are copied together)"
+              % os.path.basename(sys.argv[0]).removesuffix(".py"), file=sys.stderr)
+        raise SystemExit(2)
     return mod
 
 
