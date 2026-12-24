@@ -178,7 +178,7 @@ array carries every option.
   (PE), on the conditions `/product-workflows:brd-reconcile`'s advancing list applies, stated in this
   lane's `/product-workflows:brd-reconcile` bullet — all three where the slice passes its ledger
   tests and *The landed condition* holds, and not where the customer's latest decision asks for a requirement
-  the ledger does not build, save `/product-workflows:create-prd` where it holds on a
+  the ledger does not build, or a finding their review disputes is unanswered, save `/product-workflows:create-prd` where it holds on a
   `prd.md` the slice holds. Here the slice's ledger tests
   reduce to PRD-eligibility: `/product-workflows:brd-interview`'s own Phase 0 refuses a slice with a
   row still `unallocated`, so the `covered-here` test is what its offer has left to read
@@ -193,14 +193,15 @@ array carries every option.
 - `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]`, or `--contract [@<contract-answer record>]` → the route's hand-over into the PRD
   pipeline for a slice the customer reviewed (a slice needing no review hands over from
   `/product-workflows:brd-interview`, above), and its own re-entry. **Re-entry:** another `/product-workflows:brd-interview <BRD-KEY>`
-  round where a decision reads `reopened`, or a code defect is flagged and no round has answered it, and no
+  round where a decision reads `reopened`, a code defect or a finding is flagged and no round has answered it, or the customer's latest decision
+  asks for a requirement the ledger does not build and no round has answered that, and no
   round stays open holding only questions held for the customer, or where a round stays open on a question `/product-workflows:brd-package`'s rounds gate
   refuses — a *deferred*, *untagged* or *needs grounding* question, a `[V]` whose wait on the customer
   this run ended among them, save a `[V]` deferred only on questions held for the customer — which that
   run resumes, with `--round <N>` naming that round where more than one round is open —
   `/product-workflows:brd-package <BRD-KEY>` where questions
-  remain for the customer, where a decision they rejected and the team has decided again waits for their answer, or where a contract-mode run froze an answer and that command has something to send, `/product-workflows:prd-ground <BRD-KEY> --rebaseline` where the review
-  challenged a code or a design finding, or `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on the same review where this run could only record a dependent's sweep — `--contract @<the contract-answer record>` after a contract-mode pass — or left a requirement the customer calls missing recorded for a human, or with `@<the customer's reply> --free-text` where the operator sent back a row on a requirement or a decision, or the review is `not-approved` or names a blocker. **Advance is offered off the slice key this run reconciled** —
+  remain for the customer, where a decision they rejected and the team has decided again, or a `still not built` on a requirement they asked for, waits for their answer, or where a contract-mode run froze an answer and that command has something to send, `/product-workflows:prd-ground <BRD-KEY> --rebaseline` where the review
+  challenged a code or a design finding, the run before the round that puts their words to the team, or `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on the same review where this run could only record a dependent's sweep — `--contract @<the contract-answer record>` after a contract-mode pass — or left a requirement the customer calls missing recorded for a human, or with `@<the customer's reply> --free-text` where the operator sent back a row on a requirement or a decision, or the review is `not-approved` or names a blocker. **Advance is offered off the slice key this run reconciled** —
   `/product-workflows:brd-reconcile` itself never resolves a root, so there is no level of its own
   left to test here. The BRD route on `/product-workflows:create-prd`, `/product-workflows:create-ard`
   and `/product-workflows:specify` all ship, and that command's next-step phase offers all three off
@@ -210,7 +211,7 @@ array carries every option.
   the key it hands over is always the slice `/product-workflows:brd-reconcile` was given.
   **The three are offered only on a run that left nothing to re-enter for.** Advance and re-entry are
   separate arrays, not one: where a
-  decision reads `reopened`, a `[C]` is held for the customer, an answer or a row was sent back, a missing requirement was recorded for a human, the review challenged a code or a design finding, reads `not-approved` or names a blocker, a flagged code defect is unanswered, the customer's latest decision asks for a requirement the ledger does not build, a decision they rejected and the team has decided again waits for their answer, or that run could only record a dependent's sweep, left a round open on a question `/product-workflows:brd-package`'s rounds gate refuses, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
+  decision reads `reopened`, a `[C]` is held for the customer, an answer or a row was sent back, a missing requirement was recorded for a human, a finding their review disputes is unanswered or its challenge of the derivation matrix is not recorded as upheld, the review reads `not-approved` or names a blocker, a flagged code defect is unanswered, the customer's latest decision asks for a requirement the ledger does not build, a decision they rejected and the team has decided again waits for their answer, or that run could only record a dependent's sweep, left a round open on a question `/product-workflows:brd-package`'s rounds gate refuses, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
   be consumed downstream (`product-workflows:decision-register-format` §3) and all three consume the
   register, a dependent recorded-not-written still reads a position the customer has since
   settled, and an answer recorded from the operator's reading of a contract document reaches the customer only in the register a package ships (`product-workflows:decision-register-format` §10). On an advancing slice run, each of the three carries two further conditions:

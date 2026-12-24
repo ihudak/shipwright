@@ -144,10 +144,10 @@ recorded reason it does not. The route's re-entries from `/brd-reconcile` are di
 they are not capped, because a review can legitimately reopen a decision, leave a question the
 customer did not answer, or challenge a code claim, and each state is settled by running the
 command that owns it again. There are four: another `/brd-interview` round for a reopened
-decision or a code defect the customer's review disputes, or for a question a round still holds open for the delivery team — `--round <N>` naming
+decision, for a finding or a code defect the customer's review disputes, for a requirement you turned down and they still want, or for a question a round still holds open for the delivery team — `--round <N>` naming
 the round where more than one is open — the next `/brd-package` for a question still held for the
-customer, one held again among them, a
-`/prd-ground --rebaseline` pass for a challenged code or design finding, and `/brd-reconcile` itself, again on
+customer, one held again among them, or for their word on a decision of yours they have still to accept, a
+`/prd-ground --rebaseline` pass for a challenged code or design finding, before the round that puts their words to you, and `/brd-reconcile` itself, again on
 the same review, where its run could only record a dependent's sweep, or a requirement the customer calls
 missing was recorded for a person. The diagram draws the first
 three as dashed edges; the fourth is the command offering itself, so it is not drawn.
@@ -245,8 +245,8 @@ identifier and filename citations do not resolve inside it, and renders the prom
 note, and the dated bundle. `/brd-reconcile` takes the file that comes back, freezes each
 confirmed answer as a `[CD#n]`, and each requirement the customer corrected, dropped or called missing and
 each decision of yours they rejected, only once an operator has confirmed it against the customer's own
-words, flags a code defect the review disputes, and then sweeps every dependent BRD and every artifact still asserting a position the answer
-overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out. A decision of yours they rejected is taken again in `/brd-interview`, and the next package puts it back to them with your reason, kept or changed, for one answer.
+words, flags each finding and each code defect the review disputes, and then sweeps every dependent BRD and every artifact still asserting a position the answer
+overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out. A decision of yours they rejected is taken again in `/brd-interview`, and the next package puts it back to them with your reason, kept or changed, for one answer. A finding they dispute, and a requirement you turned down and they still want, are put to you there too, with their words: the finding stands, or they are right and what rested on it is decided again; build it, or still not, and why. The next package tells them once what you decided on the finding, and asks for their word on a requirement you will still not build. The PRD waits for that word: their agreement ends the matter, their silence does not.
 
 **A decision resting only on findings a prerequisite is about to make false is answered, not
 settled.** Both `/brd-interview` and `/brd-reconcile` write it `conditional_on` that prerequisite or
@@ -314,7 +314,7 @@ for.** **A slice that needs no customer review hands over one step earlier**: wh
 settled every question from the findings, it names the same three on the same conditions, since each
 gates the slice's `decisions.md` and none reads a reconciliation record. The conditions below are
 written for `/brd-reconcile`'s phase and bind `/brd-interview`'s offer the same way, and
-`/brd-interview` makes its own advance/re-entry split: a reopened decision waiting on the next round
+`/brd-interview` makes its own advance/re-entry split: a reopened decision, or something the customer left for you to answer, waiting on the next round
 takes a list of its own, which offers that round and none of the three.
 
 **The first condition is the level.** A BRD is a container:
@@ -325,9 +325,9 @@ never reaches this phase at all: `/brd-reconcile` refuses a resolved root at its
 `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or `/brd-split <BRD-KEY> "<how to cut it>"` where it has none — so the level question is already settled by the time this next-step phase runs.
 
 That phase then decides whether the slice can advance: a decision that reads `reopened`, a `[C]` still held for the
-customer or an answer or a row sent back, a finding in dispute, a flagged code defect no round has answered, a missing requirement
+customer or an answer or a row sent back, a disputed finding or a flagged code defect no round has answered, a missing requirement
 recorded for a person, a `not-approved` verdict or a blocker, a requirement the customer wants and the ledger does not
-build, a dependent it could only record, a round left open on a question `/brd-package` would refuse, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
+build, until you build it or they agree that it is not built, a dependent it could only record, a round left open on a question `/brd-package` would refuse, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
 a `reopened` record may not be consumed downstream and all three consume the register, a
 dependent recorded-not-written still reads a position the customer has since settled, and an answer recorded from a contract document reaches the customer only in the register a package carries. On an advancing slice run, each of the three carries two further conditions.
 **The first of them is the slice's ledger tests**: the reconciled ledger leaves no row the slice claims
