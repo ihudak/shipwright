@@ -140,9 +140,9 @@ ending ` — adopted in Version <N>`, is the same record; any other ticked one i
 none.
 
 **A departure is a person's choice, never the run's.** In `/design`, `/specify` and `/update-spec`, one nobody has chosen
-yet, a review's finding among them, is put to the user, the question's own text quoting the Rule and what departs from it:
+yet, a review's finding among them, is put to the user, the question's own text quoting the Rule and what departs from it, and saying why, and what keeping the Rule would change:
 `choices: ["Keep the Rule (Recommended)", "Depart from it — recorded for the architect (you'll be prompted for why)"]`
-Only the second answer writes the line; on the first, the artifact is changed to keep the Rule.
+Where it is asked, only the second answer writes the line; on the first, the artifact is changed to keep the Rule.
 
 ## Consumers (informative)
 

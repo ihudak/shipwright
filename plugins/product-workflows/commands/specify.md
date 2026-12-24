@@ -1379,7 +1379,9 @@ the grill/author. **Advisory** — never blocks; proceed to Phase 6 once finding
      `BLOCK`, the next bullet puts each to its own question, and where it is, each is recorded as the
      paragraph after the cap says.
      Then fix the BLOCKER findings, and the findings folded in with them (the orchestrator/grill
-     edits `specification.md` inline — there is no delegated writer to re-dispatch), read the fix
+     edits `specification.md` inline — there is no delegated writer to re-dispatch; a BLOCKER on a departure from an
+     `[AD#N]` Rule that no line records is put to the user by the question Phase 2.5 names, never
+     settled by writing the line), read the fix
      against what it overlaps — every
      criterion and test case it adds or changes against everything that overlaps it, as
      `workflows-core:grilling-technique`'s *What a requirement overlaps* lists it — the trigger's

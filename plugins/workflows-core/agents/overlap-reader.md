@@ -74,7 +74,7 @@ conflicts:                    # under scope: rules, ard-departure found under ad
     members: [<id, or AD#N>, …]
     where: [<path:line>, …]
     situation: "<the one situation and its two outcomes, or the Rule's words and the member's, each quoted>"
-    deviation_recorded: <where the draft, the file draft_path names or the session file records this departure | none>
+    deviation_recorded: <where the draft, the file draft_path names, the session file or the specification spec_path names records this departure | none>
 unread: [<ARD path>, …]       # [] when every file in ard_paths was read
 error: <one line — ERROR only>
 ```
