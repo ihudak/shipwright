@@ -120,7 +120,7 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 2 | Scope | what is being estimated, in the customer's own terms |
 | 3 | The naive baseline | §8 — mandatory at every tier, and printed before the drivers, its table as §4.1 fixes it |
 | 4 | Cost drivers | the `[ED#n]` table, as §4.1 fixes it; at tier 1, in its place, an explicit statement that the drivers are **not known** — **and under the table, or under that statement, the bridge (§8)** |
-| 5 | Work packages | the `[WP#n]` set — §7 |
+| 5 | Work packages | the `[WP#n]` set — §7, each with its share of the naive baseline in hours (§8); the shares add up to it |
 | 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions, its table as §4.1 fixes it |
 | 7 | Confidence and range | per package, with a stated reason (§6), its table as §4.1 fixes it |
 | 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
@@ -135,8 +135,8 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 17 | Change control | shaped by `engagement_model` |
 | 18 | Scope levers and priced options | shaped by `engagement_model` — the `[WP#n]`s that may be dropped, deferred or taken up, and what each does to the range. **This is the priced-options table §7's defect-package prohibition names**, and a defect-remediation package never renders in it |
 | 19 | Acceptance | per package, which is why a package must be independently acceptable |
-| 20 | Exclusions from scope | |
-| 21 | Traceability | opens with §11's key; requirement identifiers → `[WP#n]`, in the form §11 fixes. **Every live `[SM#n]` and `[SMC#n]` in a slice's `prd.md` is traced** — to the `[WP#n]` that delivers or measures it, or to section 20 as an exclusion — so a success measure the customer wrote is never silently left unpriced; an umbrella traces its slices, whose proposals carry this |
+| 20 | Exclusions from scope | each live requirement this proposal does not price, with its reason (§8), among them |
+| 21 | Traceability | opens with §11's key; every live requirement, a story standing for its criteria, → its `[WP#n]`, or section 20 where this proposal does not price it, in the form §11 fixes. **Every live `[SM#n]` and `[SMC#n]` in a slice's `prd.md` is traced** — to the `[WP#n]` that delivers or measures it, or to section 20 as an exclusion — so a success measure the customer wrote is never silently left unpriced; an umbrella traces its slices, whose proposals carry this |
 | 22 | Reconciliation to a prior estimate | **conditional** — renders only under `--baseline`; absent is not a gap and is never apologised for |
 | 23 | Changelog | **conditional** — renders only on a revision; §12 |
 
@@ -383,9 +383,11 @@ option.
 
 ## 8. The estimate
 
-**The naive baseline is computed and printed first**, at every tier: what the requirement would cost
-if read at face value, with no correctness, completeness or enforcement obligation. It is the anchor
-that makes the real number legible — without it the driver table has no subject.
+**The naive baseline is computed and printed first**, at every tier: what the requirement would cost if
+read at face value, with no correctness, completeness or enforcement obligation. It is the anchor that
+makes the real number legible — without it the driver table has no subject. A live requirement this
+proposal does not price has no row there, never one of 0 hours: section 20 names it with the reason, and
+section 8 the gate that will price it, where one will.
 
 **Every driver cites evidence from a closed set of three classes**, each resolving to something an
 independent reader can open on the specs repository's default branch (§15.1):
@@ -421,12 +423,13 @@ known, it reads *not evidenced*. The hours are the run's own estimate on the pro
 basis: no rate per requirement stands behind them. **Section 4 prints the bridge under the drivers**: the
 baseline, the drivers' total, the rest with what it is, and the Expected total. The three add up to it.
 
-**The operator may correct a package's hours where they are shown, once in a run and before either document
-is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here that is not the
-run's own, so the bridge names it on a line of its own, added to the three:
+**The operator may correct a package's hours where they are shown, once in a run and before either
+document is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here
+that is not the run's own, so the bridge names it on a line of its own, added to the three:
 `Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`. The package's Low and High follow from its
-band. A re-run, under `--redo` too, carries the
-correction forward with the package until the operator takes it back.
+band. **What carries forward is the difference that line states**: a re-run, under `--redo` too, adds it
+to the run's own hours of the package, whether those moved or not, until the operator takes it back. It
+goes with a package that is withdrawn.
 
 **QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
 the document says which of the two it used** — a ratio silently replaced by a count is a change of basis

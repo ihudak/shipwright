@@ -17,7 +17,7 @@ Authors a customer-facing effort proposal for one PRD folder: work packages, hou
 - `--no-brief` — write `proposal.md` only, and skip the rationale brief that would otherwise render at tier 2 and above.
 - `--profile` — re-grill the proposal profile in full before pricing, regardless of what is on disk.
 - `--baseline <path>` — reconcile against a prior estimate at that path. It may sit outside `$SPECS_PATH` and is read strictly read-only: nothing is copied, committed or rewritten, and the document names one outside `$SPECS_PATH` by its file name alone. It may not be this folder's own `proposal.md` or `proposal-brief.md`, which the run rewrites — name the archived revision instead. An unreadable path stops the run naming that path.
-- `--redo` — work every figure out again, for when the previous estimate is known to be wrong. The prior revision is still archived, and the changelog lists every figure that moved.
+- `--redo` — work every figure out again, for when the previous estimate is known to be wrong. The prior revision is still archived, and the changelog lists every figure that moved. Hours you corrected keep your correction until you take it back.
 
 All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phase 12's session-cost entry, still advancing the checkpoint and dropping any deferred cost record a [ceded](../reference/session-cost.md#ceded-runs) `/prompt-brainstorm` or `/prompt-grill-me` run left pending in this session — see [Session cost](../reference/session-cost.md). `--skip-feedback` (or `WORKFLOWS_SKIP_FEEDBACK`) narrows Phase 12's maintenance step to bugs-only, dispatching `defect-reporter` in place of `impl-maintenance` — see [Session feedback](../reference/session-feedback.md). `--enforce-model=<model>` (or `WORKFLOWS_ENFORCE_MODEL`) pins every dispatched agent in this run — `proposal-reviewer` (overriding its frontmatter Opus pin), `workflows-core:impl-maintenance`, and, under `--skip-feedback`, `defect-reporter` — to one model, and it is also the one flag that changes a *gate*: the tiered HARD model gate does not fire under it, since the user has already chosen the model — see [Model routing](../reference/model-routing.md).
 
@@ -49,7 +49,7 @@ flowchart TD
 
 Two subagents are dispatched: `proposal-reviewer` (Phase 9, Opus-pinned) and `workflows-core:impl-maintenance` (Phase 12, session lessons-learned). Both artifacts are authored inline, on the session's own model, rather than through a delegated writer — the authoring *is* this command's purpose, and a handoff to a writer would only add a place for the resolved data set to be lost between derivation and rendering.
 
-Before it writes either document, the run shows you the hours by package and role once, and asks whether to use them or to correct a package; a correction needs a reason, which the document prints. For each package graded Low it also asks whether to promise that no implementation hours are spent before its re-estimate.
+Before it writes either document, the run shows you the hours by package and role once, and asks whether to use them or to correct a package; the script has added the sums up by then. A correction needs a reason, which the document prints to the customer in your words, and a later run shows you each correction it carries, to keep, change or take back. For each package graded Low it also asks whether to promise that no implementation hours are spent before its re-estimate.
 
 ## What it needs
 

@@ -409,7 +409,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS
 
 The question's own text gives, for each copy, its `date` and the expected hours it states, the default
 branch's read as Phase 4 reads it, so that they can be told apart, and says that this run overwrites the
-file in the checkout, which is archived only where the answer names it. The copy the answer names is
+file in the checkout, which is archived only where the answer names it. It says, too, that a version
+counts as sent where a programme's proposal that was sent rolled it up. The copy the answer names is
 **the anchor**: Phase 4 reads it before any id is given, Phase 7 archives it (§2), and §4's section 23
 renders (§12). On *Neither* and on *None* there is no anchor: this run writes a first revision, archives
 no `proposal.md` and overwrites the file. A typed answer is one of these, or the question is put again.
@@ -760,25 +761,39 @@ customer and not yet answered cannot vanish between the review package and the p
    rather than to the grade (§8). Offer it per gate, never by default:
    `choices: ["Declare the gate only — a re-estimate promise", "Add the no-implementation-hours-before-the-gate commitment"]`
 6. **Apply §8's stability rule** on a revision: a figure nothing feeds a change into is the anchor's, and
-   §12's changelog names the cause of each that moved, one the operator corrects in step 7 having that
-   correction as its cause. **`--redo` frees every figure and nothing else**: the ids, the archive and
-   the changelog stand, and each figure that moved for no other cause is listed as worked out again at
-   the operator's word. Say in the report that it was given.
-7. **Show the hours once, before either document is written** (§8). Print the hours table, each package's
-   grade with its reason, and the bridge, as they will stand in the document. Then ask:
+   §12's changelog names the cause of each that moved, one the operator corrects in step 7, or takes a
+   correction back from, having that as its cause. **`--redo` frees every figure the run works out and
+   nothing else**: the ids, the archive, the changelog and what the operator set (step 7) stand, and each
+   figure that moved for no other cause is listed as worked out again at the operator's word. Say in the
+   report that it was given.
+7. **Show the hours once, before either document is written** (§8). First write the baseline, the
+   drivers, the hours and the grades in §4.1's form, under a frontmatter that holds `readiness_tier`, to
+   `<the landed copies' directory>/.hours.md` — on a specs tree that is no git repository to a
+   `command mktemp` file, removed when the hours are used — run Phase 9 step 1's `figures` on it, and put
+   right what it names by that step's rule, `weeks` under `unread` left aside; after a correction, again.
+   Then print the hours table, each package's grade with its reason, and the bridge, as they will stand
+   in the document, and ask:
    `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)"]`
    *Use these hours* carries a `description` naming each package with its Expected hours, and the total
    with its Low and High, so the figures are in the dialog whether or not they were printed
-   (`workflows-core:epic-picker` *The cap*). A correction names a live `[WP#n]`, its Expected hours as
-   §4.1 writes a figure, and why, in plain text. Without a reason it is asked for again, and so are hours
-   below what the drivers put into that package, those drivers named. The hours split over the roles in
-   the proportion the package has now, the role with the most taking what the rounding leaves, unless the
-   operator says which role takes them, which is asked where the package has no hours now. Low and High
-   follow from the package's band. The bridge holds one line for each corrected package, its hours
-   counted from the run's own, and none once they are the run's own again. Show the rows that changed and
-   ask again, until the hours are used. A typed answer is one of the two, or the question is put again.
-   On a re-run, under `--redo` too, a correction the prior revision carries is in the table already, and
-   its line of the bridge says so.
+   (`workflows-core:epic-picker` *The cap*). A typed answer is one of the two, or the question is put
+   again.
+
+   **A correction** names a live `[WP#n]`, its Expected hours as §4.1 writes a figure, and why, in plain
+   text. Before it asks, the run says that the document prints the reason, in those words, to the
+   customer. Without a reason it is asked for again, and so are hours below what the drivers put into
+   that package, those drivers named. The hours split over the roles in the proportion the package has
+   now, the role with the most taking what the rounding leaves, unless the operator says which role takes
+   them, which is asked where the package has no hours now. Low and High follow from the package's band.
+   The bridge holds one line for each corrected package, its hours counted from the run's own, and none
+   once they are the run's own again. Show the rows that changed, and the bridge's line as the customer
+   will read it, and ask again, until the hours are used.
+
+   **On a re-run**, under `--redo` too, the difference the prior revision states is added to the run's
+   own hours again (§8) and stands in the table already. The question's own text names each such package
+   with the run's own hours, the difference and its reason, so that it can be kept, changed or taken
+   back, which needs no reason. Where the sum falls below what the drivers put into the package, or below
+   0, its hours are asked for anew.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -919,12 +934,14 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
    are put right, with their FTEs and sums, never the hours table. A driver on a package that is
    withdrawn or not there moves to the package that holds its work, or is withdrawn. Drivers that put
    more into a package than it holds are estimated again, or the package is, save one whose hours the
-   operator set. A package, or a `Withdrawn`, that stands in one table alone goes into the other. At tier 1 the table of drivers is taken out. An
-   entry of `deviations` needs its reason in section 7, and one that is `narrower_than_allowed` is graded
-   lower or widened, save a High package whose reason says that it is time-boxed. A figure put right is
-   put right wherever either artifact repeats it, the bridge (§8) among them. Run it again until `unread`
-   and `mismatches` are empty. This is no advisory finding: **the run does not go on to the review, nor
-   hand off, while either holds an entry.** The call failing — any non-zero exit — stops the run with
+   operator set. Where the roles of such a package do not add up to its Expected, the role with the most
+   hours takes the difference and the Expected stays. A package, or a `Withdrawn`, that stands in one
+   table alone goes into the other. At tier 1 the table of drivers is taken out. An entry of `deviations`
+   needs its reason in section 7, and one that is `narrower_than_allowed` is graded lower or widened,
+   save a High package whose reason says that it is time-boxed. A figure put right is put right wherever
+   either artifact repeats it, the bridge (§8) among them. Run it again until `unread` and `mismatches`
+   are empty. This is no advisory finding: **the run does not go on to the review, nor hand off, while
+   either holds an entry.** The call failing — any non-zero exit — stops the run with
    `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
    **What the customer must not meet is looked for here too** (§11):
@@ -1230,7 +1247,7 @@ every package the operator corrected, from what to what and why, or that the hou
 that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
 earlier one; every defect candidate
 confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
-what it came to; **whether a rationale brief was rendered and, when it was not, which of the two
+what it came to; every live requirement section 20 names as not priced, with its reason; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was
 a revision, the archived paths, which copy was the anchor and whether the operator named it,

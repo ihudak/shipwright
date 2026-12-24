@@ -257,6 +257,11 @@ the file name of a self-review in either artifact, outside the `priced-against` 
 **BLOCKER**; one of the words §11's table replaces, an id cited without its words where it first
 stands, or a key that leaves out a kind of id, is a **RECOMMENDATION**.
 
+**Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one
+of `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20
+does not name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not
+priced.
+
 **Every live success measure is traced** (§4 section 21): on a `PRD-` slice's proposal, every
 `[SM#n]` and `[SMC#n]` in `prd.md` not marked `Superseded by` or `Withdrawn` appears in section 21
 mapped to a `[WP#n]`, or in section 20 as an exclusion. One that appears in neither is a
