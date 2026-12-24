@@ -447,13 +447,12 @@ and nothing downstream can tell the difference afterwards.
    merge it first for this run to read it`, and go on: the design findings are optional evidence,
    which a grounding run given `--no-design` never writes, and no consumer makes an optional input a
    prerequisite of its own accord (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no branch this plugin hands off answers no question. A folder holding no design-grounding file has nothing to gate or read.
-6a. **Make the landed copies of what this run reads and never writes, before anything reads them.**
+6a. **Make the landed copies of two files other commands write, before anything reads them.**
    `brd/brd-inventory.md` and `coverage-ledger.md` are `/product-workflows:brd-split`'s and
    `/product-workflows:prd-ground`'s deliverables: this run takes its claim list from the inventory
-   and its allocation from the ledger, writes neither, and step 6's gate covers neither. **Every read
+   and its allocation from the ledger, writes neither, save the rows *Handoff* sets, and step 6's gate covers neither. **Every read
    of the two from here on — steps 7 to 9's, the lineage record's, every question source's and every
-   later phase's — is of the file's landed copy, which this step settles, never of the working
-   copy**, and one with no landed copy is read nowhere. The one read before this step of the
+   later phase's — is of the file's landed copy, which this step settles, never of the working copy**, save *Handoff*'s second step, which reads and writes the folder's own ledger, and one with no landed copy is read nowhere. The one read before this step of the
    folder's own files is step 5b's test of which of them the folder holds, which says what kind of
    folder this is, by design; step 6's row-F split, which chooses a stop, counts the copy
    `<default-ref>` holds, and stops where only the folder holds the inventory.
@@ -793,8 +792,7 @@ and nothing downstream can tell the difference afterwards.
    *Resolve the round* (*One question per row*) or *Hold every `[C]`*, there with a
    `- **Rejected row:**` line too, decides to add to a
    held `[C]` entry in `interview/customer-questions.md` and the *Write the
-   register and the round record* phase writes, which changes nothing already written in it. **One
-   more write lands outside those files and outside this BRD's folder**: *Handoff*'s first step
+   register and the round record* phase writes, which changes nothing already written in it. **One write lands in the slice's ledger**: *Handoff*'s second step sets the row of each requirement the team decided to build. **One more write lands outside those files and outside this BRD's folder**: *Handoff*'s first step
    writes `resolved-by: <SLICE-KEY>/[CG#n]` into an `open` entry of the parent's
    `brd/brd-defect-log.md`, on the operator's confirmation — the `resolution` cell
    `brd-format.md` §4 gives every entry, and nothing else the entry holds.
@@ -1024,7 +1022,7 @@ the round record*), and where the two disagree the dispositions win.
   (*Write the register and the round record*), never off a date, which no finding carries: a finding
   on file that the line does not list and that does not read `SUPERSEDED` was added, one whose verdict or outcome differs from what the line
   records changed, and one it lists that now reads `SUPERSEDED` was superseded, whenever the change
-  happened. **A round record written before that line existed carries none**, and there the anchor
+  happened. A row a `- **Row:**` line sets is such a change too. **A round record written before that line existed carries none**, and there the anchor
   is the **earliest commit on any ref that holds the record exactly as it stands on disk** — the
   record is append-only, so that commit is where its current content was first committed. Take the
   record's blob id with
@@ -1113,11 +1111,9 @@ the round record*), and where the two disagree the dispositions win.
     stands — a `--rebaseline` that moved the findings and raised nothing here would otherwise leave
     every consumer reading the register as behind its grounding, with this command named as the fix
     and no run of it able to clear the mark. Then skip to the handoff phase — with nothing to commit
-    where the register was already on file, the stamp changed none of its bytes, nothing was torn, no re-disposition was completed, no earlier run left `code-defect-log.md`
-    changed and *Handoff*'s first step wrote no defect resolution, and otherwise with the files this
+    where the register was already on file, the stamp changed none of its bytes, nothing was torn, no re-disposition was completed, no earlier run left `code-defect-log.md` changed, *Handoff*'s first step wrote no defect resolution and its second set no row, and otherwise with the files this
     path wrote, removed a torn write from or completed a re-disposition in, that log where an
-    earlier run left it changed, `decisions.md` where the stamp changed it, and the parent's defect log where that step wrote into it
-    (*Handoff*) — and end on the ledger line.
+    earlier run left it changed, `decisions.md` where the stamp changed it, the parent's defect log where that step wrote into it, and `coverage-ledger.md` where it holds an uncommitted row the second sets (*Handoff*) — and end on the ledger line.
 
 **`--round N` given:**
 
@@ -1505,8 +1501,7 @@ about. The sources:
   it is asked. **Where the customer has already answered for that row** (the bullet above), the carrier
   asks it on the lowest-numbered other row it joins that this slice records `rejected` citing it and
   they have not answered for, and, where there is none, **does not own it**: nobody builds what the
-  defect joins, so nothing turns on the answer, and the account line withholds it as `answered`. A row
-  a person puts back to `covered-here` is live, and the defect is then asked as a live row's is. Where there is no carrier either — every row it joins `superseded-by`, never
+  defect joins, so nothing turns on the answer, and the account line withholds it as `answered`. A row set to `covered-here` since is live, and the defect is then asked as a live row's is. Where there is no carrier either — every row it joins `superseded-by`, never
   delegated, or rejected citing something else — **no slice owns it, and this route never puts it to
   the customer**: the defect stays `open` in the log, and the account line of a slice whose in-scope
   set holds one of its rows withholds it as `no live row`, naming each row and its disposition.
@@ -1942,7 +1937,7 @@ only `open` and `decided` records.
 One whose question has no terminal disposition is in flight, and nothing raises it again. Any other makes a new round askable, is raised in the round this run opens, and waits for one, reported, where this run works an open round, as a reopened decision does (above). A row taken here raises nothing under the bullets on a `rejected` and a `deferred-to` row. The question:
 - **carries a line of its own in the round record**, `- **Answers the customer:** [CG#4] — <record> › <review file>`, the flag's own, or `- **Answers the customer:** [BR#6] — [CD#8]`, the word it answers;
 - **puts our earlier answer again, where there is one**: where the last counted question whose line names the same requirement, or the same finding or one it replaced, left a `[VD#n]` that reads `decided` or `reopened`, its `- **Re-puts:**` line names that record;
-- **shows the customer's words with their date**, read as `commands/brd-package.md`'s part 6 reads them, a finding's off its hit line and the heading of the pass that holds it. On a finding: the finding as it now reads, or each that replaced it (*A superseded finding's successors*), or that none on file does, with its evidence; and by id each `decided` record whose `evidence` names either, which *the customer is right* reopens, a `[CD#n]` among them being one the customer is then asked again — save a record a question of this round puts again, which is named as answered after this one and is not reopened by it. Where the answer it puts again reads `the customer is right`, it names too, by id and with the same exception, each that *the finding stands* would reopen (`decision-register-format.md` §4, the third cause). On a requirement: its text; what its row reads and what stands behind that; each finding on it with its verdict; and that *still not built* is told to the customer with its reason, and holds the PRD until they answer;
+- **shows the customer's words with their date**, read as `commands/brd-package.md`'s part 6 reads them, a finding's off its hit line and the heading of the pass that holds it. On a finding: the finding as it now reads, or each that replaced it (*A superseded finding's successors*), or that none on file does, with its evidence; and by id each `decided` record whose `evidence` names either, which *the customer is right* reopens, a `[CD#n]` among them being one the customer is then asked again — save a record a question of this round puts again, which is named as answered after this one and is not reopened by it. Where the answer it puts again reads `the customer is right`, it names too, by id and with the same exception, each that *the finding stands* would reopen (`decision-register-format.md` §4, the third cause). On a requirement: its text; what its row reads and what stands behind that; each finding on it with its verdict, or that none is on file and `/product-workflows:prd-ground <BRD-KEY>` is the run to make before the PRD; that *Build it* sets its row to `covered-here` with this round, and that `/product-workflows:brd-split`'s walk, which allocates every other row, is not run for it: that walk also refuses a slice where a frame set has no design finding, and this run does not look; and that *still not built* is told to the customer with its reason, and holds the PRD until they answer;
 - **offers its pair and the deferral**, and says that no option is safe to recommend: whether a finding holds against the customer's word, and what we build, is the team's call alone. On a finding, then on a requirement:
 
 ```
@@ -1969,16 +1964,14 @@ above and this generation for round `<highest + 1>` to learn whether that round 
 unanswered code-defect flag (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7) makes
 it askable without a question — so, as for round 1, this phase then works that set and generates
 nothing again. The generation takes: the *Round 1 is generated from the grounding* bullets, applied
-to each finding added, or whose verdict or verifier outcome changed, since the last round was
-generated, whenever the change happened — the last round's `generated against:` line is the
+to each finding added, or whose verdict or verifier outcome changed, since the last round was generated, whenever the change happened, and to each, on a row a `- **Row:**` line of a counted round record sets, that no question on file carries but one that answers the customer — the last round's `generated against:` line is the
 anchor, and a record carrying no such line is compared at the earliest commit on any ref holding it
 as it stands on disk, both as *Resolve the round*'s
 *Every round is closed* branch fixes; a round's record is re-written by every run that works it,
 and a finding a `--rebaseline` pass changed while that round was still open predates both its last
 write and its closure, which is why the line and not the write is the anchor — less every successor *A decision the re-grounding moved* reads (above), and less every
 finding reading `SUPERSEDED`, which raises nothing; *A decision the re-grounding moved* itself, one
-question per record it puts again; *A decision reopened elsewhere*, one question per record it puts again; *What the customer left for us to answer*, one question per finding and per requirement it takes; and each requirement defect the round-1 test in *Resolve the round* places in a new round. A finding that stood when the last round was generated and has not
-changed since raises nothing again: its question, where it had one, is in the round that asked it.
+question per record it puts again; *A decision reopened elsewhere*, one question per record it puts again; *What the customer left for us to answer*, one question per finding and per requirement it takes; and each requirement defect the round-1 test in *Resolve the round* places in a new round. A finding that stood when the last round was generated and has not changed since raises nothing again, save on such a row: its question, where it had one, is in the round that asked it.
 **One question comes from no change**: a record `decision-register-format.md` §8 counts whose
 `round` is `<highest + 1>` — a re-decision that a run which stopped before writing that round's
 record left standing, §8 counting a record carrying a `Reopened` paragraph whatever round it names —
@@ -4047,6 +4040,7 @@ record, whichever round that is:
   `- **Blocked-on:** <round>/<position>, …` (`decision-register-format.md` §9), which *Resolve the
   round* reads (*A deferred `[V]` whose wait is over*) and `/product-workflows:brd-package`'s rounds
   gate reads too.
+- **on a requirement answered `build it`**, on the line after its state, `- **Row:** [BR#6] <old> → covered-here`, `<old>` the whole value its row read when the question was put.
 
 **Every held `[C]` an answer reached** (*Hold every `[C]`*, *A held `[C]` an answer reaches*) gets
 the lines that section fixes, at its own address in its own round's record, whichever round that
@@ -4379,6 +4373,8 @@ final report as `scratch/p10/report.md` once it ends; a resumed run that reaches
 fact first — each `[DEF#n]` it names this run wrote, though its entry no longer reads `open` and so
 is no candidate now — and counts them among what it wrote and hands off.
 
+**Second, set the row of each requirement the team decided to build**: one for each `- **Row:**` line of a counted round record whose `[VD#n]` reads `decided` and whose row the folder's `coverage-ledger.md` still reads as `<old>`. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger '<BRD-dir>/coverage-ledger.md' --expect '<old>' <<< '{"[BR#6]": "covered-here"}'`, each `'` in a value written `'\''`. On a git tree make it only where the ledger holds no uncommitted change but rows such a line set: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- "./<path>" 2>/dev/null` prints nothing for it, or the same script's `diff -U0 HEAD -- "./<path>"` shows no other changed line. Where it holds one, git could not make the read, or the call exits other than 0, nothing is written, and the final report prints the call, filled in, for a person to run and land: the PRD stays held until the row reads so.
+
 Then invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and **execute §4.3 in
 full rather than its array alone**: run §2.1's push-target probe first, and print the one line §4.3 puts immediately above the array where one applies —
 its flag line, or its no-remote line. Then present its
@@ -4433,7 +4429,7 @@ removed a torn write from it or completed an earlier run's re-disposition in it 
 re-dispositioned still wrote the file, and leaving it out of the set would hand off a round record
 naming a disposition no ref carries — and also wherever
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- "<its path>" 2>/dev/null` prints a line for it, or git could not read it there, the handoff reading its state again, since an earlier run that completed a re-disposition in step 9 and
-stopped before its own handoff left it so) — and, outside `<BRD-dir>`, the parent's
+stopped before its own handoff left it so, and `coverage-ledger.md` where it holds an uncommitted row this phase's second step sets, whichever run set it) — and, outside `<BRD-dir>`, the parent's
 `brd/brd-defect-log.md` where this phase's first step wrote a resolution into it, declared beside
 the rest as `/product-workflows:brd-reconcile`'s second handoff declares the same log,
 `title: <BRD-KEY> Record round <N> interview decisions`, `inputs_read` = the files the *Resolve
@@ -4451,7 +4447,7 @@ held record put again, with the record that superseded it where this round wrote
 reopened record a propagation sweep reverted whose re-put question this round answered, with the
 record that superseded it; every plain
 record reopened on its successor findings, with the question that puts it again; and every reopened
-record *A decision reopened elsewhere* put again, with its question; each finding and requirement the customer left us, with our answer and each record it reopened; and every `unsourced` defect
+record *A decision reopened elsewhere* put again, with its question; each finding and requirement the customer left us, with our answer and each record it reopened; each row set to `covered-here`, with what it read; and every `unsourced` defect
 this run resolved in the parent's log, with the finding that settled it — saying, where there is
 one, that the parent's log is shared by every slice under the parent, so a sibling's open pull
 request touching it may conflict with this one. Emit
@@ -4465,7 +4461,7 @@ from the run folder, never from memory: `deliverable_paths` is, for each file un
 `interview/customer-questions.md` for `customer-questions.md`, and `interview/round-<N>.md` for
 each `round-<N>.md` — with `decisions.md` too wherever
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- "<its path>" 2>/dev/null` prints a line for it, or git could not read it there, its stamp being part of
-that write, `code-defect-log.md` where that test reports it changed (above), and the parent's
+that write, `code-defect-log.md` where that test reports it changed (above), `coverage-ledger.md` as above, and the parent's
 `brd/brd-defect-log.md` where this phase's first step wrote into it; and `body_facts` is read from
 `<folder>/scratch/p9/report.md`, which holds the final report's items from Phases 0 to 9, the
 account among them.
@@ -4487,12 +4483,11 @@ and the next run of this command does not stage it: it stages only what that run
 The no-new-round path in *Resolve the round* — every round closed and nothing a question source would ask — reaches this
 phase with nothing staged where the register was already on file, its re-stamp changed none of the register's bytes, it removed no torn write,
 *Resolve inputs and gate the grounded BRD* completed no re-disposition, `code-defect-log.md`
-carries no change an earlier run left uncommitted and this phase's first step wrote no resolution,
-so it reports the `nothing
+carries no change an earlier run left uncommitted, this phase's first step wrote no resolution and its second set no row, so it reports the `nothing
 to commit` line rather than opening a pull request (save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push); otherwise it hands off what it wrote —
 `decisions.md` where it wrote the register's header line, any file its torn-write removal changed,
 `code-defect-log.md` where step 9 completed a re-disposition in it or an earlier run left one
-uncommitted, `decisions.md` where the path's re-stamp changed it, and the parent's defect log where this phase's first step wrote into it. **The nothing-askable first run is not
+uncommitted, `decisions.md` where the path's re-stamp changed it, the parent's defect log where this phase's first step wrote into it, and `coverage-ledger.md` where it holds an uncommitted row its second sets. **The nothing-askable first run is not
 that path and does stage**: it wrote `interview/round-1.md`, and `decisions.md` with it (the header
 alone, where none was on file), and both are deliverables handed off with the rest.
 
@@ -4650,7 +4645,7 @@ file this run's handoff does not carry: where the folder holds either and the de
 not, all three are dropped and its landing named, and where either's working copy differs from the
 default branch's and the test fails, §5.2's *landing line* follows the reason. **Where `coverage-ledger.md` is absent, or present and unreadable, while
 that `brd-link.md` claims rows**, neither test can be read: step 8 counts `unallocated` rows and
-states no stop for a ledger it cannot read, and this run never writes the ledger, so a run can reach
+states no stop for a ledger it cannot read, and this run creates none, so a run can reach
 this phase without a readable one. Drop all three options then, report the path, as missing or as unreadable with
 the read error, and name `/product-workflows:prd-ground <BRD-KEY>` in prose beside the list — never
 as an option, since it stops on this slice by design — as the run whose stop tells a carve
@@ -4771,11 +4766,9 @@ this run's own `Phase handoff:` outcome line; it is never written as an uncondit
 request above is merged", because the no-new-round path reaches the handoff with nothing to commit
 wherever the register was already on file, and then opens no pull request, save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push. **The lists that name
 `/product-workflows:prd-ground <BRD-KEY>` — `rounds-unsettled`'s, and `nothing-to-review`'s prose and each of its arrays that carries the re-ground option — carry no clause on that option, nor does the prose naming it where the ledger cannot be read, and that asymmetry is deliberate:** that command gates on `coverage-ledger.md`
-(`commands/prd-ground.md` Phase 0 step 6), which this run never writes, so no handoff of this run's
-can hold it up and there is no wait to state. **The `defects-unasked` re-open, and the reopened-record list's round, carry none
+(`commands/prd-ground.md` Phase 0 step 6), which this run writes only where it set a row, when the run says beside the list that this handoff has to merge first; on any other run no handoff of this run's can hold it up and there is no wait to state. **The `defects-unasked` re-open, and the reopened-record list's round, carry none
 for the same reason**, and so does every *Work another round now* option: this command stops only
-on `grounding/code-grounding.md` (*Resolve inputs and gate the grounded BRD*, step 6), which this run
-never writes either. Its other gate, on the parent's defect log this run may write a resolution into
+on `grounding/code-grounding.md` (*Resolve inputs and gate the grounded BRD*, step 6), which this run never writes. Its other gate, on the parent's defect log this run may write a resolution into
 (step 8a), falls back rather than stops (`workflows-core:phase-handoff` §3.4, §3.7): an unmerged
 resolution withholds only the next run's offer to close a defect, never its round, so there is no
 wait to state there either.
@@ -4978,7 +4971,7 @@ it — or, where another run had left that record `withdrawn` or `superseded`, i
 `[VD#n]` beside it, both as still needing a human; each plain record reopened, with its successor findings and the question that puts it, and, for one answered here that another run
 had meanwhile left `withdrawn` or `superseded`, its status and the new `[VD#n]` beside it, both as
 still needing a human; and each
-such record that waits on an open round instead, with that round; each finding and each requirement the customer left us, with their words and the answer taken or the deferral, and, on an answer that reopens what rests on a finding, each record it reopened as waiting for the next round; each that waits on an open round instead, with that round; each flag on a finding this slice's `grounding/` does not hold, with its record; every reopened record *A decision
+such record that waits on an open round instead, with that round; each finding and each requirement the customer left us, with their words and the answer taken or the deferral, and, on an answer that reopens what rests on a finding, each record it reopened as waiting for the next round; each that waits on an open round instead, with that round; each flag on a finding this slice's `grounding/` does not hold, with its record; each row this run set, in one line, `[BR#6]: <old> → covered-here, set by this run without /product-workflows:brd-split's walk`, and, where the handoff committed nothing, that `coverage-ledger.md` is edited and uncommitted and the next run of this command hands it off; each row it could not set, with why and the call, filled in, for a person to run and land; every reopened record *A decision
 reopened elsewhere* put again, with what reopened it and the question that puts it — and, for a `[VD#n]`
 the customer rejected and this run decided again, that the next package puts it back to them — and every one
 that waits on an open round instead, with that round; every re-put `[V]` a resumed round recorded
@@ -4994,15 +4987,14 @@ and every plain record whose successors confirmed it, which raised nothing; the 
 the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line (`workflows-core:phase-handoff` §4.1); the
 `Specs repo:` outcome line (`workflows-core:specs-repo-git` §6); the next-step recommendation; and end with the
 ledger line, read from `coverage-ledger.md`'s landed copy (*Resolve inputs and gate the grounded
-BRD* step 6a), which this run never modifies, exactly per
+BRD* step 6a), so before any row this run set, which it names beside the line, exactly per
 `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6:
 
 ```
 ledger: <N> requirements — <covered> covered, <deferred> deferred, <rejected> rejected, <unallocated> unallocated, <unresolved> unresolved (<delegated> delegated, <not-built> not built)
 ```
 
-`/brd-interview` never changes a ledger disposition — the line simply reports where allocation
-stands. **Reporting it reads one ledger per `covered-by` row**, one hop, from the working tree
+The line reports where allocation stood on the default branch; a row this run set counts once its handoff lands. **Reporting it reads one ledger per `covered-by` row**, one hop, from the working tree
 via `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), per `coverage-ledger-format.md` §6.1 — this run always stands on a slice
 (step 7a counted `[CG#n]` findings in the copy of `grounding/code-grounding.md` step 6's gate let the
 run on with, whatever that gate returned, and that file is created only by `/prd-ground`, which itself refuses to run on a root — every later writer only stamps

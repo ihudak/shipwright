@@ -940,7 +940,7 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   the question's first state — save on a `[V]` reached by a re-tag or a rewrite, where the write
   that records it appends the line, reading `none`, beneath that state, or, out of `[C]`, beneath
   its `- **Re-tagged:**` line, and on a `[V]` a release
-  wrote before the line existed, which `commands/brd-interview.md`'s tie picker gives it later. A question that answers something the customer said carries an `- **Answers the customer:**` line beside it; `commands/brd-package.md` and `commands/brd-reconcile.md` read it to tell what has been answered.
+  wrote before the line existed, which `commands/brd-interview.md`'s tie picker gives it later. A question that answers something the customer said carries an `- **Answers the customer:**` line beside it; `commands/brd-package.md` and `commands/brd-reconcile.md` read it to tell what has been answered. One answered `build it` carries `- **Row:** [BR#n] <what its row read> → covered-here` on the line after its state, which `commands/brd-interview.md`'s *Handoff* sets the row from.
 - **`- **Blocked-on:** <round>/<position>, …`** stands on the line after a `[V]`'s *deferred* state
   where that deferral waits on the customer's answers to questions held for them, naming each by
   its address; a later deferral of the same question writes its own beneath its own state, and

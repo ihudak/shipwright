@@ -140,10 +140,9 @@ nothing ever would, and the slice could never be ground in its own right: `/prd-
 gates on that ledger. `/brd-split` is also the only command holding both the parent's rows and the
 allocation that says which of them the slice claims.
 
-**Two commands allocate or settle a row once the ledger exists, and they write different subsets.**
+**Two commands allocate or settle a row once the ledger exists, and they write different subsets; a third sets one row on the team's own answer (below).**
 `/brd-split` walks every `unallocated` row to a terminal disposition (§4), and it is the only command
-that may write `covered-here` or `covered-by` — save the `covered-here` `commands/brd-reconcile.md`
-puts back (below), a value that walk wrote: allocation — which BRD builds a requirement — is that
+that may write `covered-here` or `covered-by` — save the `covered-here` `commands/brd-reconcile.md` puts back, a value that walk wrote, and the one `commands/brd-interview.md` sets (both below): allocation — which BRD builds a requirement — is that
 walk and nothing else. `commands/brd-reconcile.md` moves a row to `deferred-to`, `rejected` or
 `superseded-by` when a `decided` `[CD#n]` settles the requirement's fate differently, and puts back a
 row its own recorded withdrawal rejected (below); it never
@@ -155,10 +154,9 @@ rewrites that BRD's ledger with every row `unallocated`, and only once the opera
 exactly that (`commands/brd-intake.md` Phase 0 step 7, which names each disposition it discards). It
 writes no slice's ledger, so no row of a slice's ever moves back.
 
-**A row a slice's ledger reads `rejected` is never rewritten, save by one put-back.** No command
-reverses a `rejected` disposition there: `/brd-intake` writes no slice's ledger (above), `/brd-split`'s walk takes only `unallocated` rows and its
+**A row a slice's ledger reads `rejected` is never rewritten, save by a put-back and by the team's own answer.** No other command reverses a `rejected` disposition there: `/brd-intake` writes no slice's ledger (above), `/brd-split`'s walk takes only `unallocated` rows and its
 re-cut only a deferred one (§3.2), and `commands/brd-reconcile.md`'s *Update the coverage
-ledger* writes nothing over one, whatever the answer. **The one exception** is
+ledger* writes nothing over one, whatever the answer. **The first exception** is
 `commands/brd-reconcile.md`'s *Put back a withdrawal no answer still stands on*: a row reading exactly
 the `rejected` value that command's own recorded withdrawal wrote — its `- **Withdrawal:**` line in
 the slice's reconciliation record — is put back to the value it held before that withdrawal, where no
@@ -166,7 +164,7 @@ answer the withdrawal rested on still stands. That value is `covered-here`, `def
 BRD>` or `superseded-by: [BR#n]`, never `covered-by` and never `unallocated`, so the put-back allocates
 nothing anew; the row goes back first, before any of its defects is written `open`, so the citation
 that tells a customer's withdrawal from the delivery side's rejection stays true (above). A
-`rejected` row the delivery side wrote, or one no recorded withdrawal wrote, is never put back.
+`rejected` row the delivery side wrote, or one no recorded withdrawal wrote, is never put back. **The second is `commands/brd-interview.md`'s**: where the customer asks for a requirement whose row reads `rejected`, `superseded-by` or `deferred-to`, and the team decides to build it, that run's *Handoff* sets the row to `covered-here`. It allocates nothing anew, since the slice claims the row already.
 
 **A slice's ledger is walked by `/brd-split` like any other.** The one-level cap stops that run
 from creating children below the slice; it does not stop it from allocating the slice's own rows

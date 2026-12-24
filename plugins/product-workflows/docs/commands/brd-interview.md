@@ -244,11 +244,9 @@ an unanswered code-defect flag counts as something to ask, below — opens no ne
 nothing — with any requirement defect that belongs to a closed round 1, and the re-open
 that asks it — removes any torn write an interrupted run left and reports each one, and reaches the handoff with nothing
 to commit where the register is already on file, nothing was torn, no interrupted
-re-disposition of a code defect was completed, none was left uncommitted and no `unsourced` defect
-was closed; otherwise it hands off what it wrote — `decisions.md`
+re-disposition of a code defect was completed, none was left uncommitted, no `unsourced` defect was closed and no requirement you decided to build waited for its row; otherwise it hands off what it wrote — `decisions.md`
 as its header line alone where none was on file, any file a torn-write removal or a completed
-re-disposition changed, a code-defect log an earlier run left changed and uncommitted, and the
-parent's defect log where Phase 10 wrote a resolution into it.
+re-disposition changed, a code-defect log an earlier run left changed and uncommitted, the parent's defect log where Phase 10 wrote a resolution into it, and the slice's ledger where Phase 10 set a row, in this run or in one that stopped before its handoff.
 `workflows-core:impl-maintenance` runs in the terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. Beside it the run dispatches two agents that read no code, each on the Opus tier: `workflows-core:question-planner` once tagging is done, to find the questions that ask the same thing, those no answer would change and those a decision on file already settles; where more questions are open than one sitting holds, before each strategic sitting, to group them under strategic questions, each closing the questions it covers; and again at the opening of each sitting of the detailed walk, to rank the questions left, pick those whose answer it is confident of for the sitting's table, and name any question whose findings cite something other than the BRD showing the code fails what it was itself meant to do; and `workflows-core:answer-applier` after each answer, to find the open questions that answer settles or narrows, and the questions held for the customer it gives a proposed answer or shows were yours to decide. No grounding or review agent is dispatched — every finding this command reads was already independently re-derived by
 `/prd-ground`'s own verifier pass.
 
@@ -338,8 +336,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
   never handed off stops the run as on the code findings; a design-grounding file in the folder and
   on no branch this plugin hands off is read nowhere, with a line saying so, and no `[G]` is answered from it — the design
   findings are optional evidence, which a grounding run given `--no-design` never writes.
-- **The inventory and the ledger as the default branch holds them.** The run writes neither and
-  no gate covers them, so from Phase 0 step 6a on it reads each only as the specs repo's default
+- **The inventory and the ledger as the default branch holds them.** The run writes neither, save the row of a requirement you decide to build after all, and no gate covers them, so from Phase 0 step 6a on it reads each only as the specs repo's default
   branch holds it — every later gate, question source, the scope of the question set, the final
   report's ledger line and the lineage record included — printing a `Landed copy:` line for one
   your working tree holds differently or alone. An inventory or ledger your folder holds and the
@@ -652,11 +649,11 @@ option is picked.
     Where you once agreed with them and now hold to the finding after all, what rests on it is reopened
     too. The question comes before any other that carries the finding;
   - **a requirement you rejected, deferred or replaced, and they ask to have built** — with what its row
-    reads and what the findings say: *build it*, or *still not built*, and why. The next
+    reads and what the findings say: *build it*, or *still not built*, and why. *Build it* sets its row in `coverage-ledger.md` to `covered-here`, and the row lands in one pull request with the decision. [`/brd-split`](brd-split.md)'s walk, which allocates every other row, is not run for it: that walk also refuses a slice where a frame set has no design finding, and this run does not look. Where no finding is on file for the requirement, run [`/prd-ground`](prd-ground.md) before the PRD. What its findings and its requirement defects leave unsettled is asked in the next round. Where the ledger holds somebody's uncommitted change, nothing is written and the run prints the line to run. The next
     [`/brd-package`](brd-package.md) gives them your reason for a *still not*, and the PRD waits until
     they answer.
 
-  Each answer is a `[VD#n]` of its own. Neither pair can be widened: half an answer is read as one of the
+  Each is asked on its own, and each answer is a `[VD#n]` of its own. Neither pair can be widened: half an answer is read as one of the
   two, or asked once more, and after that deferred. Neither carries a recommendation, since both are your
   call. Where they dispute the finding again, or ask again in other words, your earlier answer is put
   again and the new one replaces it. **To take back a *still not built*** while they still want the
@@ -859,9 +856,7 @@ A run that stops — on a refusal under *What it needs*, a gate above, a `Cancel
   command's own re-tag, before any package carries the question, where one of your answers shows it
   was yours to decide all along: it then closes as a `[V]`, which corrects a mis-tag and never closes
   a genuine customer question.
-- **It changes no ledger disposition.** The final report's ledger line reports where allocation
-  stands; allocation itself is `/brd-split`'s walk. Two other runs may move a row afterwards, and
-  neither is this one: [`/brd-reconcile`](brd-reconcile.md) freezes a customer decision that settles
+- **It allocates nothing.** The final report's ledger line reports where allocation stood on the default branch; allocation itself is `/brd-split`'s walk. The one row this run moves is that of a requirement you decide to build after all: it was this slice's already. Two other runs may move a row afterwards: [`/brd-reconcile`](brd-reconcile.md) freezes a customer decision that settles
   it differently, and a [`/brd-split`](brd-split.md) **re-cut** on the parent re-points a row this
   BRD's own walk sent to `deferred-to: <itself>` onto a sibling that will build it — writing
   `covered-by` on this BRD's row for it. Being interviewed disqualifies a re-cut's *receiver* and
