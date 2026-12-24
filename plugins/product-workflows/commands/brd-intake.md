@@ -269,7 +269,8 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    deserves to be told so before it does. Where the folder holds no inventory row, there is nothing
    to keep or discard and this confirmation is skipped silently — save on a run given `--sort-existing`
    where a `prd-seed.md`, an `ard-seed.md` or a `spec-seed.md` stands there: Phase 6 writes each of them
-   again whole, so the question is asked over those files alone, naming each.
+   again whole, so the question is asked over those files alone, naming each and saying that any edit
+   made to it since is lost.
 
    **A single illegal root `covered-here` row does not need this run**, and the offer says so rather
    than letting a re-run be taken for the only exit: `coverage-ledger-format.md` §5 names the
