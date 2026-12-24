@@ -383,6 +383,18 @@ design proceeds on its proposal. That differs from an engineering unknown the de
 which is pushed onto the specification and waited on (section 13): here the design has an answer,
 and only its adoption is the owner's.
 
+## Archiving before a rewrite
+
+A `/design` run that starts afresh over a `design.md` copies each existing copy into
+`<feature-folder>/revisions/` before its first write, once the user has agreed (`/design` Phase 1 step
+2) — in the form `/product-workflows:specify` archives a specification in: `<default-ref>`'s, read with
+`git -C "$SPECS_PATH" show "<default-ref>:./<feature-folder>/design.md" 2>/dev/null`, as
+`design_<YYYYMMDD>.md`, and the working tree's, where it differs or `<default-ref>` holds none, as
+`design_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is taken —
+**unless a file in `revisions/` already holds exactly that content**, byte for byte, which then stands
+as its archive. A resumed or revised design is edited in place, and archives nothing. Where a copy fails,
+the run stops before writing anything: `DESIGN_ARCHIVE_FAILED: could not archive <feature-folder>/design.md to <archive path> (<error>). This folder's design.md was not touched — /design never overwrites a design it has not archived. Make revisions/ writable, then re-run '<the command as typed>'.`
+
 ## Provenance
 
 Net-new, authored for the dev-workflows plugin — no upstream import source. The grilling technique

@@ -69,30 +69,48 @@ this run has finished*, below):
 
 - **○ not started** — neither the command's output artifact nor its resume file is there → selectable.
 - **◐ in progress** — a resume file or a draft of the artifact exists, and no finished one → selectable as a resume;
-  or a finished one that is not handed off → selectable, for its handoff.
-- **● done** — the artifact is there, finished and handed off → shown greyed and not default-selectable; selecting it does what
+  or one that is finished and not handed off → selectable, for its handoff.
+- **● done** — the artifact is there, finished → shown greyed and not default-selectable; selecting it does what
   the command's own ● rule says — `/specify` rewrites the specification behind an archive, and stops on a
   published one. For `/implement` and `/dev-workflows:fix` the artifact is a record — an `implementation.md` holding at least one
   block, never a file holding only its heading (`references/implementation-format.md` §1).
 
-**Finished, or a draft.** A command that writes its document before its run is over leaves one behind
-wherever the run stops, so the file alone does not say that the work is done. A document its command
-stamps with a lineage record (`${CLAUDE_PLUGIN_ROOT}/references/document-lineage.md` §5 step 2) is
-**finished** where the folder's copy carries `upstreams:` in its frontmatter; or where, carrying none,
-as a document written before the record existed does, it is the default branch's copy
-(`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*) or HEAD's copy
-of one the default branch holds too; or where only the default branch holds one. Any other copy is a **draft**. The stamp is the run's last write to it, and
-`/specify`'s and `/design`'s first write over an earlier copy leaves its `upstreams:` out, so a rewrite
-that stopped half way is a draft too. Where the command stamps nothing — on a PRD folder outside the specs repository's
-work tree — the file's presence decides.
+**Finished, or a draft — one test, three answers.** A command that writes its document before its run
+is over leaves one behind wherever the run stops, so the file alone does not say that the work is done.
+This test reads a document its command stamps with a lineage record
+(`${CLAUDE_PLUGIN_ROOT}/references/document-lineage.md` §5 step 2). Its answer is the first of these
+that holds:
 
-**Finished, and not handed off.** The stamp comes before the handoff's question, which can wait for
-hours, so a run can end between the two. In a git repository, a finished document is **not handed
-off** where HEAD does not hold it as the folder has it, nor, where the command keeps a resume file,
-that file either: another command's notes can change the document alone. Only the handoff is left, so
-its row is ◐ and says *finished, not handed off*, and the next run on it offers that handoff and
-recommends no rewrite. A handoff the user declined, to handle git themselves, reads the same until
-they commit.
+1. **A draft** — the folder's copy carries no `upstreams:` in its frontmatter. The stamp is the run's
+   last write to it, and `/specify`'s and `/design`'s first write over an earlier copy leaves that block
+   out, so a rewrite that stopped half way is a draft too. One copy without it is no draft, since it was
+   written before the record existed: the default branch's
+   (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*), or HEAD's of a
+   document the default branch holds too.
+2. **Finished, not handed off** — the specs tree has an `origin`
+   (`git -C "$SPECS_PATH" remote get-url origin >/dev/null 2>&1` exits 0), and no ref of `origin` holds
+   the document as it stands on disk: it was never committed, its commit was never pushed, or it was
+   changed since. This prints `not held`, `<path>` being the document's, relative to `$SPECS_PATH`:
+
+   ```bash
+   b=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "./<path>" 2>/dev/null) && o=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --remotes=origin --full-history -m --root --raw --no-abbrev --no-renames --format= -- "./<path>" 2>/dev/null) && case "$o" in *" $b "*) echo held;; *) echo 'not held';; esac
+   ```
+
+   It reads the history of those refs and not their tips alone, so a document whose branch was merged and
+   deleted reads `held` after the default branch has changed it again. Any exit but `0` is no answer: say
+   that git could not tell, and take the document as not handed off, since a handoff made again finds
+   what is left of it.
+3. **Finished** — every other one, a document only the default branch holds among them. A specs tree that
+   is no git repository, or has no `origin`, has nowhere to hand a document off to, so there every
+   document that is no draft is simply finished, and nothing asks about its handoff.
+
+Where the command stamps nothing — on a PRD folder outside the specs repository's work tree — the file's
+presence decides.
+
+**The second answer leaves only the handoff.** The stamp comes before the handoff's question, which can
+wait for hours, and a push can be refused after it. So the row is ◐ and says *finished, not handed off*,
+and the next run on it offers that handoff and recommends no rewrite. A handoff the user declined, to
+handle git themselves, reads the same until they push.
 
 **An Epic this run has finished** — its handoff offered, whatever the answer, in a command that has a
 *Next Epic* loop — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take
