@@ -339,7 +339,7 @@ holds, `sort -z` orders them, and `tr` prints a line feed inside a name as `?` b
 becomes a line's end, so a name holding a line feed is still one line and moves no other folder's
 place — or, for a folder only `<default-ref>` holds, `entry <n> of the default branch's listing of
 <P>'s folders`, among the lines its `git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d
---name-only "<default-ref>" -- "./<P>/"` prints — and gives the remedy: `rename it into
+--name-only "<default-ref>" -- "./<P>/" 2>/dev/null` prints — and gives the remedy: `rename it into
 workflows-core:addressing §2's class — letters, digits and combining marks of any script and
 . _ @ + -, first a letter, a digit or _, no .. — or move it out of <P>`. **Whether it may be an
 Epic folder** — one holding an `epic.md` — is read off a listing of `<P>`'s files, compared as text,
@@ -347,7 +347,7 @@ its name entering no command: in the checkout, a line of
 `(cd "$SPECS_PATH" && find "./<P>" -mindepth 2 -maxdepth 2 -type f -name epic.md -print0) 2>/dev/null | tr '\n\0' '?\n'`
 that is, whole, `./<P>/<its name>/epic.md`, `<its name>` as the listing of `<P>`'s folders printed
 it; on `<default-ref>`, a line of
-`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -r --name-only "<default-ref>" -- "./<P>/"`
+`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -r --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`
 that is, whole, `<P>/<its name>/epic.md`. A folder no such line names holds no `epic.md` either
 listing can show, and a caller that says what it leaves out for an Epic leaves it out of that.
 **Whether it may be a slice** — for a caller listing a BRD folder's subdirectories, one holding a
@@ -734,7 +734,7 @@ against the wrong path. No signal holding → the branch `resolve-address` was g
   its repository's top level, it is also an instance of the first layout.
 
 `workflows-core:specs-repo-git` §3.1 runs these same signals at run start, exactly as defined here,
-sets the same `specs_git: misrooted` flag, and reports them in a notice that never stops the run: one line, plus one more line naming
+sets the same `specs_git: misrooted` flag, on a read-only mount too, and reports them in a notice that never stops the run: one line, plus one more line naming
 anything a misrooted run left behind, exactly as the stop's. That notice is how a run that
 resolves no address learns the cause.
 
@@ -1073,7 +1073,7 @@ is a naming convention, never a depth declaration, and §1's grammar deliberatel
   - behind it, or no local `<default>` at all, HEAD not on `<default>`: `Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C "<SPECS_PATH>" pull --ff-only --no-rebase origin <default>), then re-run.`
   - ahead of it, so that commits of its own, which `<default-ref>` lacks, took the folder out — a pull brings nothing there: `Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it. Bring it back on your <default> — from <default-ref>, or by dropping those commits — and re-run from there; do not author <folder> again.`
   - neither behind nor ahead — each holds commits the other lacks, so a fast-forward pull is refused: `Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and your <default> holds commits origin's lacks, so no fast-forward brings it in. On <default>[ (switch to it first: <the switch>)], merge origin's in (git -C "<SPECS_PATH>" pull --no-rebase --no-autostash origin <default>), settling any conflict and committing the merge, then re-run.`, the bracket printed where HEAD is not on `<default>`.
-- Another branch holds it (`where: branch`): `Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.` — the first bracket on every such line, since no fetch made here refreshes the branch it names, the second only where `gh`, run as `workflows-core:phase-handoff` §3.5 runs it, finds a pull request open from `<branch>`.
+- Another branch holds it (`where: branch`): `Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.` — the first bracket on every such line, since no fetch made here refreshes the branch it names, the second only where `gh`, run as `workflows-core:phase-handoff` §3.5 runs it, finds a pull request open from `<branch>`. On a read-only mount whose repository has an `origin`, off a run carrying `specs_git: misrooted`, where the merge alone changes nothing the next run reads, the line for another worktree that holds `<default>` (*A line by the run's state*, below) before it: `Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing (<the switch>, then git -C "<SPECS_PATH>" pull --ff-only --no-rebase origin <default>), then re-run; do not author <folder> again.`
 - None (`where: none`): `Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C "<SPECS_PATH>" fetch origin) and re-run.` — with no `origin`, `Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.` — each bracket only where `--kind` was given, `<K>` the key.
 - None it could tell (`where: none`, its `unread` naming each ref it could not read, or `the other branches` where it could not list them): `Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 "<script dir>/lineage.py" fetch --specs "<SPECS_PATH>" --folder specifications; then re-run.`, `<script dir>` being the directory of this plugin's scripts, `${CLAUDE_PLUGIN_ROOT}/scripts`
 

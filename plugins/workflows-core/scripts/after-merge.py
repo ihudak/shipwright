@@ -1135,8 +1135,9 @@ def _still_recorded(op, item):
 
 
 def _said(sg, r):
-    """Why the git call <r> failed, as one line (forge.py's git_said, which leaves out each command git or a shell names)."""
-    return _fo().git_said(sg, r.stderr) or "git exited %d" % r.returncode
+    """Why the git call <r> failed, as one line (forge.py's git_said, which leaves out each command git or a shell names),
+    without what session-branch.py's git puts before git's words where it could not take a switch back: _half_made says it."""
+    return _fo().git_said(sg, getattr(r, "gits", r.stderr)) or "git exited %d" % r.returncode
 
 
 def _count(sg, root, tips, *known):
@@ -1653,7 +1654,7 @@ def _move(sg, root, at, switch, unfetched, entry):
     """Pull the default branch and, where <switch>, switch the checkout to it, writing what happened into <entry>;
     <unfetched> says why the fetch before it failed, or is None. A switch is judged by where HEAD stands after it: a
     post-checkout hook's failure is its exit code too."""
-    default, before, began = at["default"], _changes(sg, root, "no")[0], time.time_ns()
+    default, before, began, r = at["default"], _changes(sg, root, "no")[0], time.time_ns(), None
     moved, why = _pull(sg, root, at, not switch)
     entry["pull_error"] = "; ".join(x for x in (unfetched, why) if x) or None
     entry["pulled"] = entry["pull_error"] is None
@@ -1667,14 +1668,15 @@ def _move(sg, root, at, switch, unfetched, entry):
                 entry["notes"].append("the local %s was %s all the same" % (default, moved))
     if entry["stayed"] or why and not switch:
         entry["notes"] += _half_made(sg, root, default, "refs/heads/" + default if switch else _full(at["default_ref"]),
-                                     before, began)
+                                     before, began, getattr(r, "hidden", ()))
 
 
-def _half_made(sg, root, default, to, before, began):
+def _half_made(sg, root, default, to, before, began, hidden):
     """What to say of a move to <default>, at <to>, that git broke off after <began>: it writes the files one by one, and
     takes none back where a required filter fails, say. So one of the checkout's can be gone, or be <default>'s, and one of
-    <default>'s stand there new, over which git refuses the next move. Never one with a change of the user's (<before>), nor
-    one that stood there."""
+    <default>'s stand there new, over which git refuses the next move. Of a switch session-branch.py's git has taken back
+    what it could, and <hidden> are the paths it found otherwise that no status shows. Never one with a change of the user's
+    (<before>), nor one that stood there."""
     try:
         left = {path: xy for path, xy in _changes(sg, root, "no")[0].items() if path not in before}
         listed = lambda *args: (x.split("\t", 1) for x in sg.sb.nul_list(sg.sb.git(root, *args)))
@@ -1691,7 +1693,8 @@ def _half_made(sg, root, default, to, before, began):
             new += [path] * same
     except (sg.NotRun, OSError) as e:
         return ["whether git left files changed or missing there cannot be told: " + _reason(e)]
-    if not left and not new:
+    hidden = [path for path in hidden if path not in left]
+    if not left and not new and not hidden:
         return []
     said, at = [], _ar().word(root)
     if left:
@@ -1701,6 +1704,8 @@ def _half_made(sg, root, default, to, before, began):
                     "back: git -C %s restore %s-- %s" % (_some(left), at, staged, every))
     if new:
         said.append("wrote files of %s's, which stop the next move: %s. Delete them" % (default, _some(new)))
+    if hidden:
+        said.append("left %s changed, which no git status shows: look there first" % _some(hidden))
     return ["git broke the move off and " + ". It also ".join(said)]
 
 
@@ -6071,20 +6076,40 @@ def group_secrets(tmp):
                 os.unlink(os.path.join(repo, file))
         return _out(tmp, repo, "status", "--porcelain"), run(repo, head)[0]
 
-    os.unlink(os.path.join(repo, ".git", "hooks", "reference-transaction"))
-    status, again = restored(repo, head, report)
-    check("restore --staged --worktree -- " in report and status == "" and "deleted " + FEAT in again, "what git had done by "
-          "then is taken back by the command named, and the next run makes the move: %s%s" % (report, again))
+    # git writes every file and its index, and then cannot move HEAD: session-branch.py's git takes a switch back, and no other move
+    locks = (("filter.turn.smudge", "touch .git/HEAD.lock; cat"),)
+    for on in (FEAT, "main"):
+        repo, head = world(on, locks)
+        report = run(repo, head)[0]
+        check(("restore --staged --worktree -- " in report, "broke the move off" in report, _out(tmp, repo, "status", "--porcelain") == "")
+              == ((False, False, True) if on == FEAT else (True, True, False)) and "HEAD.lock" in report,
+              "from %s: what git had done by then is taken back, or the command that does it is named: %s" % (on, report))
+        os.unlink(os.path.join(repo, ".git", "HEAD.lock"))
+        _git(tmp, repo, "config", "filter.turn.smudge", "cat")
+        status, again = restored(repo, head, report)
+        check(status == "" and "on main, up to date" in again, "from %s: and the next run makes the move: %r %s" % (on, status, again))
+    hidden = "left aa.txt changed, which no git status shows: look there first\n"
+    once = "test -e .git/once || { : > .git/once; exit 1; }; cat"  # a filter that a network failed, say
+    for smudge, want in ((once, "git broke the move off and " + hidden), ("nosuch", " restore -- mid.bin. It also " + hidden),
+                         (locks[0][1], " restore --staged --worktree -- aa.txt\n")):
+        repo, head = world(FEAT, (("filter.turn.smudge", smudge), required, ("filter.turn.clean", "cat")))
+        _git(tmp, repo, "update-index", "--assume-unchanged", "aa.txt")
+        report = run(repo, head)[0]
+        check(_read(repo, "aa.txt") == "two\n" and want in report and report.count("aa.txt") == (1 if hidden in report else 2)
+              and "part-way" not in report, "a file that git status hides, left as git wrote it, is named (%s): %s" % (smudge, report))
     for on in (FEAT, "main"):
         repo, head = world(on, (("filter.turn.smudge", "nosuch"), required))
         _write(os.path.join(repo, "mine.txt"), "mine\n")
         if on == "main":
             _write(os.path.join(repo, "a.txt"), "mine\n")  # an edit that the move does not touch
         report = run(repo, head)[0]
-        check("git broke the move off and left these files changed or missing: aa.txt, c.txt, mid.bin. Once what stopped it works "
-              "again, a filter most often, bring them back: git -C ~/%s restore -- aa.txt c.txt mid.bin. It also wrote files of "
-              "main's, which stop the next move: b-new.txt. Delete them" % os.path.basename(repo) in report,
-              "a move broken off half way, from %s: what git left there is named, and nothing of the user's: %s" % (on, report))
+        said = ("git broke the move off and left these files changed or missing: %s. Once what stopped it works again, a filter most "
+                "often, bring them back: git -C ~/%s restore -- %s%s")
+        at = os.path.basename(repo)
+        check(said % (("mid.bin", at, "mid.bin", "\n") if on == FEAT else ("aa.txt, c.txt, mid.bin", at, "aa.txt c.txt mid.bin",
+                      ". It also wrote files of main's, which stop the next move: b-new.txt. Delete them\n")) in report
+              and report.count("mid.bin") == 3 and "part-way" not in report,
+              "a move broken off half way, from %s: what is left there is named once, and nothing of the user's: %s" % (on, report))
         _git(tmp, repo, "config", "filter.turn.smudge", "cat")
         _git(tmp, repo, "config", "filter.turn.clean", "cat")
         status, again = restored(repo, head, report)

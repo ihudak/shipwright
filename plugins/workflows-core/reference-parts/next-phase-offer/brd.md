@@ -225,7 +225,7 @@ array carries every option.
     branch holds the files*): one the offering run's own handoff carries — the one its
     `<merge-clause>` resolves from — as that run left it, since it reaches the default branch with
     that handoff, which the three already wait for, and every other as `<default-ref>` holds it, with
-    `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, never from the working tree. Where the slice's
+    `git -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`, never from the working tree. Where the slice's
     folder holds such another that `<default-ref>` does not, no test is read and all three are
     dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
     `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree

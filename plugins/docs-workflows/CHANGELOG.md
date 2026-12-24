@@ -7,11 +7,20 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.61.0] — 2026-12-24
 
-Install with `workflows-core` 1.135.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.136.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
+
+## [1.60.1] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
 
 ## [1.60.0] — 2026-12-24
 

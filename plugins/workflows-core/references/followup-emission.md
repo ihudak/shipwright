@@ -48,11 +48,14 @@ one-line notice naming its reason: `⚠ No resolved folder — N follow-up(s) ke
 under the flag, whether or not a folder resolved, `⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — N follow-up(s) kept in this report only.` **NEVER write into
 the current working directory**, which may be a code repository.
 
+**A folder that cannot be written → report-only for its items**, as on a specs mount whose files are read-only: `test -w '<the folder>'` fails, or, where its `follow-ups.md` stands, `test -w` of that file does. Tested here, before §7's question, so that no run offers a write that would then fail; §7 previews only the items of the folders that can be written, and asks nothing where there is none. The notice, one for each such folder: `⚠ <folder> cannot be written here — N follow-up(s) kept in this report only.`
+
 **That is the whole ladder now, and it used to have four rungs.** The vault was the primary target,
 `$SPECS_PATH` the second, a directory beside an import the third, and report-only the last. With no
 vault and no import, two rungs described places that no longer exist. A run that resolved a folder and
 carries no `specs_git: misrooted` is byte-identical to what it was — it took the `$SPECS_PATH` rung then
-too. One that carries the flag is the one change: it now reports where it used to write.
+too — save where that folder cannot be written. One that carries the flag, or finds such a folder,
+reports where it used to write.
 
 ## 3. Verbose notes
 

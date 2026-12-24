@@ -3779,7 +3779,7 @@
     "id": "i_put_back_filtered",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if p in filtered and want is not None:",
+    "old": "        if want is not None and p in filtered:",
     "new": "        if False:",
     "fails": "i_put_back_filtered:"
   },
@@ -4227,8 +4227,8 @@
     "id": "i_filter_lifted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if blob(root, tip, p) not in (None, blob(root, \"HEAD\", p)):",
-    "new": "        if False:",
+    "old": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\", strict=\"HEAD:\" + p if p in filtered else None, until=until)",
+    "new": "        write_from(root, \"HEAD\", p)",
     "fails": "i_filter_lift:"
   },
   {
@@ -4266,9 +4266,9 @@
   {
     "id": "i_filter_restored",
     "group": "inert",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        same = [entry.split()[1:3] for entry in entries] == [[want, \"0\"]]",
-    "new": "        same = False",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    same = [entry.split()[1:3] for entry in held] == [[want, \"0\"]]",
+    "new": "    same = False",
     "fails": "i_filter_land_clean:"
   },
   {
@@ -4347,7 +4347,7 @@
     "id": "i_filter_versions",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    kept = [e for e in held[\"stored\"].get(path, []) if e[\"blob\"] != fields[1]]",
+    "old": "    kept = [e for e in held[\"stored\"].get(path, []) if e[\"blob\"] != sha]",
     "new": "    kept = []",
     "fails": "i_filter_later:"
   },
@@ -4571,8 +4571,8 @@
     "id": "i_filter_shell_line_hook",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
-    "new": "        if not (alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
+    "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
+    "new": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not alone:",
     "fails": "i_filter_killed_words:"
   },
   {
@@ -4581,6 +4581,406 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        alone = m.start() == 0 or re.match(_GITS, ahead)",
     "new": "        alone = True",
+    "fails": "i_filter_killed_words:"
+  },
+  {
+    "id": "i_put_back_known",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _known(root, path, want, _bytes_of(root, path), made)",
+    "new": "        pass",
+    "fails": "i_put_back_known:"
+  },
+  {
+    "id": "i_put_back_stood",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
+    "new": "        if False:",
+    "fails": "i_put_back_stood: required true"
+  },
+  {
+    "id": "i_restore_empty",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
+    "new": "        if stood is not None and not os.path.lexists(full):",
+    "fails": "i_restore_empty:"
+  },
+  {
+    "id": "i_restore_none",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif stood is None and os.path.isfile(full) and not os.path.islink(full):",
+    "new": "        elif False:",
+    "fails": "i_restore_none:"
+  },
+  {
+    "id": "i_put_back_lacks",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    git(root, \"cat-file\", \"-s\", want)",
+    "new": "    pass",
+    "fails": "i_put_back_lacks:"
+  },
+  {
+    "id": "i_move_taken",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            left = _took_back(root, head, to or head, leave, until)",
+    "new": "            pass",
+    "fails": "i_move_taken:"
+  },
+  {
+    "id": "i_move_taken_own",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        leave = {p for r in status_records(root) for p in (r.path, r.original) if p}",
+    "new": "        leave = set()",
+    "fails": "i_move_taken_own:"
+  },
+  {
+    "id": "i_move_part_way",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
+    "new": "        elif False:",
+    "fails": "i_move_part_way_switch:"
+  },
+  {
+    "id": "i_move_hook",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if ref != onto == _head_ref(root):",
+    "new": "        if False:",
+    "fails": "i_move_hook_switch:"
+  },
+  {
+    "id": "i_undo_ignored",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        leave.update(nul_list(git(root, \"ls-files\", \"--others\", \"-z\", \"--\", \":/\")))",
+    "new": "        leave.update(nul_list(git(root, \"ls-files\", \"--others\", \"--exclude-standard\", \"-z\", \"--\", \":/\")))",
+    "fails": "i_undo_ignored_1:"
+  },
+  {
+    "id": "i_undo_ignored_folder",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        leave.update(nul_list(git(root, \"ls-files\", \"--others\", \"-z\", \"--\", \":/\")))",
+    "new": "        leave.update({\"tmp\"} & set(nul_list(git(root, \"ls-files\", \"--others\", \"-z\", \"--\", \":/\"))))",
+    "fails": "i_undo_ignored_3:"
+  },
+  {
+    "id": "i_undo_hidden",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if tag != \"H\" or mode == \"160000\":",
+    "new": "            if mode == \"160000\":",
+    "fails": "i_undo_hidden--skip-worktree:"
+  },
+  {
+    "id": "i_undo_module",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if tag != \"H\" or mode == \"160000\":",
+    "new": "            if tag != \"H\":",
+    "fails": "i_undo_module:"
+  },
+  {
+    "id": "i_undo_meanwhile",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
+    "new": "        elif goes[p]:",
+    "fails": "i_undo_meanwhile:"
+  },
+  {
+    "id": "i_undo_folder_held",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        gone.remove(p)  # git would delete the folder with all it holds",
+    "new": "        pass",
+    "fails": "i_undo_folder_held:"
+  },
+  {
+    "id": "i_put_back_silent",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if _filter_stores(root, path) != blob(root, *strict.split(\":\", 1)):  # store_blob's answer can be the index's",
+    "new": "            if False:",
+    "fails": "i_put_back_silent:"
+  },
+  {
+    "id": "i_write_crlf",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    input=(\"%s %s\\t%s\\0\" % (mode, sha, path)).encode(\"utf-8\", \"surrogateescape\"), stdout=subprocess.DEVNULL,",
+    "new": "                    input=(\"0 %s\\t%s\\0\" % (ZERO, path)).encode(\"utf-8\", \"surrogateescape\"), stdout=subprocess.DEVNULL,",
+    "fails": "i_write_crlf:"
+  },
+  {
+    "id": "i_filter_stores",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if stage == \"0\" and subprocess.run(",
+    "new": "            if False and subprocess.run(",
+    "fails": "i_filter_stores:"
+  },
+  {
+    "id": "i_lift_silent",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\", strict=\"HEAD:\" + p if p in filtered else None, until=until)",
+    "new": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\")",
+    "fails": "i_lift_silent:"
+  },
+  {
+    "id": "i_write_silent",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if _filter_stores(root, path) != blob(root, *strict.split(\":\", 1)):  # store_blob's answer can be the index's",
+    "new": "            if store_blob(root, path) != blob(root, *strict.split(\":\", 1)):",
+    "fails": "i_write_silent:"
+  },
+  {
+    "id": "i_undo_unseen",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            hidden = [p for p in sorted(unseen) if _stands(root, p) != unseen[p]]",
+    "new": "            hidden = []",
+    "fails": "i_undo_unseen:"
+  },
+  {
+    "id": "i_undo_renamed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        now = {p for x in status_records(root) for p in (x.path, x.original) if p}",
+    "new": "        now = {x.path for x in status_records(root)}",
+    "fails": "i_undo_renamed:"
+  },
+  {
+    "id": "i_undo_elsewhere",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return sorted(now & set(had))",
+    "new": "        had.update((p, had.get(p) or (\"100644\", blob(root, head, p))) for p in now if blob(root, head, p)); goes.update((p, goes.get(p)) for p in now); return sorted(now & set(had))",
+    "fails": "i_undo_elsewhere:"
+  },
+  {
+    "id": "i_undo_staged_left",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if index.get(p) != had[p]:",
+    "new": "        if False:",
+    "fails": "i_undo_staged:"
+  },
+  {
+    "id": "i_undo_staged",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]",
+    "new": "    took = [p for p in paths if index.get(p) != had[p]]",
+    "fails": "i_undo_staged:"
+  },
+  {
+    "id": "i_undo_index",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if took:  # git wrote its index and could not move HEAD, its lock held",
+    "new": "    if False:",
+    "fails": "i_undo_index:"
+  },
+  {
+    "id": "i_undo_deadline",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    plain = [p for p in gone if p not in covered]  # first: a filter can take the time every other file needs",
+    "new": "    plain = gone",
+    "fails": "i_undo_deadline:"
+  },
+  {
+    "id": "i_put_back_pointer",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if _LFS_POINTER.match(got):",
+    "new": "        if False:",
+    "fails": "i_put_back_pointer:"
+  },
+  {
+    "id": "i_put_back_failed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if said:",
+    "new": "            if False:",
+    "fails": "i_put_back_fails: required false"
+  },
+  {
+    "id": "i_put_back_cat",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if said:",
+    "new": "            if True:",
+    "fails": "i_put_back_cat:"
+  },
+  {
+    "id": "i_pointer_default",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                sb.refuse_pointer(p, fh.read())",
+    "new": "                pass",
+    "fails": "i_pointer_default:"
+  },
+  {
+    "id": "i_pull_taken",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return _move_ended(root, args, before, r)",
+    "new": "    return r",
+    "fails": "i_pull_taken:"
+  },
+  {
+    "id": "i_pull_taken_own",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        to = rev(root, \"refs/remotes/origin/\" + re.sub(\"^refs/heads/\", \"\", name))  # the scripts' own names it in full",
+    "new": "        to = rev(root, \"refs/remotes/origin/\" + name)",
+    "fails": "i_pull_taken_own:"
+  },
+  {
+    "id": "i_put_back_cap",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    r = _git_bounded(root, left, \"restore\", *how) if left > 0 else None",
+    "new": "    r = git(root, \"restore\", *how, check=False) if left > 0 else None",
+    "fails": "i_put_back_cap:"
+  },
+  {
+    "id": "i_restore_mode",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            _write_file(root, path, stood, runs)",
+    "new": "            _write_file(root, path, stood)",
+    "fails": "i_restore_mode:"
+  },
+  {
+    "id": "i_pointer_appended",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if pointer and data[pointer.end():].strip():",
+    "new": "    if False:",
+    "fails": "i_pointer_appended:"
+  },
+  {
+    "id": "i_pointer_alone",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if pointer and data[pointer.end():].strip():",
+    "new": "    if pointer:",
+    "fails": "i_pointer_alone:"
+  },
+  {
+    "id": "i_put_back_sparse",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\", \"--ignore-skip-worktree-bits\",",
+    "new": "    _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\",",
+    "fails": "i_put_back_sparse:"
+  },
+  {
+    "id": "i_move_ignored",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        args = (sub, \"--no-overwrite-ignore\", *args[1:])",
+    "new": "        pass",
+    "fails": "i_move_ignored_0:"
+  },
+  {
+    "id": "i_put_back_rest",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                failed.append(\"%s could not be put back through the filter that applies to it: %s\" % (p, e))",
+    "new": "                raise",
+    "fails": "i_put_back_rest:"
+  },
+  {
+    "id": "i_put_back_told",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        raise NotRun(failed[0] + ",
+    "new": "        str(failed[0] + ",
+    "fails": "i_put_back_fails:"
+  },
+  {
+    "id": "i_align_fails",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                except NotRun:  # left as it stood: the next put_back tries it, and says why",
+    "new": "                except KeyError:",
+    "fails": "i_align_fails:"
+  },
+  {
+    "id": "gate_g_read_only_misrooted",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    elif out[\"state\"] in (\"pass\", \"read-only\"):",
+    "new": "    elif out[\"state\"] == \"pass\":",
+    "fails": "g_read_only_below_top:"
+  },
+  {
+    "id": "rom_stop_once_merged",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [_say(ctx, \"rom.stop.once-merged\")] + _form_c(ctx)",
+    "new": "    return []",
+    "fails": "rom_stop_d_once_merged:"
+  },
+  {
+    "id": "rom_stop_once_merged_misrooted",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not ctx.read_only or _misrooted_of(ctx) is not None:",
+    "new": "    if not ctx.read_only:",
+    "fails": "rom_stop_d_misrooted_mount:"
+  },
+  {
+    "id": "locate_loc_branch_mount",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        mount = ctx.read_only and ctx.remote == \"origin\" and ctx.misrooted is None",
+    "new": "        mount = False",
+    "fails": "loc_read_only_branch:"
+  },
+  {
+    "id": "locate_loc_branch_mount_misrooted",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        mount = ctx.read_only and ctx.remote == \"origin\" and ctx.misrooted is None",
+    "new": "        mount = ctx.read_only",
+    "fails": "loc_misrooted_mount_branch:"
+  },
+  {
+    "id": "i_lift_plain",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        sb.write_through(root, source, p, strict=False)",
+    "new": "        sb.write_through(root, source, p)",
+    "fails": "i_lift_plain:"
+  },
+  {
+    "id": "start_t_merged_ignored",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return \"%s %s\" % (line, _load_module(\"specs_git_lines\").shown_list(sorted(here & said))) if here & said else line",
+    "new": "    return line",
+    "fails": "t_merged_ignored:"
+  },
+  {
+    "id": "i_filter_shell_line_args",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
+    "new": "        if not (alone or posixpath.basename(m[1]) in _HOOKS):",
     "fails": "i_filter_killed_words:"
   }
 ]

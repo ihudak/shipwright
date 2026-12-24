@@ -181,7 +181,7 @@ A run whose answers settle items with no edit at all still writes the ledger, on
   > "Review these edits against the decisions they carry and return the YAML:
   >
   > arch_root:  <root>
-  > diff_file:  <a temporary file holding what git -C <root> diff HEAD prints, then each new file whole under its path>
+  > diff_file:  <a temporary file holding what python3 "<scripts>/git-read.py" -C '<root>' diff HEAD prints (workflows-core:read-only-repos §9; any exit but 0 is no diff, and stops the run here, saying so), then each new file whole under its path>
   > plan_file:  <the approved edits with their items' full text and the architect's answers, in a temporary file>
   > ledger_plan: <§7's plan file>
   > code_repos: <as §4 passed them>

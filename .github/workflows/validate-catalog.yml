@@ -443,11 +443,11 @@ jobs:
         run: python3 scripts/check-acli-drift.py --selftest
 
       - name: Every plugin's copied scripts are the same
-        # A command, agent or reference calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the
+        # A command, agent, reference or skill calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the
         # calling file's own plugin, and a script or hook runs or loads the one its own plugin
         # ships, for each of bounded.py, tree-snapshot.py, run-folder.py and git-read.py; a Python
         # script loads git-read.py by path, as a module, and a shell hook runs it as a command. So a
-        # plugin must ship its own copy where its commands, agents or references name scripts/<name>,
+        # plugin must ship its own copy where its commands, agents, references or skills name scripts/<name>,
         # or where a file under its scripts/ or hooks/, other than <name> itself, names <name>.
         # Without one, a command's call there exits 2 and reads as "skip", and a script's load
         # fails. Every copy must equal workflows-core's, the one the self-tests above run.
@@ -457,7 +457,7 @@ jobs:
             pat=${name//./\\.}
             for d in plugins/*/; do
               p=${d%/}
-              if grep -rqs --include='*.md' "scripts/$pat" "$p/commands" "$p/agents" "$p/references"; then
+              if grep -rqs --include='*.md' "scripts/$pat" "$p/commands" "$p/agents" "$p/references" "$p/skills"; then
                 [ -f "$p/scripts/$name" ] || { echo "::error file=$p::calls scripts/$name but ships none"; status=1; }
               fi
               if grep -rqsI --exclude="$name" "$pat" "$p/scripts" "$p/hooks"; then
