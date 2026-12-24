@@ -3547,6 +3547,13 @@ froze — so without it every position the earlier pass recorded would meet a pr
 that grows while the sweep runs makes the sweep's own coverage unknowable — some items were checked
 against three ids and some against six, and afterwards nobody can say which.
 
+**A written id is matched by the key it carries, in this sweep and the next.** Every slice numbers its
+`[VD#n]`, `[CD#n]`, `[AS#n]` and `[SR#n]` from 1, so in a file of another BRD's folder, or a bundle's
+copy of one, such an id of the set matches only qualified by this slice's key, `<BRD-KEY> [CD#n]` or
+`<BRD-KEY>/[CD#n]`; bare, it is that BRD's own. A `[BR#n]` or `[DEF#n]` is the parent's: bare, it
+matches in the parent's folder and in every slice under it, and anywhere else only qualified by the
+parent's key. An id that carries any other key never matches.
+
 **Every later reader takes this set as this step fixed it, and they are not all in this phase.**
 The citation pass below matches items against it, id by id; the rule fixing **which fields of a
 record that pass reads** tests each field's id class against it; the *stale cross-reference sweep*
@@ -4045,8 +4052,8 @@ which is why that phase stops before writing anything.
 
 **Two searches, and the second is the one that matters.**
 
-1. **The changed ids, literally.** Every id in the set the previous phase fixed, searched as text,
-   **whitespace-tolerantly** — an identifier is routinely broken across a line wrap in prose, and a
+1. **The changed ids, literally.** Every id in the set the previous phase fixed, matched by the key it
+   carries as that phase says, and searched as text, **whitespace-tolerantly** — an identifier is routinely broken across a line wrap in prose, and a
    search that only matched it on one line would report a clean tree over an artifact that names it
    twice.
 

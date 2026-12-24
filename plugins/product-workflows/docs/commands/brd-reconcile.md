@@ -805,7 +805,11 @@ slice's that this run reopened, superseded or re-decided — and every decision 
 applied from those, in turn — is reopened where it reads `decided`, in its own slice's register, so
 that slice's next
 [`/brd-interview`](brd-interview.md) puts it again; and a `reopened` or `withdrawn` write any pass
-makes reaches the decisions of that register applied from the one it moves the same way. A decision
+makes reaches the decisions of that register applied from the one it moves the same way. Last come
+the decisions and assumptions whose text names a changed id. Every slice numbers its own decisions
+from 1, so a bare `[CD#3]` in another slice's register is that slice's own and never matches: only
+one written with this slice's key does, there and in the sweep below. Requirement and defect ids are
+the parent's, and match bare in every slice under it. A decision
 of yet another register applied from one this sweep moves is left to that register's next
 interview, which reads the basis as it then stands. A dependent whose
 own register is in flight — off the default branch, or holding changes nobody committed — is **recorded, never written**, so nothing overwrites somebody else's open
