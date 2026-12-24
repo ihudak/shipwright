@@ -1384,7 +1384,7 @@ unknown; the decisions with their provenance; `unanswered_questions`; `blockers`
 package's prompt put to the customer, and all of them where no prompt says: a package undetermined,
 or a `--sent` run.
 
-**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, and each row of its section 6 not marked confirmed, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none. Of the requirements `notes` names as having no row in section 4, drop each that the resolved package's prompt says needs no row there — settled or put off by the customer, or waiting for the delivery team's answer — and show the rest in one line with the anomalies: the customer said nothing of them.
+**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, and each row of its section 6 not marked confirmed, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none. Of the requirements `notes` names as having no row in section 4, drop each that the resolved package's prompt lists under *Requirements you have already settled* or *Requirements waiting for our answer*, and show the rest in one line with the anomalies: the customer said nothing of them.
 
 **Then test the digest for emptiness, because the three later gates cannot.** `BRD_RECONCILE_UNCONFIRMED`, `BRD_RECONCILE_UNDISPOSED_CORRECTION` and `BRD_RECONCILE_UNSWEPT` each count items still *undisposed*, so a digest carrying zero decisions, zero `required_changes`, zero challenges and zero `blockers` satisfies all three **vacuously**: the run freezes zero `[CD#n]`, sweeps nothing, writes a reconciliation record and reports success over a review nobody read anything out of. A count tests a property of the items that exist; what is wrong here is that none does.
 
@@ -1426,7 +1426,7 @@ drafted reason as the customer's own is the failure this flag exists to prevent.
 | an `[AS#n]` | every open assumption in the register (`decision-register-format.md` §7) | the `[AS#n]` record itself, whatever its status — one an earlier review already settled resolves to its live record (*Confirm every candidate*) |
 | an `[SR#n]` | a self-review finding disposed `escalated-to-customer` | that finding's record in `self-review-<YYYYMMDD>.md` |
 | a `[BR#n]` | a row saying what the customer wants of the requirement, section 4's `corrected` and `withdrawn` among them | the slice's inventory and its `brd-link.md` `claims:`, as landed: a requirement this slice claims |
-| a `[VD#n]` | a row rejecting a position the package takes | this slice's register: a record reading neither `superseded` nor `withdrawn`, and no torn write |
+| a `[VD#n]` | a row rejecting a position the package takes, or accepting one that `standing` names | this slice's register: a record reading neither `superseded` nor `withdrawn`, and no torn write |
 | `missing <n>` | the n-th `missing` row of section 4, then those elsewhere, in the review's order | nothing on file; *Confirm every candidate* finds one taken in before |
 
 An escalated finding is put to the customer under its own `[SR#n]` rather than as a `[C]`, because a
@@ -1452,7 +1452,11 @@ the operator, **one at a time, never batched** — save a group of answers appli
 put as *An answer and the answers applied from it* (below) sets out — with:
 
 - the statement as it would be registered, and the answer;
-- every row that gives it, each quoted **verbatim** with its section — always, in both modes;
+- every row that gives it, each quoted **verbatim** with its section — always, in both modes; where they
+  do not fit the question (`workflows-core:escalation-rules`, *A question's own text has a limit*), that
+  rule's second way is taken and never its first, since one decision is one question: the rows stand whole
+  in a file and are printed whole above the question, which gives the file's path and, for each row, its
+  section and opening words, and says that they are shortened there and stand whole above it;
 - what it answers: one of the six kinds above, or `unmatched`, and, where no row of it cites that id,
   that the match is the reader's;
 - for a question, an assumption or a finding, whether the answer is one of the options put, or outside
@@ -1463,6 +1467,8 @@ put as *An answer and the answers applied from it* (below) sets out — with:
   `[AS#n]` it settles, the `[VD#n]` it reopens, the requirement whose ledger row and open defects it
   drops, or what it undoes (below);
 - an answer `cites` names, beside it;
+- where a row of it and a row of another decision of this walk cite one another, or one finding, that
+  decision, and what each of the two closes: neither stands in for the other;
 - where its target has a live record (below), that record — its id, status, `chosen` and quoted
   reason — and whether the row as shown would re-affirm it;
 - where its target is a question the package showed a proposal for that follows a decision (*Ingest
@@ -1515,7 +1521,7 @@ can tell the reader mapped it to the wrong side.
 
 **An `[AS#n]` row marked `corrected` maps to `not as assumed`**, its `statement` saying what holds instead. **One marked `cannot-say` chooses nothing**: it takes *Ask the customer* with no question put, the walk saying so, and the assumption stays open for the next package.
 
-**A row on a `[BR#n]`, a `[VD#n]` or a missing requirement chooses one of a fixed pair** (`decision-register-format.md` §1), by what it says and never by its marking alone. `not as the package states`: a requirement corrected, dropped, put off, extended or missing, a position rejected. `as the package states`: a row that accepts a `[VD#n]` `standing` names, or one that says of a requirement an earlier record corrects, drops or puts off, or this slice's ledger rejects, that it holds as the inventory words it after all. The question then says what *Confirm* undoes: the record it replaces, and, where no other answer still withdraws the requirement, that its ledger row and defects are put back (*Put back a withdrawal no answer still stands on*) — or, where the answer to a question dropped it, that this answer is reopened, to be asked again, and the row stays as it reads until then; or, where the delivery side rejected it, that the row does not move and a person takes it up. **A row marked `confirmed` on such a requirement is no decision**: the package it answers ships the register, so it agrees with that record. **Nor is a `withdrawn` one on a requirement this slice's ledger already reads `rejected`**, which agrees too: nothing is asked or frozen, and where the delivery side rejected it the record's `- **Agreed:**` line names it (*Write the reconciliation record*) — save where a `decided` `[CD#n]` on file asks for it to be built: there the row is a decision, `not as the package states`, and replaces that record, or, where that record decides another requirement too, reopens it (*Freeze the customer decisions*, step 3).
+**A row on a `[BR#n]`, a `[VD#n]` or a missing requirement chooses one of a fixed pair** (`decision-register-format.md` §1), by what it says and never by its marking alone. `not as the package states`: a requirement corrected, dropped, put off, extended or missing, a position rejected. `as the package states`: a row that accepts a `[VD#n]` `standing` names, or one that says of a requirement an earlier record corrects, drops or puts off, or this slice's ledger rejects, that it holds as the inventory words it after all. The question then says what *Confirm* undoes: the record it replaces, and, where no other answer still withdraws the requirement, that its ledger row and defects are put back (*Put back a withdrawal no answer still stands on*) — or, where the answer to a question dropped it, that this answer is reopened, to be asked again, and the row stays as it reads until then; or, where the delivery side rejected it, that the row does not move and a person takes it up. **A row marked `confirmed` on such a requirement is no decision**, unless it says more than that record does: the package it answers ships the register, so it agrees with that record. **Nor is a `withdrawn` one on a requirement this slice's ledger already reads `rejected`**, which agrees too: nothing is asked or frozen, and where the delivery side rejected it the record's `- **Agreed:**` line names it (*Write the reconciliation record*) — save where a `decided` `[CD#n]` on file asks for it to be built: there the row is a decision, `not as the package states`, and replaces that record, or, where that record decides another requirement too, reopens it (*Freeze the customer decisions*, step 3). **A later word on a requirement or a position replaces the whole of the earlier record.** Where that record says something the new row neither repeats nor takes back, the `statement` shown holds both, the question says so and names the record, and the record's rows that say it stand in the `argumentation` before the new ones — save on a `[VD#n]` `standing` names, whose earlier record speaks of a position the team has since decided again.
 
 What the customer wants is the record's `statement`, one sentence naming the target by its id; for a missing requirement, which has none, it opens `A requirement the package left out: `. The row itself, quoted whole, is its reason (§2 there). So *Correct it* on such a row asks for its `chosen` and its `statement`, this run's own sentence, and never for a reason, and the missing-reason picker is never put on it. *Ask the customer* on it leaves nothing held, and the question says so: no package asks again, and the customer's written reply settles it.
 
@@ -1523,7 +1529,7 @@ What the customer wants is the record's `statement`, one sentence naming the tar
 choices: ["Confirm — this is what the customer decided; freeze it", "Correct it — the row does not match the quotation; freeze the row that does (you'll be prompted for it)", "Reject — no decision to freeze: the customer declined to answer, or the row is not an answer (context, thanks, scheduling) (you'll be prompted for why)", "Ask the customer — the answer is not clear enough to freeze; the question is left as it stands"]
 ```
 
-*Correct it* asks in plain text for the row that does match the quotation: its `chosen` and its reason. **The operator never writes the customer's words, in either field.** `chosen` is one of the options the question, the assumption or the finding put, or — where the row misread an answer outside them as one of them — the customer's own words for that answer, written in the marked outside-the-options form below; the reason is the customer's own words for why, or `not stated` where the review states none. Every such word is **copied out of the canonicalised review** — the quotation, or the passage around it that carries the answer or its reason — and a copy the review does not hold, once every run of whitespace on either side is collapsed to one space and a typographic quote read as a straight one, is not taken, and the plain-text question is asked again; so is a reason that only restates the answer, which `decision-register-format.md` §2 rules out as no reason at all. **That a copied passage is the customer's reason, and not some other sentence of theirs, is a reading no test can make**, so the pick is recorded rather than trusted: the reconciliation record names every row taken through *Correct it* with the row the reader returned, the corrected `chosen` and reason — or `statement` — and where in the canonicalised review each copied passage sits, so a later reader can check it against the review, as a re-point below is recorded. A corrected row with no reason takes the missing-reason picker below as a *Confirm* on a `not stated` candidate does. *Reject* asks in plain text why there is no decision to freeze; neither is read from the bare selection.
+*Correct it* asks in plain text for the row that does match the quotation: its `chosen` and its reason. **The operator never writes the customer's words, in either field.** `chosen` is one of the options the question, the assumption or the finding put, or of the fixed pair, or — where the row misread an answer outside them as one of them — the customer's own words for that answer, written in the marked outside-the-options form below; the reason is the customer's own words for why, or `not stated` where the review states none. Every such word is **copied out of the canonicalised review** — the quotation, or the passage around it that carries the answer or its reason — and a copy the review does not hold, once every run of whitespace on either side is collapsed to one space and a typographic quote read as a straight one, is not taken, and the plain-text question is asked again; so is a reason that only restates the answer, which `decision-register-format.md` §2 rules out as no reason at all. **That a copied passage is the customer's reason, and not some other sentence of theirs, is a reading no test can make**, so the pick is recorded rather than trusted: the reconciliation record names every row taken through *Correct it* with the row the reader returned, the corrected `chosen` and reason — or `statement` — and where in the canonicalised review each copied passage sits, so a later reader can check it against the review, as a re-point below is recorded. A corrected row with no reason takes the missing-reason picker below as a *Confirm* on a `not stated` candidate does. *Reject* asks in plain text why there is no decision to freeze; neither is read from the bare selection.
 
 **A customer who explicitly declines to answer takes *Reject*, and the schema guarantees that case
 exists** (`${CLAUDE_PLUGIN_ROOT}/references/customer-review-schema.md` §5): the reader returns it as
@@ -1760,7 +1766,9 @@ file. The rule compares nothing — it keys on the review's name and the record'
 before the candidate is shown, save a missing requirement's, whose record the operator may have to
 name first (*A requirement the customer calls missing*). A candidate whose target no pass over this review froze anything for
 — every
-candidate onto it was rejected or sent back to the customer — is offered again. **A pass's list, here
+candidate onto it was rejected or sent back to the customer — is offered again, save one rejected as
+the customer's own refusal to answer, which that pass's record names: it is reported as declined
+already, with its words. **A pass's list, here
 and wherever an earlier reconciliation record's list is read** — the chain starts below among them —
 **excludes every entry a later pass's `- **Adopts:**` line names as not written**, whatever either
 pass's status: that id may since name another target's record (*A pass an interrupted run left is
@@ -1853,7 +1861,9 @@ the earliest record frozen against the target:
   found where an earlier reconciliation record lists it (less what a later pass names as not written,
   the same-review rule above), as *What changed* does every `[CD#n]`
   frozen, against the entry's round and position; or, on an entry holding neither, the record its `-
-  **Re-puts:**` line names. An entry whose last recorded state is another terminal disposition,
+  **Re-puts:**` line names; or, on an entry holding none of these whose `- **Rejected row:**`
+  requirement shares its chain (below), that requirement's live record, which is still no record of
+  the entry's own. An entry whose last recorded state is another terminal disposition,
   *split* or *re-tagged* (`/product-workflows:brd-interview`), is no longer a question anybody
   answers as it was put: its candidate is carried `unmatched`, and a typed answer can re-point it
   onto a question that stands (above);
@@ -2158,7 +2168,8 @@ strategic question, so no later strategic question covers it again (`/product-wo
 *Plan the sittings*).
 
 **The gate.** Any decision in the digest still unconfirmed when this phase would end → stop. A
-candidate skipped as already reconciled by the same-review rule is disposed and does not count; one
+candidate the same-review rule skips, as already reconciled or as declined already, is disposed and
+does not count; one
 the operator confirmed and the re-affirmation test then recorded is confirmed, a group member held
 takes ask-the-customer, and one whose live
 record reads `withdrawn`, or that answers a held entry whose requirement defects were all withdrawn
@@ -2266,7 +2277,7 @@ every field `decision-register-format.md` §1 defines:
 | `statement` | the decision, one sentence, as confirmed — on a target that is no question, a `[BR#n]`, a `[VD#n]` or a missing requirement, what the customer wants, as *Confirm every candidate* words it |
 | `options_considered` | what the package actually put in front of the customer, taken from the `[C]` question, the `[AS#n]`, or the escalated `[SR#n]` — in contract mode, which sends no package, the options the question set lists under the `[C]` question, what a package would put (`decision-register-format.md` §10) — never reconstructed from the answer, and never widened to take in an answer outside it. A `[C]` question put as yes or no, listing no options, records `["yes", "no"]`; an `[AS#n]`, which puts no options, records `["as assumed", "not as assumed"]`; an escalated `[SR#n]` records `["as the package states", "as the finding argues"]`; and a target that is no question records `["as the package states", "not as the package states"]` (`decision-register-format.md` §1) |
 | `chosen` | the customer's answer as the confirmed row maps it — an escalated `[SR#n]`'s, and one on a target that is no question, by *Confirm every candidate*'s mapping rules: one member of `options_considered`, or, where the customer answered outside them (*Confirm every candidate*), their answer quoted after the fixed marker `decision-register-format.md` §1 gives that case, in the quoting form it fixes for an answer spanning lines or carrying a `"` or a `\` — in contract mode, the option the operator named, or the passage after that marker (`decision-register-format.md` §10) |
-| `argumentation` | **the customer's own reason, quoted**, never paraphrased and never supplied; on a target that is no question, every row that gives the answer, quoted whole, a blank line between two (`decision-register-format.md` §2) — in contract mode, the passage the customer's document holds, verbatim, and nothing else (`decision-register-format.md` §10) |
+| `argumentation` | **the customer's own reason, quoted**, never paraphrased and never supplied; on a target that is no question, every row that gives the answer, quoted whole, a blank line between two, after the rows of an earlier record the `statement` keeps (*Confirm every candidate*; `decision-register-format.md` §2) — in contract mode, the passage the customer's document holds, verbatim, and nothing else (`decision-register-format.md` §10) |
 | `evidence` | the `[CG#n]`/`[DG#n]` the question was put against, as the question set recorded them — for a `[C]` candidate, the ids on the answered question's `- **Findings:**` line in `interview/customer-questions.md` and nothing else in the entry, whose context may name other findings (`/product-workflows:brd-interview`, *Hold every `[C]`*); an entry written before 3.7.0 carries no such line, and its findings are read from its prose where it names them; for an `[AS#n]` candidate, none, since an assumption's `evidence` holds no finding id (`decision-register-format.md` §7) — an id its why-no-evidence prose mentions is never copied; for an escalated `[SR#n]`, the `[CG#n]` and `[DG#n]` ids of its `rests_on`, never a `[VD#n]` or an `[AS#n]` it names; and on a target that is no question, `[]`. `evidence: []` where what is read recorded none, never omitted (`decision-register-format.md` §1), and never `[]` because a line that was there could not be parsed. **On a record taken `applied`, `[]`**: it rests on the decision its `applied_from` names and on no finding of its own (§1), so the will-change rule below never fires on it |
 | `defects` | the `[CDF#n]` the answered position turns on, as the `[C]` question, the `[AS#n]` or the escalated `[SR#n]` recorded them; omitted when none. Never in `evidence` (§1), and **never minted here** — `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` makes `/product-workflows:brd-interview` the log's only writer, so this phase carries an existing id forward and writes no entry |
 | `settles` | every `[DEF#n]` on the answered `[C]` question's `- **Requirement defect:**` lines in `interview/customer-questions.md`, one line each, copied from those lines and from nothing else in the entry, whose context may name other `[DEF#n]`s (`references/decision-register-format.md` §1); omitted where the entry has no such line, and on a target that is no question. **Never inferred from the review**: which question an answer answers is already fixed by the round and position it cites, and the entry is the record of what that question was raised by or carries |
@@ -4298,14 +4309,14 @@ changed, why, which ids, and what still needs a human:
   and the record it was copied from, with whether the assumption's row in the review's section 8
   marks the acceptance contingent — a mark that changes nothing written; and where a `[CD#n]`
   answers an assumption carrying `conditional_on`, or re-decides a record carrying one, without
-  copying it, that value beside the `[CD#n]`'s own or beside its absence; every candidate rejected or sent back to the customer, with its reason — a group member held because its source was not frozen as the review gives it among them, with that source (*Confirm every candidate*, *An answer and the answers applied from it*); every candidate
+  copying it, that value beside the `[CD#n]`'s own or beside its absence; every candidate rejected, with *declined by the customer* and their words where they refused to answer, or else the operator's reason, and every one sent back to the customer, with its reason — a group member held because its source was not frozen as the review gives it among them, with that source (*Confirm every candidate*, *An answer and the answers applied from it*); every candidate
   skipped as
   *already reconciled* by the same-review rule, with the record in its chain that pass wrote and,
   where it is no longer the live record, the successor or withdrawal since; every candidate recorded
   as *already reconciled, re-affirmed by* `<review file>`, with the live `[CD#n]` it re-affirms
   (*Confirm every candidate*); every record adopted from an interrupted pass, with that pass's
   file and heading, and every listed entry it did not write (*Confirm every candidate*); every candidate the operator
-  re-pointed onto a question the package put, with the target the reader returned and the question
+  re-pointed onto another target, with the target the reader returned and the one
   named (*Confirm every candidate*); every row taken through *Correct it*, with the row the reader
   returned, the corrected `chosen` and reason, and where in the canonicalised review each copied
   passage sits (*Confirm every candidate*); every `[AS#n]` superseded; every
@@ -4992,8 +5003,9 @@ the rest of the review should be read; every torn write found (`decision-registe
 id or heading, with `/product-workflows:brd-interview` as the run that removes it, and every answer
 carried `unmatched` because it cited one; **every `[CD#n]` frozen**, with what it answers and its
 status — naming, for each the will-change rule bound, the `conditional_on` it wrote or that it held
-the record open — every candidate rejected or sent back to the customer with its reason, and every candidate
-the operator re-pointed onto a question, with the target the reader returned; every unfinished
+the record open; each requirement taken in that no `[BR#n]` holds, with that it is checked against no
+code and counted by nothing that counts rows; every candidate rejected or sent back to the customer with its reason, and every candidate
+the operator re-pointed onto another target, with the target the reader returned; every unfinished
 pass this run adopted, by file and heading, with every record adopted from it and every listed entry
 it had not written (*Confirm every candidate*), and every defect-log cell it found at an earlier
 `- **Resolved:**` line's value and wrote to that pass's later line's — a cut-off write, or a hand

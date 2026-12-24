@@ -574,10 +574,10 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
 - **Phase 4 — the confirmation gate.** No `[CD#n]` is written while any decision the reader returned
   is unconfirmed (`BRD_RECONCILE_UNCONFIRMED`). The run says first how many decisions it will put, and
   numbers them, since a walk cut short keeps nothing. Each question shows every row that gives the
-  answer, any other decision it pulls against, and what confirming it does. The four values are
+  answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
-  once you have said whether it is one an earlier review already had taken in. An
+  once you have said whether an earlier review already brought it. An
   `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
