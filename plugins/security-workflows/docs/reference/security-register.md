@@ -40,9 +40,9 @@ Which case you are in shows only after a merge, so under each move the report gi
 
 A run that changes the register writes one run record, and a second, small one where its preview cancels a finding's follow-up line, returning that finding to `fix`. A record holds:
 
-- `seq`, `at` (UTC), `by` (the specs repository's git `user.name`, or the name the run asks for where that is unset), `kind` (`scan`, `import`, `triage` or `verify`) and `role` (`dev` or `sec`);
+- `seq`, `at` (UTC), `by` (the specs repository's git `user.name`, or the name the run asks for where that is unset), `kind` (`scan`, `import`, `triage` or `verify`) and `role` (`dev` or `sec`), the second record's both its run's own;
 - `unit`, the key the run was addressed by, or `null`;
-- `scan`, the scan it recorded, with its commit, base, mode, scope — relative to the repository's top level, whatever directory the scan ran in — effort, whether it was verified, clean and covering, and whether the run read the places its report lists under a finding, or `null` on a triage;
+- `scan`, the scan it recorded, with its commit, base, mode, scope — relative to the repository's top level, whatever directory the scan ran in — effort, whether it was verified, clean and covering, and whether the run read the places its report lists under a finding, or `null` on a triage and on every second record;
 - `allocated`, `matched` and `again`: the new findings and the `[SEC#n]` each took, the possibly-same matches a person confirmed, and the findings the scan reported again, each with its file's git blob at the scanned commit, and each match or finding reported again with whether the sighting was **history** for that finding ([below](#how-a-finding-is-closed));
 - `not_reported`: the findings a covering scan did not report;
 - `decisions`: every status change, with its reason, evidence, owner, review-by date, links and whether it is confirmed;

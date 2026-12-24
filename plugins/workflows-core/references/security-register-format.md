@@ -47,10 +47,10 @@ One JSON object per record — a run that changes the register writes one, and a
 - `seq`: the register's next run number when the run planned. Two runs that recorded before either saw the other can share one, and the replay order stays total.
 - `at`: ISO-8601 UTC.
 - `by`: the specs repository's git `user.name`.
-- `kind`: `scan`, `import`, `triage` or `verify`.
+- `kind`: `scan`, `import`, `triage` or `verify`; the second, small record carries its run's own.
 - `role`: `dev` for a key run without `--triage` or `--verify-fixes` (the Dev's pre-merge scan, or an `--import` for a unit); `sec` otherwise.
 - `unit`: the key the run was addressed by, or `null`.
-- `scan`: the scan the run recorded, or `null` on a triage. It holds `folder`, `id`, `commit` (a commit id: a record holding anything else stops the register loading, with `REGISTER_UNREADABLE`), `date` (the commit's committer date), `base` (the commit it shares with the default branch, or `null`), `mode`, `scope` (relative to the repository's top level, §5 rule 2), `effort`, `verified`, `dirty`, `counted`, `complete`, `covering`, `id_version` and `listed`: whether the run read the places a report lists under a finding (§5 rule 1). A record without `listed` was written before they were read, and is replayed without them.
+- `scan`: the scan the run recorded, or `null` on a triage and on every second, small record. It holds `folder`, `id`, `commit` (a commit id: a record holding anything else stops the register loading, with `REGISTER_UNREADABLE`), `date` (the commit's committer date), `base` (the commit it shares with the default branch, or `null`), `mode`, `scope` (relative to the repository's top level, §5 rule 2), `effort`, `verified`, `dirty`, `counted`, `complete`, `covering`, `id_version` and `listed`: whether the run read the places a report lists under a finding (§5 rule 1). A record without `listed` was written before they were read, and is replayed without them.
 - `allocated`: each new finding's plugin ID, the `[SEC#n]` it took, and its file's `blob` at the scanned commit.
 - `matched`: each possibly-same match a person confirmed, with the file's `blob`, and `history`: whether the sighting was history for that finding (§5 rule 4).
 - `again`: each finding the scan reported again, with the file's `blob` and `history`, as for `matched`.
@@ -118,10 +118,10 @@ The follow-up line a weakness class raises for the product architect (PA), and i
 | `fixing` | Its follow-up, or its `/fix` prompt, is written |
 | `fixed` | Closed on evidence (§5 rule 2), or confirmed in triage where the scan proposes the closure (§5) |
 | `reopened` | Reported again after `fixed` |
-
-`fixing` and `reopened` are `register.py`'s own: a person's decisions file sets neither, nor `fixed` on a finding the plan does not propose closed, nor, in a `dev` run, one marked `via: moved` (§5); `commit` refuses each with `TRIAGE_INVALID`, and refuses an empty `--by`, the person deciding.
 | `false-positive` | "This is not exploitable." `evidence` names the `file:line` of the guard that defeats the exploit scenario |
 | `accepted-risk` | "This is exploitable, and we accept it." `owner` and `review_by` (`YYYY-MM-DD`) are set; past that date it returns to triage as review due |
+
+`fixing` and `reopened` are `register.py`'s own: a person's decisions file sets neither, nor `fixed` on a finding the plan does not propose closed, nor, in a `dev` run, one marked `via: moved` (§5); `commit` refuses each with `TRIAGE_INVALID`, and refuses an empty `--by`, the person deciding.
 
 A false positive overrules a finding Claude Security's three-voter panel confirmed, which is why it must carry evidence. A finding reported again with the same plugin ID stays a false positive, because its code is unchanged. A confirmed possibly-same match onto a false positive or an accepted risk is changed code, so it returns the finding to `open`, unless the same run decides it or the sighting is history for it (§5 rule 4).
 
