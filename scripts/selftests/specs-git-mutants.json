@@ -6058,10 +6058,18 @@
   {
     "id": "bcheck_bc_own_submodule",
     "group": "bcheck",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    stood = read(lambda: sb.rev(specs, \"HEAD\") if specs and sb.config(specs, \"submodule.recurse\", as_bool=True) == \"true\" else None)",
-    "new": "    stood = read(lambda: sb.rev(specs, \"HEAD\") if specs else None)",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        MOVED[root] = rev(root, \"HEAD\") if config(root, \"submodule.recurse\", as_bool=True) == \"true\" else None",
+    "new": "        MOVED[root] = rev(root, \"HEAD\")",
     "fails": "bc_own_submodule: submodule.recurse not-set"
+  },
+  {
+    "id": "hprep_moves_nothing",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    sb.MOVED = {}",
+    "new": "    sb.MOVED = {specs: sb.config(specs, \"submodule.recurse\", as_bool=True) and None}",
+    "fails": "hprep_not_offered:"
   },
   {
     "id": "bcheck_bc_own_submodule_said",

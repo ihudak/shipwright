@@ -1686,15 +1686,17 @@ def submodules_line(root, left):
 def submodules_named_after(specs, call):
     """<call>'s JSON, that of a subcommand that can move the checkout at <specs>, its print ended with submodules_line over
     what every switch, pull, merge and replay it made left behind, and with pre.submodules.gone over those that still stand
-    where the new commit holds none, read off HEAD's commit before it and after it; as it is where submodule.recurse is not set, where none is left behind, and where git cannot read which, since the call has
-    done its work by then."""
+    where the new commit holds none, read off HEAD's commit before the first of them (session-branch.py's _about_to_move) and
+    after the call; as it is where nothing moved, with no git call for it, where submodule.recurse is not set, where none is
+    left behind, and where git cannot read which, since the call has done its work by then."""
     def read(make):
         try:
             return make()
         except (NotRun, OSError):
             return None
-    stood = read(lambda: sb.rev(specs, "HEAD") if specs and sb.config(specs, "submodule.recurse", as_bool=True) == "true" else None)
+    sb.MOVED = {}
     out = call()
+    stood, sb.MOVED = next(filter(None, sb.MOVED.values()), None), None
     left, gone = read(lambda: sb.submodules_behind(sb.submodules_named(specs, stood, "HEAD"))) or ([], []) if stood else ([], [])
     lines = _load_module("specs_git_lines")
     for line in (submodules_line(specs, left), lines.fill("pre.submodules.gone", {"<path list>": lines.shown_list(gone)}) if gone else None):

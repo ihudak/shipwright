@@ -857,6 +857,21 @@ def _fetch_command(root):
                "" if here else " where this clone can be written, since nothing can be stored here"))
 
 
+MOVED = None  # while specs-git.py's submodules_named_after waits for a call: {root: _about_to_move's}
+
+
+def _about_to_move(root, args, env=None):
+    """Right before the first switch, merge, pull or read-tree of the checkout at <root>, where MOVED is kept: HEAD's commit,
+    or None where submodule.recurse is not set or git cannot say. So a call that moves nothing asks git for neither. A
+    read-tree on an index of the caller's own moves nothing."""
+    if MOVED is None or root in MOVED or args[0] not in ("switch", "merge", "pull", "read-tree") or env and "GIT_INDEX_FILE" in env:
+        return
+    try:
+        MOVED[root] = rev(root, "HEAD") if config(root, "submodule.recurse", as_bool=True) == "true" else None
+    except (NotRun, OSError):
+        MOVED[root] = None
+
+
 def _move_from(root, args):
     """What `git <args>` starts from, where it is a switch, a merge or a pull: (HEAD's commit, the ref HEAD names or None, the
     paths to leave alone, whatever becomes of them: those changed, missing or untracked before it, an ignored file and one
@@ -1164,6 +1179,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
     such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. What a
     switch that failed left is put back (_move_ended)."""
+    _about_to_move(root, args, env)
     before = _move_from(root, args)
     twice = args[:1] in (("ls-tree",), ("cat-file",)) and not all(a.isascii() for a in args)
     try:
@@ -3469,6 +3485,7 @@ def bring_changed(root, seconds, refs):
 def git_bounded(root, seconds, *args, bring=False, settings=()):
     """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
     pull or a merge that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
+    _about_to_move(root, args)
     before = _move_from(root, args)
     try:
         r = (_pulled(root, seconds, args[-1]) if args[0] == "pull"
