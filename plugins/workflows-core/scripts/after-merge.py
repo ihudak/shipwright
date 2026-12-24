@@ -3693,6 +3693,14 @@ sg._run_capped = lambda seconds, argv, env: None if "ls-tree" in argv else cappe
         _same((entry["stayed"], _out(tmp, part, "branch", "--show-current"), [x for x in said if "fatal" in x or "ls-tree" in x]),
               (want, FEAT if want else "main", []), "a treeless clone, %s: %s" % (name, want or "moved, as any other"))
     check(entry["way"] == "see that origin can be reached", "and the way on where origin gave nothing: %s" % entry["way"])
+    item, part = treeless("cut", False)
+    said, down = [], os.path.join(tmp, "ssh-down")
+    entry = _settle(tmp, item, said=said, patch="real = m._pull\ndef pull(*args):\n    open(%r, 'w').close()\n    return real("
+                                                "*args)\nm._pull = pull" % down)["repos"][0]
+    os.unlink(down)
+    check(entry["stayed"].startswith("git refused the switch to main") and _out(tmp, part, "branch", "--show-current") == FEAT
+          and not any("cannot be told" in x or "lineage.py" in x or "broke the move off" in x for x in said), "where origin goes "
+          "away between, git cannot begin, and no more is said than that: %s" % said)
     _gh_says(tmp, fail=True)
 
     # The pointers of a specs repository's folder, brought by a commit whose trees or files the clone does not have.
