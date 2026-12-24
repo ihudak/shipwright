@@ -91,8 +91,8 @@ second positional token is refused (Phase 0 step 1, `SPECIFY_ONE_ADDRESS`).
      instead, once beside its offers, since this remedy reads no slice's specification,
      `That run revises a specification already on the default branch, and stops with UPDATE_SPEC_NO_BASE on a slice holding none there — on a specs tree that is no git repository, on every slice — or, where only the slice's Epics hold theirs, with UPDATE_SPEC_EPIC_SPECS_ONLY, naming each.` Do **not** name
      `/product-workflows:brd-split <BRD-KEY>`: the slices exist, and on a parent whose ledger is
-     fully allocated that run carves only what the parent put off (`commands/brd-split.md` Phase 0
-     step 9a).
+     fully allocated that run carves only what the parent or one of its slices put off
+     (`commands/brd-split.md` Phase 0 step 9a).
    - **No slice at all** — `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` is the run that
      carves one, walking every row still `unallocated` and always confirming at least one slice (its
      Phase 2). **Two conditions travel with that offer**, in its own text, because this command holds

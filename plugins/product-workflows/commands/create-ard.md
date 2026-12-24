@@ -168,8 +168,8 @@ this stage). Zero external calls.
      every slice and offer `/product-workflows:create-ard <SLICE-KEY>` once per slice, and print
      beside the offers, since this remedy reads no slice's ledger: `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (coverage-ledger-format.md §5).` Do **not** name
      `/product-workflows:brd-split <BRD-KEY>`: the slices exist, and on a parent whose ledger is
-     fully allocated that run carves only what the parent put off (`commands/brd-split.md` Phase 0
-     step 9a).
+     fully allocated that run carves only what the parent or one of its slices put off
+     (`commands/brd-split.md` Phase 0 step 9a).
    - **No slice at all** — `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` is the run that
      carves one, walking every row still `unallocated` and always confirming at least one slice (its
      Phase 2). **Two conditions travel with that offer**, in its own text, because this command holds

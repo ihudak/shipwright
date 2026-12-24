@@ -75,7 +75,7 @@ the name is what follows `origin/`. Before any command names it, the name must m
 `origin/refs/remotes/origin/<name>`, a revision git rejects, and in the other two it turns a diff
 against the local branch into one against the remote.
 A remote that renamed its default branch leaves this clone's `origin/HEAD` naming the old one, whose
-own ref stays, since 2a's fetch deletes none; so origin is asked first. A clone made before the rename
+own ref stays, since neither fetch deletes one; so origin is asked first. A clone made before the rename
 keeps the old branch locally too. So resolve the name after 2a's or 2b's fetch, whichever runs, just
 before the first command that uses it, and check it against the form it goes into:
 - **In `origin/main`**, the name so taken counts only where
@@ -158,7 +158,7 @@ names it. Where it fails, stop: say that the name holds a character this command
 suggest checking the branch out and running `/prose-review-docs` on its files.
 
 ```bash
-git -C '<top>' fetch origin 2>/dev/null || echo 'FETCH FAILED'
+git -C '<top>' fetch --no-prune origin 2>/dev/null || echo 'FETCH FAILED'
 git -C '<top>' fetch origin '+refs/heads/<branch>:refs/remotes/origin/<branch>' 2>/dev/null || echo 'BRANCH NOT FETCHED'
 git -C '<top>' -c core.fsmonitor=false diff 'origin/main...origin/<branch>' --name-only -- '*.md'
 ```
