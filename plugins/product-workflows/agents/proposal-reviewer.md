@@ -64,8 +64,9 @@ need: `grounding/code-grounding.md`, `grounding/design-grounding.md`, `decisions
 `code-defect-log.md` (optional — a package whose decisions turn on no code defect legitimately has
 none), `prd.md`, `ard.md`, `specification.md`, each
 `EPIC-*/epic.md` and `EPIC-*/specification.md`, `interview/round-<N>.md`,
-`interview/customer-questions.md`, each `self-review-<YYYYMMDD>.md`, and `coverage-ledger.md` at its
-root, which check 9 reads. **An input absent from
+`interview/customer-questions.md`, each `self-review-<YYYYMMDD>.md`, and, on an umbrella,
+`coverage-ledger.md` at its root and each slice's `coverage-ledger.md`, `proposal.md` and `prd.md`,
+which checks 1, 2, 6 and 9 read. **An input absent from
 `Sources:` is one the run did not price** — read it as missing, never look for it beside the
 proposal. **The ledger's presence is not
 what tells check 9 it applies** — a `PRD-` slice carries one of its own, written by `/brd-split` — so
@@ -78,6 +79,10 @@ tier floor for the brief; a first run for the anchor) — their absence is repor
 check 3 respectively, never refused.
 
 ## 1. Evidence
+
+**On an umbrella** (check 9's test) there is no `[ED#n]` to resolve: a `<SLICE-KEY>/[ED#n]` stands
+in that slice's `proposal.md` under `Sources:` with the hours the line gives, and an `[ED#n]`
+without a slice key, outside the changelog, is a **BLOCKER** (§14).
 
 Every `[ED#n]` row in §4 section 4, save one marked `Withdrawn` (§4.1), cites at least one identifier
 from §8's closed three-class set —
@@ -135,11 +140,19 @@ header, in a quotation or in a list is read by no script: two that differ are a 
   share given in per cent, a sum in developer-days.
 - **Any section arguing in another unit** — section 22 in developer-days against an hours row — is
   multiplied out against the row it feeds.
-- *(Umbrella runs only — the same folder-kind test as check 9.)* **The umbrella's own totals
-  reconcile to its included slice rows plus its own named adjustments** (§14) — never a bare sum of
-  the slice rows. The umbrella carries one row per included slice (hours, range, tier, confidence) plus
-  whatever it names as an adjustment on top of them; a total that merely sums the slice rows has
-  silently dropped an adjustment.
+- *(Umbrella runs only — the same folder-kind test as check 9.)* Each line of the slices' table is
+  the total row of that slice's landed proposal, figure for figure, with its hours by grade and its
+  tier; no line gives a slice one grade as a whole. The programme's own packages price no work a
+  slice's line holds: a discovery, test or release package that says it stands for the slices' own
+  is a **BLOCKER**. Each deduction names its slice and package, and the deductions from one package
+  together are no more than its hours, nor those from one driver's part of it more than that part.
+  The deductions and the list of shared work answer each other: each ruling that takes hours off has
+  one line for each package it names, with its hours, and each line is one ruling's; else a
+  **BLOCKER**. A requirement a slice no longer builds that a story of its `prd.md` under `Sources:`
+  still carries has its note under the table; a note without such a story is no finding, since the
+  run read the PRD as it was priced. Every group of shared work the list holds has a ruling, and
+  section 15 says what this reading cannot find (§14). An umbrella has no bridge: its table
+  *Programme* stands in that place.
 
 A mismatch in any of the above is a **BLOCKER** unless this check itself names it a
 **RECOMMENDATION** (the no-reason band deviation).
@@ -151,7 +164,9 @@ No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision witho
 of the anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1).
 Diff every package's Expected hours and grade against the anchor; a moved figure with no changelog
 row, or an id lost or used again, is a **BLOCKER**. Where the line reads `--redo`, *worked out again
-at the operator's word* is cause enough. On a first revision this check is `N/A`, said as such.
+at the operator's word* is cause enough. An umbrella has no `[ED#n]` of its own (§14): those of one
+an earlier release wrote are gone with one row of the changelog, and are no lost id. On a first
+revision this check is `N/A`, said as such.
 
 ## 4. Policy
 
@@ -188,8 +203,9 @@ at tier ≥ 2 for a reason other than the operator's own `--no-brief`, is a **BL
 
 **On an umbrella the ladder is not re-graded at all** (§5 grades no `BRD-` container off it) —
 decided by the same folder-kind test as check 9, the directory prefix. Read instead the tier in
-each included slice's own `proposal.md` header, under `Sources:` — the included slices being those the umbrella's row
-set names, each an immediate subdirectory of `Sources:` whose `brd-link.md` names this BRD
+each included slice's own `proposal.md` header, under `Sources:` — the included slices being those
+the umbrella's table of slices names, each an immediate subdirectory of `Sources:` whose
+`brd-link.md` names this BRD
 as `parent:` (the positive test `commands/brd-proposal.md` Phase 2 enumerates by — never a name
 match), matched to its row by the `key:` that `brd-link.md` records — and confirm the umbrella's
 printed tier is their minimum and that it prints the mix behind it (§14); then apply the brief rule
@@ -202,7 +218,8 @@ guessed at.
 ## 7. Brief agreement, in both directions
 
 Check both directions independently. **Every figure `proposal-brief.md` repeats matches
-`proposal.md` exactly** — the naive baseline, the largest driver's stated share, any hours figure; a
+`proposal.md` exactly** — the naive baseline, the largest driver's stated share or, on an umbrella,
+the slices' lines of section 4, any hours figure; a
 repeated figure that disagrees is a **BLOCKER**. **And every item §10's rows 2–6 require reaches the
 brief**: every §12 correction row, every re-estimate gate's deliberately-unpriced item (§8), every
 dependency §4 section 13 records for week 1, and any requirement the register and the grounding
@@ -227,14 +244,17 @@ carries a ledger of its own and a slice's `brd-link.md` asserts `kind: brd`, so 
 this check on every BRD-route slice proposal and file BLOCKERs against a coverage statement a slice
 proposal never carries. Where the folder resolved without a prefix, answer it by the positive-evidence
 test in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.1. On a `PRD-` slice this check
-is `N/A`, and so it is where `Sources:` holds no root ledger at all. Read the root ledger under `Sources:` and
-independently classify every row into the four classes
-`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 fixes, over the six dispositions
-`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3 defines: `covered-by` an included
-slice, `covered-by` an excluded slice, still `unallocated`, or terminal. Reconcile the umbrella's own
-coverage statement against that independent classification, and confirm every excluded slice's
-requirements are enumerated by identifier rather than by slice name alone. A coverage statement the
-ledger does not support, or an excluded slice's requirements left unenumerated, is a **BLOCKER**.
+is `N/A`, and so it is where `Sources:` holds no root ledger at all.
+
+Read the root ledger and every slice's under `Sources:`, and count each row by
+`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, the included slices' `prd.md` and
+`proposal.md`, its sections 20 and 21, beside them, before you read the document's own counts. No
+script reads a requirement, so nobody else holds these counts. The seven counts, N, the number
+replaced by another, each requirement listed under its count with its words and its reason, each
+part named as left out, each slice left out named with what it needs, and the sentence on a
+requirement added in a review: each that differs from yours is a **BLOCKER**. A requirement a slice
+rejected, deferred, left out of its PRD or does not price, and the document calls priced, is the one
+this check exists for.
 
 ## 10. Identifier form
 
@@ -244,8 +264,9 @@ artifact carries it (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §11)
 against an identifier for looking unlike the plugin's own.
 
 For every requirement identifier cited in either artifact — most densely in §4 section 21's
-traceability table — trace it back to the source artifact it names (`prd.md`, `ard.md` or
-`specification.md` under `Sources:`, or the customer's own document) and confirm the form matches what that source
+traceability table — trace it back to the source artifact it names (`prd.md`, `ard.md`,
+`specification.md` or `coverage-ledger.md` under `Sources:`, or the customer's own document) and
+confirm the form matches what that source
 carries it in, and that a requirement id cited from `prd.md` is live there — one marked `Superseded by`
 or `Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
 plugin's own bracketed form is a **BLOCKER**. `[WP#n]` and `[ED#n]` are the plugin's own minted
@@ -368,10 +389,11 @@ notes: |
 - NEVER skip a check silently. Report all eleven passes, including an `N/A` with its reason (check 3
   with no anchor, check 7 or check 9 where the artifact each gates does not exist in this run).
 - NEVER let check 9 leak into any other check. Every other check is worked the same way on a `BRD-`
-  umbrella's proposal as on a `PRD-` slice's — apart from check 9, three places in this file read a
-  check differently on an umbrella, and each says so where it stands: check 2's final bullet, check
-  6's umbrella paragraph (§5 grades no umbrella off its ladder, so check 6 reads the included
-  slices' tiers instead), and check 10's success-measure paragraph.
+  umbrella's proposal as on a `PRD-` slice's — apart from check 9, these places read a check
+  differently on an umbrella, and each says so where it stands: check 1's opening, check 2's final
+  bullet, check 3's sentence on drivers, check 6's umbrella paragraph (§5 grades no umbrella off its
+  ladder, so check 6 reads the included slices' tiers instead), check 7's clause on section 4, and
+  check 10's two paragraphs on a slice's live requirements and success measures.
 - NEVER return an empty findings list without the per-check account Process step 6 requires.
 - NEVER raise a finding against the `<!-- priced-against … -->` comment that ends a proposal, nor
   count it against §4's or §10's section set. It is machine data the producing command writes and

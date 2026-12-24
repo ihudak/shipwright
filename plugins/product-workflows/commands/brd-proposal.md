@@ -1,6 +1,6 @@
 ---
 name: brd-proposal
-description: "Writes the programme effort proposal for a BRD container by rolling up its slices' own proposals, first saying whether the umbrella on disk is still current: walks each slice to a recommendation (price it, exclude and disclose it, re-run a stale one, include a current one), adds cross-slice effort no slice priced, flags work two slices priced from one finding, and takes peak concurrency from the schedule rather than summing FTE. Optional and ungated, BRD route only; carries no money for human hours, and nothing on the build ladder reads it."
+description: "Writes the programme effort proposal for a BRD container by rolling up its slices' own proposals, first saying whether the umbrella on disk is still current: walks each slice to a recommendation (price it, exclude and disclose it, re-run a stale one, include a current one), adds the work across slices, asks about work two slices both priced, counts what became of every requirement, and lets a script add up the total. Optional and ungated, BRD route only; carries no money for human hours, and nothing on the build ladder reads it."
 allowed-tools: Read Edit Write Bash Glob Grep Task Skill
 disable-model-invocation: true
 ---
@@ -1070,8 +1070,9 @@ that file describes the archived revision and not this one.
 
 1. **Structural pre-lint.** Run the deterministic checks in
    `Skill(skill: "workflows-core:reference", args: "pre-lint")` against both artifacts this run wrote:
-   its **Universal checks**, **identifier integrity** over the umbrella's own `[WP#n]` and `[ED#n]`
-   series, and **required-section presence** against §4's and §10's section sets. **Its *Auto-link
+   its **Universal checks**, **identifier integrity** over the umbrella's own `[WP#n]` series, a
+   `<SLICE-KEY>/[ED#n]` being that slice's, and **required-section presence** against §4's and §10's
+   section sets. **Its *Auto-link
    collision* check does not run here**, that section being scoped to PRD, ARD, threat-model and Epic files, and
    `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §11 records why the exclusion is deliberate
    rather than an oversight to be corrected. Advisory — surface every finding, inline-fix the
@@ -1082,12 +1083,64 @@ that file describes the archived revision and not this one.
    checked here too** (§8): for every `[VD#n]` and `[CD#n]` either artifact cites, read the sentence
    citing it, and inline-fix any that names the customer as the decider of a `[VD#n]` or the delivery
    team as the decider of a `[CD#n]`.
-2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model). **It is the same reviewer the sibling dispatches, unchanged** — its
-   check 9 (Coverage) applies on this run and is `N/A` on a slice's, its check 2 carries an
-   umbrella-totals relation for the same reason, its check 6 reads the included slices' tiers in
-   place of a ladder that grades no umbrella (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md`
-   §5, §14), and its check 10's success-measure trace is `N/A` here; nothing else in that agent
-   narrows a check to an umbrella:
+
+   **The tables are added up here too** (§14 rule 5):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --umbrella --proposal "<the resolved folder's absolute path>/proposal.md" --slices "<the directory>"
+   ```
+
+   `<the directory>` is Phase 6 step 1's. An entry of `unread` is a table that is not in its form:
+   write it so. An entry of `mismatches` is put right in this order, and the script run again after
+   each step, until both lists are empty:
+
+   - **An entry in column *Slice*** is settled by the run's own list of slices, as Phase 3 and Phase
+     6 step 1 left it, and never by the record alone. A slice on the list gets the line a table
+     lacks, one that is not loses its lines, and where the tables follow the list and the record
+     does not, the record is stamped again with the right `--excluded` and no line is touched. Where
+     the script says that no line can be held to a slice, see first that `<the directory>` is the
+     one Phase 5 landed, and whole; where it is, this document is not at fault, and the slice takes
+     the two outcomes of Phase 6 step 1, the entry quoted, an exclusion there taking the run back to
+     that step.
+   - **A line of the slices' table, or of the baselines, is never put right here**: it is copied
+     again from what `figures` prints for that slice, *Hours by grade*, *Drivers* and *Largest
+     driver* with it. A role a slice carries and the tables have no column for gets its column in
+     all of them.
+   - **A deduction** whose *From* names no slice or no live package, or whose hours its other
+     figures do not bear out, takes what its ruling names, its figures from `--deduct` again.
+     Deductions above a slice's line, or above what a package holds, are first held to the list of
+     shared work: a line that is no ruling's own goes, and where two rulings meet there, the
+     question is which stands (Phase 6 step 4). Where *Less shared work* takes hours off and no
+     table of deductions was read, the table is written in its form, each line from `--deduct`, and
+     the row is 0 only where no ruling takes anything off.
+   - **The umbrella's own packages and every total**: a figure is put right in the total, never in a
+     cell it adds up; a Low, a High, a range or a tier that is not what the figures it rests on give
+     takes the `computed` one, §4.1's decimal added; an entry that names a row comes before a
+     `Total`, and the table *Programme* last. An entry whose `computed` is null gives no figure to
+     copy, and its `what` says which two things disagree.
+
+   An entry of `deviations` needs its reason in section 7, and one that is `narrower_than_allowed`
+   is graded lower or widened, save a High package whose reason says that it is time-boxed. A figure
+   put right is put right wherever either artifact repeats it. This is no advisory finding: **the
+   run does not go on to the review, nor hand off, while either list holds an entry.** The call
+   failing — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+   **What the customer must not meet is looked for here too** (§11):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<the resolved folder's absolute path>/proposal.md"
+   ```
+
+   with the brief's path after it where this run rendered one. Read the groups of six classes,
+   `slash-command`, `section-sign`, `reference-citation`, `plugin-root-path`, `agent-or-skill` and
+   `plugin-name`, whose `certain` is true, less those whose `lines` all lie in the `priced-against`
+   record: reword each sentence. Leave the other classes: a dependency numbered D3 reads there as a
+   decision row. It finds none of §11's words and no self-review's file name, so read both artifacts for
+   those as well. Advisory: where the call fails, say in the final report that the words were read and
+   not scanned. Run it again after the last inline edit.
+2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model). **It is the same reviewer the sibling
+   dispatches, unchanged**; a check that reads an umbrella otherwise says so itself, and the agent's hard rule
+   on check 9 names each such place (§14):
 
    → Agent (subagent_type: "product-workflows:proposal-reviewer", model: `<review_model — §2 Opus chain, equal to proposal-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
      > "Review the effort proposal:
@@ -1136,8 +1189,10 @@ that file describes the archived revision and not this one.
 
 **After the last inline edit to `proposal.md` — a triage fix, or an edit a later prompt asked for —
 run Phase 8's `stamp` once more** with the same record file and `--excluded`, so no edit carries a damaged record into the
-handoff; `{"written": true}` there is reported beside the edit that caused it. **After the last
-inline edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
+handoff; `{"written": true}` there is reported beside the edit that caused it. **Before that stamp
+run step 1's `figures` once more, by the same rule**: a figure an edit left wrong is put right and
+named in the final report, and Phase 11 is not reached while one disagrees. **After the last inline
+edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
 decision-attribution check too**, over every sentence an inline edit wrote or changed in either
 artifact — an edit made after the review is read by no reviewer, so this is the only check it gets.
 
@@ -1166,7 +1221,8 @@ removes it.
 **First — once the unspent re-review offer Phase 10 names is settled, taken, declined or never made,
 any re-review it dispatched triaged, and every edit Phase 10's reviews led to applied — remove the
 landed copies' directory** (Phases 3 and 5), `command rm -rf -- "<the directory>"`: no step from here
-on reads a copy. On a specs tree that is no git repository neither phase made one.
+on reads a copy. On a specs tree that is no git repository neither phase made one: there, remove the
+record file Phase 5 made, `command rm -f -- "<the path it printed>"`.
 
 Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
@@ -1198,8 +1254,7 @@ name that rule wrote for it —
 `title: <BRD-KEY> Programme effort proposal <YYYYMMDD>`, `inputs_read` = the files Phase 0 step 3's
 *Record what the run reads* noted, and `body_facts` = the slices included and
 the slices excluded, each by key; the umbrella tier with the slice that set it and the tier mix; the
-`[WP#n]` count and the total expected hours with its summed range; every named adjustment and what it
-came to; the coverage proportion and the count of requirements left unpriced; the `proposal-reviewer` verdict with its version line and every finding left open (`workflows-core:escalation-rules`, *A recorded verdict names the version it was taken against*); and whether a rationale brief was rendered. Emit its §4.1 outcome line in the final report.
+`[WP#n]` count and the total expected hours with its summed range; the slices' total, the programme's own hours and what came off, with each group of shared work and its ruling; the seven coverage counts; the `proposal-reviewer` verdict with its version line and every finding left open (`workflows-core:escalation-rules`, *A recorded verdict names the version it was taken against*); and whether a rationale brief was rendered. Emit its §4.1 outcome line in the final report.
 
 ---
 
@@ -1224,9 +1279,8 @@ verbatim*).
 
 **`<SLICE-KEY>` is never a slice on Phase 3's *Land it* row**: for each such slice print, beside
 the array, `<its KEY>'s re-priced proposal is not on the default branch yet — land its handoff, then
-re-run the umbrella`, so no pricing run is repeated. **Drop the second option where the readiness
-walk flagged nothing else** — no slice excluded, none stale but those to land, none the walk
-recommended pricing first. Two options remain, which is the minimum `AskUserQuestion`
+re-run the
+umbrella`, so no pricing run is repeated. **Drop the second option where the readiness walk flagged nothing else** — no slice left out that holds a merged `prd.md`, none stale or unreadable but those to land, none the walk recommended pricing first. A slice without a merged `prd.md` is none for this option: print beside the array what it needs first, as the walk did. Two options remain, which is the minimum `AskUserQuestion`
 requires, and the third then reads as the standing re-run offer it is: the umbrella is recomputed
 from whatever the slices hold on the day it is run. Nothing is ever added beyond the three above, and
 no option's wording is adjusted.
@@ -1238,8 +1292,8 @@ Guidance only — never auto-invokes another command. Per `Skill(skill: "workflo
 The resume pointer is written in the terminal cost phase (Phase 13), per
 `workflows-core:session-hygiene` §1 — this block prints the guidance only.
 
-- **Re-running the umbrella once a re-priced slice lands?** → run **`/compact`**; the slice row set
-  and the coverage classification are still worth keeping.
+- **Re-running the umbrella once a re-priced slice lands?** → run **`/compact`**; the slices' lines,
+  the rulings on shared work and the coverage counts are still worth keeping.
 - **Moving to another BRD?** → run **`/clear`**; both artifacts are on disk and the next run reads
   them from the specs repo, not from this session.
 - Consider **`/rename <BRD-KEY>-<slug>-pm`** so you can find this session later.
@@ -1343,16 +1397,17 @@ paths, or their skip lines, and the `Specs repo:` line.
 Otherwise:
 the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held no
 umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for each included slice; **the umbrella's readiness tier, the slice that
-set it, and the full tier mix**, with the confidence ceiling that tier sets; the row set's totals and
-**the programme's expected hours with its summed low and high** (hours, never money), each named
-adjustment shown separately rather than absorbed — umbrella effort, every de-duplication deduction
-with the finding identifier that produced it, and the sequencing result with its peak concurrency;
-every de-duplication flag the operator kept as two pieces of work, with the reason; **what the
+set it, and the full tier mix**, with the confidence ceiling that tier sets; the slices' lines and
+their total, the programme's own packages, what came off, and **the programme's expected hours with
+its summed low and high** (hours, never money); every group of shared work with its ruling, those
+taken over from the prior revision apart, or that none was found; peak concurrency; that `figures`
+found nothing in disagreement on its last run, and each figure it had put right before; every
+inclusion taken against the walk's recommendation, and every note a line carries; **what the
 container-level defect sweep found** — every candidate confirmed and every one rejected, or that it
-found nothing, which is the ordinary outcome; **the coverage
-proportion and the count of requirements the umbrella does not cover, by class** — excluded slice,
-still `unallocated`, or terminal — with the enumeration itself in §4's coverage statement; whether the
-resolved folder held a root ledger at all, and, where it did not, that no proportion is claimed; the
+found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
+priced* with its reason, and each row whose slice's ledger and PRD disagree; every slice left out,
+with what it needs first — for one that has not landed, the merge of its split; whether the resolved
+folder held a root ledger at all, and, where it did not, that no count is claimed; the
 umbrella `[WP#n]` set with each package's confidence grade, and every band that deviates from §6's
 default for its grade with its direction and recorded reason; **whether a rationale brief was rendered
 and, when it was not, which of the two reasons applied** — the tier, or `--no-brief` — and, where a
