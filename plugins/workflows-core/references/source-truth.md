@@ -304,7 +304,7 @@ marker explaining the gap. See §7 for the marker format.
   `technique: "no-source-evidence"` — never silently emit unverified
   user-visible claims.
 - Reviewer severity rule: a customer-visible option / label / count
-  that does not appear in the source is **BLOCKER**, not CONCERN —
+  that does not appear in the source is a **BLOCKER**, never a lower grade —
   unless an intentional-discrepancy marker is present (§7).
 - Bug-report draft destination is the same PRD folder used for
   the release-notes draft (auto-discovered by the orchestrator at

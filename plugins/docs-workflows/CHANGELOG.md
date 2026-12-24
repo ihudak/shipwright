@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.63.2] — 2026-12-24
 
-Known defects, batch K5. With `workflows-core` 1.144.1; nothing stops where one side lags. None of it has been run live.
+Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
 
 ### Security
 

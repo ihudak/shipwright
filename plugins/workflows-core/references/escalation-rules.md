@@ -116,7 +116,7 @@ above … There is no fourth disposition and no 'skip on my own judgement' path 
 | the `engagement_model` picker | `time-and-material` / `fixed-price` | `/product-workflows:prd-proposal` Phase 2, over the two shapes `product-workflows:proposal-format` §4 sections 16–18 fixes; `/product-workflows:brd-proposal` re-asks the same question over the same committed profile |
 | the conflicting-answer picker | freeze this candidate / keep the earlier one / ask the customer — the one not frozen set aside as a conflicting answer, never a second freeze | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
 | the `/conformance` decision picker, with its PRD-run confirm form, its stale-entry form, its cluster form and its mitigation forms | `fix-code` / `amend-document` / `accept`; on the stale-entry form, mark it resolved or keep Dev's decision; on the cluster form, one of the three for every item of the cluster, or *Split* into a question per item, or a typed `Cancel`, which ends the run as the array's *Cancel* does; on a mitigation's forms, the same less `accept`, on every form and from free text — an answer that would accept, keeping or confirming Dev's `accept` included, is normalised into no option and asked again — never a fourth decision | `/dev-workflows:conformance`, *The walk* |
-| the plan-conflict ruling picker | the finding governs and the plan is revised to it / the fix is applied and the plan text kept, the deviation logged — the two rulings a `review-fixer` `DEFERRED — plan-conflict` finding waits on; never a third | `/dev-workflows:implement`, Phase 3B step 7's review-fixer sub-step |
+| the plan-conflict ruling picker | the finding governs and the plan is revised to it / the fix is applied and the plan text kept, the deviation logged; in `/fix`, the finding governs and is fixed / the brief governs and the finding stays as it is, recorded as accepted — the two rulings a `review-fixer` `DEFERRED — plan-conflict` finding waits on; never a third | `/dev-workflows:implement`, Phase 3B step 7's review-fixer sub-step; `/dev-workflows:fix`, Phase 6, *Fix the survivors* |
 | the contract-answer confirmation picker, with its two-option re-read form for an entry a `--contract @<record>` run takes from a record already on file | `confirm` / `correct` / `drop` — *Correct it* asks for the shown item to re-enter, and the entry is put again; on the re-read form, `confirm` / `leave`; on either, a typed `cancel`, which aborts the walk with nothing written, as the walk's preamble names it in each question's text; never a freeze of an entry not confirmed as shown, and never another outcome | `/product-workflows:brd-reconcile`, *Contract mode* |
 
 **The eighth is the one whose value is re-read as configuration by later runs of the same commands**,
@@ -600,7 +600,8 @@ in a question of its own, as *A decision a finding needs — one question per fi
 after the offer is answered, whatever the answer, *Go on without applying them* included, since each
 question carries its own *Leave it open*; and where no finding whose fix is only an edit is open, no
 offer is made and those questions alone are asked. In the asking set the offer's own text says that
-each such decision follows as a question of its own. Every other command records such a finding where
+each such decision follows as a question of its own. Every other command — save `/fix`, which asks
+about a `BLOCKER` or `MAJOR` its fixer defers as soon as it does (its Phase 6) — records such a finding where
 *A finding left open that needs a decision is recorded in the artifact* (below) names the command, and
 otherwise lists it in the final report and the pull request.
 

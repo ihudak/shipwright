@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.144.1] — 2026-12-24
+## [1.146.0] — 2026-12-24
 
-Known defects, batch K5. With `dev-workflows` 4.79.2, `product-workflows` 3.111.2, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
+Known defects, batch K5. With `dev-workflows` 4.80.1, `product-workflows` 3.112.1, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
 
 ### Security
 
@@ -18,6 +18,22 @@ Known defects, batch K5. With `dev-workflows` 4.79.2, `product-workflows` 3.111.
 - **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a lineage check, a list of changed files or a merge request then showed the name wrong, or the script ended with an error. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
 - **A scan no longer asks about a clone where the only uncommitted change is a walkthrough or a capture record**, and *Stash changes* leaves such a file where it stands. In a repository that holds the code and its documentation, these files are what a person answered in `/docs-verify` or `/docs-capture`; the stash took them out of sight, and the next run asked for all of it again.
 - **Beside a tag, or a branch of yours, named `origin/<name>`, a run reads `origin`'s branch** where it looks for the branch of a unit and brings it up to date. git takes the short name for the tag there.
+
+## [1.145.0] — 2026-12-24
+
+With `dev-workflows` 4.80.0 and `product-workflows` 3.112.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **A departure from an architecture Rule has one recorded form in every document**: a plain line, a decision and no open question. The checkbox form of older specifications is still read. In `/design`, `/specify` and `/update-spec` it is written only on your answer to one question, whose words stand in the same place (D3-2, question 14).
+- **The routing policy asks a report for the class, the reason and the models**, no longer for a verdict on each item of the review checklist. No reviewer ever returned those (D1-6, question 19).
+
+### Fixed
+
+- The read of a design against its Rules counts a departure the specification records, so `/design` does not ask you about it again (review of D3-2).
+- The rules for questions say that `/fix` asks about a finding its fixer sets aside at once (D2-8).
 
 ## [1.144.0] — 2026-12-24
 

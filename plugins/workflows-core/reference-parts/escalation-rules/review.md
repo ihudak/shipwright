@@ -273,7 +273,8 @@ in a question of its own, as *A decision a finding needs — one question per fi
 after the offer is answered, whatever the answer, *Go on without applying them* included, since each
 question carries its own *Leave it open*; and where no finding whose fix is only an edit is open, no
 offer is made and those questions alone are asked. In the asking set the offer's own text says that
-each such decision follows as a question of its own. Every other command records such a finding where
+each such decision follows as a question of its own. Every other command — save `/fix`, which asks
+about a `BLOCKER` or `MAJOR` its fixer defers as soon as it does (its Phase 6) — records such a finding where
 *A finding left open that needs a decision is recorded in the artifact* (below) names the command, and
 otherwise lists it in the final report and the pull request.
 
