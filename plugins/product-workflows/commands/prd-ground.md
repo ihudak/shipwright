@@ -1294,8 +1294,9 @@ the file records no such blob or the call exits other than 0 — this clone hold
 compare the words instead: a row some live `[CG#n]` on file names, and none gives in today's words
 after the id in its `claim`, spacing aside, is a reworded claim. No finding on file answers one
 (Phase 5), and Phase 8 supersedes each that did; under `--no-code`, which does neither, the Final
-report names it for a run without that mode. On any other run, where `grounding/baselines.md` records
-a repository this run does not ground, name it now with these claims: its findings on them are
+report names it for a run without that mode. On any other run that has such a claim, where
+`grounding/baselines.md` records a repository this run does not ground, name it now with these
+claims: its findings on them are
 retired, and a later run owes new ones. Where the run folder is open,
 `fact <folder> reworded --set '<the ids, a JSON list>'`, which the later phases read.
 

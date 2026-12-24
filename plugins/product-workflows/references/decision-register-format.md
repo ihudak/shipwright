@@ -217,8 +217,9 @@ identified, still carrying the reason it was withdrawn, and it is no longer requ
 1. **A new grounding finding** that bears on it — including a finding that supersedes one already in
    the decision's `evidence` list (`workflows-core:grounding-format` §3). A verifier's `contradict`
    on an on-file finding is recorded as a supersession (`workflows-core:grounding-format` §8), so it
-   reaches this cause like any other supersession, and so is a grounding run's move of an on-file
-   finding's horizon (`workflows-core:grounding-format` §5).
+   reaches this cause like any other supersession, and so are a grounding run's move of an on-file
+   finding's horizon (`workflows-core:grounding-format` §5) and its retiring of a finding on a
+   requirement a revised document reworded.
 2. **An incoming customer decision** that contradicts or constrains it.
 
 Nothing else. Not a later reader's discomfort, not a fresh idea, not a review pass that would have

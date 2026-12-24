@@ -602,9 +602,10 @@ option is picked.
   and its question put again in the round this run opens. **Where the requirement was reworded, only
   `CONFIRMED` before and after confirms**: a finding that corrects the new words goes to a person even
   where it reads the same verdict as the one that corrected the old. **A decision is not reopened for a
-  finding still owed**: where the only thing missing is a successor on a reworded requirement, in a
-  repository the re-grounding left out, the decision stands and waits, and the report names it with the
-  `/prd-ground <KEY> --repos <repository>` run that brings the finding. The test is the same for a
+  finding still owed**: where all that is missing is successors on reworded requirements, in
+  repositories the re-grounding left out, the decision stands and waits, and the report names it
+  with the `/prd-ground <KEY> --repos <repository>[,<repository>…]` run that brings them. The test
+  is the same for a
   `[VD#n]` and a `[CD#n]`, a finding the re-grounding did not supersede stands as cited, and a
   decision that confirms raises nothing. A superseded finding that
   carries no `prior_verdict` cannot confirm the premise, so a decision resting on one is reopened. A `[V]` is

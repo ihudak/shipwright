@@ -1691,12 +1691,14 @@ that as a test that did not pass.
   finding on file that passes tests 1, 3 and 4 against it — its chain of successors — says
   `the requirement was reworded`, as `/product-workflows:prd-ground` writes it. **The record is
   confirmed only where every superseded finding in its `evidence` confirms**; one that does not
-  reopens it. **One superseded finding fails nothing yet**: one that answers a reworded requirement,
+  reopens it. **One kind of superseded finding fails nothing yet**: one that answers a reworded
+  requirement,
   has no successor, and is in neither of the two cases above in which none will come. It has not been
-  ground on the new words, so no new finding has come to reopen anything. Where every other
-  superseded finding confirms, the record **waits**, standing as it is, and the final report names it
-  with that finding and the run that brings its successor: `/product-workflows:prd-ground <BRD-KEY>
-  --repos <the repository test 4 reads off it>`, or, for a `[DG#n]`, the re-grounding its note names.
+  ground on the new words, so no new finding has come to reopen anything. Where every superseded
+  finding not of this kind confirms, the record **waits**, standing as it is, and the final report
+  names it with each finding of this kind and the run that brings its successor:
+  `/product-workflows:prd-ground <BRD-KEY> --repos <each repository test 4 reads off them, separated
+  by commas>`, or, for a `[DG#n]`, the re-grounding its note names.
   A finding of the list that does not read `SUPERSEDED`
   takes no part in the test and stands as cited. **Equal, not `current`**: a plain record may rest
   on one `current` finding and one `will-change` one, which §6 leaves `decided` because the
@@ -1709,8 +1711,9 @@ that as a test that did not pass.
   it reads the grounding files alone: `prior_verdict` is the verdict the finding carried when it was
   superseded, which the superseding run writes into the block (`workflows-core:grounding-format` §2),
   so no register, round record or question entry is consulted for it. **Where a superseded finding
-  carries no `prior_verdict`, has no successor and is not one the record waits for, or has one that
-  fails a comparison above, the record is reopened** — the question is put rather than a confirmation assumed. A
+  the record does not wait for carries no `prior_verdict` or has no successor, or has one that fails
+  a comparison above, the record is reopened** — the question is put rather than a confirmation
+  assumed. A
   finding superseded before `prior_verdict` existed carries none, so its prior verdict is unknown and
   the record resting on it is reopened; that prior verdict is never inferred from the finding's
   `notes`, nor from a `[C]` entry's `- **Findings:**` line, which records the verdicts a question
@@ -4935,7 +4938,8 @@ that waits on an open round instead, with that round; every re-put `[V]` a resum
 propagation sweep reverted while its re-put `[V]` waited, answered here, with the new `[VD#n]` that
 superseded it; every held record waiting on its
 prerequisite, with the successor still `will-change` and the prerequisite it names; every plain record that waits
-for a finding on a reworded requirement, with the superseded one and the run that brings its successor;
+for a finding on a reworded requirement, with each superseded one still owed a successor and the run
+that brings it;
 and every plain record whose successors confirmed it, which raised nothing; the count of decisions and assumptions still `consumed_by: none`
 (`decision-register-format.md` §1); whether the round closed or stays open, and what it is waiting on;
 the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line (`workflows-core:phase-handoff` §4.1); the

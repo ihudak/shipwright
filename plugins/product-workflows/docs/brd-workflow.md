@@ -264,8 +264,9 @@ to no requirement, on the same frames), grounded against the same repository or 
 kept on that finding as `prior_verdict`, and the horizon that finding carried, and is not marked
 inconclusive where that finding was not; a finding it rests
 on that was not superseded stands as cited. On a requirement a revised document reworded, whose
-findings any `/prd-ground` run supersedes, only `CONFIRMED` before and after confirms, and a decision
-whose one missing successor is owed by a repository that run left out waits for it. A `/prd-ground --rebaseline` pass is not the only run
+findings any `/prd-ground` run supersedes, only `CONFIRMED` before and after confirms, and a
+decision that lacks only successors owed by repositories that run left out waits for them. A
+`/prd-ground --rebaseline` pass is not the only run
 that supersedes: any `/prd-ground` run whose verifier contradicts an on-file finding — one an
 earlier run wrote — supersedes it too, appending a successor that carries the verifier's verdict
 rather than rewriting it in place, and so does any run that moves an on-file finding's horizon,
