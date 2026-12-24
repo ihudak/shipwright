@@ -43,7 +43,7 @@ The caller passes a structured brief:
   *The review-diff capture*) or a file-by-file list of changes. MANDATORY. A line ahead of its first
   `diff --git` that opens `# ` is the capture's own: it names a file or a submodule whose change the
   diff does not show, or may show where there is none; one with an empty path, `# "": `, says that some
-  of these could not be found out. Read each file so named, and each the diff
+  of these could not be found out, so look into each submodule of the project root. Read each file so named, and each the diff
   gives only as `Binary files … differ` that you can read, in the project root, and review it there;
   name in the Summary each one you could not judge.
   Both **Plan** and **Diff** may be given inline or as an absolute file
