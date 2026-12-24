@@ -5,14 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.110.2] — 2026-12-24
+
+With `workflows-core` 1.140.0; nothing breaks where one side lags.
+
+### Changed
+
+- **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
+- The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
 ## [3.110.1] — 2026-12-24
 
 With `workflows-core` 1.139.0; nothing breaks where one side lags.
 
 ### Changed
 
-- **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
-- The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+- Fourteen commands, `/brd-intake` to `/update-prd`: each one's start text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
+- `/brd-interview` names no commit and no landing for the parent's defect log while another command of the session is open on the branch: it names that command.
 
 ## [3.110.0] — 2026-12-24
 

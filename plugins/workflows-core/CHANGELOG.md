@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.139.0] — 2026-12-24
+## [1.140.0] — 2026-12-24
 
-With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.1 and `security-workflows` 0.14.1. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.2 and `security-workflows` 0.14.2. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -33,6 +33,24 @@ With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
 - **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the new skill that records a branch.
+
+## [1.139.0] — 2026-12-24
+
+Known defects, batch K4: a command typed while another one of the same session is still open. With `dev-workflows` 4.78.2, `product-workflows` 3.110.1, `docs-workflows` 1.61.3 and `security-workflows` 0.14.1, whose texts alone change; nothing breaks where one side lags.
+
+### Fixed
+
+- **A command whose start was paused no longer moves your specs checkout under a command you typed meanwhile.** A start pauses where the network is slow, or where a branch of yours had moved on at `origin` and is brought up to date first. If you typed `/feedback`, say, in that pause and left it open at a question, the paused command went on and switched the branch away under it. It now asks first, as a command that moves the checkout already does: finished or abandoned, or still in progress. An answer given much later holds too. Until it is answered, the paused command also commits none of the other one's unfinished session files with its own.
+- **A stop no longer tells you to switch, commit, merge or push in the specs checkout while another command of the session is open on its branch**, whoever worded the stop. Only the gate's own stops kept to that; a stop a command words itself, and an offer that names how to land a document, printed its commands all the same. Each now names the open command instead, and how to end it if you stopped it. `specs-git.py require-on-main` returns those lines as `open_runs` on every row, and the new `specs-git.py open-runs` reads them just before such a stop, where one was open at the last gate or another command was typed since.
+
+### Changed
+
+- The move a waiting command names reads `the preflight's switch back of <branch>` and so on, where it read `the re-run's …`, since a first start can wait too.
+- The self-test names what a start said where it saved no record, in place of a `TypeError`: one run on a loaded machine failed so in `t_midrun_open_resume`, and its cause could not be read.
+
+### Left
+
+- A command that ends while another one you typed later is still open still brings your default branch up to date under it, without asking. Nothing is lost by it; how it should behave is an open question.
 
 ## [1.138.0] — 2026-12-24
 

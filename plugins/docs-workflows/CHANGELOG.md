@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.62.0] — 2026-12-24
 
-Install with `workflows-core` 1.139.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.140.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,14 @@ Install with `workflows-core` 1.139.0. Beside an older one the documentation bra
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [1.61.3] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Changed
+
+- Nine commands, all but `/docs-serve` and `/docs-profile`: each one's start text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
 
 ## [1.61.2] — 2026-12-24
 
