@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.137.0] — 2026-12-24
+
+Known defects, batch K4: a command typed while another one of the same session is still open. Nothing breaks where another plugin lags.
+
+### Fixed
+
+- **A command whose start was paused no longer moves your specs checkout under a command you typed meanwhile.** A start pauses where the network is slow, or where a branch of yours had moved on at `origin` and is brought up to date first. If you typed `/feedback`, say, in that pause and left it open at a question, the paused command went on and switched the branch away under it. It now asks first, as a command that moves the checkout already does: finished or abandoned, or still in progress. The question can be answered later; the answer holds however long you take.
+- **A stop no longer tells you to switch, commit, merge or push in the specs checkout while another command of the session is open on its branch**, whoever worded the stop. Only the gate's own stops kept to that; a stop a command words itself, and an offer that names how to land a document, printed its commands all the same. Each now names the open command instead, and how to end it if you stopped it. `specs-git.py require-on-main` returns those lines as `open_runs` on every row, and the new `specs-git.py open-runs` reads them for a stop that follows no gate.
+
+### Changed
+
+- The move a waiting command names reads `the preflight's switch back of <branch>` and so on, where it read `the re-run's …`, since a first start can wait too.
+- The self-test names what a start said where it saved no record, in place of a `TypeError`: one run on a loaded machine failed so in `t_midrun_open_resume`, and its cause could not be read.
+
 ## [1.136.0] — 2026-12-24
 
 With `product-workflows` 3.109.0 and `dev-workflows` 4.77.3; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
