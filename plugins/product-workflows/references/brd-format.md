@@ -86,7 +86,8 @@ own**: a row names the captured file a link sits in by its path relative to `brd
 directory layout, home directory included, into the specs repository, the reason
 `brd/source-external/` below keeps basenames only. A target is quoted as written — the text between
 the link's own delimiters, less whatever follows a wikilink's `|`, a `data:` target in its short
-form, as `references/linked-sources.md` §5 defines it — because that is the customer's own text. **The three counts do not add up, and that
+form, as `references/linked-sources.md` §5 defines it — because that is the customer's own text, or, where the
+operator went on past `commands/brd-intake.md` Phase 1's question, a folder their conversion left in it. **The three counts do not add up, and that
 is arithmetic rather than a slip**: two documents linking the same file are two links found and one
 file copied, so the first count is of links and the second of files. **`files copied` leaves the
 document itself out**, as `commands/brd-intake.md` Phase 1's `<n>` does: it counts the files this

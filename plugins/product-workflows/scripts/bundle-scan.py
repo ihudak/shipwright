@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), the
 same two reads of the self-review's findings (findings), the bundle's copies (place), a prerequisite's package as it
-landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack).
+landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack); and, for
+/brd-intake, the home folders' paths a document holds before it is captured (home-paths).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE] [--source-dir DIR]
+  bundle-scan.py home-paths < <absolute paths, one to a line>
   bundle-scan.py findings <file> --key KEY --source-dir DIR [--corpus FILE]... [--known-key KEY]...
                         [--local-path DIR]...
   bundle-scan.py citations <bundle-dir> --key KEY [--prereq-key KEY]... [--copied-key KEY]...
@@ -86,6 +88,9 @@ it each run, and stops (exit 2) where it cannot. Prints one line of JSON: partit
 discharged and unchecked counts, dead, mismatch, ambiguous, unqualified, unknown_key, unreadable,
 unrendered, customer with its groups, prerequisite_external, prerequisite_dead, prerequisite_mismatch and
 prerequisite_unreadable.
+
+home-paths: the home-path tokens of the files its stdin names, read whole in any encoding, before any is captured. Prints
+{"files", "groups": [{file, token, lines}]}.
 
 findings: every token tokens and citations would report of the finished package in <file>, which holds the words of the
 self-review's findings under one '## ' heading each, read against each --corpus and the capture under
@@ -175,7 +180,11 @@ its line is a hit by itself, so a token wrapped onto the next line is still foun
 name is a family plugin's that holds "workflows", standing alone, never inside a path; a stop id opens with a brd- or
 prd- command's name, so a customer's PRD_DATABASE_URL is none. A model's name and version in words, Claude Opus 4.6 or
 Opus 4.6, is uncertain. Case is no bar to a plugin's name, a hyphenated command or a model id; a variable's and a stop
-id's is read as written, since $docs_path is anybody's. A --local-path is looked for as given and by its real path; one
+id's is read as written, since $docs_path is anybody's. A home folder's path (home-path) is uncertain, its token the folder
+alone. This machine's own is found wherever it stands: its home folder by value, read from the environment and the
+password database, save a home of a single folder, /root; and its login name in each form a system writes a home folder
+(HOME_FORM). Another name's is found only where a link points to a file in it, since a sentence on the customer's
+servers names /home/app too; and any file: address a link holds is one. A --local-path is looked for as given and by its real path; one
 of a single folder, /specs, is not, since a route can equal it. Every other
 class is certain.
 
@@ -526,7 +535,66 @@ def _locators(line, captured, paths):
     return locs, tails, rule1
 
 
-def scan_text(name, text, pats, prereq_keys, captured, paths):
+# A home folder's path, up to the name its last folder bears, in the forms macOS, Linux, Windows, WSL and Cygwin give it
+_SLASH = r"(?:[\\/]|%5C)+"
+HOME_FORM = (r"(?:(?:/(?:mnt|cygdrive)/[A-Za-z]|/[A-Za-z]|/var)?/(?:home|Users)/|(?i:[A-Z]:" + _SLASH + "Users" + _SLASH + "))")
+# what a link points to: an inline link or image, a reference definition, an HTML attribute, a wikilink, an autolink
+LINK_TARGET_RE = re.compile(r"\]\(\s*<?([^)>]+)|^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)|(?i:src|href)\s*=\s*[\"\']([^\"\'>]+)"
+                            r"|\[\[([^\]|]+)|<((?i:file):[^>]+)>")
+FILE_ADDRESS_RE = re.compile(r"(?i:file):(?://localhost(?=/))?[\\/]*")
+ANY_HOME_RE = re.compile("(?:" + HOME_FORM + r"[^\\/%]+|/root)(?=[\\/%]|$)")
+
+
+def machine():
+    """(home folders, login names) of whoever runs this, read from the machine: the password database and the
+    environment, since a run can have HOME set to another folder."""
+    homes, names = {os.path.expanduser("~")}, {os.environ.get(k) for k in ("USER", "LOGNAME", "USERNAME")}
+    try:
+        import pwd
+        entry = pwd.getpwuid(os.getuid())
+        homes.add(entry.pw_dir)
+        names.add(entry.pw_name)
+    except (ImportError, KeyError):  # Windows, or a user the database does not hold
+        pass
+    homes |= {os.path.realpath(h) for h in homes if h}
+    return homes, {n for n in names if n}
+
+
+def _own_home_re(own):
+    """This machine's own home folder, by its value, and one of any form that bears the login name, by its shape. A home of
+    a single folder, /root, is not looked for by its value: a customer's text about their servers can name it."""
+    homes, names = own
+    alts = [re.escape(h.rstrip("\\/")) for h in sorted(homes, key=lambda h: (-len(h), h)) if len(re.findall(r"[\\/]", h.rstrip("\\/"))) > 1]
+    if names:
+        alts.append(HOME_FORM + "(?i:" + _alt(names) + ")")
+    return re.compile(r"(?<![\w.~-])(?:" + "|".join(alts) + r")(?![\w-])(?!\.\w)") if alts else None
+
+
+def _home_paths(line, own_re):
+    """[(start, end)] of each home folder's path in a line: this machine's own wherever it stands, and another name's only
+    where a link points to a file in it -- a sentence about the customer's servers names /home/app too, and no link of
+    theirs points into one. A file: address a link holds is one whatever folder it names."""
+    out = [m.span() for m in own_re.finditer(line)] if own_re else []
+    for m in LINK_TARGET_RE.finditer(line):
+        target, at = m.group(m.lastindex), m.start(m.lastindex)
+        address = FILE_ADDRESS_RE.match(target)
+        lead = address.end() - target[:address.end()].endswith("/") if address else 0
+        home = ANY_HOME_RE.match(target, lead) or (address and ANY_HOME_RE.match(target, address.end()))
+        if home and not address and home.group(0).startswith("/") \
+                and not re.search(r"[^\\/]\.\w{1,9}$", re.split(r"[?#]", target, maxsplit=1)[0]):
+            home = None  # /home/dashboard: a page of a site, no file
+        if home:
+            span = (at + home.start(), at + home.end())
+        elif address:
+            span = (at, at + address.end() + len(re.match(r"[^\\/\s]*", target[address.end():]).group(0)))
+        else:
+            continue
+        if not any(a < span[1] and span[0] < b for a, b in out):
+            out.append(span)
+    return sorted(out)
+
+
+def scan_text(name, text, pats, prereq_keys, captured, paths, own_re=None):
     """(hits, omitted) for one file's text."""
     lines = text.split("\n")
     rows = _table_kinds(lines)
@@ -557,6 +625,7 @@ def scan_text(name, text, pats, prereq_keys, captured, paths):
                 seen.add((m.start(), m.end()))
                 in_ev = any(s <= m.start() < e for s, e in evidence.get(i, ()))
                 found.append((m.start(), m.end(), cls, certain(line, m, in_ev) if callable(certain) else certain))
+        found += [(a, b, "home-path", False) for a, b in _home_paths(line, own_re)]
         # a certain reading of a token shadows an uncertain reading inside it
         sure = [(a, b) for a, b, c, k in found if k]
         found = [f for f in found if f[3] or not any(a <= f[0] < b for a, b in sure)]
@@ -621,8 +690,24 @@ def _headless(text):
     return "\n".join([""] * (end + 1) + lines[end + 1:]) if end else text
 
 
-def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None):
+def home_paths(paths):
+    """The home folders' paths in the files <paths> names, markdown the customer or the operator wrote: {files, groups:
+    [{file, token, lines}]}, one group a file and token."""
+    if not paths:
+        raise Refused("no path on its stdin")
+    own_re, groups = _own_home_re(machine()), {}
+    for p in paths:
+        for i, line in enumerate(_document(p, p, {os.path.basename(p)}).split("\n"), 1):
+            for a, b in _home_paths(line, own_re):
+                lines = groups.setdefault((p, line[a:b]), [])
+                if i not in lines:
+                    lines.append(i)
+    return {"files": len(paths), "groups": [{"file": p, "token": tok, "lines": n} for (p, tok), n in groups.items()]}
+
+
+def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None, machine=machine):
     pats = _patterns(family() if fam is None else fam, local_paths)
+    own_re = _own_home_re(machine() if callable(machine) else machine)
     captured, captured_paths = set(captured), list(captured_paths)
     files = [(name, full, captured, source_dir is not None) for name, full in _files(paths)]
     if source_dir is not None:
@@ -633,7 +718,7 @@ def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_
     hits, omitted = [], 0
     for name, full, own, headless in files:
         text = _document(name, full, own)
-        h, o = scan_text(name, _headless(text) if headless else text, pats, list(prereq_keys), own, captured_paths)
+        h, o = scan_text(name, _headless(text) if headless else text, pats, list(prereq_keys), own, captured_paths, own_re)
         hits.extend(h)
         omitted += o
     groups, index = [], {}
@@ -3376,6 +3461,74 @@ def sources_selftest(check):
         check("sources: a folder that holds no capture is refused (exit 2)", code == 2 and r == {} and "no brd/source/" in err)
 
 
+def homes_selftest(check):
+    """A home folder's path: this machine's own wherever it stands, another's where a link points to a file in it."""
+    fam = {"names": set(), "commands": set(), "agents": set(), "homes": set()}
+
+    def got(text, name="K-1-doc.md", **kw):
+        kw.setdefault("machine", ({"/home/ivan", "/srv/people/ivan", "/root"}, {"ivan"}))
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+            return scan([d], fam=fam, **kw)["groups"]
+
+    def tokens(text, **kw):
+        return [(n, g["token"]) for g in got(text, **kw) for n in g["lines"]]
+
+    own = ["Kept in /home/ivan.", "`/srv/people/ivan/x`", "![a](file:///home/ivan/m/i.png)", "at /Users/ivan/x", "C:\\Users\\ivan\\x",
+           "c:/users/Ivan/x", "C:%5CUsers%5Civan%5Cx", "/mnt/c/Users/ivan/x", "/var/home/ivan/x", "PATH=/bin:/home/ivan/bin"]
+    check("homes: this machine's home folder and its login name are found wherever they stand, in each system's form",
+          sorted(tokens("\n".join(own))) == [
+              (1, "/home/ivan"), (2, "/srv/people/ivan"), (3, "/home/ivan"), (4, "/Users/ivan"), (5, "C:\\Users\\ivan"),
+              (6, "c:/users/Ivan"), (7, "C:%5CUsers%5Civan"), (8, "/mnt/c/Users/ivan"), (9, "/var/home/ivan"), (10, "/home/ivan")])
+    check("homes: a longer name, a web address, a relative path and /root in a sentence are none",
+          tokens("/home/ivanka/x /home/ivan-2 /home/ivan.old/x https://x.example/home/ivan/a.png data/home/ivan ./home/ivan "
+                 "$ROOT/home/ivan as /root/x\n") == [])
+    check("homes: another name's home folder in the customer's text about their servers is no hit",
+          tokens("Logs go to /home/app/logs/app.log, `C:\\Users\\Public\\x.txt` and file:///home/app/x.png; WORKDIR /home/node/app\n") == [])
+    theirs = ["![a](/home/anna/m/i.png)", '<img src="/Users/anna/i.png"', "[r]: /home/anna/i.png", "![[/home/anna/i.png|300]]",
+              "[d](<C:\\Users\\Anna Lee\\d.docx>)", "[x](file:///D:/Acme/x.png)", "<file:///opt/x.png>", "![r](/root/m/i.png)",
+              "[n](/mnt/d/Users/anna/n.md#top)", "[u](FILE:///home/anna)"]
+    check("homes: it is one where a link points to a file in it, and so is any file: address a link holds",
+          sorted(tokens("\n".join(theirs))) == [
+              (1, "/home/anna"), (2, "/Users/anna"), (3, "/home/anna"), (4, "/home/anna"), (5, "C:\\Users\\Anna Lee"),
+              (6, "file:///D:"), (7, "file:///opt"), (8, "/root"), (9, "/mnt/d/Users/anna"), (10, "/home/anna")])
+    check("homes: a page of a site, a relative path and a web address are none",
+          tokens("[h](/home/dashboard) [q](/home/list/all?v=1.5) ![l](media/home/anna/i.png) [w](https://x.example/home/anna/i.png) "
+                 "[s](/homepage/a.png) [u](/users/list.html)\n") == [])
+    g = got("![a](/home/ivan/m/1.png)\n![b](/home/ivan/m/2.png)\n/home/ivan/specs/x\n", captured=["K-1-doc.md"],
+            local_paths=["/home/ivan/specs"])
+    check("homes: two pictures in one folder are one group, uncertain, with its span; the specs checkout below it stays certain (%r)" % (g,),
+          [(x["class"], x["token"], x["certain"], x["span"], x["lines"]) for x in g] == [
+              ("home-path", "/home/ivan", False, "captured-file", [1, 2]),
+              ("local-path", "/home/ivan/specs", True, "captured-file", [3])])
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            import pwd
+            login = pwd.getpwuid(os.getuid()).pw_name
+        except (ImportError, KeyError):
+            login = os.environ.get("USERNAME") or "x"
+        names = ["it's $(x).md", "b.md"]
+        for n, data in zip(names, (("A\nKept in /home/%s/x.\n" % login).encode("utf-16"), b"Nothing here.\n")):
+            with open(os.path.join(d, n), "wb") as f:
+                f.write(data)
+        args = [sys.executable, "-I", "-B", os.path.abspath(__file__), "home-paths"]
+
+        def call(paths):
+            r = subprocess.run(args, input="".join(p + "\n" for p in paths).encode(), stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env={"HOME": d, "PATH": os.environ.get("PATH", "")})
+            return r.returncode, json.loads(r.stdout.decode() or "{}"), r.stderr.decode()
+        paths = [os.path.join(d, n) for n in names]
+        code, r, _ = call(paths)
+        check("homes: home-paths reads the files its stdin names, in any encoding, and finds the login name where HOME is set "
+              "elsewhere (%r)" % (r,), code == 0 and r == {"files": 2, "groups": [
+                  {"file": paths[0], "token": "/home/" + login, "lines": [2]}]})
+        code, r, err = call([os.path.join(d, "gone.md")])
+        check("homes: a file it cannot read is refused (exit 2)", code == 2 and r == {} and "cannot read" in err)
+        code, r, err = call([])
+        check("homes: no path on its stdin is refused (exit 2)", code == 2 and r == {} and "no path" in err)
+
+
 def landed_selftest(check):
     """landed: a prerequisite's package as a ref holds it, against the checkout's copy, in the states a checkout is in."""
     with tempfile.TemporaryDirectory() as t:
@@ -3506,6 +3659,7 @@ def selftest():
 
     def run(text, name="K-1-doc.md", **kw):
         kw.setdefault("fam", fam)
+        kw.setdefault("machine", (set(), set()))
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -3762,6 +3916,7 @@ def selftest():
     place_selftest(check)
     findings_selftest(check)
     sources_selftest(check)
+    homes_selftest(check)
     landed_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1
@@ -3779,6 +3934,7 @@ def main(argv=None):
     t.add_argument("--local-path", action="append", default=[])
     t.add_argument("--record")
     t.add_argument("--source-dir")
+    sub.add_parser("home-paths")
     la = sub.add_parser("landed")
     la.add_argument("folder")
     la.add_argument("--key", required=True)
@@ -3836,7 +3992,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.cmd not in ("tokens", "findings", "citations", "sets", "place", "landed", "declare", "pack"):
+    if a.cmd not in ("tokens", "home-paths", "findings", "citations", "sets", "place", "landed", "declare", "pack"):
         ap.print_usage(sys.stderr)
         return 2
     try:
@@ -3858,6 +4014,8 @@ def main(argv=None):
             if (a.specs is None) != (a.ref is None):
                 raise Refused("landed takes --specs and --ref together, or neither")
             result = landed(a.folder, a.key, a.specs, a.ref)
+        elif a.cmd == "home-paths":
+            result = home_paths([os.fsdecode(p) for p in sys.stdin.buffer.read().split(b"\n") if p])
         elif a.cmd == "findings":
             result = findings(a.file, a.key, a.source_dir, a.corpus, a.known_key, a.local_path)
         elif a.cmd == "citations":

@@ -117,7 +117,7 @@ them is.
    customer-derived locators, both as `bundle-packaging.md` §6.3 defines them, for the four classes that
    section names, a model id and a bare `D<n>` among them, the customer's naming a grounding block records, and, wherever it sits, a token the scanner reads
    as uncertain in the three shapes that naming takes, a route, a path through a `references/`
-   directory and a model's name in words, save one its line uses as the family's own, which that section defines too — where the customer's own token is reported and put to
+   directory and a model's name in words, save one its line uses as the family's own, and a home folder's path, which that section defines too — where the customer's own token is reported and put to
    the operator, who ships it as the customer's own or
    holds the package, which stops the run with `BRD_PACKAGE_CUSTOMER_CONTENT_HELD`; or, where that
    section says so, it is not a hit at all (*The plugin-free scan*, below). **And a model id inside
@@ -1081,7 +1081,7 @@ the inventory, the parent's defect log and the two files of findings, each that 
 under its finding, every token either check would report, with its `why`, its `certain` and its
 `span`. **One the customer named needs no rewording**: a `span` other than `none`, or a `certain` of
 `false` that *The plugin-free scan*'s rule for its class reads as theirs or as ordinary words, which
-a model's name never is here. Where any other is there, re-dispatch the agent once, with the same
+a model's name and a home folder's path never are here. Where any other is there, re-dispatch the agent once, with the same
 `model:`, the dispatch above and one line more, `reword: [that file's path, and each such hit's finding,
 token and why]`; take from its reply those three fields of the findings it returns, everything else
 staying as the first reply gave it, and run the check once more. What it still names, the gate
@@ -1957,6 +1957,9 @@ ruling does. **An `agent-or-skill` group whose `certain` is `false`** — an
 agent's bare name that may be ordinary words — is a hit of its class only where it names an agent.
 **A `model-id` group whose `certain` is `false`** — a model's name and version in words, `Claude Opus
 4.6` or `Opus 4.6`, which can describe a product of the customer's — goes to the ruling too, whatever its span.
+**So does a `home-path` group**, a home folder on this machine, or one a link of the document points into; and
+with one in the report, or a `local-path` group in the customer's own file, the ruling is asked with no option
+recommended (§6.3 there).
 Every group whose `certain` is `true` is read by its span as above. A `§` the scanner leaves
 out, counted in `omitted_locator_sections`, sits in §6.3 rule 1's fixed position and is no hit at
 all.
@@ -2000,7 +2003,7 @@ shapes `bundle-packaging.md` §6.3 gives is put the same way, in any span, save 
 a route or a `references/` directory of the customer's code it cannot tell from the plugin's own, a
 model's name in words it cannot tell from one your tooling ran on — the operator holding one that is not the customer's after all. Report it, grouped as §6.3 fixes, and **put it to the
 operator on the one question §6.3's *The operator's ruling* fixes** — ship it as the customer's own,
-recommended, or hold the package, which stops with `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` — asked once
+recommended save where the report holds a path of a machine, or hold the package, which stops with `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` — asked once
 per pass and never again for a hit an earlier ruling in this run covered; where §6.3 counts it no
 hit at all, there is nothing to report or ask. Stopping outright would make that BRD permanently
 unpackageable, since the only repair left would falsify the record — an edit to an immutable file,
@@ -2395,7 +2398,8 @@ or a copy that failed, among its causes.
    and reads no other line of the manifest as a document, so the map, the notes this rule goes
    on to name and rule 8's `## Not included` section go under `##` headings of their own, after it. **Then map every captured file the bundle carries** — each markdown file and each
    image from `brd/source/` and `brd/source-external/` — from its path relative to `brd/` to its
-   bundled filename, naming beside it any target as written that the link log maps to it
+   bundled filename, naming beside it any target as written that the link log maps to it, an absolute
+   path or a `file:` address by its last part alone
    (`bundle-packaging.md` §1.1, §2.1) — **and map every other image whose bundled name took a folder
    or a `-2` under rule 1**, a frame among them, from its path in the BRD folder to that name — each
    map line is a `copied` entry of the `place` call's whose `map` is true, its `path` to its `name`,
@@ -2428,7 +2432,7 @@ or a copy that failed, among its causes.
    `bundle-packaging.md` §6.3 names, outside
    the customer's naming a grounding block records, and outside a token the scanner reads as
    uncertain in one of the three shapes `bundle-packaging.md` §6.3 gives, wherever it sits, that its line does not use as the
-   family's own — whose hits are the operator's
+   family's own, and outside a home folder's path — whose hits are the operator's
    to rule on exactly as `bundle-packaging.md` §6.3 disposes of them (*The plugin-free scan*,
    Phase 6) — **save a model id in a document rule 5 copied in from a prerequisite's package**,
    which is no stop: that package is never rewritten (`bundle-packaging.md` §5), so its text

@@ -186,8 +186,8 @@ mechanical stands behind this allow-list, which is why it is written out rather 
 finished prompt, the finished delivery note and every document in the finished bundle, and, before
 anything is reviewed, over the documents that bundle is rendered from (its Phase 0 step 12) — the only
 exemptions being the customer's own words and naming, and the three readings of a token the scan cannot
-tell from that naming, which §6.3 defines, and a model id inside a prerequisite's package copied in,
-below:
+tell from that naming, which §6.3 defines, a home folder's path, which that section puts to the operator
+wherever it sits, and a model id inside a prerequisite's package copied in, below:
 
 | Class | Examples |
 |---|---|
@@ -200,6 +200,7 @@ below:
 | A decision-row reference | `D12`, `D13`, `D18`, `D20`, or any other bare `D<n>` row id |
 | A model id | `claude-opus-5-5`, `claude-sonnet-4-6` — any `claude-<family>-<version>` id, with or without a suffix such as `[1m]` — and, read as uncertain (§6.3), a model's name and version in words, `Claude Opus 4.6` or `Opus 4.6` |
 | The operator's specs checkout | the value of `$SPECS_PATH` to the letter, as set or by the folder it leads to, save one naming a single folder, `/specs`, which a route of the customer's can equal |
+| A home folder's path | `/home/<name>`, `/Users/<name>`, `C:\Users\<name>`, read as uncertain (§6.3), and any `file:` address a link holds |
 
 **A model id needs no plugin to read and is in the table all the same**: where it records the model
 a run, a pass or a tool of the operator's ran on, it tells the customer which tooling produced the
@@ -217,11 +218,19 @@ whether or not it already has, and a copy of it in this bundle exposes nothing i
 `commands/brd-package.md`'s *Assemble the bundle* rule 7 names each such hit in the run's Final
 report — the bundled filename and line, in that prerequisite's dated bundle, *which is never
 rewritten — left as packaged* — and packages on, whatever span of §6.3 it sits in, and never puts it
-to the operator's ruling. Every other class stops in a prerequisite's package exactly as anywhere else. **No other
+to the operator's ruling. Every other class stops in a prerequisite's package exactly as anywhere else.
+
+**A home folder's path is told from the customer's example by two tests**, which `scripts/bundle-scan.py`
+makes. This machine's own is found wherever it stands: its home folder and its login name are read from the
+machine, never guessed, and looked for by value and in each form a system writes a home folder. Any other
+name's is found only where a link points to a file in it, because that is where a conversion
+leaves its folder, while a sentence on the customer's servers names `/home/app` and links to nothing there.
+What this cannot tell: a login name their text uses too, `/home/node`, which is one ruling more; and a path of
+another machine standing in a sentence, which is not found. **No other
 local path has a row**: its shape cannot tell the operator's checkout from a path or a route the
 customer's own code names, which a finding quotes and keeps, so a row for it would stop correct
 packages. `commands/prd-ground.md` looks for each of its own local paths by its literal value,
-and the path of a repository's checkout an earlier run left in a grounding file is not caught here.
+and the path of a repository's checkout an earlier run left in a grounding file is not caught here, save under a home folder.
 **Nor is a file's own name read**: a class inside the name of a bundled file, a frame's folder `design/claude-opus-5-6/` in
 `<BRD-KEY>-claude-opus-5-6-01.png`, is not found there or where a document names that file.
 
@@ -317,7 +326,8 @@ table** (`references/brd-format.md` §1.1), its cells decoded before a target is
 (`references/brd-format.md` §2.3) — on a slice the parent's log, one hop, as the document is
 (`references/brd-format.md` §2.1). Its copy is in `brd/source/` or `brd/source-external/`, at a path
 the target as written does not name. It is copied into the bundle like any other image, and its
-manifest line (§1.1) names the target as written as well as its path relative to `brd/`: the file
+manifest line (§1.1) names the target as written as well as its path relative to `brd/` — by its last part
+alone where it is an absolute path or a `file:` address, which can hold a folder of the machine the document was converted on: the file
 the link sits in is never edited to point there.
 
 **The pass is checked.** `scripts/bundle-scan.py citations` reports, under `unrendered`, a frontmatter
@@ -984,6 +994,12 @@ extension or a markdown one, or stands alone — `references/<name>.md`, `refere
 `docs/superpowers/` and a `Skill(` call. An agent's bare name, which the scan also reads as uncertain, is not this paragraph's: it is a
 hit only where it names an agent (`commands/brd-package.md`, *The plugin-free scan*).
 
+**A home folder's path is put to the operator wherever it sits, and never as something to ship.** It is
+uncertain because the customer's own code can name one, `WORKDIR /home/node/app`, and no stop could then be
+repaired; most often it is a folder of whoever converted the document, their login name in it. So the
+question below is asked without a recommendation where the report holds one, or the specs checkout's path in
+the customer's own file.
+
 **The operator's ruling — one question per pass, never one per hit.** A pass that reports a hit this
 section covers — the plugin-free scan over the documents the package is built from, over the prompt,
 over the delivery note or over the finished
@@ -1000,9 +1016,19 @@ choices: ["Ship it — these are the customer's own words and naming, left exact
 The recommendation stands because every hit reported here is, by the definitions above, a token the
 customer wrote, and its only repair would falsify the record — save the two guard cases above, a token
 of the four classes in a grounding block's naming that is not the customer's, and an uncertain
-reading that is the plugin's own, or names a model of the operator's, after all, each of which the operator holds and removes by hand. *Ship it* continues the run. *Hold the package* stops it:
+reading that is the plugin's own, or names a model of the operator's, after all, each of which the operator holds and removes by hand.
 
-`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id or a model's name that records what your own tooling ran on, or a leading-slash name, a references/ path, a D<n>, a file's name or a path variable that a sentence of the package wrote, and is never edited here: take it up with the customer, then re-run. Such a token is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run.`
+**Where the report holds a home folder's path or the specs checkout's, ask this instead**, the question's own
+text naming each such path, each file it stands in and that the customer would read it there. No option
+carries a marker: only the operator can say whose folder it is, and what sending it costs.
+
+```
+choices: ["Ship it — what the report names goes to the customer as it stands", "Hold the package — hand nothing off until this is settled"]
+```
+
+On either question, *Ship it* continues the run. *Hold the package* stops it:
+
+`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id or a model's name that records what your own tooling ran on, or a leading-slash name, a references/ path, a D<n>, a file's name or a path variable that a sentence of the package wrote, or a path on a machine of yours, and is never edited here: take it up with the customer, then re-run. Such a token is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run. In a file under brd/source/ or brd/source-external/, which no one edits, convert the document again without the path and run '/product-workflows:brd-intake <PARENT-KEY> @<brd-file>' over it instead: that sets every requirement's allocation back.`
 
 A free-text answer is read onto one of the two, or the question is asked again; it never becomes a
 third outcome. **A hit an earlier ruling in this run already covered is listed under that ruling and
@@ -1021,7 +1047,8 @@ run's final report records the rulings as one outcome line, above the grouped li
 
 `Customer content: <n> hit(s) in <m> file(s) — shipped as the customer's own, on the operator's ruling`
 
-or, where no pass reported a hit, `Customer content: none`.
+or, where no pass reported a hit, `Customer content: none`; and, beneath it, for the paths of a machine the
+operator shipped, `Paths of a machine: <n> in <m> file(s) — shipped on the operator's ruling`.
 
 ### 6.4 What §6 cannot see
 

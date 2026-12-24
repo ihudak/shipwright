@@ -531,11 +531,14 @@ mark on it.
   `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
   exactly, one of this family's reference files, such as `references/api.json`; or, in a finding's
   evidence path, one naming none of this family's reference files or directories exactly, such as
-  `references/api-spec.md` — does not stop the run by itself;
+  `references/api-spec.md` — does not stop the run by itself, and neither does the path of a home folder;
   those rules define these sets once. In that content a section-sign reference or a decision id is the customer's own and the only fix would falsify it, so the
   hit is reported, grouped by file and token with a count, and put to the operator on one question per pass —
   ship it as the customer's own (recommended), or hold the package, which stops with
-  `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off — a model id the report shows there that
+  `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off. Where the report holds the path of a home folder, or of your specs
+  checkout, neither answer is recommended: it is most often yours, left by the conversion of your customer's document, with your login
+  name in it. The scan finds your own home folder anywhere, and another name's only where a link points to a file in it,
+  so a `/home/app` in your customer's text about their servers is no hit. A model id the report shows there that
   records what your own tooling ran on is yours, and so is such a name or path that a sentence of the
   package wrote: hold the package over it, and remove it by hand from the file it came from before the
   re-run. A command of this family's written as one — namespaced, hyphenated like `/brd-split`, or a

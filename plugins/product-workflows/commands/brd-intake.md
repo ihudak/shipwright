@@ -311,7 +311,43 @@ all — it is the route's first command and consumes no prior phase's deliverabl
 resolving here, in the ordinary confirmation step, already puts the one consent-bearing step ahead
 of every write and every dispatch.
 
-**Where the walk reached any file outside the document's own directory, ask first** — the answer
+**First, where a file the walk opened names a folder of the machine it was converted on, ask about
+it.** Such a file becomes part of a record no command edits, and goes to the customer as it stands, so
+now is the one time to take the path out. Look for it in two places:
+- a home folder's path, or a `file:` address a link holds, in the document and in each markdown file the walk
+  reached. Hand the scanner their absolute paths, the document's first, one to a line, on its stdin as
+  `linked-sources.md` §3 says:
+
+  ```
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" home-paths <<'PATHS_EOF'
+  <absolute path>
+  PATHS_EOF
+  ```
+
+  It prints `groups`, each a `file`, the `token` it found and the `lines` it stands on. It reads this machine's
+  home folder and login name itself and finds them anywhere; another name's home folder it finds only where a link
+  points to a file in it, since a sentence on the customer's own servers names `/home/app` too
+  (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.2). Any exit other than 0 stops the run, naming its
+  stderr;
+- a link whose target as written is an absolute path that the walk resolved to a file: a conversion told to write
+  its pictures to a full path leaves one, and it is a folder of this machine.
+
+Where there is either, ask, the question's own text naming each folder, the file it stands in and its lines, and
+saying that the specs repository would hold it for good, that the customer would read it in the package, and that a home folder
+names a person:
+
+```
+choices: ["Stop and convert it again — this run ends here, having written nothing (Recommended)", "Go on — these paths stay in the record and in the customer's package"]
+```
+
+*Stop and convert* ends the run with nothing written, printing beneath its message the `pandoc` line
+`BRD_INTAKE_UNREAD_ATTACHMENTS` prints (below):
+`BRD_INTAKE_MACHINE_PATHS: <each folder, with its file and lines> names a folder of the machine the document was converted on, which would go to the customer with it. Convert it again so that every link is relative to the markdown file. For a Word document, the command beneath this message, run in that file's own folder, does so. It writes over that file: keep any correction you made in it. Where such a path stands in a sentence, take it out by hand. Then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
+*Go on* records in the final report each folder and file as left in at the operator's word; every package cut from this BRD asks about a home
+folder's path again. **A typed answer** is acted on as the option it expresses, and asked again where it expresses
+neither. Where there is neither kind of path, nothing is asked.
+
+**Where the walk reached any file outside the document's own directory, ask next** — the answer
 decides the set the next question is asked over:
 
 ```
@@ -345,7 +381,7 @@ lies outside the directory, this question is not asked, and every file the walk 
 
 **Where the taken set holds an *other* file — neither markdown nor an image — or the document, or a
 markdown file of that set, refers to a picture this run cannot read, ask next, and put the
-reason beside the question**, because this is the one array in this command whose recommended option
+reason beside the question**, because this is an array whose recommended option
 ends the run. Such a picture is one whose link resolved to no file, whatever the reason
 (`linked-sources.md` §4): one a conversion never wrote out, one embedded in the text, one on the
 web. Neither is ever read — an *other* file is copied, but Phase 2.5 reads images and Phase 3
@@ -2334,7 +2370,7 @@ non-markdown source, a `--budget` outside 5 to 50, a run record lost, another do
 (`BRD_INTAKE_EPIC_LEVEL`) or to a folder that is not a BRD at all (`BRD_INTAKE_NOT_A_BRD`), and an
 unset `$SPECS_PATH` are all environment / user halts, never a plugin
 capability gap, so `emit-block` never fires from this command's own Phase 0. Nor does Phase 1's
-`BRD_INTAKE_UNREAD_ATTACHMENTS`: files and pictures the operator must convert or write out first are an operator halt,
+`BRD_INTAKE_MACHINE_PATHS` or `BRD_INTAKE_UNREAD_ATTACHMENTS`: a document, files and pictures the operator must convert or write out first are an operator halt,
 as Phase 1 says where it stops; nor Phase 2's `BRD_INTAKE_DOCUMENT_NOT_COPIED`, which the operator
 cures; nor Phase 4's `BRD_INTAKE_WALK_STOPPED`, the operator's own choice
 between sittings. Phase 3's `BRD_INTAKE_DISPATCH_FAILED` does fire it, as its own text says; Phase 4's planner failing twice stops nothing, and fires none. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
@@ -2404,7 +2440,7 @@ Report: the BRD folder + source path, and, where fact `source-kept` is set, that
 a resume was not read, or, where this run could not compare it, that it was not compared (Phase 0
 step 7); how many files were copied beside the source — inside its
 directory and into `brd/source-external/` — and, per `brd/brd-link-log.md`, every link the copy did
-not capture with its reason (Phase 2), with Phase 1's answers and any *other* file, and any picture
+not capture with its reason (Phase 2), with Phase 1's answers, each folder of a machine left in the text by its file, and any *other* file, and any picture
 in no file, the operator accounted for; on a re-run, every file Phase 2 recorded **replaced**, saying where one is so for
 want of a `captured:` record, and where one is so although its copy already stood
 with those bytes, because an earlier run copied it and reconciled no row against it; every file

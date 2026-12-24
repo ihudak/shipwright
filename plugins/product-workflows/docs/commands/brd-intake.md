@@ -105,7 +105,10 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   them. With `--sort-existing` it names each seed file it writes over, too. Only a read that finds no
   requirement at all leaves the ledger as it was.
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
-  you what it found. Where anything lies outside the document's own folder it asks whether to capture
+  you what it found. Where the text holds a path of the machine it was converted on — your home folder with your login
+  name in it, a `file:` address, a picture linked by its full path — it asks first, and recommends stopping to convert again
+  (`BRD_INTAKE_MACHINE_PATHS`), since the document is never edited afterwards and your customer receives it as it is.
+  A `/home/app` in a sentence about your customer's servers is not taken for one. Where anything lies outside the document's own folder it asks whether to capture
   it. Where a linked file is neither markdown nor an image, or the text refers to a picture that is in no file the run
   can read, it names each and recommends stopping to convert it or write it out
   (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop and convert*), because nothing would read it. You can go on instead, recording that
