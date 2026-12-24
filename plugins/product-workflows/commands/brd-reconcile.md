@@ -2506,7 +2506,7 @@ of its members: a question that rule wrote is copied as it stands, and one namin
 recorded before 3.7.0, or put by a package this route did not build — is qualified as it is copied,
 the key put before the id and nothing else changed, since the id already carried the parent's
 numbering. The register ships in this slice's next package, whose citation-resolution check resolves
-a bare `[BR#n]` against this slice's inventory alone and stops on one naming a row outside it. **The
+a bare `[BR#n]` against this slice's own inventory and ledger, and stops on one neither holds. **The
 customer's own words are never requalified**: `argumentation`, and a `chosen` quoted after its
 marker, stay exactly as the customer wrote them — a quotation changed is a falsified record — and so
 do a `contract_source`'s first two members, the document's name and its version or date as quoted
