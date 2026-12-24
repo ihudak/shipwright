@@ -515,7 +515,7 @@ def _organisation(arch, sha, files):
             number = re.match(r"(?:ADR-)?(\d+)(?!\d)", base, re.I)
             alone = number and sum(S.adr_number(q.rsplit("/", 1)[-1]) == int(number.group(1)) for q in files if q.startswith(S.ADR_DIRS) and q.endswith(".md")) == 1
             if H.fm_scalar(b, "id") or not alone:
-                problems.append(H.problem("invalid-id", p, 0, "its id is outside the safe class, so %s: give it one of letters, digits and . _ -" % ("it goes by its number" if alone else "it is left out")))
+                problems.append(H.problem("invalid-id", p, 0, "its id is outside the safe class, so %s: give it one of letters, digits and . _ -, and write that one in applied.yaml too, where an entry's source is the old one" % ("it goes by its number" if alone else "it is left out")))
             if not alone:
                 known["left"] |= {aid, base[:-3]}  # it is there all the same: what was settled of it stands
                 continue

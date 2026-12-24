@@ -203,7 +203,7 @@ def check_top(root):
 def resolve(root, ref):
     """The full sha <ref> names, once <root> is proven to be a repository's top level."""
     check_top(root)
-    sha = commit_of(root, ref)
+    sha = (commit_of(root, "refs/remotes/" + ref) if ref.startswith("origin/") else None) or commit_of(root, ref)  # a tag can have that name too
     if not sha:
         raise Abort("unknown ref %s" % ref)
     return sha
@@ -1807,6 +1807,14 @@ def selftest():
             r = cli("--specs", folder, "--ref", "main", "--pending-kb")
             check(r.stdout and json.loads(r.stdout) == {"pending": []} if name != "tree:0" else r.returncode == 2 and b"partial clone" in r.stderr,
                   "a branch the %s clone holds no tree of: %r" % (name, (r.returncode, r.stdout, r.stderr)))
+        tagged = os.path.join(tmp, "tagged")  # a tag named as origin's branch is: the branch is meant
+        os.makedirs(tagged)
+        init(tagged)
+        commit(tagged, {KB + "/a.md": "a\n"}, "a")
+        git(tagged, "tag", "origin/main")
+        commit(tagged, {KB + "/b.md": "b\n"}, "b")
+        git(tagged, "update-ref", "refs/remotes/origin/main", "HEAD")
+        check(resolve(tagged, "origin/main") == commit_of(tagged, "HEAD"), "origin/main is origin's branch, beside a tag of that name")
         was, ran = commit_of(repo, "main"), lab_hostile(repo, lab)
         want = [w.replace(was.encode(), commit_of(repo, "main").encode()) for w in want]  # the lab signed it
         got = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
