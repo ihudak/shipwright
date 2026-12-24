@@ -209,7 +209,13 @@ def _delete(item, got):
 
 def _before_leaving(item, got):
     """What git would remove on the way off <item>'s branch, and what to do before; "" where nothing."""
-    return "; %s. Before you leave %s, %s" % (got["first"][0], item["branch"], got["first"][1]) if got.get("first") else ""
+    return "; %s. Before you leave %s, %s, then run this command again" % (
+        got["first"][0], item["branch"], got["first"][1]) if got.get("first") else ""
+
+
+def _elsewhere(got):
+    """That another worktree has the branch, whose delete waits for that."""
+    return "; it is checked out at %s: once it no longer is, run this command again" % short(got["at"])
 
 
 def _unlike(item, got, gone):
@@ -222,9 +228,9 @@ def _unlike(item, got, gone):
             "%s: git -C %s log -p %s..%s \u2014 and if nothing of %s is missing on %s%s%s" % (
                 n, *(("", "is") if n == 1 else ("s", "are")), default, it, gone, it, word(item["repo_path"]),
                 item["default_ref"], item["branch"], it, default,
-                ": " + delete if delete else ", delete %s here yourself" % item["branch"],
-                _before_leaving(item, got) if got["at"] in (None, item["repo_path"]) else
-                "; it is checked out at " + short(got["at"])))
+                ": " + delete if delete else ", %s can go" % item["branch"] if got["command"] else
+                ", delete %s here yourself" % item["branch"],
+                _before_leaving(item, got) if got["at"] in (None, item["repo_path"]) else _elsewhere(got)))
 
 
 def _done(item, got):
@@ -253,7 +259,7 @@ def _done(item, got):
         delete = _delete(item, got)
         return "kept %s: %s" % (it, why) + (
             " \u2014 to delete it: " + delete if delete else
-            _before_leaving(item, got) or "; it is checked out at " + short(got["at"]))
+            _before_leaving(item, got) or _elsewhere(got))
     look = "" if not (item["loose"] and item["url"]) else (
         ". Where %s shows it merged with all your commits, or you no longer need them, delete %s here yourself" % (
             item["url"], branch) + _before_leaving(item, got))
@@ -317,9 +323,9 @@ def _repositories(plan):
         entry = next((e for e in (_entry(plan, i)[0] for i in items) if e), None)
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
-            lines += ["  To finish by hand, %sall that git ignores there, a repository too, going with the worktree:" % (
-                "once nothing in its submodules is uncommitted or left to push, " if entry["submodules"] else "")] * bool(
-                    entry["finish"])
+            lines += ["  To finish by hand%s. This also deletes every file git ignores in %s, repositories among them:" % (
+                ", once nothing in its submodules is uncommitted or left to push" if entry["submodules"] else "",
+                short(entry["repo_path"]))] * bool(entry["finish"])
             lines += ["    " + line for line in entry["finish"]]
     return lines
 
