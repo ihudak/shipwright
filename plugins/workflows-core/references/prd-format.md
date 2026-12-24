@@ -159,7 +159,7 @@ readers. **Never invent one** — an unanswered field is omitted, not filled.
 |---|:-:|:-:|
 | `## Use cases & user journey` (`[UC#N]` narrative) | ✓ | ✓ |
 | `## Non-functional requirements` | ✓ | ✓ |
-| `## Assumptions & open questions` (hybrid: light list; full: Contradictions Log table — Item/Source/Impact/Resolution/Owner) | ✓ | ✓ |
+| `## Assumptions & open questions` (open questions as the line below; `--full` adds the Contradictions Log table, Item/Source/Impact/Resolution/Owner, for tensions kept on purpose) | ✓ | ✓ |
 | `## Why now / differentiation` | ✓ | ✓ |
 | `## References / linked issues` | ✓ | ✓ |
 | `## Documentation impact` | ✓ | ✓ |
@@ -173,6 +173,8 @@ readers. **Never invent one** — an unanswered field is omitted, not filled.
 | `## Key deliverable & plan` | | ✓ |
 | `## Enablement` (launch / preview) | | ✓ |
 | `## Cost analysis` | | ✓ |
+
+**An open question is one line, in either profile:** `- [ ] <the question, or what is assumed> — <the id of the record or requirement it concerns, where it has one>`, under `## Assumptions & open questions`. An open `[AS#n]`, `[VD#n]` or `[CD#n]` of a BRD slice's register is written so too. Settled, the line is ticked, `- [x]`, with its answer after it, and a requirement the answer changes is changed as § Changing a requirement says. A tension kept on purpose is no open question: it is a row of the table on `--full` and a plain bullet on `--hybrid`. The check of later documents passes over a question's line, open or ticked, so raising or settling a question makes none of them ask about a changed PRD (`references/document-lineage.md` §4). An entry an earlier release wrote in another form is read as it stands; the next run that writes the section writes it so.
 
 ## Quality rules
 

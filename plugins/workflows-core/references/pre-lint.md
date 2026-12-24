@@ -72,7 +72,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
   `## Acceptance Criteria`, `## Scope`, `## Success Metrics`.
 - ID series: `[US#N]` (in `### [US#N]:` headings), `[AC#N]`, `[SM#N]` — each contiguous from 1, superseded and withdrawn ids counted (`prd-format.md` § Changing a requirement). An id counts where it is defined — its `### [US#N]:` heading, or the id that opens its own line or list item — and one cited anywhere else (a `Superseded by` marker, an FR's *Implements:*, a cross-reference) is a reference, never a duplicate. A mechanical fix renumbers only a duplicate this run introduced, never an id the PRD already carried. **A story id repeated as a `### [US#N]:` heading under `## Acceptance Criteria` is the usual duplicate**, and renumbering is the wrong fix for it: name the fix in the finding — group that story's criteria under a `**For [US#N] — <title>**` label line (`prd-format.md` § Spine) — and, where this run wrote the heading, make it inline.
   Plus `[SMC#N]` (counter-metrics), `[UC#N]`, `[FR#N]` when those adapt-in clusters are present.
-- Report the count of `[NEEDS CLARIFICATION]` (a relentless-grilled PRD should converge to 0; >0 → MINOR).
+- Report the count of open questions, the `- [ ]` lines under `## Assumptions & open questions` (a relentless-grilled PRD should converge to 0; >0 → MINOR). A `[NEEDS CLARIFICATION]` anywhere in the PRD → MINOR: it is `idea.md`'s marker, and what it asks is written as such a line (`prd-format.md` § Adapt-in menu).
 
 ## ARD — `ard.md` (`/create-ard`; format `ard-format.md`)
 
