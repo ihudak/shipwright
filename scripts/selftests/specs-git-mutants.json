@@ -5715,7 +5715,7 @@
     "id": "leak_no_log",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return text if ran == () else _by_first_word(text)",
+    "old": "        return _by_first_word(text)",
     "new": "        return text",
     "fails": "leak_no_log:"
   },
@@ -5723,7 +5723,7 @@
     "id": "leak_no_events",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if top is None:",
+    "old": "        if begun is None:",
     "new": "        if False:",
     "fails": "leak_no_events:"
   },
@@ -5731,7 +5731,7 @@
     "id": "leak_log_ended",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        hidden = failed = not any(e[\"event\"] == \"exit\" and e[\"sid\"] == top for e in events)",
+    "old": "        hidden = failed = not any(e[\"event\"] == \"exit\" and e[\"sid\"] == begun[\"sid\"] for e in events)",
     "new": "        hidden = failed = False",
     "fails": "leak_by_hand:"
   },
@@ -5747,24 +5747,24 @@
     "id": "leak_message_whole",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if text.startswith(whole + \"\\n\", at):",
-    "new": "            if text.startswith(whole, at):",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if True), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_message_word",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                word = row[:m.start()] if row[:m.start()] in (\"fatal\", \"error\", \"warning\") else \"error\"",
-    "new": "                word = row[:m.start()]",
+    "old": "            word = row[:m.start()] if row[:m.start()] in (\"fatal\", \"error\", \"warning\") else \"error\"",
+    "new": "            word = row[:m.start()]",
     "fails": "leak_by_hand: 'Schwerwiegend:"
   },
   {
     "id": "leak_message_command",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                return at + len(whole) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", _masked(shown, ran)))",
-    "new": "                return at + len(whole) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", shown))",
+    "old": "            return at + m.end() + len(said) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", _masked(shown, ran)))",
+    "new": "            return at + m.end() + len(said) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", shown))",
     "fails": "leak_by_hand:"
   },
   {
@@ -5779,15 +5779,15 @@
     "id": "leak_message_cut",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            whole = (row[:m.end()] + said).encode(\"utf-8\", \"replace\")[:4095].decode(\"utf-8\", \"ignore\")",
-    "new": "            whole = (row[:m.end()] + said).encode(\"utf-8\", \"replace\")[:40950].decode(\"utf-8\", \"ignore\")",
-    "fails": "leak_by_hand:"
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], \"\"))",
+    "fails": "leak_seen: a switch over more files"
   },
   {
     "id": "leak_message_repeats",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                shown = form.split(\"%\")[0].rstrip(\" :'\") if _REPEATS.match(form) else text",
+    "old": "                shown = re.sub(r\"%[.\\d*]*\\w\", \"...\", form) if _REPEATS.match(text) or failed and text.startswith(\"remote error: \") else text",
     "new": "                shown = text",
     "fails": "leak_url:"
   },
@@ -5803,65 +5803,57 @@
     "id": "leak_fixed",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row))",
-    "new": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if row and not (\"\\0\" in row or repeats.search(row))",
+    "old": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "new": "        if row and not (\"\\0\" in row or repeats.search(row)) and (",
     "fails": "leak_seen:"
   },
   {
     "id": "leak_repeats",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row))",
-    "new": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row)",
+    "old": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "new": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row) and (",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_line_whole",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row))",
-    "new": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (repeats.search(row))",
+    "old": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "new": "        if _FIXED.fullmatch(row) or row and not (repeats.search(row)) and (",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_unlogged",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
-    "new": "                   and (_UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_hidden",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
-    "new": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and n >= start))",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and n >= start):",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_hooks",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
-    "new": "                   and (not ran.failed and _UNLOGGED.match(row) or ran.hooks and not ran.hidden and n >= start))",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                not ran.failed and _UNLOGGED.match(row) or ran.hooks and not ran.hidden and n >= start):",
     "fails": "leak_hooks:"
   },
   {
     "id": "leak_hook_ran",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
-    "new": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and not ran.hidden and n >= start))",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                not ran.failed and _UNLOGGED.match(row) or hooks and not ran.hidden and n >= start):",
     "fails": "leak_by_hand: 'enc: a word of its own"
-  },
-  {
-    "id": "leak_far_hook",
-    "group": "leak",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                    hooks |= {e[\"argv\"][0]} if e[\"sid\"] not in far else set()",
-    "new": "                    hooks |= {e[\"argv\"][0]}",
-    "fails": "leak_by_hand: 'key s3"
   },
   {
     "id": "leak_far_shell",
@@ -5963,8 +5955,8 @@
     "id": "leak_monitor",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            for step in (\"stop\", \"start\") if b'\"fsmonitor--daemon\",\"start\"' in told else ():",
-    "new": "            for step in ():",
+    "old": "                for step in (\"stop\", \"start\"):",
+    "new": "                for step in ():",
     "fails": "leak_monitor:"
   },
   {
@@ -6022,5 +6014,69 @@
     "old": "                hidden |= bad and kind != \"hook\" and code not in (126, 127)",
     "new": "                pass",
     "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_refused",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif m and {m[2], m[3]} <= ran.asked:",
+    "new": "        elif False:",
+    "fails": "leak_seen: a protected branch"
+  },
+  {
+    "id": "leak_refused_asked",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif m and {m[2], m[3]} <= ran.asked:",
+    "new": "        elif m:",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_refused_reason",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            out.append(\"%s%s)\\n\" % (m[1], m[4] if _REASON.fullmatch(m[4]) else \"the reason is not shown\"))",
+    "new": "            out.append(\"%s%s)\\n\" % (m[1], m[4]))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_codes",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    text = _CODES.sub(\"\", text)",
+    "new": "    pass",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_no_log_push",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if ran is None and \"push\" in r.args:",
+    "new": "    if False:",
+    "fails": "leak_no_log_push:"
+  },
+  {
+    "id": "leak_stdout",
+    "group": "leak_table",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return without_commands(err, ran, hooks), _others(_CODES.sub(\"\", out), ran, hooks) if ran and (ran.hooks or ran.failed) else out",
+    "new": "    return without_commands(err, ran, hooks), _others(_CODES.sub(\"\", out), ran, hooks) if ran and (ran.hooks) else out",
+    "fails": "leak_table: merge driver"
+  },
+  {
+    "id": "leak_monitor_where",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            for top in _monitored(told):",
+    "new": "            for top in [root] if _monitored(told) else []:",
+    "fails": "leak_monitor: commit"
+  },
+  {
+    "id": "leak_push_helper",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    why = next((x for x in said if x.startswith(\"!\")), None) or next((x for x in said if x.lower().startswith((\"error:\", \"fatal:\"))), None)",
+    "new": "    why = next((x for x in said if x.lower().startswith((\"error:\", \"fatal:\"))), None)",
+    "fails": "leak_push_helper:"
   }
 ]

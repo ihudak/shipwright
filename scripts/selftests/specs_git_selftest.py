@@ -34018,10 +34018,23 @@ exit 3
                           ("on a fatal: line", "echo \"fatal: $v is no key\""), ("on a warning: line", "echo \"warning: $v is no key\""),
                           ("on a hint: line", "echo \"hint: $v is no key\""), ("on a remote: line", "echo \"remote: $v is no key\""),
                           ("on a rejected line", "echo \" ! [rejected] $v -> $v ($v)\""),
+                          ("on a push's and a forge's own lines", "for x in \" ! [remote rejected] main -> main ($v)\" \" ! [rejected] $v -> $v (fetch first)\" "
+                           "\"remote: ERROR: $v\" \"remote: GitLab: You are not allowed to push $v.\" \"remote: Permission to $v denied to $v.\" "
+                           "\"ERROR: You're using an $v key, which is no longer allowed.\"; do echo \"$x\"; done"),
                           ("over several lines", "printf 'the key\\n%s\\nis bad\\n' \"$v\""),
                           ("after git's own words", "printf 'fatal: the remote end hung up unexpectedly\\n%s\\n' \"$v\""),
                           ("in git's own line", "echo \"fatal: the remote end hung up unexpectedly, $v\"")):
             WAYS["repeats its key " + how] = script("enc-" + how.replace(" ", "-").replace(":", "").replace("'", ""), given + body + " >&2\nexit 3\n")
+        ONLY = {}  # the kinds whose output git reads, and repeats in a message of its own; or has on its own output, as a merge driver's
+        speaks = "p git-filter-server; p version=2; printf 0000; "
+        for how, kinds, body in (("on its output", "", "echo \"$v\""), ("as an address", "credential", "echo \"url=$v\""), ("as a yes or no", "credential", "echo \"quit=$v\""),
+                                 ("as a capability", "process", speaks + "p \"capability=$v\"; printf 0000; cat > /dev/null"),
+                                 ("as a file that is ready", "process", speaks + "p capability=smudge; p capability=delay; printf 0000; p status=delayed; "
+                                  "printf 0000; p \"pathname=$v\"; printf 0000; p status=success; printf 0000; cat > /dev/null"),
+                                 ("in a packet", "ssh command", "p \"$v\""), ("in an answer", "ssh command", "p 'version 2'; p ls-refs; printf 0000; p \"$v\"; printf 0000"),
+                                 ("in an error packet", "ssh command", "p \"ERR $v\"")):
+            how = "repeats its key " + how
+            WAYS[how], ONLY[how] = script(how.replace(" ", "-"), given + "p() { printf '%04x%s\\n' $((${#1} + 5)) \"$1\"; }\n" + body + "\nexit 3\n"), kinds
         WAYS["is ended by a signal"] = script("shot", given + "echo \"enc: key $v\" >&2\nkill -9 $$\n")
         FORMS = {"plain": "%s -k hunter2", "attached": "%s -khunter2", "$NAME": "%s -k \"$KEY\"", "a $ beside it": "%s -k hunter2 \"$OTHER\"",
                  "$(…)": "%s -k \"$(cat " + key + ")\"", "several lines": "%s \\\n -k \\\n 'hunter2'", "a block": "if true\nthen %s -k 'hunter2'\nfi",
@@ -34029,9 +34042,22 @@ exit 3
 
         import http.server
         import threading
+        import urllib.parse
 
         class Asks(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                if "served" in self.path and "Authorization" in self.headers:  # git's own server, of the repository seen.git
+                    path, _, query = self.path.partition("?")
+                    r = subprocess.run(["git", "-c", "http.receivepack=true", "http-backend"], input=self.rfile.read(int(self.headers.get("Content-Length") or 0)), stdout=subprocess.PIPE,
+                                       env=dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_TRACE")}, GIT_PROJECT_ROOT=base, GIT_HTTP_EXPORT_ALL="1", REMOTE_USER="u",
+                                                PATH_INFO=urllib.parse.unquote(path.replace("/served", "")), QUERY_STRING=query, REQUEST_METHOD=self.command, CONTENT_TYPE=self.headers.get("Content-Type") or ""))
+                    head, _, body = r.stdout.partition(b"\r\n\r\n")
+                    self.send_response(200)
+                    for line in head.decode("ascii").split("\r\n"):
+                        self.send_header(*line.split(": ", 1))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 self.send_response(403 if "closed" in self.path or "Authorization" in self.headers and "barred" in self.path else 401)
                 self.send_header("WWW-Authenticate", 'Basic realm="x"')
                 self.send_header("Content-Length", "0")
@@ -34100,7 +34126,7 @@ exit 3
                 fh.write("#!/bin/sh\n" + body)
             os.chmod(path, 0o755)
 
-        r_far = new_repo(base, "far").path
+        r_far, repeated = new_repo(base, "far").path, set()
         # The first table: each kind of program (what is made ready once; its settings, from a command line; the call that runs
         # it) by each way it fails by each form of the command line. The password is in nothing that is shown.
         bare = "env -i PATH=\"$PATH\" HOME=\"$HOME\" KEY=hunter2 "
@@ -34110,6 +34136,7 @@ exit 3
             "clean, its path given": (None, lambda c: [("filter.up.clean", c + " %f"), ("filter.up.required", "true")], ("add", "--", "a.md")),
             "smudge": (None, lambda c: [("filter.up.smudge", c)], ("restore", "--source=side", "--", "a.md")),
             "process": (None, lambda c: [("filter.up.process", c)], ("add", "--", "a.md")),
+            "process, for a file git writes": (None, lambda c: [("filter.up.process", c)], ("restore", "--source=side", "--", "a.md")),
             "credential helper": (None, lambda c: [("credential.helper", "!" + c)], ("ls-remote", http_ + "x.git")),
             "credential helper, by its path": (None, lambda c: [("credential.helper", c)], ("ls-remote", http_ + "x.git")),
             "askpass": (None, lambda c: [("core.askPass", c)], ("ls-remote", http_ + "x.git")),
@@ -34145,7 +34172,7 @@ exit 3
 
         def told(*events, said="", ended=True):
             """The Ran of a call by its events, each an event's own fields: an error by its text, a child by its argv."""
-            made = [{"event": "start", "sid": "s"}] + [{"event": "exit", "sid": "s", "code": 1}] * ended
+            made = [{"event": "start", "sid": "s", "argv": ["git", "push", "origin", "refs/heads/main"]}] + [{"event": "exit", "sid": "s", "code": 1}] * ended
             for e in events:
                 if "msg" in e:
                     made.append({"event": "error", "sid": "s", "fmt": e["msg"], **e})
@@ -34178,16 +34205,21 @@ exit 3
                     ("致命错误：不是 git 仓库\n", told({"msg": "不是 git 仓库"}), "error: 不是 git 仓库"),
                     ("fatal: Kein Git-Repository, hunter2\nhunter2: Kein Git-Repository\n", told({"msg": "Kein Git-Repository"}), "error: Kein Git-Repository"),
                     ("fatal: a\n\nb\nAborting\n", told({"msg": "a\n\nb"}), "fatal: a\n\nb"),
-                    (("error: " + long)[:4095] + "\nAborting\n", told({"msg": long}), ("error: " + long)[:4095].rpartition("\n")[0]),
-                    ("fatal: a\nb, hunter2\n", told({"msg": "a\nb"}), ""), ("enc: a word of its own\nfatal: a\n", told({"argv": ["enc"]}, {"msg": "a"}), "fatal: a"),
+                    (("error: " + long)[:4095] + "\nAborting\n", told({"msg": long}), "error: over:"),
+                    ("fatal: a\nb, hunter2\n", told({"msg": "a\nb"}), "fatal: a"), ("enc: a word of its own\nfatal: a\n", told({"argv": ["enc"]}, {"msg": "a"}), "fatal: a"),
                     ("fatal: invalid: a\tb?c\n", told({"msg": "invalid: a\tb\1c"}), "fatal: invalid: a\tb?c"),
                     ("fatal: filtre « enc -k hunter2 %f » : échec\n", told({"argv": ["enc -k hunter2 'bin'"], "code": 3}, {"msg": "filtre « enc -k hunter2 %f » : échec"}),
                      "fatal: filtre « '...' » : échec"),
                     ("fatal: protocol error: bad line length character: hunt\n", told({"msg": "protocol error: bad line length character: hunt",
-                     "fmt": "protocol error: bad line length character: %.4s"}), "fatal: protocol error: bad line length character"),
+                     "fmt": "protocol error: bad line length character: %.4s"}), "fatal: protocol error: bad line length character: ..."),
                     # what git does not log, beside a command that ran: its words go, and all of it where that failed
                     ("hint: use hunter2\nhint: pull\nremote: no\n", told({"argv": ["enc -k hunter2"]}), "hint: pull\nremote: no"),
                     ("hint: pull\nremote: no\nTo x\n", told({"argv": ["enc"], "code": 3}), ""),
+                    (" ! [remote rejected] main -> main (s3)\n ! [rejected] s3 -> main (fetch first)\n", told({"argv": ["enc"], "code": 3}), " ! [remote rejected] main -> main (the reason is not shown)"),
+                    ("fatal: remote error: no\n  such\n", told({"msg": "remote error: no\n  such", "fmt": "remote error: %s"}), "fatal: remote error: no\n  such"),
+                    # terminal codes ahead of a word, in one, and behind one; a title; a letter written twice
+                    ("\x1b[31mhunter2\x1b[0m\nkey=\x1b[1mhunt\x1b[22mer2 bad\nh\bhu\bunter2\n\x1b]0;hunter2\x07a\nkey\x1b[31m none\x1b[0m\n", told(pre, {"argv": ["enc -k hunter2"]}), "a\nkey none"),
+                    ("\x1b[31merror: a\x1b[0m\n", None, "error: a"),
                     # a hook's words: a password of signs, one glued to its option; a shell's message about what no log tells of
                     ("key !!??!!\nkey hunter2\nkey none\n", told(pre, {"argv": ["enc -k '!!??!!' -phunter2"]}), "key none"),
                     ("lint: 3\n" + enc + ": line 1: enc: not found\nno\n", told(pre), "no"), ("lint: 3\n" + enc + ": enc: command not found\nno\n", told(pre), "no"),
@@ -34203,10 +34235,8 @@ exit 3
                      "a hook ran; what it may have said is not shown, since that can hold a command line"),
                     ("", told({"argv": ["env A=b enc -k hunter2"], "code": 127}, {"argv": ["enc --k=hunter2"], "code": 126}, {"argv": ["enc -k; x"], "code": 127, "child_class": "subprocess"}),
                      "error: the program git ran was not found\nerror: the program git ran could not be run: enc\nerror: the filter git ran was not found"),
-                    # of a hook that is a command line; of the other end's, whose words come as remote:
-                    ("lint-x: 3 errors, fast\nno --deep here\n", told({"argv": ["lint-x --deep"], "child_class": "hook", "code": 1}), "lint-x: 3 errors, fast"),
-                    ("key s3\nremote: no\n", sb._ran(b'{"event":"start","sid":"s"}\n{"event":"exit","sid":"s"}\n{"event":"cmd_name","name":"receive-pack","sid":"s/t"}\n{"event":"child_start","sid":"s/t",'
-                     b'"child_id":0,"child_class":"hook","use_shell":false,"argv":["hooks/update"]}\n', "", base), "remote: no")):
+                    # of a hook that is a command line
+                    ("lint-x: 3 errors, fast\nno --deep here\n", told({"argv": ["lint-x --deep"], "child_class": "hook", "code": 1}), "lint-x: 3 errors, fast")):
                 got = sb.without_commands(text, ran)
                 check(got == want, "leak_by_hand: %r, not %r, of %r with %r" % (got, want, text[:200], ran))
             mine = "lint: 3\nfatal: a\n"
@@ -34215,7 +34245,7 @@ exit 3
             for line, held in (("git-receive-pack '/a b/it'\\''s'", False), ("git-receive-pack '/a' ; enc -k hunter2 '/x'", True), ("/b/gh auth git-credential", False),
                                ("enc", False), ("/a/enc", False), ("enc -k", True)):
                 check(bool(told({"argv": [line]}).lines) == held, "leak_no_secret: %r" % line)
-            check(sb._ran(b"", "", base) is None and sb._ran(b'{"event":"start","sid":"s"}\n{', "", base) is None and sb._ran(b'{"event":"start","sid":"s"}\n{"event":"child_start"}\n', "", base) is None,
+            check(sb._ran(b"", "", base) is None and sb._ran(b'{"event":"start","sid":"s","argv":["git"]}\n{', "", base) is None and sb._ran(b'{"event":"start","sid":"s","argv":["git"]}\n{"event":"child_start"}\n', "", base) is None,
                   "leak_no_events: events that do not say what ran are read as if nothing had")
             # each shell of this machine, its messages about a command as git gives it one: in a hook's words, where no log tells of it
             shells = {path: options for name, *options in (("sh",), ("bash", "--posix"), ("dash",), ("zsh", "--emulate", "sh"), ("ksh",), ("mksh",), ("yash",),
@@ -34279,7 +34309,7 @@ exit 3
             r.git("config", "remote.origin.url", ssh_)
             key_, denied = HOST + ": Permission denied (publickey).", "ERROR: Permission to team/specs.git denied to bob."
             for setting, line, want in (("ssh -l git", key_, ("refused", key_)), ("ssh -i \"$KEY\"", denied, ("refused", denied)),
-                                        ("ssh -k hunter2", "denied to hunter2", ("refused", "origin gave no access; the words it came with can hold a command line, so they are not shown")),
+                                        ("ssh -k hunter2", "denied to hunter2", ("refused", "access was refused; the words it came with can hold a command line, so they are not shown")),
                                         (WAYS["cannot be run"] + " -k hunter2", "", ("failed", "error: the ssh command git ran could not be run: " + WAYS["cannot be run"]))):
                 script("ssh", "case \"$1\" in -G) exit 0 ;; esac\necho '%s' >&2\nexit 255\n" % line)
                 r.git("config", "core.sshCommand", setting)
@@ -34291,6 +34321,13 @@ exit 3
                 r.git("config", "--add", "credential.helper", helper)
             got = gate._ha_push(ctx, "main")
             check(got[0] == "refused" and "The requested URL returned error: 403" in got[1], "leak_push_login: %r" % (got,))
+            refuses = os.path.join(r.path + ".git", "hooks", "pre-receive")  # the working one's login is taken, and origin refuses the branch
+            os.replace(script("refuses", "exit 1\n"), refuses)
+            r.git("commit", "-q", "--allow-empty", "-m", "more")
+            r.git("config", "remote.origin.url", http_ + "served/leak%20calls.git")
+            got = gate._ha_push(ctx, "main")
+            check(got == ("failed", "! [remote rejected] main -> main (pre-receive hook declined)"), "leak_push_helper: %r" % (got,))
+            os.unlink(refuses)
             r.git("config", "--unset-all", "credential.helper")
 
             # git's log: gone after a call, and after a signal; a killed script's is removed by the next, a living one's is not
@@ -34330,24 +34367,33 @@ exit 3
             try:
                 hook(r, "echo lint: 3\necho 'error: no'\nexit 1\n")
                 got = sb.said(sb.git(r.path, "commit", "--allow-empty", "-m", "x", check=False))
+                hook(r, "echo key s3\nexit 1\n", "pre-push")
+                pushed = sb.git(r.path, "push", r.path + ".git", "HEAD:refs/heads/new", check=False)
             finally:
                 tempfile.tempdir = was_dir
+            check(b"key s3" in pushed.stdout and "key s3" not in shown(pushed), "leak_no_log_push: %r" % shown(pushed))
+            os.unlink(os.path.join(r.path, ".git", "hooks", "pre-push"))
             check(got == "error: no\n", "leak_no_log: %r" % got)
             os.unlink(os.path.join(r.path, ".git", "hooks", "pre-commit"))
 
             # git's own monitor, started by a call, runs on without the log
-            r.git("config", "core.fsmonitor", "true")
+            other, run = world("leak calls elsewhere")[0], subprocess.run
+            daemon = lambda at, step: run(["git", "-C", at.path, "fsmonitor--daemon", step], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            for at in (r, other):
+                at.git("config", "core.fsmonitor", "true")
             write(r)
-            seen, run = [], subprocess.run
-            subprocess.run = lambda argv, *a, **kw: seen.append((argv[3:], (kw.get("env") or {}).get("GIT_TRACE2_EVENT"))) or run(argv, *a, **kw)
-            try:
-                sb.git(r.path, "add", "--", fu)
-            finally:
-                subprocess.run = run
-            again = [x for x in seen if x[0][:1] == ["fsmonitor--daemon"]]
-            works = run(["git", "-C", r.path, "fsmonitor--daemon", "status"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-            run(["git", "-C", r.path, "fsmonitor--daemon", "stop"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            check(again == ([(["fsmonitor--daemon", x], None) for x in ("stop", "start")] if works else []), "leak_monitor: %r, running %r" % (seen, works))
+            hook(r, "for v in $(git rev-parse --local-env-vars); do unset $v; done\ngit -C '%s' status\n" % other.path)
+            for started, args in ((r, ("add", "--", fu)), (other, ("commit", "--allow-empty", "-m", "x"))):  # by the call; by a hook's git in another repository, r's own running
+                seen = []
+                subprocess.run = lambda argv, *a, **kw: seen.append((argv, (kw.get("env") or {}).get("GIT_TRACE2_EVENT"))) or run(argv, *a, **kw)
+                try:
+                    sb.git(r.path, *args)
+                finally:
+                    subprocess.run = run
+                again = [(os.path.realpath(argv[2]), argv[4], log) for argv, log in seen if argv[3:4] == ["fsmonitor--daemon"]]
+                check(again == ([(os.path.realpath(started.path), x, None) for x in ("stop", "start")] if daemon(started, "status") else []), "leak_monitor: %s: %r" % (args[0], again))
+            for at in (r, other):
+                daemon(at, "stop")
 
         HOST = "git@example.invalid"
         was = {k: os.environ.get(k) for k in ("KEY", "OTHER", "PATH", "GIT_TERMINAL_PROMPT", "GIT_CONFIG_GLOBAL", "HOME")}
@@ -34365,6 +34411,8 @@ exit 3
                 ready(r)
             found, spoke, unsaid = [], 0, 0
             for how, program in WAYS.items():
+                if not re.match(ONLY.get(how, ""), kind):
+                    continue
                 for form, line in FORMS.items():
                     if kind == "hook, a command line" and "holds it" in form:
                         continue  # a hook's own words are its author's to show
@@ -34376,6 +34424,7 @@ exit 3
                     configured(config, text, [])
                     subprocess.run(["git", "-C", r.path, "reset", "-q", "--hard"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     spoke += b"hunter2" in done.stderr
+                    repeated.update({how} if how in ONLY and b"hunt" in done.stderr else ())
                     unsaid += getattr(done, "ran", None) is None
                     got = shown(done)
                     found.append("%s, %s: %r of %r" % (how, form, got, done.stderr) if "hunter2" in got else None)
@@ -34383,11 +34432,12 @@ exit 3
 
         try:
             if table:
-                with concurrent.futures.ThreadPoolExecutor(4) as pool:
+                with concurrent.futures.ThreadPoolExecutor(3) as pool:
                     for kind, found, spoke, unsaid in pool.map(rows, KINDS):
                         check(spoke > 0 and not unsaid, "leak_table_speaks: %s: %d calls had the key in what git printed, %d no log" % (kind, spoke, unsaid))
                         for wrong in found:
                             check(wrong is None, "leak_table: %s, %s" % (kind, wrong))
+                check(repeated == set(ONLY), "leak_table_repeats: git repeated none of what was said so: %r" % sorted(set(ONLY) - repeated))
                 return
 
             # The second table: a failure as a person meets it, and the words that must still be shown.
@@ -34405,10 +34455,20 @@ exit 3
                     subprocess.run(["git", "-C", other, *args], check=True)
                 shutil.rmtree(other)
 
-            def refusing():
+            def many():
+                r.git("switch", "-q", "-c", "many")
+                names = ["a-file-whose-name-is-long-enough-to-fill-what-git-prints-%03d.txt" % n for n in range(100)]
+                for name in names:
+                    r.write(name, "x\n")
+                r.commit_all("many")
+                r.git("switch", "-q", "main")
+                for name in names:
+                    r.write(name, "y\n")
+
+            def refusing(words="main is closed today"):
                 path = os.path.join(r.path + ".git", "hooks", "pre-receive")
                 with open(path, "w", encoding="utf-8") as fh:
-                    fh.write("#!/bin/sh\necho 'main is closed today' >&2\nexit 1\n")
+                    fh.write("#!/bin/sh\necho '%s' >&2\nexit 1\n" % words)
                 os.chmod(path, 0o755)
 
             no_login, plain_ssh = [("credential.helper", "")], [("core.sshCommand", "ssh")]
@@ -34429,6 +34489,13 @@ exit 3
                 ("a diverged pull", nothing, [], ("pull", "--ff-only", "--no-rebase", "origin", "main"), ("fatal: Not possible to fast-forward, aborting.",)),
                 ("origin's own hook", refusing, [], ("push", "-f", "origin", "main"),
                  ("remote: main is closed today", "! [remote rejected]", "error: failed to push some refs to")),
+                ("a protected branch, through an ssh that ends with 1", lambda: refusing("GitLab: You are not allowed to push code to protected branches on this project."),
+                 [("core.sshCommand", script("ssh-ends-1", "case \"$1\" in -G) exit 0 ;; esac\nfor x; do last=$x; done\nsh -c \"$last\"\nexit 1\n"))],
+                 ("push", "-f", "ssh://git@example.invalid" + r.path + ".git", "main"),
+                 ("remote: GitLab: You are not allowed to push code to protected branches on this project.", " ! [remote rejected] main -> main (pre-receive hook declined)")),
+                ("a protected branch, a helper that is not there beside one that works", nothing,
+                 [("credential.helper", "osxkeychain-x"), ("credential.helper", "!f() { echo username=u; echo password=p; }; f")], ("push", "-f", http_ + "served/leak%20seen.git", "main"),
+                 (" ! [remote rejected] main -> main (pre-receive hook declined)", "error: failed to push some refs to")),
                 ("a held lock", shut, [], ("add", "--", "a.md"), ("fatal: Unable to create '", "leak seen/.git/index.lock': File exists.")),
                 ("a switch over a changed file", changed, [], ("switch", "side"),
                  ("error: Your local changes to the following files would be overwritten by checkout:", "\ta.md")),
@@ -34456,7 +34523,9 @@ exit 3
                 ("a required filter", changed, [("filter.up.clean", "no-such-filter"), ("filter.up.required", "true")], ("add", "--", "a.md"),
                  ("no-such-filter", "fatal: a.md: clean filter 'up' failed")),
                 ("an ssh that is not there", nothing, [("core.sshCommand", "no-such-ssh -i \"$KEY\"")], ("ls-remote", ssh_),
-                 ("ssh", "not found", "no-such-ssh", "fatal: Could not read from remote repository."))]
+                 ("ssh", "not found", "no-such-ssh", "fatal: Could not read from remote repository.")),
+                ("a switch over more files than git's message holds", many, [], ("switch", "many"),
+                 ("error: The following untracked working tree files would be overwritten by checkout:",))]
             for setting in ("ssh", "ssh -l git -p 2222", "env LC_ALL=C ssh -o ConnectTimeout=5", "ssh -i \"$KEY\"", "ssh -i ~/.ssh/team -o User=git"):
                 for line in (HOST + ": Permission denied (publickey).", HOST + ": Permission denied (publickey,password).",
                              "ssh: connect to host example.invalid port 2222: Connection refused", "ssh: connect to host 192.0.2.7 port 22: Operation timed out",
@@ -34465,7 +34534,12 @@ exit 3
                              "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @",
                              "Host key for example.invalid has changed and you have requested strict checking.", "Host key verification failed.",
                              "ERROR: Repository not found.", "ERROR: Permission to team/specs.git denied to bob.",
-                             "fatal: '/team/specs.git' does not appear to be a git repository"):
+                             "fatal: '/team/specs.git' does not appear to be a git repository",
+                             "remote: ERROR: You are not allowed to push code to this project.", "remote: ERROR: This project was archived, so it is read-only.",
+                             "remote: ERROR: The project you were looking for could not be found or you don't have permission to view it.",
+                             "remote: Permission to team/specs.git denied to bob.", "ERROR: Permission to team/specs.git denied to deploy key",
+                             "ERROR: You're using an RSA key with SHA-1, which is no longer allowed.",
+                             "ERROR: The project you were looking for could not be found or you don't have permission to view it."):
                     SEEN.append(("%s, which says %s" % (setting, line), (lambda line: lambda: says("ssh", line))(line), [("core.sshCommand", setting)],
                                  ("ls-remote", ssh_), (line, "fatal: Could not read from remote repository.")))
             for what, ready, settings, args, words in SEEN:

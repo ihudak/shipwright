@@ -312,17 +312,25 @@ QUOTE_CAP = 300  # characters of a git message a message of this script quotes
 #   lines     the command lines that ran; words, the words of them that no line but git's own may repeat
 #   hooks     the hooks that ran; hidden, whether their words cannot be told from another program's
 #   failed    whether another program than a hook's file failed; ours, what this script says of that itself
-Ran = collections.namedtuple("Ran", "messages lines words hooks hidden failed ours")
+#   asked     what git was asked for, a branch by its short name
+Ran = collections.namedtuple("Ran", "messages lines words hooks hidden failed ours asked")
 _PLAIN = re.compile(r"[\w./+~-]+")  # one plain word: a program's name or its path, which holds no argument
 _QUOTED = r"'(?:[^']|'\\'')*'"  # one word as git quotes it for a shell
 # Command lines that hold no secret, whole: the credential helper two forges' own clients set up, which nearly each https push
 # there runs, and git's own for the other end of a push or a fetch, whose path git prints itself.
 _NO_SECRET = re.compile(r"(?:[\w./+~-]*/)?(?:gh|glab) auth git-credential|git-(?:receive|upload)-pack " + _QUOTED)
 # What git prints and does not log, each in a form of its own: a ref a push did not move, what the server said over the
-# connection, advice. A program can take the form, so none is shown where one failed, or where it repeats a word of a command.
+# connection, advice. A program can take the form, so none is shown where one failed, or where it repeats a word of a command;
+# save a ref line, of refs git was asked to push, with a reason that is git's, a server's git's or a forge's own.
 _UNLOGGED = re.compile(r" ! \[[a-z ]+\] |remote: |hint: ")
-# ssh's, a forge's and a signing program's fixed messages: what varies in one is a host, a port, a user, a path or a
-# repository's name, and a reason out of a list.
+_REFUSED = re.compile(r"( ! \[(?:remote )?rejected\] +(\S+) -> (\S+) \()(.*)\)")
+_REASON = re.compile(r"fetch first|non-fast-forward|already exists|needs force|stale info|remote ref updated since checkout|atomic (?:push|transaction) failed|"
+                     r"(?:(?:pre-receive|protected branch) )?hook declined|push declined due to (?:repository rule violations|email privacy restrictions)|"
+                     r"branch is currently checked out|deletion prohibited|(?:new shallow roots|shallow update) not allowed|failed to (?:update ref|lock)|unpacker error")
+# Terminal codes: a title, a colour or a move, a letter struck over, and what a terminal does not show.
+_CODES = re.compile(r"\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|[^\n]\x08|[\0-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# ssh's, a forge's and a signing program's fixed messages: what varies in one is a host, a port, a user, a path, a
+# repository's name with its owner's or a kind of key, and a reason out of a list.
 _HOST, _NET = r"[\w.:%\[\]-]+", r"(?:Connection|Operation) timed out|Connection (?:refused|reset by peer)|No route to host|Network is unreachable|Host is down"
 _FIXED = re.compile("|".join((
     r"(?:\S+@)?%s: Permission denied \([\w,-]+\)\." % _HOST, r"ssh: connect to host %s port \d+: (?:%s)" % (_HOST, _NET),
@@ -331,12 +339,19 @@ _FIXED = re.compile("|".join((
     r"(?:kex_exchange_identification|client_loop): (?:%s|Connection closed by remote host)" % _NET,
     r"@ +WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! +@", r"Host key verification failed\.",
     r"(?:Host key for %s has changed|No [\w-]+ host key is known for %s) and you have requested strict checking\." % (_HOST, _HOST),
-    r"ERROR: (?:Repository not found|Permission to [\w./-]+ denied to [\w./\[\]-]+|Write access to repository not granted)\.",
+    r"(?:ERROR|remote): (?:Repository not found|Permission to [\w.-]+(?:/[\w.-]+)+ denied to (?:deploy key|[\w.\[\]-]+)|Write access to repository not granted)\.? *",
+    r"(?:ERROR|remote: (?:ERROR|GitLab)): (?:You are not allowed to (?:(?:push|upload|download) code(?: (?:to|from) this project| to protected branches on this project)?|"
+    r"force push code to a protected branch on this project|(?:create|delete) protected branches (?:on|from) this project)|The project you were looking for could "
+    r"not be found or you don't have permission to view it|This project was archived, so it is read-only|You can't push code to an archived project|"
+    r"This deploy key does not have write access to this project)\. *",
+    r"ERROR: You're using an? (?:RSA|DSA|ECDSA|Ed25519) key(?: with SHA-1)?, which is no longer allowed\.(?: Please use a newer client or a different key type\.)?",
     r"fatal: '[^']+' does not appear to be a git repository", r"git: '[\w-]+' is not a git command\. See 'git --help'\.",
     r"gpg: (?:signing failed|skipped \"[^\"]+\"): (?:(?:No|Unusable) secret key|Inappropriate ioctl for device|Operation cancelled|"
     r"Timeout|Bad passphrase|No pinentry)", r"\(no gpg output\)", r"(?:Couldn't load|No private key found for) public key \"?[^\s\"]+\"?(?:: No such file or directory)?\??")))
-# Of git's messages those that hold what a program said, by git's own form of one: what is ahead of its first % is shown.
-_REPEATS = re.compile(r"gpg\.ssh\.defaultKeyCommand |.*(?:%\.4s|[Uu]nexpected line|helper said)")
+# Of git's messages those that hold what a program said, and are shown without: a signing key's command, a credential helper,
+# a filter that speaks git's protocol, an ssh command that does, a remote helper.
+_REPEATS = re.compile(r"gpg\.ssh\.defaultKeyCommand |invalid credential line|url has no scheme|credential url cannot|.* for 'quit'$|[Uu]nexpected line|"
+                      r"subprocess .* unsupported capability|external filter .* signaled that|protocol error: |invalid ls-refs response|.*helper said", re.DOTALL)
 # A shell's message about a command opens with that command, zsh's with its own name; a line's number or the reason follows.
 _SHELL_LINE = re.compile(r"(.*?): (?:(?:line )?\d+: |syntax error |[^:]+: (?:(?:command )?not found|No such file or directory|[Pp]ermission denied|"
                          r"[Ii]s a directory|cannot execute.*)$)|z?sh:\d+: ")
@@ -386,21 +401,21 @@ def _child(e, root):
 def _ran(told, said, root):
     """The Ran of a call, from <told>, the events of git, of each git it started and of each a hook started with its environment;
     <said>, what the call printed, tells of a git started without. None where the events do not say."""
-    messages, lines, words, hooks, ours, signs, far = {}, [], set(), set(), {}, set(), set()
+    messages, lines, words, hooks, ours, signs = {}, [], set(), set(), {}, set()
     try:
         events = [json.loads(x) for x in told.decode("utf-8", "replace").split("\n") if x]
-        top = next((e["sid"] for e in events if e["event"] == "start"), None)
-        if top is None:
+        begun = next((e for e in events if e["event"] == "start"), None)
+        if begun is None:
             return None
+        asked = {x[len("refs/heads/"):] if x.startswith("refs/heads/") else x for a in begun["argv"] for x in a.split(":")}
         # a log that breaks off, for a full disk or a git that was ended, can lack the program that failed
-        hidden = failed = not any(e["event"] == "exit" and e["sid"] == top for e in events)
+        hidden = failed = not any(e["event"] == "exit" and e["sid"] == begun["sid"] for e in events)
         codes = {(e["sid"], e["child_id"]): e["code"] for e in events if e["event"] == "child_exit"}
         for e in events:
-            if e["event"] == "cmd_name" and e["name"] in ("receive-pack", "upload-pack"):
-                far.add(e["sid"])  # an origin on this machine: what its hooks say comes as remote:
-            elif e["event"] == "error":
+            if e["event"] == "error":
                 text, form = re.sub(r"[\0-\x08\x0b-\x1f\x7f]", "?", e["msg"]), e["fmt"]  # as git prints it
-                shown = form.split("%")[0].rstrip(" :'") if _REPEATS.match(form) else text
+                # an ssh command can speak for the server: git ends without waiting for it, so it counts as failed
+                shown = re.sub(r"%[.\d*]*\w", "...", form) if _REPEATS.match(text) or failed and text.startswith("remote error: ") else text
                 if e["sid"] in signs and form.split("\n")[-1] == "%s":  # what the signing program said
                     own, rows = form.count("\n"), text.split("\n")
                     shown = "\n".join(rows[:own] + [x for x in rows[own:] if _FIXED.fullmatch(x)])
@@ -409,7 +424,7 @@ def _ran(told, said, root):
                 (kind, held, given), code = _child(e, root), codes.get((e["sid"], e["child_id"]))
                 probe = e["argv"][1:2] == ["-G"]  # git asks an ssh for its settings first, and goes on whatever it says
                 if kind == "hook":
-                    hooks |= {e["argv"][0]} if e["sid"] not in far else set()
+                    hooks.add(e["argv"][0])
                 signs |= {e["sid"]} if kind == "signing program" else set()
                 lines += held
                 words.update(*(_words(x, root, given) for x in held))
@@ -428,7 +443,7 @@ def _ran(told, said, root):
         return None
     if hooks and any(_FAILED_THERE.search(x) and x.partition(": ")[2] not in messages for x in said.split("\n")):
         hidden = failed = True
-    return Ran(messages, sorted(lines, key=len, reverse=True), words, hooks, hidden, failed, tuple(ours))
+    return Ran(messages, sorted(lines, key=len, reverse=True), words, hooks, hidden, failed, tuple(ours), asked)
 
 
 _LOG, _swept = "session-branch-log-", []  # how a log's folder's name starts; whether this process has looked for old ones
@@ -474,8 +489,8 @@ def _log_folder():
 def _watched(run, env, root):
     """<run>(<env>), a call of git at <root> that may run a program the configuration names; its CompletedProcess, given a `ran`
     (Ran), None where git kept no log. The log holds command lines (_log_folder), and stands in the place of a
-    GIT_TRACE2_EVENT of the user's. A file-system monitor of git's own that git starts in the call would write on to it for as
-    long as it lives, so it is stopped, and started again without it."""
+    GIT_TRACE2_EVENT of the user's. A file-system monitor of git's own that a git starts in the call, here or in a hook's other
+    repository, would write on to it for as long as it lives, so that one is stopped, and started again without it."""
     with _log_folder() as folder:
         log = os.path.join(folder or "", "log")
         r = run(dict(os.environ if env is None else env, GIT_TRACE2_EVENT=log, GIT_TRACE2_EVENT_NESTING="1", GIT_TRACE2_EVENT_BRIEF="1",
@@ -483,11 +498,23 @@ def _watched(run, env, root):
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
             with open(log, "rb") as fh:
                 told = fh.read()
-            r.ran = _ran(told, (r.stderr or b"").decode("utf-8", "replace"), root)
-            for step in ("stop", "start") if b'"fsmonitor--daemon","start"' in told else ():
-                subprocess.run(["git", "-C", root, "fsmonitor--daemon", step], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, env=env, timeout=10)
+            r.ran = _ran(told, _CODES.sub("", (r.stderr or b"").decode("utf-8", "replace")), root)
+            for top in _monitored(told):
+                for step in ("stop", "start"):
+                    subprocess.run(["git", "-C", top, "fsmonitor--daemon", step], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   env={k: v for k, v in (os.environ if env is None else env).items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}, timeout=10)
         return r
+
+
+def _monitored(told):
+    """The work tree of each git that, by the log <told>, started a file-system monitor."""
+    if b'"fsmonitor--daemon","start"' not in told:
+        return []
+    with contextlib.suppress(ValueError, KeyError):
+        events = [json.loads(x) for x in told.decode("utf-8", "replace").split("\n") if x]
+        by = {e["sid"] for e in events if e["event"] == "child_start" and e["argv"][1:3] == ["fsmonitor--daemon", "start"]}
+        return list(dict.fromkeys(e["worktree"] for e in events if e["event"] == "def_repo" and e["sid"] in by))
+    return []
 
 
 def _masked(text, ran):
@@ -497,31 +524,36 @@ def _masked(text, ran):
 
 
 def _gits(text, at, ran):
-    """(where the message of git's that opens at <at> in <text> ends, what is shown of it), or None: one git logged, whole, or
-    its first 4095 bytes, which is all git prints; behind one word such as error, or its translation, for which error stands."""
+    """(where the message of git's that opens at <at> in <text> ends, what is shown of it), or None: one git logged, whole, or its
+    first line, where git printed no more of it; behind one word such as error, or its translation, for which error stands."""
     row = text[at:text.find("\n", at)]
     for m in re.finditer(r": |：", row[:40]):
-        for said, shown in ran.messages.get(row[m.end():], ()):
-            whole = (row[:m.end()] + said).encode("utf-8", "replace")[:4095].decode("utf-8", "ignore")
-            if text.startswith(whole + "\n", at):
-                if len(whole) < m.end() + len(said):
-                    shown = whole[m.end():].rpartition("\n")[0]
-                word = row[:m.start()] if row[:m.start()] in ("fatal", "error", "warning") else "error"
-                return at + len(whole) + 1, shown and "%s: %s\n" % (word, re.sub("'?\0'?", "'...'", _masked(shown, ran)))
+        found = ran.messages.get(row[m.end():])
+        if found:
+            said, shown = next((x for x in found if text.startswith(x[0] + "\n", at + m.end())), (row[m.end():], found[0][1].split("\n")[0]))
+            word = row[:m.start()] if row[:m.start()] in ("fatal", "error", "warning") else "error"
+            return at + m.end() + len(said) + 1, shown and "%s: %s\n" % (word, re.sub("'?\0'?", "'...'", _masked(shown, ran)))
     return None
 
 
 def _others(text, ran, hooks):
-    """Of <text>, which holds no message git logged, the lines that may be shown: _FIXED's; _UNLOGGED's; and, with <hooks>, a
-    hook's, where one ran. A hook's text loses what stands ahead of a shell's message about a command, which can be the rest of
+    """Of <text>, which holds no message git logged, the lines that may be shown: _FIXED's; _UNLOGGED's and _REFUSED's; and, with
+    <hooks>, a hook's, where one ran. A hook's text loses what stands ahead of a shell's message about a command, which can be the rest of
     that command, save where the message opens with the hook's file, or with one plain word and nothing is ahead of it."""
     rows, start = _masked(text, ran).split("\n"), 0
     for n, m in enumerate(map(_SHELL_LINE.match, rows)):
         if m and m[1] not in ran.hooks and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):
             start = n + 1
     repeats = re.compile(r"(?<!\w)(?:%s)(?!\w)" % "|".join(map(re.escape, sorted(ran.words, key=len, reverse=True))) if ran.words else r"(?!)")
-    return "".join(row + "\n" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not ("\0" in row or repeats.search(row))
-                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))
+    out = []
+    for n, row in enumerate(rows):
+        m = _REFUSED.fullmatch(row)
+        if _FIXED.fullmatch(row) or row and not ("\0" in row or repeats.search(row)) and (
+                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):
+            out.append(row + "\n")
+        elif m and {m[2], m[3]} <= ran.asked:
+            out.append("%s%s)\n" % (m[1], m[4] if _REASON.fullmatch(m[4]) else "the reason is not shown"))
+    return "".join(out)
 
 
 def _by_first_word(text):
@@ -543,10 +575,13 @@ def _by_first_word(text):
 def without_commands(text, ran=None, hooks=True):
     """Of <text>, what git and the programs it ran printed in one call, what may be shown, by <ran>, that call's: what this script
     says of the call itself, git's messages as git logged them, with '...' for a command line one quotes, and _others' lines, a
-    hook's among them unless <hooks> is false. All of it where <ran> is (), for a call that runs no program; _by_first_word's
-    where it is None, for one nobody can tell of."""
-    if not ran:
-        return text if ran == () else _by_first_word(text)
+    hook's among them unless <hooks> is false, for a caller that wants git's own words alone, as after-merge.py will. All of it where <ran>
+    is (), for a call that runs no program; _by_first_word's where it is None, for one nobody can tell of. Terminal codes go."""
+    if ran == ():
+        return text
+    text = _CODES.sub("", text)
+    if ran is None:
+        return _by_first_word(text)
     text, at, since, out = text + "\n", 0, 0, []
     while at < len(text):
         found = _gits(text, at, ran)
@@ -563,10 +598,13 @@ def without_commands(text, ran=None, hooks=True):
 
 
 def streams(r, hooks=True):
-    """What may be shown of a git call <r>: (its stderr, its stdout). Stdout is git's own, save that a pre-push hook writes there."""
+    """What may be shown of a git call <r>: (its stderr, its stdout). A pre-push hook, a merge driver and an ssh signing program
+    write on git's stdout too: it is git's alone where no hook ran and no program failed, and not shown of a push nobody can tell of."""
     ran = getattr(r, "ran", None)
     err, out = ((x or b"").decode("utf-8", "replace") for x in (r.stderr, r.stdout))
-    return without_commands(err, ran, hooks), _others(out, ran, hooks) if ran and ran.hooks else out
+    if ran is None and "push" in r.args:
+        out = ""
+    return without_commands(err, ran, hooks), _others(_CODES.sub("", out), ran, hooks) if ran and (ran.hooks or ran.failed) else out
 
 
 def said(r, hooks=True):
