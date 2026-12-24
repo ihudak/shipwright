@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""review-diff.py [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]
+"""review-diff.py [--base <id>] [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]
 
 The one capture of a run's uncommitted work for an agent to read: `git diff` against HEAD, or against the empty tree
-before a first commit, of every tracked file and every untracked one git does not ignore. What it shows, what it cannot
-show and what a caller does where it fails is stated in ../references/context-management.md, *The review-diff capture*.
+before a first commit, or, with --base, against the tree of that full id, of every tracked file and every untracked one
+git does not ignore. What it shows, what it cannot show and what a caller does where it fails is stated in
+../references/context-management.md, *The review-diff capture*.
 
 Run it from anywhere in the repository: it covers the whole of it, and a pathspec counts from the folder it is run in,
 as git's own does (`:(top,literal)<path>` counts from the top level). It takes the arguments above and no others, since
@@ -42,7 +43,7 @@ import sys
 import tempfile
 import time
 
-USAGE = "review-diff.py [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]"
+USAGE = "review-diff.py [--base <id>] [--no-renames] [--name-only -z | --numstat -z] [-- <pathspec>...]"
 
 
 def _git_read():
@@ -73,8 +74,16 @@ class Usage(Exception):
 
 
 def form(args):
-    """(whether it is a list and of which kind: "--name-only", "--numstat" or None, the pathspecs). Usage otherwise."""
+    """(whether it is a list and of which kind: "--name-only", "--numstat" or None, the pathspecs, the id --base names or
+    None, the arguments without it). Usage otherwise."""
     options, paths = (args[:args.index("--")], args[args.index("--") + 1:]) if "--" in args else (args, [])
+    given = None
+    if "--base" in options:
+        at = options.index("--base")
+        given = options[at + 1] if at + 1 < len(options) else ""
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", given):
+            raise Usage("--base takes the full id of a tree")
+        options, args = options[:at] + options[at + 2:], args[:at] + args[at + 2:]
     for option in options:
         if option not in ("--no-renames", "--name-only", "--numstat", "-z"):
             raise Usage("no %s here" % json.dumps(option))
@@ -83,13 +92,13 @@ def form(args):
         raise Usage("-z goes with one of --name-only and --numstat, and each of them with -z")
     if paths and all(re.match(r":(/*[!^]|\((?:[^)]*,)?exclude[,)])", path) for path in paths):
         raise Usage("a pathspec that excludes stands beside one that does not")
-    return (kinds[0] if kinds else None), paths
+    return (kinds[0] if kinds else None), paths, given, args
 
 
 def capture(args, folder, repo=".", env=None, stderr=None):
     """(what goes to standard output, the lines about what it does not show), both bytes. <folder> is an empty one of the
     caller's, for the index copy; git's messages go to <stderr>, the process's own by default. Raises Failed, Usage and GR.NotRun."""
-    kind, paths = form(args)
+    kind, paths, given, args = form(args)
     env = os.environ if env is None else env
     read = GR.inert(repo, env)
 
@@ -138,7 +147,8 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     own_folder = os.path.relpath(os.path.realpath(folder), os.path.realpath(top))
     left_out += [] if own_folder.split(os.sep)[0] == os.pardir else [own_folder]
     git("add", "-N", "--ignore-removal", "--", ":/", *(":(top,exclude,literal)" + name for name in left_out))
-    base = line("rev-parse", "-q", "--verify", "HEAD", none=(1,)) or line("hash-object", "-t", "tree", "--stdin")
+    base = line("rev-parse", "--verify", given + "^{tree}") if given else (
+        line("rev-parse", "-q", "--verify", "HEAD", none=(1,)) or line("hash-object", "-t", "tree", "--stdin"))
     asked = ("diff", "--no-relative", "--name-only", "--no-renames", "-z", base, "--", *paths)
     names, notes, covered, ignore = items(*asked), [], set(), {}
 
@@ -669,6 +679,48 @@ def case_partial_clone(t):
     yield "the remote was asked", False, os.path.exists(ran)
 
 
+def case_base(t):
+    """--base: what changed since a tree recorded earlier, and nothing of what was there before it."""
+    repo = t.make()
+
+    def tree():
+        """The working tree as a git tree, as code-handoff section 6.1 records one."""
+        copy = os.path.join(t.folder(), "index")
+        shutil.copy2(os.path.join(repo, ".git", "index"), copy)
+        env = {**t.env, "GIT_INDEX_FILE": copy}
+        t.git(repo, "add", "-A", "--", ":/", env=env)
+        return t.git(repo, "write-tree", env=env).stdout.decode().strip()
+
+    def lines(first, last):
+        return b"".join(b"line 1 %d\n" % n for n in range(1, 19)).join((first, last))
+
+    t.put(repo, "f1.txt", data=lines(b"the user's\n", b"line 1 19\n"))
+    t.put(repo, "f2.txt", data=b"the user's\n")
+    t.put(repo, "notes.md", data=b"the user's\n")
+    os.remove(os.path.join(repo, "f3.txt"))
+    before = tree()
+    for args in FORMS:
+        yield "nothing since %s" % (args,), (0, b"", b""), t.mine(repo, "--base", before, *args)
+    t.put(repo, "f1.txt", data=lines(b"the user's\n", b"the fix\n"))
+    t.put(repo, "f4.txt", data=b"the fix\n")
+    t.put(repo, "sub dir", "new.md", data=b"the fix\n")
+    os.remove(os.path.join(repo, "f5.txt"))
+    after = tree()
+    for args in FORMS:
+        want = t.git(repo, "diff", "--no-color", before, after, *args).stdout
+        yield "since %s" % (args,), (0, want, b""), t.mine(repo, "--base", before, *args)
+    out = t.mine(repo, "--base", before)[1]
+    yield "the fix alone", (True, False, False, False), (
+        b"\n+the fix\n" in out, b"+the user's" in out, b"notes.md" in out, b"f3.txt" in out)
+    r = t.script(os.path.join(repo, "sub dir"), "--base", before)
+    yield "the command", (0, out, b""), (r.returncode, r.stdout, r.stderr)
+    head = t.git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    yield "a commit is its tree", t.mine(repo), t.mine(repo, "--base", head)
+    for what, name in (("no object", "0" * 40), ("no tree", t.git(repo, "rev-parse", "HEAD:f1.txt").stdout.decode().strip())):
+        r = t.script(repo, "--base", name)
+        yield what, (128, b"", True), (r.returncode, r.stdout, bool(r.stderr))
+
+
 def case_fails(t):
     """Where it cannot be made, nothing is printed and the code is not 0."""
     repo, outside = t.make(), t.folder()
@@ -676,6 +728,7 @@ def case_fails(t):
     r = t.script(outside, env={**t.env, "GIT_CEILING_DIRECTORIES": t.tmp})
     yield "no repository", (128, b"", True), (r.returncode, r.stdout, b"not a git repository" in r.stderr)
     for args in (("--cached",), ("--output=x",), ("--ext-diff",), ("--name-only",), ("-z",), ("HEAD",), ("--name-only", "--numstat", "-z"),
+                 ("--base",), ("--base", "HEAD"), ("--base", "--output=x"), ("--base", "0" * 40, "--base", "0" * 40),
                  ("--", ":!f1.txt"), ("--", ":/!f1.txt", ":(top,exclude)x")):
         r = t.script(repo, *args)
         yield "%s" % (args,), (2, b"", True), (r.returncode, r.stdout, r.stderr.startswith(b"review-diff: usage: "))
@@ -751,7 +804,7 @@ def case_runs_no_program(t):
 
 CASES = (case_as_plain_git, case_settings, case_command, case_submodules, case_submodule_settings, case_filter,
          case_folder_inside, case_same_second,
-         case_partial_clone, case_fails, case_signalled, case_runs_no_program)
+         case_partial_clone, case_base, case_fails, case_signalled, case_runs_no_program)
 
 
 def selftest():

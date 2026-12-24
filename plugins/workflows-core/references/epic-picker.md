@@ -82,8 +82,8 @@ This test reads a document its command stamps with a lineage record
 that holds:
 
 1. **A draft** — the folder's copy carries no `upstreams:` in its frontmatter. The stamp is the run's
-   last write to it, and `/specify`'s, `/update-spec`'s and `/design`'s first write over an earlier copy
-   leaves that block out, so a rewrite that stopped half way is a draft too. One copy without it is no draft, since it was
+   last write to it, and `/create-prd`'s, `/specify`'s, `/update-spec`'s and `/design`'s first write over an
+   earlier copy leaves that block out, so a rewrite that stopped half way is a draft too. One copy without it is no draft, since it was
    written before the record existed: the default branch's
    (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*), or HEAD's of a
    document the default branch holds too.

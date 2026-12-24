@@ -95,9 +95,9 @@ web_fetch https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 
 Go modules declare minimum Go version in `go.mod` (`go 1.21`). Check a module's minimum Go:
 ```
-GET https://proxy.golang.org/<module>/@latest
+GET https://proxy.golang.org/<module>/@v/<version>.mod
 ```
-Response includes `.GoVersion`.
+The response is that version's `go.mod`; its `go` line holds the version. (`/@latest` answers with the latest release's `Version` and `Time`, and no Go version.)
 
 ### Docker base image ↔ application
 
@@ -120,19 +120,21 @@ For any component pair not covered above:
 
 ### Spring Boot 2.x → 3.x: `javax.*` → `jakarta.*` namespace migration
 
-Spring Boot 3.0 dropped all `javax.*` packages in favour of `jakarta.*` (Jakarta EE 9+). This affects the entire codebase — every import of a `javax.*` API must be updated.
+Spring Boot 3.0 moved from the Java EE packages to Jakarta EE 9+, which renamed them from `javax.*` to `jakarta.*`. This affects the entire codebase — every import of a package that moved must be updated, and no other: the `javax.*` packages of the JDK itself keep their names, `javax.sql`, `javax.crypto`, `javax.naming`, `javax.net`, `javax.management`, `javax.xml.parsers`, `javax.annotation.processing` and `javax.transaction.xa` among them.
 
 **Affected namespaces** (non-exhaustive): `javax.servlet`, `javax.persistence`, `javax.validation`, `javax.jms`, `javax.ws.rs` (JAX-RS), `javax.mail`, `javax.annotation`, `javax.inject`, `javax.transaction`.
 
 **Detection:**
 ```bash
-grep -rE "import javax\.(servlet|persistence|validation|jms|ws|mail|annotation|inject|transaction)" src/
+grep -rnE --include='*.java' --include='*.kt' --include='*.groovy' '^[[:space:]]*import ([a-z]+ )?javax\.(servlet|persistence|validation|jms|ws\.rs|mail|annotation|inject|transaction)\.' . | grep -vE 'javax\.(annotation\.processing|transaction\.xa)\.'
 ```
 
-**Fix:** Bulk rename via IDE refactor or:
+**Fix:** rename in those files alone, and those packages alone:
 ```bash
-find src/ -name "*.java" -exec sed -i 's/import javax\./import jakarta\./g' {} +
+grep -rlE --null --include='*.java' --include='*.kt' --include='*.groovy' '^[[:space:]]*import ([a-z]+ )?javax\.' . | xargs -0 perl -pi -e 's/^(\s*import\s+(?:static\s+)?)javax\.(?=(?:servlet|persistence|validation|jms|ws\.rs|mail|inject|annotation(?!\.processing\b)|transaction(?!\.xa\b))\.)/$1jakarta./'
 ```
+Then by hand: a `javax.annotation` class that is not Jakarta's (`Nonnull`, `CheckForNull` and the others of the JSR 305 library) goes back to its `javax` name, a wildcard import of a package that moved in part is split, and a `javax` name in a string, a property key or fully qualified code is changed where its package moved. A package not listed above is renamed only where its own release notes say that it moved.
+
 Also update Maven/Gradle BOM imports (`javax.persistence:javax.persistence-api` → `jakarta.persistence:jakarta.persistence-api`, etc.).
 
 **Companion changes that commonly surface:**
@@ -176,7 +178,7 @@ Also update Maven/Gradle BOM imports (`javax.persistence:javax.persistence-api` 
 
 | Ecosystem | URL to list all versions |
 |---|---|
-| Maven / Gradle | `https://search.maven.org/solrsearch/select?q=g:<groupId>+AND+a:<artifactId>&core=gav&rows=100&wt=json` |
+| Maven / Gradle | `https://repo1.maven.org/maven2/<groupId, each . a />/<artifactId>/maven-metadata.xml` (each `<version>`) |
 | Gradle wrapper | `https://services.gradle.org/versions/all` |
 | npm | `https://registry.npmjs.org/<package>` (`.versions` keys) |
 | PyPI | `https://pypi.org/pypi/<package>/json` (`.releases` keys) |

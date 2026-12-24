@@ -50,7 +50,7 @@ flowchart TD
     review -->|answers come back as one file| reconcile
     reconcile -.->|"a decision reopened, a question askable again, or a dependent slice to re-decide"| interview
     reconcile -.->|questions still held for the customer| package
-    reconcile -.->|"the review challenged a code claim — --rebaseline, or a question needing grounding before its round resumes"| ground
+    reconcile -.->|"the review challenged a code or design finding — --rebaseline, or a question needing grounding before its round resumes"| ground
     interview -.->|"a question no finding bears on yet, or a --rebaseline"| ground
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, no prd.md"| createprd
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, any prd.md landed"| createard
@@ -129,7 +129,7 @@ slice re-enters at `/prd-ground`, and the second `/brd-split` run — on that sa
 offering a different four: `covered-here` in place of `covered-by`, since nothing can exist below a
 slice but its Epics. That second run is what hands on to `/brd-interview`; the root's own key takes
 no further step **forward**. It still takes other runs — `/brd-split` again (to carve a further
-slice, to resolve a child left standing empty, or for the sibling re-cut below), [`/brd-intake`](commands/brd-intake.md) again
+slice from requirements the first run deferred, to resolve a child left standing empty, or for the sibling re-cut below), [`/brd-intake`](commands/brd-intake.md) again
 on a revised document, `/frames` over its `design/`, and
 [`/brd-proposal`](commands/brd-proposal.md), which rolls its slices' proposals up and gates nothing downstream —
 while every one of `/prd-ground`, `/brd-interview`, `/brd-package` and `/brd-reconcile` refuses a
@@ -139,11 +139,12 @@ recorded reason it does not. The route's re-entries from `/brd-reconcile` are di
 they are not capped, because a review can legitimately reopen a decision, leave a question the
 customer did not answer, or challenge a code claim, and each state is settled by running the
 command that owns it again. There are four: another `/brd-interview` round for a reopened
-decision, or for a question a round still holds open for the delivery team — `--round <N>` naming
+decision or a code defect the customer's review disputes, or for a question a round still holds open for the delivery team — `--round <N>` naming
 the round where more than one is open — the next `/brd-package` for a question still held for the
 customer, one held again among them, a
-`/prd-ground --rebaseline` pass for a challenged code claim, and `/brd-reconcile` itself, again on
-the same review, where its run could only record a dependent's sweep. The diagram draws the first
+`/prd-ground --rebaseline` pass for a challenged code or design finding, and `/brd-reconcile` itself, again on
+the same review, where its run could only record a dependent's sweep, or a requirement the customer calls
+missing was recorded for a person. The diagram draws the first
 three as dashed edges; the fourth is the command offering itself, so it is not drawn.
 
 Where the round another `/brd-interview` run would resume holds a question that needs grounding,
@@ -157,7 +158,10 @@ slice holds none yet, which is the ordinary state there — save on a slice hold
 fails its ledger tests or whose ledger cannot be read, where it names no proposal, since
 `/create-prd` would stop there.
 
-**There is a third occasion, and it is a re-run on the parent: the sibling re-cut.** The route carves a
+**There is a third occasion, and it is a re-run on the parent: the re-cut.** A requirement the root's
+walk deferred, to build in a later iteration, is taken up by it: `/brd-split <BRD-KEY> "<what to
+carve>"` on the fully-allocated root carves a slice from those rows, or gives them to a slice not yet
+interviewed. **The sibling re-cut** is the same run over what a slice put off. The route carves a
 slice before it is ground, so *"this slice is larger than one deliverable"* is a normal discovery,
 and the route's first answer to it is deferral — the slice's own walk sends the rows it will not
 build to `deferred-to: <itself>`, where they stay its live obligation. That is enough for *build less
@@ -234,8 +238,9 @@ register and the held `[C]` questions, attacks the package before the customer d
 build a bundle while any `[SR#n]` self-review finding is undisposed, refuses to ship one whose own
 identifier and filename citations do not resolve inside it, and renders the prompt, the delivery
 note, and the dated bundle. `/brd-reconcile` takes the file that comes back, freezes each
-confirmed answer as a `[CD#n]` only once an operator has confirmed it against the customer's own
-words, and then sweeps every dependent BRD and every artifact still asserting a position the answer
+confirmed answer as a `[CD#n]`, and each requirement the customer corrected, dropped or called missing and
+each decision of yours they rejected, only once an operator has confirmed it against the customer's own
+words, flags a code defect the review disputes, and then sweeps every dependent BRD and every artifact still asserting a position the answer
 overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out.
 
 **A decision resting only on findings a prerequisite is about to make false is answered, not
@@ -261,8 +266,12 @@ any finding a decided `[VD#n]` or `[CD#n]` the will-change rule did not hold res
 `/brd-interview` reopens it, naming the successor findings as the cause, unless every superseded
 finding has a successor — a later finding on the same requirement (or, for a design finding tied
 to no requirement, on the same frames), grounded against the same repository or frame set — and each successor carries the verdict its superseded finding carried,
-kept on that finding as `prior_verdict`, and the horizon that finding carried; a finding it rests
-on that was not superseded stands as cited. A `/prd-ground --rebaseline` pass is not the only run
+kept on that finding as `prior_verdict`, and the horizon that finding carried, and is not marked
+inconclusive where that finding was not; a finding it rests
+on that was not superseded stands as cited. On a requirement a revised document reworded, whose
+findings any `/prd-ground` run supersedes, only `CONFIRMED` before and after confirms, and a
+decision that lacks only successors owed by repositories that run left out waits for them. A
+`/prd-ground --rebaseline` pass is not the only run
 that supersedes: any `/prd-ground` run whose verifier contradicts an on-file finding — one an
 earlier run wrote — supersedes it too, appending a successor that carries the verifier's verdict
 rather than rewriting it in place, and so does any run that moves an on-file finding's horizon,
@@ -309,8 +318,10 @@ each per slice, and all three commands refuse a `BRD-` folder in their own Phase
 never reaches this phase at all: `/brd-reconcile` refuses a resolved root at its own Phase 0, with
 `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or `/brd-split <BRD-KEY> "<how to cut it>"` where it has none — so the level question is already settled by the time this next-step phase runs.
 
-That phase then decides whether the slice can advance: a reopened decision, a `[C]` still held for the
-customer, a finding the review left to re-derive, a dependent it could only record, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
+That phase then decides whether the slice can advance: a decision that reads `reopened`, a `[C]` still held for the
+customer or an answer or a row sent back, a finding in dispute, a flagged code defect no round has answered, a missing requirement
+recorded for a person, a `not-approved` verdict or a blocker, a requirement the customer wants and the ledger does not
+build, a dependent it could only record, a round left open on a question `/brd-package` would refuse, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
 a `reopened` record may not be consumed downstream and all three consume the register, a
 dependent recorded-not-written still reads a position the customer has since settled, and an answer recorded from a contract document reaches the customer only in the register a package carries. On an advancing slice run, each of the three carries two further conditions.
 **The first of them is the slice's ledger tests**: the reconciled ledger leaves no row the slice claims
@@ -322,9 +333,9 @@ PRD-eligibility, at least one claimed row `covered-here`, since that command has
 row still `unallocated`. **The second is a landed `prd.md`**:
 where the slice holds one that is not on the specs repo's default branch, `/create-ard` and
 `/specify` stop on it at the PRD gate both run, and `/create-prd` would open on its existing-PRD
-question, whose recommended answer stops for [`/update-prd`](commands/update-prd.md), so the offering run prints that file's
+question (on a draft a stopped run left, it starts again), whose recommended answer stops for [`/update-prd`](commands/update-prd.md), so the offering run prints that file's
 landing in place of all three — on a specs tree that is no git repository there is no branch to
-land it on, and the condition holds. Where the slice's `prd.md` is landed — or in its folder on such
+land it on, and the condition holds. For such a draft no landing is printed, and `/create-prd` alone is named. Where the slice's `prd.md` is landed — or in its folder on such
 a tree — `/create-prd` would open on that same question, so it alone is dropped and the offering run
 names `/update-prd <SLICE-KEY>` in its place, beside `/create-ard` and `/specify`. A slice that passes the tests and holds no `prd.md` is the ordinary state for
 `/create-ard` and `/specify`: the PRD gate both run reports it rather than stopping on it. Where
@@ -347,7 +358,7 @@ the same three edges with the same labels, into the same three commands.
 ## Parameters
 
 One row per command, derived from its own argument parsing — the flags below are exactly what each
-command accepts. The first six rows are the
+command accepts beside the three run flags. The first six rows are the
 route; the last three are the handover the diagram draws, shown in their BRD-route form only —
 each of those three also has a keyed form that this route never uses.
 
@@ -355,13 +366,13 @@ each of those three also has a keyed form that this route never uses.
 |---|---|---|---|
 | `/brd-intake` | `<BRD-KEY> @<brd-file>` | `--budget <N>`, `--sort-existing <dir>`, `--no-docs`, `--docs <path>` | Source must already be markdown — a PDF or similar is rejected, never converted. `<BRD-KEY>` names a folder, never a tracker ticket |
 | `/prd-ground` | `<BRD-KEY>` | `--repos <name>,…`, `--repos-path <dir>[:…]`, `--from-split <BRD-KEY>`, `--depends-on <BRD-KEY>…`, `--rebaseline`, `--[no-]derivation-matrix`, `--no-code`, `--no-design`, `--no-docs`, `--docs <path>` | A root BRD is never ground (`PRD_GROUND_ROOT_LEVEL`). No `--repos`: it lists clones, asks; *Ground now* passes `--from-split`, `--repos-path` if you typed one. Needs `$REPOS_PATH`; read-only on repos |
-| `/brd-split` | `<BRD-KEY> [<instruction>]` | — | No flags. Mandatory on a root still holding an unallocated row (`BRD_SPLIT_NEEDS_INSTRUCTION`), optional on a slice (allocate-only there), and on a fully allocated root it means the sibling re-cut |
+| `/brd-split` | `<BRD-KEY> [<instruction>]` | — | No flags. Mandatory on a root still holding an unallocated row (`BRD_SPLIT_NEEDS_INSTRUCTION`), optional on a slice (allocate-only there), and on a fully allocated root it means the re-cut |
 | `/brd-interview` | `<BRD-KEY>` | `--round N`, `--budget <N>` | Only a slice is interviewed — a root stops with `BRD_INTERVIEW_ROOT_LEVEL`. No flag: lowest open round with something to move, else lowest open; `--round N` resumes or re-opens one, cause recorded |
 | `/brd-package` | `<BRD-KEY>` | `--depends-on <BRD-KEY>…` | Only a slice is packaged — a root stops with `BRD_PACKAGE_ROOT_LEVEL`. `--depends-on` is repeatable; a mistyped key is warned and dropped, never fatal |
 | `/brd-reconcile` | `<BRD-KEY> [@<review-file>]` | `--sent <path>…`, `--free-text`, `--contract` | Only a slice is reconciled — a root stops with `BRD_RECONCILE_ROOT_LEVEL`. The review is a path you give, or the one committed beside the bundle, once you confirm it; `--contract` takes none |
 | `/create-prd` | `<SLICE-KEY>` | `--lean`/`--hybrid`/`--full`, `--no-docs`, `--docs <path>`, `@<path>` (extra grounding, never the seed) | A `BRD-` container is refused. Offered only where the slice's claimed rows leave none `unallocated` and one `covered-here`, and no `prd.md` is written. Defaults to `--full`. `--from-prd` is refused |
-| `/create-ard` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>` | Refuses a `BRD-` container and a slice failing its ledger tests. Offered where they pass and any `prd.md` is landed; goes on with none, stops on one unlanded. One address (`CREATE_ARD_ONE_ADDRESS`) |
-| `/specify` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>` | Refuses a `BRD-` container, and a slice failing its ledger tests. Offered as `/create-ard` is. One address; a second token stops it (`SPECIFY_ONE_ADDRESS`) |
+| `/create-ard` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>`, `--no-arch` | Refuses a `BRD-` container and a slice failing its ledger tests. Offered where they pass and any `prd.md` is landed; goes on with none, stops on one unlanded. One address (`CREATE_ARD_ONE_ADDRESS`) |
+| `/specify` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>`, `--no-arch` | Refuses a `BRD-` container, and a slice failing its ledger tests. Offered as `/create-ard` is. One address; a second token stops it (`SPECIFY_ONE_ADDRESS`) |
 
 `--no-docs` and `--docs <path>` appear together on two of the six **route** rows and mean the same
 thing on both: turn off, or point at another root, the optional grounding on shipped product
@@ -507,7 +518,8 @@ the three**, which is worth stating plainly because `/create-prd`, `/create-ard`
 `/specify` each read one on the BRD route: a reconciled BRD normally holds no seed at all, so each of those runs
 reports its seed absent as the **ordinary** case rather than as a gap. What actually carries content
 to all three altitudes is `decisions.md` — every one of them reads the same register and filters it
-by each record's `altitude` — together with the grounding findings, and, for `/specify`, the
-derivation matrix appended to `code-grounding.md`. See [Workflow
+by each record's `altitude` — together with, for `/create-prd`, the slice's requirement rows, each of
+which its PRD states or names as not there; for the other two, the grounding findings; and, for
+`/specify`, the derivation matrix appended to `code-grounding.md`. See [Workflow
 overview](workflow.md) for where this route's artifact home sits relative to the rest of the
 pipeline's, and [Roles and phases](roles-and-phases.md) for what each role owns across both routes.

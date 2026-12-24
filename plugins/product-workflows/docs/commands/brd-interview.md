@@ -67,7 +67,7 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   commit on any ref holds the record as it stands, detects no finding change at all), a requirement defect that became this BRD's to ask, or a re-grounding that moved a decision's
   evidence — for a decision the will-change rule held, every finding it rests on superseded and the
   successors no longer `will-change`; for any other, any finding it rests on superseded and that
-  finding's successors not confirming it (Phase 3 and Phase 8,
+  finding's successors not confirming it, save one a decision waits for (Phase 3 and Phase 8,
   below), a decision reopened elsewhere — by [`/brd-reconcile`](brd-reconcile.md), on a customer
   answer that constrains it or moves the decision it was applied from, or by its propagation sweep
   from a BRD it depends on, a sibling slice whose decision it was applied from included, or by an
@@ -75,7 +75,7 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   puts again under the decision's own tag (Phase 3, below), or a re-decision an interrupted run left standing at that round, which the round records
   as a `[V]` already disposed *decided* and puts to nobody (*What it produces*, below) — and opens that round only where some question source puts a question, so a
   `--rebaseline` pass that confirms every decision it bears on, or leaves it waiting on its
-  prerequisite, is reported as re-grounded with nothing moved and opens nothing — **or, on a BRD with no round record at all, generates round 1's questions and branches on
+  prerequisite or on a repository, is reported as re-grounded with nothing moved and opens nothing — **or, on a BRD with no round record at all, generates round 1's questions and branches on
   what it finds.** At least one question opens the round; none at all writes
   `interview/round-1.md` recording the walk and what it found nothing of, and the run completes
   there. That record is not an empty round: it names each question source and what this BRD held
@@ -191,8 +191,8 @@ repositories it was grounded against.** A row raises a question for an unsettled
 A finding reading `SUPERSEDED` takes no part, raising and settling nothing: the finding that
 replaced it is read instead. A finding reading `NOT-PROVABLE` — that repository could not settle
 it — settles nothing, and neither does a finding whose verifier outcome is `unprovable`, whatever
-verdict it keeps other than `SUPERSEDED`: where `/prd-ground`'s verifier re-derived the finding
-twice, blind, and the two disagreed, the finding keeps its verdict beside that outcome, and the run
+verdict it keeps other than `SUPERSEDED`: where `/prd-ground`'s blind second check could not settle
+it, the finding keeps its verdict beside that outcome, and the run
 reads the outcome as well as the verdict, so a requirement nobody could settle is never treated as
 grounded. A repository that lacks a feature its sibling has therefore raises no such question of
 its own where the sibling settles the row, and a row no repository settles raises one question,
@@ -589,7 +589,8 @@ option is picked.
   routinely reports a non-zero term for work that belongs to another BRD's walk.
 - **Phase 3 — a decision a re-grounding moved is put again.** Where a re-grounding — a
   [`/prd-ground --rebaseline`](prd-ground.md) pass, or any `/prd-ground` run whose verifier
-  contradicts an on-file finding, or whose horizon pass moves one's horizon — has superseded any
+  contradicts an on-file finding, whose horizon pass moves one's horizon, or that meets a requirement a
+  revised document reworded — has superseded any
   finding a `decided` decision the will-change rule did not hold rests on, the successor findings —
   the same requirement's — or, for a design finding tied to no requirement, one citing the same
   frames — grounded against the same repository or frame set and minted later, a frame set being
@@ -597,8 +598,17 @@ option is picked.
   stopping the run with `BRD_INTERVIEW_DESIGN_UNREADABLE` —
   either confirm its premise — each superseded finding with a successor, and each successor carrying
   the verdict its superseded finding carried, which that finding keeps as `prior_verdict`, and the
-  horizon that finding carried — or the decision is reopened, naming the successors as the cause,
-  and its question put again in the round this run opens. The test is the same for a
+  horizon that finding carried, and not marked inconclusive where that finding was not — or the decision is reopened, naming the successors as the cause,
+  and its question put again in the round this run opens. **Where the requirement was reworded, only
+  `CONFIRMED` before and after confirms**: a finding that corrects the new words goes to a person even
+  where it reads the same verdict as the one that corrected the old. **A decision is not reopened for a
+  finding still owed**: where all that is missing is successors on reworded requirements, in
+  repositories the re-grounding left out, the decision stands and waits, and the report names it
+  with the `/prd-ground <KEY> --repos <repository>[,<repository>…]` run that brings them. **A customer's
+  word that corrects or drops a requirement their document has since reworded** rests on no finding and is
+  not reopened: the report names the two, and where the document came later, their written reply saying so,
+  taken in by [`/brd-reconcile`](brd-reconcile.md), takes the earlier word back. The test
+  is the same for a
   `[VD#n]` and a `[CD#n]`, a finding the re-grounding did not supersede stands as cited, and a
   decision that confirms raises nothing. A superseded finding that
   carries no `prior_verdict` cannot confirm the premise, so a decision resting on one is reopened. A `[V]` is
@@ -717,7 +727,7 @@ option is picked.
   the code-defect log to the operator where it is still `open`, `conditional` on something the
   round has settled, or **flagged**: a [`/brd-reconcile`](brd-reconcile.md) run of any slice under
   the same parent, or of a slice under another parent that this slice's `depends-on:` names, found
-  it stale and sent it to a human, naming its log and its `[CDF#n]` on a `- **Hit:**` line of that
+  it stale, or this slice's own run found the customer's review disputing it, and sent it to a human, naming its log and its `[CDF#n]` on a `- **Hit:**` line of that
   slice's reconciliation record — any of its records, not only the newest, since a later
   reconciliation looks for what its own review changed and need not repeat an earlier hit. The disposition is the operator's
   to keep or move, and either answer is recorded on the round record's `code defects:` line as
@@ -866,7 +876,7 @@ read becoming readable; and a reconciliation can reopen one of its decisions); n
 step nor another round of this command is offered, because both would stop or report a no-op —
 save where the run names a reopened decision that waited on the round it worked, when it says the
 BRD is not decided and offers, in a list of its own, the round that puts that decision's question.
-A decided slice needs no reconciliation before authoring, so it is also offered the authoring ladder, on the conditions [`/brd-reconcile`](brd-reconcile.md) applies: [`/create-prd`](create-prd.md), [`/create-ard`](create-ard.md) and [`/specify`](specify.md) only where the slice is PRD-eligible — some row it claims is `covered-here`, which is what the slice's ledger tests come to here, since this command has already refused a row still `unallocated` — because each of the three refuses a slice that is not; and only where the slice's `prd.md`, where one is written, is on the specs repo's default branch, wherever the specs tree is a git repository, since `/create-ard` and `/specify` each stop on one written and never handed off, and `/create-prd` would open on its existing-PRD question beside a landing that says to land the file first. `/create-prd` is offered only where the slice holds no `prd.md` at all: beside a landed one it would open on that question too, so the run names [`/update-prd`](update-prd.md) in its place. Both tests read the slice's coverage ledger and `brd-link.md` as the default branch holds them, the copies the three commands read: where the folder holds either and the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of either differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names.
+A decided slice needs no reconciliation before authoring, so it is also offered the authoring ladder, on the two conditions of [`/brd-reconcile`](brd-reconcile.md)'s advancing list, and not where the customer's latest decision asks for a requirement your ledger does not build — what else that command holds an offer for stands in its records, which this one does not read, and it says so: [`/create-prd`](create-prd.md), [`/create-ard`](create-ard.md) and [`/specify`](specify.md) only where the slice is PRD-eligible — some row it claims is `covered-here`, which is what the slice's ledger tests come to here, since this command has already refused a row still `unallocated` — because each of the three refuses a slice that is not; and only where the slice's `prd.md`, where one is written, is on the specs repo's default branch, wherever the specs tree is a git repository, since `/create-ard` and `/specify` each stop on one written and never handed off, and `/create-prd` would open on its existing-PRD question (on a draft a stopped run left, it starts again) beside a landing that says to land the file first. For such a draft no landing is printed, and `/create-prd` alone is named. `/create-prd` is offered only where the slice holds no `prd.md` at all: beside a landed one it would open on that question too, so the run names [`/update-prd`](update-prd.md) in its place. Both tests read the slice's coverage ledger and `brd-link.md` as the default branch holds them, the copies the three commands read: where the folder holds either and the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of either differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names.
 Re-opening a closed round later, with its cause recorded:
 
 ```

@@ -46,6 +46,12 @@ against the same body, in the two modes its reading agent supports, and confirms
 decision with an operator before it becomes a `[CD#n]`. Neither command is named in this file, and
 section 1 says why; both are named in `docs/reference/references.md`.
 
+**A returned review may answer a body an earlier release rendered.** An earlier body let an
+assumption be answered in the review's section 7, in its section 8 or in both, and did not say that
+an accepted or a corrected one needs a reason. So a review that answers one in its section 7, or
+accepts or corrects one with no reason, is no departure from the rules below, and the answer is read
+from whichever section holds it.
+
 ## 1. This file is rendered into the customer's prompt
 
 The reader of the rendered text has **a vanilla agent and nothing installed** — no plugin, no
@@ -165,11 +171,11 @@ the review's; the table below is the review's spine.)
 | 1 | Review identity and evidence limitations | The `Package reviewed:` line the prompt gives, copied exactly as its own line; who reviewed, in what role, on what date; the documents and repositories actually available; the tier statement the evidence-limitations rule obliges; anything that could not be opened |
 | 2 | Executive verdict | One of `approved`, `approved-with-required-changes`, `not-approved`, and one paragraph saying why |
 | 3 | Approved and deferred scope | What is approved to proceed now, what is deferred, and what a deferral is waiting for |
-| 4 | Requirement traceability | Per requirement in scope, exactly one of four values and no other: `confirmed` — the package's reading matches the customer's intent, including a requirement the package says will not be built where the customer agrees it should not be; `corrected` — it does not, and the row says what the customer meant; `missing` — a requirement the package left out entirely, stated as its own row; `withdrawn` — the customer drops the requirement, saying why in this row; where the package put a question about that requirement, the answer to that question goes in section 7 as every answer does, and a withdrawal the package asked about nowhere is stated here alone. Where the package includes its transcription of the customer's images, that transcription — for each image bearing on a requirement in scope — is part of its reading, and the reviewer confirms or corrects it as they do a requirement. A correction the transcription itself must carry is also entered in section 12, as a required change naming the document that holds the transcriptions by its filename and the image by its heading there. *The pre-fill rule* says how the reviewer's agent proposes `confirmed` and puts those rows as one table |
+| 4 | Requirement traceability | Per requirement in scope, exactly one of four values and no other: `confirmed` — the package's reading matches the customer's intent, including a requirement the package says will not be built where the customer agrees it should not be; `corrected` — it does not, and the row says what the customer meant; `missing` — a requirement the package left out entirely, stated as its own row; `withdrawn` — the customer drops the requirement, saying why in this row; where the package put a question about that requirement, the answer to that question goes in section 7 as every question's answer does, and a withdrawal the package asked about nowhere is stated here alone. Where the package includes its transcription of the customer's images, that transcription — for each image bearing on a requirement in scope — is part of its reading, and the reviewer confirms or corrects it as they do a requirement. A correction the transcription itself must carry is also entered in section 12, as a required change naming the document that holds the transcriptions by its filename and the image by its heading there. *The pre-fill rule* says how the reviewer's agent proposes `confirmed` and puts those rows as one table |
 | 5 | Code-grounding confirmations and challenges | Both: which code claims the reviewer confirms and how, and which they challenge and on what evidence |
 | 6 | Design review | The design positions the package takes, confirmed or challenged, including anything that contradicts the customer's own environment |
-| 7 | The decision log | One row per decision the package asked the customer to take: the answer, and the reason for it; a question the reviewer was not asked because an earlier answer decided it still gets its row, carrying `applied from <round>/<position>` (*the applied-answer rule*) |
-| 8 | Accepted assumptions and rejected alternatives | One row per assumption the package surfaced, and every alternative the customer rules out, with the reason |
+| 7 | The decision log | One row per question the package put, and per finding of the package's own it put to the reviewer: the answer, and the reason for it; a question the reviewer was not asked because an earlier answer decided it still gets its row, carrying `applied from <round>/<position>` (*the applied-answer rule*); an assumption is answered in section 8, not here |
+| 8 | Accepted assumptions and rejected alternatives | One row per assumption the package surfaced — accepted or corrected, each with the reason, or cannot-say — and every alternative the customer rules out, with the reason |
 | 9 | Ownership | Who on the customer side owns each approved area and each decision, and who to ask when a later question arises |
 | 10 | Unresolved blockers | What prevents this proceeding, what would clear it, and who clears it |
 | 11 | Readiness statement | One explicit sentence: what the delivery team is clear to proceed with, and what it is not |
@@ -231,8 +237,8 @@ oversight, and it will be re-asked. To drop the requirement it is about instead,
 withdrawal as the answer to a question the package put about that requirement — this one, where it
 is the only one — and say when it should be asked again, should the requirement return: a question
 raised only about defects in a requirement dropped that way is closed, unless it already holds an
-earlier answer of yours; any other that touches it may still be asked. A requirement marked withdrawn in section 4
-alone is passed to the delivery team and drops nothing until they act on it.
+earlier answer of yours; any other that touches it may still be asked. A requirement marked
+withdrawn in section 4 alone is dropped once the delivery team has confirmed that row.
 
 **Section 7 — the applied-answer rule.** A question the reviewer was not asked, because an earlier
 answer plainly decided it, still gets a row of its own: the question's round and position, the
@@ -250,11 +256,12 @@ document of the package differ about a question, the prompt governs**: a propose
 shows and the prompt does not put is withdrawn, and the question is answered as the prompt puts it.
 
 **Section 8 — every assumption the package surfaced gets exactly one row**, marked accepted,
-corrected, or cannot-say. Cannot-say is a real answer and is not a failure to respond. An accepted
-assumption the prompt names as one that could still move may also say that the acceptance is
-contingent — beside the marking `accepted`, never in its place. An assumption
-the customer corrects is the cheapest correction in the whole loop, and it is only cheap while it is
-still an assumption.
+corrected, or cannot-say. This is where an assumption is answered: it takes no row in section 7. An
+accepted or corrected one carries its reason, since an answer without one cannot be applied.
+Cannot-say is a real answer and is not a failure to respond. An accepted assumption the prompt names
+as one that could still move may also say that the acceptance is contingent — beside the marking
+`accepted`, never in its place. An assumption the customer corrects is the cheapest correction in
+the whole loop, and it is only cheap while it is still an assumption.
 
 **Rejected alternatives are recorded with their reasons**, in the same section, so the option is not
 re-proposed next round by somebody who never learned why it was ruled out.

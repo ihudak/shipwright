@@ -453,8 +453,9 @@ the artifact's own format keeps its open questions:
   concerns, at the depth `product-workflows:specification-format` fixes for that stage, with the
   header's `- **Open questions**: N` count updated;
 - `ard.md` — an entry under `## Open questions`;
-- `prd.md` — an entry under `## Assumptions & open questions`, adding that adapt-in section where a
-  hybrid or full PRD does not carry it yet, since the finding now warrants it. A PRD on the lean
+- `prd.md` — a `- [ ]` line (`references/prd-format.md` § Adapt-in menu) under
+  `## Assumptions & open questions`, adding that adapt-in section where a hybrid or full PRD does
+  not carry it yet, since the finding now warrants it. A PRD on the lean
   profile — `/create-prd`'s kept `--lean`, or the profile `/update-prd` infers from the sections
   present — has no such cluster, so there the PRD gets no entry and the final report carries it,
   as `/create-prd` already records a kept contradiction. On the BRD route, `/create-prd` also puts
