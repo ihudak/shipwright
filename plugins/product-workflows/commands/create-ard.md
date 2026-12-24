@@ -204,8 +204,7 @@ this stage). Zero external calls.
      `rejected: [DEF#n]` or `superseded-by: [BR#n]` where the requirement is not to be built here,
      which makes the ledger legal and lands on the ending above; or back to `unallocated` where it
      is, after which `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` has a row to walk,
-     confirms a slice,
-     and that slice's own walk takes the row to `covered-here`, the one level at which
+     confirms a slice, and that slice's own walk takes the row to `covered-here`, the one level at which
      `covered-here` is legal. §3's *no command moves a row back to `unallocated`, save one* binds
      the commands; this is a hand repair of a value no command wrote, and §5 already names hand
      editing as how this state arises. **Offer the `/brd-intake` re-run second, and only where the

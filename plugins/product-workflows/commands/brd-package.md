@@ -1613,9 +1613,7 @@ requirement names, and the `[CD#n]` whose `settles` names that `[DEF#n]`; for an
 the record that puts it off, accepts it, asks for it or corrects it. Where that record only carries
 the drop on (`/product-workflows:brd-reconcile`'s *Freeze the customer decisions*, step 3), the line
 gives the date and the words its `statement` gives for it, and the next two rules do not apply. The
-date
-is the review's, off the
-heading of the latest pass whose `- **Frozen:**` line lists the record, since an answer may complete one
+date is the review's, off the heading of the latest pass whose `- **Frozen:**` line lists the record, since an answer may complete one
 or re-decide it in place, or, for a pass with no heading or no `- **Frozen:**` line, off the review its
 *The review* line names, the record found under its *What changed*; where neither says, the line gives no
 date. It is written in words, never as a file's name, which the citation check reports. Their words are
