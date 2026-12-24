@@ -2563,6 +2563,14 @@ Then, in the same phase and from the same confirmed set:
    requirement that still stands takes the second bullet. Where this run also answers that entry, its answer decides the
    record.
 
+   **Where the record so superseded had also dropped another requirement, the new one carries that drop on.**
+   Read it off the `- **Withdrawal:**` lines, whose `by` slot names the superseded record, and, for a drop an
+   earlier release made and no line records, off that record's `statement`. The new record's `statement`
+   repeats it, in the customer's words and with the date they said so, and the new record stands in the
+   `by` slot of this run's own `- **Withdrawal:**` line for that requirement, whose `defects` and `row`
+   read `none` (*Resolve the defects the review settled*). So a drop is taken back by the customer's word
+   on that requirement, or by their answer to a question that asks about it, and never by a word on another.
+
    Say which, per record, in the reconciliation record — superseded, reopened, or left at its status
    with the constraining `[CD#n]` named: each leaves very different work behind, and the reader who
    has to do it cannot tell them apart from the fact that a second `[CD#n]` exists.
