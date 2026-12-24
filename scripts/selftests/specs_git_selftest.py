@@ -10074,7 +10074,7 @@ def selftest(groups=None):
         got = replay_cli(env, "end", "/create-ard", GONE)
         want = rejected(committed("abc1234", GONE, 2), GONE,
                         "session-branch.py could not run (session-branch: not run (no such branch: %s))" % GONE,
-                        plain(r.path, GONE)) + lines.T["app.rejected.unread"]  # no such branch: nothing to read it from
+                        plain(r.path, GONE))
         check(got["_rc"] == 0 and got.get("row") == "rejected" and got.get("print") == [want]
               and record(env, "/create-ard") is None, "r_not_run: the could-not-run clause (%r)" % got)
 
@@ -10275,6 +10275,7 @@ def selftest(groups=None):
                   if put else got.endswith("push origin refs/heads/main"), "r_rejected_meets: %s (%r)" % (name, got))
         f = {"sha7": "abc1234", "files": 1, "branch": "gone", "specs": r.path, "standing": "gone"}
         cls = {"row": "rejected", "why": None, "reason": "timed-out"}
+        r.write(FEED + "y.md", "secret=1\n")  # with no file ignored, nothing is said: r_timed_out
         for reason, branch in (("conflict", "gone"), ("fetch-failed", "main"), ("timed-out", "main"), ("session-mode", "main")):
             got = _replay_line(lines, cls, None, dict(f, meets=_pull_meets(r.path, branch, reason)))
             check(got.endswith(lines.T["app.rejected.unread"]),
@@ -19334,7 +19335,7 @@ def selftest(groups=None):
                 got = rom(env, "--prefix", "spec")
                 said = "\n".join((got.get("print") or []) + (got.get("remedy") or []))
                 return got, (got.get("row") == "C′" and len(got.get("remedy") or []) == 1 and "mv -n" in got["remedy"][0]
-                             and "/notes/config/.env" in got["remedy"][0] and "stash push" not in said and "restore" not in said
+                             and "'notes/config/.env'" in got["remedy"][0] and "stash push" not in said and "restore" not in said
                              and "committed, set aside" not in said)
 
             def beside(name, build, path, *args):
@@ -21980,7 +21981,7 @@ def selftest(groups=None):
             if t is None:
                 return False
             head_, tail_ = lines.fill(t, dict(v, **{"<git's first line>": "\0", lines.placeholder(
-                "bc.refused", "<: commit"): alt})).split("\0")
+                "bc.refused", "<: clear"): alt})).split("\0")
             return text.startswith(head_ + "error:") and text.endswith(tail_)
 
         # bc_switch_refused: git refuses the switch over an uncommitted change: B78's stop, its clause naming what to

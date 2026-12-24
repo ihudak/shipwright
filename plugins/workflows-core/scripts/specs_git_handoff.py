@@ -2377,7 +2377,7 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
         named = any(x.startswith("\t") for x in r.stderr.decode("utf-8", "replace").splitlines())
         copies = _default_copies(ctx, target) if target else []
         text = lines.fill("bc.refused", dict(v, **{"<git's first line>": host.first_line(r, error=True),
-                                                   lines.placeholder("bc.refused", "<: commit"): 0 if named else 1}))
+                                                   lines.placeholder("bc.refused", "<: clear"): 0 if named else 1}))
         if copies:
             text = text[:-1] + "; " + "; ".join(_render(ctx, "rom.stop.default-copy", {"<path>": p})
                                                 for p in copies) + "."

@@ -3398,11 +3398,13 @@ def _pull_meets(specs, branch, reason, refused=None):
     """For each file an ignore rule hides in the way of a path origin's <branch> changed since the local one left it, which
     the pull --rebase of §6's rejected line writes over, specs_git_handoff.py's line for one (_keep_out): read in the
     checkout that pull runs in, the worktree <refused> names or <specs>. None where git cannot read them, and on a <reason>
-    of _UNFETCHED, whose pull brings commits this clone has not seen."""
-    if reason in _UNFETCHED:
-        return None
+    of _UNFETCHED, whose pull brings commits this clone has not seen -- but [] wherever no file is ignored there at all."""
     root = refused["path"] if refused and refused.get("reason") == "checked-out" else specs
     try:
+        if not sb.nul_list(sb.git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")):
+            return []
+        if reason in _UNFETCHED:
+            return None
         paths = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames",
                                    "refs/heads/%s...refs/remotes/origin/%s" % (branch, branch)))
         handoff = _load_module("specs_git_handoff")
