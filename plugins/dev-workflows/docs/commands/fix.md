@@ -136,7 +136,7 @@ Only once the review gate has cleared, and a file one of these runs leaves behin
 
 ### Phase 8 — Commit
 
-Skipped under `--no-commit`. Otherwise `finish-code-branch` commits **prompt-free** (save the secret scan's stop on a possible secret) and puts the push and the pull request behind its single consent choice. On the unit's own branch, either push option updates the pull request already open for it, and the run says so. A keyed run's subject ends `[<key>]`, and the commit carries a `Work-Item:` trailer for the unit folder's `workitem_key` and for the `--ticket` ID, each where present. Every item fixed lands in this one commit. A run that did not end clean opens a draft pull request carrying the DO-NOT-MERGE line.
+Skipped under `--no-commit`. Otherwise `finish-code-branch` commits **prompt-free** (save the secret scan's stop on a possible secret) and puts the push and the pull request behind its single consent choice. On the unit's own branch, either push option updates the pull request already open for it, and the run says so. Where the run did not end clean, the push also turns that pull request back into a draft, and a comment on it says why, in your name: the question tells you before you answer. A keyed run's subject ends `[<key>]`, and the commit carries a `Work-Item:` trailer for the unit folder's `workitem_key` and for the `--ticket` ID, each where present. Every item fixed lands in this one commit. A run that did not end clean opens a draft pull request carrying the DO-NOT-MERGE line.
 
 ### Phase 9 — Record
 

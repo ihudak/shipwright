@@ -131,7 +131,7 @@ Asked **after** the first successful commit, and presented verbatim — order, w
 
     choices: ["Push the branch and open a pull request (Recommended)", "Push the branch only — no pull request", "Neither — the commit stays on this machine"]
 
-**On a branch that stood before the run**, the unit's own, which `/implement`'s Phase 1.4 or `/fix`'s Phase 2 continued on, say beside the choice, which stays verbatim, that either push option updates `<branch>`'s pull request where one is open.
+**On a branch that stood before the run**, the unit's own, which `/implement`'s Phase 1.4 or `/fix`'s Phase 2 continued on, say beside the choice, which stays verbatim, that either push option updates `<branch>`'s pull request where one is open. **Where `clean_finish` is false on such a branch, say this beside it too**: `On GitHub, either push option also turns that pull request back into a draft, and a comment on it says why, in your name.` §2.5's *Push only* and §2.6 do both. Say it nowhere else: on a branch this run cut, or a run that ended clean, no comment is posted.
 
 There is deliberately no `Cancel`: the commit has already happened, so there is nothing left to cancel, and the third option *is* the decline.
 
@@ -156,9 +156,9 @@ On a GitLab origin, §2.6.1 comes first.
 
 **First, probe for an existing pull request** — a re-run against a branch that already has one is ordinary, not exceptional:
 
-    gh pr list -R "<owner_repo>" --head <branch> --state open --json number,url,isDraft,isCrossRepository
+    gh pr list -R "<owner_repo>" --head <branch> --state open --limit 100 --json number,url,isDraft,isCrossRepository
 
-**Take only an entry whose `isCrossRepository` is `false`**, here and wherever else this reference or `/implement` runs this probe. `--head` matches the branch's name alone, so in a public repository the list also holds a stranger's pull request from a fork whose branch bears that name; taken for this run's, it would be reported as its own, turned into a draft and commented on. A list that holds only such entries is *no open pull request*.
+**Take only an entry whose `isCrossRepository` is `false`**, here and wherever else this reference or `/implement` runs this probe. `--head` matches the branch's name alone, so in a public repository the list also holds a stranger's pull request from a fork whose branch bears that name; taken for this run's, it would be reported as its own, turned into a draft and commented on. A list that holds only such entries is *no open pull request* — save one of 100 entries, where this repository's own may be among those left out: the lookup then counts as not made, as after a `gh` that failed, never as *no open pull request*, so where §2.4's answer opens a pull request none is created, and §3.1's *Pushed, PR not opened* row and §3.2 follow, the reason `gh listed 100 pull requests from branches of that name, none of them this repository's`.
 
 One already open ⇒ the push in §2.5 has already updated it. Report it through §3.1's *pushed to existing PR* row — not the rows for a pull request this run opened, which would assert something that did not happen (§2.10) and would leave that row reachable by nothing — and do **not** call `gh pr create`, which would fail on the duplicate and send the run down §3.2 telling the user to open a pull request that exists. This is `workflows-core:phase-handoff` §3.5's primitive, applied here.
 
