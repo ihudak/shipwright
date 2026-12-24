@@ -17,7 +17,7 @@ Install with `workflows-core` 1.136.0. Beside an older one nothing stops, but `/
 - **SECURITY: `/implement` writes each file that holds other people's words with the Write tool.** A line of such a text could end the shell text that wrote the file, and the lines after it ran as commands (HEREDOC).
 - **SECURITY: the message of a code commit and the body of a pull request are written the same way**, in `/implement`, `/fix`, `/upgrade` and `/vuln` (HEREDOC).
 - **SECURITY: no document can end the shell text in which `/design`, `/ready`, `/conformance`, `/upgrade` or `/vuln` saves an answer or an agent's result.** Each session draws a random end mark of its own, in place of a fixed word (HEREDOC).
-- **SECURITY: `/implement` and `/fix` quote the name of a file in your repository wherever a command takes it.** A name that held `$(…)` ran. One with a plain `$`, such as `users.$userId.tsx`, was passed over without a word: `/fix` left its debug lines in that file, and *Delete them* left the file where it was (final review).
+- **SECURITY: `/implement`, `/fix` and `/design` quote the name of a file in your repository wherever a command takes it.** A name that held `$(…)` ran. One with a plain `$`, such as `users.$userId.tsx`, was passed over without a word: `/fix` left its debug lines in that file, and `/implement` left a file you had told it to delete. A specification whose name holds a space could change under `/implement` unseen when it switched branches, and a clone under a folder with a space could stop it (final review).
 - **SECURITY: `/design` checks the branch or commit an agent says it read before a command names it**, and says so where it recorded none (final review).
 
 ### Changed

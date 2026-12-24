@@ -15,8 +15,8 @@ Install with `workflows-core` 1.136.0. Beside an older one nothing stops, but th
 - **SECURITY: `/brd-reconcile` no longer runs what the name of a customer's file holds**, neither in its own commands nor in the ones it prints for you to paste. With `--contract`, that holds for the contract document's name and for the passage quoted from it (P1-2).
 - **SECURITY: `/brd-interview` and `/brd-intake` quote each question number an agent gives them.** One that held `$(…)` ran (review of P4).
 - **SECURITY: `/brd-package`'s delivery note never holds a password or token from your repository's address.** It gives an address only where a stranger could open it; otherwise the run tells you so (P5-5).
-- **SECURITY: no document can end the shell text in which a run saves an answer, a finding or an agent's result.** `/prd-ground` and its agents used a fixed word that a line of a requirement or of scanned code could hold, and the lines after it ran as commands. The end mark is now random (HEREDOC).
 - **SECURITY: `/idea` and `/create-ard` check the branch or commit an agent says it read before a command names it**, and say so where they recorded none (final review).
+- **SECURITY: no document can end the shell text in which a run saves an answer, a finding or an agent's result.** `/prd-ground` and its agents used a fixed word that a line of a requirement or of scanned code could hold, and the lines after it ran as commands. The end mark is now random (HEREDOC).
 
 ### Changed
 

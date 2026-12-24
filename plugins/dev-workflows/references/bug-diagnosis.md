@@ -123,7 +123,7 @@ removes the directory on every exit, and its guard matches the `mktemp` prefix, 
 content**, a submodule's directory standing empty there, so a run that needs one is inconclusive in
 it. Where the run needs a dependency directory git does not track — `node_modules`, say — link it
 from the working tree inside the same call
-(`ln -s "<top level>/<dir>/node_modules" "$d/tree/<dir>/node_modules"`) rather than installing one.
+(`ln -s '<top level>/<dir>/node_modules' "$d"/'tree/<dir>/node_modules'`, each `'` in it written `'\''`) rather than installing one.
 
 **No run here goes through a package runner to a tool the project has not installed**, a repro on the
 working tree included: `npx` and `npm exec` fetch it, or run a copy left in npm's cache, and

@@ -141,7 +141,7 @@ answers *is this claim true of this commit?* (`workflows-core:grounding-format` 
 
 The section opens with what its claims were true of: a single line naming every grounded repo as
 `<repo>@<scanned_ref> (<commit>)`, the name from `code-scanner`'s `prep.scanned_ref` and the short commit it
-resolved to when the scan returned, with `, with uncommitted changes` after it where the working tree read
+resolved to when the scan returned, or `not recorded` where it resolved to none, with `, with uncommitted changes` after it where the working tree read
 carried any (`workflows-core:read-only-repos` §7). Code moves, and so does a branch name: a finding with no
 commit is unfalsifiable a month later.
 

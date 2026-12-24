@@ -112,8 +112,9 @@ presence decides.
 wait for hours, and a push can be refused after it. So the row is ◐ and says *finished, not handed off*,
 and the next run on it offers that handoff and recommends no rewrite. A handoff the user declined, to
 handle git themselves, reads the same until they push it, or, where there is no `origin`, commit it. So
-does a document another command (`/design`, `/implement`, `/conformance`) has written notes into since
-and not landed; a handoff made here lands those notes with it.
+does a document another command (`/design`, `/implement`, `/conformance`) has written notes into since,
+until those are pushed, or, where there is no `origin`, committed; a handoff made here carries those
+notes with it.
 
 **An Epic this run has finished** — its handoff offered, whatever the answer, in a command that has a
 *Next Epic* loop — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take
