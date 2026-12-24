@@ -3897,10 +3897,10 @@ def _make_default_fix(lines, specs, default, ref, block):
         if text == switch or text.startswith(switch + " "):
             missing = sb.rev(specs, "refs/heads/" + default) is None and sb.rev(specs, ref) is not None
             rows[i] = pad + (made + text[len(switch):] if missing else text)
-            under = " " * len(pad) + "Another worktree, '"
             held = _load_module("specs_git_handoff").held_by(sb, specs, default)
-            rows[i + 1:] = ([" " * len(pad) + lines.fill("fix." + held[0], dict(values, **{"<worktree>": lines.AsIs(lines.sq_path(held[1]))}))]
-                            if held else []) + [row for row in rows[i + 1:] if not row.startswith(under)]
+            if held:  # the record keeps the block without this line, so no earlier print's stands here
+                rows.insert(i + 1, " " * len(pad) + lines.fill("fix." + held[0], dict(values, **{
+                    "<worktree>": lines.AsIs(lines.sq_path(held[1]))})))
         return "\n".join(rows)
     return block
 
