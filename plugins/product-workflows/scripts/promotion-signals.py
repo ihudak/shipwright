@@ -218,9 +218,13 @@ def astray(recs, parsed, files):
     for rid in sorted(recs, key=H.natural):
         r, n = recs[rid], re.search(r"-AD(\d+)$", rid)
         info = parsed.get(r["source"])
-        gone = "its ARD, %s, is gone" if r["source"] and r["source"] not in files else "its decision is no longer in %s" if info and n and int(n.group(1)) not in info["numbers"] | info["unread"] else None
+        gone = None
+        if r["source"] and r["source"] not in files:
+            gone = "its ARD, %s, is gone, and the record still says accepted: harvest again where the ARD was only moved; else put it back, with `**Withdrawn:** <why>` in each decision that no longer holds"
+        elif info and not info["vague"] and n and int(n.group(1)) not in info["numbers"] | info["unread"]:
+            gone = "its decision is no longer in %s, and the record still says accepted: withdraw it there, or put it back"
         if r["status"] == "accepted" and gone:
-            out.append(H.problem("decision-missing", r["path"], 0, gone % r["source"] + ", and the record still says accepted: withdraw it there, or put it back"))
+            out.append(H.problem("decision-missing", r["path"], 0, gone % r["source"]))
     return out
 
 
@@ -857,6 +861,11 @@ def selftest():
         got = [(p["kind"], p["file"].rsplit("/", 1)[-1], next((w for w in ("comment opened", "is not written as", "no longer in", "is gone") if w in p["detail"]), p["detail"])) for p in s["problems"]]
         check(got == [("unparseable", "ACME-7_ARD.md", "comment opened"), ("unparseable", "ACME-7_ARD.md", "is not written as"), ("decision-missing", "ACME-1-AD1.md", "is gone"),
                       ("decision-missing", "ACME-7-AD2.md", "no longer in"), ("decision-missing", "ACME-7-AD3.md", "no longer in")], "each is named, with what its ARD says of it: %s" % s["problems"])
+
+        check("harvest again where the ARD was only moved; else put it back, with `**Withdrawn:** <why>`" in s["problems"][2]["detail"], "an ARD that is gone: what can be done: %s" % s["problems"][2])
+        commit(tmp, {billing + "ACME-7_ARD.md": ard("Billing", ones).replace("## Architecture decisions", "## Architecture decision"), orders + "ACME-1_ARD.md": ard("Orders", ones[:1])}, "a slip")
+        s = signals(tmp, "HEAD")
+        check([(p["kind"], p["line"]) for p in s["problems"]] == [("unparseable", 0)], "an ARD whose section is misspelt holds its decisions still: %s" % s["problems"])
 
         # ---- the name on an Origin line is the whole of the repository's
         for n, (line, name, found) in enumerate((("My Specs", "My Specs", True), ("My Specs.", "My Specs", True), ("My Specs; ACME-55-AD9", "My Specs", True), ("specs ACME-55-AD9 mirror", "specs", True),
