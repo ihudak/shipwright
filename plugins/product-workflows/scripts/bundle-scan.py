@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), the
 same two reads of the self-review's findings (findings), the bundle's copies (place), a prerequisite's package as it
-landed (landed) and the list of the bundle's files a handoff declares (declare).
+landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE]
@@ -12,11 +12,12 @@ landed (landed) and the list of the bundle's files a handoff declares (declare).
                         [--source-basename NAME]... [--manifest NAME] [--known-key KEY]...
                         [--prereq-aux NAME]... [--record FILE]
   bundle-scan.py sets <bundle-dir> --key KEY --date YYYYMMDD --manifest NAME --note PATH
-                        [--unreviewed-prereq KEY]... [--source FILE]... [--record FILE]
+                        [--unreviewed-prereq KEY]... [--source FILE]... [--record FILE] [--set FILE]
   bundle-scan.py place <working-dir> --key KEY --source-dir DIR --brd-dir DIR [--plan FILE] [--record FILE]
                         [--prereq KEY=DIR]... [--reserve NAME]... [--dry-run]
   bundle-scan.py landed <folder> --key KEY [--specs DIR --ref REF]
-  bundle-scan.py declare <bundle-dir> --specs DIR --out FILE
+  bundle-scan.py declare <bundle-dir> --specs DIR --set FILE --out FILE
+  bundle-scan.py pack <bundle-dir> --set FILE --out ZIP
   bundle-scan.py --selftest
 
 place: Assemble the bundle's rule 1 copies, made by this script, so that no name a customer or a designer gave a file
@@ -33,17 +34,23 @@ link and a folder it cannot list are refused by position, never by name, and the
 under --dry-run, which prints the names it would give. It prints one line of JSON, written to --record as well: copied
 (each name, kind, path, prerequisite and whether the manifest maps it), captured_not_bundled, captured_unselected,
 system_files (what an operating system or git left in the capture, SYSTEM_FILES and a ._ name, in no other list),
-prereq_other, prereq_left_out (a prerequisite's own file that is neither a document nor an image, not copied), prereq_aux, refused, and what tokens and citations read through --record: captured (every customer's
+prereq_other, prereq_left_out (a prerequisite's own file that is neither a document nor an image, not copied), prereq_aux, pointers (each file to copy that is a git-lfs pointer here, by its path; nothing is copied then either),
+refused, and what tokens and citations read through --record: captured (every customer's
 file copied byte for byte, a prerequisite's captured files the plan's prereq_captured names among them),
 captured_paths (every captured path relative to brd/, and each prereq_captured path) and source_basenames.
 
 declare: every regular file under <bundle-dir>, as its path relative to --specs, whichever of the two a symbolic link
 reaches, each ended by a NUL byte, written to
---out -- the deliverable_paths_file workflows-core:phase-handoff stages, so no bundled name is typed into a command. A
-file that is neither a document nor an image is refused (exit 2), and nothing is written.
+--out -- the deliverable_paths_file workflows-core:phase-handoff stages, so no bundled name is typed into a command. The
+files are those sets --set wrote down. Anything else the folder holds is printed as stray, with commands that move it
+out, and nothing is written.
+
+pack: the archive of those same files, each under the folder's own name, whatever else the folder holds. An archive of
+that name is never written over: the next free -<n> is taken. Prints {"archive", "files"}. In declare and pack alike a
+file that is gone, or is not the one the set check read, is refused (exit 2), and nothing is left behind.
 
 landed: the latest bundle-<YYYYMMDD> that --ref holds under a prerequisite's <folder>, and how the checkout's copy
-differs from it, line endings aside. Prints {"bundle", "later", "changed", "added"} (the function landed() says what
+differs from it, line endings aside. Prints {"bundle", "later", "changed", "added", "links", "pointers"} (the function landed() says what
 each is). The specs repository is read through git-read.py, the copy beside this file.
 
 citations: runs the bundle-packaging reference's section 6 over an assembled bundle. Documents
@@ -93,7 +100,9 @@ manifest's '## Documents' tables with the bundle's markdown files. Relation 3 pa
 <KEY>-baselines.md. Relation 4 looks in the note for the prompt's bundled name and the returned review's. Relation 5
 compares the records of <KEY>-<name> with those of each --source <path>/<name> it was rendered from, each with its
 status, verdict, disposition or resolution. stray lists what the folder holds that is neither a document nor an
-image --record lists (any image, without one); it is named, never touched. A restatement over a source that yields nothing is unreadable; a commit that
+image --record lists (any image, without one), or a second document under one name; it is named, never touched, and
+commands are the lines a person pastes to move it out. --set is written once nothing is left to stop on: each file's
+name and digest, which is the package declare and pack hold to. A restatement over a source that yields nothing is unreadable; a commit that
 prefixes two different baseline commits is ambiguous. A prompt missing a part or a sub-heading, or a
 manifest with no Documents table, is refused (exit 2). Prints one line of JSON: relations, each with
 where, source, filter, named, held, missing, extra and verdict, and the mismatch, unreadable and
@@ -183,17 +192,22 @@ cause is one line on stderr and nothing is printed on stdout. Python standard li
 import argparse
 import datetime
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
 import os
 import re
+import shlex
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
+import zipfile
 
+LFS_LINE = b"version https://git-lfs.github.com/spec/v1"  # what a git-lfs pointer opens with
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
 SEP = " › "
@@ -1642,9 +1656,13 @@ def _stem(name):
 
 
 def manifest_documents(text):
+    """The names manifest_names() reads, each with its extension stripped."""
+    return [_stem(n) for n in manifest_names(text)]
+
+
+def manifest_names(text):
     """The first cells of every table under the manifest's '## Documents' heading (Phase 8 rule 6), up
-    to the next '## ' heading, each the name inside its backticks, its extension stripped; an image row
-    is out of scope (section 7.1)."""
+    to the next '## ' heading, each the name inside its backticks; an image row is out of scope (section 7.1)."""
     lines = text.split("\n")
     try:
         a = next(i for i, l in enumerate(lines) if re.match(r"^##\s+Documents\s*$", l))
@@ -1669,7 +1687,7 @@ def manifest_documents(text):
         q = re.fullmatch(r"`([^`]+)`", cell)
         name = q.group(1) if q else cell
         if not name.lower().endswith(IMAGE_EXT):
-            names.append(_stem(name))
+            names.append(name)
     if not tables:
         raise Refused("the manifest has no table under '## Documents' to read its document list from")
     return names
@@ -1803,28 +1821,125 @@ def _held(name, text):
             for b in _blocks(text)]
 
 
-def _stray(bundle, record):
+def _stray(bundle, record, documents):
     """What the assembled folder holds that is no part of the package: every entry but a document, which relation 2
     compares with the manifest, and an image the place record copied in -- a hidden file, a folder, which ends in '/', and
-    a link among them. Named, never touched."""
+    a link among them. Relation 2 reads no extension, so of two documents that differ by theirs alone, one that was not
+    copied in is stray too where <documents>, the manifest's names, holds the other and not it. Named, never touched."""
     listed = None if record is None else {c.get("name") for c in _record(record).get("copied", [])}
     out = []
     try:
         for n in _bytewise(os.listdir(bundle)):
             mode = os.lstat(os.path.join(bundle, n)).st_mode
             image = n.lower().endswith(IMAGE_EXT) and (listed is None or n in listed)
-            if not (stat.S_ISREG(mode) and (image or n.lower().endswith(DOC_EXT))):
+            double = n not in documents and n not in (listed or ()) and any(
+                d != n and _fold(_stem(d)) == _fold(_stem(n)) for d in documents if os.path.lexists(os.path.join(bundle, d)))
+            if not (stat.S_ISREG(mode) and (image or n.lower().endswith(DOC_EXT) and not double)):
                 out.append(n + "/" * stat.S_ISDIR(mode))
     except OSError as e:
         raise Refused("cannot list the bundle: " + e.__class__.__name__)
     return out
 
 
-def sets(bundle, key, date, manifest, note, unreviewed=(), sources=(), record=None):
+def _move_out(folder, stray):
+    """The commands that move each stray entry out of <folder>, for a person to paste: a new folder beside it, so that
+    nothing is written over, and one mv for each, every path quoted whatever it holds."""
+    if not stray:
+        return []
+    base = os.path.abspath(folder) + "-moved-out"
+    aside, n = base, 1
+    while os.path.lexists(aside):
+        n += 1
+        aside = "%s-%d" % (base, n)
+    return ["mkdir -- " + shlex.quote(aside)] + [
+        "mv -- %s %s" % (shlex.quote(os.path.join(os.path.abspath(folder), s.rstrip("/"))), shlex.quote(aside + "/")) for s in stray]
+
+
+def _digest(path):
+    """The SHA-256 of a regular file, in hex, or None where <path> is none."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest() if stat.S_ISREG(os.fstat(fh.fileno()).st_mode) else None
+
+
+def _set_of(kept):
+    """{name: digest} of the package's files, as sets --set wrote them down."""
+    try:
+        with open(kept, encoding="utf-8") as fh:
+            return dict(json.load(fh)["files"])
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as e:
+        raise Refused("cannot read the package's list of files " + kept + ": " + e.__class__.__name__)
+
+
+def _package(bundle, kept):
+    """({name: digest}, stray): the package's files, and what else <bundle> holds, a folder's name ending in '/'. Where it
+    holds nothing else, a file of the package that is gone, or is not the one the set check read, is refused."""
+    files = _set_of(kept)
+    try:
+        here = _bytewise(os.listdir(bundle))
+    except OSError as e:
+        raise Refused("cannot list " + bundle + ": " + e.__class__.__name__)
+    stray = [n + "/" * (os.path.isdir(os.path.join(bundle, n)) and not os.path.islink(os.path.join(bundle, n)))
+             for n in here if n not in files]
+    if not stray:
+        for n, digest in files.items():
+            _held_to(n, _digest(os.path.join(bundle, n)), digest, bundle)
+    return files, stray
+
+
+def _held_to(name, got, want, bundle):
+    if got != want:
+        raise Refused("%r in %s is %s" % (name, bundle, "missing" if got is None else "not the file the set check read"))
+
+
+def pack(bundle, kept, out):
+    """The archive a customer without repository access is sent: the files sets --set wrote down, each under <bundle>'s own
+    folder name, and nothing else <bundle> holds. The bytes put in are the ones held to the list. An archive already at
+    <out> is never written over: the next free -<n> is taken. Nothing is left behind where a file is refused."""
+    files = _set_of(kept)
+    top, (stem, ext), n = os.path.basename(os.path.abspath(bundle)), os.path.splitext(os.path.abspath(out)), 1
+    path = stem + ext
+    while True:
+        try:
+            fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o644)
+            break
+        except FileExistsError:
+            n += 1
+            path = "%s-%d%s" % (stem, n, ext)
+        except OSError as e:
+            raise Refused("cannot write " + path + ": " + e.__class__.__name__)
+    try:
+        with os.fdopen(fd, "w+b") as raw, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, digest in sorted(files.items()):
+                full = os.path.join(bundle, name)
+                try:
+                    with open(full, "rb") as fh:
+                        data = None if os.path.islink(full) else fh.read()
+                except OSError:
+                    data = None
+                _held_to(name, None if data is None else hashlib.sha256(data).hexdigest(), digest, bundle)
+                info = zipfile.ZipInfo(top + "/" + name, max(time.localtime(os.stat(full).st_mtime)[:6], (1980, 1, 1, 0, 0, 0)))
+                info.external_attr, info.compress_type = 0o644 << 16, zipfile.ZIP_DEFLATED
+                z.writestr(info, data)
+    except BaseException as e:
+        os.unlink(path)
+        if isinstance(e, OSError):
+            raise Refused("cannot write " + path + ": " + e.__class__.__name__)
+        raise
+    return {"archive": path, "files": len(files)}
+
+
+def sets(bundle, key, date, manifest, note, unreviewed=(), sources=(), record=None, kept=None):
     prompt_name = "%s-customer-review-prompt-%s.md" % (key, date)
     lines = _read(os.path.join(bundle, prompt_name), prompt_name).split("\n")
     where = regions(lines, prompt_parts(lines))
-    out = {"stray": _stray(bundle, record), "relations": [], "mismatch": [], "unreadable": [], "ambiguous": []}
+    listed = [n if n.lower().endswith(DOC_EXT) else n + ".md" for n in manifest_names(_read(os.path.join(bundle, manifest), manifest))]
+    stray = _stray(bundle, record, listed)
+    out = {"stray": stray, "commands": _move_out(bundle, stray), "relations": [], "mismatch": [], "unreadable": [],
+           "ambiguous": []}
     unreviewed = set(unreviewed)
     records = {}
     for part, title, prefix, working, filter_, test in REGIONS:
@@ -1863,6 +1978,12 @@ def sets(bundle, key, date, manifest, note, unreviewed=(), sources=(), record=No
         copy = os.path.join(bundle, name)
         _compare(out, 5, name, path, "records, each with its status",
                  _held(working, _read(copy, name)) if os.path.exists(copy) else [], _held(working, _read(path, path)), key=str)
+    if kept and not (stray or out["mismatch"] or out["unreadable"] or out["ambiguous"]):
+        try:
+            with open(kept, "w", encoding="utf-8") as fh:
+                json.dump({"files": {n: _digest(os.path.join(bundle, n)) for n in _bytewise(os.listdir(bundle))}}, fh)
+        except OSError as e:
+            raise Refused("cannot write " + kept + ": " + e.__class__.__name__)
     return out
 
 
@@ -2000,6 +2121,46 @@ def sets_selftest(check):
               "and folders among them (%r)" % (got,),
               got == [".K-1-decisions.md.swp", "K-1-b.png", "K-1-decisions.md.bak", "K-1-x", "K-1-y.canvas", "old/"]
               and len(os.listdir(b)) == 10)
+
+        def call(*more):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    main(["sets", b, "--key", "K-1", "--date", "20261029", "--manifest", "K-1-manifest.md", "--note", note,
+                          "--record", rec, *more])
+                except SystemExit:
+                    pass
+            return json.loads(buf.getvalue() or "{}")
+
+        kept = os.path.join(d, "set.json")
+        with open(note, "w", encoding="utf-8") as fh:
+            fh.write("Paste K-1-customer-review-prompt-20261029.md; send K-1 Customer Review <YYYYMMDD>.md\n")
+        odd = "K-1-it's $(touch PWN).bak"
+        open(os.path.join(b, odd), "w").close()
+        got = call("--set", kept)
+        check("sets --set: nothing is written while a stray file is there", odd in got.get("stray", []) and not os.path.exists(kept))
+        for line in got.get("commands", []):
+            subprocess.run(["sh", "-c", line], cwd=d, check=False, capture_output=True)
+        left, aside = sorted(os.listdir(b)), sorted(n for n in os.listdir(d) if n.startswith("b-"))
+        check("sets: the commands it gives move every stray entry beside the folder, whatever its name (%r)" % (aside,),
+              left == ["K-1-a.png", "K-1-customer-review-prompt-20261029.md", "K-1-decisions.md", "K-1-manifest.md"]
+              and len(aside) == 1 and odd in os.listdir(os.path.join(d, aside[0])) and "PWN" not in os.listdir(d))
+        open(os.path.join(b, "x"), "w").close()
+        check("sets: a second time, the folder they name is a new one, so nothing is written over",
+              aside and not any(aside[0] + "'" in c or aside[0] + "/" in c or c.endswith(aside[0]) for c in call().get("commands", [aside[0]])))
+        os.unlink(os.path.join(b, "x"))
+        open(os.path.join(b, "K-1-decisions.markdown"), "w").close()
+        check("sets: a second document of one name is stray, and the one the manifest names is not",
+              call().get("stray") == ["K-1-decisions.markdown"])
+        os.unlink(os.path.join(b, "K-1-decisions.markdown"))
+        got = call("--set", kept)
+        try:
+            with open(kept, encoding="utf-8") as fh:
+                files = json.load(fh)["files"]
+        except (OSError, KeyError, ValueError):
+            files = {}
+        check("sets --set: the package's files are written down, each with what it holds, once every relation passes (%r)"
+              % (got.get("mismatch"),), sorted(files) == left and all(re.fullmatch("[0-9a-f]{64}", h) for h in files.values()))
 
     lines = _sets_prompt().split("\n")
     parts = prompt_parts(lines)
@@ -2368,6 +2529,21 @@ def _fold(name):
     return unicodedata.normalize("NFC", name).casefold()
 
 
+def _head(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(1024)
+    except OSError as e:
+        raise Refused("cannot read " + path + ": " + e.__class__.__name__)
+
+
+def _lfs_oid(data):
+    """The SHA-256 a git-lfs pointer names, where <data> is one: the short text git holds, and a clone that never fetched
+    the file shows, in the file's place."""
+    m = re.match(re.escape(LFS_LINE) + rb"\r?\n(?:.*\n)*?oid sha256:([0-9a-f]{64})\r?\n", data[:1024])
+    return m.group(1).decode() if m else None
+
+
 SYSTEM_FILES = (".ds_store", ".localized", "thumbs.db", "desktop.ini", ".gitattributes", ".gitignore", ".gitkeep")
 
 
@@ -2512,6 +2688,8 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
         for pk in named:
             if pk not in keys:
                 raise Refused("the plan's %s names %s, which no --prereq names" % (field, pk))
+    copies = [(path, rel) for path, _, _, _, _, rel in own] + [(path, name) for path, _, name in pre_copies]
+    out["pointers"] = [rel for path, rel in copies if _lfs_oid(_head(path))]
     fixed = set(reserve) | {name for _, _, name in pre_copies}
     names = bundle_names(key, [(p, f, b, img) for p, f, b, img, _, _ in own], fixed)
     own_captured = []
@@ -2523,7 +2701,7 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
     out["captured"] = own_captured + pre_captured
     for path, pk, name in pre_copies:
         out["copied"].append({"name": name, "kind": "prerequisite", "path": name, "prerequisite": pk, "map": False})
-    if refused:
+    if refused or out["pointers"]:
         out["copied"], out["captured"] = [], []
         return out
     if dry_run:
@@ -2550,9 +2728,10 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
     return out
 
 
-def declare(bundle, specs, out_path):
-    """Every regular file under <bundle>, as its path relative to <specs>, each ended by a NUL byte, written to
-    <out_path>: phase-handoff's deliverable_paths_file, so no name of the bundle is typed into a command."""
+def declare(bundle, specs, out_path, kept):
+    """The files sets --set wrote down, each as its path under <bundle> relative to <specs>, ended by a NUL byte, written
+    to <out_path>: phase-handoff's deliverable_paths_file, so no name of the bundle is typed into a command. Where
+    <bundle> holds anything else it is named as stray, with the commands that move it out, and nothing is written."""
     for real in (os.path.abspath, os.path.realpath):  # the two can name one folder, one of them through a link
         root = real(specs)
         top = os.path.relpath(real(bundle), root)
@@ -2562,21 +2741,16 @@ def declare(bundle, specs, out_path):
         raise Refused(bundle + " is not below " + specs)
     if not os.path.isdir(bundle):
         raise Refused(bundle + " is no folder")
-    paths = []
-    for d, dirs, names in os.walk(bundle):
-        dirs.sort()
-        for n in _bytewise(names):
-            full = os.path.join(d, n)
-            if not n.lower().endswith(DOC_EXT + IMAGE_EXT):
-                raise Refused("%r in %s is neither a document nor an image, so it is no part of the package" % (n, bundle))
-            if os.path.isfile(full) and not os.path.islink(full):
-                paths.append(os.path.relpath(real(full), root))
+    files, stray = _package(bundle, kept)
+    if stray:
+        return {"declared": 0, "stray": stray, "commands": _move_out(bundle, stray)}
+    paths = [os.path.join(top, n) for n in _bytewise(files)]
     try:
         with open(out_path, "wb") as fh:
             fh.write(b"".join(os.fsencode(p) + b"\0" for p in paths))
     except OSError as e:
         raise Refused("cannot write " + out_path + ": " + e.__class__.__name__)
-    return {"declared": len(paths)}
+    return {"declared": len(paths), "stray": [], "commands": []}
 
 
 def _git_read():
@@ -2596,19 +2770,22 @@ def _folded(data):
 def landed(folder, key, specs=None, ref=None, env=None):
     """A prerequisite's latest package, as <ref> holds it, and whether the checkout's copy, from which its files are
     copied, is that package. Returns bundle, the latest bundle-<YYYYMMDD> the ref holds under <folder>, or None; later,
-    a later one only the folder has; changed, each file of the bundle the checkout lacks or holds otherwise; and added,
-    each document or image named for <key> there that the ref does not hold. Without a ref, the folder's latest is it.
+    a later one only the folder has; changed, each file of the bundle the checkout lacks or holds otherwise; added,
+    each document or image named for <key> there that the ref does not hold; links, each entry the ref itself holds as a
+    symbolic link; and pointers, each file whose git-lfs pointer stands in its place here, never fetched. Without a ref,
+    the folder's latest is it.
 
-    A file is the ref's where its bytes are, line endings folded, or where the index holds the ref's blob and git lists
-    no change to the file since: a filter, as git-lfs has, makes the two forms differ. So after
-    `git restore --source=<ref> --staged --worktree` each file of the bundle is unchanged, whatever made it differ."""
+    A file is the ref's where its bytes are, line endings folded, where it is the file a git-lfs pointer names, or where
+    the index holds the ref's blob and git lists no change to the file since: another filter makes the two forms differ.
+    So after `git restore --ignore-skip-worktree-bits --source=<ref> --staged --worktree` no file of the bundle is
+    changed, whatever made it differ, a sparse checkout that leaves it out among the causes."""
     dated = re.compile(r"bundle-[0-9]{8}\Z")
     try:
         here = sorted(n for n in os.listdir(folder) if dated.match(n) and os.path.isdir(os.path.join(folder, n)))
     except OSError as e:
         raise Refused("cannot list " + folder + ": " + e.__class__.__name__)
     if ref is None:
-        return {"bundle": here[-1] if here else None, "later": None, "changed": [], "added": []}
+        return {"bundle": here[-1] if here else None, "later": None, "changed": [], "added": [], "links": [], "pointers": []}
     gr = _git_read()
     try:
         read = gr.inert(os.path.realpath(specs), env)
@@ -2622,16 +2799,20 @@ def landed(folder, key, specs=None, ref=None, env=None):
         rel = os.path.relpath(os.path.realpath(folder), read.repo)
         names = [os.fsdecode(p).rpartition("/")[2] for p in ask("ls-tree", "-z", "--name-only", ref, "--", rel + "/").split(b"\0")]
         held = max((n for n in names if dated.match(n)), default=None)
-        out = {"bundle": held, "later": here[-1] if here and here[-1] > (held or "") else None, "changed": [], "added": []}
+        out = {"bundle": held, "later": here[-1] if here and here[-1] > (held or "") else None, "changed": [], "added": [],
+               "links": [], "pointers": []}
         if held is None:
             return out
         top = rel + "/" + held
-        tree = {p: h.split()[2] for h, _, p in (e.partition(b"\t") for e in ask("ls-tree", "-r", "-z", ref, "--", top + "/").split(b"\0")) if p}
+        tree = {p: (h.split()[2], h.startswith(b"120000 ")) for h, _, p in (e.partition(b"\t") for e in ask("ls-tree", "-r", "-z", ref, "--", top + "/").split(b"\0")) if p}
         index = {p: h.split()[1] for h, _, p in (e.partition(b"\t") for e in ask("ls-files", "-s", "-z", "--", top).split(b"\0")) if p}
         prefix = ask("rev-parse", "--show-prefix").rstrip(b"\n")
         moved = {os.fsencode(p) for xy, paths in gr.changes(read, top, untracked="no")[0] if xy[1] != " " for p in paths}
-        for path, blob in tree.items():
+        for path, (blob, link) in tree.items():
             full = os.path.join(read.repo, os.fsdecode(path))
+            if link:
+                out["links"].append(os.path.basename(full))
+                continue
             try:
                 mine = None
                 if not os.path.islink(full):
@@ -2639,8 +2820,13 @@ def landed(folder, key, specs=None, ref=None, env=None):
                         mine = fh.read()
             except OSError:
                 pass
-            if mine is None or (_folded(mine) != _folded(ask("cat-file", "blob", os.fsdecode(blob)))
-                                and (index.get(path) != blob or prefix + path in moved)):
+            theirs = ask("cat-file", "blob", os.fsdecode(blob)) if mine is not None else b""
+            oid = _lfs_oid(theirs)
+            if mine is not None and _folded(mine) == _folded(theirs):
+                if oid:
+                    out["pointers"].append(os.path.basename(full))
+            elif mine is None or (hashlib.sha256(mine).hexdigest() != oid if oid
+                                  else index.get(path) != blob or prefix + path in moved):
                 out["changed"].append(os.path.basename(full))
     except (gr.NotRun, OSError):
         raise Refused("git could not read the specs repository, so whether the package in " + folder
@@ -2822,7 +3008,19 @@ def place_selftest(check):
         for n in os.listdir(work):
             os.rename(os.path.join(work, n), os.path.join(moved, n))
         work = moved
-        code, dec, err = call(["declare", work, "--specs", os.path.join(t, "specs"), "--out", out])
+        kept = os.path.join(t, "set.json")
+
+        def keep():
+            with open(kept, "w", encoding="utf-8") as fh:
+                files = {}
+                for n in sorted(os.listdir(work)):
+                    with open(os.path.join(work, n), "rb") as src_:
+                        files[n] = hashlib.sha256(src_.read()).hexdigest()
+                json.dump({"files": files}, fh)
+            return files
+
+        held = keep()
+        code, dec, err = call(["declare", work, "--specs", os.path.join(t, "specs"), "--set", kept, "--out", out])
         try:
             with open(out, "rb") as fh:
                 listed = [x.decode("utf-8") for x in fh.read().split(b"\0") if x]
@@ -2830,7 +3028,7 @@ def place_selftest(check):
             listed = []
         rel = os.path.relpath(work, os.path.join(t, "specs"))
         os.symlink(os.path.join(t, "specs"), os.path.join(t, "specs-link"))
-        code3, dec3, err3 = call(["declare", work, "--specs", os.path.join(t, "specs-link"), "--out", out + "3"])
+        code3, dec3, err3 = call(["declare", work, "--specs", os.path.join(t, "specs-link"), "--set", kept, "--out", out + "3"])
         try:
             with open(out + "3", "rb") as fh:
                 linked = [x.decode("utf-8") for x in fh.read().split(b"\0") if x]
@@ -2838,16 +3036,52 @@ def place_selftest(check):
             linked = []
         check("declare: a SPECS_PATH that reaches the bundle through a symbolic link lists the same paths (%r)" % (err3,),
               code3 == 0 and linked == listed)
-        code2, _, err2 = call(["declare", os.path.join(t, "work"), "--specs", os.path.join(t, "specs"), "--out", out])
+        code2, _, err2 = call(["declare", os.path.join(t, "work"), "--specs", os.path.join(t, "specs"), "--set", kept,
+                               "--out", out])
         check("declare: a folder outside SPECS_PATH is refused (exit 2)", code2 == 2 and "not below" in err2)
         check("declare: every file of the bundle, relative to SPECS_PATH, NUL-terminated (%r)" % (listed[:3],),
               code == 0 and sorted(listed) == sorted(os.path.join(rel, n) for n in os.listdir(work))
               and (dec or {}).get("declared") == len(listed))
-        put(os.path.join(work, "K-1-decisions.md.bak"))
-        code, _, err = call(["declare", work, "--specs", os.path.join(t, "specs"), "--out", out + "4"])
-        check("declare: a file that is neither a document nor an image is refused by name, and nothing is written (exit 2)",
-              code == 2 and "K-1-decisions.md.bak" in err and not os.path.exists(out + "4")
-              and os.path.exists(os.path.join(work, "K-1-decisions.md.bak")))
+        extra = [".DS_Store", "._K-1-decisions.png", "K-1-decisions.md.bak", "K-1-shot.png"]
+        for n in extra:
+            put(os.path.join(work, n))
+        put(os.path.join(work, "old", "K-1-a.md"))
+        code, got, err = call(["declare", work, "--specs", os.path.join(t, "specs"), "--set", kept, "--out", out + "4"])
+        check("declare: whatever stands in the bundle beside the package's files is named, a picture among it, and nothing is "
+              "written (%r)" % (got,),
+              code == 0 and bool(got) and got.get("stray") == extra + ["old/"] and got.get("declared") == 0
+              and len(got.get("commands", [])) == 6 and not os.path.exists(out + "4"))
+        put(os.path.join(slice_, "K-1-bundle-20261127.zip"), b"an earlier one")
+        code, got, err = call(["pack", work, "--set", kept, "--out", os.path.join(slice_, "K-1-bundle-20261127.zip")])
+        where = (got or {}).get("archive") or ""
+        try:
+            with zipfile.ZipFile(where) as z:
+                inside = {n: z.read(n) for n in z.namelist()}
+        except (OSError, zipfile.BadZipFile):
+            inside = {}
+        check("pack: the archive holds the package's files and nothing else in the folder, under the folder's name (%r)" % (err,),
+              code == 0 and {n: hashlib.sha256(b).hexdigest() for n, b in inside.items()}
+              == {"bundle-20261127/" + n: h for n, h in held.items()} and (got or {}).get("files") == len(held))
+        with open(os.path.join(slice_, "K-1-bundle-20261127.zip"), "rb") as fh:
+            first = fh.read()
+        check("pack: an archive already there is not written over; the next free name is taken",
+              where.endswith("K-1-bundle-20261127-2.zip") and first == b"an earlier one")
+        put(os.path.join(work, "K-1-it's.md"), b"edited since\n")
+        zips = sorted(n for n in os.listdir(slice_) if n.endswith(".zip"))
+        code, _, err = call(["pack", work, "--set", kept, "--out", os.path.join(slice_, "K-1-bundle-20261127.zip")])
+        code2, _, err2 = call(["declare", work, "--specs", os.path.join(t, "specs"), "--set", kept, "--out", out + "5"])
+        check("pack, declare: a file that is not the one the set check read is refused, and nothing is left behind (exit 2)",
+              code == 2 and "it's" in err and sorted(n for n in os.listdir(slice_) if n.endswith(".zip")) == zips
+              and (code2 == 0 or "it's" in err2) and not os.path.exists(out + "5"))
+        # a git-lfs pointer is no picture, and nothing is copied while one is among the copies
+        ptr = os.path.join(t, "ptr")
+        put(os.path.join(ptr, "brd", "source", "BRD.md"))
+        put(os.path.join(ptr, "design", "s", "01.png"), LFS_LINE + b"\noid sha256:" + b"a" * 64 + b"\nsize 9\n")
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"frames": ["design/s/01.png"]}, fh)
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", ptr, "--brd-dir", ptr, "--plan", plan, "--dry-run"])
+        check("place: a git-lfs pointer among the copies is named by its path, and nothing is copied (%r)" % (got and got.get("pointers"),),
+              code == 0 and bool(got) and got.get("pointers") == ["design/s/01.png"] and got["copied"] == [])
         # refusals: a name that is not a printable value, a symbolic link, a plan naming no captured image
         bad = os.path.join(t, "bad")
         put(os.path.join(bad, "brd", "source", "BRD.md"))
@@ -3039,10 +3273,12 @@ def landed_selftest(check):
                 r = landed(os.path.join(repo, pre), "P-2", repo, "ref", env=env)
             except (Refused, NameError) as e:
                 return str(e)
+            if r.get("links") or r.get("pointers"):
+                return r["bundle"], r["changed"], r.get("links"), r.get("pointers")
             return r["bundle"], r["later"], r["changed"], r["added"]
 
         def cure():
-            git("restore", "--source=ref", "--staged", "--worktree", "--", pre + "/bundle-20261005")
+            git("restore", "--ignore-skip-worktree-bits", "--source=ref", "--staged", "--worktree", "--", pre + "/bundle-20261005")
 
         os.mkdir(repo)
         git("init", "-q", "-b", "main")
@@ -3072,7 +3308,9 @@ def landed_selftest(check):
                   "a picture whose bytes read as line endings": lambda: put(os.path.join(new, "P-2-j.jpg"), b"\xff\xd8\n\x00"),
                   "committed otherwise": lambda: (put(os.path.join(new, "P-2-d.md"), b"theirs\n"),
                                                   git("commit", "-qm", "c", "--", pre + "/bundle-20261005/P-2-d.md")),
-                  "another commit's": lambda: (git("rm", "-q", "-r", "-f", pre + "/bundle-20261005"), git("commit", "-qm", "b"))}
+                  "left out by a sparse checkout, its pictures alone": lambda: git("sparse-checkout", "set", "--no-cone", "/*", "!*.jpg"),
+                  "left out by a sparse checkout, whole": lambda: git("sparse-checkout", "set", "--no-cone", "/*", "!/specifications/"),
+                  "another commit's": lambda: (git("sparse-checkout", "disable"), git("rm", "-q", "-r", "-f", pre + "/bundle-20261005"), git("commit", "-qm", "b"))}
         for label, make in states.items():
             make()
             was = ask()
@@ -3094,10 +3332,28 @@ def landed_selftest(check):
         except (Refused, NameError) as e:
             got = str(e)
         check("landed: with no ref, the folder's latest is taken (%r)" % (got,), got == ("bundle-20261009", None))
+        cure()
+        art = b"\x89PNG the picture itself"
+        pointer = LFS_LINE + b"\noid sha256:" + hashlib.sha256(art).hexdigest().encode() + b"\nsize 23\n"
+        put(os.path.join(repo, ".gitattributes"), b"")
+        put(os.path.join(new, "P-2-lfs.png"), pointer)
+        os.symlink("P-2-d.md", os.path.join(new, "P-2-l.md"))
+        git("add", "-A", pre + "/bundle-20261005", ".gitattributes")
+        git("commit", "-qm", "d")
+        git("tag", "-f", "ref")
+        got = ask()
+        check("landed: a link the ref itself holds is named as one, never as changed, and a git-lfs pointer in a picture's "
+              "place is named as one (%r)" % (got,), got == ("bundle-20261005", [], ["P-2-l.md"], ["P-2-lfs.png"]))
+        put(os.path.join(new, "P-2-lfs.png"), art)
+        got = ask()
+        check("landed: the picture a pointer stands for is unchanged, whenever its file was written (%r)" % (got,),
+              got == ("bundle-20261005", [], ["P-2-l.md"], []))
+        put(os.path.join(new, "P-2-lfs.png"), art + b"!")
+        check("landed: another picture in its place is changed", ask()[1] == ["P-2-lfs.png"])
         os.makedirs(os.path.join(repo, "specifications", "PRD-Q-3", "bundle-20261002"))
         check("landed: a folder whose package the ref does not hold has none, and the folder's is named",
               landed(os.path.join(repo, "specifications", "PRD-Q-3"), "Q-3", repo, "ref", env=env)
-              == {"bundle": None, "later": "bundle-20261002", "changed": [], "added": []})
+              == {"bundle": None, "later": "bundle-20261002", "changed": [], "added": [], "links": [], "pointers": []})
         try:
             got = landed(os.path.join(repo, pre), "P-2", repo, "no-such-ref", env=env)
         except Refused as e:
@@ -3435,7 +3691,12 @@ def main(argv=None):
     de = sub.add_parser("declare")
     de.add_argument("bundle")
     de.add_argument("--specs", required=True)
+    de.add_argument("--set", required=True)
     de.add_argument("--out", required=True)
+    pa = sub.add_parser("pack")
+    pa.add_argument("bundle")
+    pa.add_argument("--set", required=True)
+    pa.add_argument("--out", required=True)
     s = sub.add_parser("sets")
     s.add_argument("bundle")
     s.add_argument("--key", required=True)
@@ -3445,10 +3706,11 @@ def main(argv=None):
     s.add_argument("--unreviewed-prereq", action="append", default=[])
     s.add_argument("--source", action="append", default=[])
     s.add_argument("--record")
+    s.add_argument("--set")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.cmd not in ("tokens", "findings", "citations", "sets", "place", "landed", "declare"):
+    if a.cmd not in ("tokens", "findings", "citations", "sets", "place", "landed", "declare", "pack"):
         ap.print_usage(sys.stderr)
         return 2
     try:
@@ -3461,9 +3723,11 @@ def main(argv=None):
                 except OSError as e:
                     raise Refused("cannot write the record " + a.record + ": " + e.__class__.__name__)
         elif a.cmd == "declare":
-            result = declare(a.bundle, a.specs, a.out)
+            result = declare(a.bundle, a.specs, a.out, a.set)
+        elif a.cmd == "pack":
+            result = pack(a.bundle, a.set, a.out)
         elif a.cmd == "sets":
-            result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq, a.source, a.record)
+            result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq, a.source, a.record, a.set)
         elif a.cmd == "landed":
             if (a.specs is None) != (a.ref is None):
                 raise Refused("landed takes --specs and --ref together, or neither")
@@ -3488,7 +3752,12 @@ def main(argv=None):
     except Refused as e:
         print("bundle-scan.py: " + str(e), file=sys.stderr)
         return 2
-    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    line = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    try:
+        line.encode("utf-8")
+    except UnicodeEncodeError:  # a stray entry's name that is no UTF-8
+        line = json.dumps(result, separators=(",", ":"))
+    print(line)
     return 0
 
 

@@ -147,9 +147,9 @@ into a file nobody sends them. Withholding it would also have been **concealed b
 customer who pulls the specs repository rather than taking the archive can open every file in the
 folder, so the rule would have held on one delivery route and failed silently on the other.
 
-**Nothing else in the folder travels.** The set is the documents its manifest lists, the manifest, and the images `place`
-copied for it. Any other entry of the folder — an editor's backup, `<name>.md.bak`, which holds a working document as it
-stood before it was rendered — stops the send and is named, and no step deletes it (`commands/brd-package.md`, *Assemble
+**Nothing else in the folder travels, by either route.** The set is the documents its manifest lists, the manifest, and the images `place`
+copied for it, each held to what the last check read: the handoff commits that set and the archive is written from it (§5). Any other entry of the folder — an editor's backup, `<name>.md.bak`, which holds a working document as it
+stood before it was rendered — stops the send and is named, and that check deletes none (`commands/brd-package.md`, *Assemble
 the bundle* rule 9).
 
 **What the bundle does not contain**, each named because each is a document sitting in the same
@@ -298,7 +298,7 @@ prompt's *where to attack us hardest* and *decisions the customer must make* par
 not its to change.** A reviewer's attack that quotes a customer's `[[wikilink]]` sits at the exact
 point where that rule and this pass disagree, and the rule wins: the quotation is somebody else's
 words, which is the reason this section gives for the cells beside it, and a pass that rewrote it
-would edit an attack the package is forbidden to reword. A link or a `[[wikilink]]`
+would edit an attack the package is forbidden to reword, save in the words the operator gives at the disposition gate for a token no package can carry. A link or a `[[wikilink]]`
 there is quotation (`references/brd-format.md` §2.3 for a cell), not a link this package made, so
 the pass rewrites none of it, exactly as it rewrites nothing in the files the text is quoted from;
 the rest of those files is the plugin's writing and is rendered as §2 says.
@@ -425,15 +425,15 @@ archive, and §4 requires the note to say which. The prompt is handed on — to 
 agent, to whoever actually does the review — and the run has no way to know who that is or how the
 bundle reached them, so a prompt that names a route is a prompt that is wrong for some of its
 readers about the first thing it tells them. Its locating instruction is therefore written to be
-true either way, and the **archive command never appears in it at all**: assembling an archive is a
+true either way, and **no archive is ever named in it**: assembling an archive is a
 delivery-team action, not a reviewer's, and a reviewer who was sent one has already had it done for
 them.
 
 **Committing it serves both delivery routes with one artifact.** A customer with access to the
-repository pulls the bundle directly and needs nothing else. Everyone else gets **one archive
-command** — producing a single archive of the whole dated directory, in a format the customer can
-open without installing anything. One command, because the population that cannot pull the
-repository is exactly the population that will not assemble an archive command themselves.
+repository pulls the bundle directly and needs nothing else. Everyone else gets **one archive**, a
+`.zip` the customer can open without installing anything. `scripts/bundle-scan.py pack` writes it from
+the set §7's check passed, never from the folder, where a file viewer or an editor can have left
+something since; no step commits it.
 **It is produced only where the archive is the route actually being used**, which the calling
 command settles once, at the delivery note. The repository route is true only once the bundle is on
 the specs repository's default branch — the handoff's pull request merged; a bundle on no ref, on a
@@ -1144,6 +1144,9 @@ the bundle. Three qualifications, each of which a real package would otherwise f
   a frame by filename is not checked here, and not by §6 either, whose relation 3 reads a
   `<name>.md` token only: it is review's. A captured image is a different case — §1.1's map names
   every one the bundle carries — and this relation still does not test it.
+
+**Two documents that differ by their extension alone read as one here**, so `sets` names the one the manifest does not
+list, and that was not copied in, among the entries that are no part of the package (§1.1).
 
 **Relation 2's manifest lines are the rows of its document table** — every table under its
 `## Documents` heading, whose first cell names each document (`commands/brd-package.md`, *Assemble

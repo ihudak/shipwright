@@ -212,7 +212,8 @@ the command to weigh the verdict instead of disposing of the findings.
 
 **`accepted-risk` is not a quiet drawer.** Every finding disposed `accepted-risk` will be listed to
 the customer, by `/brd-package`, in the prompt's *where to attack us hardest* section, **quoted
-verbatim** — the command never softens or rewords an attack. Write each finding so that it reads
+verbatim** — the command never softens or rewords an attack, and only an operator puts other words in place
+of a token it cannot send. Write each finding so that it reads
 correctly to the customer if it ends up there — plainly, without hedging and without in-house
 shorthand — because you do not control which ones do.
 

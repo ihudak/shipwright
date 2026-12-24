@@ -31,7 +31,7 @@ questions it held, are what this command gates on and packages.
   additively to `brd-link.md`, never replacing what is already there. Any key at any level is
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
   sibling express identically; the declarer is always the slice being packaged, whose own key is dropped with a warning. Each resolved prerequisite's own files are copied into the bundle, from the latest package of its that the default branch holds, and marked *not
-  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, line endings aside, naming the files and the command that puts them back — and each one whose decisions are not yet customer-reviewed is named to the
+  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, line endings aside, naming the files and the command that puts them back, with `BRD_PACKAGE_PREREQ_BUNDLE_LINK` where the default branch itself holds a symbolic link there, and with `BRD_PACKAGE_LFS_POINTER` where a git-lfs file was never fetched — and each one whose decisions are not yet customer-reviewed is named to the
   customer under *what could still move* — the test read off its register as the default branch
   holds it, so a customer decision only your working tree holds does not count.
 
@@ -291,8 +291,10 @@ when the handoff's pull request merges: on the repository route the run prints, 
 before it offers to send it, the branch and pull request the handoff pushed and says the note is
 true once that pull request merges — or, where nothing was pushed, what must happen first, and
 where the handoff declared a path and staged nothing for it, that the note is not true for that file
-on any outcome; the *Send it* next step waits on the same condition, and names it under its own label in the prompt. The archive command is printed
-only on the archive route. **The prompt itself
+on any outcome; the *Send it* next step waits on the same condition, and names it under its own label in the prompt. On the archive route
+the run makes the archive itself, `<BRD-KEY>-bundle-<date>.zip` in the slice's folder, and prints its path and how many files it
+holds: the files the last check passed, and nothing that has come to stand beside them since. It is made
+only on that route, and no step commits it. **The prompt itself
 names no route** — it is handed on to a reader the run cannot see, and a path is correct exactly
 once, so only the delivery note names where the bundle is.
 
@@ -472,7 +474,8 @@ mark on it.
   from it before writing the prompt, so no file's name is ever typed into a shell command: a name
   holding a space, `$(`, a backtick, a quote or a leading `-` is copied, staged and committed as it
   stands. Every copy and every name is decided before anything is copied, so the names the prompt
-  carries are the ones the bundle gets. Among the captured files, a name that is not a printable
+  carries are the ones the bundle gets. A git-lfs pointer standing where the file itself was never fetched is not
+  copied: the run names it with `BRD_PACKAGE_LFS_POINTER` and `git lfs pull`, and looks again once you have run it. Among the captured files, a name that is not a printable
   value — one holding a control character such as a line feed — a symbolic link, an entry that is
   neither a file nor a folder (a FIFO, a socket), a file that cannot be read and a folder that cannot
   be listed or entered stop the run with `BRD_PACKAGE_NAME_REFUSED`, naming each by its position in
@@ -539,8 +542,9 @@ mark on it.
 - **Phase 7 — the delivery note's 200-word ceiling.** A ceiling, not a target. Over it, the note is
   shortened and re-rendered; the two facts that are never trimmed are which file is the prompt, by its
   name in the bundle, and which file comes back. On the repository route the note gives the specs
-  repository's address with any credential in it left out — or no address, where its origin is a path
-  on your machine, or there is none, and the run tells you so.
+  repository's address with any credential in it left out, and only an address a stranger could open:
+  one with `https` or `ssh` and a public host. Where the origin is a path on your machine, an alias of your
+  own ssh configuration, or missing, the note gives no address and the run tells you so.
 - **Phase 7 — the review comes back the way the bundle went out.** On the repository route the note
   asks the customer to commit their review beside the bundle, under the exact name the prompt gives
   it, on a branch of their own with a pull request — changing nothing else, since a change they want
@@ -626,8 +630,8 @@ mark on it.
   empty source side with `BRD_PACKAGE_SET_UNREADABLE`; and a note's commit abbreviated so far that
   it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`. The same call lists what the
   folder holds beside the package — an editor's backup of a working document, say. Nothing is sent
-  while such a file is there: the run names it with `BRD_PACKAGE_STRAY_FILE` and asks you to move it
-  out, or to stop. It never sends one and never deletes one.
+  while such a file is there: the run names it with `BRD_PACKAGE_STRAY_FILE`, prints the commands that move it
+  out, and asks you to run them or to stop. The archive and the handoff take the files that check passed and no other.
 
 A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. Where you chose to hand the package off at the delivery note and the run stops before its handoff runs — in assembling the bundle, say — a `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line ahead of the `Specs repo:` line says so and names the files that stay written and uncommitted. Where you declined the handoff there instead — *Just write the files* or *Cancel* — and the run stops before its handoff runs, a `Phase handoff: skipped at your request — …` line takes that place, naming the files the decline recorded, and the `Specs repo:` line says they stay uncommitted as you asked. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
@@ -670,8 +674,8 @@ commit, push and open a pull request — and, on a yes where the specs repo can 
 has a remote to push to, how the customer gets the bundle — renders the note, assembles
 `bundle-<date>/` with the prerequisite's own documents copied in — never its prompt, its manifest or a package it carried in itself — and marked *not for re-review* in the manifest and the prompt, and hands
 it off as answered. The next-step phase prints the delivery note in full and, directly after it and
-before its offer, the delivery route and why — the archive command with an absolute path on the
-archive route, or a line saying none was produced because the customer pulls the committed bundle,
+before its offer, the delivery route and why — the archive's absolute path and its count of files on the
+archive route, or a line saying none was made because the customer pulls the committed bundle,
 with the branch and pull request the note waits on — and the report names both rather than
 repeating them, then prints the repo→SHA table and the ledger line.
 
