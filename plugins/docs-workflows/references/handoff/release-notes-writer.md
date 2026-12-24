@@ -67,7 +67,7 @@ conformance_applied:   # one per conformance input entry; omitted when no confor
     action: <left out | left out — the entries disagree | worded as shipped | not claimed>   # per release-note-types.md §8
 
 gaps:
-  - field:              <feature_title | prose | change_type | deprecation_eol | effective_version>
+  - field:              <prose | change_type | deprecation_eol | effective_version>
     kind:               <acceptance-criteria | source-truth; required for discrepancies from step 8, omitted for other gaps>
     reason:             <why this is low-confidence or missing. For change_type: the destination was inferred and the source supports two destinations roughly equally; the proposed value is still set on release_notes_block. For deprecation_eol: a deprecation was detected but the required end-of-life date is not derivable from the source. For effective_version: the PRD says a breaking change takes effect in a later release than the one the note is filed under and names none (release-note-types.md §6, rung 3), or the break is itself a deprecation whose end-of-life date is still open (rung 2). For prose: an unverifiable claim, or a breaking note whose PRD states no remediation — its Action plan carries the `<!-- TODO: action plan -->` marker.>
     settled_by_eol:     <effective_version only — true when the gap was raised by §6 rung 2, so the command's answer to the deprecation_eol gap settles it — a supplied date drops it, a left end-of-life marker leaves it unasked, and only "not a deprecation" asks it; omitted otherwise>

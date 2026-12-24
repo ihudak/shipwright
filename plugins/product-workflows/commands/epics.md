@@ -758,7 +758,7 @@ Handle per-repo status after the batch returns:
   ```
   choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]
   ```
-- `REFRESH_BLOCKED` — escalate:
+- `REFRESH_BLOCKED` — escalate per the `Refresh blocked` rule in `workflows-core:escalation-rules`, which says what each choice does, the question's own text naming the repository and giving the reason in `prep.refresh_note`:
   ```
   choices: ["Continue with current local state", "Skip this repo", "Cancel"]
   ```

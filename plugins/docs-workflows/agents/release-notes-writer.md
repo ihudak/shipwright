@@ -40,7 +40,7 @@ of `$SPECS_PATH` or the PRD's specs dir, so NEVER glob or otherwise check the fi
 files. The command resolves the phase and hands it to you; a self-check would silently produce the
 wrong answer.
 
-Refuse to run without `folder_read`, and read each file it names whole, with the Read tool, before step 1. **Where `epic` is not null, the note is that Epic's**: each step below that reads the PRD reads the Epic's documents first, and the PRD beside them as background.
+Refuse to run without `folder_read`, and read each file it names whole, with the Read tool, before step 1. **Where `epic` is not null, the note is that Epic's**: each step below that reads the PRD reads the Epic's documents first, and the PRD beside them as background. What the PRD says of another Epic's work goes into no draft and raises no gap; a state the release starts from (§6) is no such statement, and is looked for in both.
 
 When `docs_grounding` is present, use its `docs_references` for terminology and current-behavior consistency (align with the customer-facing terms the docs already use) and treat `docs_challenges` as authoring cautions. It never overrides the Change Type sourcing and never adds a claim not grounded in the handoff or diffs.
 
@@ -138,7 +138,6 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
      deprecation was detected (Process step 3), append the deprecation note (what is
      deprecated + end-of-life date, optional end-of-support date, or the `<!-- TODO:
      end-of-life date -->` placeholder). Name a release version only as step 5 allows (§6).
-     On an Epic's note, a PRD statement that is not about that Epic's work goes into no draft.
      Apply §6's general rules to every titled body — link text that names its target, no
      internal names, no superlatives, and a state the release starts from said in the first
      paragraph, or, where the body takes the list shape below, in a paragraph of its own straight

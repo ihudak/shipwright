@@ -58,6 +58,9 @@ def _today():
 
 
 def _first_changelog_date(fm):
+    listed = re.search(r"^changelog:\s*\[\s*[\"']?(\d{4}-\d{2}-\d{2})\b", fm, re.M)
+    if listed:
+        return listed.group(1)
     in_block = False
     for line in fm.splitlines():
         if re.match(r"^changelog:\s*(#.*)?$", line):
@@ -209,7 +212,7 @@ def _spaces(start):
         if item and (not out or item.group(1) == dash):
             dash, column = item.group(1), len(item.group(0))
             out.append(_fields(ln))
-        elif out and len(ln) - len(ln.lstrip()) == column:  # a key of the space, never of a list or a mapping inside it
+        elif out and not item and len(ln) - len(ln.lstrip()) == column:  # a key of the space, never of a list or a mapping inside it
             out[-1].update(_fields(ln))
     return [s for s in out if s.get("id") and s.get("content_root")], top
 
@@ -226,9 +229,9 @@ def _owners_spaces(start):
     m = re.search(r"^\s*owners_spaces:\s*\[([^\]]*)\]", text, re.M)
     if m:
         return [x.strip().strip("\"'") for x in m.group(1).split(",") if x.strip()]
-    m = re.search(r"^\s*owners_spaces:\s*$((?:\n\s+-\s*.+)+)", text, re.M)
+    m = re.search(r"^\s*owners_spaces:\s*(?:#.*)?$((?:\n\s+-\s*.+)+)", text, re.M)
     if m:
-        return [x.strip().lstrip("-").strip().strip("\"'") for x in m.group(1).strip().splitlines()]
+        return re.findall(r"^\s*-\s*[\"']?([^\"'\s#]+)", m.group(1), re.M)
     return []
 
 
