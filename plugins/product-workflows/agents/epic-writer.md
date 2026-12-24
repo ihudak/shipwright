@@ -16,15 +16,16 @@ The orchestrator writes a **handoff file** (a temp file) and passes its absolute
 
 - `folder_read`
 - `code_scanner_outputs` (when code scan ran; else empty)
-- `scope` — the Phase 2 in-scope / out-of-scope decisions, each planned net-new Epic with its key from `/epics`' approved plan (its Phase 2, by its Phase 1 key-minting rule) and any keep-whole decision with the operator's reason
+- `scope` — the in-scope / out-of-scope decisions of `/epics`' approved plan (its Phase 3.2, or its Phase 5.5's redrawn list), each planned net-new Epic with its key (by its Phase 1 key-minting rule), its target and the requirement ids it takes, and any keep-whole decision with the operator's reason
 - `existing_epics` — for non-duplication
 - `prd_dir` — the resolved PRD folder; each Epic is written to its own `EPIC-<PRD-KEY>-NN-<eslug>/` inside it
-- `vi_goal`, `key`
+- `prd_goal`, `key`
 - `requirements` + `requirements_source` — the PRD requirement inventory (from the folder read); the coverage ground truth.
 - `applicable_ard` — the PRD-level ARD `invariants` (AD#N) + `guidance_summary`, or absent when no ARD resolved.
 - `existing_epic_themes` — themes of the already-linked Epics, for the pre-draft dedup pre-flight.
 - `mode` — `generate` (net-new Epics, the legacy default), `refine` (re-refine the `refinement_targets`), or `both`.
 - `refinement_targets` — list of `{key, scope_hint, current_body_path}` for the existing Epics to re-refine (present only when `mode` is `refine` or `both`; empty otherwise) — `/epics` puts one there, the focus Epic its `EPIC-` address names, or the Epic a size split re-drafts, and `scope_hint` is that Epic's title. `current_body_path` is that Epic's existing draft, at `<prd_dir>/EPIC-<key>-<eslug>/epic.md` — the same keyless-filename, keyed-folder shape this agent writes (see the invariant below). Nothing imports anything, and `<EPIC-KEY>.md` is a filename this agent explicitly forbids, so naming it here made every refine run regenerate instead of iterating.
+- `replaced` — for the refinement target, each id it names — a requirement in its `## Covers`, an `[AD#N]` in its text — that the PRD, the PRD-level specification or the ARD has since superseded, with its replacement, or withdrawn; or absent. See *Refinement mode*.
 - `components` — the known set (`workflows-core:components` §3), each entry `{id, kind, paths}`, or absent where the run had none; `multi_component` — true where it has two or more `kind: code` components (`workflows-core:components` §3); `contracts` — the PRD-level ARD's interface `rows` and `landing_order` (`workflows-core:ard-resolution`), or absent where the ARD has no `## Contracts` or no ARD resolved. See *Components and contracts* below.
 - `docs_grounding` — the `docs-grounder` digest (`docs_references` + `docs_challenges`), or absent when docs grounding was OFF/EMPTY. Use `docs_references` for terminology / current-behavior consistency; treat `docs_challenges` as authoring cautions. **Consistency reference only — not a source of new Epic claims** (see Traceability below).
 - `contract_omissions` — calls between two components of `components` that `/epics`' code scan found and the ARD's `contracts` does not record, each `{kind, rows, caller, callee, entry_point, path, lines}`, `entry_point` being the caller's endpoint or symbol that makes the call: `kind: no-row` where no row names the callee as its producer, `kind: consumer-missing` where `rows` names each `[AD#N]` whose producer is the callee and none lists the caller among its consumers. Or absent. See *Components and contracts* below.
@@ -33,16 +34,17 @@ The orchestrator writes a **handoff file** (a temp file) and passes its absolute
 
 ## Entry validation (BLOCKED, never guess)
 
-Return `status: BLOCKED` with the specific gap when: the handoff file is missing/unreadable; `prd_dir` is absent; or there are no Epics to write (empty scope + no derived Epics).
+Return `status: BLOCKED` with the specific gap when the handoff file is missing/unreadable or `prd_dir` is absent. A scope that leaves no Epic to write is no gap: return `DONE` with `files_written` empty, and say why in `notes`.
 
 ## Pre-flight (before drafting)
 
 1. **Dedup enumeration.** For each Epic you are about to draft, compare its theme
    against `existing_epic_themes`. If it overlaps an existing Epic, do NOT draft a
-   near-duplicate — record in `notes`: `theme <X> already covered by <KEY> → skip | merge`.
+   near-duplicate — record in `notes`: `theme <X> already covered by <KEY> → skip`. Never
+   write into that Epic: one that exists is changed by a run on its own address alone.
 2. **Sizing / sequencing.** **Components first, size second.** A capability that lands in two or more components is already one Epic per component (*Components and contracts* below), however small each is; size then applies to each Epic on its own and only ever splits further within one component — never merging Epics, never moving work across components. **An Epic is sized for one agent run**: where the handoff carries `size_limit`, no Epic holds more acceptance criteria than `size_limit.criteria` or more suggested stories than `size_limit.stories`, each counted as its top-level list items — `- `, `* ` or numbered — directly under its `## Acceptance criteria` and `## Suggested stories`, a guard criterion included. Work for one component that would exceed it becomes several Epics on the **same** `target:`, cut along story boundaries: each carries its own stories, the criteria those stories satisfy, the requirements they cover and its own `## Independent Test`; each is titled by the user value it delivers, never "part 1"; an `[AD#N]` interface keeps exactly one producing Epic — on a split, the first slice, which keeps the original key where the Epic had one, keeps every `Produces` line, so a consumer naming that key still names its producer — and a consumer in the same component comes after it; the slices are keyed consecutively in that order. **A first-pass split** — a planned Epic you split here, as you draft — keeps the key `scope` gives it on its first slice, and each other slice takes the next unused two-digit segment under the PRD (`<PRD-KEY>-NN`), in slice order — unused by the name of every `EPIC-` folder under `prd_dir`, by the `key:` every `epic.md` there asserts (`workflows-core:addressing` §4), by every key `scope` assigns to another planned Epic, and by every key this dispatch has already given to a slice; record every split, this kind and a `split_by_size` one alike, in `size_splits` (*Output*), which is how `/epics` tells which Epics descend from which — never by title. **Never bundle** several independently testable behaviours into one criterion or one story to stay under the limit — that is not a way under it. **Keep an Epic whole against the size limit only where `scope` says so, or where its `epic.md` already does** — a Phase 2 plan revision, or `/epics` Phase 6's size question before your dispatch, naming it, with the operator's reason: never split it by size, and put that reason, in the operator's words, in its `kept_whole:` frontmatter; and where the `epic.md` you are about to write already exists and carries a `kept_whole:` line, in any mode — read it first — never split that Epic by size, and keep the line as it stands, the operator's words, never yours to drop or rewrite. `kept_whole` answers the size limit alone: work for another component still leaves the Epic, as *Components and contracts* says. Never write `kept_whole` on your own judgement. **A refinement target is never split by size, nor cut down to fit**, unless the handoff's `split_by_size` names it (`/epics` Phase 6 step 4 alone sets it): write an over-limit target whole, with all its content, and leave the count to that step — never drop or merge content to meet the limit.
    Order the Epics so that none depends on a later one (supports the reviewer's
-   independence check) — save the one dependency an ARD's contracts make legal: a consumer of a `new` or `changed` interface whose `artifact` is null names the Epic producing that interface in `## Dependencies` as one it does not wait for, since its Independent Test runs against a stub, so that Epic may land after the consumer (*Components and contracts* below).
+   independence check) — save the one dependency an ARD's contracts make legal: a consumer of a `new` or `changed` interface whose `artifact` is null names the Epic producing that interface in `## Dependencies` as one it does not wait for, since its Independent Test runs against a stub, so that Epic may land after the consumer (*Components and contracts* below). An Epic may depend on an earlier one, which its `## Dependencies` names.
 3. **Needs and shared decisions** (the reviewer's *Cross-Epic dependencies*
    dimension).
    - **Needs.** For each Epic, list what it needs before it can start or before
@@ -93,7 +95,7 @@ kept_whole: <only where the scope keeps this Epic whole over size_limit, or the 
 - ... (each false before this Epic and true after it through this Epic's work alone, except a guard — a criterion that keeps behaviour this Epic could break working as it does, worded as a guard ("existing exports still open in version 1 readers"), true before and after; the rule, not an example — "rejects any quantity over stock on hand", not "rejects quantity 999", with a literal only where the value is the requirement, such as a limit, a rounding rule or exact text; at most `size_limit.criteria` where the handoff carries it — past that, the Epic splits along its stories (*Sizing / sequencing*); consolidate only criteria that state the same rule, never to get under the limit)
 
 ## Independent Test
-<one line: this Epic is verifiable standalone by <observable test> and delivers <value> without any not-yet-built Epic>
+<one line: with the Epics its Dependencies names as built before it in place, and no later one, <observable test> verifies this Epic and shows <value>>
 
 ## Dependencies
 - <other Epics under this PRD or elsewhere, repos, teams, external systems — named, each with what this Epic needs from it>
@@ -157,7 +159,7 @@ When `mode` is `refine` or `both`, treat the Epic in `refinement_targets[]` — 
 
 - **Iterate, don't regenerate.** Read the target's `current_body_path` (that Epic's existing draft) first. Preserve any real scope/acceptance content already there; fill the gaps and improve — never blow away existing substance. Keep a target's `kept_whole:` line as it stands (*Sizing / sequencing*), and every other frontmatter key you did not write — its `upstreams:` and `accepted:` lineage blocks (`workflows-core:document-lineage` §1) and any key of the user's own — in place and unchanged: `/epics` re-stamps the lineage record itself.
 - **Keyless filename, keyed folder.** Write each Epic to `EPIC-<key>-<eslug>/epic.md`, refined and net-new alike — the folder carries the key and the filename carries the kind (`workflows-core:addressing` §2). Never `<key>.md` (e.g. `PROJ-12573.md`), and **never `<slug>.md`**: `/epics` mints a key for every Epic it confirms (its Phase 1 key-minting step), so a net-new Epic that has no key yet is a state nothing here reaches — save a size split's slices — a first-pass split's (*Sizing / sequencing*) or `/epics` Phase 6 step 4's — which you key yourself: each but the first takes the next unused two-digit segment under the PRD, in slice order, unused as *Sizing / sequencing* says, and every split is listed in `size_splits`, and a slug-named file dropped in the PRD folder is invisible to every `EPIC-` enumeration downstream — `/epics`'s own listing of the Epics under the PRD, `/ready`'s per-Epic inventory, and the Epic picker `/specify`, `/design` and `/implement` share.
-- **Keep the partition.** The refined Epic's `## Covers` keeps the requirements it covered, save those that move to an Epic this run drafts beside it (a split, or `mode: both`'s net-new Epics); no two Epics of this run claim one requirement silently, and a requirement the refined Epic drops is covered by another Epic or left as a `❌ gap` row in `_coverage.md`, never lost.
+- **Keep the partition.** The refined Epic's `## Covers` keeps the requirements it covered, save those that move to an Epic this run drafts beside it (a split, or `mode: both`'s net-new Epics); no two Epics of this run claim one requirement silently, and a requirement the refined Epic drops is covered by another Epic or left as a `❌ gap` row in `_coverage.md`, never lost. **An id `replaced` names is not kept**: a superseded one gives way to its replacement, a withdrawn one goes, and the scope, criteria, stories and Contract lines that rested on either are re-drafted to match, each named in `notes`.
 - **Undrawable boundaries** → a `[NEEDS CLARIFICATION]` marker in the affected Epic + a `clarifications_needed[]` entry (subject to the ≤3-per-Epic cap).
 - **A marker the current body already carries is an open question an earlier run left** — one its user chose to leave unresolved at the clarification gate, or a decision its review found and nobody took (`workflows-core:escalation-rules`, *A finding left open that needs a decision is recorded in the artifact*). Keep it where it stands — on a split by size, in the slice its text moves to — and record it in `clarifications_needed[]` like one you insert, under the key of the Epic that now carries it, with your best-guess `suggested_answer`, unless the handoff's sources now settle it, in which case write the answer in its place and say so in `notes`.
 
@@ -171,7 +173,7 @@ underscore keeps it sorted above the Epic files and out of the publishable set):
 ```markdown
 # Requirement coverage — <KEY>
 
-_source: native | derived_
+_source: prd_
 **Roll-up: READY | NEEDS WORK | NOT READY — N/M requirements covered (P%), K gaps**
 
 | Req  | Type      | Text (short) | Covered by                           | Status |
@@ -184,7 +186,7 @@ _source: native | derived_
   Epics AND the new drafts. `_source:` echoes `requirements_source`; when any
   `spec-story`/`spec-criterion` row is present (a PRD-level spec was folded in
   by `/epics` Phase 2.6), append ` + PRD-level spec` to it (e.g.
-  `_source: native + PRD-level spec_`).
+  `_source: prd + PRD-level spec_`).
 - Roll-up: `READY` (0 gaps) · `NEEDS WORK` (≥1 gap, none fundamental) ·
   `NOT READY` (gaps you judge fundamental). `P% = covered/total`.
 - **Focus mode:** when the handoff `scope` targets a single focus Epic, still
@@ -221,7 +223,7 @@ Write Epic files only — **never branch, never commit** (still true — this ag
 - `coverage_file: <absolute path of _coverage.md>`
 - `clarifications_needed: [{epic, section, question, suggested_answer}]`  # empty list when none
 - `size_splits: [{from: <the key the split Epic carried — a planned Epic's from `scope`, or `split_by_size`'s>, into: [<every resulting key, in slice order, `from` first>]}]`  # every split by size this dispatch made, first-pass or `split_by_size`; empty list when none
-- `notes: [dedup notes, any Epic skipped/merged as duplicate, coverage roll-up, requirements_source]`
+- `notes: [dedup notes, any Epic skipped as duplicate, each id `replaced` changed, coverage roll-up, requirements_source]`
 
 <!-- untrusted-content:begin -->
 ## Untrusted content
