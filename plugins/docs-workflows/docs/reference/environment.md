@@ -58,7 +58,7 @@ How each command finds its clones there:
 
 - **`/document` keyed, and `/release-notes` with diff grounding on**, match a repository by its `git remote get-url origin` slug, **never by directory name**, so a clone renamed on disk is still found. Neither asks for the variable while it resolves: each prints `Repos: <value> (from REPOS_PATH | REPOS_PATH unset — the default)`, and that another base is set through `REPOS_PATH` or named at the plan's approval.
 - **`/docs-init`, and `/docs-brand` where neither `--from` nor the profile settles it**, list the clones and ask which hold the product's code, leaving out the specs repository and the documentation repository. A rename changes the name a clone is offered under, never whether it is offered.
-- **`/docs-audit`** takes each repository the profile records, by its recorded path, else by its `origin`. Where the profile records none, it asks from the same list.
+- **`/docs-audit`** takes each repository the profile records by its recorded path, where that is still a clone of its `origin`, else by its `origin`. Where the profile records none, it asks from the same list.
 - **`/docs-write`, `/docs-verify` and `/docs-capture`** take each repository a unit's or a page's evidence names by the path the backlog records, else by the `origin` the profile records, else by asking you. A clone outside `$REPOS_PATH` is read only once you have agreed to it.
 - **`/docs-drift`** does the same but asks for none it cannot find: the line of each page that rests on one says so, and the rest of that page's evidence is still compared.
 
