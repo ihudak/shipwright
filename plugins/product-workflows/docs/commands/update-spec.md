@@ -12,7 +12,7 @@ Revises a merged `specification.md` in place — keeping its IDs and its `Create
 /update-spec <ADDRESS> [<what is wrong>] [--no-docs] [--docs <path>] [--no-arch] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
 ```
 
-- **`<ADDRESS>`** (mandatory) — the Epic or PRD whose specification to revise: a key, or an `@<path>` naming its folder, read as [`/specify`](specify.md) reads one. A PRD address revises the PRD folder's own specification; where it has none and its Epics do, the run stops and names `/update-spec <EPIC-KEY>` for each.
+- **`<ADDRESS>`** (mandatory) — the Epic or PRD whose specification to revise: a key, or an `@<path>` naming its folder or a file in it, read as [`/specify`](specify.md) reads one. A PRD address revises the PRD folder's own specification; where it has none and its Epics do, the run stops and names `/update-spec <EPIC-KEY>` for each.
 - **`[<what is wrong>]`** (optional) — every token from the first one after the address that is neither a flag nor a flag's value: free text saying what to correct, kept as typed. Without it, the run takes what moved upstream and the open questions and notes already in the specification, and asks for a correction only where those name nothing.
 - **`[--no-docs]`**, **`[--docs <path>]`**, **`[--no-arch]`** — as [`/specify`](specify.md)'s: documentation and architecture grounding for the items that changed, `--no-arch` turning off the architecture repository, the team decision records and the security findings registers alike.
 
