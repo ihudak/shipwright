@@ -159,8 +159,7 @@ array carries every option.
 
 **PA — architecture (optional)**
 
-- `/product-workflows:create-ard <PRD>` (PRD-level) → PE → `/product-workflows:epics <PRD>` (recommended) or `/product-workflows:specify <PRD>` — the two swap where the ARD's `components:` holds two or more `kind: code` entries and the PRD has no Epics (`${CLAUDE_PLUGIN_ROOT}/references/components.md` §3), the PRD-level spec being what `/epics` splits.
-  *(No `/dev-workflows:design` — no Epics yet.)*
+- `/product-workflows:create-ard <PRD>` (PRD-level) → PE → `/product-workflows:epics <PRD>` (recommended) or `/product-workflows:specify <PRD>` — the two swap where the ARD's `components:` holds two or more `kind: code` entries and the PRD has no Epics (`${CLAUDE_PLUGIN_ROOT}/references/components.md` §3), the PRD-level spec being what `/epics` splits. *(No `/dev-workflows:design` — no Epics yet.)* Where the PRD has Epics already, `/product-workflows:specify <PRD>`, and `/product-workflows:epics <EPIC>` for each Epic that cites a decision the run superseded or withdrew.
 - `/product-workflows:create-ard <EPIC>` (Epic-level) → `/product-workflows:specify <EPIC>` (recommended) or Dev →
   `/dev-workflows:design <EPIC>` — the second only where the Epic's `specification.md` is on the default branch, since
   `/dev-workflows:design` stops without one: its Phase 0 step 3's gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries
