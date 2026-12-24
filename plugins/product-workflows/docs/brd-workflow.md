@@ -35,6 +35,7 @@ flowchart TD
     end
     subgraph OUT["PM/PA/PE — the PRD pipeline this route hands over to"]
         createprd["/create-prd"]:::prod
+        updateprd["/update-prd"]:::prod
         createard["/create-ard"]:::prod
         specify["/specify"]:::prod
     end
@@ -54,9 +55,11 @@ flowchart TD
     interview -.->|"a question no finding bears on yet, or a --rebaseline"| ground
     ground -.->|"every row allocated already"| interview
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, no prd.md"| createprd
+    reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, prd.md landed"| updateprd
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, any prd.md landed"| createard
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, any prd.md landed"| specify
     interview -.->|"nothing for the customer to review, PRD-eligible, no prd.md — no reconciliation needed"| createprd
+    interview -.->|"nothing for the customer to review, PRD-eligible, prd.md landed — no reconciliation needed"| updateprd
     interview -.->|"nothing for the customer to review, PRD-eligible, any prd.md landed — no reconciliation needed"| createard
     interview -.->|"nothing for the customer to review, PRD-eligible, any prd.md landed — no reconciliation needed"| specify
     createprd -->|prd.md| createard
@@ -99,8 +102,9 @@ ledger tests. A slice that fails those tests stops both in their own Phase 0, wh
 the stops that name `/brd-split` hand back into the route through it — on the slice, to walk a
 row still `unallocated`, or on its parent, to keep or remove a slice that claims no row: the dashed
 edges from both into the route are those stops' remedies. The stops' other outcomes are not drawn:
-a slice whose claimed rows are all settled with none `covered-here` is named no command, as is one
-claiming no row whose parent's ledger cannot be read, and one claiming rows whose coverage ledger is missing or
+a slice whose claimed rows are all settled with none `covered-here` is named `/brd-interview` where the
+customer's latest decision asks to have one of them built, and no command otherwise; one claiming no row
+whose parent's ledger cannot be read is named none either, and one claiming rows whose coverage ledger is missing or
 unreadable is sent to `/prd-ground`, which stops there by design and names the repair. Where a `prd.md` exists, both name `/prd-proposal`, priced
 against what they just wrote.
 
@@ -355,11 +359,11 @@ landed `prd.md` are each met in the offered commands' own runs before they autho
 — `require-on-main` on `decisions.md`, stopping on a register left on an unmerged branch — tests
 which ref it is on and never what it holds, so nothing downstream refuses a merged register carrying
 a `reopened` or `open` record, and the advance/re-entry split is a judgement only the offering station can make — `/brd-reconcile`, or `/brd-interview` on a slice that needs no customer review. That same gate is why all three advance options carry the `<merge-clause>`: the register
-is one of the files `/brd-reconcile` hands off, and each offered command stops until it is merged. **The diagram above draws all three**, as the three solid edges leaving
-`/brd-reconcile` into the right-hand box. They are alternatives rather than a sequence: neither
+is one of the files `/brd-reconcile` hands off, and each offered command stops until it is merged. **The diagram above draws all three**, as solid edges leaving
+`/brd-reconcile` into the right-hand box, beside a fourth, into `/update-prd`, for a slice whose `prd.md` is landed. The three are alternatives rather than a sequence: neither
 `/create-ard` nor `/specify` waits on an unauthored PRD, so an ARD or a specification can be
 authored on a slice that passes the slice's ledger tests and holds no `prd.md`. [Workflow overview](workflow.md) draws
-the same three edges with the same labels, into the same three commands.
+the same four edges with the same labels, into the same four commands.
 
 ## Parameters
 
