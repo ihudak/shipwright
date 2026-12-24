@@ -2229,8 +2229,8 @@ write the planner's input as indented JSON,
 `{"mode": "merge", "budget": <the budget in force>, "questions": [every question as the registry file holds it, in the file's order], "decisions": [...], "findings": [...]}`:
 `decisions`, every record on file that reads `decided`, is no torn write (§8), carries no
 `conditional_on`, is not the record a question of the registry puts again, is no record whose
-basis moved (*A decision reopened elsewhere*), and is neither a `[VD#n]` a rejection of the customer's
-stands against nor a `[CD#n]` that rejects it (below) — a record conditional on a prerequisite holds only
+basis moved (*A decision reopened elsewhere*), and is neither a `[VD#n]` whose rejection waits for
+the customer's answer nor a `[CD#n]` that rejects it (below) — a record conditional on a prerequisite holds only
 while that holds, which an answer applied from it would not say, each of the next two stands
 on ground that is moving, and between the last two the customer has still to answer — as
 `{"id", "statement", "chosen", "argumentation"}` — this register's by its own id, and each other
@@ -2238,15 +2238,15 @@ register's that *Resolve inputs and gate the grounded BRD*, step 9, read by the 
 `<KEY>/[VD#n]` or `<KEY>/[CD#n]`, `<KEY>` that register's BRD (`decision-register-format.md` §5),
 in the order the registers were read and then by id; and `findings`, every `[CG#n]` and `[DG#n]`
 a question of the input carries, as `{"id", "verdict", "outcome", "evidence"}` copied from the
-grounding files, in id order. **A rejection stands against a `[VD#n]`** where the customer's latest
-word on it rejects it — of the `- **Frozen:**` entries of its slice's reconciliation records that name
-it, as what they answer or after `rejects`, less what a later pass names as not written, the last names
-it after `rejects`, or its record's `chosen` is `not as the package states` — and the `[VD#n]` reads
-`reopened`, or was decided again and keeps, in whole or in part, what they rejected
-(`decision-register-format.md` §1, `options_considered`). So the two stay out until the customer has
-answered what the team decided again. Where one of those records cannot be read, a `[VD#n]` of that
-register with a `Reopened` paragraph counts as one a rejection stands against, by each `[CD#n]` the
-paragraph names. Write the input with `put <folder> 'scratch/p4/planner-input.json' --from -`
+grounding files, in id order. **A rejection of a `[VD#n]` waits for the customer's answer** where
+their latest word on it rejects it — of the `- **Frozen:**` entries of its slice's reconciliation records
+that name it, as what they answer or after `rejects`, less what a later pass names as not written, the last
+names it after `rejects`, or its record's `chosen` is `not as the package states` — whether the team has
+decided it again or not, until they accept it or a package has put it back to them as giving all they asked,
+by the test `commands/brd-package.md`'s part 7 leaves it out on (*One changed so that it gives all they asked
+is put once*), the one prompt that test names read here for it. Where one of those records cannot be read, a
+`[VD#n]` of that register with a `Reopened` paragraph counts as one whose rejection waits, by each `[CD#n]`
+the paragraph names. Write the input with `put <folder> 'scratch/p4/planner-input.json' --from -`
 — a resumed run that finds the file reads it and builds none, so the merge it reuses is the one
 built from that input — or, where the run folder is unavailable, into a file `command mktemp`
 creates. Then dispatch:
@@ -3133,9 +3133,8 @@ or confirmed as a row of the table, never a deferral's — before the next quest
 decision whose position may yet be held**:
 one every finding of whose `evidence` carries `horizon: will-change`, which *The will-change rule*
 holds `open` or `conditional_on` its prerequisite unless re-based, and one written `conditional_on`
-a prerequisite's decision — **and save one that decides again a `[VD#n]` the customer rejected and
-leaves their rejection standing** (*Tag every question*, *Then merge*), which the next package puts back
-to them. Nothing is applied from any of
+a prerequisite's decision — **and save one that decides again a `[VD#n]` whose rejection waits for the
+customer's answer** (*Tag every question*, *Then merge*), which the next package puts back to them. Nothing is applied from any of
 the three, by its coverage or by the applier: an
 answer applied from one of the first two would stand `decided` while its source waits on a prerequisite, and carry no
 `conditional_on` of its own for `/product-workflows:brd-reconcile`'s propagation sweep to find, and one

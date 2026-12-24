@@ -133,8 +133,8 @@ deliberately, in this order, and record the class on every finding.
    `decision-register-format.md` §2 sets — apply it as written there, against every decision the
    package is defending. A position that reads as arbitrary loses the argument whether or not it was
    right, and it is far cheaper to lose it here. A `[VD#n]` reading `decided` whose `argumentation` carries
-   a `Reopened` paragraph naming a `[CD#n]` that rejects it is put back to the customer by the prompt itself,
-   beside their words and with our reason: that they rejected it is no finding, and a reason that does not
+   a `Reopened` paragraph naming a `[CD#n]` that rejects it is put back to the customer by the prompt itself
+   until they have answered, beside their words and with our reason: that they rejected it is no finding, and a reason that does not
    answer what they wrote is one.
 
 6. **An argumentation that asserts a defect nothing holds.** For every `[VD#n]`, `[CD#n]` and

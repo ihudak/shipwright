@@ -753,7 +753,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   field the freeze writes names such a row `<PARENT-KEY> [BR#n]`, as
   [`/brd-interview`](brd-interview.md) wrote the question — the decision's statement and the options
   put, a question that names such a row bare qualified as it is copied — because the register ships
-  in the slice's next package, which carries only the slice's own inventory. The customer's quoted
+  in the slice's next package, which carries only the slice's own inventory and ledger. The customer's quoted
   reason, and an answer quoted outside the options, stay exactly as they wrote them, and
   [`/brd-package`](brd-package.md) reports a hit there rather than stopping on it.
 - **Phase 5 — the will-change rule binds a customer decision too.** Where *every* finding in a
@@ -1050,7 +1050,7 @@ Phase 14 presents one of two lists, decided by what this run left behind, and ru
   - a requirement they call missing that you recorded for a person → this command again on the same review, to take it in or reject it;
   - a `not-approved` verdict or a blocker → the customer, in a written reply that says they approve, or in the review of another package; the run prints their words on what would clear it;
   - a requirement they want built that your ledger does not build → you. To build it, set its row's `disposition` to `covered-here` by hand in the slice's `coverage-ledger.md`, commit it, land it, and run this command on the same review again. To leave it out, ask them to say so in writing, and take their reply in with `--free-text`. A row the run was to move and could not write holds the three back too: set it by hand to what the run names, and land it;
-  - a decision of yours they rejected and you have decided again since → another package, which shows them the new decision and asks. Their word on it settles it. Where you gave them what they asked, one package that shows it is enough, whether or not they answer.
+  - a decision of yours they rejected and you have decided again since → another package, which shows them the new decision and asks. Their word on it settles it. Where you gave them all they asked, one package that shows it is enough, whether or not they answer: the package judges that, and says under the decision what it does not give them, if anything.
 
   A challenged finding that `/prd-ground` derived again and upheld is answered by you: run this command on the same review again, and it asks. The record then names the finding on an `- **Upheld:**` line, and nothing is held for it any more.
 

@@ -373,7 +373,8 @@ prompt governs wherever the two differ.
 **Part 7 also puts back each decision of yours the customer rejected and you have decided again since.**
 Each stands beside their own words and the date, with the decision as it now reads and your reason, as
 kept or as changed, and asks one thing: whether they accept it, answered in the review's section 6. One
-you kept, or changed only in part, is put in each package until they answer; one changed so that it
+you kept is put in each package until they answer, and so is one you changed that gives them less than they asked, or
+may: the item then closes on *It does not give you:* and what that is. One changed so that it
 gives all they asked is put once. One they have accepted since is not listed. Read the reason `/brd-interview` recorded
 as the customer will: it goes to them as it stands.
 

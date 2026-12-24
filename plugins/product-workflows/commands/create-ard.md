@@ -660,8 +660,9 @@ five states and their treatment are `decision-register-format.md` §3's, applied
 **input** the ARD is authored from and never a question; `superseded` and `withdrawn` are terminal
 and read for context only; `open`, `reopened` and an open `[AS#n]` are **gaps**, which may not be
 consumed downstream while open (§3) and reach the ARD's `## Open questions` by id rather than being
-quietly settled. **A `decided` `[CD#n]` that rejects an `architecture` `[VD#n]`, whose
-`Reopened` paragraph names it, is no input on its own.** While that `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided
+quietly settled. **A `decided` `[CD#n]` that rejects an `architecture` `[VD#n]` — one
+its `Reopened` paragraph names, the record that replaced that one, or one whose `statement` names the
+`[VD#n]` and whose `chosen` is `not as the package states` — is no input on its own.** While that `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided
 it again, and the rejection still stands against what it now holds
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are
 a contradiction Phase 4 records by both ids and settles neither way: neither becomes an `[AD#N]`, and

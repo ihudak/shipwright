@@ -1492,7 +1492,7 @@ next heading of its level or higher, and a record rendered as a `####` heading m
 
 **Seven more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements waiting
 for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question
-sub-headings and its `Decisions of ours you rejected, and what we have decided since`, which come before
+sub-headings and its `Decisions of ours you did not accept, and what we have decided since`, which come before
 its `Open assumptions` list (*Part 7 — the decisions the customer must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
 its `Positions and assumptions that could still move` list (*Part 8 — what could still move*). A
 question carries no minted identifier, so there is no record set to compare its list with, and part 6's
@@ -1766,30 +1766,35 @@ their own:
 Each keeps its sub-heading where it has nothing to list, and says `None` and why.
 
 **A decision of ours they rejected, and we have decided again since, is put back to them**, under
-`### 7.<n> Decisions of ours you rejected, and what we have decided since`, directly after 7.3 and left
+`### 7.<n> Decisions of ours you did not accept, and what we have decided since`, directly after 7.3 and left
 out where there is none: each `[VD#n]` whose latest record rejects it, and that the team has decided again
 since. Its latest record is read off the `- **Frozen:**` lines of this slice's reconciliation records that
 name it, as what they answer or after `rejects`, less what a later pass names as not written; the team has
-decided it again where it reads `decided` and a `Reopened` paragraph of its `argumentation` names that
-record. One they have accepted since is not among them: the acceptance is its latest record. One item each,
+decided it again where it reads `decided`, since a rejection never leaves it so. One they have accepted since is not among them: the acceptance is its latest record. One item each,
 opening with the id, never citing their record, and giving its `statement` word for word as the register
 has it:
 
-- **kept** — `[VD#2] — you rejected this on 12 October 2026: "<their words>". We decided it again and keep
+- **kept** — `[VD#2] — you did not accept this on 12 October 2026: "<their words>". We decided it again and keep
   it: <statement> Our reason: <…>`;
-- **changed** — `[VD#7] — you rejected this on …: "<their words>". We have changed it: <statement> Our
-  reason: <…>`, saying, where it gives less than they asked, what it does not give.
+- **changed** — `[VD#7] — you did not accept this on …: "<their words>". We have changed it: <statement> Our
+  reason: <…>`, closing, where it gives less than they asked, and wherever that is in doubt, on
+  `It does not give you: <…>`.
 
 Our reason, which also tells the two apart, is what the `argumentation` says after the `Reopened` paragraph
-naming their record, any later paragraph that opens `Reopened` left out. The date and their words are read
+naming their record, or, where none does because it already stood `reopened`, after the last one dated on or
+before the pass that froze that record, any later paragraph that opens `Reopened` left out, and without the
+words that date it and name our round. The date and their words are read
 and checked by *Part 6 — Review scope*'s rules for them (*The record, its date and its words*; *Check their
 words before they are rendered*). The list closes on one fixed line: *Each of these is one question: do you
 accept what we have decided since? Answer it in your section 6, by its id: write* `confirmed`*, or what you
 want instead, and why.*
 
-**One changed so that it gives all they asked is put once**: it is left out where a reconciliation record of
-this slice names, as the package its review answers, one whose prompt lists it there, and no `Reopened`
-paragraph of it is dated on or after that prompt. Any other is put in each package until they answer it.
+**One changed so that it gives all they asked is put once**: it is left out where a pass of this slice's
+reconciliation records, later than the one that froze their latest rejection of it, names, as the package its
+review answers, one whose prompt lists it there with its `statement` as it now reads, as changed, and with no
+`It does not give you:`. Any other is put in each package until they answer it. This part alone judges what
+gives all they asked: `/product-workflows:brd-reconcile`'s hold and `/product-workflows:brd-interview` read
+the line, or its absence, in the prompt.
 
 **A held `[C]`'s proposal is read from its round record, never from its entry**: the last of its
 `- **Proposed answer:**` and `- **Proposal withdrawn:**` lines at the question's address in
