@@ -192,13 +192,14 @@ step skips on it.
    **A branch this run switched to.** On a resumed walk (step 1b) where fact `branch_check_switched` names the branch HEAD stands on, an earlier session's `branch-check` moved the checkout there on the operator's *Switch*, after this step had passed on a clean default branch, and the preflight kept it there: HEAD not being `<default>` is the run's own choice, never a reason to warn. Test the tree's dirtiness alone, as above, the two exceptions included.
 
    Then:
-   - Not on `<default>` — save on that branch — or the preflight resolved none, or the tree is dirty → warn (such a checkout may show
+   - Not on `<default>` — save on that branch — or the preflight resolved none, as on a detached HEAD in a repository that names no default branch, or the tree is dirty → warn (such a checkout may show
      unmerged, in-flight artifacts as if they were the handed-off truth), naming each path that made
      it dirty, and ask:
      `choices: ["I've switched to a clean <default> — re-check", "Proceed anyway on the current checkout (read-only; noted in the report)", "Cancel"]`
+     — without the first option where the preflight resolved none, since there is no branch to switch to.
      *I've switched to a clean <default> — re-check* takes this whole test again, the two exceptions
      included, so a checkout whose only changes are those paths passes it.
-   - Clean `<default>` → proceed silently.
+   - Clean `<default>` → proceed silently, save where that name is only the branch HEAD stands on, the last the preflight falls back to: `<default>` is neither `main` nor `master`, and `git -C "$SPECS_PATH" symbolic-ref --quiet refs/remotes/origin/HEAD` does not print `refs/remotes/origin/<default>`. Then print, and repeat among the report's assumptions, `Reading <default> as the default branch: origin names none, and there is no main or master.`
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the folder step 1 resolved, with `prefix: ready`. **A stop of its §6.1 does not end this run** (§6.3): record its finding in the report as a readiness finding, capping the verdict at `PARTIAL` as a stopping row of Phase 1's gate does, and go on reading the checkout step 3 settled — save after its §6.2 *Switch*, which takes the run off that checkout, where a stop of §6.1 ends the run as it ends any producer's. A stop of its §6.2 ends the run here, as it ends any producer's.
 
@@ -519,7 +520,7 @@ a note. Nothing this run reads shows *Post GA*'s shipped release, so no PRD is d
 divergence as a readiness finding. A claim **above** the derived phase is the interesting one — work
 declared done that the artifacts do not support — and it caps the verdict exactly as an unmerged
 artifact does — save a claim `${CLAUDE_PLUGIN_ROOT}/references/workflow-states.md`'s *Rungs no artifact
-shows* calls not checkable, which is reported so and does not cap. A claim below is reported and does not cap: artifacts can legitimately run ahead of
+shows* calls not checkable, which does not cap, and was not tested. Record where the claim sits: above, at or below the derived phase, or not checkable. A claim below is reported and does not cap: artifacts can legitimately run ahead of
 somebody's bookkeeping.
 
 
@@ -546,7 +547,7 @@ rung's "Expected artifacts" column, and mark each expected artifact present ✅,
 Phase 1's `require-on-main` check and Phase 2.5's `status: unmerged` handling — ⚠, carrying forward
 whichever ⚠ reason applies — for a spec or design, the one Phase 1 step 2 recorded, whose list is the
 authority on the reasons and is cited here rather than counted; for an ARD, Phase 2.5's "ARD authored,
-not handed off" — against Phase 1's inventory. So is each stale lineage link Phase 1 step 2a recorded as a ⚠, and each lineage check that failed to run, carried here against the document it names. **So is every other readiness finding this run recorded**, a ⚠ line each: `branch-check`'s §6.1 finding (Phase 0), each `EPIC-` folder refused by its name (Phase 1 step 2), and each finding on the default branch's copy of `prd.md` or of an `epic.md` (Phase 2) — the run's own findings, which Phase 5 lists apart; an empty `requirements[]` and a `--claimed` phase above the derived one are left out, since the reviewer raises each from its own line of the brief. A ⚠ artifact of any of those reasons, and each of those lines, is a finding for the reviewer's "Status consistency" dimension, at no less than MAJOR
+not handed off" — against Phase 1's inventory. So is each stale lineage link Phase 1 step 2a recorded as a ⚠, and each lineage check that failed to run, carried here against the document it names. **So is every other readiness finding this run recorded**, a ⚠ line each: `branch-check`'s §6.1 finding (Phase 0), each `EPIC-` folder refused by its name (Phase 1 step 2), and each finding on the default branch's copy of `prd.md` or of an `epic.md` (Phase 2) — the run's own findings, which Phase 5 lists again, apart from the reviewer's; an empty `requirements[]` and a `--claimed` phase above the derived one are left out, since the reviewer raises each from its own line of the brief. A ⚠ artifact of any of those reasons, and each of those lines, is a finding for the reviewer's "Status consistency" dimension, at no less than MAJOR
 severity — it does not satisfy the status the way a merged ✅ does, but it is not a BLOCKER and never stops
 this run. This is the mechanical half of that dimension. **The optional rung is never ❌**: where the PRD is derived at *Delivery verified (optional)*, its one expected artifact is ✅; where the PRD is derived at *Implementation*, the checklist carries Phase 1 step 2b's `Delivery:` line beneath that rung as a note — no ✅, no ❌, no ⚠, and no finding. **Nor is *Release Preparation* ❌ for a PRD below it**: where the PRD is derived at *Release Preparation*, its two expected artifacts, Phase 1 step 2c's signals, are ✅; where it is derived at *Implementation* or *Delivery verified (optional)*, the checklist carries step 2c's `Release preparation:` line beneath that rung as a note — no ✅, no ❌, no ⚠, and no finding, since a PRD there is fully at its phase without documentation or a release note. **On a multi-component PRD** (Phase 1 step 2), *Ready for Implementation*'s *ARD with `## Contracts`* is ✅ only where Phase 2.5 returned `contracts` not null: an ARD without the section is ❌ for it, however present the file is.
 
@@ -667,9 +668,9 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 
 1. **Compose the readiness artifact.** Build the report content: a header stamping the run timestamp
    (ISO 8601 UTC), the specs-repo git rev (`git -C $SPECS_PATH rev-parse --short HEAD`), the derived
-   phase(s) exactly as Phase 3(0) recorded them, Phase 1 step 2b's `Delivery:` line, step 2c's `Release preparation:` line, any `--claimed` value verbatim, the verdict, the coverage
+   phase(s) exactly as Phase 3(0) recorded them, Phase 1 step 2b's `Delivery:` line, step 2c's `Release preparation:` line, any `--claimed` value verbatim, with where Phase 3(0) found it to sit, the verdict, the coverage
    roll-up (N/M requirements covered, P%, each ❌ gap requirement ID named), the full Findings section
-   from Phase 4 and, apart from it, the run's own findings (Phase 3(b)). **The verdict is the reviewer's, capped by what the run found**: a `SUPPORTED` beside any ⚠ of Phase 3(b), or a claim Phase 3(0) says caps, is written `PARTIAL`, and any verdict on an empty `requirements[]` `NOT-SUPPORTED` (Phase 2).
+   from Phase 4 and, apart from it, the run's own findings (Phase 3(b)). **The verdict is the reviewer's, capped by what the run found**: a `SUPPORTED` beside any ⚠ of Phase 3(b), or a claim Phase 3(0) says caps, is written `PARTIAL`, and any verdict on an empty `requirements[]` `NOT-SUPPORTED` (Phase 2). **A verdict speaks only of what was tested**: beside a claim that is not checkable, the claim's line says in words that it was not tested, and the verdict's says that it is on the derived phase alone.
 
    **The snapshot — where the run folder is open** (Phase 0 step 1b). The run timestamp is read once: `fact <folder> run_timestamp`, and where its `value` is `null`, `date -u +%Y-%m-%dT%H:%M:%SZ`, recorded with `fact <folder> run_timestamp --set '<its output>'`. The specs-repo rev is the reading's `specs_rev:` (Phase 3, *The reading*). Then write the snapshot, each file with `put <folder> 'scratch/p5/<name>' --from -` (`workflows-core:run-folder` §5), in this order:
    1. `readiness.md` — `_readiness.md` whole, exactly as step 2 writes it;
@@ -695,8 +696,8 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    - Derived phase: PRD=<phase>[, Epic <KEY>=<phase>, …][, broad slice=<phase>]
    - Delivery: verified — <PRD>/_conformance.md (checked <the record's Run: date>) on <default-ref> | not verified — <reason> — _Phase 1 step 2b's line, as it recorded it_
    - Release preparation: shown — <PRD>/pr-draft.md and a dev-stage draft in <PRD>/release-notes.md, on <default-ref> | not shown — <reason> — _Phase 1 step 2c's line, as it recorded it_
-   - Claimed status: <the --claimed value verbatim> — _or omit the line entirely when the flag was absent_
-   - Verdict: SUPPORTED | PARTIAL | NOT-SUPPORTED
+   - Claimed status: <the --claimed value verbatim> — <above | at | below> the derived phase — _or, for a claim that is not checkable,_ not tested — no file this run reads shows whether "<the --claimed value verbatim>" is so — _or omit the line entirely when the flag was absent_
+   - Verdict: SUPPORTED | PARTIAL | NOT-SUPPORTED[ — on the derived phase alone; the claimed status was not tested]
 
    ## Coverage roll-up
    <N/M requirements covered (P%); each ❌ gap requirement ID, one per line — or Phase 2's `not assessed — …` phrase>
@@ -781,7 +782,7 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2)
    with `prefix: ready`; `feature_folder` = `unit_folder`, the PRD dir or Epic subdir step 2 wrote into;
    `deliverable_paths` = `_readiness.md` and every path in step 2a's `maintenance_paths`, each by its path relative to `$SPECS_PATH` (§2.9); `title: <PRD|EPIC> Update readiness snapshot`; `body_facts` =
-   the verdict, the coverage roll-up (N/M, P%), the derived phase(s), and the documentation or `CLAUDE.md` edit at each path in step 2a's `maintenance_paths`, the only edits the handoff carries; `inputs_read` = the record of reads Phase 0 began; and, where the run folder is open (Phase 0 step 1b), `branch_fact: handoff-branch` (§2.9), so the branch §2.2 settles is recorded as fact `handoff-branch` before anything is pushed. Because `_readiness.md`
+   the verdict as `_readiness.md`'s line words it, the coverage roll-up (N/M, P%), the derived phase(s), and the documentation or `CLAUDE.md` edit at each path in step 2a's `maintenance_paths`, the only edits the handoff carries; `inputs_read` = the record of reads Phase 0 began; and, where the run folder is open (Phase 0 step 1b), `branch_fact: handoff-branch` (§2.9), so the branch §2.2 settles is recorded as fact `handoff-branch` before anything is pushed. Because `_readiness.md`
    is overwritten every run, §2.2's collision rule fires on most re-runs against an already-merged prior
    branch — expect the `-2`/`-3` substitution, and report it via the §4.1 outcome line as that section
    requires. Emit that line in the terminal report's Phase handoff section (step 4).
@@ -825,7 +826,7 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    - Broad slice: <phase> — _only on a PRD-level run whose PRD folder holds a flat `specification.md` and is not multi-component, or was built whole by the override (Phase 1 step 2, Phase 2); omit otherwise_
    - Delivery: [Phase 1 step 2b's line, the text after "- Delivery: " — `verified — <PRD>/_conformance.md (checked <the record's Run: date>) on <default-ref>` or `not verified — <reason>`; a note, never a finding]
    - Release preparation: [Phase 1 step 2c's line, the text after "- Release preparation: " — `shown — <PRD>/pr-draft.md and a dev-stage draft in <PRD>/release-notes.md, on <default-ref>` or `not shown — <reason>`; a note, never a finding]
-   - Claimed (`--claimed`): <value verbatim> — _or omit the line when the flag was absent_
+   - Claimed (`--claimed`): [the text after "- Claimed status: " in `_readiness.md`] — _or omit the line when the flag was absent_
 
    ### Artifact inventory (Phase 1)
    [present ✅ / absent ❌ / authored, not handed off ⚠ (branch/PR named) per artifact, one line each]
@@ -834,7 +835,7 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    [the `Lineage:` line (`workflows-core:document-lineage` §7); then each stale link ⚠ with its remedy, each one not concerning its Epic as a note, each link accepted in its unit, marked so, and each missing record as a note — or "current"]
 
    ### Verdict
-   [SUPPORTED | PARTIAL | NOT-SUPPORTED]
+   [SUPPORTED | PARTIAL | NOT-SUPPORTED][ — on the derived phase alone; the claimed status was not tested]
 
    ### Requirement coverage
    [N/M covered (P%); list each ❌ gap requirement ID] — _or_ Phase 2's phrase: "not assessed — PRD states no live requirements", "not assessed — prd.md not on the default branch" or "not assessed — prd.md on the default branch could not be read"
