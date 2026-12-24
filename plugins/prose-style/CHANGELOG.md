@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.2 — 2026-12-24
+
+Documentation only. Needs nothing from the other plugins' releases.
+
+### Changed
+
+- **Getting started opens with the one setting to make first**, in a box: room for Claude Code to list your skills. This page had said nothing of it. **The value is `0.1`**. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing.
+
 ## 0.10.1 — 2026-12-24
 
 Needs nothing from the other plugins' releases. Not run live.

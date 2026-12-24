@@ -108,7 +108,7 @@ DESCRIPTION_WARN = 900
 
 # A command's, agent's or skill's own frontmatter `description`. 1024 is the Agent Skills
 # ceiling; Claude Code also gives the whole skill listing a slice of the context window
-# (1% by default) and shortens every plugin's descriptions once the listing outgrows it, so
+# (1% by default) and cuts or drops other plugins' descriptions once the listing outgrows it, so
 # a description that narrates its procedure costs every other plugin's too. 600 leaves room
 # for what it does, when to use it and what it is not for.
 ENTRY_DESC_MAX = 1024
