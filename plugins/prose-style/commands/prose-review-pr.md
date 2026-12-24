@@ -51,8 +51,10 @@ Run every git command with `git -C <repo_path>`.
 A plain `git log` or `git diff` can run a program the repository's configuration names: gpg, an
 external diff or a text conversion. The `log` below and step 7's `diff` carry the options that switch
 those off, so write them whenever either is written again; the other reads run none. A read that exits
-other than `0` was not made, which is never an empty answer: show git's error, go on to the next form
-this step gives, and where no form is left, stop, saying that the changes could not be read.
+other than `0` was not made, which is never an empty answer: go on to the next form this step gives,
+and where no form is left, stop, saying that git could not read the changes. Never quote git's own
+message: in a partial clone a read fetches, and a fetch that fails can name the remote's URL, with any
+credential in it.
 
 **The default branch.** Every diff below that names the default branch writes it
 as `main`. Where the repository's is another, put its **name** in `main`'s place:

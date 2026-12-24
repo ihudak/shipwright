@@ -90,26 +90,38 @@ def git(*c, none=()):
     q = g.run(r, *c, stdout=p.PIPE)
     return q.stdout if q.returncode in (0, *none) else sys.exit(q.returncode)
 line = lambda *c, **k: os.fsdecode(git(*c, **k)).removesuffix("\n")
+items = lambda *c: [os.fsdecode(n) for n in git(*c).split(b"\0") if n]
 try:
     r = g.inert(".")
     x, top = line("rev-parse", "--git-path", "index"), line("rev-parse", "--show-toplevel")
-    shutil.copyfile(x, i) if os.path.exists(x) else os.remove(i)
+    local = set(line("rev-parse", "--local-env-vars").split("\n")) - {"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
+    shutil.copy2(x, i) if os.path.exists(x) else os.remove(i)  # its time with it, or git misses an edit made as it was written
     r.env["GIT_INDEX_FILE"] = i
-    git("add", "-N", "--ignore-removal", ":/")
+    subs = [e.split("\t", 1)[1] for e in items("ls-files", "-s", "-z", "--full-name", "--", ":/") if e.startswith("160000 ")]
+    # The add looks into each submodule it is given, under that one configuration of its own.
+    git("add", "-N", "--ignore-removal", "--", ":/", *(":(top,exclude,literal)" + n for n in subs))
     h = line("rev-parse", "-q", "--verify", "HEAD", none=(1,)) or line("hash-object", "-t", "tree", "--stdin")
     d = git("diff", "--no-relative", "--no-color", h, *a)
     w = a[a.index("--"):] if "--" in a else ["--"]
-    names = {os.fsdecode(n) for n in git("diff", "--no-relative", "--name-only", "--no-renames", "-z", h, *w).split(b"\0")}
+    names = items("diff", "--no-relative", "--name-only", "--no-renames", "-z", h, *w)
 except g.NotRun as e:
     sys.exit("git-read: not run (%s)" % e)
 notes, inside = [], []
+under = lambda n: os.path.join(top, n)
+hidden = lambda n, unsure: (n, "a submodule with uncommitted changes inside it, which this diff does not show" + ("; " + g.FILTERED if unsure else ""))
 try:
     seen, doubt = g.changes(r, *w[1:], untracked="no")
-    inside = [q[0] for xy, q in seen if xy[1] == "M" and q[0] not in names and os.path.isdir(os.path.join(top, q[0]))]
-    notes += [(q, "a submodule with uncommitted changes inside it, which this diff does not show") for q in inside]
-    notes += [(q, g.FILTERED + "; what stands below is the file as it is on disk, so read the file itself") for q in sorted(doubt & names)]
+    inside = [q[0] for xy, q in seen if xy[1] == "M" and q[0] not in names and os.path.isdir(under(q[0]))]
+    notes += [hidden(n, n in doubt) for n in inside]
+    doubt |= set(g.filtered(g.Inert(top, r.env, r.drivers), [q[0] for xy, q in seen if xy[1] == "A"]))
+    notes += [(n, g.FILTERED + "; what stands below is the file as it is on disk, so read the file itself") for n in names if n in doubt]
+    for n in names:  # one at another commit, or new, can hold uncommitted changes as well
+        if os.path.lexists(under(n + "/.git")) and not os.path.islink(under(n)):
+            own = dict([kv for kv in os.environ.items() if kv[0] not in local], GIT_DIR=".git")
+            edits, unsure = g.changes(g.inert(under(n), own), untracked="no")
+            notes += [hidden(n, all(q[0] in unsure for xy, q in edits))] if edits else []
 except g.NotRun as e:
-    notes = [("", "which of these files a filter covers, and whether a submodule holds uncommitted changes, could not be read: %s" % e)]
+    notes.append(("", "which other files a filter covers, or which submodules hold uncommitted changes, could not be read: %s" % e))
 text = b"".join(b"# %s: %s\n" % (os.fsencode(json.dumps(q, ensure_ascii=False)), os.fsencode(why)) for q, why in notes)
 form = b"%s\0" if "--name-only" in a else b"1\t1\t%s\0" if "--numstat" in a else None
 if form is None:
@@ -120,9 +132,9 @@ else:
 sys.stdout.buffer.write(d)' "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" "$i" <git diff arguments> )
 ```
 
-It prints what `git diff` against `HEAD` shows — against the empty tree before a first commit — of every tracked and every untracked file git does not ignore, over the whole repository wherever it is run, a rename shown as one. It writes no index and no file of the user's: its `add -N` runs on a copy of the index, removed when the subshell exits, since the intent-to-add marks it needs to list new files would otherwise stay on the user's own untracked files after the run, and a later `git commit -a` of theirs would commit those files. And it runs no program the repository's configuration names (`workflows-core:read-only-repos` §9), `git-read.py` loaded as a module because its command makes no `add`: no filter, no external diff and no text conversion.
+It prints what `git diff` against `HEAD` shows — against the empty tree before a first commit — of every tracked and every untracked file git does not ignore, over the whole repository wherever it is run, a rename shown as one, save of a file a filter covers (below), which can show as a deletion and a new file. It writes no index and no file of the user's: its `add -N` runs on a copy of the index, over everything but the submodules git tracks, which the diff compares by their commit, removed when the subshell exits, since the intent-to-add marks it needs to list new files would otherwise stay on the user's own untracked files after the run, and a later `git commit -a` of theirs would commit those files. And it runs no program the repository's configuration names (`workflows-core:read-only-repos` §9), `git-read.py` loaded as a module because its command makes no `add`: no filter, no external diff and no text conversion.
 
-**What it cannot show, it names**, on lines ahead of the first `diff --git`, each opening `# ` and the path as a JSON string: a submodule holding uncommitted changes, which a plain diff marks `-dirty`; and a file a filter covers, git-lfs's among them, which was written since git last looked at it — shown as it stands on disk against the form git stores, so as `Binary files … differ`, or whole, though perhaps nothing in it changed. The agent that reads the diff reads those files in the working tree instead. Under `--name-only` and `--numstat` the lines go to standard error, and the submodule's path joins the list.
+**What it cannot show, it names**, on lines ahead of the first `diff --git`, each opening `# ` and the path as a JSON string: a submodule holding uncommitted changes, which a plain diff marks `-dirty`, whether or not the diff shows the submodule at another commit as well; and a file a filter covers, git-lfs's among them, which is new or was written since git last looked at it — shown as it stands on disk, not in the form git stores, so as `Binary files … differ`, or whole, though perhaps nothing in it changed. The agent that reads the diff reads those files in the working tree instead. A line whose path is empty, `# "": `, says that some of these could not be found out, and why: what the diff shows is still every changed file, and each `Binary files … differ` and each submodule in it is read in the working tree. Under `--name-only` and `--numstat` the lines go to standard error, and the submodule's path joins the list.
 
 **Exit `0` alone is a capture.** Any other exit printed nothing: git's error, or a line opening `git-read:`, on standard error says why. The file it was sent to is then empty, which is never *no change*: dispatch nothing on it, and act as on that agent's `Diff: unreadable at <path>`, with the error as the reason — save for `code-writer`'s `diff_so_far`, a context input (below), which is then left out of the dispatch and named as left out.
 

@@ -348,7 +348,7 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 | A staged deletion kept (§2.2) | append `; <path>, … changed during this run but stay uncommitted, since committing them would undo a deletion you had staged.` |
 | A stash is outstanding | append `; a stash from this run's branch step is still on the stack (<stash_ref>).` |
 | Possible secrets committed (§2.2) | append `; <n> possible secret(s) the scan flagged were committed as not secret, at your request (<unit>, …).` |
-| Index not brought back in step (§2.3) | append `; what the index holds staged could not be read after the commit (<reason>) — git status may show changes the commit already carries.` |
+| Index not brought back in step (§2.3) | append `; the index was not brought back in step with the commit, since what it holds could not be read (<reason>) — git status may show changes the commit already carries.` |
 | Secret scan not run (§2.2) | append `; the secret scan did not run (<unit>: <reason>; …).` |
 | Secret scan in doubt (§2.2) | append `; the secret scan could not read <n> path(s) as committed (<path>: <why>; …).`, from its `in doubt:` lines |
 
