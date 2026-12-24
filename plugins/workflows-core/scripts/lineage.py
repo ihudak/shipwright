@@ -32,6 +32,7 @@ WITHDRAWN = "<withdrawn>"
 NOT_LIVE = re.compile(r" — (?:Superseded by|Withdrawn)\b")
 HEADING = re.compile(r"^(#{1,6})\s")
 RULE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")  # a rule between two sections, no part of either
+FENCE_RE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$")  # a code block's first line, as architecture-harvest.py reads one
 _KINDS = None
 
 
@@ -73,6 +74,40 @@ def items(kind, text):
     return _items(kind, text)[0]
 
 
+def _coded(lines, starts):
+    """The indexes of the lines inside a code block, in which a `#` starts no section and no item. A block never runs over a
+    heading for which <starts> holds, an item's or a named section's: it was left open above it, and opens nothing. Over
+    another `## ` line it runs where it is closed, unless what closes it is a later block's, or fewer blocks are then left
+    open."""
+    n = len(lines)
+    end, cost, closers = {}, [0] * (n + 1), []  # read from the last line up: the blocks left open from each line on, and
+    hard = own = n  # the lines that can close one, with the next heading a block never runs over, and the next `## ` line
+    for i in range(n - 1, -1, -1):
+        line = lines[i]
+        m = FENCE_RE.match(line)
+        cost[i] = cost[i + 1]
+        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            mark = m.group(1)
+            e = next((k for k, by in reversed(closers) if k >= hard or by.startswith(mark)), n)
+            if e >= hard or e > own and (cost[e + 1] > cost[own] or e in (end.get(k) for k in range(own, e))):
+                e = None
+            end[i] = e
+            cost[i] = 1 + cost[own] if e is None else cost[e + 1]
+            if line.strip() == mark:
+                closers.append((i, mark))
+        if HEADING.match(line) and starts(line):
+            hard = own = i
+        elif line.startswith("## "):
+            own = i
+    out, i = set(), 0
+    while i < n:
+        e = end.get(i)
+        if e is not None:
+            out.update(range(i + 1, e))
+        i = i + 1 if e is None else e + 1
+    return out
+
+
 def _key_col(line):
     return len(line) - len(line.lstrip(" -"))
 
@@ -112,8 +147,12 @@ def _items(kind, text):
         if line is not None:
             buckets[key].append(line)
 
-    for line in _strip_frontmatter(text).split("\n"):
-        h = HEADING.match(line)
+    lines = _strip_frontmatter(text).split("\n")
+    named = notes + drop + [re.compile("^%s$" % re.escape(name)) for name in sec_alt]
+    code = _coded(lines, lambda ln: any(rx.search(ln) for _, rx in starts)
+                  or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
+    for i, line in enumerate(lines):
+        h = None if i in code else HEADING.match(line)
         depth = len(h.group(1)) if h else None
         if notes_level is not None:
             if depth is not None and depth <= notes_level:
@@ -123,17 +162,17 @@ def _items(kind, text):
         if depth is not None and any(n.search(line) for n in notes):
             notes_level = depth
             continue
-        if RULE.match(line):
+        if i not in code and RULE.match(line):
             continue
         if depth is not None:
             label = None
-        lab = label_rx.match(line) if label_rx else None
+        lab = label_rx.match(line) if label_rx and i not in code else None
         if lab:  # what follows it is no part of the item above it, and the rest of its line is the section's text
             label, stack, dead_level, skipping, current = ",".join(sorted(_named(lab.group(1)))), [], None, False, section
             line = line[lab.end():]
             if not re.search(r"\w", line):
                 continue
-        elif label_rx and _LIKE_LABEL.match(line):
+        elif label_rx and i not in code and _LIKE_LABEL.match(line):
             label, stack, dead_level, skipping, current = None, [], None, False, section
         matched = None
         for level, rx in starts:
@@ -1673,6 +1712,45 @@ def test_prd_items():
     new = PRD.replace("within one minute", "within two minutes")
     r = compare("prd", PRD, new)
     _check("test_prd_items", r["changed"] == ["[AC#4]"], str(r))
+
+
+def test_a_heading_in_a_code_block_starts_nothing():
+    name = "test_a_heading_in_a_code_block_starts_nothing"
+    ard = ("---\nkind: ard\n---\n# ARD\n\n## Decisions\n\n### [AD#1]: The outbox\n\n- **Rule**: every row reads\n\n"
+           "```yaml\n# outbox row\nid: 1\n## state\nstate: new\n```\n\n  and nobody deletes one.\n\n"
+           "### [AD#2]: The broker\n\n- **Rule**: one broker.\n\n## Consequences\n\nTwo writers.\n")
+    got = items("ard", ard)
+    _check(name, [k for k in got if k != "§header"] == ["[AD#1]", "[AD#2]", "§Consequences"], str(got))
+    for k in ("# outbox row", "state: new", "nobody deletes one"):
+        _check(name, k in got["[AD#1]"], str(got))
+    r = compare("ard", ard, ard.replace("nobody deletes one", "a job deletes them"))
+    _check(name, r == {"added": [], "changed": ["[AD#1]"], "withdrawn": []}, str(r))
+    # an engineering review is no change, and a comment in its block does not end it
+    note = "\n## Engineering review\n\n- [ ] Which index?\n\n```sql\n# the index\ncreate index x;\n```\n\nAsk the team.\n"
+    r = compare("ard", ard, ard + note)
+    _check(name + ", a note", r == {"added": [], "changed": [], "withdrawn": []}, str(r))
+
+
+def test_a_code_block_left_open_hides_no_item():
+    name = "test_a_code_block_left_open_hides_no_item"
+    top = "# ARD\n\n## Decisions\n\n### [AD#1]: The outbox\n\n```yaml\n# outbox row\nid: 1\n\n"
+    for later in ("```yaml\nid: 3\n```\n", "```\nid: 3\n```\n", ""):
+        text = top + "### [AD#2]: The broker\n\n- **Rule**: one broker.\n\n### [AD#3]: The key\n\n%s\nOne key.\n" % later
+        got = items("ard", text)
+        _check(name, {"[AD#1]", "[AD#2]", "[AD#3]"} <= set(got) and "One key." in got["[AD#3]"], repr((later, got)))
+        # a section below it stays a section, and a note stays out
+        text = top + "## Consequences\n\nTwo writers.\n\n%s\n## Engineering review\n\nWhich index?\n\n%s" % (later, later)
+        got = items("ard", text)
+        _check(name + ", a section", "Two writers." in got.get("§Consequences", "") and "Which index?" not in str(got), repr((later, got)))
+
+
+def test_a_code_block_that_holds_items_is_read_as_it_was():
+    name = "test_a_code_block_that_holds_items_is_read_as_it_was"
+    vd = "```yaml\nid: [VD#%d]\n# settled in the meeting\ndecision: %s\n```\n"
+    text = "# Decisions\n\n" + vd % (1, "one") + "\n" + vd % (2, "two") + "\n## Sources\n\nThe minutes.\n\n```\n# a log\n```\n"
+    got = items("decisions", text)
+    _check(name, [k for k in got if k != "§Decisions"] == ["[VD#1]", "[VD#2]", "§Sources"], str(got))
+    _check(name, "decision: one" in got["[VD#1]"] and "decision: two" in got["[VD#2]"] and "# a log" in got["§Sources"], str(got))
 
 
 def test_no_id_kind():
