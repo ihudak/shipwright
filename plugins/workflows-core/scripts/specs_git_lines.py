@@ -752,7 +752,10 @@ PH_T = {
     # §6.2's question (kind reuse), presented verbatim, its offline line above it and its Stop option's line.
     "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
     "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
-    "bc.offline": "Branch check: origin could not be fetched at this run's start, so <branch> may already be merged there — check its pull request before you switch to it.",
+    "bc.offline": "Branch check: origin <could not be fetched at this run's start | did not answer, or not in full, when this run asked which branches it has>, so <branch> may already be merged there — check its pull request before you switch to it.",
+    # §6.2's lines where origin did not say what it holds: no question to print above, and a branch that did not come in.
+    "bc.unasked": "Branch check: origin <could not be fetched at this run's start | did not answer, or not in full, when this run asked which branches it has>, so whether another clone has pushed <branch> cannot be seen: this run goes on by what this clone holds.",
+    "bc.unfetched": "Branch check: origin has a branch <branch>, which could not be fetched here, so this run goes on without the work open on it, and a push of this run's own <branch> can be refused.",
     # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
     # in the offline line's place -- where its --started names no record of <command> in this session; never where
     # §6's gate fails, nor on the --switch call.
@@ -769,6 +772,9 @@ PH_T = {
     "bc.switch.skipped": "the switch to <branch> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
     "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
+    "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to it",
+    "bc.apart": "switched to <branch>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ Lift the session files first (<the lift>), since git will not merge over them; the re-run puts them back.] Merge origin's in (<the merge>), settling any conflict and committing the merge.",
+    "bc.apart.each": "each holds commits the other lacks",
     "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
     # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place
     # of the no-remote line, its two alternations picked together (blocked's, or misrooted's).
@@ -843,6 +849,7 @@ PH_T = {
     "hand.pr.capped": "gh did not finish within 30 s",
     "hand.pr.unread": "gh's answer could not be read",
     "hand.pr.no-url": "gh pr create printed no pull request URL",
+    "hand.pr.unconfirmed": "gh pr create named #<n> under another name than origin's, and it could not be confirmed as this branch's, so look for one from this branch before you open another",
     # §2.6.2, a GitLab origin's <reason>s: a merge request git shows but not the state of, and none.
     "hand.mr.note": "Merge request: <note>.",
     "hand.mr.held": "merge request !<n> was opened for this commit, <url>, and git cannot tell whether it is still open",

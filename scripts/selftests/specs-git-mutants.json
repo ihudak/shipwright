@@ -4915,8 +4915,8 @@
     "id": "locate_ask_narrow",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        specs = [spec if n == default else \"refs/heads/\" + n for n in want] or ([spec] if default in read else [])",
-    "new": "        specs = [\"+refs/heads/%s:refs/remotes/origin/%s\" % (n, n) for n in want] or ([spec] if default in read else [])",
+    "old": "if n == default or named(n) else \"refs/heads/\" + n",
+    "new": "if True else \"refs/heads/\" + n",
     "fails": "loc_ask_narrow:"
   },
   {
@@ -5035,7 +5035,7 @@
     "id": "rom_ask_mark",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\" if asked.kept else None)",
+    "old": "    _mark(ctx, origin_asked=\"short\" if asked is None or asked.unfetched else \"answered\" if asked.kept else None)",
     "new": "    pass",
     "fails": "rom_ask_once:"
   },
@@ -5187,8 +5187,8 @@
     "id": "rom_ask_kept",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\" if asked.kept else None)",
-    "new": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\")",
+    "old": "    _mark(ctx, origin_asked=\"short\" if asked is None or asked.unfetched else \"answered\" if asked.kept else None)",
+    "new": "    _mark(ctx, origin_asked=\"short\" if asked is None or asked.unfetched else \"answered\")",
     "fails": "rom_ask_narrow:"
   },
   {
@@ -5227,8 +5227,8 @@
     "id": "rom_ask_later",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\" if asked.kept else None)",
-    "new": "    _mark(ctx, **({\"origin_asked\": \"short\" if short else \"answered\"} if short or asked.kept else {}))",
+    "old": "    _mark(ctx, origin_asked=\"short\" if asked is None or asked.unfetched else \"answered\" if asked.kept else None)",
+    "new": "    _mark(ctx, **({\"origin_asked\": \"short\" if asked is None or asked.unfetched else \"answered\"} if asked is None or asked.unfetched or asked.kept else {}))",
     "fails": "rom_ask_later:"
   },
   {
@@ -5278,5 +5278,173 @@
     "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
     "new": "        if not (alone or posixpath.basename(m[1]) in _HOOKS):",
     "fails": "i_filter_killed_words:"
+  },
+  {
+    "id": "bcheck_bc_ask",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    asked = _ask_marked(ctx, named)",
+    "new": "    return None, None",
+    "fails": "bc_ask: a plain clone"
+  },
+  {
+    "id": "bcheck_bc_ask_named",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    asked = _ask_marked(ctx, named)",
+    "new": "    asked = _ask_marked(ctx)",
+    "fails": "bc_ask: a narrow clone"
+  },
+  {
+    "id": "bcheck_bc_ask_suffix",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return name == own or _bc_suffixed(name, own)",
+    "new": "        return name == own",
+    "fails": "bc_ask_suffix:"
+  },
+  {
+    "id": "bcheck_bc_ask_once",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if rec.get(\"origin_asked\"):",
+    "new": "    if False:",
+    "fails": "bc_ask_once:"
+  },
+  {
+    "id": "bcheck_bc_ask_own_head",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if settled(\"none\")[0] == ctx.head:",
+    "new": "    if False:",
+    "fails": "bc_ask_own_head:"
+  },
+  {
+    "id": "bcheck_bc_ask_offline",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None, 0",
+    "new": "        pass",
+    "fails": "bc_ask_offline:"
+  },
+  {
+    "id": "bcheck_bc_ask_unanswered",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return asked, 1 if asked is None else None",
+    "new": "    return asked, None",
+    "fails": "bc_ask_unanswered:"
+  },
+  {
+    "id": "bcheck_bc_ask_unanswered_later",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None, None if rec[\"origin_asked\"] == \"answered\" else 1",
+    "new": "        return None, None",
+    "fails": "bc_ask_unanswered:"
+  },
+  {
+    "id": "bcheck_bc_ask_unfetched",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "for n in (asked.unfetched if asked else ()) if named(n)][:1]",
+    "new": "for n in ()][:1]",
+    "fails": "bc_ask_unfetched:"
+  },
+  {
+    "id": "bcheck_bc_ask_heads",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if name not in heads if heads is not None else sb.git_bounded(",
+    "new": "        if False if heads is not None else sb.git_bounded(",
+    "fails": "bc_reuse_remote_deleted:"
+  },
+  {
+    "id": "bcheck_bc_switch_behind",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        pull = r.returncode == 0 and ctx.lags == \"behind\"",
+    "new": "        pull = False",
+    "fails": "bc_switch_behind: this clone's branch"
+  },
+  {
+    "id": "bcheck_bc_switch_behind_hidden",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, theirs)))",
+    "new": "            pass",
+    "fails": "bc_switch_behind: an ignored copy"
+  },
+  {
+    "id": "bcheck_bc_switch_apart",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    elif ctx.lags:",
+    "new": "    elif pulled:",
+    "fails": "bc_switch_apart: apart:"
+  },
+  {
+    "id": "bcheck_bc_switch_apart_refused",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if pulled and pulled.returncode == 0:",
+    "new": "    if pulled:",
+    "fails": "bc_switch_apart: a pull git refuses"
+  },
+  {
+    "id": "bcheck_bc_switch_apart_lift",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                   remedy=([lift.text] if lift else []) + [merge],",
+    "new": "                   remedy=[merge],",
+    "fails": "bc_switch_apart: apart-sb:"
+  },
+  {
+    "id": "hpr_hpr_renamed",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _hr_confirm(ctx, forge[\"owner_repo\"], branch, commit, int(m.group(3)))",
+    "new": "        return None, None, ctx.lines.PH_T[\"hand.pr.no-url\"]",
+    "fails": "hpr_renamed: moved, --mode new"
+  },
+  {
+    "id": "hpr_hpr_renamed_branch",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "got.get(\"headRefName\") == branch and got.get(\"headRefOid\") == commit",
+    "new": "got.get(\"headRefOid\") == commit",
+    "fails": "hpr_renamed: gh pr view gives another branch"
+  },
+  {
+    "id": "hpr_hpr_renamed_commit",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "got.get(\"headRefName\") == branch and got.get(\"headRefOid\") == commit",
+    "new": "got.get(\"headRefName\") == branch",
+    "fails": "hpr_renamed: gh pr view gives another commit"
+  },
+  {
+    "id": "hpr_hpr_renamed_url",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if m and int(m.group(1)) == n:",
+    "new": "        if m:",
+    "fails": "hpr_renamed: gh pr view gives another number"
+  },
+  {
+    "id": "hpr_hpr_renamed_credential",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "_PR_URL = re.compile(r\"https?://[A-Za-z0-9.-]+(?::[0-9]+)?/",
+    "new": "_PR_URL = re.compile(r\"https?://[^/]+/",
+    "fails": "hpr_renamed: gh pr view gives a credential"
+  },
+  {
+    "id": "hpr_hpr_renamed_tip",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            tip = sb.rev(root, \"refs/remotes/origin/\" + branch)",
+    "new": "            tip = None",
+    "fails": "hpr_renamed: moved, --mode reused"
   }
 ]
