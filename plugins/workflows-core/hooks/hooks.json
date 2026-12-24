@@ -1,5 +1,5 @@
 {
-  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, and the status line's refresh at session start, shared by every plugin that depends on this one",
+  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, and a word where skill descriptions are missing, shared by every plugin that depends on this one",
   "hooks": {
     "SessionStart": [
       {
@@ -17,6 +17,10 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify-done.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/skill-listing.sh\""
           }
         ]
       }
