@@ -127,7 +127,7 @@ Run inline, all of this goes back to `/document`, which stops with `PROFILE_REQU
 
 ### Bringing the default branch up to date
 
-The profile's branch is cut from the default branch, which the run first switches to and pulls. A branch of its own from an earlier run is resumed while it holds work the default branch lacks; where that was merged, squashed or not, the run takes a new name and starts from the default branch.
+The profile's branch is cut from the default branch, which the run first switches to and pulls. A branch of its own from an earlier run that was never merged is gone on with; where each was merged, squashed or not, the run takes a new name and starts from the default branch.
 
 - **The pull never waits for you.** One that would need a password, a passphrase or a host key, or that takes more than 60 seconds, fails, and the run asks whether to go on from the branch as it stands. The question gives git's exit status and each file in the way, never git's own message, which can quote the remote's address with a credential in it.
 - **A file your repository ignores is never replaced.** Where the default branch now tracks one, the question says so: move the file away and run again.

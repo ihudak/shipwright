@@ -7,7 +7,7 @@ Single source of truth for **which directory a documentation command works in** 
 - **`resolve-docs-repo`** (§1) — the signal-positive form, for a command that needs a docs repo that already exists.
 - **`resolve-scaffold-target`** (§2) — the inverted form, for the one command that needs a place to make one.
 
-It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section, which also says which of the clones there can be the product's code.
+It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section, which also says which of the clones there can be the product's code. And it says what a command does with a branch an earlier run of its own cut (§8).
 
 Consumed by `/docs-brand`, `/docs-serve`, `/docs-profile`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture` and `/docs-drift` (`resolve-docs-repo`), and by `/docs-init` (`resolve-scaffold-target`).
 
@@ -161,3 +161,22 @@ print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "u
 **A program that does not answer in the form above**, `python3` missing among the causes, has found nothing out, never `outside` or no clone. A command that has a stop for a `python3` that gives no answer takes it; any other says so and asks for the path, as where it found nothing.
 
 **Which of them can be the product's code.** Where a command asks which of the clones listed hold the product's code — `/docs-init` Phase 2 step 1, `/docs-audit` Phase 0 step 5, `/docs-brand` Phase 2 rung 3 — two are no candidates, and each is named in a line above the question. **The specs repository**, a clone at, in or around `"$SPECS_PATH"` by the containment test of `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3, made both ways: `Not listed: <name> — the specs repository`. No answer can name it. Where `$SPECS_PATH` is unset or empty the test is not made. **The documentation repository this run works in**: `Not listed: <name> — this documentation repository; name it if the product's code lies in it too`. A typed answer can name it, and can name a clone that lies elsewhere by its absolute path, held to the clone test and to the test for the specs repository. Where no candidate is left, the command asks for paths, as where the listing is empty.
+
+---
+
+## 8. A branch an earlier run cut
+
+`/docs-profile`, `/docs-brand` and `/docs-init` each cut their branch under one name of their own, `<name>`, so a later run can meet the branch of an earlier one. What it does there turns on one question: did the default branch, `<base>`, ever hold all of that branch's work? It is asked once `<base>` has been brought up to date.
+
+**The branches it is asked of** are `<name>`, and each that a run cut beside it under `workflows-core:branch-naming` §3's suffix: `<name>-` and seven hexadecimal digits, with or without `-<n>` after them. `git -C '<top>' for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' 'refs/heads/<name>' 'refs/heads/<name>-*'` lists them, the newest first; a name of any other form it prints is none of them.
+
+**The test**, `<branch>` one of those, `<top>` the repository, and `<plugin root>` what `${CLAUDE_PLUGIN_ROOT}` arrives as in the body of the command that makes it:
+
+```bash
+s=1; for c in $(git -C '<top>' rev-list --first-parent -n 200 'refs/heads/<branch>..refs/heads/<base>') 'refs/heads/<base>'; do m=$(python3 '<plugin root>/scripts/git-read.py' -C '<top>' merge-tree --write-tree "$c" 'refs/heads/<branch>' 2>/dev/null) && [ "$m" = "$(git -C '<top>' rev-parse "$c^{tree}")" ] && { s=0; break; }; done; printf 'adds nothing exit %s\n' "$s"
+```
+
+`0` means that `<base>` held all of the branch's work at some commit since the two parted, merged, squashed or rebased, whatever `<base>` has changed since. Any other number means that the branch **adds work**. So does what the test cannot see: a merge more than 200 commits back, or one that settled a conflict on `<base>` itself.
+
+- **`/docs-profile` and `/docs-brand`** go on with the first branch of the list that adds work, since its pull request may be open. Where none does, they cut a new one from `<base>`, under `<name>` where no branch has it and with §3's suffix otherwise.
+- **`/docs-init`** stops where one adds work: that is a scaffold nobody has merged yet.
