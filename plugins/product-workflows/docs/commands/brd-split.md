@@ -430,7 +430,9 @@ reads was already independently verified by `/prd-ground`'s own agents.
   `/brd-intake` run to resume. Where the ledger is not in the folder, the run first looks for it
   on every branch, `origin`'s included: one that holds it stops the run with `BRD_SPLIT_LEDGER_LOST`,
   which says where it is and how to bring it back, since a new intake would set every requirement back
-  to `unallocated`.
+  to `unallocated`. An inventory that is not in the folder is looked for the same way and stops the run
+  with `BRD_SPLIT_INVENTORY_LOST`, on a slice too: a new intake would number the requirements afresh,
+  while the slices, their findings and their decisions cite the old numbers.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
 - **`python3`** — for three bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
   every table row and `claims:` entry the run writes and, after its opening checks, every read of a

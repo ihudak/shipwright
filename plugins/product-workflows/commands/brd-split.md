@@ -264,7 +264,7 @@ four-resolution one.
    - **One or more rows** — grounding simply has not run yet, and running it is the fix:
      `BRD_SPLIT_NEEDS_GROUNDING: no grounding findings on file for <BRD-KEY> — run /product-workflows:prd-ground <BRD-KEY> first.`
    - **No `brd/brd-inventory.md` on the default branch, and none in the folder** — not an empty inventory, and not a slice
-     that claims nothing. Two causes leave claims with no inventory beside them, and the remedy below
+     that claims nothing. Look on the refs first, as step 8 does for this file, and stop with its `BRD_SPLIT_INVENTORY_LOST` where it says so. Two causes leave claims with no inventory beside them, and the remedy below
      tells them apart: a `/brd-split` run on the parent interrupted after it wrote this slice's
      `brd-link.md`, so the file was never written, or a file lost after it was written. `/prd-ground` stops on it with
      `PRD_GROUND_NO_INVENTORY`, so name that stop's remedy rather than the command:
@@ -478,7 +478,11 @@ four-resolution one.
 8. **Read the ledger; check for the no-op case.** **On a `full` run, first check the inventory
    itself is non-empty** — step 6 no longer reaches a root, so this is where a root whose intake
    produced zero `[BR#n]` rows is caught. Read `<BRD-dir>/brd/brd-inventory.md` and count its
-   `[BR#n]` rows — a missing file counting as zero; zero → stop, in one of two forms, chosen by
+   `[BR#n]` rows. Where the file is not in the folder, first make the look the ledger gets below,
+   `--path` naming this file, and print every line of its `print`; where its `where` is not `none`, or
+   its `unread` is not empty, stop:
+   `BRD_SPLIT_INVENTORY_LOST: <BRD-KEY>'s brd/brd-inventory.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with 'git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- "<path>"'>, then run this command again.<on a root: Do not run /product-workflows:brd-intake for this: it would number the requirements afresh, and the slices cite the old numbers.>`
+   Where it found none, a missing file counts as zero; zero → stop, in one of two forms, chosen by
    whether the folder is a container as `workflows-core:addressing` §4.1 places one: a `BRD-`
    prefix, or no prefix and a `coverage-ledger.md` or `brd/brd-inventory.md` beside no
    `brd-link.md` naming a `parent:`. **Only a container is one `/brd-intake` re-runs over** (its
@@ -494,7 +498,7 @@ four-resolution one.
    **Where `coverage-ledger.md` is not in the folder, look on the refs before saying so**
    (`workflows-core:addressing` §3, *When a run may say that something is not there*): call `locate` —
    `Skill(skill: "workflows-core:specs-git", args: "locate")`, with
-   `--path='<the ledger's path relative to $SPECS_PATH>'` and `--started`, as that skill's *The call*
+   `--path='<path>'`, `<path>` the ledger's path relative to `$SPECS_PATH`, and `--started`, as that skill's *The call*
    gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is
    not empty, stop:
    `BRD_SPLIT_LEDGER_LOST: <BRD-KEY>'s coverage-ledger.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with 'git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- "<path>"'>, then run this command again. Do not run /product-workflows:brd-intake for this: it would set every requirement back to unallocated.`
@@ -2099,7 +2103,7 @@ a stop added later is classified by the same test. Among them: a missing or malf
 (`BRD_SPLIT_EPIC_LEVEL`), an idea-route PRD folder (`BRD_SPLIT_NOT_A_BRD`), a slice whose `brd-link.md` names no `parent:` (`BRD_SPLIT_BRD_LINK_NO_PARENT`) or any other folder that is
 not a BRD container and holds no `[BR#n]` row (`BRD_SPLIT_EMPTY_INVENTORY`'s second form at step 8) and an unset `$SPECS_PATH`
 are argument or environment halts; an intake that stopped before it wrote the ledger
-(`BRD_SPLIT_INTAKE_UNFINISHED`) is a run to finish, and a ledger another ref holds (`BRD_SPLIT_LEDGER_LOST`) a file to bring back; a missing instruction on a root with a row still `unallocated`
+(`BRD_SPLIT_INTAKE_UNFINISHED`) is a run to finish, and a ledger or an inventory another ref holds (`BRD_SPLIT_LEDGER_LOST`, `BRD_SPLIT_INVENTORY_LOST`) a file to bring back; a missing instruction on a root with a row still `unallocated`
 (`BRD_SPLIT_NEEDS_INSTRUCTION`) is the operator's own argument left out; a missing grounding
 deliverable (`BRD_SPLIT_NEEDS_GROUNDING`) or one written and never handed off
 (`BRD_SPLIT_GROUNDING_NOT_HANDED_OFF`), a grounding file the code findings' gate let through
