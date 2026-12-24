@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), the
-same two reads of the self-review's findings (findings), and the bundle's copies (place) and the list of its files a
-handoff declares (declare).
+same two reads of the self-review's findings (findings), the bundle's copies (place), a prerequisite's package as it
+landed (landed) and the list of the bundle's files a handoff declares (declare).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE]
@@ -12,9 +12,10 @@ handoff declares (declare).
                         [--source-basename NAME]... [--manifest NAME] [--known-key KEY]...
                         [--prereq-aux NAME]... [--record FILE]
   bundle-scan.py sets <bundle-dir> --key KEY --date YYYYMMDD --manifest NAME --note PATH
-                        [--unreviewed-prereq KEY]... [--source FILE]...
+                        [--unreviewed-prereq KEY]... [--source FILE]... [--record FILE]
   bundle-scan.py place <working-dir> --key KEY --source-dir DIR --brd-dir DIR [--plan FILE] [--record FILE]
                         [--prereq KEY=DIR]... [--reserve NAME]... [--dry-run]
+  bundle-scan.py landed <folder> --key KEY [--specs DIR --ref REF]
   bundle-scan.py declare <bundle-dir> --specs DIR --out FILE
   bundle-scan.py --selftest
 
@@ -31,14 +32,19 @@ that is not a printable value (UTF-8, no control character, no U+2028 or U+2029,
 link and a folder it cannot list are refused by position, never by name, and then nothing is copied; so is everything
 under --dry-run, which prints the names it would give. It prints one line of JSON, written to --record as well: copied
 (each name, kind, path, prerequisite and whether the manifest maps it), captured_not_bundled, captured_unselected,
-system_files (what an operating system or git left in the capture, .DS_Store and its kind, in no other list),
-prereq_other, prereq_aux, refused, and what tokens and citations read through --record: captured (every customer's
+system_files (what an operating system or git left in the capture, SYSTEM_FILES and a ._ name, in no other list),
+prereq_other, prereq_left_out (a prerequisite's own file that is neither a document nor an image, not copied), prereq_aux, refused, and what tokens and citations read through --record: captured (every customer's
 file copied byte for byte, a prerequisite's captured files the plan's prereq_captured names among them),
 captured_paths (every captured path relative to brd/, and each prereq_captured path) and source_basenames.
 
 declare: every regular file under <bundle-dir>, as its path relative to --specs, whichever of the two a symbolic link
 reaches, each ended by a NUL byte, written to
---out -- the deliverable_paths_file workflows-core:phase-handoff stages, so no bundled name is typed into a command.
+--out -- the deliverable_paths_file workflows-core:phase-handoff stages, so no bundled name is typed into a command. A
+file that is neither a document nor an image is refused (exit 2), and nothing is written.
+
+landed: the latest bundle-<YYYYMMDD> that --ref holds under a prerequisite's <folder>, and how the checkout's copy
+differs from it, line endings aside. Prints {"bundle", "later", "changed", "added"} (the function landed() says what
+each is). The specs repository is read through git-read.py, the copy beside this file.
 
 citations: runs the bundle-packaging reference's section 6 over an assembled bundle. Documents
 partition on the key each bundled name begins with, resolved against --key and --prereq-key, never
@@ -49,10 +55,10 @@ give the ids its references resolve against: relation 1 (every [PREFIX#n] resolv
 partition, save another BRD's key before it, a section 6.2 structured field, [SR#n] and a
 placeholder), relation 2 (a class-4 [DG#n] cites a [CG#n] whose claim names the same requirement)
 and relation 3 (a bare <name>.md carrying a key, read whole inside backticks where it holds a space, or a
-section 1.1 working filename, of any date and with or without its folder there, names a
-bundle file; a <name>.md:<line> locator only where the name carries a key, an unkeyed one naming a
+section 1.1 working filename, of any date, bare, with its folder there or at the end of a path into the specs tree,
+names a bundle file, save a PRD, ARD, specification or proposal named in a grounding file; a <name>.md:<line> locator only where the name carries a key, an unkeyed one naming a
 repository file); the reason of a dead one of the second kind opens "a working filename". unrendered lists what
-the de-Obsidianising pass left in a document of --key's own: frontmatter at its head, and a [[wikilink]] outside a
+the de-Obsidianising pass left in a document of --key's own: a frontmatter block, and a [[wikilink]] outside a
 code span, a grounding file, the manifest and the customer's words. A captured file is read whatever its encoding.
 --key among the prerequisites' keys is refused. A dead reference inside a document of a --copied-key prerequisite's partition,
 which is never rewritten, is reported under prerequisite_dead rather than dead; with --prereq-source
@@ -73,9 +79,9 @@ discharged and unchecked counts, dead, mismatch, ambiguous, unqualified, unknown
 unrendered, customer with its groups, prerequisite_external, prerequisite_dead, prerequisite_mismatch and
 prerequisite_unreadable.
 
-findings: what tokens and citations would stop the finished package on in <file>, which holds the words of the
+findings: every token tokens and citations would report of the finished package in <file>, which holds the words of the
 self-review's findings under one '## ' heading each, read against each --corpus and the capture under
-<source-dir>/brd. Prints {"hits": [{finding, line, token, why}]}.
+<source-dir>/brd. Prints {"hits": [{finding, line, token, why, certain, span}]}.
 
 sets: runs the bundle-packaging reference's section 7 over an assembled bundle and the delivery note.
 Relation 1 reads six lists of the prompt <KEY>-customer-review-prompt-<DATE>.md under the
@@ -86,7 +92,8 @@ manifest's '## Documents' tables with the bundle's markdown files. Relation 3 pa
 "the `<repo>` repository at commit `<commit>`" clauses, and tests its other commit words, against
 <KEY>-baselines.md. Relation 4 looks in the note for the prompt's bundled name and the returned review's. Relation 5
 compares the records of <KEY>-<name> with those of each --source <path>/<name> it was rendered from, each with its
-status, verdict or disposition. A restatement over a source that yields nothing is unreadable; a commit that
+status, verdict, disposition or resolution. stray lists what the folder holds that is neither a document nor an
+image --record lists (any image, without one); it is named, never touched. A restatement over a source that yields nothing is unreadable; a commit that
 prefixes two different baseline commits is ambiguous. A prompt missing a part or a sub-heading, or a
 manifest with no Documents table, is refused (exit 2). Prints one line of JSON: relations, each with
 where, source, filter, named, held, missing, extra and verdict, and the mismatch, unreadable and
@@ -150,8 +157,10 @@ A path rooted at the install directory is the variable's name, any ".claude/plug
 absolute path of the directory the family's plugins sit in. A namespace or a Skill( call that ends
 its line is a hit by itself, so a token wrapped onto the next line is still found. The plugin's own
 name is a family plugin's that holds "workflows", standing alone, never inside a path; a stop id opens with a brd- or
-prd- command's name, so a customer's PRD_DATABASE_URL is none. A model's name and version in words, Claude Opus 4.6,
-is uncertain. A --local-path of a single folder, /specs, is not looked for, since a route can equal it. Every other
+prd- command's name, so a customer's PRD_DATABASE_URL is none. A model's name and version in words, Claude Opus 4.6 or
+Opus 4.6, is uncertain. Case is no bar to a plugin's name, a hyphenated command or a model id; a variable's and a stop
+id's is read as written, since $docs_path is anybody's. A --local-path is looked for as given and by its real path; one
+of a single folder, /specs, is not, since a route can equal it. Every other
 class is certain.
 
 Prints one line of JSON: {"files": N, "omitted_locator_sections": N, "groups": [...]}. Each group is
@@ -174,11 +183,13 @@ cause is one line on stderr and nothing is printed on stdout. Python standard li
 import argparse
 import datetime
 import contextlib
+import importlib.util
 import io
 import json
 import os
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -388,18 +399,20 @@ def _patterns(fam, local_paths=()):
         ("decision-row", re.compile(r"(?<![\w#-])D[0-9]+(?![\w#])"), True),
         ("model-id", re.compile(
             r"(?<![\w-])claude-(?:[a-z]+-[0-9]+(?:[-.][0-9]+)*|[0-9]+(?:[-.][0-9]+)*-[a-z]+"
-            r"|[0-9]+\.[0-9]+)(?:-[0-9]{8})?(?:\[[^\]\s]*\])?"), True),
+            r"|[0-9]+\.[0-9]+)(?:-[0-9]{8})?(?:\[[^\]\s]*\])?", re.I), True),
         ("model-id", re.compile(
-            r"(?<!\w)Claude (?:[A-Z][a-z]+ [0-9]+(?:\.[0-9]+)*|[0-9]+(?:\.[0-9]+)* [A-Z][a-z]+)(?!\w)"), False),
+            r"(?<![\w-])(?:(?i:(?:claude )?(?:opus|sonnet|haiku|fable)) [0-9]+(?:\.[0-9]+)*|Claude [A-Z][a-z]+ [0-9]+(?:\.[0-9]+)*"
+            r"|(?i:claude) [0-9]+(?:\.[0-9]+)* (?i:opus|sonnet|haiku|fable))(?!\w)"), False),
         ("plugin-name", re.compile(r"\$\{?(?:SPECS|REPOS|DOCS)_PATH(?!\w)"), True),
     ]
     own = {n for n in fam["names"] if "workflows" in n}
     if own:
-        pats.append(("plugin-name", re.compile(r"(?<![\w/.$-])(?:" + _alt(own) + r")(?![\w/:-])(?!\.\w)"), True))
+        pats.append(("plugin-name", re.compile(r"(?<![\w/.$-])(?:" + _alt(own) + r")(?![\w:-])(?!\.\w)"
+                                               r"(?!/(?!(?:agents|commands|hooks|scripts|skills)/))", re.I), True))
     stops = {c.upper().replace("-", "_") for c in fam["commands"] if c.startswith(("brd-", "prd-"))}
     if stops:
         pats.append(("plugin-name", re.compile(r"(?<!\w)(?:" + _alt(stops) + r")(?:_[A-Z]+)+(?!\w)"), True))
-    for p in {p.rstrip("/") for p in local_paths}:
+    for p in sorted({f(p).rstrip("/") for p in local_paths if p for f in (str, os.path.normpath, os.path.realpath)}):
         if p.count("/") > 1:  # a path of one folder, /specs, reads the same as a route the customer's code serves
             pats.append(("local-path", re.compile(r"(?<![\w.~-])" + re.escape(p) + r"(?![\w-])"), True))
     if fam["homes"]:
@@ -407,7 +420,7 @@ def _patterns(fam, local_paths=()):
     hyphenated = {c for c in fam["commands"] if "-" in c}
     if hyphenated:
         pats.append(("slash-command", re.compile(
-            cmd_lb + "/(?:" + _alt(hyphenated) + r")(?![\w/-])(?!\.\w)"), True))
+            cmd_lb + "/(?:" + _alt(hyphenated) + r")(?![\w/-])(?!\.\w)", re.I), True))
     one_word = {c for c in fam["commands"] if "-" not in c}
     if one_word:
         pats.append(("slash-command", re.compile(
@@ -565,12 +578,18 @@ def _files(paths):
 
 def _document(name, full, captured):
     """A document's text, read as UTF-8. A captured file is the customer's own, in whatever encoding they wrote it, and
-    a hit there is only ever reported, so what does not decode reads as U+FFFD; any other file that does not is refused."""
+    a hit there is only ever reported: it is read as UTF-16 where it opens with that encoding's mark, and what does not
+    decode reads as U+FFFD. Any other file that does not decode is refused."""
     try:
-        with open(full, encoding="utf-8", errors="replace" if os.path.basename(name) in captured else "strict") as f:
-            return f.read()
+        with open(full, "rb") as f:
+            raw = f.read()
+        if os.path.basename(name) in captured:
+            text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace")
+        else:
+            text = raw.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
         raise Refused("cannot read " + name + " as UTF-8: " + e.__class__.__name__)
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=()):
@@ -661,10 +680,11 @@ def reference_text():
 
 
 def working_names(ref, source_basenames=(), captured_paths=()):
-    """Section 1.1's working filenames (relation 3, shape 2), as (names, paths): every backticked .md path the
+    """Section 1.1's working filenames (relation 3, shape 2), as (names, captured, paths): every backticked .md path the
     section names, in its table and its prose, references/ and commands/ aside -- names a regex over a bare basename
-    each, paths one over a whole path each, for those the section gives a folder. A dated name matches any date, with
-    or without a -<suffix>: a register names the earlier files it was written from."""
+    each, captured one for each captured markdown file's, paths one over a whole path each, for those the section gives
+    a folder. A dated name matches any date, with or without a -<suffix>: a register names the earlier files it was
+    written from."""
     sec = _section(ref, "### 1.1 ", "### 1.2 ")
     if sec is None:
         raise Refused("bundle-packaging.md has no section 1.1 to read the working filenames from")
@@ -678,9 +698,9 @@ def working_names(ref, source_basenames=(), captured_paths=()):
 
     fixed = sorted(t for t in toks if "<file>" not in t and "<basename>" not in t)
     names = [rx(n) for n in sorted({t.rsplit("/", 1)[-1] for t in fixed})]
-    names += [rx(b if b.endswith(".md") else b + ".md") for b in source_basenames]
+    own = [rx(b if b.endswith(".md") else b + ".md") for b in source_basenames]
     paths = [rx(t) for t in fixed if "/" in t]
-    return names, paths + [rx("brd/" + p) for p in captured_paths if p.endswith(".md")]
+    return names, own, paths + [rx("brd/" + p) for p in captured_paths if p.endswith(".md")]
 
 
 def structured_rows(ref):
@@ -869,12 +889,23 @@ def _own_key(key, keys, option):
         raise Refused("%s names %s, this package's own key" % (option, key))
 
 
+# The documents authored from the register, which no grounding exists after: a grounding file that names one names a
+# file of the customer's. The selftest holds each to section 1.1.
+AUTHORED = ("prd.md", "ard.md", "specification.md", "proposal.md")
+# a segment that makes a path one into the specs tree
+TREE_SEG_RE = re.compile(r"(?:\.\.|specifications|(?:BRD|PRD|EPIC)-.*)\Z")
+# a frontmatter's first field; an id: under a rule opens a register's record
+FRONT_KEY_RE = re.compile(r"(?!id:)[a-z_][a-z0-9_-]*:(?:\s|$)")
+
+
 def _unrendered(lines, placed, grounding):
     """[(line index, token, reason)] for what the de-Obsidianising pass left in a document this package rendered
-    (sections 2 and 2.1): a frontmatter block that opens it, and a [[wikilink]] or ![[embed]] outside a code span, a
+    (sections 2 and 2.1): a frontmatter block, opening it or standing further down, and a [[wikilink]] or ![[embed]] outside a code span, a
     fence and the customer's quoted words. [[CG#4]] is a list of one id, as the register writes one, and in a grounding
     file a note can quote a shell's [[ -f x ]]."""
-    out = [(0, "---", "frontmatter")] if lines[0].strip("\ufeff \t\r") == "---" else []
+    first = next((i for i, line in enumerate(lines) if line.strip("\ufeff \t")), None)
+    out = [(i, "---", "frontmatter") for i, line in _unfenced(lines, 0, len(lines)) if line.strip("\ufeff \t") == "---"
+           and (i == first or i + 1 < len(lines) and FRONT_KEY_RE.match(lines[i + 1]))]
     if grounding:
         return out
     for i, line in _unfenced(lines, 0, len(lines)):
@@ -891,7 +922,7 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), captured=(), captured
     _own_key(key, prereq_keys, "--prereq-key")
     _own_key(key, copied_keys, "--copied-key")
     ref = reference_text() if ref is None else ref
-    names_rx, paths_rx = working_names(ref, source_basenames, captured_paths)
+    names_rx, own_rx, paths_rx = working_names(ref, source_basenames, captured_paths)
     keys = [key] + list(prereq_keys)
     known = set(keys) | set(known_keys)
     captured, captured_paths, prereq_aux = set(captured), list(captured_paths), set(prereq_aux)
@@ -931,7 +962,7 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), captured=(), captured
             continue
         for root, _, ns in sorted(os.walk(src)):
             for n in sorted(ns):
-                if n in prereq_aux or _partition(n, part_keys) != pk:
+                if n in prereq_aux or _partition(n, part_keys) != pk or not n.lower().endswith(DOC_EXT + IMAGE_EXT):
                     continue
                 if n not in here:
                     out["dead"].append({"file": None, "line": 0, "token": n,
@@ -1109,8 +1140,13 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), captured=(), captured
                 if line[m.end(1):m.end(1) + 1] == ":" and line[m.end(1) + 1:m.end(1) + 2].isdigit() \
                         and _partition(tok, keys) is None:
                     continue  # an unkeyed <file>:<line> locator names a repository file
-                shape1 = "/" not in tok and _partition(tok, keys) is not None
-                shape2 = any(rx.match(tok) for rx in (paths_rx if "/" in tok else names_rx))
+                segs = tok.split("/")
+                if segs[-1] in AUTHORED and working in GROUNDING:
+                    continue
+                shape1 = len(segs) == 1 and _partition(tok, keys) is not None
+                shape2 = any(rx.match(tok) for rx in (paths_rx if len(segs) > 1 else names_rx + own_rx))
+                if any(TREE_SEG_RE.match(s) for s in segs[:-1]):
+                    shape2 = shape2 or any(rx.match(segs[-1]) for rx in names_rx)
                 if not (shape1 or shape2):
                     continue
                 if manifest and base == manifest and m.start(1) > 0 and line[m.start(1) - 1] in "`\"'" \
@@ -1185,12 +1221,12 @@ def citations_selftest(check):
           len(rows) == len(STRUCTURED_FIELDS) and all(sum(m in r for r in rows) == 1 for m in markers))
     check("every structured field's reading is one citations() branches on",
           {r for _, r, _ in STRUCTURED_FIELDS} <= set(READINGS))
-    wn, wp = working_names(ref)
+    wn, _, wp = working_names(ref)
     check("section 1.1's working filenames are read from the reference, a dated one of any date and suffix",
           all(any(rx.match(n) for rx in wn) for n in (
-              "decisions.md", "self-review-20261029.md", "customer-review-20251004-corrected.md", "prd-seed.md", "prd.md",
-              "specification.md"))
-          and not any(rx.match(n) for rx in wn for n in ("self-review-2026.md", "customer-review-prompt-20261029.md", "notes.md"))
+              "decisions.md", "self-review-20261029.md", "customer-review-20251004-corrected.md", "prd-seed.md",
+              "customer-review-prompt-20261029.md", "customer-delivery-note-20261029.md", "brd-link-log.md") + AUTHORED)
+          and not any(rx.match(n) for rx in wn for n in ("self-review-2026.md", "notes.md"))
           and any(rx.match("interview/round-2.md") for rx in wp) and not any(rx.match("docs/decisions.md") for rx in wp))
 
     def run(files, **kw):
@@ -1288,6 +1324,20 @@ def citations_selftest(check):
           [h["span"] for h in r["customer"]] == ["captured-file"] and r["dead"] == [] and r["groups"][0]["count"] == 1)
     inv2 = inv + "| [BR#2] | b | 2. Fields (see [DEF#7]) | |\n"
     r = run({"K-1-brd-inventory.md": inv2})
+    p = run({"K-1-x.md": "See ../decisions.md, ../grounding/code-grounding.md, PRD-A-1/decisions.md, specifications/BRD-A/"
+                         "PRD-A-1/interview/round-2.md; not ../README.md, docs/decisions.md or ../docs/a.md. Per prd.md.\n",
+             "K-1-code-grounding.md": "- id: [CG#1]\n  claim: follow proposal.md\n  note: the root specification.md, not ard.md "
+                                      "or prd.md; see decisions.md\n"}, source_basenames=["README.md"])
+    check("relation 3: a path into the specs tree is a working filename; a PRD, an ARD, a specification or a proposal "
+          "named in a grounding file is the customer's",
+          [h["token"] for h in p["dead"]] == ["decisions.md", "../decisions.md", "../grounding/code-grounding.md",
+                                              "PRD-A-1/decisions.md", "specifications/BRD-A/PRD-A-1/interview/round-2.md",
+                                              "prd.md"])
+    p = run({"K-1-a.md": "\n---\nupstreams:\n  - path: x\n---\n", "K-1-b.md": "Its frontmatter is left out.\n\n---\nkey: K-1\n",
+             "K-1-decisions.md": "text\n\n---\nid: [VD#1]\nstatus: open\n\n---\nNote: a rule\n\n---\n\n```\n---\nkey: x\n```\n"})
+    check("a frontmatter block below the first line is unrendered too; a rule before a record or a sentence, and a block "
+          "inside a fence, are not",
+          [(h["file"], h["line"]) for h in p["unrendered"]] == [("K-1-a.md", 2), ("K-1-b.md", 3)])
     log = ("| id | class | raised on | names | reason | resolution |\n|---|---|---|---|---|---|\n"
            "| [DEF#2] | conflict | [BR#5] | [BR#6] | the first day ([BR#5]) and the last ([BR#6], see [DEF#9]) differ | open |\n")
     d = run({"K-1-brd-defect-log.md": log, "K-1-brd-inventory.md": inv, "K-1-x.md": "ours [BR#5]\n"})
@@ -1351,7 +1401,8 @@ def citations_selftest(check):
     check("relation 3: a dated working file of any earlier date, a suffixed one included, is dead, and its reason says "
           "it is a working filename",
           [(h["token"], h["reason"].startswith("a working filename")) for h in r["dead"]]
-          == [("customer-review-20261012.md", True), ("customer-review-20261013-corrected.md", True)])
+          == [("customer-review-20261012.md", True), ("customer-review-20261013-corrected.md", True),
+              ("customer-review-prompt-20261012.md", True)])
     r = run({"K-1-x.md": "Named grounding/code-grounding.md, ./decisions.md, `interview/round-2.md`, brd/source/a b.md, "
                          "brd/source/ab.md, docs/decisions.md, decisions.md:4 and `K-1-Their BRD v3.md`, not "
                          "`K-1-Their BRD v2.md`, `K-1 Customer Review 20261012.md` or `K-1-x.md and K-1-x.md`.\n",
@@ -1391,7 +1442,7 @@ def citations_selftest(check):
           [h["token"] for h in r["dead"]] == ["[CG#9]"] and r["prerequisite_dead"] == [])
     with tempfile.TemporaryDirectory() as src:
         for n, t in {"P-2-decisions.md": "id: [VD#3]\n", "P-2-q.md": "per [VD#3] and [VD#9]\n",
-                     "P-2-prompt.md": "Package reviewed: x\n", "Q-9-z.md": "z\n"}.items():
+                     "P-2-prompt.md": "Package reviewed: x\n", "Q-9-z.md": "z\n", "P-2-q.md.bak": "old\n"}.items():
             with open(os.path.join(src, n), "w", encoding="utf-8") as f:
                 f.write(t)
         kw = dict(prereq_keys=["P-2"], copied_keys=["P-2"], prereq_aux=["P-2-prompt.md"],
@@ -1724,22 +1775,56 @@ def _compare(out, relation, where, source, filter_, named, held, key=_idkey):
 QUESTION_RE = re.compile(r"^##\s+(Round [0-9]+, question [0-9]+)\s*$")
 
 
+def _rows(text):
+    """Each row of a table corpus: its id, and the first word of its disposition or its resolution where it has one."""
+    out, head, col = [], False, None
+    for line in text.split("\n"):
+        if not line.lstrip().startswith("|"):
+            head = False
+            continue
+        cells = [c[2].strip() for c in _cells(line)]
+        if cells and cells[0] == "id":
+            head, col = True, next((i for i, c in enumerate(cells) if c in ("disposition", "resolution")), None)
+        elif head and cells and re.fullmatch(r"\[[A-Z]+#[0-9]+\]", cells[0]):
+            word = cells[col].split() if col is not None and col < len(cells) else []
+            out.append(" ".join([cells[0]] + [w.rstrip(":") for w in word[:1]]))
+    return out
+
+
 def _held(name, text):
     """The records of one corpus document, by the parsers citations and relation 1 read it with, each with the status,
-    verdict or disposition it carries: what a rendered copy must hold exactly as its source does (relation 5)."""
+    verdict, disposition or resolution it carries: what a rendered copy must hold exactly as its source does
+    (relation 5)."""
     if name in TABLE_CORPORA or name == "coverage-ledger.md":
-        return sorted(_corpus_ids(text, True)[0])
+        return _rows(text)
     if name == "customer-questions.md":
         return [m.group(1) for m in map(QUESTION_RE.match, text.split("\n")) if m]
     return [" ".join([b["id"], b.get("status") or b.get("verdict") or b.get("disposition") or ""]).strip()
             for b in _blocks(text)]
 
 
-def sets(bundle, key, date, manifest, note, unreviewed=(), sources=()):
+def _stray(bundle, record):
+    """What the assembled folder holds that is no part of the package: every entry but a document, which relation 2
+    compares with the manifest, and an image the place record copied in -- a hidden file, a folder, which ends in '/', and
+    a link among them. Named, never touched."""
+    listed = None if record is None else {c.get("name") for c in _record(record).get("copied", [])}
+    out = []
+    try:
+        for n in _bytewise(os.listdir(bundle)):
+            mode = os.lstat(os.path.join(bundle, n)).st_mode
+            image = n.lower().endswith(IMAGE_EXT) and (listed is None or n in listed)
+            if not (stat.S_ISREG(mode) and (image or n.lower().endswith(DOC_EXT))):
+                out.append(n + "/" * stat.S_ISDIR(mode))
+    except OSError as e:
+        raise Refused("cannot list the bundle: " + e.__class__.__name__)
+    return out
+
+
+def sets(bundle, key, date, manifest, note, unreviewed=(), sources=(), record=None):
     prompt_name = "%s-customer-review-prompt-%s.md" % (key, date)
     lines = _read(os.path.join(bundle, prompt_name), prompt_name).split("\n")
     where = regions(lines, prompt_parts(lines))
-    out = {"relations": [], "mismatch": [], "unreadable": [], "ambiguous": []}
+    out = {"stray": _stray(bundle, record), "relations": [], "mismatch": [], "unreadable": [], "ambiguous": []}
     unreviewed = set(unreviewed)
     records = {}
     for part, title, prefix, working, filter_, test in REGIONS:
@@ -1875,18 +1960,46 @@ def sets_selftest(check):
               [(x["where"], x["verdict"]) for x in r["relations"] if x["relation"] == 5]
               == [("K-1-" + n, "pass") for n in sources])
         torn = dict(whole, **{"K-1-decisions.md": "id: [VD#1]\nstatus: superseded\n",
-                              "K-1-coverage-ledger.md": whole["K-1-coverage-ledger.md"].replace("| [BR#2]", "| BR-2"),
+                              "K-1-coverage-ledger.md": whole["K-1-coverage-ledger.md"].replace("| b | covered-here", "| b | rejected: x"),
                               "K-1-customer-questions.md": "# Q\n\n## Round 1, question 2\n"})
         r = run(torn, **kw)
         check("sets relation 5: a record the copy lost, or holds under another status, is a mismatch",
               [(x["missing"], x["extra"]) for x in r["mismatch"] if x["relation"] == 5]
-              == [(["[AS#1] withdrawn", "[VD#1] decided"], ["[VD#1] superseded"]), (["[BR#2]"], []),
+              == [(["[AS#1] withdrawn", "[VD#1] decided"], ["[VD#1] superseded"]), (["[BR#2] covered-here"], ["[BR#2] rejected"]),
                   (["Round 2, question 1"], [])])
+        check("sets relation 5: a defect's row is read with its resolution",
+              _held("brd-defect-log.md", "| id | class | raised on | names | reason | resolution |\n|---|---|---|---|---|---|\n"
+                                         "| [DEF#1] | ambiguity | [BR#1] | | r | resolved-by: K-1/[CD#2] |\n") == ["[DEF#1] resolved-by"])
         del torn["K-1-decisions.md"]
         r = run(torn, **kw)
         check("sets relation 5: a source with no copy in the bundle is a mismatch, every record missing",
               [x["missing"] for x in r["mismatch"] if x["where"] == "K-1-decisions.md"]
               == [["[AS#1] withdrawn", "[VD#1] decided"]])
+
+    with tempfile.TemporaryDirectory() as d:
+        b, note, rec = os.path.join(d, "b"), os.path.join(d, "n.md"), os.path.join(d, "r.json")
+        os.makedirs(os.path.join(b, "old"))
+        put = {"K-1-customer-review-prompt-20261029.md": _sets_prompt(), "K-1-manifest.md": _sets_manifest(
+            ["K-1-customer-review-prompt-20261029.md", "K-1-decisions.md"]), "K-1-decisions.md": "", "K-1-a.png": "",
+            "K-1-b.png": "", "K-1-decisions.md.bak": "", "K-1-x": "", ".K-1-decisions.md.swp": "", "K-1-y.canvas": ""}
+        for n, txt in put.items():
+            with open(os.path.join(b, n), "w", encoding="utf-8") as fh:
+                fh.write(txt)
+        for p, txt in ((note, "x\n"), (rec, json.dumps({"copied": [{"name": "K-1-a.png"}]}))):
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(txt)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                main(["sets", b, "--key", "K-1", "--date", "20261029", "--manifest", "K-1-manifest.md", "--note", note,
+                      "--record", rec])
+            except SystemExit:
+                pass
+        got = json.loads(buf.getvalue() or "{}").get("stray")
+        check("sets: whatever the folder holds that is no document and no image the record lists is stray, hidden files "
+              "and folders among them (%r)" % (got,),
+              got == [".K-1-decisions.md.swp", "K-1-b.png", "K-1-decisions.md.bak", "K-1-x", "K-1-y.canvas", "old/"]
+              and len(os.listdir(b)) == 10)
 
     lines = _sets_prompt().split("\n")
     parts = prompt_parts(lines)
@@ -2255,11 +2368,13 @@ def _fold(name):
     return unicodedata.normalize("NFC", name).casefold()
 
 
+SYSTEM_FILES = (".ds_store", ".localized", "thumbs.db", "desktop.ini", ".gitattributes", ".gitignore", ".gitkeep")
+
+
 def _system_file(name):
-    """A file an operating system or git leaves in a folder and no customer sent: macOS's ._ copies of whatever they
-    stand beside, and any other hidden name, or Windows' two, that is neither a document nor an image."""
-    return name.startswith("._") or not name.lower().endswith(DOC_EXT + IMAGE_EXT) \
-        and (name.startswith(".") or name.lower() in ("thumbs.db", "desktop.ini"))
+    """A file an operating system or git leaves in a folder and no customer sent: SYSTEM_FILES, and macOS's ._ copies of
+    whatever they stand beside. Any other hidden name can be the customer's, and is captured like the rest."""
+    return name.startswith("._") or name.lower() in SYSTEM_FILES
 
 
 def _suffixed(name):
@@ -2327,7 +2442,8 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
         if rel not in images:
             raise Refused("the plan's captured_images entry %d, %r, names no captured image" % (n, rel))
         taken.append(rel)
-    out = {"copied": [], "captured_not_bundled": [], "captured_unselected": [], "prereq_other": [], "prereq_aux": [],
+    out = {"copied": [], "captured_not_bundled": [], "captured_unselected": [], "prereq_other": [],
+           "prereq_left_out": [], "prereq_aux": [],
            "refused": refused, "captured": [], "captured_paths": list(files), "source_basenames": [],
            "system_files": system}
     own = []
@@ -2378,6 +2494,8 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
                 out["prereq_other"].append({"key": pk, "name": name})
             elif name in aux:
                 out["prereq_aux"].append(name)
+            elif not name.lower().endswith(DOC_EXT + IMAGE_EXT):
+                out["prereq_left_out"].append({"key": pk, "name": name})
             else:
                 mine.append(name)
                 pre_copies.append((path, pk, name))
@@ -2449,6 +2567,8 @@ def declare(bundle, specs, out_path):
         dirs.sort()
         for n in _bytewise(names):
             full = os.path.join(d, n)
+            if not n.lower().endswith(DOC_EXT + IMAGE_EXT):
+                raise Refused("%r in %s is neither a document nor an image, so it is no part of the package" % (n, bundle))
             if os.path.isfile(full) and not os.path.islink(full):
                 paths.append(os.path.relpath(real(full), root))
     try:
@@ -2459,15 +2579,92 @@ def declare(bundle, specs, out_path):
     return {"declared": len(paths)}
 
 
+def _git_read():
+    """git-read.py, the copy beside this file, loaded by path since python3 -I puts no script directory on sys.path."""
+    spec = importlib.util.spec_from_file_location("git_read", os.path.join(HERE, "git-read.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # its dataclass looks its module up there
+    spec.loader.exec_module(module)
+    return module
+
+
+def _folded(data):
+    """A text's bytes with its line endings folded; a file holding a NUL byte, as git tells a binary one, as it stands."""
+    return data if b"\0" in data[:8000] else data.replace(b"\r\n", b"\n")
+
+
+def landed(folder, key, specs=None, ref=None, env=None):
+    """A prerequisite's latest package, as <ref> holds it, and whether the checkout's copy, from which its files are
+    copied, is that package. Returns bundle, the latest bundle-<YYYYMMDD> the ref holds under <folder>, or None; later,
+    a later one only the folder has; changed, each file of the bundle the checkout lacks or holds otherwise; and added,
+    each document or image named for <key> there that the ref does not hold. Without a ref, the folder's latest is it.
+
+    A file is the ref's where its bytes are, line endings folded, or where the index holds the ref's blob and git lists
+    no change to the file since: a filter, as git-lfs has, makes the two forms differ. So after
+    `git restore --source=<ref> --staged --worktree` each file of the bundle is unchanged, whatever made it differ."""
+    dated = re.compile(r"bundle-[0-9]{8}\Z")
+    try:
+        here = sorted(n for n in os.listdir(folder) if dated.match(n) and os.path.isdir(os.path.join(folder, n)))
+    except OSError as e:
+        raise Refused("cannot list " + folder + ": " + e.__class__.__name__)
+    if ref is None:
+        return {"bundle": here[-1] if here else None, "later": None, "changed": [], "added": []}
+    gr = _git_read()
+    try:
+        read = gr.inert(os.path.realpath(specs), env)
+
+        def ask(sub, *args):
+            r = gr.run(read, sub, *args, settings=("--literal-pathspecs",), capture_output=True)
+            if r.returncode:
+                raise gr.NotRun(sub)
+            return r.stdout
+
+        rel = os.path.relpath(os.path.realpath(folder), read.repo)
+        names = [os.fsdecode(p).rpartition("/")[2] for p in ask("ls-tree", "-z", "--name-only", ref, "--", rel + "/").split(b"\0")]
+        held = max((n for n in names if dated.match(n)), default=None)
+        out = {"bundle": held, "later": here[-1] if here and here[-1] > (held or "") else None, "changed": [], "added": []}
+        if held is None:
+            return out
+        top = rel + "/" + held
+        tree = {p: h.split()[2] for h, _, p in (e.partition(b"\t") for e in ask("ls-tree", "-r", "-z", ref, "--", top + "/").split(b"\0")) if p}
+        index = {p: h.split()[1] for h, _, p in (e.partition(b"\t") for e in ask("ls-files", "-s", "-z", "--", top).split(b"\0")) if p}
+        prefix = ask("rev-parse", "--show-prefix").rstrip(b"\n")
+        moved = {os.fsencode(p) for xy, paths in gr.changes(read, top, untracked="no")[0] if xy[1] != " " for p in paths}
+        for path, blob in tree.items():
+            full = os.path.join(read.repo, os.fsdecode(path))
+            try:
+                mine = None
+                if not os.path.islink(full):
+                    with open(full, "rb") as fh:
+                        mine = fh.read()
+            except OSError:
+                pass
+            if mine is None or (_folded(mine) != _folded(ask("cat-file", "blob", os.fsdecode(blob)))
+                                and (index.get(path) != blob or prefix + path in moved)):
+                out["changed"].append(os.path.basename(full))
+    except (gr.NotRun, OSError):
+        raise Refused("git could not read the specs repository, so whether the package in " + folder
+                      + " is the one that ref holds cannot be told")
+    known = {os.path.basename(os.fsdecode(p)) for p in tree}
+    if os.path.isdir(os.path.join(folder, held)):
+        out["added"] = [n for n in _bytewise(os.listdir(os.path.join(folder, held)))
+                        if n.startswith(key + "-") and n.lower().endswith(DOC_EXT + IMAGE_EXT) and n not in known]
+    return out
+
+
+def _record(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        raise Refused("cannot read the place record " + path + ": " + e.__class__.__name__)
+
+
 def _from_record(path):
     """(captured, captured_paths, source_basenames, prereq_aux) from a place record."""
     if path is None:
         return [], [], [], []
-    try:
-        with open(path, encoding="utf-8") as fh:
-            rec = json.load(fh)
-    except (OSError, UnicodeDecodeError, ValueError) as e:
-        raise Refused("cannot read the place record " + path + ": " + e.__class__.__name__)
+    rec = _record(path)
     return (list(rec.get("captured", [])), list(rec.get("captured_paths", [])),
             list(rec.get("source_basenames", [])), list(rec.get("prereq_aux", [])))
 
@@ -2512,14 +2709,14 @@ def place_selftest(check):
         put(os.path.join(ext, "a.png"), b"\x89PNG ext-a")
         put(os.path.join(src, "img", "unused.png"), b"\x89PNG unused")
         put(os.path.join(src, "pricing.pdf"), b"%PDF")
-        for n in (".DS_Store", "img/Thumbs.db", ".gitattributes", "._pricing.md", "._a.png"):
+        for n in (".DS_Store", "img/Thumbs.db", ".gitattributes", "._pricing.md", "._a.png", ".env.example"):
             put(os.path.join(src, n), b"\x00\xff")
         put(os.path.join(slice_, "design", "login", "01.png"), b"\x89PNG login")
         put(os.path.join(slice_, "design", "checkout", "01.png"), b"\x89PNG checkout")
         put(os.path.join(slice_, "design", "x", "login-01.png"), b"\x89PNG x-login")
         pre = os.path.join(t, "specs", "specifications", "BRD-P-2-y", "PRD-P-2-1-z", "bundle-20261001")
         for n in ("P-2-customer-review-prompt-20261001.md", "P-2-manifest.md", "P-2-decisions.md",
-                  "P-2-it's brief.md", "Q-9-other.md"):
+                  "P-2-it's brief.md", "Q-9-other.md", "P-2-decisions.md.bak"):
             put(os.path.join(pre, n), n.encode("utf-8"))
         plan = os.path.join(t, "plan.json")
         with open(plan, "w", encoding="utf-8") as fh:
@@ -2581,9 +2778,12 @@ def place_selftest(check):
               got and not os.path.exists(os.path.join(work, "P-2-manifest.md"))
               and got["prereq_other"] == [{"key": "P-2", "name": "Q-9-other.md"}]
               and sorted(got["prereq_aux"]) == ["P-2-customer-review-prompt-20261001.md", "P-2-manifest.md"])
+        check("place: a prerequisite's file that is neither a document nor an image is left out and named (%r)"
+              % (got and got.get("prereq_left_out"),),
+              got and got.get("prereq_left_out") == [{"key": "P-2", "name": "P-2-decisions.md.bak"}])
         check("place: a captured file that is neither markdown nor an image, and an image the plan does not take, "
               "are named and not copied (%r)" % (got and (got["captured_not_bundled"], got["captured_unselected"]),),
-              got and got["captured_not_bundled"] == ["source/pricing.pdf"]
+              got and got["captured_not_bundled"] == ["source/.env.example", "source/pricing.pdf"]
               and got["captured_unselected"] == ["source/img/unused.png"])
         check("place: a file the operating system or git left in the capture is neither bundled nor the customer's (%r)"
               % (got and got.get("system_files"),),
@@ -2643,6 +2843,11 @@ def place_selftest(check):
         check("declare: every file of the bundle, relative to SPECS_PATH, NUL-terminated (%r)" % (listed[:3],),
               code == 0 and sorted(listed) == sorted(os.path.join(rel, n) for n in os.listdir(work))
               and (dec or {}).get("declared") == len(listed))
+        put(os.path.join(work, "K-1-decisions.md.bak"))
+        code, _, err = call(["declare", work, "--specs", os.path.join(t, "specs"), "--out", out + "4"])
+        check("declare: a file that is neither a document nor an image is refused by name, and nothing is written (exit 2)",
+              code == 2 and "K-1-decisions.md.bak" in err and not os.path.exists(out + "4")
+              and os.path.exists(os.path.join(work, "K-1-decisions.md.bak")))
         # refusals: a name that is not a printable value, a symbolic link, a plan naming no captured image
         bad = os.path.join(t, "bad")
         put(os.path.join(bad, "brd", "source", "BRD.md"))
@@ -2753,8 +2958,10 @@ def place_selftest(check):
 def findings(path, key, source_dir, corpora=(), known_keys=(), local_paths=(), fam=None):
     """The self-review's findings read as the finished package will read them, before anyone disposes of one: a bundle
     of this file and the corpora alone, under bundled names, put through tokens and citations. Returns {"hits": [{
-    finding, line, token, why}]}, each a certain token in no span of the customer's, an id or a filename that resolves
-    to nothing, or an id written in a field's slash form; finding is the last '## ' heading above its line."""
+    finding, line, token, why, certain, span}]}: every token either reports, so that nothing in a finding's words can
+    hold the package once it is disposed -- a token of a class, certain or not, an id or a filename that resolves to
+    nothing, an id written in a field's slash form or after a key no BRD here has, and any of these in the customer's
+    own naming, which its span says. finding is the last '## ' heading above its line."""
     text = _read(path, "the findings file " + path)
     captured, _ = _captured(os.path.join(os.path.abspath(source_dir), "brd"))
     name, heads, head = key + "-findings.md", [], None
@@ -2768,12 +2975,12 @@ def findings(path, key, source_dir, corpora=(), known_keys=(), local_paths=(), f
         said = scan([os.path.join(d, name)], captured_paths=captured, fam=fam, local_paths=local_paths)
         cited = citations(d, key, captured_paths=captured, known_keys=known_keys,
                           source_basenames=[c.rpartition("/")[2] for c in captured if c.lower().endswith(DOC_EXT)])
-    hits = [(line, g["token"], g["class"]) for g in said["groups"] if g["certain"] and g["span"] == "none"
-            for line in g["lines"]]
-    hits += [(h["line"], h["token"], h.get("reason") or h["field"]) for h in cited["dead"] + cited["unqualified"]
-             if h["file"] == name]
-    return {"hits": [{"finding": heads[line - 1], "line": line, "token": tok, "why": why}
-                     for line, tok, why in sorted(set(hits))]}
+    hits = [(line, g["token"], g["class"], g["certain"], g["span"]) for g in said["groups"] for line in g["lines"]]
+    for field in ("dead", "unqualified", "unknown_key", "customer"):
+        hits += [(h["line"], h["token"], h.get("reason") or h.get("field") or "no BRD here has the key " + h["key"], True,
+                  h.get("span") or "none") for h in cited[field] if h["file"] == name]
+    return {"hits": [{"finding": heads[line - 1], "line": line, "token": tok, "why": why, "certain": sure, "span": span}
+                     for line, tok, why, sure, span in sorted(set(hits))]}
 
 
 def findings_selftest(check):
@@ -2788,7 +2995,8 @@ def findings_selftest(check):
                            (os.path.join(t, "f.md"),
                             "## SR#1\n\n[VD#1] and [BR#1], per P-2 [CD#3] and source/their.md › " + SECTION + " 4.2, hold.\n\n"
                             "## SR#2\n\n[BR#12] is delegated; [CD#3]; P-2/[VD#4]; decisions.md; under " + SECTION
-                            + "2.1.\nIt ran\non claude-opus-5-5 in /srv/me/specs/x.\n")):
+                            + "2.1.\nIt ran\non claude-opus-5-5 in /srv/me/specs/x.\n\n## SR#3\n\nThe brd-reader re-read it on Claude "
+                            "Sonnet 4.6; run /ready; Q-7 [CD#4]; source/their.md › Fields D3, see [BR#9]\n")):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(text)
         buf = io.StringIO()
@@ -2799,9 +3007,103 @@ def findings_selftest(check):
         got = json.loads(buf.getvalue() or "{}")
     check("findings: what would stop the finished package in a finding's words is named under it; a qualified id, one the "
           "corpora hold and a captured path's own section are not (%r)" % (got,),
-          code == 0 and [(h["finding"], h["line"], h["token"]) for h in got.get("hits", [])] == [
+          code == 0 and [(h["finding"], h["line"], h["token"]) for h in got.get("hits", []) if h["finding"] != "SR#3"] == [
               ("SR#2", 7, "[BR#12]"), ("SR#2", 7, "[CD#3]"), ("SR#2", 7, "[VD#4]"), ("SR#2", 7, "decisions.md"),
               ("SR#2", 7, SECTION), ("SR#2", 9, "/srv/me/specs"), ("SR#2", 9, "claude-opus-5-5")])
+    check("findings: what those checks would put to a ruling is named too, each with its certainty and its span -- an "
+          "agent's bare name, a one-word command, a model in words, the customer's own naming -- and so is an unknown key",
+          sorted((h["token"], h.get("certain"), h.get("span")) for h in got.get("hits", []) if h["finding"] == "SR#3") == [
+              ("/ready", False, "none"), ("Claude Sonnet 4.6", False, "none"), ("D3", True, "locator-tail"),
+              ("[BR#9]", True, "locator-tail"), ("[CD#4]", True, "none"), ("[CD#4]", True, "none"),
+              ("brd-reader", False, "none")])
+
+
+def landed_selftest(check):
+    """landed: a prerequisite's package as a ref holds it, against the checkout's copy, in the states a checkout is in."""
+    with tempfile.TemporaryDirectory() as t:
+        repo, pre = os.path.join(t, "r"), "specifications/PRD-P-2"
+        new = os.path.join(repo, pre, "bundle-20261005")
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", HOME=t, GIT_CEILING_DIRECTORIES=t)
+
+        def git(*a):
+            return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *a], env=env, check=True,
+                                  capture_output=True)
+
+        def put(path, data):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+
+        def ask():
+            try:
+                r = landed(os.path.join(repo, pre), "P-2", repo, "ref", env=env)
+            except (Refused, NameError) as e:
+                return str(e)
+            return r["bundle"], r["later"], r["changed"], r["added"]
+
+        def cure():
+            git("restore", "--source=ref", "--staged", "--worktree", "--", pre + "/bundle-20261005")
+
+        os.mkdir(repo)
+        git("init", "-q", "-b", "main")
+        put(os.path.join(repo, ".gitattributes"), b"*.png filter=f\n")
+        git("config", "filter.f.clean", "sed s/PNG/ptr/")
+        git("config", "filter.f.smudge", "sed s/ptr/PNG/")
+        for d in ("bundle-20261001", "bundle-20261005", "bundle-2026"):
+            put(os.path.join(repo, pre, d, "P-2-a b.md"), b"one\r\ntwo\r\n")
+            put(os.path.join(repo, pre, d, "P-2-d.md"), b"plain\n")
+        put(os.path.join(new, "P-2-p.bin.png"), b"\x89PNG\r\n\x00")
+        put(os.path.join(new, "P-2-j.jpg"), b"\xff\xd8\r\n\x00")
+        git("add", "-A")
+        git("commit", "-qm", "a")
+        git("tag", "ref")
+        same = ("bundle-20261005", None, [], [])
+        got = ask()
+        check("landed: the latest dated package the ref holds, unchanged, a filtered picture in it (%r)" % (got,), got == same)
+        put(os.path.join(repo, ".gitattributes"), b"*.md text eol=lf\n*.png filter=f\n")
+        os.utime(os.path.join(new, "P-2-a b.md"), (1, 1))
+        got = ask()
+        check("landed: a file whose line endings alone a rule would change is unchanged (%r)" % (got,), got == same)
+        put(os.path.join(new, "P-2-a b.md"), b"one\ntwo\n")
+        check("landed: nor is one whose line endings differ in the checkout", ask() == same)
+        states = {"edited": lambda: put(os.path.join(new, "P-2-d.md"), b"changed\n"),
+                  "removed": lambda: os.unlink(os.path.join(new, "P-2-d.md")),
+                  "a picture edited": lambda: put(os.path.join(new, "P-2-p.bin.png"), b"\x89PNG\r\n\x01"),
+                  "a picture whose bytes read as line endings": lambda: put(os.path.join(new, "P-2-j.jpg"), b"\xff\xd8\n\x00"),
+                  "committed otherwise": lambda: (put(os.path.join(new, "P-2-d.md"), b"theirs\n"),
+                                                  git("commit", "-qm", "c", "--", pre + "/bundle-20261005/P-2-d.md")),
+                  "another commit's": lambda: (git("rm", "-q", "-r", "-f", pre + "/bundle-20261005"), git("commit", "-qm", "b"))}
+        for label, make in states.items():
+            make()
+            was = ask()
+            cure()
+            got = ask()
+            check("landed: %s is changed, and the printed restore cures it (%r, %r)" % (label, was, got),
+                  len(was) == 4 and was[2] != [] and got == same)
+        put(os.path.join(new, "P-2-new.md"), b"n\n")
+        put(os.path.join(new, ".DS_Store"), b"n\n")
+        check("landed: a file of the package's own name the ref does not hold is added", ask()[3] == ["P-2-new.md"])
+        os.unlink(os.path.join(new, "P-2-new.md"))
+        put(os.path.join(repo, pre, "bundle-20261009", "P-2-a.md"), b"n\n")
+        got = ask()
+        check("landed: a later package the ref does not hold is named and not taken (%r)" % (got,),
+              got == ("bundle-20261005", "bundle-20261009", [], []))
+        try:
+            r = landed(os.path.join(repo, pre), "P-2")
+            got = (r["bundle"], r["later"])
+        except (Refused, NameError) as e:
+            got = str(e)
+        check("landed: with no ref, the folder's latest is taken (%r)" % (got,), got == ("bundle-20261009", None))
+        os.makedirs(os.path.join(repo, "specifications", "PRD-Q-3", "bundle-20261002"))
+        check("landed: a folder whose package the ref does not hold has none, and the folder's is named",
+              landed(os.path.join(repo, "specifications", "PRD-Q-3"), "Q-3", repo, "ref", env=env)
+              == {"bundle": None, "later": "bundle-20261002", "changed": [], "added": []})
+        try:
+            got = landed(os.path.join(repo, pre), "P-2", repo, "no-such-ref", env=env)
+        except Refused as e:
+            got = str(e)
+        check("landed: a ref git cannot read is refused in this script's own words (%r)" % (got,),
+              isinstance(got, str) and "no-such-ref" not in got and "fatal" not in got)
 
 
 def selftest():
@@ -2948,6 +3250,18 @@ def selftest():
     r = run("Their .github/docs-workflows.yml, dev-workflows/x, PRD_DATABASE_URL, BRD_ID, DOCS_PATH, a prose-style text, "
             "Claude Monet and Claude 3 are no hit.\n")
     check("a path, a customer's PRD_ variable, a bare variable name and ordinary words are none of those", r["groups"] == [])
+    r = run("Product-Workflows, /BRD-PACKAGE, Claude-Opus-5-6, claude opus 4.6, Opus 5.6 and "
+            "product-workflows/scripts/bundle-scan.py.\n")
+    check("neither case nor a path into a family plugin's folders hides a name; a model without its maker is uncertain",
+          got(r, "token", "certain") == [("Product-Workflows", True), ("/BRD-PACKAGE", True), ("Claude-Opus-5-6", True),
+                                         ("claude opus 4.6", False), ("Opus 5.6", False), ("product-workflows", True)])
+    with tempfile.TemporaryDirectory() as d:
+        d = os.path.realpath(d)
+        os.mkdir(os.path.join(d, "real"))
+        os.symlink(os.path.join(d, "real"), os.path.join(d, "link"))
+        r = run("In %s/real/x and %s/link/x.\n" % (d, d), local_paths=[d + "//link"])
+        check("--local-path is looked for as typed, made plain and by its real path",
+              got(r, "token") == [(d + "/real",), (d + "/link",)])
     r = run("Ran in /srv/me/specs/PRD-1 and /srv/me/specs; not /srv/me/specs-old, x/srv/me/specs or /specs.\n",
             local_paths=["/srv/me/specs/", "/specs", ""])
     check("--local-path is found by its literal value; one of a single folder, which a route can equal, is not looked for",
@@ -3013,7 +3327,7 @@ def selftest():
     check("a .markdown document is scanned", r["files"] == 1 and got(r, "token") == [("D7",)])
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, "K-1-bad.md"), "wb") as f:
-            f.write(b"\xff\xfe D3\n")
+            f.write(b"\xff D3\n")
         try:
             scan([d], fam=fam)
             check("a file that is not UTF-8 is refused", False)
@@ -3024,6 +3338,10 @@ def selftest():
         except Refused as e:
             r = str(e)
         check("a captured one, which nobody may repair, is read all the same (%r)" % (r,), r == [("D3", "captured-file")])
+        with open(os.path.join(d, "K-1-bad.md"), "wb") as f:
+            f.write("Their D3 on claude-opus-5-6.\n".encode("utf-16"))
+        check("and one saved as UTF-16 is read as UTF-16",
+              got(scan([d], fam=fam, captured=["K-1-bad.md"]), "token") == [("D3",), ("claude-opus-5-6",)])
     try:
         scan(["/nonexistent/bundle-scan-selftest"], fam=fam)
         check("a missing path is refused", False)
@@ -3063,6 +3381,7 @@ def selftest():
     sets_selftest(check)
     place_selftest(check)
     findings_selftest(check)
+    landed_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1
 
@@ -3078,6 +3397,11 @@ def main(argv=None):
     t.add_argument("--captured-path", action="append", default=[])
     t.add_argument("--local-path", action="append", default=[])
     t.add_argument("--record")
+    la = sub.add_parser("landed")
+    la.add_argument("folder")
+    la.add_argument("--key", required=True)
+    la.add_argument("--specs")
+    la.add_argument("--ref")
     fi = sub.add_parser("findings")
     fi.add_argument("file")
     fi.add_argument("--key", required=True)
@@ -3120,10 +3444,11 @@ def main(argv=None):
     s.add_argument("--note", required=True)
     s.add_argument("--unreviewed-prereq", action="append", default=[])
     s.add_argument("--source", action="append", default=[])
+    s.add_argument("--record")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.cmd not in ("tokens", "findings", "citations", "sets", "place", "declare"):
+    if a.cmd not in ("tokens", "findings", "citations", "sets", "place", "landed", "declare"):
         ap.print_usage(sys.stderr)
         return 2
     try:
@@ -3138,7 +3463,11 @@ def main(argv=None):
         elif a.cmd == "declare":
             result = declare(a.bundle, a.specs, a.out)
         elif a.cmd == "sets":
-            result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq, a.source)
+            result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq, a.source, a.record)
+        elif a.cmd == "landed":
+            if (a.specs is None) != (a.ref is None):
+                raise Refused("landed takes --specs and --ref together, or neither")
+            result = landed(a.folder, a.key, a.specs, a.ref)
         elif a.cmd == "findings":
             result = findings(a.file, a.key, a.source_dir, a.corpus, a.known_key, a.local_path)
         elif a.cmd == "citations":

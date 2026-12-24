@@ -223,7 +223,7 @@ command, agent or skill name, a decision-row name, or a model id
 (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1), and its citation-resolution check, on
 a working filename, which names no document in the bundle, and on an id that resolves to no record of
 this package (§6.2 there, relations 3 and 1). A finding
-carrying any of them could then never ship, since nothing downstream may change its words:
+carrying any of them comes back to you once to be reworded, and what is left the operator words in your place:
 
 - no `§` reference to a plugin file, and no reference, command, agent, skill or decision-row name —
   state the test or the rule you apply in words; a section of the customer's own document is cited

@@ -31,7 +31,7 @@ questions it held, are what this command gates on and packages.
   additively to `brd-link.md`, never replacing what is already there. Any key at any level is
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
   sibling express identically; the declarer is always the slice being packaged, whose own key is dropped with a warning. Each resolved prerequisite's own files are copied into the bundle, from the latest package of its that the default branch holds, and marked *not
-  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, with the command that puts it back — and each one whose decisions are not yet customer-reviewed is named to the
+  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, line endings aside, naming the files and the command that puts them back — and each one whose decisions are not yet customer-reviewed is named to the
   customer under *what could still move* — the test read off its register as the default branch
   holds it, so a customer decision only your working tree holds does not count.
 
@@ -405,10 +405,11 @@ mark on it.
   the final report names it with the status its decision reads, the `Reopened` paragraph, why that
   decision could not be read, or its withdrawal.
 - **Phase 3 — the findings' words.** A finding you accept or escalate reaches the prompt as the reviewer
-  wrote it, so a token in it that the checks below stop on would stop the run after every finding had
-  been disposed. `scripts/bundle-scan.py findings` looks for one as soon as the review returns; the
-  reviewer is asked once to reword what it finds, and a finding that still holds one is shown at the
-  gate with that said.
+  wrote it, so a token in it that the checks below report could hold the package after every finding had
+  been disposed. `scripts/bundle-scan.py findings` looks for every such token as soon as the review
+  returns, and the reviewer is asked once to reword them. What is left is shown at the gate, and your
+  disposition settles it: where you accept or escalate the finding, you give the words to put in its
+  place, and a token that is your customer's own is ruled on there and not asked about again.
 - **Phase 4 — the disposition gate.** No bundle is built while any `[SR#n]` is undisposed. The gate
   is keyed on **every finding carrying a non-`undisposed` value**, and on nothing else: the reviewer
   agent returns no severity and no PASS/BLOCK verdict by design, so the disposition is the only gate
@@ -507,7 +508,7 @@ mark on it.
   content (their captured files, and the parts of the transcription, the inventory, the coverage
   ledger and the register that quote them) or a locator naming their own files, headings and links,
   in the positions where the bundle-packaging rules recognise one — and a model id in their naming a
-  grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6`, a route that bears one of this family's one-word
+  grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6` or `Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner
   cannot tell from this family's own: one after a folder of yours, such as
   `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
@@ -538,7 +539,8 @@ mark on it.
 - **Phase 7 — the delivery note's 200-word ceiling.** A ceiling, not a target. Over it, the note is
   shortened and re-rendered; the two facts that are never trimmed are which file is the prompt, by its
   name in the bundle, and which file comes back. On the repository route the note gives the specs
-  repository's address with any credential in it left out.
+  repository's address with any credential in it left out — or no address, where its origin is a path
+  on your machine, or there is none, and the run tells you so.
 - **Phase 7 — the review comes back the way the bundle went out.** On the repository route the note
   asks the customer to commit their review beside the bundle, under the exact name the prompt gives
   it, on a branch of their own with a pull request — changing nothing else, since a change they want
@@ -553,10 +555,11 @@ mark on it.
   another BRD's key at the point of use — one naming its own partition, such as a slice's
   `resolved-by` in that slice's own bundle, is resolved there like an unqualified id; a class-4
   `[DG#n]`'s `cites` resolves within the same partition and names the same requirement as the citing
-  finding's own claim; and a bare `<name>.md` token names a document that is actually in the bundle
+  finding's own claim; and a `<name>.md` token names a document that is actually in the bundle
   — scoped to the tokens that claim to be bundle references, meaning the token carries the
   `<BRD-KEY>-` prefix every bundle document's filename carries or exactly matches the working
-  filename of a document the allow-list admits or excludes by name, whatever date it carries. That scoping is the relation:
+  filename of a document the allow-list admits or excludes by name, whatever date it carries, bare or at
+  the end of a path into the specs repository. That scoping is the relation:
   unscoped, it would refuse a bundle over a correct `docs/api.md:12` sitting in a grounding
   finding's `evidence` list. It never tests a repository locator in that list, nor, outside it, a
   `<name>.md:<line>` whose name carries no key — a grounding note's `CLAUDE.md:79`, or a working
@@ -602,7 +605,7 @@ mark on it.
   identified records names exactly what its filter selects; the manifest and the bundle name the
   same review documents; the delivery note's repositories and pins are the bundle's baselines'; the note names
   the prompt and the file to send back by their exact names; and each rendered copy holds every record of the document it
-  was rendered from, with the same status, verdict or disposition.
+  was rendered from, with the same status, verdict, disposition or resolution.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
@@ -621,7 +624,10 @@ mark on it.
   lets it pair each repository with its own commit and so catch a swapped pair. A prompt or manifest
   missing one of those forms stops the run. A mismatch stops with `BRD_PACKAGE_SET_MISMATCH`; an
   empty source side with `BRD_PACKAGE_SET_UNREADABLE`; and a note's commit abbreviated so far that
-  it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`.
+  it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`. The same call lists what the
+  folder holds beside the package — an editor's backup of a working document, say. Nothing is sent
+  while such a file is there: the run names it with `BRD_PACKAGE_STRAY_FILE` and asks you to move it
+  out, or to stop. It never sends one and never deletes one.
 
 A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. Where you chose to hand the package off at the delivery note and the run stops before its handoff runs — in assembling the bundle, say — a `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line ahead of the `Specs repo:` line says so and names the files that stay written and uncommitted. Where you declined the handoff there instead — *Just write the files* or *Cancel* — and the run stops before its handoff runs, a `Phase handoff: skipped at your request — …` line takes that place, naming the files the decline recorded, and the `Specs repo:` line says they stay uncommitted as you asked. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
