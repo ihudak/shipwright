@@ -275,7 +275,6 @@ Found by the review of `docs-workflows`, or while its findings were fixed, and l
 - **DOCS-REVIEW-LEADS — seen by the reviewers of `docs-workflows` and not traced.** Owner: `docs-workflows` unless a line says otherwise. Each is to be tried before it is fixed.
   - Two drafts of one version that each define a link by the same label, `[1]: …`, share one *What's new* page, where the first definition wins.
   - The task *publish the release note* of a second version has the first one's identity, key and file, so it can be skipped as already there. Owner: TAIL-G1, `workflows-core:followup-emission` §5.
-  - `pr-draft.md` is one file for a PRD's folder: `/document` for a second Epic writes over the first one's text while its pull request may still be open.
   - `/document` recommends an ordinary pull request where you put a blocking finding off; `/implement` marks its own as a draft there.
 
 ## From the full review of 2026-12-24, the demo route — any machine
