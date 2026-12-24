@@ -2565,7 +2565,7 @@ check_untrusted_content() {
 #     global add (a workspace's too), or bare at the start of a command, carry --ignore-scripts
 #     (not =false) or, for yarn berry, --mode=skip-build; and npm's carry --allow-git=none too, and
 #     no other value of it, since npm prepares a git dependency whatever --ignore-scripts says (pnpm
-#     and yarn have no such flag) -- one with --help installs nothing and is passed over;
+#     and yarn have no such flag) -- `npm install --help` alone installs nothing and is passed over;
 #   - pip / pipN.M install, download, wheel or sync (uv pip's too), pip-sync, and pipenv install,
 #     sync, update, upgrade or lock (a plain lock builds a source distribution's metadata) carry
 #     --only-binary=:all: (or --only-binary :all:, or PIP_ONLY_BINARY=:all:) -- or, for pipenv's
@@ -2606,7 +2606,7 @@ check_install_time_code() {
       ln=$((ln + 1))
       while IFS= read -r seg; do
         cmd=$(sed -E 's/[[:space:]]#.*$//' <<<"$seg")
-        if grep -qE -- "$ITC_NODE" <<<"$seg" && ! grep -qE -- '[[:space:]]--help([[:space:]]|$)' <<<"$cmd"; then
+        if grep -qE -- "$ITC_NODE" <<<"$seg" && ! grep -qE -- '^[[:space:]]*npm[[:space:]]+install[[:space:]]+--help[[:space:]]*$' <<<"$cmd"; then
           n=$((n + 1))
           { grep -qE -- '--ignore-scripts([[:space:]]|$|=true)|--mode=skip-build' <<<"$cmd" \
             && ! grep -qE -- '--ignore-scripts=false' <<<"$cmd"; } \
@@ -4785,6 +4785,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     "printf '\nThen \`npm ci --ignore-scripts --allow-git=root\`.\n' >> $itc/upgrade/ecosystems.md"
   expect_fail_msg "--allow-git=none before another value is not the flag" 21 "without --allow-git=none" \
     "printf '\nThen \`npm ci --ignore-scripts --allow-git=none --allow-git=all\`.\n' >> $itc/upgrade/ecosystems.md"
+  expect_fail_msg "an install that only mentions --help is held" 21 "without --ignore-scripts" \
+    "printf '\nThen \`npm install --message \"see --help now\" left-pad\`.\n' >> $itc/upgrade/ecosystems.md"
+  expect_fail_msg "--help with a value of its own is held" 21 "without --ignore-scripts" \
+    "printf '\nThen \`npm install left-pad --help false\`.\n' >> $itc/upgrade/ecosystems.md"
+  expect_fail_msg "--help inside another option's value is held" 21 "without --ignore-scripts" \
+    "printf '\nThen \`npm install left-pad --tag \"a --help b\"\`.\n' >> $itc/upgrade/ecosystems.md"
   expect_pass_after "npm's help for its install is no install" \
     "printf '\nLook with \`npm install --help\` first.\n' >> $itc/install-time-code.md"
   expect_pass_after "pnpm and yarn, which have no --allow-git, need none" \
