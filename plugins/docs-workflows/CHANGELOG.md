@@ -22,6 +22,7 @@ With `workflows-core` 1.134.0 or later; nothing breaks where one side lags. In a
 
 ### Fixed
 
+- **SECURITY: the text of a pull request is written to its file without a shell.** The step said only that it is written there. A run that took a shell command ending at a fixed word would have run whatever followed that word in the text, which holds words of other people.
 - **A pull stopped by the run's own redaction of the docs profile settles itself in a partial clone too**, where `origin` already holds the same redacted profile. It compares the two without the file's text.
 - **`/docs-profile` says that it could not read a page**, in place of counting it as one too large to read, where a partial clone lacks it.
 ## [1.60.1] — 2026-12-24
