@@ -49,7 +49,8 @@ The **dev-server boot becomes the build proof** — a server that boots and serv
 that what its build compiles compiled — in two cases, and only there. One is a repo that genuinely
 declares **no** build command at any of the three levels — no `builds[]`, no
 `commands.per_space.<space>.build`, no `commands.build` — where every server §2 boots stands in. Where
-such a repo records no dev server either for the spaces of the verification set, nothing can be built
+such a repo records no dev server either for a space of the verification set that holds an affected
+page, nothing can be built
 or booted: `build_check` is `NOT_APPLICABLE`, no question is asked, and §5's table is what the run
 leaves.
 The other is a build that will not run for an environmental reason — its tool missing, a missing
@@ -113,8 +114,8 @@ that space's `id`:
   use the manual table for that space.
 - **No entry** — record "smoke-check skipped for `<space>`: no dev server is recorded for it" and use
   the manual table for that space. **Where that is so of every space that holds an affected page**, the
-  check is not offered at all: `render_smoke_check` is `NOT_APPLICABLE`, "no dev server", the builds
-  stand as the proof, and §5's table is emitted as ever.
+  check is not offered at all: `render_smoke_check` is `NOT_APPLICABLE`, "no dev server", the builds,
+  where there are any, stand as the proof, and §5's table is emitted as ever.
 
 Then boot the chosen servers one at a time — the verification set's spaces in order and, within a
 space, its public server before its internal one — skipping any server no affected page was assigned

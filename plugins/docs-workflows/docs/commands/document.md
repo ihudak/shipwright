@@ -171,7 +171,7 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 | Maintenance proposals | the run learned something for your `CLAUDE.md` or your notes | Report only (recommended), apply all, or choose. What you accept is written and left uncommitted. *Cancel* declines the proposals alone. |
 | Follow-ups | the report holds work left for later | Record all, some or none of them. *Cancel* records none. |
 
-**Direct mode** asks whether to go on where an earlier run of this session is still open, and about a missing tool, both as above; about each choice in your description that a reader would notice and nothing in the repository settles; whether to go on where the task is too large for this mode (the other answers end the run and print the command to use instead); for your approval of the plan; what to do about a blocking style finding it could not fix, or a style check that could not run; and about maintenance proposals and follow-ups, as above. Other style findings are listed in the report, never asked about.
+**Direct mode** asks whether to go on where an earlier run of this session is still open, and about a missing tool, both as above; about each choice in your description that a reader would notice and nothing in the repository settles; whether to go on where the task is too large for this mode (the other answers end the run and print the command to use instead); for your approval of the plan; what to do about a blocking or major style finding left after one round of fixes, or a style check that could not run; and about maintenance proposals and follow-ups, as above. Smaller style findings are listed in the report, never asked about.
 
 ## Gates
 
