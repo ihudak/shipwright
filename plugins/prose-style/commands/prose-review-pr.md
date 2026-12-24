@@ -67,28 +67,30 @@ remote's URL, with any credential in it. A fetch below that prints `FETCH FAILED
 **The default branch.** Every command below that names the default branch writes it
 as `main`. Where the repository's is another, put its **name** in `main`'s place:
 `origin/<name>...origin/<branch>`, `<name>...<branch>`, `<name>...remotes/origin/<branch>`. Take
-the name from `git -C '<top>' symbolic-ref --quiet --short refs/remotes/origin/HEAD`, which
-prints `origin/<name>`: the name is what follows `origin/`. Before any command names it, the name must match `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$`: git allows `$`, `(`, `)`, `;`, a backtick and quotes in a branch name, and a command that wrote such a name would run what it holds. Test it with a quoted here-document, `grep -Eqx '[A-Za-z0-9_][A-Za-z0-9._/@+-]*' <<'EOF'`, the name, `EOF`; where it fails, treat it as a name the probes below reject, and never print it. `symbolic-ref` without `--short` prints
+the name from `git -C '<top>' ls-remote --symref origin HEAD 2>/dev/null`, whose first line is
+`ref: refs/heads/<name>`, a tab and `HEAD`; where it prints no such line, from
+`git -C '<top>' symbolic-ref --quiet --short refs/remotes/origin/HEAD`, which prints `origin/<name>`:
+the name is what follows `origin/`. Before any command names it, the name must match `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$`: git allows `$`, `(`, `)`, `;`, a backtick and quotes in a branch name, and a command that wrote such a name would run what it holds. Test it with a quoted here-document, `grep -Eqx '[A-Za-z0-9_][A-Za-z0-9._/@+-]*' <<'EOF'`, the name, `EOF`; where it fails, treat it as a name the probes below reject, and never print it. `symbolic-ref` without `--short` prints
 `refs/remotes/origin/<name>`, which is not a name — put in `main`'s place in `origin/main`, it makes
 `origin/refs/remotes/origin/<name>`, a revision git rejects, and in the other two it turns a diff
 against the local branch into one against the remote.
-A remote that renamed its default branch, fetched with `--prune` as 2a does, leaves `origin/HEAD`
-naming the branch it deleted, while a clone made before the rename keeps that branch locally. So
-resolve the name after 2a's or 2b's fetch, whichever runs, just before the first command that uses it,
-and check it against the form it goes into:
-- **In `origin/main`**, the name `symbolic-ref` printed counts only where
+A remote that renamed its default branch leaves this clone's `origin/HEAD` naming the old one, whose
+own ref stays, since 2a's fetch deletes none; so origin is asked first. A clone made before the rename
+keeps the old branch locally too. So resolve the name after 2a's or 2b's fetch, whichever runs, just
+before the first command that uses it, and check it against the form it goes into:
+- **In `origin/main`**, the name so taken counts only where
   `git -C '<top>' rev-parse --verify --quiet origin/<name> >/dev/null` succeeds. Where
-  `symbolic-ref` prints nothing (`origin/HEAD` is unset), or a name that probe rejects, the name is
+  neither command gives one (`origin/HEAD` is unset), or that probe rejects it, the name is
   `master` if the same probe of `origin/master` succeeds and that of `origin/main` does not;
   otherwise it is `main`.
-- **In the two local forms**, the name `symbolic-ref` printed counts only where
+- **In the two local forms**, the name so taken counts only where
   `git -C '<top>' rev-parse --verify --quiet refs/heads/<name> >/dev/null` finds the local branch,
   and otherwise falls back the same way, probing `refs/heads/master` and `refs/heads/main`.
 
 #### 2a. If target is a PR number
 
 ```bash
-git -C '<top>' fetch --all --prune 2>/dev/null || echo 'FETCH FAILED'
+git -C '<top>' fetch --all --no-prune 2>/dev/null || echo 'FETCH FAILED'
 git -C '<top>' ls-remote origin 'refs/pull/<NUMBER>/head' 'refs/merge-requests/<NUMBER>/head' 'refs/pull-requests/<NUMBER>/from' 2>/dev/null
 ```
 
@@ -97,13 +99,20 @@ whose branch is gone included. Take the line whose ref is exactly one of the thr
 and `git -C '<top>' fetch --no-tags origin '<ref>' 2>/dev/null` brings the commit. Where no line is
 printed, or that fetch fails, there is no `<head>`.
 
-Then look for the commit that merged it. Where there is a `<head>`, write `--remotes=origin --tags` in
-place of `--all` and add `--not <head>` at the end: the host merged it on a branch of `origin`, which a
-tag may outlive, and a commit of the pull request's own, or an old version of one on a local branch, can
-carry the number too.
+The first line deletes no ref, whatever the user's `fetch.prune` says: the ref of a branch `origin` has
+deleted can be the last copy of it. Such a ref often holds an old version of the pull request, so the
+search below reads `origin`'s branches from the ids `origin` gives for the ones it has now, and from the
+refs as last fetched only where it gives none.
+
+Then look for the commit that merged it. Where there is a `<head>`, write
+`--glob='refs/remotes/origin/*' --tags` in place of `--all` and add `--not <head>` at the end: the host
+merged it on a branch of `origin`, which a tag may outlive, and a commit of the pull request's own, or an
+old version of one on a local branch, can carry the number too.
 
 ```bash
-git -C '<top>' log --no-show-signature --all --format='%H %s' -E --grep='^(Merge pull request #<NUMBER> |Pull request #<NUMBER>:)' --grep='\(#<NUMBER>\)$'
+tips=$(git -C '<top>' ls-remote --heads origin 2>/dev/null | cut -f1)
+if [ -n "$tips" ]; then set -- --ignore-missing --stdin --exclude='refs/remotes/origin/*'; else set --; fi
+printf '%s\n' "$tips" | git -C '<top>' log --no-show-signature "$@" --all --format='%H %s' -E --grep='^(Merge pull request #<NUMBER> |Pull request #<NUMBER>:)' --grep='\(#<NUMBER>\)$'
 ```
 
 Keep only the lines whose **subject** matches, since `--grep` reads the whole message:

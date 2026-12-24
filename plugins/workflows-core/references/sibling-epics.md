@@ -8,9 +8,10 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder. A PRD-level
 
 ## 2. What the script gives
 
-`Skill(skill: "workflows-core:sibling-epics", args: "--ref '<default-ref>' --epic '<KEY>' --epic-folder '<path>'")`, `<KEY>` the Epic's key as the run resolved it, with `--draft` and `--since` where §4 says, prints the path of an `index.json`. The script fetches origin's `design/`, `spec/` and `epics/` branches first, for 30 seconds at most. Read that file, and hand its path to the agent; the lists beside it are the agent's to read. It holds:
+`Skill(skill: "workflows-core:sibling-epics", args: "--ref '<default-ref>' --epic '<KEY>' --epic-folder '<path>'")`, `<KEY>` the Epic's key as the run resolved it, with `--draft` and `--since` where §4 says, prints the path of an `index.json`. The script fetches origin's `design/`, `spec/` and `epics/` branches first and asks which of them origin has, for 35 seconds at most; it deletes no ref of the clone, and passes over one whose branch origin has no more. Read that file, and hand its path to the agent; the lists beside it are the agent's to read. It holds:
 
-- `fetched` — whether that fetch ran; `null` where the repository has no `origin`;
+- `fetched` — whether that fetch ran and origin said which branches it has; where false, they are
+read as last fetched; `null` where the repository has no `origin`;
 - `documents` — each sibling's `design.md` and `specification.md`, or its `epic.md` where the default branch holds neither, since an Epic not specified yet still says what it will do (a specification still on a branch then stands beside it): `key`, `name`, `state` (`merged`, as the default branch holds it; `branch`, as an unmerged `design/`, `spec/` or `epics/` branch does, named by `branch`), `local`, true where only this clone holds the branch in that state, its `blob`, a design's `repos` line, and `copy`, a file holding its text;
 - `found` and `files` — how many entries the three lists hold, and where each stands, every entry naming its document's `key`, `state` and `branch`: `names.json`, the passages naming this Epic, by its key or its folder, or standing under a heading that does; `shared.json`, the files this Epic's design and a sibling's both say they change, with the places in each; `threats.json`, the live entries of siblings' threat reviews that take a threat of a threat model, each with its `where` and `local`;
 - `left_out`, how many of each its limit left out, and `unread`, the documents it could not read — one with no `key` is a whole branch.
