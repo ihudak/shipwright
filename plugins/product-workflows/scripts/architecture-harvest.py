@@ -64,6 +64,11 @@ HEADING_NOCOLON_RE = re.compile(r"^###\s+\[AD[#-]\d+\](?!:)")
 HEADING_NOBRACKET_RE = re.compile(r"^###\s+AD[#-]\d+")
 SECTION_RE = re.compile(r"^##\s+(?:\d+\.\s*)?Architecture decisions\s*$", re.I)
 TOP_HEADING_RE = re.compile(r"^#{1,2}\s")
+FENCE_RE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$")
+OPEN_FENCE = "a code block opened here is never closed: what follows it, down to the next decision or section, is read as code"
+# the sections of an ARD, the ard-format reference's
+ARD_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inherited invariants", "Inherited threats", "Cross-repo / component approach", "Contracts", "Stack & invariants",
+                "Edge cases & risks", "Open questions", "Deferred")
 CITE_RE = re.compile(r"\[AD[#-](\d+)\]")
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)\s*$")
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
@@ -426,6 +431,43 @@ def validate(n, f):
     return None
 
 
+def heading(text):
+    """A heading's name as it is compared: no number before it, no emphasis, no words in brackets after it, `&` and `and`
+    one word, no spaces round a `/`, and in lower case."""
+    text = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", re.sub(r"[*_`]", "", text.strip().strip("#").strip()))
+    text = re.sub(r"\s*\([^)]*\)\s*$", "", text).rstrip(": ")
+    return " ".join(re.sub(r"\s*/\s*", "/", re.sub(r"\s*&\s*", " and ", text)).lower().split())
+
+
+def fence(line):
+    """The pattern of the line that closes the code block <line> opens: its own character, at least as many, alone on a
+    line. None where it opens none."""
+    m = FENCE_RE.match(line)
+    return re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(m.group(1)[0]), len(m.group(1)))) if m and not (m.group(1)[0] == "`" and "`" in m.group(2)) else None
+
+
+def fenced(lines):
+    """(the indexes of an ARD's lines that stand in a code block, where a `#` starts no heading; those of the lines that open
+    one never closed). A block ends before the next decision and before the next of the ARD's own sections: one that would
+    run over it was left open, and must not take in what stands below."""
+    names, code, left, i = {heading(s) for s in ARD_SECTIONS}, set(), [], 0
+    while i < len(lines):
+        close = fence(lines[i])
+        i += 1
+        if not close:
+            continue
+        at = i
+        while i < len(lines) and not close.match(lines[i]) and not (
+                HEADING_ANY_RE.match(lines[i]) or HEADING_NOBRACKET_RE.match(lines[i]) or lines[i].startswith("## ") and heading(lines[i]) in names):
+            i += 1
+        if i < len(lines) and close.match(lines[i]):
+            i += 1
+        else:
+            left.append(at - 1)
+        code.update(range(at, i))
+    return code, left
+
+
 def parse_ard(text, path):
     fm, lines = split_frontmatter(text)
     offset = len(text.split("\n")) - len(lines)
@@ -433,8 +475,13 @@ def parse_ard(text, path):
     title = fm_scalar(blocks, "title", strip_comment=False)
     if not title:
         title = next((ln[2:].strip() for ln in lines if ln.startswith("# ")), os.path.basename(path))
-    problems, raw, in_section, cur, found = [], [], False, None, False
+    code, left = fenced(lines)
+    problems, raw, in_section, cur, found = [problem("unparseable", path, offset + 1 + n, OPEN_FENCE) for n in left], [], False, None, False
     for i, ln in enumerate(lines, offset + 1):
+        if i - offset - 1 in code:
+            if cur is not None:
+                cur["body"].append(ln)
+            continue
         if TOP_HEADING_RE.match(ln):
             if cur:
                 raw.append(cur)
@@ -751,11 +798,12 @@ def harvest(root, ref, layout="vi", write=False):
     plan["files"] = sorted(texts)
     plan["live"] = sum(1 for e in entries if e["status"] == "accepted")
     if write:
-        base = os.path.realpath(os.path.join(root, KB))
+        base = os.path.join(os.path.realpath(root), KB)
+        for path in plan["files"]:  # each of them before the first write
+            if not os.path.realpath(os.path.join(root, path)).startswith(base + os.sep):
+                raise Abort("refusing to write %s: it resolves outside %s" % (path, base))
         for path in plan["files"]:
             full = os.path.join(root, path)
-            if not os.path.realpath(full).startswith(base + os.sep):
-                raise Abort("refusing to write %s: it resolves outside %s" % (path, base))
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(texts[path])
@@ -1107,6 +1155,51 @@ def selftest():
         check(cli("--specs", tmp, "--ref", "nosuchref").returncode == 2, "an unknown ref exits 2")
     with tempfile.TemporaryDirectory() as tmp:
         check(cli("--specs", tmp, "--ref", "HEAD").returncode == 2, "outside a git repository exits 2")
+
+    # ---- a `#` in a code block starts no heading, and a block left open takes in no decision below it ------
+    yaml = "```yaml\n# outbox row\n## columns\n### keys\nid: uuid\n%s"
+    rule = "**Rule:** An outbox row has this shape:\n\n%s\n\nNothing else is added to it.\n"
+
+    def shaped(block, second="**Rule:** Two holds.\n", third="**Rule:** Three holds.\n", after=""):
+        return ard("Shapes", ["### [AD#1]: Outbox\n\n" + rule % block + "\n**Alternatives:** B — lost.\n", "### [AD#2]: Two\n\n" + second,
+                              "### [AD#3]: Three\n\n" + third + after])
+    closed, broken = yaml % "```", yaml % ""
+    for what, text_, lines in (
+            ("a block with a heading of each depth in it", shaped(closed), []),
+            ("a block of tildes, a longer fence and a shorter one in it", shaped("~~~~\n# x\n~~~\n## y\n~~~~"), []),
+            ("a block inside a list item", shaped("- the row:\n\n  ```yaml\n# x\n  ```"), []),
+            ("inline code that opens a line is no fence", shaped("```id``` and ```key```"), []),
+            ("a block in the last decision", shaped("plain", third=rule % closed), []),
+            ("a block left open, and a whole one below it", shaped(broken, third=rule % closed), [17]),
+            ("a block left open, and none below it", shaped(broken), [17]),
+            ("two blocks left open", shaped(broken, second=rule % broken), [17, 32]),
+            ("a block left open in the last decision", shaped("plain", third=rule % broken), [31]),
+            ("a block left open in another section", shaped(closed).replace("Why.", broken), [9])):
+        got, bad = parse_ard(text_, "ard.md")
+        one = next((d["fields"] for d in got["decisions"] if d["n"] == 1), {})
+        check([d["n"] for d in got["decisions"]] == [1, 2, 3] and "Nothing else is added" in one.get("Rule", "") and one.get("Alternatives") == "B — lost.",
+              "%s: every decision is read whole: %s" % (what, [(d["n"], d["fields"]) for d in got["decisions"]]))
+        check([p["line"] for p in bad] == lines and all(p["kind"] == "unparseable" and p["detail"] == OPEN_FENCE for p in bad),
+              "%s: reported at %s: %s" % (what, lines, bad))
+    with tempfile.TemporaryDirectory() as tmp:
+        init(tmp)
+        commit(tmp, {"specifications/ACME-3-x/ACME-3_ARD.md": shaped(closed)}, "a block")
+        p = harvest(tmp, "HEAD", "vi", write=True)
+        check(p["create"] == ["ACME-3-AD1", "ACME-3-AD2", "ACME-3-AD3"] and not p["problems"] and closed in prec_text(tmp, "ACME-3-AD1"),
+              "a decision with a code block has a whole record, and those below it have theirs: %s" % p)
+
+    # ---- a linked architecture/ is never written through --------------------------------
+    for linked in (KB, KB + "/decisions"):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, outside = os.path.join(tmp, "repo"), os.path.join(tmp, "outside")
+            os.makedirs(repo), os.makedirs(outside)
+            init(repo)
+            commit(repo, {"specifications/ACME-3-x/ACME-3_ARD.md": ard("X", [ad(1, "One")])}, "ard")
+            os.makedirs(os.path.dirname(os.path.join(repo, linked)), exist_ok=True)
+            os.symlink(outside, os.path.join(repo, linked))
+            r = cli("--specs", repo, "--ref", "HEAD")
+            check(r.returncode == 2 and b"refusing to write" in r.stderr and os.listdir(outside) == [] and not os.path.exists(os.path.join(repo, KB, "README.md")),
+                  "a link at %s: nothing is written: %r" % (linked, (r.returncode, r.stderr, os.listdir(outside))))
 
     # ---- unmerged kb/ branches: ancestry, a squash merge, a later harvest -----------------
     with tempfile.TemporaryDirectory() as tmp:

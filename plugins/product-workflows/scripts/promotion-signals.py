@@ -2,7 +2,7 @@
 """promotion-signals.py — the deterministic half of the promote-decisions command, save the weakness classes
 recurring across the security registers, which workflows-core's weakness-classes.py computes.
 
-  promotion-signals.py --specs <root> --ref <ref> [--layout vi|prd] --signals [--reconsider]
+  promotion-signals.py --specs <root> --ref <ref> [--layout vi|prd] --signals [--reconsider] [--arch <root> --arch-ref <ref>]
   promotion-signals.py --specs <root> --ref <ref> --arch <root> --arch-ref <ref> [--specs-name <name>] --reconcile
   promotion-signals.py --specs <root> --mark <plan.json> [--check]
   promotion-signals.py --selftest
@@ -10,8 +10,10 @@ recurring across the security registers, which workflows-core's weakness-classes
 --signals: for every record under <specs>/architecture/decisions/ at <ref>, its own counts, the feature
 folders outside its own that link to it, the deviations recorded against it there, the records of
 other groups it superseded, its promotion keys, and whether it is a candidate; and, for each
-organisation artifact the team side names in a deviation, every place that names it. Nothing under
-security/ is read: the findings registers and the scan reports copied there are scanner-written text,
+organisation artifact the team side names in a deviation, every place that names it: an open entry of an
+ARD's Open questions, never a ticked one, or a design's deviation line. With --arch, only what the
+architecture repository holds at <arch-ref> is one, under the id it goes by there; without it, whatever
+a link names by something that looks like an id. Nothing under security/ is read: the findings registers and the scan reports copied there are scanner-written text,
 never a spec artifact, so no line of theirs counts as a link, a deviation or friction.
 --reconcile: the promotion keys each record should carry, given the `Origin: team decisions …` lines
 of the ADRs at <arch-ref> (only the lines naming <specs-name>, when it is given), the records marked
@@ -57,7 +59,9 @@ KEYS = ("promotion", "promoted_to", "promotion_note")
 VALUES = ("proposed", "accepted", "rejected", "declined", "covered")
 NEEDS_ADR = ("proposed", "accepted", "rejected", "covered")
 NEEDS_NOTE = ("declined",)
-ART_ID = r"(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+|\d{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)"  # ADR-0004, STD-API-001, 0005-use-outbox
+ART_ID = r"(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?:-\w+)*|\d{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)"  # ADR-0004, STD-API-001, ADR-0007-use-postgres, 0005-use-outbox
+CATALOGS = ("index.yaml", "index.json", "catalog.yaml")
+CATALOG_ID_RE = re.compile(r"""(?m)(?:^|[\s{,-])["']?id["']?\s*:\s*["']?([A-Za-z0-9][\w.-]*)""")  # of an entry, in YAML or JSON
 RECORD_ID_FULL = re.compile("^%s$" % H.RECORD_ID)
 PROMOTED_TO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")  # an ADR's or standard's id, or its file stem
 RECORD_IDS = re.compile(r"(?<![\w-])(%s)(?![\w-])" % H.RECORD_ID)
@@ -65,7 +69,7 @@ LINK_RE = re.compile(r"\]\(<?([^)\s>]*?)architecture/decisions/(%s)\.md>?\)" % H
 ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(" % (H.RECORD_ID, ART_ID))
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(" % (H.RECORD_ID, ART_ID))
 OPEN_Q_RE = re.compile(r"^##\s+(?:\d+\.\s*)?Open questions\s*$", re.I)
-ITEM_RE = re.compile(r"^\s*[-*]\s")
+ITEM_RE = re.compile(r"^(\s*)[-*]\s+(?:\[([ xX]?)\]\s)?")
 KEY_LINE_RE = re.compile(r"^([A-Za-z_][\w-]*):")
 ADR_DIRS = ("decisions/", "adr/", "adrs/", "docs/adr/", "docs/adrs/", "docs/decisions/", "docs/architecture/decisions/")
 ORIGIN_RE = re.compile(r"^\s*Origin:\s*team decisions\s+(.*)$")
@@ -107,12 +111,18 @@ def items_under(body, heading):
 
 
 def open_questions(lines):
-    on = False
+    """(line, text) of each open item of an ARD's Open questions: a ticked one is settled, with what is listed under it, save
+    an item there with a box of its own."""
+    on, ticked, code = False, None, H.fenced(lines)[0]
     for i, ln in enumerate(lines, 1):
-        if H.TOP_HEADING_RE.match(ln):
-            on = bool(OPEN_Q_RE.match(ln))
+        if H.TOP_HEADING_RE.match(ln) and i - 1 not in code:
+            on, ticked = bool(OPEN_Q_RE.match(ln)), None
+        m = ITEM_RE.match(ln) if on else None
+        if not m:
             continue
-        if on and ITEM_RE.match(ln):
+        if m.group(2) is not None or ticked is None or len(m.group(1)) <= ticked:
+            ticked = len(m.group(1)) if m.group(2) in ("x", "X") else None
+        if ticked is None:
             yield i, ln
 
 
@@ -143,6 +153,28 @@ def load_records(root, sha, files):
     return recs
 
 
+def artifact_names(arch, arch_ref):
+    """{name: id} of what the architecture repository holds: each artifact by its id and its file's stem, and each id of its
+    catalog, which can list what no Markdown file holds."""
+    sha = H.resolve(arch, arch_ref)
+    names = {}
+    for p in H.list_files(arch, sha):
+        base = p.rsplit("/", 1)[-1]
+        if p in CATALOGS:
+            names.update({i: i for i in CATALOG_ID_RE.findall(H.read(arch, sha, p)) if i not in names})
+        elif base.endswith(".md"):
+            aid = artifact_id(H.fm_blocks(H.split_frontmatter(H.read(arch, sha, p))[0])[1], base)
+            names.update({base[:-3]: aid, aid: aid})
+    return names
+
+
+def _artifact(word, recs, names):
+    """The id a link names by <word>, or None where <names>, the architecture repository's, does not hold it."""
+    if word in recs or RECORD_ID_FULL.match(word):
+        return word
+    return names.get(word) if names is not None else re.sub(r"^([A-Z]+-\d+)-.*$", r"\1", word)
+
+
 def _note(aid, entry, recs, own, elsewhere, artifacts):
     if aid in recs:
         if entry["folder"] != own[aid]:
@@ -151,7 +183,8 @@ def _note(aid, entry, recs, own, elsewhere, artifacts):
         artifacts.setdefault(aid, []).append(entry)
 
 
-def signals(root, ref, layout="vi", reconsider=False):
+def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
+    names = artifact_names(arch, arch_ref) if arch else None
     sha = H.resolve(root, ref)
     files = H.list_files(root, sha)
     recs = load_records(root, sha, files)
@@ -170,12 +203,13 @@ def signals(root, ref, layout="vi", reconsider=False):
                 if rid in recs and here and here != own[rid]:
                     cited[rid].add(here)
             m = DEVIATION_RE.match(ln)
-            if m:
-                _note(m.group(1), {"file": p, "line": i, "kind": "design-deviation", "folder": here},
+            aid = _artifact(m.group(1), recs, names) if m else None
+            if aid:
+                _note(aid, {"file": p, "line": i, "kind": "design-deviation", "folder": here},
                       recs, own, elsewhere, artifacts)
         if is_ard(p, layout):
             for i, ln in open_questions(lines):
-                for aid in sorted(set(ART_LINK_RE.findall(ln))):
+                for aid in sorted({_artifact(w, recs, names) for w in ART_LINK_RE.findall(ln)} - {None}):
                     _note(aid, {"file": p, "line": i, "kind": "ard-open-question", "folder": here},
                           recs, own, elsewhere, artifacts)
     records = []
@@ -244,7 +278,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
             m = ORIGIN_RE.match(ln)
             if m and not origin:  # the first Origin line that names this specs repository
                 ids, _, rest = m.group(1).partition(" — ")
-                if specs_name is None or (rest.split() or [""])[0].strip(".,;:") == specs_name:
+                if specs_name is None or re.match(r"\s*%s[.,;:]*(?:\s|$)" % re.escape(specs_name), rest):
                     origin = RECORD_IDS.findall(ids)
             m = SUPERSEDE_RE.match(ln)
             if m and supersedes is None:
@@ -351,7 +385,7 @@ def mark(root, plan_path, check=False):
     marks = plan.get("marks") if isinstance(plan, dict) else None
     if not isinstance(marks, dict):
         raise Abort('the plan holds no "marks" object')
-    base = os.path.realpath(os.path.join(root, H.KB, "decisions"))
+    base = os.path.join(os.path.realpath(root), H.KB, "decisions")  # never through a link
     staged = []
     for rid in sorted(marks, key=H.natural):
         keys = marks[rid]
@@ -681,6 +715,53 @@ def selftest():
             check(False, "--signals with a feature folder's security/ runs: %s" % e)
         check(arts == ["ADR-0004"], "a feature folder's own security/ subfolder is still read: %s" % arts)
 
+    # ---- what counts as a departure: an open entry alone, wherever it stands, and what the architecture repository holds
+    for what, lines, want in (
+            ("a ticked entry is settled", "- [x] Departs from A — no longer departs: [AD#2]\n- [X] B\n- [ ] C\n- D\n* [ ] E\n", ["C", "D", "E"]),
+            ("what is listed under a ticked entry goes with it, save one with a box of its own", "- [x] A\n  - B\n  - [ ] C\n    - D\n- E\n", ["C", "D", "E"]),
+            ("a link called x is no tick", "- [x](https://example.invalid) A\n", ["A"]),
+            ("a # in a code block ends no section", "- [ ] A\n\n  ```sh\n# a comment\n  ```\n\n- [ ] B\n", ["A", "B"]),
+            ("one left open hides nothing", "- [ ] A\n\n```sh\n# a comment\n\n- [ ] B\n", ["A", "B"])):
+        got = [ln.rstrip()[-1] for _, ln in open_questions(("# T\n\n- Z\n\n## Open questions\n\n%s\n## Deferred\n\n- Z\n" % lines).split("\n"))]
+        check(got == want, "%s: %s" % (what, got))
+    with tempfile.TemporaryDirectory() as tmp:
+        arch, tmp = os.path.join(tmp, "arch"), os.path.join(tmp, "specs")
+        os.makedirs(arch), os.makedirs(tmp)
+        init(arch), init(tmp)
+        commit(arch, {"docs/adr/ADR-0007-use-postgres.md": "# 7. Use Postgres\n\n## Status\n\nAccepted\n", "docs/adr/0005-use-outbox.md": "# Outbox\n",
+                      "standards/api/STD-API-001-lists.md": "---\nid: STD-API-001\n---\n# Lists\n", "standards/STD-SEC-002-keys.md": "# Keys\n",
+                      "index.yaml": "artifacts:\n  - id: REF-001   # drawn, no Markdown file\n    path: reference-architectures/whole.drawio\n"}, "arch")
+        asked = ("[OPS-123](https://example.invalid/OPS-123)", "[CWE-89 SQL injection](https://example.invalid/89)", "[RFC-7231 HTTP](https://example.invalid/7231)",
+                 "[ADR-0007-use-postgres Use Postgres](https://example.invalid/a.md)", "[0005-use-outbox](https://example.invalid/o.md)",
+                 "[STD-API-001 Lists](https://example.invalid/l.md)", "[STD-SEC-002-keys Keys](https://example.invalid/k.md)", "[REF-001 The whole](https://example.invalid/w)")
+        commit(tmp, {billing + "ACME-7_ARD.md": ard("Billing", [ad(1, "Billing ledger")], open_questions="".join("- [ ] Departs from %s\n" % a for a in asked)),
+                     search + "design.md": "- Architecture deviation: [ADR-0007 Use Postgres](https://example.invalid/a.md) — SQLite — size — flag: architect\n"}, "specs")
+        H.harvest(tmp, "HEAD", "vi", write=True)
+        snapshot(tmp, "harvest")
+        r = cli("--specs", tmp, "--ref", "HEAD", "--signals", "--arch", arch, "--arch-ref", "HEAD")
+        arts = {a["id"]: a["folders"] for a in json.loads(r.stdout.decode("utf-8") or '{"artifacts": []}')["artifacts"]}
+        check(arts == {"0005-use-outbox": [billing], "ADR-0007": [billing, search], "REF-001": [billing], "STD-API-001": [billing], "STD-SEC-002-keys": [billing]},
+              "a departure is from what the architecture repository holds, by the id it goes by there: %s %s" % (arts, r.stderr))
+        arts = {a["id"]: a["folders"] for a in signals(tmp, "HEAD")["artifacts"]}
+        check(arts.get("ADR-0007") == [billing, search] and "ADR-0007-use-postgres" not in arts and {"OPS-123", "STD-API-001"} <= set(arts),
+              "without it, an id is read off the link, a slug behind it left out: %s" % arts)
+        check(cli("--specs", tmp, "--ref", "HEAD", "--signals", "--arch", arch).returncode == 2, "--signals takes --arch and --arch-ref together")
+
+        # ---- the name on an Origin line is the whole of the repository's
+        for n, (line, name, found) in enumerate((("My Specs", "My Specs", True), ("My Specs.", "My Specs", True), ("My Specs; ACME-55-AD9", "My Specs", True), ("specs ACME-55-AD9 mirror", "specs", True),
+                                                 ("specs.github", "specs", False), ("specs.github", "specs.github", True), ("specs-old", "specs", False), ("My Specsheet", "My Specs", False))):
+            commit(arch, {"decisions/ADR-0100-x.md": "# X\n\nStatus: proposed\n\nOrigin: team decisions ACME-7-AD1 — %s\n\n%d\n" % (line, n)}, "origin")
+            got = [a["origin"] for a in reconcile(tmp, "HEAD", arch, "HEAD", specs_name=name)["adrs"]]
+            check(got == ([["ACME-7-AD1"]] if found else []), "an Origin line of %r, for %r: %s" % (line, name, got))
+
+        # ---- a linked architecture/ is never written through
+        outside = tmp + "-outside"
+        os.rename(os.path.join(tmp, H.KB), outside)
+        os.symlink(outside, os.path.join(tmp, H.KB))
+        before = text(os.path.join(outside, "decisions", "ACME-7-AD1.md"))
+        r = run_mark(tmp, {"ACME-7-AD1": {"promotion": "declined", "promotion_note": "x"}})
+        check(r.returncode == 2 and text(os.path.join(outside, "decisions", "ACME-7-AD1.md")) == before, "--mark through a link: %r" % ((r.returncode, r.stdout),))
+
     # ---- the prd layout ----------------------------------------------------------------
     with tempfile.TemporaryDirectory() as tmp:
         init(tmp)
@@ -754,8 +835,8 @@ def main():
     ap.add_argument("--signals", action="store_true", help="print every record's signals")
     ap.add_argument("--reconsider", action="store_true", help="count declined and rejected records as candidates")
     ap.add_argument("--reconcile", action="store_true", help="print the key changes the architecture repository implies")
-    ap.add_argument("--arch", help="the architecture repository's top level")
-    ap.add_argument("--arch-ref", help="the architecture ref to read: its default branch")
+    ap.add_argument("--arch", help="with --reconcile, or --signals: the architecture repository's top level")
+    ap.add_argument("--arch-ref", help="with --arch: the ref to read, its default branch")
     ap.add_argument("--mark", metavar="PLAN", help="write the promotion keys a plan file names")
     ap.add_argument("--check", action="store_true", help="with --mark: validate the plan and write nothing")
     ap.add_argument("--specs-name", help="with --reconcile: count only the Origin lines naming this specs repository")
@@ -776,7 +857,9 @@ def main():
         if a.signals:
             if not a.ref:
                 raise Abort("--signals needs --ref")
-            out = signals(a.specs, a.ref, a.layout, a.reconsider)
+            if bool(a.arch) != bool(a.arch_ref):
+                raise Abort("--signals takes --arch and --arch-ref together")
+            out = signals(a.specs, a.ref, a.layout, a.reconsider, a.arch, a.arch_ref)
         elif a.reconcile:
             if not (a.ref and a.arch and a.arch_ref):
                 raise Abort("--reconcile needs --ref, --arch and --arch-ref")

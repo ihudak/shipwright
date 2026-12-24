@@ -198,14 +198,15 @@ def render_ledger(entries):
 
 
 def _names(root):
-    """Every name an edited chapter can go by in the work tree: an artifact's id, a file's stem and its path."""
+    """Every name an edited chapter can go by in the work tree: an artifact's id, its catalog's too, a file's stem and its path."""
     names = set()
     for p in git_files(root):
         base = p.rsplit("/", 1)[-1]
         names |= {p, base.rsplit(".", 1)[0]}
-        if base.endswith(".md"):
+        if base.endswith(".md") or p in S.CATALOGS:
             with open(os.path.join(root, p), encoding="utf-8", errors="replace") as fh:
-                names.add(S.artifact_id(H.fm_blocks(H.split_frontmatter(fh.read())[0])[1], base))
+                held = fh.read()
+            names |= set(S.CATALOG_ID_RE.findall(held)) if p in S.CATALOGS else {S.artifact_id(H.fm_blocks(H.split_frontmatter(held)[0])[1], base)}
     return names
 
 
@@ -346,11 +347,9 @@ def record(root, plan_path, check=False, specs=None):
 # --- collecting --------------------------------------------------------------------------
 
 SECTIONS = ("Stack & invariants", "Contracts", "Cross-repo / component approach", "Edge cases & risks")
-OTHER_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inherited invariants", "Inherited threats", "Open questions", "Deferred")
 CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
 MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 RULE_ROW_RE = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?\s*$")
-FENCE_RE = re.compile(r"^\s*((?:(?:[-*+]|\d+[.)])\s+)*)(`{3,}|~{3,})(.*)$")
 SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and no text
 GOVERNANCE_RE = re.compile(r"^[*_`]*Architecture governance:", re.I)
 # the baseline an ARD opens its rules with: `Architecture governance: <repository> @ <commit> (<date>)`, or `<repository> (<why no commit>)`
@@ -363,6 +362,7 @@ GUIDE_RE = re.compile(r"(^|/)(README|CONTRIBUTING|CONTRIBUTION|AGENTS|CLAUDE|CHA
 OLD_STATUS = ("superseded", "deprecated", "withdrawn", "rejected")
 LIVE = ("accepted", "approved")
 CHECKBOX_RE = re.compile(r"^\s+(?=(?:[-*+]|\d+[.)])\s+\[[ xX]?\]\s)")
+_heading = H.heading
 
 
 def _comment_at(line):
@@ -374,8 +374,7 @@ def _comment_at(line):
 def _mask(text):
     """(lines, code, open): the text's lines with every comment taken out — one that held nothing else is SKIP — the set of
     the indexes of the lines inside a fenced block, its fences included, and the number of the first fence never closed,
-    or None. A fence may open on a list item's own line, which is then no code line itself. It is closed by its own
-    character, at least as many, alone on a line; one never closed opens nothing."""
+    or None. A fence may open on a list item's own line, which is then no code line itself. One never closed opens nothing."""
     raw = text.split("\n")
     out, code, unclosed, comment, i = list(raw), set(), None, False, 0
     while i < len(raw):
@@ -386,12 +385,11 @@ def _mask(text):
                 i += 1
                 continue
             ln, comment = ln.split("-->", 1)[1], False
-        f = FENCE_RE.match(ln) if not had else None
-        if f and not (f.group(2)[0] == "`" and "`" in f.group(3)):
-            close = re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(f.group(2)[0]), len(f.group(2))))
+        close = H.fence(ln) if not had else None
+        if close:
             end = next((k for k in range(i + 1, len(raw)) if close.match(raw[k])), None)
             if end is not None:
-                code |= set(range(i + (1 if f.group(1) else 0), end + 1))
+                code |= set(range(i + (1 if MARKER_RE.match(ln.lstrip()) else 0), end + 1))
                 i = end + 1
                 continue
             unclosed = unclosed or i + 1
@@ -472,19 +470,11 @@ def _beside(text):
     return rest if re.search(r"\w", re.sub(r"\[[^\]]*\]\([^)]*\)|\band\b", "", rest)) else ""
 
 
-def _heading(text):
-    """A heading's name as it is compared: no number before it, no emphasis, no words in brackets after it, `&` and `and`
-    one word, no spaces round a `/`, and in lower case."""
-    text = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", re.sub(r"[*_`]", "", text.strip().strip("#").strip()))
-    text = re.sub(r"\s*\([^)]*\)\s*$", "", text).rstrip(": ")
-    return " ".join(re.sub(r"\s*/\s*", "/", re.sub(r"\s*&\s*", " and ", text)).lower().split())
-
-
 def _strange(text):
     """([(line, heading)], text): each heading of an ARD that is no section of its format, `## ` ones and a second `# `, and
     each that names a section at another level; and the ARD with every line blank but those that stand under one of these, to
     the next heading as high, or under no section at all."""
-    known, read = {_heading(w) for w in SECTIONS + OTHER_SECTIONS}, {_heading(w) for w in SECTIONS + ("Open questions",)}
+    known, read = {_heading(w) for w in H.ARD_SECTIONS}, {_heading(w) for w in SECTIONS + ("Open questions",)}
     out, kept, under, titled, inside = [], [], [], False, False
     lines, code, _ = _mask(text)
     for n, ln in enumerate(lines, 1):
@@ -967,7 +957,7 @@ class _Survey:
         for a in self.ards:
             text, parsed, ard = a["text"], a["parsed"], a["key"]
             self.problems += a["bad"]
-            if _unclosed(text):
+            if _unclosed(text) and not any(p["detail"] == H.OPEN_FENCE for p in a["bad"]):
                 self.problems.append(H.problem("open-fence", a["path"], _unclosed(text), "a code fence left open: what follows it may be read as code"))
             strange, under = _strange(text)
             self.problems += [H.problem("section", a["path"], n, "`%s` is no section of an ARD, or stands at another level than `##`: what it holds is not read — correct it, or read it by hand" % h) for n, h in strange]
@@ -1345,6 +1335,13 @@ def selftest():
             code, _, err = rec([ok] if why.startswith("what") else [], drop=d)
             check(code == 2 and text(path) == after, "record_refuses_drop: %s" % why)
         check(rec([dict(E[2], adr="ADR-9999")])[0] == 2 and text(path) == after, "record_refuses: an ADR nothing answers to")
+        for name, body in (("index.yaml", "artifacts:\n  - id: RADAR\n    path: radar/radar.yaml\n"), ("catalog.yaml", "- {type: radar, id: 'RADAR'}\n"),
+                           ("index.json", '{"artifacts": [{"path": "radar/radar.yaml", "id": "RADAR"}]}\n')):
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as fh:
+                fh.write(body)
+            got = [rec([dict(E[0], chapters=[c])], "--check")[0] for c in ("RADAR", "RADARS", "radar.yaml")]
+            os.remove(os.path.join(tmp, name))
+            check(got == [0, 2, 2], "record_takes_an_id_the_catalog_alone_gives: %s: %r" % (name, got))
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(broken)
         code, _, err = rec([ok])
@@ -1546,12 +1543,12 @@ def selftest():
         check(run()["pending"] == [], "pending_branch: merged with its ledger left out: %r" % run()["pending"])
         commit(ar, {"docs/adr/template.md": "# T\n\nStatus: <status>\n", "templates/x.md": "x\n"})
         commit(sp, {ARD_AT: moved + "\n```\nnever closed\n"})
-        check([(x["kind"], x["file"]) for x in run()["problems"]] == [("open-fence", ARD_AT)], "an open fence is said, an ADR template is not: %r" % run()["problems"])
+        check([(x["kind"], x["file"]) for x in run()["problems"]] == [("unparseable", ARD_AT)], "an open fence is said once, an ADR template is not: %r" % run()["problems"])
 
         # no team knowledge base
         commit(sp, dict({p: None for p in SPECS if p.startswith("architecture/")}))
         out = run()
-        check(out.get("team") is False and [u["ids"] for u in out["unharvested"]] == [["ACME-17-AD%d" % n for n in range(1, 9)]] and [p for p in out["problems"] if p["kind"] not in ("ledger", "open-fence")] == [], "no_team_kb: %r" % out["problems"])
+        check(out.get("team") is False and [u["ids"] for u in out["unharvested"]] == [["ACME-17-AD%d" % n for n in range(1, 9)]] and [p for p in out["problems"] if p["kind"] not in ("ledger", "unparseable")] == [], "no_team_kb: %r" % out["problems"])
         code, _, err = cli("--specs", sp, "--specs-ref", "nope", "--arch", ar, "--arch-ref", "main", "--collect")
         check(code == 2 and err.count("\n") == 1, "bad_ref")
 
