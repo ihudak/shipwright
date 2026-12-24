@@ -330,9 +330,10 @@ none
   obligation beyond binding the ones the image draws — either half left out where its list is empty
   — `yields [BR#3]`, `illustrates [BR#6]` — or `accounted for — <the operator's answer>` where it
   does neither, the answer's substance and never an option's label: `accounted for — they hold no
-  obligation` where the operator picked that option at `/brd-intake` Phase 3, or their own words
+  obligation` where the operator picked that option at `/brd-intake` Phase 3, their own words
   where they typed an answer to the same effect in the harness's free-text option
-  (`workflows-core:escalation-rules` §0). **The account is kept in the inventory's `accounts:` map
+  (`workflows-core:escalation-rules` §0), or `accounted for — not checked` for an image that was not
+  read and that nobody has checked. **The account is kept in the inventory's `accounts:` map
   (§2), and this line only shows it**: Phase 5 writes it from that map's entry for the image, and
   nothing reads an account back off this line — so an account survives a re-run only where §2's
   carry rule keeps the entry — and, where `brd-reader` returned `EMPTY`, nothing is put to the
@@ -453,25 +454,34 @@ anchor into that file is written, and, for a file with no heading at all, which 
 that file's path relative to `brd/` alone. **An image is keyed** by its path relative to `brd/`, as
 its section in `brd/brd-figures.md` is headed. The value is the account's substance, never an
 option's label: `they hold no obligation`, or the operator's own words where they typed an answer to
-that effect. **Key and value are double-quoted YAML strings**, so a `"` inside either is written
+that effect; or, for an image that was not read and that nobody has checked, `not checked`, with
+` — ` and the operator's words after it where they typed any. **Key and value are double-quoted YAML strings**, so a `"` inside either is written
 `\"` and a `\` is written `\\` — the example above carries one — and nothing else in them is
 escaped. `/brd-intake` Phase 3 writes the map with the rows, in the same act as `captured:`, and
-nothing else writes it: an entry for every item that run accounted for, asked or carried, and every
+nothing else writes it, save that its Phase 2.5 takes out the entry of an image an earlier run could
+not read and this one has: an entry for every item that run accounted for, asked or carried, and every
 entry already on file for an item in a file that run did not capture, kept as it stands; an item
 that now holds or illustrates a row has no entry. **A later run carries an item's account, and does
 not ask again, only where its Phase 2 recorded the item's file unchanged** — the file a section sits
-in, or the image itself — and the item still holds or illustrates no row — save an image that run
-read for the first time, its section having recorded a failed read: its entry is dropped, and it is
-asked about afresh; a section of the document
+in, or the image itself — and the item still holds or illustrates no row; a section of the document
 is judged by the document's own state, against `document:` as above. **Every write of the map drops
-the entry of every item in a file Phase 2 recorded replaced, and of every image that run read for the
-first time**, save one that run asked afresh — the
+the entry of every item in a file Phase 2 recorded replaced**, save one that run asked afresh — the
 write after the coverage step, and the one relation 1's stop makes before anything is asked
 (`commands/brd-intake.md` Phase 3) — so an account the operator gave about a file's earlier bytes
-never stands beside a `captured:` entry recording its new ones, nor one given for a picture nobody had
-read beside its transcription. An image's *Rows* line shows its
+never stands beside a `captured:` entry recording its new ones. **An account given for a picture
+nobody had read goes before its transcription is written** (`commands/brd-intake.md` Phase 2.5), so
+the two never stand together, whatever ends the run after that. An image's *Rows* line shows its
 account (§1.2) and is never where one is read from. A slice's inventory carries no `accounts:`
 either, for the reason above.
+
+**`not checked` says that what the picture states is in no row, never that it states nothing**, and
+each later reader takes it so. A later intake carries it as it carries any account, and its Final
+report names the picture every time. There being no row, `/brd-split` has nothing of it to allocate,
+and `/prd-ground` and `/brd-interview`, which work from rows, neither ground nor ask anything about
+it. `/brd-package` puts it to the one party who can still say: each slice's prompt
+names the picture as one nobody on the delivery side could read (`commands/brd-package.md`,
+*Part 11*). A copy of the picture that can be read, and a `/brd-intake` run over it, give what it
+holds its rows.
 
 **`quoted:` records which rows came from a span the operator quoted**, so a later run can tell a row
 the coverage step created from one the reader extracted and later stopped returning. **It records a
@@ -799,7 +809,9 @@ it came from (§2), and the note's `<item>` — the customer's lead-in or an anc
 cell — would stand in the bundle where the plugin-free scan reads the plugin's own writing, so a
 `§` in it would stop the package (`references/bundle-packaging.md` §6.3). A write that adds a row
 to a slice's inventory or withdraws one copies its notes again by the same test, so a note never
-outlives a row it names there.
+outlives a row it names there. Where a `/brd-intake` re-run over a revised document changes a row the
+slice claims, `/brd-split`'s reconcile step copies it again, and writes `source:` again where the
+document came under another name (`commands/brd-split.md` Phase 4 Step 3).
 **"Its parent" is literal and unambiguous**: nesting is capped at one level
 (`workflows-core:addressing` §6), so a slice's parent is always the BRD that owns the source
 document — there is no chain to walk and no case in which the named parent holds neither.

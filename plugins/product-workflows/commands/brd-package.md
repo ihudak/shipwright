@@ -803,7 +803,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     wrote, save step 11's same-dated scratch.
 
     **Resolve `brd/source/<basename>`, `brd/brd-defect-log.md` and — where it exists —
-    `brd/brd-figures.md` here too**, even though, step 12's scan aside, no
+    `brd/brd-figures.md` here too**, even though, step 12's scan and the prompt's part 11 aside, no
     phase before *Assemble the bundle* reads their *content*: all three go into the bundle (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md`
     §1.1) — where that phase reads the figures file's sections to choose which images ship, and runs
     its scans over every copy (rules 7–8) — and on a **slice** none is in this folder at all — each
@@ -1432,7 +1432,7 @@ so does each part's own text below.
 | 8 | What could still move | the prerequisites resolved above, every live `conditional_on` position, a `[VD#n]` or a `[CD#n]`, and open `conditional_on` assumption (D20), every live position applied from another BRD's decision (`applied_from`), and every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its name, and the inlined schema | the D13 rule, the `Package reviewed` line, and `render-schema` below |
-| 11 | What this session cannot settle | the ledger, the prerequisites, every `out-of-scope` `[CDF#n]`, and the review's own limits |
+| 11 | What this session cannot settle | the ledger, the prerequisites, every `out-of-scope` `[CDF#n]`, every picture nobody checked, and the review's own limits |
 
 **No fixed sentence this command renders carries an identifier with a number in it.** Every sentence
 this command writes the same way into every package — part 1's capability line, locating instruction
@@ -1853,6 +1853,12 @@ disposed `out-of-scope`, named by id with its `statement`, under one line saying
 recorded and this engagement will not repair it. A known defect the package will not fix is a limit
 on what the package can promise, and a customer who meets it here can argue about it while the
 scope is still open — which is cheaper for both sides than meeting it after delivery.
+
+**And every image whose *Rows* line in the figures file opens `accounted for — not checked`**
+(`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2), by its bundled filename, under a sub-heading
+of its own and one line saying that nobody on our side could read these pictures of the customer's,
+so whatever they require is in no requirement of this package, and asking for each such requirement
+as a `missing` row in the review's section 4. Where there is none, say nothing of it.
 
 ### The plugin-free scan
 

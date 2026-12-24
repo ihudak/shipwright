@@ -106,8 +106,10 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   requirement at all leaves the ledger as it was.
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
   you what it found. Where anything lies outside the document's own folder it asks whether to capture
-  it; where anything is neither markdown nor an image it asks you to convert it first
-  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop*), because nothing reads such a file. A run then
+  it. Where a linked file is neither markdown nor an image, or the text refers to a picture that is in no file the run
+  can read, it names each and recommends stopping to convert it or write it out
+  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop and convert*), because nothing would read it. You can go on instead, recording that
+  none of them carries an obligation, or, typed as your answer, that nobody has checked. A run then
   asks you to confirm: *Proceed with <folder>*, which it recommends, *Use a different key or path*,
   or *Cancel*. *Use a different key or path* asks for the other one, ends the run and prints the
   command to type with it.
@@ -120,7 +122,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   `BRD_INTAKE_SOURCE_NOT_A_FILE`: the document is captured only as the file it is, never through a
   link. **Its pictures must be image files the markdown links**, since those are the ones the run
   transcribes: a conversion that writes no picture files, or that writes the pictures into the text
-  itself, leaves them unread. For a Word document,
+  itself, leaves them unread, as does a picture on the web, and the run says so before it copies anything. For a Word document,
   `pandoc orders.docx -t gfm --extract-media=. -o orders-brd.md` writes the pictures out beside the
   text and links them.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
@@ -291,7 +293,11 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   shown the text it is checked against, one obligation to a quote and as many quotes as the item
   binds; each is checked against the source word for word and becomes a row of its own. A quote the
   source does not hold is never written through: the item's question comes back with it, so you can
-  quote again, record that it holds nothing, or stop. Every account is kept in the inventory — an
+  quote again, record that it holds nothing, or stop. **A picture the run could not read has nothing to
+  quote**, so its question tells you to open it, recommends no answer, and offers *They hold no
+  obligation*, *Not checked* or *Cancel*. *Not checked* keeps it from passing for a picture that requires
+  nothing: this run's report and each later intake's name it, and so does the prompt [`/brd-package`](brd-package.md)
+  sends your customer. Every account is kept in the inventory — an
   image's also shown on its line in the figures file — so a re-run over an unchanged file does not
   ask about the same section or image again, while a changed file's accounts, and that of an image read for the first time, are asked afresh. On a
   first intake the rows are numbered once, after the last read and any row a quote added, in reading
