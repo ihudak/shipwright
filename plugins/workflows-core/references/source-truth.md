@@ -448,7 +448,7 @@ the next discrepancy: the code does not do what the published text will say,
 the bug-report draft (§7.5) records the defect, and the release — and the
 publication of what this run writes — must be held until it is fixed. The
 warning is repeated where the hold must be seen (§7.5, *A `document-as-spec`
-gap holds the release*). A row whose code could not be read takes §7.7's
+gap holds the release*). A row whose Code cell reads `(not verifiable)` takes §7.7's
 array in this one's place.
 
 ### 7.4 Record decisions
