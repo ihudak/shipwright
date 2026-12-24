@@ -11,7 +11,7 @@ Say what an architecture repository has to change so that it states what has bee
 ## Inputs
 
 - `arch_root` — absolute path of the architecture repository, on its clean default branch.
-- `items_file` — the JSON your caller's script wrote: `items` (each `n`, `kind`, `source`, `text`, `path`, `line`, `cited_in`, `prior`, `waited_for`), `stale_citations`, `moved` and `orphans`. `waited_for` is set on an item that waited for an accepted ADR to be superseded, which now is, by `successor` where it names one, or was refused, by the ADRs in `rejected`: hold it against what is accepted today.
+- `items_file` — the JSON your caller's script wrote: `items` (each `n`, `kind`, `source`, `text`, `path`, `line`, `cited_in`, `prior`, `waited_for`), `stale_citations`, `moved` and `orphans`. A `path` or a `cited_in` in quotes is the path between them; one that reads `a file … whose name is outside the safe class` names no file you can open. `waited_for` is set on an item that waited for an accepted ADR to be superseded, which now is, by `successor` where it names one, or was refused, by the ADRs in `rejected`: hold it against what is accepted today.
 - `numbers` — the `n` of each item to plan.
 - `specs_root`, `specs_ref` — the specs repository, and the ref its items were read at. Read a file there with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<specs_root>' show '<specs_ref>:./<path>' 2>/dev/null`, for an item's context alone.
 - `code_repos` — absolute paths of code clones, or `none`.
