@@ -83,7 +83,8 @@ raised only about the defects of a requirement the customer withdrew, to close t
   It replaces the package gate and nothing else: every other input is still read, wherever it is on
   file. A slice never interviewed is admitted too. It holds no question set and, unless
   [`/create-prd`](create-prd.md) recorded an assumption there, no `decisions.md`, so the run creates
-  the register — its header line alone — and a candidate there can answer only such an `[AS#n]`;
+  the register — its header line alone — and a candidate there can answer only such an `[AS#n]`, a
+  requirement the slice claims or one the package left out;
   any other goes to a human rather than being frozen. The run refuses the flag (`BRD_RECONCILE_SENT_REDUNDANT`) where a handed-off
   package already exists, rather than admitting a second answer to what the customer saw.
 
@@ -119,7 +120,9 @@ record that a sentence of prose was read into it by an agent.
 - A reason nobody gave is **never supplied**. A row confirmed or corrected with `reason: not stated`
   cannot be frozen as `decided` by anyone in the run, and a correction takes a reason — or an answer
   outside the options put — only as the customer's own words, copied out of the returned review, never
-  ones the operator writes, and never a reason that only restates the answer.
+  ones the operator writes, and never a reason that only restates the answer. Where the customer
+  corrects, drops or adds a requirement, or rejects one of your decisions, their own row is the reason:
+  it is quoted whole, and no other is asked for.
 - **Contract mode infers nothing either.** You supply the document, the place in it and the passage, verbatim, and name the option it chooses; the run shows the record as it will be written, and nothing is written until you confirm it. The passage is the customer's own words, and it is the record's whole `argumentation` — the customer's ground for the answer, which only an amendment to their document changes — so no reason is supplied there either.
 
 ## How it runs
@@ -149,7 +152,7 @@ flowchart TD
 
 In contract mode Phases 2, 3 and 4 give way to the contract walk, after Phase 1: the walk confirms each answer, the contract-answer record is written and handed off, and Phases 5 to 15 run on what it confirmed. No reader is dispatched there.
 
-`customer-review-reader` is dispatched once, on the detection chain. `workflows-core:impl-maintenance` runs in the
+`customer-review-reader` is dispatched once, on the Opus chain, since a correction or a rejection it missed would be in no list; in a review that follows the schema the run counts the rows of sections 4 and 6 itself and shows any it passed over. `workflows-core:impl-maintenance` runs in the
 terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. No other subagent is dispatched.
 
 **The register keeps its lineage record**: the run never re-stamps `decisions.md`. It freezes the customer's answers and never re-reads a decision against the grounding, so the record `/brd-interview` wrote — naming the grounding those decisions were taken against — stands, and a register this run creates stays unrecorded until `/brd-interview` stamps it. Before the customer-review reader runs, the run checks the grounding up its chain, as `/brd-interview` does, and asks where it moved, recording your answer in the register; stopping there ends the run with `BRD_RECONCILE_UPSTREAM_STALE`, and a check that cannot be made ends it with `BRD_RECONCILE_LINEAGE_FAILED`, nothing written in either case.
@@ -190,9 +193,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   is checked too, but only before the run writes into it, and what that check finds never stops the
   run (*Gates*, below).
 - **A review the reader could read.** Where `customer-review-reader` returns no decisions, no
-  required changes and no challenges, the run reads **section 2's verdict** to tell two states
-  apart: `approved` beside three empty sets is a customer who approved and asked for nothing, and is
-  recorded as the approval it is; any other verdict — or an absent one — beside three empty sets is
+  required changes, no challenges and no blockers, the run reads **section 2's verdict** to tell two states
+  apart: `approved` beside four empty sets is a customer who approved and asked for nothing, and is
+  recorded as the approval it is; any other verdict — or an absent one — beside four empty sets is
   a review contradicting itself or a parse that failed, and stops with
   `BRD_RECONCILE_EMPTY_DIGEST`.
 - **A package already handed off to the specs repo's default branch — or `--sent` in its place.**
@@ -256,9 +259,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   printing a `Landed copy:` line for one your working tree holds differently or alone; with none on
   the default branch the file is read nowhere, a log read nowhere being the absent log a BRD whose
   rounds raised no code defect has. The stale cross-reference sweep is the exception: it reads every
-  file under the parent as your working tree holds it, since what it corrects is that working copy. Another BRD's register a package proposal follows, and a
-  dependent's grounding files, are read only as the default branch holds them, as the inventory
-  is. A sibling slice's records, which decide
+  file under the parent as your working tree holds it, since what it corrects is that working copy. Another BRD's register a package proposal follows, a
+  dependent's grounding files, and the customer's document in the parent's folder, are read only as the
+  default branch holds them, as the inventory is. A sibling slice's records, which decide
   whether a withdrawal is put back, are read both as the default branch holds them and as your
   working tree does, a ground standing in either keeping the put-back from being made; and the
   sibling slices the propagation sweep takes are found in both, a sibling whose register applies
@@ -320,7 +323,7 @@ answers leave every question in a round with a terminal disposition, a closing `
 round's state being what its questions' dispositions decide, and its last `Status:` line the record
 of it.
 
-Each new `[CD#n]` copies its `evidence` from the held question's own `- **Findings:**` line, and
+Each new `[CD#n]` that answers a held question copies its `evidence` from that question's own `- **Findings:**` line, and
 nothing else in the entry — `evidence: []` where that line names no finding, never because the
 findings were written somewhere the run could not read them. It copies its `altitude` the same way,
 from what it answers — the held question's own
@@ -334,11 +337,19 @@ assumption, or answering outside the options, decides its own dependency, and wh
 carry the assumption's, the reconciliation record names that value beside it. An answer
 outside the options the question put is frozen as the customer gave it: `chosen` carries it after
 the register's one fixed marker, and `options_considered` stays as it was put — `["as assumed", "not
-as assumed"]` for an assumption, which puts no options. **An answer matching no question the package
-put is never frozen**: the operator records it for a human, quoting the customer, or rejects it —
-or, where the reader mis-matched it, names the question it does answer, which re-points it and puts
-it to the operator again on the full confirmation picker, the re-point recorded in the
-reconciliation record. A row corrected through *Correct it* is recorded there too — what the reader
+as assumed"]` for an assumption, which puts no options. **An answer that is `unmatched` —
+about something the package never stated — is never frozen**: the operator records it for a human,
+quoting the customer, or rejects it — or, where the reader mis-matched it, names what it does answer,
+which re-points it and puts it to the operator again on the picker that takes, the re-point recorded in
+the reconciliation record.
+
+**What the customer says without being asked is frozen too, once you confirm it**: a requirement they
+corrected or dropped, a decision of yours they rejected, a requirement they say the package left out.
+Such a `[CD#n]` records `as the package states` or `not as the package states`, carries the customer's
+rows as its reason, rests on no finding and belongs to no interview round. A decision of yours they
+reject is reopened, never superseded, so [`/brd-interview`](brd-interview.md) takes it again; a
+dropped requirement is rejected in the ledger; and, where a correction bears on open requirement
+defects, you are asked which of them it answers. A row corrected through *Correct it* is recorded there too — what the reader
 returned, the corrected answer and reason, and where in the review each was copied from — since
 which of the customer's sentences is their reason is a reading the run cannot test.
 
@@ -430,27 +441,27 @@ Where its propagation sweep reverts or withdraws the only answer still standing 
 slice's recorded supersession, it names that slice's run for you, once this run's handoff is merged,
 since only that run checks the row, and writes nothing there.
 
-## The three id shapes section 7 can carry
+## What a returned decision may answer
 
-A returned review's decision log answers what the package's *decisions the customer must make* part
-put to it, and that part is filled from three sources — so the parser accepts three shapes, not two.
+The reader takes decisions from every section of the review, and joins the rows that give one answer.
+Each answers one of six things, and is matched against what is on file for it.
 
-| Shape | Where it came from |
+| It answers | Where it came from |
 |---|---|
 | a `[C]` question, by its round and position | the `[C]` question set `/brd-interview` held |
 | an `[AS#n]` | every open assumption in the register |
 | an `[SR#n]` | a self-review finding `/brd-package` disposed `escalated-to-customer` |
+| a `[BR#n]` the slice claims | a row saying what the customer wants of it: section 4's `corrected` and `withdrawn`, or any other |
+| a `[VD#n]` | a row that rejects or amends one of your decisions, section 6's above all |
+| a missing requirement | section 4's `missing` rows, and any other row that says the package left one out |
 
-**The third is not an oversight to narrow away.** `/brd-package` puts an escalated finding to the
-customer under its own `[SR#n]` rather than minting a `[C]`, precisely because minting one would put
-a question to the customer that never went through the tag test. A parser accepting only the first
-two would silently drop every answer to a finding the delivery team escalated on purpose — and the
-drop would look like customer silence. A row citing none of the three is carried as `unmatched`,
-and is never frozen into a `[CD#n]` — it answers nothing the package put, so nothing records what it
-was offered or what it settles.
+`/brd-package` puts an escalated finding to the customer under its own `[SR#n]` rather than as a `[C]`,
+since a `[C]` minted for it would have skipped the tag test. A row that names a requirement by the
+customer's own number is looked up in their document. Anything else comes back `unmatched`, and is
+never frozen into a `[CD#n]`: nothing records what it settles.
 
-**All three question sets are handed to the reader**, and that is what makes the third shape
-matchable rather than merely asserted: `interview/customer-questions.md`, `decisions.md`, and the
+**The reader is handed what each is matched against**: `interview/customer-questions.md`,
+`decisions.md`, the slice's inventory, the customer's own document, and the
 `self-review-<date>.md` of the package the review answers — named by the `Package reviewed` line
 the prompt prints and the review's section 1 repeats, else by the dates section 1 gives the documents it lists, where they all name one package; where the review names a package neither way, the one package, where the run found only one; and otherwise the operator's pick — a date the review names that matches no package the run found goes to the operator, never to another package. On a re-run that finishes an interrupted reconciliation of the same review, the package that reconciliation resolved comes first. The packages are those whose dated prompts the run found in the slice's folder before it gated the package, never what the folder holds after a later switch of the checkout — the review's own handoff can reuse a branch that lacks a newer prompt. A re-run finds its own: a package an earlier run's switch took out of the folder is not among them until it is switched or merged back, and the question says so where the review names its date. Where the package the review answers is one whose prompt a switch took out of the folder, the run stops before the review is read, the review's own copy the only thing written (`BRD_RECONCILE_PACKAGE_NOT_IN_FOLDER`), naming the files the folder lacks and how to bring them back — a merge of the default branch into the branch the run stands on, where that branch was cut before the package landed, or the switch back to the branch the review's handoff left — then the re-run. A package whose prompt the run can read nowhere any more — one that was not committed as the folder held it, and has since gone from the folder — is never resolved to, even where the review names it: the operator is asked instead, and that package is named above the question and not offered. Every package numbers its escalated findings from `[SR#1]` again, so no other
 package's file is ever handed over: where the operator cannot tell either, or nothing can be resolved — no package can be read to ask about, or the interrupted reconciliation's package cannot be read here — no self-review is
@@ -561,10 +572,15 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   row goes to *what still needs a human*. A later intake keeps the corrected transcription for as
   long as the image's bytes are unchanged.
 - **Phase 4 — the confirmation gate.** No `[CD#n]` is written while any decision the reader returned
-  is unconfirmed (`BRD_RECONCILE_UNCONFIRMED`). The four values are `confirm`, `correct`, `reject` and `ask-the-customer`, and a
-  candidate answering no question the package put takes one of two instead — recorded for a human,
+  is unconfirmed (`BRD_RECONCILE_UNCONFIRMED`). The run says first how many decisions it will put, and
+  numbers them, since a walk cut short keeps nothing. Each question shows every row that gives the
+  answer, any other decision it pulls against, and what confirming it does. The four values are
+  `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
+  one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
+  once you have said whether it is one an earlier review already had taken in. An
+  `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
-  naming the question it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
+  naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
   confirmation, and a free-text answer is otherwise **normalised into those values or the candidate
   is re-asked** — never written through as another. *Reject* reads **no decision to freeze**: the
   customer declined to answer, or the row is not an answer at all (context, thanks, scheduling). It
@@ -699,7 +715,9 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   line takes the group array that recommends nothing too.
 - **Phase 4 — a reason nobody gave.** A confirmed candidate, or a corrected row, whose reason is
   `not stated` takes one of exactly two routes: ask the customer and freeze nothing, or freeze it `status: open`, which
-  puts the answer on the record and makes it unusable downstream until the reason arrives. The picker's third option, *Cancel — return to this candidate's four options*, resolves nothing: it puts the candidate back on the four-option picker, so *Correct it* can be taken there. Supplying
+  puts the answer on the record and makes it unusable downstream until the reason arrives — the second
+  for a held question alone, since nothing asks again for the reason of an assumption or an escalated
+  finding. The picker's last option, *Cancel — return to this candidate's four options*, resolves nothing: it puts the candidate back on the four-option picker, so *Correct it* can be taken there. Supplying
   the reason is not on the list — a supplied reason is the delivery team's argument recorded as the
   customer's, and it will be defended later as theirs. A held question whose `[CD#n]` is `open` for
   want of its reason **keeps** its *held for the customer* state and its round stays open, so the
@@ -909,11 +927,11 @@ only in a report.
   row still `unallocated` is named for `/brd-split` — an interviewed slice never holds one, but a
   `--sent` review of a slice never interviewed can.
 - **It never writes into another BRD's ledger, and it never mints a `[BR#n]`.** A requirement the
-  customer asked for that no `[BR#n]` covers is recorded as needing a human, naming the one route a
-  command takes — a revised source document from the customer, intaken over the root BRD with
-  [`/brd-intake`](brd-intake.md), whose read extracts it as a new `[BR#n]` at the cost of returning
-  every row of the root's ledger to `unallocated` — and otherwise leaving it to a person to take up
-  with the customer. No command logs an amendment for a requirement the inventory never held.
+  customer calls missing is taken in as a `[CD#n]`, which reaches the PRD at once but is never checked
+  against the code and is counted by nothing that counts rows; or it is recorded as needing a human,
+  naming the one route that gives it a row — a revised source document from the customer, intaken over
+  the root BRD with [`/brd-intake`](brd-intake.md), which returns every row of the root's ledger to
+  `unallocated`.
 - **It never edits `brd/source/`.** The customer's document stays immutable; an amendment stays in
   the slice's returned review it came from, which the defect's `customer-amended <SLICE-KEY> <date>`
   resolution names where one is written — not where the same review withdrew the requirement, when

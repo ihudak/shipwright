@@ -1,6 +1,6 @@
 ---
 name: customer-review-reader
-description: Reads a returned customer review of a BRD package in two modes — schema mode parses a file written against the customer review schema; free-text mode drafts that same schema from prose and emits every inferred decision as an unconfirmed candidate. Never promotes an inference to a customer decision. Read-only. Model tier assigned by the caller per the model-routing policy (no fixed pin).
+description: Reads a returned customer review of a BRD package in two modes — schema mode parses a file written against the customer review schema; free-text mode drafts that same schema from prose and emits every inferred decision as an unconfirmed candidate. Never promotes an inference to a customer decision. Read-only. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain).
 tools: ["Read", "Glob", "Grep"]
 ---
 
@@ -189,7 +189,7 @@ finding.
 
    **Join before you count.** Rows on one target that give the same answer are one decision, its reason every reason its rows state, each as written. A row on nothing the package asks, whose content is the review's answer to a question, an assumption or an escalated `[SR#n]`, the one row citing the other, joins that decision's `rows`, whatever record it stands under. Where it says something no answer of the review holds, it is a decision on its own record, and `cites` names the answer. What section 2, 3 or 11 sums up, and a section-12 row that carries out what another row decides, joins nothing; what one of them alone says is a decision like any row's. Two rows on one target that differ stay two decisions, each naming the other in `conflict`; so do two decisions on different targets that cannot both hold.
 
-   **A requirement with no row in section 4 is neither unanswered nor a departure**: a package asks for no row on one the customer has settled. In schema mode, name each row of `package.inventory` that section 4 leaves out in `notes`, and conclude nothing from it.
+   **A requirement with no row in section 4 is neither unanswered nor a departure**: a package asks for no row on one the customer has settled or put off, or that waits for our answer. In schema mode, name each row of `package.inventory` that section 4 leaves out in `notes`, and conclude nothing from it.
 
    **Match what the package asks against all three shapes**, from whichever of
    `package.questions`, `package.assumptions` and `package.self_review` was supplied: a `[C]`
