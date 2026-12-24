@@ -50,7 +50,9 @@ Every work package carries a confidence grade with a stated reason, and the grad
 | Medium | −20 % / +40 % |
 | Low | −45 % / +80 %, plus a declared re-estimate gate |
 
-**Low and high are a credible range, not best and worst cases** — the document says so in as many words. Both are rendered to one decimal place of an hour, and the reviewer's comparison with the default band allows a point, or the rounding a figure carries where that is more. A band that departs from its grade's default, in either direction, carries a reason; a band narrower than the default of the grade one step above is a defect the reviewer blocks, because a Medium package priced tighter than any High package claims a precision its own grade denies.
+**Low and high are a credible range, not best and worst cases** — the document says so in as many words. Both are rendered to one decimal place of an hour, and agree with the band at that precision. A band that departs from its grade's default, in either direction, carries a reason. One narrower than the grade above allows, on either side by itself, is a defect the reviewer blocks, and so is a High band narrower than its own default, unless the package is time-boxed.
+
+**A script adds up the tables** before the review and again after the last edit, and the run hands nothing off while a figure disagrees. Each total is the sum of the figures as printed.
 
 A **Low** package always names the event that will trigger its re-estimate — a profiling result, an arriving decision, a load measurement. A wide range with a dated gate is honest; a narrow range over unprofiled work is not. Declaring the gate is mandatory at Low. Committing that no hours are spent before it fires is a separate, optional promise you attach where delivery genuinely should not begin yet — it is not something the grade imposes on its own.
 

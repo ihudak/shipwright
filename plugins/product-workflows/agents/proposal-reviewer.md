@@ -106,31 +106,30 @@ something they did not, or that the vendor decided what they did.
 
 ## 2. Arithmetic
 
-**Check 2 is the reason this agent exists, and it is the one check that cannot be delegated to
-judgement.** Re-add every column. Re-add every row. Where a section argues in a different unit —
-developer-days against an hours row, weeks against an FTE — multiply it out and compare. A figure
-that only *looks* consistent has not been checked.
+**Check 2 is the reason this agent exists.** The run adds up §4.1's tables with a script before you
+see them. The script reads nothing else: every figure in a sentence, in another table or in the
+brief is yours, and so is whether a figure is the right one. Re-add what you read; a figure that
+only *looks* consistent has not been checked. A second table of the same figures under another
+header, in a quotation or in a list is read by no script: two that differ are a **BLOCKER**.
 
-Re-derive, against §4 section 6's `[WP#n]` × role grid:
-
-- Every package-by-role cell sums to that package's own row total; every role column sums to **that
-  role's own total**, and the role totals then sum to the grand total. **Not every role column to
-  the grand total** — on any grid with more than one non-zero role that relation is false of a
-  correct table, and asserting it would file a BLOCKER against every such proposal. Re-derive all
-  three for the **Expected** column first, then, independently, for **Low** and for **High**. **The
-  Low and High columns each sum to the stated total range separately from the Expected column** — a
-  relation a reader is least likely to re-add, and exactly where a silent error survives.
-- Every package's Low–High range brackets its own Expected figure.
-- Every band in §4 section 7 matches its confidence grade's default (§6) within the tolerance §6
-  fixes — one percentage point, or the rounding the rendered figure carries where that is larger. A deviation with no stated reason is a
-  **RECOMMENDATION**; a band narrower than the default of the grade one step above is a **BLOCKER**
-  (§6) — both under that same tolerance.
-- Every FTE figure in §4 sections 10–11 reconciles to hours ÷ weeks ÷ hours-per-week, the last two
-  taken from the profile's `calendar.hours_per_week` and the schedule's own week count.
-- **Any section arguing in a different unit reconciles to the row it feeds** — a section 22
-  reconciliation argued in developer-days against §4 section 6's hours row, a schedule argued in
-  weeks against an FTE figure — is exactly where an unchecked figure hides; multiply it out rather
-  than reading it as consistent because it sits nearby.
+- The hours table, sampled: two rows and two columns of your choice add up as printed, and so do the
+  totals of Expected, Low and High. There are no role cells for Low and High: add the package
+  figures and compare them with the total. One that does not add up means the script was not run
+  after the last edit: a **BLOCKER**, saying so.
+- Every band off its grade's default has its reason in section 7 (§6): a missing one is a
+  **RECOMMENDATION**. A band narrower on either side than §6 allows is a **BLOCKER**; the reason of a
+  High one says that the package is time-boxed.
+- **The bridge** (§8): baseline, drivers, the rest and any line the operator set add up to the
+  Expected total, the rest says what it is, and a middle package whose hours exceed its share of the
+  baseline and its drivers says why.
+- **The weeks** (§8): no week asks more of a role than the profile gives, each package's weeks
+  follow from its slowest role, and peak concurrency is the largest number of people in any one
+  week. A figure called an average is the hours ÷ the weeks ÷ `calendar.hours_per_week`; test it to
+  the rounding shown, and test as an average only what the text calls one.
+- Every figure in prose is the table's: section 10's hours, section 18's levers with their ranges, a
+  share given in per cent, a sum in developer-days.
+- **Any section arguing in another unit** — section 22 in developer-days against an hours row — is
+  multiplied out against the row it feeds.
 - *(Umbrella runs only — the same folder-kind test as check 9.)* **The umbrella's own totals
   reconcile to its included slice rows plus its own named adjustments** (§14) — never a bare sum of
   the slice rows. The umbrella carries one row per included slice (hours, range, tier, confidence) plus

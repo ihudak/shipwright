@@ -67,7 +67,8 @@ not a phase and never a prerequisite for building anything.
 for `/brd-proposal` — so the traceability section is relative links that resolve rather than names a
 reader must go and find.
 
-**Both artifacts open with a header block carrying the readiness tier beside the date.** A reader is
+**Both artifacts open, under their frontmatter (§4), with a header block carrying the readiness tier
+beside the date.** A reader is
 never handed a number without being told what grade of evidence stands behind it.
 
 **A revision archives its predecessor before overwriting it**, following the canonical-plus-archived
@@ -98,22 +99,26 @@ a package is carried as the package's **title**, never as its identifier.
 
 ## 4. `proposal.md` — the section set
 
-In this order. Two sections are conditional and are marked; every other section renders at every
+`proposal.md` opens with frontmatter: `kind: proposal`, `key`, `title`, `date`,
+`readiness_tier: <n> · <name>`, `engagement_model`, and `revision_of`, `none` on a first revision.
+`proposal-brief.md` opens with the same, `kind: proposal-brief`.
+
+The sections, in this order. Two sections are conditional and are marked; every other section renders at every
 tier, and a section with nothing to say says so rather than being omitted.
 
 | # | Section | Notes |
 |---|---|---|
 | 1 | Header block | tier, date, `revision_of` where one exists, the engagement model from the profile |
 | 2 | Scope | what is being estimated, in the customer's own terms |
-| 3 | The naive baseline | §8 — mandatory at every tier, and printed before the drivers |
-| 4 | Cost drivers | the `[ED#n]` table; at tier 1 an explicit statement that the drivers are **not known** |
+| 3 | The naive baseline | §8 — mandatory at every tier, and printed before the drivers, its table as §4.1 fixes it |
+| 4 | Cost drivers | the `[ED#n]` table, as §4.1 fixes it; at tier 1, in its place, an explicit statement that the drivers are **not known** — **and under the table, or under that statement, the bridge (§8)** |
 | 5 | Work packages | the `[WP#n]` set — §7 |
-| 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions |
-| 7 | Confidence and range | per package, with a stated reason; §6 |
+| 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions, its table as §4.1 fixes it |
+| 7 | Confidence and range | per package, with a stated reason (§6), its table as §4.1 fixes it |
 | 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
 | 9 | Delivery approach | how the packages sequence into deliverable increments |
 | 10 | Team composition | roles and counts, from the profile |
-| 11 | Indicative schedule | with peak concurrency, never a sum of FTEs |
+| 11 | Indicative schedule | with peak concurrency, never a sum of FTEs; its table as §4.1 fixes it, its weeks as §8 reaches them |
 | 12 | Assumptions | |
 | 13 | Dependencies | including everything §8's open-items sweep produced |
 | 14 | Risks | |
@@ -130,6 +135,42 @@ tier, and a section with nothing to say says so rather than being omitted.
 **After the last section that renders comes the `priced-against` record (§15)** — on a slice's
 proposal and an umbrella's alike. It is machine data in an HTML comment, not a section: it is counted
 against neither this set nor §10's, carries no prose, and is never reviewed for content.
+
+### 4.1 The tables a script adds up
+
+`figures` (§15.3) reads the tables below and adds them up, so their form is fixed: the header row to the
+letter, and one table of each in the document. Every other table is the run's own.
+
+| Table | Section | Its columns |
+|---|---|---|
+| baseline | 3 | `Requirement`, `Face-value reading`, `Hours` |
+| drivers | 4 | `Driver`, `What it is`, `Evidence`, `Packages and hours`, `Hours` — not at tier 1, where no driver is known |
+| hours | 6 | `Package`, one column for each role of the profile, by its `id` in capitals, `Expected`, `Low`, `High` |
+| grades | 7 | `Package`, `Confidence`, `Band`, `Range (hours)`, `Reason` |
+| weeks | 11 | `Week`, `Packages`, the same role columns, `Hours` |
+
+- Each table ends with a total row, whose first cell is `**Total**`. In it *Confidence*, *Band* and the
+  drivers' *Packages and hours* stay empty. No empty line stands inside a table, and one stands under it.
+- A figure is the digits 0 to 9, six at most before the point, written `5` and never `05` (`0` and `0.5`
+  are right), with at most one decimal, no unit, no sign and no separator for thousands. Low and High
+  always carry the decimal: `figures` prints a whole figure without it, so a Low, a High or an end of a
+  range it prints as `30` is written `30.0`. A role with nothing in a package reads `0`.
+- A row opens with its id: `[WP#n] <title>` in the hours table, `[WP#n]` in the grades, `[ED#n]` in the
+  drivers.
+- *Packages and hours* reads `[WP#2] 18, [WP#4] 4`. A band reads `−20 % / +40 %`, a range `30.4 – 53.2`,
+  a role's cell of a week `20 (0.67 FTE)`. A role with no hours in a week reads `0` or `0 (0.00 FTE)`,
+  and a week is its number alone. Every space in these forms is an ordinary one, the one before `%` too.
+- A role's column is its `id` in capitals: letters, digits, spaces and `_ . & / + -`.
+- A cell is written by `references/brd-format.md` §2.3's encoding: a literal `|` as `\|`, a line break as
+  `<br>`, one space on each side.
+- **A package that is gone stays, marked**: its row reads `[WP#n] Withdrawn` in the hours table, its
+  other cells empty, and `Withdrawn` as its *Confidence* with the cause as its *Reason*. A driver that is
+  gone reads `[ED#n] Withdrawn` with the cause under *What it is*. Neither is in any sum.
+
+**A total is the sum of the figures as printed.** Every figure is rounded once, halves up, to one decimal
+(an FTE to two), and computed with `decimal`, never with binary floating point: 45 hours at −15 % is
+38.25, printed 38.3. So three Low packages of 13, 29 and 15 hours print lows of 7.2, 16.0 and 8.3, and
+their total is 31.5, not the 31.4 that 57 hours would give.
 
 ## 5. Readiness tiers, and the ceiling each puts on confidence
 
@@ -251,21 +292,21 @@ of the grade it left, which is drift no author notices and no reader can see.
 **Severity, because a deviation is not one thing:**
 
 - a deviation with **no stated reason** is a **recommendation**;
-- a band **narrower than the default of the grade one step above** is a **BLOCKER** — a Medium
-  package priced tighter than any High package claims precision its own grade denies, and no reason
-  rescues that.
+- a band **narrower, on either side by itself, than the default of the grade one step above** is a
+  **BLOCKER** — a Medium package priced tighter than any High package claims precision its own grade
+  denies, and no reason rescues that. No grade stands above High, so its own default is its floor, on
+  each side: narrower is a **BLOCKER** there too, unless the reason says that the package is time-boxed,
+  its hours fixed beforehand.
 
-**Low and High are rendered to one decimal place of an hour**, so a band edge sits at most 0.05 h
-from its exact value. **Both comparisons carry a tolerance of
-one percentage point, or the rounding a rendered figure actually carries where that is larger** —
-50 ÷ the package's expected hours, in points, for a figure rendered in whole hours, as a proposal
-written before this precision rule, an anchor revision among them, may carry: on a 38 h package
-that is 1.3 points (a −20 % edge of 30.4 h rendered as 30 h reads −21.05 %). The band is measured
-against the Expected figure as rendered. Without the tolerance the rule fires on arithmetic rather
-than on judgement.
+**Low and High are rendered to one decimal place of an hour.** `figures` (§15.3) compares the band a
+package prints with its grade's default, side by side as printed, and its Low and High with that band,
+worked out from the Expected figure as printed and rounded to the precision they are printed in. So a
+proposal written before this precision rule, an anchor revision among them, may carry whole hours: on a
+38 h package a −20 % edge of 30.4 h printed as 30 h agrees with its band.
 
-**Confidence is stated per package with a reason, and the document says in as many words that the low
-and high figures describe a credible range rather than best and worst cases.**
+**Confidence is stated per package with a reason, and the document says in as many words that the low and
+high figures describe a credible range rather than best and worst cases.** No document gives one grade to
+a whole slice or a whole proposal: `figures` prints the hours behind each grade.
 
 ## 7. Work packages
 
@@ -349,11 +390,32 @@ grounding was the first draft of this rule and it was wrong — in the source en
 roughly a tenth of the estimate cited four decisions and no code, and was the single row the customer
 was most likely to recognise as theirs.
 
-**Hours per package and role** are derived from the requirement count and kind inside the package, the
-drivers touching it, and the profile's productivity basis and hours-per-developer-day. **QA effort is
-sized from the authored test-case count at tier 4 and from a stated ratio below it, and the document
-says which of the two it used** — a ratio silently replaced by a count is a change of basis a reader
-is entitled to see.
+**A package's Expected hours are three parts**: its requirements at face value, which is its share of the
+naive baseline; what each driver adds to it, which the driver table says; and the rest, said in words.
+The rest is discovery and design, and what of test, UAT and release no baseline line and no driver
+accounts for; in any other package it is nothing, or says what it is, and at tier 1, where no driver is
+known, it reads *not evidenced*. The hours are the run's own estimate on the profile's productivity
+basis: no rate per requirement stands behind them. **Section 4 prints the bridge under the drivers**: the
+baseline, the drivers' total, the rest with what it is, and the Expected total. The three add up to it.
+
+**The operator may correct a package's hours where they are shown, once in a run and before anything is
+written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here that is not the
+run's own, so the bridge names it on a line of its own, added to the three:
+`Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`. The package's Low and High follow from its
+band. A re-run carries the correction forward with the package until the operator takes it back.
+
+**QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
+the document says which of the two it used** — a ratio silently replaced by a count is a change of basis
+a reader is entitled to see.
+
+**The weeks follow from the hours.** In one week a role gives `count` × `share` ×
+`calendar.hours_per_week` hours, `count` and `share` being 1 where the profile names none, save that a
+role marked `part_time` states its `share`. A package lasts as long as its slowest role: that role's
+hours in it ÷ what the role gives in a week. No week asks more of a role than it gives. The people in a
+week are, for each role with hours in it, those hours ÷ (`share` × `calendar.hours_per_week`), rounded
+up; **peak concurrency** is the largest such sum of any week. An FTE in the week table is the role's
+hours that week ÷ `calendar.hours_per_week`. A figure over several weeks is an average, and is called
+one.
 
 **A package graded Low carries a declared re-estimate gate naming its trigger event** — a profiling
 result, an arriving decision, a load measurement. A wide range with a dated gate is an honest artifact;
@@ -668,10 +730,11 @@ and the proposal reads stale.
 
 ### 15.3 The script, and who runs what
 
-**One bundled script computes, writes and compares the record, and nothing else does**:
+**One bundled script computes, writes and compares the record and adds up the tables, and nothing else
+does**:
 `${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py`, Python standard library only, self-tested in CI.
-Enumerating §15.1, listing what the default branch holds, hashing, sorting and parsing are exactly
-what a run re-deriving them from prose gets subtly wrong, so **no run computes, copies or edits an id
+Enumerating §15.1, listing what the default branch holds, hashing, sorting, parsing and adding up are
+exactly what a run re-deriving them from prose gets subtly wrong, so **no run computes, copies or edits an id
 itself**, and no run enumerates the copies it reads.
 
 | Subcommand | What it does | Run by |
@@ -682,6 +745,7 @@ itself**, and no run enumerates the copies it reads.
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
 | `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phase 11 |
+| `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High | `/prd-proposal` Phases 4 and 9 |
 
 `check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
 umbrella's adding the `included` and `excluded` slices its record names, `stale_slices` (each included
@@ -696,7 +760,7 @@ differs and its own record reads current at the commit — a re-priced proposal 
 `commands/brd-proposal.md` Phases 3 and 12 and `commands/prd-proposal.md` Phase 11 name to land
 rather than to price again; `unread` where a filter driver covers it, so that whether it differs
 cannot be told, and its record is the commit's or does not read current there; or `other`. **Exit 0 whenever it ran**: a stale or
-recordless proposal is a result, not a failure. **With `--ref`, the record read is the one the
+recordless proposal is a result, not a failure, and so is one whose figures disagree. **With `--ref`, the record read is the one the
 commit holds at the proposal's path** — `reason: no-record` where it holds none — since that is the
 copy a reader rolls up or a sibling's offer weighs; `--working-copy` reads the proposal a run wrote
 and has not handed off. **The script runs no program the repository's configuration
