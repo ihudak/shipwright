@@ -652,10 +652,10 @@ def owner_repo(url, resolve_alias=True, ssh_config=None):
     <resolve_alias> is false, as specs-repo-git §2.1's <docs-repo-slug> requires. A slug that is not
     OWNER/REPO gives owner_repo null; name is the same derivation unvalidated, null only where the
     slug is empty — specs-repo-git §2.1's <docs-repo-slug> source, which a gh-only check must not
-    change. Every field is null, so no text of a credential is printed, where the URL, its scheme
+    change. A <scheme>:// URL is read up to its first ? or #, since a query can hold a token. Every field is null, so no text of a credential is printed, where the URL, its scheme
     stripped, holds an @ anywhere after its first / -- failing closed, since a userinfo holding a raw
     /, however many, cannot be told from a path by its text, so an @ in a path, as in
-    https://host/acme/repo@v2.git, is refused too -- and where the host, as resolved, is not empty
+    https://host/acme/repo@v2.git, is refused too, as one in a query is -- and where the host, as resolved, is not empty
     and is outside a class: specs-repo-git §3.2's host class (_KEYSCAN_HOST) where the alias is
     resolved, a label (_LABEL) where it is not. A local path (_local_url) takes neither refusal. Every
     field is null too where the URL holds a line break, which the rule's sed reads line by line.
@@ -667,6 +667,10 @@ def owner_repo(url, resolve_alias=True, ssh_config=None):
     rest = _SCHEME.sub("", url, count=1)
     if not local and "@" in rest.partition("/")[2]:
         return nulls
+    if not local and _SCHEME.match(url):  # a query, which can hold a token, is no part of the repository's name
+        rest, asked = re.fullmatch(r"([^?#]*)(.*)", rest, re.DOTALL).groups()
+        if "@" in asked:  # what stands before it can be a password's own text
+            return nulls
     host = re.sub(r"[:/].*$", "", _USER.sub("", rest, count=1), count=1)
     slug = _USER.sub("", rest, count=1)
     slug = re.sub(r"^[^/:]+(:[0-9]+)?[/:]", "", slug, count=1)
@@ -771,7 +775,8 @@ def redact_url(url):
     its text (https://host/acme/repo@v2.git keeps https://v2.git, and so two repositories whose paths end in the same
     text after an @ give one value, the accepted cost) -- save an ssh:// URL (ASCII case aside) whose one @ follows a
     plain login name, letters, digits, ., _ and -, which keeps it, as an scp-like URL keeps its user, and a file:///
-    URL, whose authority is empty, kept whole. A path -- one opening with /, ./ or ../, one holding no :, or one with a
+    URL, whose authority is empty, kept whole. Everything from its first ? or # goes too, since a query can hold a token
+    (?private_token=…), and where an @ follows that, everything after ://, since the @ can be the token's own. A path -- one opening with /, ./ or ../, one holding no :, or one with a
     / before its first : -- carries no credential and is kept whole. A <transport>::<address> keeps its transport and
     redacts its address. An scp-like [<user>@]<host>:<path> keeps its user, an SSH login name, which authenticates
     nothing, where that is a plain login name and no @ follows its first :, and otherwise loses everything through its
@@ -779,10 +784,12 @@ def redact_url(url):
     runs, and two releases, compare equal."""
     scheme = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", url)
     if scheme and url[:8].lower() != "file:///":
-        rest = url[scheme.end():]
+        rest, query = re.fullmatch(r"([^?#]*)(.*)", url[scheme.end():], re.DOTALL).groups()
+        if "@" in query:
+            return url[:scheme.end()]
         user, at, after = rest.partition("@")
         if url[:6].lower() == "ssh://" and at and "@" not in after and re.fullmatch(r"[A-Za-z0-9._-]+", user):
-            return url
+            return url[:scheme.end()] + rest
         return url[:scheme.end()] + rest.rpartition("@")[2]
     transport = re.match(r"[A-Za-z0-9][A-Za-z0-9+.-]*::", url)
     if transport:
@@ -803,7 +810,7 @@ redact_text = sb.redact_text
 # The line a run prints where it finds origin's URL as an earlier release recorded it, user part and all
 # (session-hygiene §6's credential line, character for character; the selftest fails where they differ): <file> is the
 # file it was found in. run-folder.py and dev-workflows' run-state.py hold the same text.
-CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
+CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part or its query, which can be a "
                    "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
                    "rotate it, and remove it from the history of every repository it was pushed to.")
 

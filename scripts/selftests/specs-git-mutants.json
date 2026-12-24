@@ -4430,5 +4430,53 @@
     "old": "        here = os.access(os.path.join(root, text(git(root, \"rev-parse\", \"--git-path\", \"objects\"))), os.W_OK)",
     "new": "        here = True",
     "fails": "i_partial_note_land_mount:"
+  },
+  {
+    "id": "redact_url_query",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "re.fullmatch(r\"([^?#]*)(.*)\", url[scheme.end():], re.DOTALL).groups()",
+    "new": "(url[scheme.end():], \"\")",
+    "fails": "redact-url: 'https://git.example.com/org/repo.git?private_token=FAKE0000' gives"
+  },
+  {
+    "id": "redact_url_query_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if \"@\" in query:",
+    "new": "        if False:",
+    "fails": "redact-url: 'https://usr7:p?FAKE0000@git.example.com/r.git' gives"
+  },
+  {
+    "id": "owner_repo_query",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        rest, asked = re.fullmatch(r\"([^?#]*)(.*)\", rest, re.DOTALL).groups()",
+    "new": "        asked = \"\"",
+    "fails": "owner-repo: https://github.com/acme/docs.git?private_token=FAKE0000's"
+  },
+  {
+    "id": "redact_text_query",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "once(re.sub(r\"\\S+\", query, text), cut)",
+    "new": "once(text, cut)",
+    "fails": "redact-text: \"fatal: unable to access 'https://git.example.com/o/s.git?private_token=FAKE0000/': 403\" gives"
+  },
+  {
+    "id": "redact_text_query_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if \"@\" in asked:",
+    "new": "        if False:",
+    "fails": "redact-text: \"fatal: 'https://git.example.com/s.git?token=tok/en@FAKE0000&x=1' not found\" gives"
+  },
+  {
+    "id": "owner_repo_query_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if \"@\" in asked:  # what stands before it can be a password's own text",
+    "new": "        if False:",
+    "fails": "owner-repo: https://usr7:FAKE#0000@git.example.com/acme/docs.git's"
   }
 ]

@@ -5,13 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.107.2] — 2026-12-24
+## [3.107.3] — 2026-12-24
 
 With `workflows-core` 1.135.0; nothing breaks where one side lags.
 
 ### Changed
 
 - **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
+
+## [3.107.2] — 2026-12-24
+
+With `workflows-core` 1.134.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL is no longer kept in a run folder's record**, where the specs repository's origin names the folder's run. `run-folder.py` strips it as it strips a user part; a record an earlier release wrote is found and rewritten.
 
 ## [3.107.1] — 2026-12-24
 

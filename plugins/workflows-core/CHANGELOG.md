@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.135.0] — 2026-12-24
 
-With `dev-workflows` 4.77.0, `docs-workflows` 1.60.0, `product-workflows` 3.107.2 and `security-workflows` 0.13.30. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.78.0, `docs-workflows` 1.60.0, `product-workflows` 3.107.3 and `security-workflows` 0.13.32. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -31,6 +31,15 @@ With `dev-workflows` 4.77.0, `docs-workflows` 1.60.0, `product-workflows` 3.107.
 ### Changed
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
+
+## [1.134.1] — 2026-12-24
+
+With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL is no longer printed or kept.** An origin such as `https://host/owner/repo.git?private_token=…` went whole through the rule that strips credentials, which knew the user part alone. So the token stood in the `Environment:` line, in session files, in a docs profile's recorded origins, in a run folder's record and in the git messages the scripts quote, and as part of the repository's name in a `gh` call, which then failed. Everything from the first `?` or `#` of such a URL now goes, and where an `@` follows it, all but the scheme. **Where an origin of yours holds a token so, rotate it**: a session file or a profile with it may have been committed.
+- A GitLab page for a new merge request keeps its query, which names the branch and holds no credential.
 
 ## [1.134.0] — 2026-12-24
 
