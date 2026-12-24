@@ -1,6 +1,6 @@
 ---
 name: architecture-grounder
-description: "Read-only architecture grounding for /create-ard, /specify and /design. From an architecture repository (radar, standards, principles, patterns, accepted ADRs), the team's harvested decisions and its caller's weakness_classes JSON, returns a bounded digest: arch_references (what settles or constrains the work, quoted and linked) and arch_challenges (a contradicted decision or standard, a hold or retire ring, an unlisted technology, a known-weakness). Never writes, fetches or pulls; never opens a security register; advisory only. Model tier assigned by the caller per the model-routing policy."
+description: "Read-only architecture grounding for /create-ard, /specify, /update-spec and /design. From an architecture repository (radar, standards, principles, patterns, accepted ADRs), the team's harvested decisions and its caller's weakness_classes JSON, returns a bounded digest: arch_references (what settles or constrains the work, quoted and linked) and arch_challenges (a contradicted decision or standard, a hold or retire ring, an unlisted technology, a known-weakness). Never writes, fetches or pulls; never opens a security register; advisory only. Model tier assigned by the caller."
 tools: ["Read", "Glob", "Grep", "Bash"]
 ---
 

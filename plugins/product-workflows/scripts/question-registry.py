@@ -55,7 +55,7 @@ decision other than sent-on-unreviewed; retagged without tag and reason, or to t
 without text; proposed without answer; a merge across tags, into a question that is not open, or of a
 carried question; a drop of a carried question; a reopen of a carried question or of one already open; a
 carry of a question that is not open or not tag C; a rank of an unknown, carried or not open question, or a rank that is not a whole number from 0; init over an
-existing registry; a Q or an event that does not match the shape above.
+existing registry; a Q or an event that does not match the shape above; any of it that is not UTF-8 text.
 
 Exit 0: it ran. Exit 3: it refused the caller's input, which it can rebuild and send once more. Exit 2: the
 registry is absent, unreadable or invalid (a state no column holds, a missing field), or cannot be written.
@@ -314,6 +314,21 @@ def _load(path):
             "questions": questions}
 
 
+def _encodable(text, what):
+    """Refuses a text no UTF-8 file can hold: half of a surrogate pair, which a JSON \\u escape can carry."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise InputRefused("%s holds a character that is not UTF-8 text" % what)
+
+
+def _stdin():
+    try:
+        return sys.stdin.read()
+    except UnicodeDecodeError:
+        raise InputRefused("standard input is not UTF-8 text")
+
+
 def _parse_stdin(text, what):
     try:
         data = json.loads(text)
@@ -321,6 +336,7 @@ def _parse_stdin(text, what):
         raise InputRefused("standard input is not JSON: %s" % e)
     if not isinstance(data, dict):
         raise InputRefused("standard input is not one JSON object holding %s" % what)
+    _encodable(json.dumps(data, ensure_ascii=False), "standard input")
     return data
 
 
@@ -640,22 +656,25 @@ def main(argv):
         return 3 if e.code else 0
     try:
         c, path = args.command, args.registry
+        for name, value in vars(args).items():
+            if name != "registry" and isinstance(value, str):
+                _encodable(value, "an argument")
         if c == "init":
-            print(json.dumps(init(path, sys.stdin.read())))
+            print(json.dumps(init(path, _stdin())))
         elif c == "add":
-            print(json.dumps(add(path, sys.stdin.read())))
+            print(json.dumps(add(path, _stdin())))
         elif c == "merge":
             print(json.dumps(merge(path, args.into, args.sources, args.reason, args.sitting)))
         elif c == "drop":
             print(json.dumps(drop(path, args.qid, args.reason, args.sitting)))
         elif c == "record":
-            print(json.dumps(record(path, sys.stdin.read(), args.sitting)))
+            print(json.dumps(record(path, _stdin(), args.sitting)))
         elif c == "reopen":
             print("".join(q + "\n" for q in reopen(path, args.qid, args.follows)), end="")
         elif c == "carry":
             print(json.dumps(carry(path, args.qid)))
         elif c == "rank":
-            print(json.dumps(rank(path, sys.stdin.read())))
+            print(json.dumps(rank(path, _stdin())))
         elif c == "next":
             print("".join(q + "\n" for q in next_qids(path, args.limit)), end="")
         elif c == "sitting-list":
@@ -1297,6 +1316,38 @@ def case_every_write_waits_for_the_lock(tmp):
     st = _state(tmp)
     assert (st["1/1"]["state"], st["1/2"]["rank"], st["1/4"]["state"], st["1/5"]["state"], st["1/7"]["state"]) == \
         ("deferred", 3, "merged", "dropped", "open") and st["2/1"]["carried"] and "3/1" in st, st
+
+
+def case_text_no_utf_8_holds_is_the_callers_input_refused(tmp):
+    _init(tmp, [_q("1/1"), _q("1/2")])
+    before = _get(tmp)
+    half = "a\ud800b"  # half of a pair: what a JSON \u escape can carry, and what a byte that is no UTF-8 is read as
+    for command, extra, stdin in (
+            ("record", ["--sitting", "1"], json.dumps({"qid": "1/1", "event": "answered", "decision": "[VD#1]", "answer": half})),
+            ("record", ["--sitting", "1"], '{"qid": "1/1", "event": "deferred", "reason": "%s"}' % half),
+            ("add", [], json.dumps({"questions": [_q("1/3", text=half)]})),
+            ("drop", ["--qid", "1/1", "--reason", half], ""),
+            ("merge", ["--into", "1/1", "--from", "1/2", "--reason", half], "")):
+        code, out, err = _run(tmp, command, extra, stdin)
+        _unchanged(tmp, before, code)
+        assert "not UTF-8" in err, (command, err)
+    os.remove(_reg(tmp))
+    code, _out, err = _run(tmp, "init", stdin=json.dumps({"budget": 5, "questions": [_q("1/1", text=half)]}))
+    assert code == 3 and "not UTF-8" in err and not os.path.exists(_reg(tmp)), (code, err)
+    _init(tmp, [_q("1/1")])
+    before, real = _get(tmp), sys.stdin
+    for errors in ("strict", "surrogateescape"):  # a byte that is no UTF-8, however this Python reads its input
+        for argv, text in ((["init"], b'{"budget": 5, "questions": [], "x": "\xff"}'), (["add"], b'{"questions": [], "x": "\xff"}'),
+                           (["record", "--sitting", "1"], b'{"qid": "1/1", "event": "deferred", "reason": "\xff"}'),
+                           (["rank"], b'{"\xff": 1}')):
+            sys.stdin, err = io.TextIOWrapper(io.BytesIO(text), encoding="utf-8", errors=errors), io.StringIO()
+            try:
+                with contextlib.redirect_stderr(err):
+                    code = main(argv + ["--registry", _reg(tmp)])
+            finally:
+                sys.stdin = real
+            _unchanged(tmp, before, code)
+            assert "not UTF-8" in err.getvalue(), (argv, errors, err.getvalue())
 
 
 def case_no_lock_no_write(tmp):

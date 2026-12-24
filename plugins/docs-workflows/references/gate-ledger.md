@@ -68,7 +68,8 @@ gate_ledger:
   - gate: <registry id from §4>
     phase: "<the phase that owns it>"
     outcome: RAN | DEGRADED | FAILED | UNAVAILABLE | SKIPPED_BY_USER | NOT_APPLICABLE
-    mechanism: <what actually executed; omitted when nothing did>
+    mechanism: <what actually executed; omitted when nothing did; on a `style_check` row at RAN, then each linter
+                that was found and gave no result, with the reason>
     not_run:                                        # DEGRADED, or FAILED with a degraded or declined part (§2); non-empty
       - mechanism: <the primary mechanism that did not run>
         reason:    <why>

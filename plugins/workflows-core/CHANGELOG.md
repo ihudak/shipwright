@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.150.0] — 2026-12-24
+
+Install with `product-workflows` 3.114.0: beside an older `workflows-core`, a note that its `/brd-split` renews makes `/brd-interview` and `/brd-reconcile` recommend a new grounding run that changes nothing. None of it has been run live.
+
+### Fixed
+
+- **Where you give a folder as `@<path>`, the commands a run prints for it carry that path.** The key would stop the next run where two folders share it.
+- A renewed note on a repeated requirement puts no slice's grounding out of date.
+
 ## [1.149.0] — 2026-12-24
 
 With `product-workflows` 3.113.0 and `dev-workflows` 4.81.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.

@@ -22,7 +22,7 @@ repos:                                 # one entry per repository of the audited
         classification: present | partial | absent | error
         evidence:
           - { path: <relative to repo root, at commit>, lines: [<optional>], symbols: [<optional>], note: <one line> }
-        gap_summary: <present when classification is partial or absent>
+        gap_summary: <present when classification is partial or absent, save from the clone that holds the documentation, whose return the caller filters>
         error:       <present when classification is error>
 
 specs_inventory:                       # the caller's read of $SPECS_PATH; the `decision` and `release` kinds come from here and from nowhere else

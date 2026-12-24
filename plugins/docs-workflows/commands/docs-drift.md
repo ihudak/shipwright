@@ -140,7 +140,7 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
 One Bash call, with an `--id '<unit-id>'` for each unit id given:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" compare --repo '<top>' --work '<work>' --today "$(date +%F)" > '<work>/compare.json' && python3 -I -X utf8 -c 'import json, sys; print("read:", *[p["k"] for p in json.load(open(sys.argv[1], encoding="utf-8"))["pages"] if p["state"] == "read"])' '<work>/compare.json'
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drift-compare.py" compare --repo '<top>' --work '<work>' --today "$(date +%F)" >| '<work>/compare.json' && python3 -I -X utf8 -c 'import json, sys; print("read:", *[p["k"] for p in json.load(open(sys.argv[1], encoding="utf-8"))["pages"] if p["state"] == "read"])' '<work>/compare.json'
 ```
 
 Exit 0 prints one line, `read:` and the number `<k>` of each page the reader is to read, at most 20. Anything else stops: `DOCS_DRIFT_COMPARE: drift-compare.py compare: <its line> — mend what that names, and run /docs-workflows:docs-drift again; a sources.json it names is this run's own file, which the next run writes afresh.` Then take the stop route. Never read `compare.json` yourself: the report says what it holds.
