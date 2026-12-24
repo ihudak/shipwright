@@ -233,7 +233,7 @@ Fixed an issue where the **GET account audits** endpoint of the Account Manageme
 - Lead with **customer value**, present tense; mention a previous limitation only as a subordinate
   clause or a later sentence.
 - **Write no link the source does not give, and never invent a URL.** The page that documents the
-  feature often has no address yet when the note is drafted, so the note carries no link to it, and the
+  feature often has no address yet when the note is drafted, so this command adds none, and the
   command's report says to add one when the note is published.
 - Editorial hierarchy — lead with the new or recommended path; demote a deprecated, legacy, or
   manual-only option to a trailing sentence or a `> Note:` line, never an equal peer.
