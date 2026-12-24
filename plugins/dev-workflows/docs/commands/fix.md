@@ -76,7 +76,7 @@ In order, the first three before any repository is read:
 
 ### Phase 1 — What to fix
 
-The run's **items** are numbered in the order found, each with its source, symptom, located cause (or *to locate*), expected behaviour and seam. A keyed run reads back the open follow-ups addressed to this unit and repository and takes only the queued code defects: a `/conformance` line that matches the `effect:` of a `fix-code` entry in the unit's own record (or, on an Epic, its PRD folder's), and a `/security-workflows:scan` line whose finding is `fixing`. Every other open line is printed as `Not taken — /fix fixes only queued code defects`, and `/fix` builds nothing from it; those are left for `/implement`. A scan item that names a patch starts from it. A description, an `@<file>`'s text and a ticket each add an item, or one per distinct bug the text plainly names. A keyed run with nothing queued asks for a description or `cancel`.
+The run's **items** are numbered in the order found, each with its source, symptom, located cause (or *to locate*), expected behaviour and seam. A keyed run reads back the open follow-ups addressed to this unit and repository and takes only the queued code defects: a `/conformance` line that matches the `effect:` of a `fix-code` entry in the unit's own record (or, on an Epic, its PRD folder's), and a `/security-workflows:scan` line whose finding is `fixing` or `fix`. A line whose defect is settled already, its conformance entry resolved or its finding closed, ruled on or waiting for a decision, is printed as `Settled — not built`. A scan's line that agrees with no finding of the register in its number, CWE and file is printed as `Not matched — not built`, with what to correct. Every other open line is printed as `Not taken — /fix fixes only queued code defects`, and is left for `/implement`. `/fix` builds nothing from any of them. A scan item that names a patch starts from it. A description, an `@<file>`'s text and a ticket each add an item, or one per distinct bug the text plainly names. A keyed run with nothing queued asks for a description or `cancel`.
 
 ### Phase 1b — Locate
 
@@ -136,9 +136,11 @@ Skipped under `--no-commit`. Otherwise `finish-code-branch` commits **prompt-fre
 
 Keyed runs only, and only where Phase 8 committed. One `## <YYYY-MM-DD> — /fix` block is appended to the unit folder's `implementation.md` — refs only (`repo`, `branch`, `base`, `commit`, `pushed`, `at`), append-only — which `/ready`, `/docs-workflows:document` and the Epic picker read as they read a block of `/implement`'s. A keyless run, a `--no-commit` run, a run whose commit did not land and a stop write none.
 
+Then the run ticks the follow-up of each fix it committed, `- [ ]` to `- [x]`, so that no later run takes it up as new work. A fix no commit holds, and an item handed over or dropped, keeps its open line. The tick says that the change was made, never that the defect is closed: [who closes it, and what happens where it did not hold](../reference/follow-ups.md#a-ticked-follow-up).
+
 ### Phase 10 — Report and tail
 
-The `## Fix Report`: `### Fixed`, `### Regression tests` (each with its red and green result), `### Review`, `### Suite`, `### Branch / PR`, `### Deferred items`, `### Assumptions & limitations` and `### Next step`. The next step is guidance only: `/dev-workflows:conformance <KEY>` where a conformance item was fixed, whose next run withdraws what it resolved, or where the review set aside a contradiction no item caused; `/security-workflows:scan <repo> --verify-fixes` where a scan item was fixed, which closes a finding on evidence; each `/dev-workflows:implement` command for an item handed over or dropped; otherwise the pull request's review and merge. Then maintenance (`impl-maintenance`, or `defect-reporter` under `--skip-feedback`), follow-ups for changes another code repository needs, the cost entry, the resume pointer on a keyed run, the removal of the run's temporary files, and the terminal commit of the session artifacts, whose `Specs repo:` line is the run's last output. An *Untrusted-content notices* section appears where an agent relayed any.
+The `## Fix Report`: `### Fixed`, `### Regression tests` (each with its red and green result), `### Review`, `### Suite`, `### Branch / PR`, `### Deferred items`, `### Assumptions & limitations` and `### Next step`. The next step is guidance only: `/dev-workflows:conformance <KEY>` where a conformance item was fixed, whose next run marks resolved what the code now satisfies and asks again for what it does not, or where the review set aside a contradiction no item caused; `/security-workflows:scan <repo> --verify-fixes`, once the pull request has merged, where a scan item was fixed: it closes a finding on evidence, and before the merge it has nothing to verify and stops; each `/dev-workflows:implement` command for an item handed over or dropped; otherwise the pull request's review and merge. Then maintenance (`impl-maintenance`, or `defect-reporter` under `--skip-feedback`), follow-ups for changes another code repository needs, the cost entry, the resume pointer on a keyed run, the removal of the run's temporary files, and the terminal commit of the session artifacts, whose `Specs repo:` line is the run's last output. An *Untrusted-content notices* section appears where an agent relayed any.
 
 ## When a fix is not small
 
@@ -171,7 +173,7 @@ The orchestrator writes no source code: it applies a patch, strips a probe, capt
 - **Nothing the run wrote runs before the review clears:** before the first edit only the repro and the baseline, on the working tree; probes only in a scratch checkout of `HEAD`.
 - **The Opus `code-review`, triaged**, in three rounds, then the cap question, before any test of the fix.
 - **Delivered work only:** a keyed run never writes a unit's first block.
-- **`/fix` closes nothing:** it ticks no follow-up and changes no security register. `/conformance` and `/security-workflows:scan --verify-fixes` close what it fixed.
+- **`/fix` closes nothing:** it ticks the follow-up of each fix it committed, which says only that the change was made, and changes no security register. `/conformance` and `/security-workflows:scan --verify-fixes` close what it fixed, or ask for it again.
 
 ## Stopping
 
@@ -185,7 +187,7 @@ Every stop takes the refusal tail: the session cost (unless `--skip-costs`) and 
 
 - [Workflow overview](../workflow.md) — where this command sits among the plugin's others.
 - [`/implement`](implement.md) — the heavier path a fix that is not small is handed to, and the source of the discipline `/fix` keeps.
-- [`/conformance`](conformance.md) — queues the *fix the code* items a keyed `/fix` takes, and closes what it fixed.
+- [`/conformance`](conformance.md) — queues the *fix the code* items a keyed `/fix` takes, and closes what it fixed or asks for it again.
 - [Follow-ups](../reference/follow-ups.md) — the lines a keyed run reads back.
 - [Commit convention](../reference/commit-convention.md) — the `[<key>]` subject and `Work-Item:` trailer.
 - [Session cost](../reference/session-cost.md) — the `implementation` entry.
