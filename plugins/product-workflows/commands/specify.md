@@ -1056,7 +1056,7 @@ derived, resolved or gated, and Phase 4 dispatches no `code-scanner`.
    folder's — `prd_dir`'s — `grounding/baselines.md` instead**, which already records repository → pinned commit for
    every repo `/product-workflows:prd-ground` read, plus the Phase 2 themes. That is a stronger starting
    set than a theme guess, and the rest of this phase treats it identically — step 3 resolves each
-   entry against the slug map and step 4's soft gate handles one that is not mounted. A finding's
+   entry against the slug map, asking about one that is not mounted. A finding's
    evidence stays cited at the commit that finding is pinned to
    (`workflows-core:grounding-format` §2), which is not necessarily the commit
    Phase 4's scan reads; where the two differ, say so rather than silently re-dating the claim. If the
@@ -1071,18 +1071,21 @@ derived, resolved or gated, and Phase 4 dispatches no `code-scanner`.
    `$REPOS_PATH` where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0) — run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`), one command, so origin's URL never reaches the run's output: it prints that clone's slug, `workflows-core:components` §1's — the URL's last path segment, what follows its last `/`, `:` or `@` once a trailing `/` and then `.git` are stripped. Skip directories with no `.git`
    or where it prints nothing — no `origin`, a call that fails or times out, or a URL holding a line break. Where `arch_grounding: ON`, mark the clone that is `arch_toplevel` `architecture repository — scanned without refresh`: Phase 4 scans it, where a theme resolves to it, with refresh off.
 
-3. **Resolve each candidate against the map.** One match → use it. An ambiguous slug (multiple
-   matches) or zero matches both escalate per the `Repo unresolved (zero matches) — /epics` rule in
-   `workflows-core:escalation-rules`:
+3. **Resolve each candidate against the map.** One match → use it. Two or more → the repository is
+   cloned more than once: ask which clone to scan, each option one clone's absolute path, two to four
+   of them, and past four the first three and *Another clone (you'll be prompted for its path)*, as
+   `workflows-core:epic-picker` *The cap* says: `choices: ["<clone 1>", "<clone 2>"]`. No match →
+   escalate per the `Repo unresolved (zero matches) — /epics` rule in
+   `workflows-core:escalation-rules`, a clone given by path being scanned wherever it lies:
    ```
    choices: ["Skip and continue without this repo's scan", "I'll clone it — wait", "Cancel", "Specify a different absolute path for this repo (you'll be prompted)"]
    ```
 
-4. **Cross-check mounted status — soft gate.** A resolved repo slug that is not actually mounted under
-   `$REPOS_PATH` does NOT hard-block `/specify` the way an unresolved slug does above. Instead: record
+4. **A repository skipped is a recorded gap — the soft gate.** For each repository step 3's *Skip and
+   continue without this repo's scan* left out, record
    a feasibility `- [ ]` open question in `_session.md` (e.g. "Cannot ground <theme> — `<repo-slug>` is
-   not mounted; feasibility unverified"), report the gap to the user now, and **PROCEED** to Phase 4
-   with the remaining mounted repos. Describe the missing capability and why it matters — the
+   not mounted; feasibility unverified"), which Phase 5 carries into the stage it bears on, report the gap to the user now, and **PROCEED** to Phase 4
+   with the repositories step 3 resolved. Describe the missing capability and why it matters — the
    specification cannot name or link an unmounted repo's code, so any claim resting on it stays an
    open question until the repo is mounted and `/specify` is re-invoked (Phase 5 keeps `_session.md`
    current, so the run is resumable).
@@ -1095,7 +1098,7 @@ Where Phase 1 step 4 took *Proceed without code scan*, dispatch no `code-scanner
 and architecture grounding below still run.
 
 Spawn `code-scanner` instances in **batches of up to 4 concurrent agents** per Agent message, on the
-mounted candidates resolved in Phase 3. Wait for each batch before spawning the next. This is
+clones Phase 3 resolved. Wait for each batch before spawning the next. This is
 deliberately a **light** scan relative to `/epics`' — grounding for feasibility and to avoid
 contradicting existing behaviour, not a full reuse audit.
 
