@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.77.0] — 2026-12-24
+
+GIT-READ-CONFIG, the prose of this plugin. Works with any `workflows-core` that carries the inert read (1.127.0 on); 1.134.0 documents the `changes` form the commands use.
+
+### Security
+
+- **SECURITY: the git reads the commands and agents spell run no program the repository's configuration names.** A plain `git status`, `git log`, `git diff` or `git diff-tree` in a repository that came with its own `.git/config` — an unpacked archive, a shared folder — runs its file-system monitor, filter, text converter, gpg or hook. `/conformance`, `/design`, `/fix`, `/implement`, `/ready`, `/upgrade` and `/vuln`, `code-writer`, `interface-designer` and the code handoff now make each such read through `scripts/git-read.py`, and say in one paragraph, *Git reads*, that a read of the run's own choosing goes the same way. Writes keep the repository's hooks and filters: a commit, a stash, the snapshot before a CVE or component and the revert to it.
+- **SECURITY: no message of git's about the specs repository is printed or left on screen.** In a partial clone of it, a read whose fetch failed printed `origin`'s URL, with any credential in it. Each such read now discards git's message, and the run says in its own words that git could not read the file.
+
+### Fixed
+
+- **An edit made in the second in which git last wrote its index, and which kept the file's size, no longer goes missing from the diff a review reads.** The copy of the index the capture works on had a newer time than the index, by which git tells such an edit.
+
+### Changed
+
+- **The diff a review reads has one capture**, *The review-diff capture* in `references/context-management.md`; until now fifteen places each carried a copy of the command. It shows the same files, new files and renames as before, over the whole repository, and names ahead of the diff what it cannot show: a submodule changed inside, and a file git-lfs or another filter covers, which is shown as it stands on disk. The agents that read the diff read those files themselves. A capture that fails stops the step in place of handing over an empty diff.
+- **A tree is no longer called clean, or a file unchanged or absent, because a read failed.** `/fix`, `/implement` and `/upgrade` stop where the changed paths cannot be read; the commit leaves the work uncommitted, saying so, where it has to name each path and cannot list them; `/ready` and `/conformance` tell a record or a document git could not read from one the default branch does not hold.
+- **A file git-lfs covers that was written since git last looked at it counts as changed** where a command tests the tree, though it may hold nothing new, since the test runs no filter. The run marks it as in doubt, and a `git status` of your own settles it.
+- `/fix`'s search for leftover probes reads new files too.
+
 ## [4.76.5] — 2026-12-24
 
 With `workflows-core` 1.134.0; nothing breaks where one side lags.
