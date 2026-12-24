@@ -892,8 +892,9 @@ Every command of the BRD-to-PRD route ends its final report with exactly one lin
 `/brd-*` commands of that route, and `/prd-ground`'s too on `route: brd`, which cites this section
 for the format — so the ledger's state is visible without opening the file or running anything else.
 **The glob is not the test, and this sentence used to read as though it were**: `/brd-proposal`
-matches `/brd-*` without being a phase of the route, reads a container's ledger only to compute the
-coverage statement inside the document it writes, and prints no line here.
+matches `/brd-*` without being a phase of the route, reads a container's ledger and its slices' only
+to compute the coverage statement inside the document it writes, by its own counts
+(`references/proposal-format.md` §14), and prints no line here.
 
 ```
 ledger: <N> requirements — <covered> covered, <deferred> deferred, <rejected> rejected, <unallocated> unallocated, <unresolved> unresolved (<delegated> delegated, <not-built> not built)
