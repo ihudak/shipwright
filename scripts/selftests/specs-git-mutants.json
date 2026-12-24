@@ -4160,14 +4160,6 @@
     "fails": "i_filter_register:"
   },
   {
-    "id": "bring_no_haves",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "_NO_HAVES = (\"-c\", \"fetch.negotiationAlgorithm=noop\")  # told what the clone has, a server leaves out what it takes to be there",
-    "new": "_NO_HAVES = ()",
-    "fails": "i_bring_many: blob:none"
-  },
-  {
     "id": "i_filter_told",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -4181,7 +4173,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
     "new": "                                or told.get(p, [None])[0] == t and head != told[p][1]):",
-    "fails": "i_filter_told_early:"
+    "fails": "i_filter_told_other:"
   },
   {
     "id": "i_filter_stranded",
@@ -4261,7 +4253,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND):",
     "new": "    if True:",
-    "fails": "i_filter_command:"
+    "fails": "i_filter_command_quoted:"
   },
   {
     "id": "i_filter_command_git",

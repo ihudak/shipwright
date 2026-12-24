@@ -1519,7 +1519,7 @@ def selftest(groups=None):
                   "committed.\n"
                   "Fix:      git -C \"%s\" switch main\n"
                   "If ignored: the artifacts stay in your working tree, and the first run after you switch back commits "
-                  "them." % r.path)
+                  "them, or says why it cannot." % r.path)
         check(got.get("print") == [env_line(r.path), want, not_run(checked_out(r))] and got.get("guard") == "G2",
               "m_g2: on session/ab itself its own variant, then the closing put-back's refusal (%r)" % got)
         r, env = mode_world("m-g2-no-identity", initials=None)
@@ -2036,7 +2036,7 @@ def selftest(groups=None):
                 + origin_clause
                 + unsettled % ("x.md", "x.md") + unsettled % ("y.md", "y.md")
                 + "; once a copy left out is the branch's version with your own entries added after it, in the line "
-                  "endings your checkout gives the file, the next run commits it, and an edit or removal of an entry the "
+                  "endings your checkout gives the file, the next run commits it, or says why it cannot, and an edit or removal of an entry the "
                   "branch your specs checkout stands on holds can then be made again; until then lift will not discard it, "
                   "so each move of the specs checkout is skipped"
                 + "; your local main still holds 2 commit(s) origin refused, whose files are on session/ab now — to drop "
@@ -21247,7 +21247,7 @@ def selftest(groups=None):
         # on a read: loc.unread naming the ref, never none; its read, run, fetches what was missing, and locate then
         # finds the folder
         def unread():
-            for flt, name, where in (("blob:none", "blob", "branch"), ("tree:0", "tree", "default")):
+            for flt, name, where in (("blob:none", "blob", "branch"), ("tree:0", "tree", "branch"), ("tree:0", "own", "default")):
                 r, env = lworld("ur-" + name)
                 subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
                 subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowAnySHA1InWant", "true"], check=True)
@@ -21264,6 +21264,10 @@ def selftest(groups=None):
                     ref = "origin/main"
                 penv = dict(env, SPECS_PATH=pc)
                 got = loc(penv, "--key", "ACME-1")
+                if name == "own":  # what locate's own fetch of <default> brings is not lacked
+                    say("loc_unread_own: a tree:0 clone, the folder on origin's default branch: the fetch locate makes brings "
+                        "its trees, and it is found", (got.get("where") == "default" and got.get("unread") == [], "%r" % got))
+                    continue
                 pv = V(p, **{"<SPECS_PATH>": pc})
                 printed = got.get("print") or [""]
                 fixed = ren("loc.unread", dict(pv, **{"<ref list>": lines.Shown(ref), "<git's first line>": "X"}))
@@ -31054,6 +31058,10 @@ exit 3
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
         check(got.get("unsettled") == [fu], "i_filter_told_early: a copy nobody committed is taken (%r)" % got)
         c.git("commit", "-q", "-m", "by hand", "--", fu)
+        c.write(fu, "- [ ] neither\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [fu], "i_filter_told_other: another copy than the one committed by hand is taken (%r)" % got)
+        c.git("restore", "--", fu)
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
         check(got.get("unsettled") == [] and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
               "i_filter_told: the user's own commit of it is not taken (%r)" % got)
@@ -31540,9 +31548,10 @@ exit 3
             subprocess.run(["git", "clone", "-q", *([] if whole else ["--filter=blob:none"]), "file://" + up.path, conf], check=True)
             if whole:
                 subprocess.run(["git", "-C", conf, "remote", "add", "other", "file://" + up.path], check=True)
-                subprocess.run(["git", "-C", conf, "config", "remote.other.promisor", "true"], check=True)
             up.write(fb, "- [ ] one\n- [ ] %d\n" % whole)
             up.commit_all("more")
+            if whole:  # which leaves it without what the commits hold, though origin is no promisor of its
+                subprocess.run(["git", "-C", conf, "fetch", "-q", "--filter=blob:none", "other"], check=True)
             subprocess.run(["git", "-C", conf, "fetch", "-q", "origin"], check=True)
             if not whole:
                 subprocess.run(["git", "-C", conf, "config", "--unset", "remote.origin.partialclonefilter"], check=True)
