@@ -64,7 +64,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read   # actions/checkout; no step writes to the repository or uses the token
+  contents: read   # actions/checkout; no step writes to the repository
 
 jobs:
   validate:
