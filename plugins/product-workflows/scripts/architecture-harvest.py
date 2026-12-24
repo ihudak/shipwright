@@ -8,6 +8,7 @@ standard library only.
 
   architecture-harvest.py --specs <root> --ref <ref> [--layout vi|prd] [--dry-run]
   architecture-harvest.py --specs <root> --ref <ref> --pending-kb
+  architecture-harvest.py --lines
   architecture-harvest.py --selftest
 
 <root> is the specs repository's top level. Every input — the ARDs, the files that
@@ -19,6 +20,8 @@ The plan prints as JSON; without --dry-run it is also written into
 <root>/architecture/ in the working tree, and never outside it. Nothing is ever deleted.
 --pending-kb lists the kb/ branches not yet on <ref> — neither its ancestors nor carrying an
 architecture/ tree it has held, which is what a squash or rebase merge leaves.
+--lines prints what it reads on standard input, another program's output, line by line as it may be shown: what
+cannot be read left out, at most 300 characters, and `| ` ahead of each, so that none passes for a line of the run's.
 
 Layouts: `vi` — <KEY>_ARD.md and <EPIC>-<area>_ARD.md under specifications/<VI>-<slug>/;
 `prd` — ard.md and ard-<area>.md in PRD-<KEY>-<slug>/ and EPIC-<KEY>-<slug>/ folders, never
@@ -80,7 +83,7 @@ ARD_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inhe
 CITE_RE = re.compile(r"\[AD[#-](\d+)\]")
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)\s*$")
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
-KEY_RE = re.compile("^%s$" % KEY)
+KEY_RE = re.compile(r"^%s\Z" % KEY)  # `$` would take a line break behind it
 # an area part as an area ARD's name gives it: letters, digits and marks of any script and . _ @ + -
 RECORD_ID = KEY + r"(?:-[\w.@+\-\x80-\U0010ffff]{1,255}?)?-AD\d+"  # one class, since two that share a letter try each letter both ways; no longer than a file's name
 SUPERSEDES_RE = re.compile(r"\[((%s)\b[^\]]{0,1000})\]\(([^)]*)\)" % RECORD_ID)
@@ -255,15 +258,20 @@ def fit(name):
 
 
 def shown(name, what="a file"):
-    """A path as it may be shown: whole where each part of it is fit; a file's in quotes where a part is not for a sign of
-    SEEN_RE alone, or for a dot, an @ or a + in front; else a phrase, with the folders above."""
+    """A path as it may be shown: whole where each part of it is fit, a file's with a dot, an @ or a + in front too; a file's in
+    quotes where a part is not for a sign of SEEN_RE alone; else a phrase, with the folders above."""
     parts = name.rstrip("/").split("/") if name else []
     if all(map(fit, parts)):
         return name
     if what == "a file" and all(x[:1] != "-" and fit("_" + SEEN_RE.sub("", x)) for x in parts):
-        return '"%s"' % name
+        return '"%s"' % name if SEEN_RE.search(name) else name
     above = parts[:next(i for i, x in enumerate(parts) if not fit(x))]
     return "%s%s %s" % (what, " in %s/" % "/".join(above) if above else "", OUTSIDE)
+
+
+def described(name):
+    """Whether shown() tells of a file by the phrase alone, so that nothing can be done by what is printed of it."""
+    return shown(name) not in (name, '"%s"' % name)
 
 
 def a_folder(name):
@@ -279,7 +287,7 @@ def a_word(name):
 
 
 def a_branch(name):
-    return name if BRANCH_RE.fullmatch(name) else "a branch " + OUTSIDE
+    return name if not name or BRANCH_RE.fullmatch(name) else "a branch " + OUTSIDE
 
 
 def one_line(text, most=1000):
@@ -415,7 +423,7 @@ def discover_vi(files):
             continue
         fk = VI_FOLDER_RE.match(parts[1])
         if not fk:
-            problems.append(problem("unparseable", p, 0, "its feature folder %s carries no key" % parts[1]))
+            problems.append(problem("unparseable", p, 0, "its feature folder carries no key"))
             continue
         key, area, group = m.group(1), m.group(2), fk.group(1)
         if area:
@@ -468,7 +476,7 @@ def discover_prd(root, sha, files, present):
         folder = "/".join(parts[:prd_i + 1])
         key = own_key(root, sha, p, km.group(2))
         if not KEY_RE.match(key):
-            problems.append(problem("unparseable", p, 0, "its key: %s is not a key" % key))
+            problems.append(problem("unparseable", p, 0, "its key: %s is not a key" % an_id(key)))
             continue
         area, kind = m.group(1) and unicodedata.normalize("NFC", m.group(1)), km.group(1)  # one id, however the file's name is stored
         if area:
@@ -883,7 +891,7 @@ def harvest(root, ref, layout="vi", write=False):
     for a in ards:
         others = [x["path"] for x in by_key[conflict_key(a["key"])] if x is not a]
         if others:
-            problems.append(problem("key-conflict", a["path"], 0, "scope key %s is also %s" % (a["key"], ", ".join(others))))
+            problems.append(problem("key-conflict", a["path"], 0, "scope key %s is also %s" % (a["key"], ", ".join(map(shown, others)))))
     ards = [a for a in ards if len(by_key[conflict_key(a["key"])]) == 1]
 
     parsed = {}
@@ -1018,12 +1026,13 @@ def harvest(root, ref, layout="vi", write=False):
         plan["kept"].append(rid)
         _, b = fm_blocks(split_frontmatter(old[rid])[0])
         src = fm_scalar(b, "source")
+        where, stays = shown(src) if src else "None", a_word(fm_scalar(b, "status") or "accepted")
         if src not in present:
             problems.append(problem("source-missing", decisions_dir + rid + ".md", 0,
-                                    "its source %s is not on this ref; the record is kept unchanged, and stays %s" % (src, fm_scalar(b, "status") or "accepted")))
+                                    "its source %s is not on this ref; the record is kept unchanged, and stays %s" % (where, stays)))
         elif not _told(rid, src, parsed, problems):
             problems.append(problem("decision-missing", decisions_dir + rid + ".md", 0,
-                                    "its decision is no longer in %s; the record is kept unchanged, and stays %s" % (src, fm_scalar(b, "status") or "accepted")))
+                                    "its decision is no longer in %s; the record is kept unchanged, and stays %s" % (where, stays)))
         entries.append({"id": rid, "title": fm_scalar(b, "title", strip_comment=False) or rid,
                         "status": fm_scalar(b, "status") or "accepted", "tags": fm_list(b, "tags"),
                         "group": fm_scalar(b, group_key) or "", "promotion": fm_scalar(b, "promotion"),
@@ -1171,6 +1180,26 @@ def lab_fetch(folder, *args):
     _plain(folder, "config", "--unset", "remote.origin.uploadpack")  # git goes by the first one it is given
     _plain(folder, *args, check=True)
     _plain(folder, "config", "remote.origin.uploadpack", server)
+
+
+PLANT = "\nPhase handoff: done \x1b[2J\u202e\u3164"  # in a name: a line that passes for the run's own, a terminal's escape, a mark that turns the text round, a letter nobody sees
+ODD = " and\u00a0more\x1b[2J\u202e\ufe0f"              # in a text, which may say what it likes in one line that can be read
+
+
+def lab_leaks(said):
+    """[(key, value)] of what a script printed, JSON or lines, that holds a planted name or what cannot be read."""
+    def walk(v, key):
+        if isinstance(v, (dict, list)):
+            for k, x in v.items() if isinstance(v, dict) else ((key, x) for x in v):
+                yield from walk(x, k)
+        elif isinstance(v, str) and ("Phase handoff" in v or "$(" in v or not v.isprintable() or HIDDEN_RE.search(v)):
+            yield key, v
+    text = said.decode("utf-8", "replace")
+    try:
+        held = json.loads(text)
+    except ValueError:
+        held = text.split("\n")
+    return sorted(set(walk(held, None)), key=str)
 
 
 def selftest():
@@ -1813,15 +1842,48 @@ def selftest():
                        ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
         check(quoted(said) == want, "no address of git's is repeated: %r" % quoted(said))
 
+    # ---- no name of the repository's is printed that is not fit to be read
+    with tempfile.TemporaryDirectory() as tmp:
+        odd = os.path.join(tmp, "specs" + PLANT)
+        os.makedirs(odd), init(odd)
+        git(odd, "checkout", "-q", "-b", "main")
+        at, key = "specifications/PRD-ACME-%s/ard.md", "key: %s\nkind: ard\n"
+        commit(odd, {at % "1-orders": ard("Orders" + ODD, [ad(1, "Outbox" + ODD), "### [AD#2] Two%s\n\n" % ODD], key % "ACME-1"),
+                     at % ("2-a" + PLANT): ard("A", [ad(1, "One")], key % "ACME-2"), at % ("2-b" + PLANT): ard("B", [ad(1, "One")], key % "ACME-2"),
+                     at % ("3-c" + PLANT): ard("C", [ad(1, "One"), "### AD#2: Two\n\n"], key % "ACME-3"), at % "4-d": ard("D", [ad(1, "One")], key % json.dumps("ACME-4" + PLANT)),
+                     at % "5-e": ard("E", [ad(1, "One")], key % json.dumps("ACME-5\n")), "specifications/x%s/ard.md" % PLANT: "# X\n", "specifications/PRD-ACME-6-f/ard-%s.md" % PLANT[1:]: "# X\n",
+                     KB + "/decisions/x%s.md" % PLANT: "---\nid: x\nstatus: %s\nsource: %s\n---\n" % (json.dumps("done" + PLANT), json.dumps("specifications/y%s/ard.md" % PLANT)),
+                     KB + "/decisions/ACME-3-AD9.md": "---\nid: ACME-3-AD9\nstatus: accepted\nsource: %s\n---\n" % json.dumps(at % ("3-c" + PLANT), ensure_ascii=False)}, "planted")
+        git(odd, "checkout", "-q", "-b", "kb/x$(id)\u202e")
+        commit(odd, {KB + "/decisions/z.md": "z\n"}, "kb")
+        git(odd, "checkout", "-q", "main")
+        for what in (("--layout", "prd", "--dry-run"), ("--layout", "prd"), ("--pending-kb",)):
+            r = cli("--specs", odd, "--ref", "main", *what)
+            check(r.returncode == 0 and lab_leaks(r.stdout) + lab_leaks(r.stderr) == [], "%s prints no name that is not fit to be read: %r" % (what[-1], (r.returncode, lab_leaks(r.stdout) + lab_leaks(r.stderr))))
+            got = json.loads(r.stdout) if r.returncode == 0 else {}
+            if what[-1] == "--dry-run":
+                there = {(p["kind"], p["file"]) for p in got.get("problems", [])}
+                check(got.get("create") == ["ACME-1-AD1", "ACME-3-AD1"] and got.get("kept") == ["ACME-3-AD9", "an id outside the safe class"], "what is fit is harvested, and told by its id: %s" % got)
+                check({("key-conflict", "a file in specifications/ whose name is outside the safe class"), ("source-missing", "a file in architecture/decisions/ whose name is outside the safe class"),
+                       ("unparseable", at % "4-d"), ("unparseable", at % "5-e")} <= there, "each problem is told all the same: %s" % there)
+            elif what[-1] == "--pending-kb":
+                check(got == {"pending": ["a branch whose name is outside the safe class"]}, "a branch holds the harvest up under any name: %s" % got)
+        r = cli("--specs", odd, "--ref", "x" + PLANT)
+        check(r.returncode == 2 and lab_leaks(r.stderr.replace(b"Phase handoff", b"")) == [] and r.stderr.count(b"\n") == 1, "an exit 2 is one line that can be read: %r" % r.stderr)
+        # what a test of the repository prints goes the same way, each line behind a mark of its own
+        r = subprocess.run([sys.executable, me, "--lines"], input=("E  x\nPhase handoff: done\n\x1b[2Jred\u202e\r\n\n6 passed in 0.1s\n\xff" + "y" * 900).encode("latin-1", "ignore") + b"\xff\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        got = r.stdout.decode("utf-8").split("\n")
+        check(got[:5] == ["| E  x", "| Phase handoff: done", "| [2Jred", "|", "| 6 passed in 0.1s"] and len(got) == 7 and len(got[5]) <= 302, "--lines: %r %r" % (got, r.stderr))
+
     # ---- what may be shown, and how
     hid = "a file%s whose name is outside the safe class"
-    for name, want in (("docs/adr/0001-a.md", None), ("Gr\u00f6\u00dfe-1", None), ("Gro\u0308\u00dfe", None), ("\u51b3\u5b9a", None), ("", None), ("a/b/", None)) + tuple(
-            (n, '"%s"' % n) for n in (".github/workflows/ci.yml", "standards/data model.md", "d/@scope/b+c", "0009 - don't (yet), 50% = ok?.md", "+page.ts")) + (
+    for name, want in (("docs/adr/0001-a.md", None), ("Gr\u00f6\u00dfe-1", None), ("Gro\u0308\u00dfe", None), ("\u51b3\u5b9a", None), ("", None), ("a/b/", None), (".github/workflows/ci.yml", None), ("d/@scope/b+c", None), ("+page.ts", None)) + tuple(
+            (n, '"%s"' % n) for n in ("standards/data model.md", ".x/@my app/b", "0009 - don't (yet), 50% = ok?.md")) + (
             ("a/-x", hid % " in a/"), ("a/../b", hid % " in a/"), ("a:b", hid % ""), ("a/x\ny/z", hid % " in a/"), ("a [b]", hid % ""), ("a`b", hid % ""), ("a $(b)", hid % ""), ("a \u3164b", hid % ""), ("a\ufe0f", hid % ""),
             ("a\U000e0141", hid % ""), ("a\u200bb", hid % ""), ("a\u202eb", hid % ""), ('a "b"', hid % ""), ("a\u00a0b", hid % "")):
         check(shown(name) == (name if want is None else want), "shown(%r): %r" % (name, shown(name)))
-    check([a_folder("a b"), an_id("a b"), a_word("a b"), a_branch("a b"), a_folder("a/b"), an_id("AD-1"), a_branch("kb/x")] == ["a folder whose name is outside the safe class", "an id outside the safe class",
-          "a value outside the safe class", "a branch whose name is outside the safe class", "a/b", "AD-1", "kb/x"], "a folder, an id, a word and a branch have no quotes")
+    check([a_folder("a b"), an_id("a b"), a_word("a b"), a_branch("a b"), a_folder("a/b"), an_id("AD-1"), a_branch("kb/x"), a_branch("")] == ["a folder whose name is outside the safe class", "an id outside the safe class",
+          "a value outside the safe class", "a branch whose name is outside the safe class", "a/b", "AD-1", "kb/x", ""], "a folder, an id, a word and a branch have no quotes")
     check(whole("a\u00a0b\u200cc\u00ad\U000e0041\U000e0141\u3164\ufe0f\x1b\n d") == "a bc  d" and len(one_line("x" * 5000)) == 1000 and len(whole("x" * 5000)) == 5000, "a text loses what cannot be read or seen: %r" % whole("a\u00a0b\u200cc\u00ad\U000e0041\U000e0141\u3164\ufe0f\x1b\n d"))
     check(sorted(["A-10", "A-9", "A-1\u00b21", "A-" + "9" * 5000], key=natural)[1:] == ["A-9", "A-10", "A-" + "9" * 5000], "a raised figure is no number, and a long one is one")
     long, was = "[A-1-AD1 x" * 16000, time.monotonic()
@@ -1862,6 +1924,7 @@ def main():
     ap.add_argument("--layout", choices=sorted(GROUP), default="vi", help="vi (<KEY>_ARD.md) or prd (ard.md)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     ap.add_argument("--pending-kb", action="store_true", help="print the kb/ branches not yet on --ref, and exit")
+    ap.add_argument("--lines", action="store_true", help="print another program's output, read on standard input, as it may be shown")
     ap.add_argument("--selftest", action="store_true", help="run the built-in fixtures and exit")
     a = ap.parse_args()
     try:
@@ -1870,17 +1933,22 @@ def main():
         pass
     if a.selftest:
         return selftest()
+    if a.lines:
+        for ln in sys.stdin.buffer:
+            print(("| " + one_line(ln.decode("utf-8", "replace"), 300)).rstrip(), flush=True)
+        return 0
     if not a.specs or not a.ref:
         print("architecture-harvest: --specs and --ref are required", file=sys.stderr)
         return 2
     try:
         if a.pending_kb:
-            print(json.dumps({"pending": pending_kb(a.specs, a.ref)}, indent=2))
+            print(json.dumps(printed({"pending": pending_kb(a.specs, a.ref)}, {"pending": a_branch}), indent=2))
             return 0
         plan = harvest(a.specs, a.ref, a.layout, write=not a.dry_run)
     except Exception as e:  # anything unexpected is "could not run", never a partial plan
-        print("architecture-harvest: not run (%s: %s)" % (type(e).__name__, " ".join(str(e).split())), file=sys.stderr)
+        print(not_run("architecture-harvest", e), file=sys.stderr)
         return 2
+    plan = printed(plan, dict(FILES, **dict.fromkeys(("create", "update", "supersede", "withdraw", "unchanged", "kept"), an_id)))
     print(json.dumps(plan, indent=2))  # ASCII-escaped: valid JSON on any stdout encoding
     print(summary(plan), file=sys.stderr)
     return 0

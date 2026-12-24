@@ -64,6 +64,14 @@ P = _load("architecture-apply")
 S, H = P.S, P.H
 Abort = H.Abort
 
+
+def _remote(name):
+    return name if name == "<an address>" or H.fit(name) else "a remote " + H.OUTSIDE
+
+
+# how each key of the output is shown, besides text; a default branch of an unfit name counts as none (read-only-repos §3)
+HOW = dict(H.FILES, **dict.fromkeys(("dirty", "unsure", "sources", "adrs", "other", "written", "kept", "same"), H.shown), **dict.fromkeys(("branch", "pending", "adding"), H.a_branch),
+           default=lambda name: name if H.BRANCH_RE.fullmatch(name) else "", remotes=_remote, source=H.whole, headings=H.whole)
 SCAFFOLD = os.path.join(os.path.dirname(HERE), "scaffold", "architecture")
 
 
@@ -349,8 +357,15 @@ def _line(lines, pattern, start=0):
     return next((n + 1 for n in range(start, len(lines)) if re.search(pattern, lines[n])), 0)
 
 
+def _loaded(load, text):
+    try:
+        return load(text)
+    except RecursionError:
+        raise ValueError("it is nested too deep to be read")
+
+
 def _json(text):
-    data = json.loads(text)
+    data = _loaded(json.loads, text)
     if not isinstance(data, dict):
         raise ValueError("it holds no object")
     return data
@@ -405,7 +420,7 @@ def _pip(line):
     egg = EGG_RE.match(line.strip())
     if egg:
         return egg.group(2).lower(), egg.group(1)
-    m = PIP_RE.match(re.sub(r"(^|\s)#.*$|\s--?[A-Za-z].*$|\\$", "", line.rstrip()).strip())
+    m = PIP_RE.match(" ".join(re.sub(r"(^|\s)#.*$|\s--?[A-Za-z].*$|\\$", "", line.rstrip()).split()))
     return (m.group(1).lower(), m.group(2).strip()) if m else None
 
 
@@ -420,7 +435,7 @@ def _requirements(text, path):
 
 def _pyproject(text, path):
     import tomllib  # Python 3.11's; without it the file is listed as unread
-    data, lines = tomllib.loads(text), text.split("\n")
+    data, lines = _loaded(tomllib.loads, text), text.split("\n")
 
     def table(*keys):
         at = data
@@ -826,7 +841,7 @@ def inventory(clones):
             bare.setdefault(what, []).append({"repo": name, "files": len(paths), "path": next(p for p in paths if p.split("/")[0] == most)})
             enough.update([] if few else [what])
     for what in sorted(bare, key=lambda w: (w not in LANGUAGES.values(), w)):
-        said = "; ".join("%s: %d file%s%s" % (p["repo"], p["files"], "s" * (p["files"] > 1), ", such as " + p["path"] if p["path"].isprintable() else "") for p in bare[what])
+        said = "; ".join("%s: %d file%s%s" % (p["repo"], p["files"], "s" * (p["files"] > 1), "" if H.described(p["path"]) else ", such as " + H.shown(p["path"])) for p in bare[what])
         out["undeclared"].append(dict({"name": what, "quadrant": "languages-frameworks" if what in LANGUAGES.values() else "platforms", "source": said, "places": bare[what]},
                                       **({} if what in enough else {"few": True})))
     found = {}
@@ -1080,7 +1095,7 @@ def selftest():
         init(os.path.join(tmp, "bare"))
         put(os.path.join(tmp, "bare"), {"a b.txt": "x"})
         got = look("bare")
-        check("commit" in got and got["commit"] is None and got["dirty"] == ["a b.txt"], "state_no_commit: %r" % got)
+        check("commit" in got and got["commit"] is None and got["dirty"] == ['"a b.txt"'], "state_no_commit: %r" % got)
         remote("unpushed", push=False)
         got = look("unpushed")
         check(got.get("origin") == "empty" and got.get("default") == "main", "state_empty_origin: %r" % got)
@@ -1663,6 +1678,54 @@ def selftest():
             ar, code, out, err = draw(entries)
             check(code == 2 and not os.path.exists(os.path.join(ar, "radar")) and "radar" not in text(ar, "index.yaml"), "radar_refuses %s: %r" % (what, out))
 
+    # --- no name of a repository's is printed that is not fit to be read
+    with tempfile.TemporaryDirectory() as tmp:
+        X, hid = H.PLANT, "a %s whose name is outside the safe class"
+        r = os.path.join(tmp, "arch")
+        init(r)
+        commit(r, {"index.yaml": "artifacts:\n", "templates/STD-template.md": "x\n", "docs/adr/0001-a%s.md" % X: "# x\n", "x%s.txt" % X: "x\n", "my notes.txt": "x\n", ".config/a.yml": "x: 1\n"})
+        git(r, "checkout", "-q", "-b", "docs/standards$(id)\u202e")
+        commit(r, {"standards/STD-A-001-x.md": "# x\n"})
+        git(r, "checkout", "-q", "main")
+        put(r, {"new%s.txt" % X: "x\n"})
+        git(r, "config", "remote.up$(id)\u202e.url", "https://h.example/o/r.git")
+        c = os.path.join(tmp, "code")
+        init(c)
+        package = json.dumps({"name": "x", "dependencies": {"laravel": "1.0", "bad" + X: "2.0"}})
+        commit(c, {"app%s/package.json" % X: package, "@scope/my app/package.json": package, "broken%s/package.json" % X: '{"x%s' % X, "img%s/Dockerfile" % X: "FROM $WHAT\n", "go%s/go.mod" % X: "x\n",
+                   "deep/package.json": "[" * 200000, "deep/pyproject.toml": "a = " + "[" * 3000, "long/requirements.txt": "x" + " " * 4000 + "a\nlaravel  >=  1.0,   <2\n",
+                   "src%s.py" % X: "x\n", ".github/workflows/a%s.yml" % X: "x: 1\n"})
+        git(c, "checkout", "-q", "-b", "trunk$(id)\u202e"), git(c, "branch", "-q", "-D", "main")
+        put(tmp, {"doc.md": "# One%s\n\nTwo%s\n===\n" % (H.ODD, H.ODD)})
+        got = {}
+        for what in (("--state", "--root", r), ("--inventory", c), ("--headings", os.path.join(tmp, "doc.md"))):
+            try:
+                p = subprocess.run([sys.executable, me, *what], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+            except subprocess.TimeoutExpired:
+                check(False, "planted_names %s takes forever" % what[0])
+                got[what[0]] = {}
+                continue
+            leaks = H.lab_leaks(p.stdout) + H.lab_leaks(p.stderr)
+            check(p.returncode == 0 and leaks == [], "planted_names %s: %r" % (what[0], (p.returncode, leaks or p.stderr[-300:])))
+            got[what[0]] = json.loads(p.stdout) if p.returncode == 0 else {}
+        s, v = got["--state"], got["--inventory"] or {"repos": [{}], "problems": [], "unread": [], "technologies": []}
+        check((s.get("branch"), s.get("default"), s.get("adding"), s.get("dirty"), s.get("remotes")) == ("main", "main", [hid % "branch"], [hid % "file"], [hid % "remote"]) and hid % "file in docs/adr/" in s.get("sources", [])
+              and {'"my notes.txt"', ".config/a.yml", hid % "file"} <= set(s.get("other", [])), "planted_names_keep_their_place: %r" % s)
+        check([d["path"] for t in v.get("technologies", []) if t["ecosystem"] == "npm" for d in t["declared"]] == ['"@scope/my app/package.json"', hid % "file"] and v["repos"][0].get("branch") == hid % "branch"
+              and {(p["kind"], p["file"]) for p in v["problems"]} >= {("unreadable", hid % "file"), ("unknown-package", hid % "file"), ("unknown-image", hid % "file")} and [u["path"] for u in v["unread"]] == [hid % "file"]
+              and {(p["file"], p["detail"]) for p in v["problems"]} >= {("deep/package.json", "it is nested too deep to be read"), ("deep/pyproject.toml", "it is nested too deep to be read")}
+              and [d["version"] for t in v["technologies"] if t["ecosystem"] == "python" for d in t["declared"]] == [">= 1.0, <2"],
+              "planted_names_in_a_clone_keep_their_place: %r" % v)
+        json.dump(v, open(os.path.join(tmp, "inv.json"), "w"))
+        json.dump({"entries": [{"pick": [t["n"] for t in v.get("technologies", []) if t["package"] == "laravel"], "name": "Laravel", "quadrant": "platforms"}]}, open(os.path.join(tmp, "p.json"), "w"))
+        code, out, err = cli("--radar", os.path.join(tmp, "p.json"), "--from", os.path.join(tmp, "inv.json"), "--root", r)
+        check(code == 0 and H.lab_leaks(text(r, "radar", "radar.yaml").encode()) == [] and json.dumps('code "@scope/my app/package.json":1')[1:-1] in text(r, "radar", "radar.yaml"), "planted_names_never_reach_the_radar: %s" % err)
+        git(r, "branch", "-q", "-m", "main", "main$(id)")
+        s = cli("--state", "--root", r)[1]
+        check((s.get("branch"), s.get("default")) == (hid % "branch", ""), "a_default_branch_of_such_a_name_is_none: %r" % s)
+        code, _, err = cli("--state", "--root", os.path.join(tmp, "no" + X))
+        check(code == 2 and err.count("\n") == 1 and H.lab_leaks(err.replace("Phase handoff", "").encode()) == [], "planted_names_on_stderr: %r" % err)
+
     print("architecture-init selftest: " + ("FAIL" if failures else "PASS"))
     for f in failures:
         print("  " + f)
@@ -1735,9 +1798,9 @@ def main():
         else:
             out = foundation(a.root, load(a.foundation), a.replace, a.ci)
     except Exception as e:  # anything unexpected is "could not run", never a partial result
-        print("architecture-init: not run (%s: %s)" % (type(e).__name__, " ".join(str(e).split())), file=sys.stderr)
+        print(H.not_run("architecture-init", e), file=sys.stderr)
         return 2
-    print(json.dumps(out, indent=2))  # ASCII-escaped: valid JSON on any stdout encoding
+    print(json.dumps(H.printed(out, HOW), indent=2))  # ASCII-escaped: valid JSON on any stdout encoding
     return 0
 
 

@@ -71,7 +71,7 @@ NEEDS_NOTE = ("declined",)
 ART_ID = r"(?:[A-Z][A-Z0-9]*-[A-Z0-9]+(?:-\w+)*|\d{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)"  # ADR-0004, STD-API-001, ADR-0007-use-postgres, 0005-use-outbox
 CATALOGS = ("index.yaml", "index.json", "catalog.yaml")
 CATALOG_ID_RE = re.compile(r"""(?m)(?:^|[\s{,-])["']?id["']?[ \t]*:[ \t]*(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"',{}\[\]#][^,}#\r\n]*?)[ \t]*(?=[,}#\r\n]|$))""")  # of an entry, in YAML or JSON
-RECORD_ID_FULL = re.compile("^%s$" % H.RECORD_ID)
+RECORD_ID_FULL = re.compile(r"^%s\Z" % H.RECORD_ID)
 PROMOTED_TO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")  # an ADR's or standard's id, or its file stem
 RECORD_IDS = re.compile(r"(?<![\w-])(%s)(?![\w-])" % H.RECORD_ID)
 LINK_RE = re.compile(r"\]\(<?((?:(?!\]\()[^)\s>])*?)architecture/decisions/(%s)\.md>?\)" % H.RECORD_ID)
