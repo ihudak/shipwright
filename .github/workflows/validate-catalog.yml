@@ -307,7 +307,8 @@ jobs:
         # unreadable record hiding the rest; and, once merged, an answer of gh's taken on trust, or
         # an unmerged branch read as merged; then a commit no pull request merged deleted with its
         # branch, or a checkout moved off uncommitted work. Fixtures, repositories, a fake gh and
-        # a fake ssh are built at run time, with a HOME of their own.
+        # a fake ssh are built at run time, with a HOME of their own. Its groups run side by side,
+        # four at most, and one that dies or does not start fails the step, as a failed check does.
         run: python3 plugins/workflows-core/scripts/after-merge.py --selftest
 
       - name: Self-test the key discovery

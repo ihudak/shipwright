@@ -6,7 +6,7 @@
   after-merge.py check [--key <KEY>] [--specs <path>] [--cwd <path>]
   after-merge.py settle --plan <file>
   after-merge.py prune --plan <file>
-  after-merge.py --selftest
+  after-merge.py --selftest [--group <name>]...
 
 Every git call but a fetch, a push, an ls-remote and _listed's one in a treeless clone goes through session-branch.py's
 git: a read runs no program the repository's configuration names, a filter driver's among them, and fetches nothing that a
@@ -2574,19 +2574,21 @@ def parser():
 
 
 def main(argv):
-    if argv == ["--selftest"]:
-        return selftest()
+    if argv[:1] == ["--selftest"]:
+        return selftest(argv[1:])
     args = parser().parse_args(argv)
     return args.func(args)
 
 
 # ==== selftest ====
 
-FAILED = []
+FAILED, CHECKED = [], [0]
 
 
 def check(cond, name):
-    print(("ok   " if cond else "FAIL ") + name)
+    """One check, on one line: a run of every group counts the lines."""
+    CHECKED[0] += 1
+    print(("ok   " if cond else "FAIL ") + " ".join(name.splitlines()))
     if not cond:
         FAILED.append(name)
 
@@ -7932,19 +7934,98 @@ def group_report_next(tmp):
           "and with nothing left to merge either, they are pointed at")
 
 
-GROUPS = (group_report_items, group_report_rest, group_report_next, group_records, group_record, group_skill,
-          group_check, group_check_trouble, group_check_partial, group_check_records,
-          group_check_folders, group_check_specs, group_check_unhosted, group_check_reached, group_check_no_pull_request,
-          group_check_reused_name, group_check_replaced, group_gitlab, group_check_fallback, group_settle,
-          group_settle_unread, group_settle_folders, group_settle_random, group_settle_held,
-          group_fetches, group_foreign_refs, group_settle_trouble, group_settle_specs, group_pointers,
-          group_prune, group_next, group_waits, group_next_merges)
+def group_selftest(tmp):
+    """after-merge.py --selftest itself: what it takes for a pass of every group, from children that are not the groups."""
+    word = "selftest: %d checks, %d failed (partial: %s)"
+
+    def run(said, *args, known=None, **env):
+        """--selftest over the groups <said> names, {name: (what its child prints, how it exits)}: (its exit, its lines)."""
+        code = """
+import sys
+said = %r
+def group(name):
+    def made(tmp):
+        m.check(True, "one")
+        m.check("bad" not in name, "two of " + name)
+    made.__name__ = "group_" + name
+    return made
+for name in %r:
+    vars(m)["group_" + name] = group(name)
+for name in [x for x in vars(m) if x.startswith("group_") and x[6:] not in %r]:
+    del vars(m)[name]
+m.GROUPS = tuple(vars(m)["group_" + name] for name in said)
+m._child = lambda name: [sys.executable, "-c", "import sys; print(sys.argv[1]); sys.exit(int(sys.argv[2]))", *map(str, said[name])]
+""" % (said, known or list(said), known or list(said))
+        r = subprocess.run([sys.executable, "-c", PATCHED, os.path.join(HERE, "after-merge.py"), code, "--selftest", *args],
+                           capture_output=True, text=True, env=dict(_env(tmp), GITHUB_ACTIONS="", **env))
+        return r.returncode, (r.stdout + r.stderr).splitlines()
+
+    good = {"a": ("ok   one\nok   two\n" + word % (2, 0, "a"), 0), "b": ("ok   one\n" + word % (1, 0, "b"), 0)}
+    code, said = run(good)
+    _same((code, said[-1]), (0, "selftest: all passed, 3 checks in 2 groups"), "every group passes, and the checks are counted")
+    for name, (text, how), want in (
+            ("one that fails", ("ok   one\nFAIL two\n" + word % (2, 1, "c"), 1), "FAIL c: two"),
+            ("one that dies", ("ok   one", 3), "FAIL c: it did not run to its end (exit 3): ok   one"),
+            ("one that ends without its last line", ("ok   one", 0), "FAIL c: it did not run to its end (exit 0): ok   one"),
+            ("one that says another group's", ("ok   one\n" + word % (1, 0, "a"), 0), "FAIL c: it did not run to its end"),
+            ("one that lost a check on the way", ("ok   one\n" + word % (2, 0, "c"), 0), "FAIL c: it did not run to its end"),
+            ("one that says it failed and exits 0", ("FAIL one\n" + word % (1, 1, "c"), 0), "FAIL c: it did not run to its end")):
+        code, said = run(dict(good, c=(text, how)))
+        check(code == 1 and any(x.startswith(want) for x in said) and said[-1].startswith("selftest: FAILED"),
+              "%s fails the run, by its name: %r" % (name, said))
+    code, said = run(good, known=["a", "b", "forgotten"])
+    check(code == 1 and "FAIL forgotten: it is no group of the list" in said, "nor is a group left out of the list: %r" % said)
+    code, said = run(good, "--group", "b", "--group", "a")
+    _same((code, said[-1]), (0, word % (4, 0, "a, b")), "--group runs those named, in the list's order, and says that it is "
+          "a part")
+    code, said = run(dict(good, bad=("", 0)), "--group", "bad")
+    _same((code, said[-1]), (1, word % (2, 1, "bad")), "and fails as they do")
+    for args, want in ((("--group", "c"), "one of: a, b"), (("--group",), "one of: a, b"), (("a",), "one of: a, b")):
+        code, said = run(good, *args)
+        check(code == 2 and want in said[-1], "%r is no run: %r" % (args, said))
+    r = subprocess.run([sys.executable, os.path.join(HERE, "after-merge.py"), "--selftest", "--group", "skill"], text=True,
+                       capture_output=True, env=dict(_env(tmp), GITHUB_ACTIONS="true"))
+    check((r.returncode, r.stdout) == (2, "") and "--group is refused in CI" in r.stderr, "in CI a part is refused: %r" % r.stderr)
+    ci = os.path.join(HERE, "..", "..", "..", ".github", "workflows", "validate-catalog.yml")  # none beside an installed plugin
+    runs = [line.strip() for line in _read(ci).splitlines() if "after-merge.py" in line] if os.path.exists(ci) else None
+    check(runs in (None, ["run: python3 plugins/workflows-core/scripts/after-merge.py --selftest"]), "CI runs every group: %r"
+          % runs)
 
 
-def selftest():
+# Each group_ of this file, the longest first: they run side by side.
+GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_items, group_report_rest,
+          group_report_next, group_records, group_record, group_skill, group_check, group_check_trouble,
+          group_check_partial, group_check_records, group_check_folders, group_check_specs, group_check_unhosted,
+          group_check_reached, group_check_no_pull_request, group_check_reused_name, group_check_replaced, group_gitlab,
+          group_check_fallback, group_settle_unread, group_settle_held, group_fetches, group_foreign_refs,
+          group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
+          group_next_merges, group_selftest)
+AT_MOST = 4  # groups side by side: each runs git by the hundred
+
+
+def _child(name):
+    return [sys.executable, os.path.abspath(__file__), "--selftest", "--group", name]
+
+
+def selftest(args):
+    """--selftest, every group in a process of its own, AT_MOST at once and no more than the machine has cores: 0 where each
+    ran to its end and passed. A group counts by its own last line, held against its exit code and the checks it printed.
+    With --group <name>, each named one here, one after the other: a part, which is no evidence that the selftest passes."""
+    names = [group.__name__[len("group_"):] for group in GROUPS]
+    if args and (args[::2] != ["--group"] * (len(args) // 2) or len(args) % 2 or set(args[1::2]) - set(names)):
+        print("after-merge: not run (usage: --selftest [--group <name>]..., one of: %s)" % ", ".join(names), file=sys.stderr)
+        return 2
+    if args and os.environ.get("GITHUB_ACTIONS") == "true":
+        print("after-merge: not run (--group is refused in CI, where GITHUB_ACTIONS is true: a part of the selftest is no "
+              "evidence that it passes)", file=sys.stderr)
+        return 2
+    return _part([name for name in names if name in args[1::2]]) if args else _whole(names)
+
+
+def _part(names):
     saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
     try:
-        for group in GROUPS:
+        for group in (group for group in GROUPS if group.__name__[len("group_"):] in names):
             with tempfile.TemporaryDirectory() as tmp:
                 tmp = os.path.realpath(tmp)
                 os.environ["HOME"] = os.environ["XDG_CONFIG_HOME"] = tmp
@@ -7958,8 +8039,36 @@ def selftest():
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-    print("selftest: %s" % ("%d FAILED" % len(FAILED) if FAILED else "all passed"))
+    print("selftest: %d checks, %d failed (partial: %s)" % (CHECKED[0], len(FAILED), ", ".join(names)))
     return 1 if FAILED else 0
+
+
+def _whole(names):
+    def run(name):
+        began = time.monotonic()
+        r = subprocess.run(_child(name), capture_output=True, text=True, errors="replace",
+                           env=dict(os.environ, GITHUB_ACTIONS=""))  # which refuses a part
+        return r, time.monotonic() - began
+
+    checks, bad = 0, []
+    for name in sorted({x[len("group_"):] for x in globals() if x.startswith("group_")} - set(names)):
+        bad.append("FAIL %s: it is no group of the list" % name)
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+    with concurrent.futures.ThreadPoolExecutor(min(AT_MOST, cores)) as pool:
+        for name, (r, took) in zip(names, pool.map(run, names)):
+            lines = r.stdout.splitlines()
+            ok, failed = (sum(line.startswith(word) for line in lines) for word in ("ok   ", "FAIL "))
+            whole = lines[-1:] == ["selftest: %d checks, %d failed (partial: %s)" % (ok + failed, failed, name)] and (
+                r.returncode == (1 if failed else 0)) and ok + failed > 0
+            checks += ok + failed
+            bad += ["FAIL %s: %s" % (name, line[len("FAIL "):]) for line in lines if line.startswith("FAIL ")]
+            if not whole:
+                bad.append("FAIL %s: it did not run to its end (exit %d): %s" % (
+                    name, r.returncode, " | ".join(lines[-3:] + r.stderr.splitlines()[-3:])))
+            print("%s %-26s %4d checks, %4.0f s" % (
+                "ok  " if whole and not failed else "FAIL", name, ok + failed, took), flush=True)
+    print("\n".join(bad + ["selftest: %s, %d checks in %d groups" % ("FAILED" if bad else "all passed", checks, len(names))]))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
