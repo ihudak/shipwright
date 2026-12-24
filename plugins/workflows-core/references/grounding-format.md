@@ -880,14 +880,14 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
 
 2. **Preserve every existing row whose image is still in that listing, verbatim** — the frame, its
    `Linked from`, and its description exactly as they stand. A run cannot reproduce a description it
-   never received, so a row it cannot reproduce is a row it must not rewrite. **One exception, and it
-   is that reason read forwards**: a row whose description is step 4's literal `_no description on
+   never received, so a row it cannot reproduce is a row it must not rewrite. **Two exceptions; the
+   first is that reason read forwards**: a row whose description is step 4's literal `_no description on
    record_` holds no description to preserve, so a writer that *can* obtain one replaces that row
    instead of preserving it. A writer that cannot leaves it exactly as it stands. Without this
    exception the placeholder would be permanent, and step 4 would convert every cap into a frame
    nothing could ever describe.
 
-   **The exception is keyed on that one literal, and step 4's other placeholder is deliberately
+   **The first exception is keyed on that one literal, and step 4's other placeholder is deliberately
    outside it.** A row reading `_could not be read: <reason>_` records a describer that *looked* and
    failed, not a run that never looked, so it is preserved like any real description and does **not**
    rejoin the describe set. Retrying it costs one read per run to reproduce the identical failure,
@@ -895,6 +895,9 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    converges, which is the property the cap's own recoverability argument rests on. A live run met
    exactly this: three oversized exports returned to the describe set on every future run, with
    nothing about the set having changed.
+
+   **The second exception is a row whose image this run replaced.** It describes the picture that
+   stood there before, so a writer that holds the new one's description replaces the row.
 3. **Append one row per frame this run accounts for and the index does not, in run order**, after the
    rows already present, built from that frame's description — **transcribed verbatim, never
    invented** — and its `Linked from` as defined above. A writer that holds no link for the frame
@@ -913,7 +916,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    - **`_no description on record_`** — the run **never looked at this file**: the cap bit before it,
      the frame is accounted for nowhere, the describing agent failed for the whole set rather than for
      this file, or it rejected the *entry* without ever opening the file. A re-run reaches it with a
-     fresh budget, so step 2's exception puts it back in the describe set and the set converges.
+     fresh budget, so step 2's first exception puts it back in the describe set and the set converges.
    - **`_could not be read: <reason>_`** — the describing agent **opened this file, or tried to, and
      could not read it**. Nothing about a re-run changes that, so step 2 preserves the row and the
      frame is not retried. The reason goes inside the literal because it is the operator's whole
@@ -944,8 +947,8 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
 **The index is written whole or not at all.** Steps 1–5 resolve every row before step 6 writes the file
 once, so a run stopped by a cap, an unreadable frame, or an image nothing could describe still leaves a
 **valid and complete** index — every frame in the listing carries a row — rather than a half-written
-one. What such a run leaves behind is step 4's placeholder and a report saying so; step 2's exception is
-what lets the next run finish the job for the frames a re-run can actually reach, and step 4's second
+one. What such a run leaves behind is step 4's placeholder and a report saying so; step 2's first
+exception is what lets the next run finish the job for the frames a re-run can actually reach, and step 4's second
 literal is what stops the ones it cannot from making every future run report unfinished work it can
 never finish.
 
