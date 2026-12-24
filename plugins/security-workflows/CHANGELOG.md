@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.31] — 2026-12-24
+
+### Security
+
+- **SECURITY: `/scan`'s own git reads run no program the repository's configuration names**: the test that a branch's tree is clean, and the reads of the specs repository's changes. Each goes through `scripts/git-read.py`.
+- **SECURITY: no message of git's about the specs repository is printed or left on screen**, since in a partial clone one can hold `origin`'s URL with a credential in it.
+
+### Fixed
+
+- **A session branch's run record that git could not read no longer leaves an empty file among the reservations**, and the report names the branch whose records were not reserved.
+- A tree whose state git could not read stops a change scan; it no longer passes as clean. A file git-lfs covers that was written since git last looked at it counts as changed there, and the page says how to settle it.
+
+## [0.13.30] — 2026-12-24
+
+With `workflows-core` 1.134.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL is no longer kept in a run folder's record**, where the specs repository's origin names the folder's run. `run-folder.py` strips it as it strips a user part; a record an earlier release wrote is found and rewritten.
+
 ## [0.13.29] — 2026-12-24
 
 With `workflows-core` 1.134.0; nothing breaks where one side lags.

@@ -21,6 +21,13 @@ With `workflows-core` 1.134.0; nothing breaks where one side lags. In an ordinar
 ### Fixed
 
 - `/brd-reconcile` no longer takes a customer's review it has reconciled already for one still waiting to be merged, where `SPECS_PATH` is a folder below its repository's top level.
+## [3.107.2] — 2026-12-24
+
+With `workflows-core` 1.134.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL is no longer kept in a run folder's record**, where the specs repository's origin names the folder's run. `run-folder.py` strips it as it strips a user part; a record an earlier release wrote is found and rewritten.
 
 ## [3.107.1] — 2026-12-24
 

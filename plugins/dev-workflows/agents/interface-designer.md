@@ -61,15 +61,18 @@ not spent here. Do not escalate it.
 1. Read `code_context` before proposing anything. An interface designed without knowing its callers is
    a guess.
 2. Establish how the current shape is actually used — how many callers, what they pass, what they do
-   with the result. `git -C "<repo_path>" grep -c`, `git -C "<repo_path>" grep -n`, and
-   `git -C "<repo_path>" log` on the relevant paths are the fastest way; use them, with `<repo_path>`
-   the repository the `code_context` finding names. Your Bash tool starts every call in the session's
+   with the result. A `grep -c`, a `grep -n` and a `log` on the relevant paths are the fastest way, each
+   made as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' <subcommand> …`,
+   which runs no program the repository's configuration names (`workflows-core:read-only-repos` §9);
+   use them, with `<repo_path>` the repository the `code_context` finding names. A `grep` that exits `1`
+   found nothing; any other exit but `0`, `125` among them, is a read that was not made, never an empty
+   answer. Your Bash tool starts every call in the session's
    directory — where `/design` stands, which need not be that repository — and a `cd` does not persist
    between calls, so a bare `git` reads the session's repository instead; name the repository in
    every command (`-C`, an absolute path, or a subshell `(builtin cd "<repo_path>" >/dev/null && …)`
    inside one Bash call — `builtin cd`, its output discarded, since your Bash tool's shell carries the
    user's shell functions and aliases, and a `cd` of theirs would otherwise run in its place and
-   could print into what you read), give every `Grep` and `Glob` call `<repo_path>` as its `path`, and `Read` absolute paths. **Where `scanned_at` marks the repository `— read at the commit`, read it at that commit and never in its working tree**, which holds a branch's unmerged work the scan did not read: `git -C "<repo_path>" grep -n <pattern> <commit> -- <pathspec>` (`-c` to count), `git -C "<repo_path>" log <commit> -- <path>`, and `git -C "<repo_path>" show <commit>:<path>` in place of `Read`, `Grep` and `Glob`.
+   could print into what you read), give every `Grep` and `Glob` call `<repo_path>` as its `path`, and `Read` absolute paths. **Where `scanned_at` marks the repository `— read at the commit`, read it at that commit and never in its working tree**, which holds a branch's unmerged work the scan did not read: `git -C "<repo_path>" grep -n <pattern> <commit> -- <pathspec>` (`-c` to count), `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' log <commit> -- <path>`, and `git -C "<repo_path>" show <commit>:<path>` in place of `Read`, `Grep` and `Glob`.
 3. Design the interface your `constraint` demands. Push the constraint until it costs something, then
    say what it cost — that trade-off is the most useful thing you return.
 4. Do not evaluate your own take against the others. The caller compares.
@@ -105,7 +108,7 @@ following the constraint cost. What this take is bad at.]
 - NEVER produce more than one interface proposal. Three takes exist because each is single-minded; a
   take that offers options is a fourth comparison the caller did not ask for.
 - NEVER soften your constraint to look balanced. The caller wants the extreme so it can see the range.
-- NEVER mutate anything with `Bash`. You hold it to **read and inspect** — `git grep`, `git log`, `ls`,
+- NEVER mutate anything with `Bash`. You hold it to **read and inspect** — the git reads of *Method* step 2, `ls`,
   reading files. Never edit, create, or delete a file; never `git add`, commit, switch, stash, or reset;
   never touch the index, `HEAD`, or branch state; never install, upgrade, or remove a dependency. You
   propose; the caller writes.
