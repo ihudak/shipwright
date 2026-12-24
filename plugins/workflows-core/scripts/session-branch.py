@@ -386,8 +386,21 @@ def _forms(lines):
 
 def _configured(lines, values):
     """Those of <values>, what git's messages were given, that are one of the command lines <lines> as the configuration has it: with
-    %f for a file's path, whatever its name and wherever it is, and %% for %."""
-    return [v for v in values if any(re.fullmatch(".*".join(re.escape(x.replace("%%", "%")) for x in v.split("%f")), line, re.DOTALL) for line in lines)]
+    %f for a file's path, whatever its name and wherever it is, and %% for %. Each part between two paths is taken where it first
+    stands, and not looked for again, since a file's name or a server's answer can hold any number of %f."""
+    def fits(line, first, *rest):
+        at = len(first) if line.startswith(first) else -1
+        for x in rest[:-1]:
+            found = line.find(x, at) if at >= 0 else -1
+            at = found + len(x) if found >= 0 else -1
+        return 0 <= at <= len(line) - len(rest[-1]) and line.endswith(rest[-1])
+
+    known, out = set(lines), []
+    for v in dict.fromkeys(values):
+        parts = [x.replace("%%", "%") for x in v.split("%f")]
+        if any(fits(line, *parts) for line in known) if parts[1:] else parts[0] in known:
+            out.append(v)
+    return out
 
 
 def _child(e):
@@ -406,7 +419,7 @@ def _child(e):
     elif not re.match(r"(?:User|Pass)\w+ for '", argv[-1]) and kind != "hook":  # else an askpass program, given git's question
         kind = "signing program"
         if argv[1:3] not in (["--status-fd=2", "-bsau"], ["-Y", "sign"]):  # its arguments are the user's own
-            lines, given = [shlex.join(argv), " ".join(argv)], ()
+            lines, given = [argv[0], shlex.join(argv), " ".join(argv)], ()
     return kind, [x for x in dict.fromkeys(lines) if not (_PLAIN.fullmatch(x) or _NO_SECRET.fullmatch(x))], given
 
 
@@ -426,6 +439,8 @@ def _ran(told, said, root):
                 text, form = _CONTROL.sub("?", e["msg"]), e["fmt"]  # as git prints it
                 filled = re.fullmatch("(.*)".join(map(re.escape, _VALUE.split(form))), e["msg"], re.DOTALL)
                 values += filled.groups() if filled else ()
+                unlogged = re.match(r"cannot create standard \w+ pipe for (.*): ", e["msg"], re.DOTALL)  # it logs no start of such a one
+                lines += _child({"argv": [unlogged[1]], "use_shell": True})[1] if unlogged else []
                 # an ssh command can speak for the server: git ends without waiting for it, so it counts as failed
                 shown = re.sub(r"%[.\d*]*\w", "...", form) if _REPEATS.match(text) or failed and text.startswith("remote error: ") else text
                 if e["sid"] in signs and form.split("\n")[-1] == "%s":  # what the signing program said
@@ -573,13 +588,15 @@ def _others(text, ran, hooks):
 def _by_first_word(text):
     """What may be shown of <text> where nobody said what ran: a line is taken for git's by its first word, so a program that
     words its own so, and repeats a password there, is not caught. A command one names goes, by the words ahead of it, to
-    the text's end where the message breaks off in it."""
+    the text's end where no quote closes it or the text is longer than the 4,095 bytes git prints of a message: a longer command
+    line that a signal ended stays, since the words that tell of it are cut off."""
     def masked(m):
         return m[1] + (m[2] if re.fullmatch(r"'?[\w./+-]+'?(?:: .*)?", m[2], re.DOTALL) else "'...'")
 
     out = []
     for said in re.split(r"^(?=(?:fatal|error|warning|hint|remote): )", "\n" + text, flags=re.MULTILINE):
-        for shape in (r"((?:filter|subprocess|exec|helper|command|from) )('.*'|'.*)", r"((?:cannot (?:run|spawn|fork\(\) for|start proxy)|waitpid "
+        whole = "" if len(said.encode("utf-8", "replace")) > 4095 else "'.*'|"
+        for shape in (r"((?:filter|subprocess|exec|helper|command|from) )(%s'.*)" % whole, r"((?:cannot (?:run|spawn|fork\(\) for|start proxy|create standard \w+ pipe for)|waitpid "
                       r"for) |waitpid is confused \()(.*)", r"(?<=: )()(.*)(?= died of signal \d+)"):
             said = re.sub(shape, masked, said, flags=re.DOTALL)
         first, *rest = said.split("\n")

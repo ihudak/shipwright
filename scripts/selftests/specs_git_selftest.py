@@ -34718,6 +34718,9 @@ exit 3
                     ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", None, "error: cannot fork() for '...'"),
                     ("error: cannot run enc -k x: No such file or directory\nx\n", None, "error: cannot run '...'"),
                     ("error: external filter 'enc -k x \\\n", None, "error: external filter '...'"),
+                    (("error: external filter 'enc 'a' -k hunter2 " + "y" * 4300)[:4095] + "\n", None, "error: external filter '...'"),
+                    ("error: external filter 'enc 'a' -k x' failed 3\n", None, "error: external filter '...' failed 3"),
+                    ("error: cannot create standard input pipe for enc -k x: Too many open files\n", None, "error: cannot create standard input pipe for '...'"),
                     ("error: cannot run gpg: No such file or directory\n", None, "error: cannot run gpg: No such file or directory"),
                     ("fatal: credential helper '!f() {\n k 'x'; }' told us to quit\n", None, "fatal: credential helper '...' told us to quit"),
                     ("enc -k x: 1: enc: not found\nfatal: path 'a b.md' is none\nlint: 3\n", None, "fatal: path 'a b.md' is none"),
@@ -34802,6 +34805,40 @@ exit 3
                     said = str(e)
                 check("hunter2" not in said and "fatal: " in said and (program not in WAYS["is not there"] or "was not found: " + program in said), "leak_store: %s: %r" % (key, said))
                 r.git("config", "--unset", "filter.up." + key)
+            # a file whose name holds %f many times over: what is a command line in git's words is found in no time
+            name = "%f" * 14 + ".md"
+            r.write(name, "x\n")
+            for key, value in (("clean", "no-such -k hunter2 %f"), ("required", "true")):
+                r.git("config", "filter.up." + key, value)
+            try:
+                said = subprocess.run([sys.executable, "-B", "-c", "import importlib.util, sys\ns = importlib.util.spec_from_file_location('sb', sys.argv[1])\nsb = importlib.util.module_from_spec(s)\n"
+                                       "sys.modules['sb'] = sb\ns.loader.exec_module(sb)\nprint(sb.said(sb.git(sys.argv[2], 'add', '--', sys.argv[3], check=False)))", sb.__file__, r.path, name],
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20).stdout.decode("utf-8", "replace")
+            except subprocess.TimeoutExpired:
+                said = "not done within 20 s"
+            check("hunter2" not in said and name + ": clean filter 'up' failed" in said, "leak_many_paths: %r" % said)
+            os.unlink(os.path.join(r.path, name))
+            for key in ("clean", "required"):
+                r.git("config", "--unset", "filter.up." + key)
+            # too few open files for a program's pipes: git logs no start of it, and names its command in this message and in others; and a proxy, which no shell reads
+            was_dir = tempfile.tempdir
+            for key, value, args in (("filter.up.clean", "no-such -k hunter2 %f", ("add", "--", fu)), ("filter.up.process", "no-such -k hunter2", ("add", "--", fu)),
+                                     ("core.sshCommand", "ssh -k hunter2", ("ls-remote", ssh_)), ("core.gitProxy", "no-such -k hunter2", ("ls-remote", "git://example.invalid/x"))):
+                r.git("config", key, value)
+                for log in (None, os.path.join(base, "none")):
+                    met = 0
+                    for n in (*range(4, 13), 64):
+                        write(r)
+                        tempfile.tempdir = log
+                        try:
+                            done = sb._watched(lambda env: subprocess.run(["sh", "-c", "ulimit -n %d; exec git \"$@\"" % n, "sh", "-C", r.path, *args], stdin=subprocess.DEVNULL,
+                                                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env), None, r.path)
+                        finally:
+                            tempfile.tempdir = was_dir
+                        met += b"cannot create standard" in done.stderr
+                        check("hunter2" not in shown(done), "leak_few_files: %s, %s, %d: %r" % (key, "no log" if log else "log", n, shown(done)))
+                    check(met, "leak_few_files_met: %s: git had the files it needs" % key)
+                r.git("config", "--unset", key)
             r.git("reset", "-q", "--hard")
             for read in (lambda: sb.status_records(r.path), lambda: sb.git(r.path, "status")):  # one built before the configuration named the filter
                 r.write(fu, "one\n")

@@ -6067,17 +6067,65 @@
     "id": "leak_configured_percent",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "re.escape(x.replace(\"%%\", \"%\"))",
-    "new": "re.escape(x)",
+    "old": "parts = [x.replace(\"%%\", \"%\") for x in v.split(\"%f\")]",
+    "new": "parts = v.split(\"%f\")",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_first_word_open",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "('.*'|'.*)\"",
+    "old": "(%s'.*)\" % whole",
     "new": "('.*')\"",
     "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_configured_time",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if any(fits(line, *parts) for line in known) if parts[1:] else parts[0] in known:",
+    "new": "        if any(re.fullmatch(\".*\".join(map(re.escape, parts)), line, re.DOTALL) for line in known):",
+    "fails": "leak_many_paths:"
+  },
+  {
+    "id": "leak_configured_ends",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "return 0 <= at <= len(line) - len(rest[-1]) and line.endswith(rest[-1])",
+    "new": "return False",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_unlogged_off",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "[1] if unlogged else []",
+    "new": "[1] if False else []",
+    "fails": "leak_few_files: filter.up.clean, log"
+  },
+  {
+    "id": "leak_no_shell",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "[argv[0], shlex.join(argv), \" \".join(argv)]",
+    "new": "[shlex.join(argv), \" \".join(argv)]",
+    "fails": "leak_few_files: core.gitProxy, log, 64"
+  },
+  {
+    "id": "leak_first_word_cut",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        whole = \"\" if len(said.encode(\"utf-8\", \"replace\")) > 4095 else \"'.*'|\"",
+    "new": "        whole = \"'.*'|\"",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_first_word_pipe",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "|create standard \\w+ pipe for)|waitpid ",
+    "new": ")|waitpid ",
+    "fails": "leak_few_files: filter.up.clean, no log"
   },
   {
     "id": "leak_message_cut",
