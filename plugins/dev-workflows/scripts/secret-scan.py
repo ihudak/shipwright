@@ -136,12 +136,13 @@ def mask(value, rule=""):
     return value[:4] + "...(%d chars)" % len(value)
 
 
-def assignment(path, text):
-    m = ASSIGN_QUOTED.search(text)
+def assignments(path, text):
+    """The value of every credential-named key the line assigns a literal to."""
+    values = [m.group(1) for m in ASSIGN_QUOTED.finditer(text)]
     config_shaped = path.lower().endswith(CONFIG_EXT) or os.path.basename(path).lower().startswith(".env")
-    if not m and config_shaped:
-        m = ASSIGN_BARE.search(text)
-    return m
+    if not values and config_shaped:
+        values = [m.group(1) for m in ASSIGN_BARE.finditer(text)]
+    return values
 
 
 def key_file_reason(path):
@@ -186,7 +187,7 @@ def count(dismissed, key):
 
 def scan_line(path, lineno, text, hits, dismissed):
     if any(m in text for m in ALLOW_MARKERS):
-        if any(rx.search(text) for _, rx, _ in CONTENT_RULES) or assignment(path, text):
+        if any(rx.search(text) for _, rx, _ in CONTENT_RULES) or assignments(path, text):
             count(dismissed, "allowlisted")
         return
     reported = False
@@ -205,9 +206,7 @@ def scan_line(path, lineno, text, hits, dismissed):
             reported = True
     if reported:
         return  # a dismissed match must not hide a real password beside it
-    m = assignment(path, text)
-    if m:
-        value = m.group(1)
+    for value in assignments(path, text):
         if is_placeholder(value):
             count(dismissed, "secret-assignment")
         else:
@@ -765,6 +764,9 @@ def selftest():
         "prod.yaml": "password: s3cr3tPassw0rd  # prod\n",
         "docker-compose.yml": "    - POSTGRES_PASSWORD=supersecret1\n",
         "caps.py": "password = %sHUNTER22XYZ%s\n" % (q, q),
+        # A real value after a placeholder on one line, as one-line JSON and a call's arguments hold them.
+        "one-line.json": '{"password": "changeme-please", "client_secret": "Zx9QwErTy123AbCd"}\n',
+        "call.py": 'db(password="changeme-please", secret="Zx9QwErTy123AbCd")\n',
     }
     expect = {
         ("app/config.py", 1, "aws-access-key-id"), ("app/config.py", 2, "github-token"),
@@ -780,6 +782,7 @@ def selftest():
         ("union.py", 1, "secret-assignment"), ("lib.rs", 1, "secret-assignment"),
         ("prod.yaml", 1, "secret-assignment"), ("docker-compose.yml", 1, "secret-assignment"),
         ("caps.py", 1, "secret-assignment"),
+        ("one-line.json", 1, "secret-assignment"), ("call.py", 1, "secret-assignment"),
     }
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
