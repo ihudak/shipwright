@@ -58,7 +58,7 @@ Refuse to run without `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-mode
 Measured per surface, at the ref, over all of that surface's evidence paths in one invocation, so a commit touching several of them counts once:
 
 ```bash
-l=$(git -C "<repo_path>" log '<prep.scanned_ref>' --since=90.days --format=%H -- <that repo's evidence paths for this surface, each single-quoted> 2>/dev/null) && { printf '%s' "$l" | grep -c . || :; } || echo failed
+l=$(git -C "<repo_path>" --literal-pathspecs log '<prep.scanned_ref>' --since=90.days --format=%H -- <that repo's evidence paths for this surface, each single-quoted> 2>/dev/null) && { printf '%s' "$l" | grep -c . || :; } || echo failed
 ```
 
 | Commits in the window | `volatility` |
@@ -66,7 +66,7 @@ l=$(git -C "<repo_path>" log '<prep.scanned_ref>' --since=90.days --format=%H --
 | 10 or more | `high` |
 | 3 to 9 | `medium` |
 | 2 or fewer | `low` |
-| `failed`: git failed, which a bare count would show as 0 | `unknown` |
+| `failed`: git failed, which a bare count would show as 0; or no output, the call cut off | `unknown` |
 
 **The window is one quarter**, which is long enough that a single week's burst does not decide the bucket and short enough that a rewrite two years ago does not. The thresholds sit where a surface touched more often than weekly is `high` and one touched about monthly is `medium`. They are written **once**, here, because two agents disagreeing about what `high` means is how a signal stops meaning anything — `ia-planner` reads the bucket and never re-measures.
 
@@ -100,7 +100,7 @@ kinds:                                 # one row per surface kind, all seven, ev
 unresolved:                            # a theme the scan could not settle — named, never flattened into a gap.
                                        # Every `unresolved_themes[]` entry the caller supplied appears here verbatim, beside this agent's own findings.
   - kind:   role                       # the surface kind this theme was asked about, so no reader parses it out of the theme text
-    theme:  <the capability_themes[] entry, verbatim — or, for a `specs_inventory` entry whose every path this clone could not read, its `title` or `version`>
+    theme:  <the capability_themes[] entry, verbatim — or, for a `specs_inventory` entry with a path this clone could not read, its `title` or `version`>
     source: <repo name; "specs"; or several repo names, where the caller supplied a mutually-deferred theme>
     reason: <one line — the scanner's `error`, the repo status that voided its map, files this clone cannot read at the ref, or the caller's own reason>
 

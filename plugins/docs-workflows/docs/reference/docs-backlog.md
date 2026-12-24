@@ -32,7 +32,7 @@ Four commands — `/docs-capture`, `/docs-write`, `/docs-verify` and [`/docs-dri
 
 | Block | Holds | Written by |
 |---|---|---|
-| `sources` | Every repository the run scanned, with the commit it was scanned at — and, after a refresh that could not read the specs repository, the entry an earlier run gave that one | The audit |
+| `sources` | Every repository the run scanned, with the commit it was scanned at — and, after a refresh that could not read a repository, the entry an earlier run gave that one | The audit |
 | `surfaces` | The denominator — every thing in the product documentation could be about | The audit |
 | `units` | One entry per page: what it is about, who for, what type, what priority, what state — and, for a page marked out of date, why (`stale_reason`) | The audit, then you; `/docs-capture` to `captured`, or back by `--discard`; `/docs-write` to `drafted` with its `page_path`; `/docs-verify` to `verified`, or blocks it or names a walkthrough |
 | `tutorial_candidates` | Proposed first journeys, one per role. **You pick** by setting `picked: true` | Proposed by the audit, picked by you |
@@ -102,7 +102,7 @@ So a unit marked `visibility: internal` whose `page_path` is outside `docs/inter
 
 ## What a run will never do to this file
 
-- **Delete a unit.** A `--refresh` that can no longer find a unit's surface, or one a tutorial's `journey` names, marks the unit `blocked_by: [surface-removed]` and reports it, leaving the status alone. A surface vanishing from a scan is as likely to be a repository that was not mounted as a feature that was really removed, and a run cannot tell those apart. Deleting it is your call. A refresh that could not read the specs repository marks no unit about a decision or a release: it keeps their surfaces, and the commit they were last read at, as the file had them. A unit whose `page_path` no longer resolves gets the mirror treatment — `blocked_by: [page-missing]`, reported, status untouched — because a page that has moved, been renamed, or was never committed look identical from here, and clearing a `published` status would erase the record that a page once shipped.
+- **Delete a unit.** A `--refresh` that can no longer find a unit's surface, or one a tutorial's `journey` names, marks the unit `blocked_by: [surface-removed]` and reports it, leaving the status alone. A surface vanishing from a scan is as likely to be one the scan passed over as a feature that was really removed, and a run cannot tell those apart. Deleting it is your call. A refresh that could not read the specs repository marks no unit about a decision or a release: it keeps their surfaces, and the commit they were last read at, as the file had them. Nor does a refresh mark a unit about a code repository, or part of one, that it could not read, or that you left out of the run. A unit whose `page_path` no longer resolves gets the mirror treatment — `blocked_by: [page-missing]`, reported, status untouched — because a page that has moved, been renamed, or was never committed look identical from here, and clearing a `published` status would erase the record that a page once shipped.
 - **Write a coverage figure it did not derive from the units in the same run.**
 - **Mint a second unit for a tutorial candidate it has already minted one for.**
 - **Overwrite your tutorial picks.**
