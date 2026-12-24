@@ -2,17 +2,17 @@
 
 **Reviewed state:** `main` at `771197c7f`: `product-workflows`, `dev-workflows`, `security-workflows`, `prose-style`, `acli`, `guideline-reviewers` and the root README, 18 slices, one reviewer each. `workflows-core`, `docs-workflows`, CI and `scripts/` come in a second wave.
 
-**How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md`.
+**How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 195 fixed, 11 fixed in part, 42 fixed on two branches that wait for an answer, 142 that wait for an answer, a design or a later release, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 241 fixed, 8 fixed in part, 141 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
-**The ids of the changelogs that are not in the list.** `final review`: found by the last review of the whole branch, before its pull request. `HEREDOC`: a text another author wrote, put into a command between two marks, where the closing mark was a fixed word; found by the review of the `/brd-intake` fixes. `review of <slice>`: found by the review of that slice's fixes. `CD-1` and `CD-2` (Gradle and Maven stop at the first failing module; skipped tests counted as passing) and `CE1-1` (the other places Claude Security lists under a flaw were read by nobody) were found by the second readers: the first two are fixed in `dev-workflows` 4.78.0, the third waits for question 16. `CE2-1` (a release campaign priced twice in `/brd-proposal`) waits for design B, `CE3-1` is LINEAGE-CODE-BLOCK in `to-fix.md`, and `CE5-1` (uv can allow one package to build) waits for question 28.
+**The ids of the changelogs that are not in the list.** `final review`: found by the last review of the whole branch, before its pull request. `HEREDOC`: a text another author wrote, put into a command between two marks, where the closing mark was a fixed word; found by the review of the `/brd-intake` fixes. `review of <slice>`: found by the review of that slice's fixes. `CD-1` and `CD-2` (Gradle and Maven stop at the first failing module; skipped tests counted as passing) and `CE1-1` (the other places Claude Security lists under a flaw were read by nobody) were found by the second readers: the first two are fixed in `dev-workflows` 4.78.0, the third in `security-workflows` 0.14.0. `CE2-1` (a release campaign priced twice in `/brd-proposal`) waits for design B, `CE3-1` is LINEAGE-CODE-BLOCK in `to-fix.md`, and `CE5-1` (uv can allow one package to build) waits for question 28.
 
 ## What the questions and the designs decide
 
-Put to the maintainer on 2026-12-24. **Design A** carries a customer's corrections and the requirements themselves into the PRD; **design B** says how a proposal's totals are made. Neither is on `main` yet.
+Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. A line that still says *waits for question N* waits for the work that answer allows. **Design A** carries a customer's corrections and the requirements themselves into the PRD; **design B** says how a proposal's totals are made. Neither is on `main` yet.
 
 1. Whether `/brd-intake` may recommend a stop where the document refers to pictures it cannot read.
 2. "not checked" as a recorded answer for a picture nobody could read.
@@ -371,7 +371,7 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 - **D4-9** MINOR — A *fix the code* whose follow-up was cancelled at the preview is never queued again on an Epic, or on the PRD's own entries. *Waits for question 15.*
 - **D4-10** MINOR — The format does not say to leave out a `flags:` line that has nothing to say, and one reader then drops the entry. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-11** MINOR — "couldn't find remote ref" is looked for in git's translated output. *Fixed: `dev-workflows` 4.78.0, `workflows-core` 1.136.0.*
-- **D4-12** MINOR — The list of what the documentation agent must not edit leaves out `threat-model.md`. *Fixed in part: `dev-workflows` 4.78.0; `/epics`' and `/scan`'s lists go with those commands.*
+- **D4-12** MINOR — The list of what the documentation agent must not edit leaves out `threat-model.md`. *Fixed in part: `dev-workflows` 4.78.0; `/scan`'s list: `security-workflows` 0.14.0; `/epics`' list goes with that command.*
 - **D4-13** MINOR — The tracer's command forms are unquoted. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-14** MINOR — A clone with no `origin` is reported as no clone, with a remedy that cannot help. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-15** NIT — The format counts five reasons for an unused model; the command has six. *Fixed: `dev-workflows` 4.78.0.*
@@ -408,20 +408,20 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 
 ## S1 — `security-workflows`, the register format
 
-- **S1-1** BLOCKER — No scan by the current Claude Security ever closes a fix: `register.py` looks for a mode name that version no longer writes. *Fixed on a branch of its own, which waits for question 16.*
+- **S1-1** BLOCKER — No scan by the current Claude Security ever closes a fix: `register.py` looks for a mode name that version no longer writes. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
 - **S1-2** MAJOR — A second scan that finds the "fixed" flaw still there asks nothing and sends the Dev to merge. *Waits for question 15.*
-- **S1-3** MAJOR — One flaw copied into two places in a file makes the whole scan impossible to record. *Fixed on a branch of its own, which waits for question 16.*
+- **S1-3** MAJOR — One flaw copied into two places in a file makes the whole scan impossible to record. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
 - **S1-4** MAJOR — A finding already fixed on the branch is handed to `/fix` again. *Waits for question 15.*
-- **S1-5** MINOR — A verifying scan that closes nothing does not say why. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-6** MINOR — The scan's report lands in the folder Claude Code was started in, and the `--import` line a stop prints is then refused. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-7** MINOR — A live file with a `%` in its name is offered as gone, with *confirm fixed* suggested. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-8** MINOR — A repository name the register cannot hold is found out only after the scan is paid for. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-9** MINOR — SECURITY. Its text comes here with the fix. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-10** MINOR — Cancelling a follow-up in a `--verify-fixes <KEY>` run drops a pending `--triage` offer. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-11** MINOR — The folder to scan is handed over in a form Claude Security's recipe says is never the folder. *Not settled by reading: a live run decides, after question 16.*
-- **S1-12** MINOR — Most commands leave the repository's path unquoted. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-13** NIT — "Claude Security marks a scan unverified only where none returned" is not so. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-14** NIT — A paragraph cuts the status table in two. *Fixed on a branch of its own, which waits for question 16.*
+- **S1-5** MINOR — A verifying scan that closes nothing does not say why. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
+- **S1-6** MINOR — The scan's report lands in the folder Claude Code was started in, and the `--import` line a stop prints is then refused. *Fixed: `security-workflows` 0.14.0.*
+- **S1-7** MINOR — A live file with a `%` in its name is offered as gone, with *confirm fixed* suggested. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
+- **S1-8** MINOR — A repository name the register cannot hold is found out only after the scan is paid for. *Fixed: `security-workflows` 0.14.0.*
+- **S1-9** MINOR — SECURITY: Rebuilding the register writes through a symbolic link that the specs repository commits. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
+- **S1-10** MINOR — Cancelling a follow-up in a `--verify-fixes <KEY>` run drops a pending `--triage` offer. *Fixed: `security-workflows` 0.14.0.*
+- **S1-11** MINOR — The folder to scan is handed over in a form Claude Security's recipe says is never the folder. *Not settled by reading: a live run decides (`to-test-on-real-project.md`, SCAN-VERIFY).*
+- **S1-12** MINOR — Most commands leave the repository's path unquoted. *Fixed: `security-workflows` 0.14.0.*
+- **S1-13** NIT — "Claude Security marks a scan unverified only where none returned" is not so. *Fixed: `security-workflows` 0.14.0.*
+- **S1-14** NIT — A paragraph cuts the status table in two. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
 
 ## Q1 — `prose-style`, `acli`, `guideline-reviewers`, the root README
 
@@ -429,7 +429,7 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 - **Q1-2** MAJOR — A pull request merged with GitHub's merge button is never found by its number. *Fixed: `prose-style` 0.9.0.*
 - **Q1-3** MAJOR — An open pull request's number is matched as a substring of any remote branch name, and the wrong branch is reviewed as that pull request. *Waits for question 20.*
 - **Q1-4** MAJOR — `/prose-style-refresh` deletes overlay rules that the sources it managed to read do not repeat. *Waits for question 21.*
-- **Q1-5** MAJOR — File names from a pull request, and a typed branch name, reach the shell untested. *Fixed in part: `prose-style` 0.9.0; the same in `guideline-reviewers` waits for question 23.*
+- **Q1-5** MAJOR — File names from a pull request, and a typed branch name, reach the shell untested. *Fixed: `prose-style` 0.9.0, `guideline-reviewers` 1.3.0.*
 - **Q1-6** MINOR — Changed files are misplaced when the command runs from a subdirectory, and when a name is not ASCII. *Fixed: `prose-style` 0.9.0.*
 - **Q1-7** MINOR — A failed fetch is silent, and a single-branch clone can review no branch. *Fixed: `prose-style` 0.9.0.*
 - **Q1-8** MINOR — `--fix`'s second check drops `--rules` and `--doc-type`, and its count leaves files out. *Fixed: `prose-style` 0.9.0.*
@@ -443,7 +443,7 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 - **Q1-16** MINOR — The refresh is told to page through a long document with parameters its tool does not have. *Fixed: `prose-style` 0.9.0.*
 - **Q1-17** MINOR — With `mode: replace`, a subject the source does not cover loses the baseline's rules. *Fixed: `prose-style` 0.9.0.*
 - **Q1-18** MINOR — `--dry-run` still offers to create the directory and to write `source.yml`. *Fixed: `prose-style` 0.9.0.*
-- **Q1-19** MINOR — A `README.md` in an overlay directory is both ignored and read as rules. *Fixed in part: `prose-style` 0.9.0; the same in `guideline-reviewers` waits for question 23.*
+- **Q1-19** MINOR — A `README.md` in an overlay directory is both ignored and read as rules. *Fixed: `prose-style` 0.9.0, `guideline-reviewers` 1.3.0.*
 - **Q1-20** MINOR — Two taught examples of `## Allowed` do the opposite of what they say. *Fixed: `prose-style` 0.9.0.*
 - **Q1-21** MINOR — Files from two repositories are all checked under the first one's overlay. *Fixed: `prose-style` 0.9.0.*
 - **Q1-22** MINOR — The baseline both requires and forbids `>` between navigation steps. *Fixed: `prose-style` 0.9.0.*
@@ -458,40 +458,40 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 - **Q1-31** MINOR — Comment text is shown only in double quotes, where backticks and `$` run or vanish. *Fixed: `acli` 0.1.7.*
 - **Q1-32** NIT — `--editor` is offered to an agent that has no editor. *Fixed: `acli` 0.1.7.*
 - **Q1-33** MAJOR — `guideline-reviewer` runs the repository's lint script even where it holds `--fix`, and rewrites source files. *Waits for question 22.*
-- **Q1-34** MAJOR — Nine of the 24 API guideline files are never loaded, so their rules are not applied and compliant APIs are marked wrong. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-35** MAJOR — The agent's rule for a scope's resource contradicts the mapping it loads. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-36** MINOR (first MAJOR) — The linter flags the guideline's own form of a custom method. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-37** MAJOR — `check_guidelines.py` reports critical violations on correct JSX and misses real ones, because a tag "ends" at an arrow function. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-38** MAJOR — The override shown for adopting the ruleset is not a valid rule, and following it turns the lint off. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-39** MINOR — `extends` needs a stable path to the bundled ruleset, and none is given. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-40** MINOR — Four rules read schema properties as headers and scopes. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-41** MINOR — Nobody checks an operation marked `security: []`. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-42** MINOR — A naming violation is a Mistake with the linter and an Improvement without it. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-43** MINOR — A missing `operationId` is a Mistake by the agent's list and a warning from the linter. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-44** MINOR — A repository's `.spectral.js` ruleset is ignored. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-45** MINOR — Current Bun and TypeScript ESLint set-ups are not recognised. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-46** MINOR — The scanner reports "No violations found." for code it never opened. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-47** MINOR — Two of the scanner's checks do not test what they say. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-48** MINOR — Nothing says what to do with the scanner's findings. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-49** MINOR — The agent must always offer a report file that nothing can write. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-50** MINOR — The overlay's result has no place in either report format, and the API command does not hand over `--rules`. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-51** MINOR — The starter template breaks two of the rules a review applies. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-52** MINOR — Update responses must carry `version`, which the recommended locking mechanism does not use. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-53** MINOR — Documented value lists break the enum rule, which the linter enforces at `error`. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-54** MINOR — Bulk operations contradict two other rules. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-55** MINOR — `createdTime` is required in one file and is the example of a bad name in another. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-56** MINOR — An idempotent custom method has no allowed HTTP method. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-57** MINOR — Versioning of operational APIs is mandatory in one file and optional in another, and an example breaks the version rule. *Waits for question 23.*
-- **Q1-58** MINOR — The error envelope is **should** in one file and **must** in three. *Waits for question 23.*
-- **Q1-59** MINOR — The words that make a rule binding are defined in a form no file uses. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-60** MINOR — The multi-service example maps a POST to `read`. *Waits for question 23.*
-- **Q1-61** NIT — `nextPageKey` is required and optional for page-number paging. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-62** NIT — The guide names a service in the form it forbids. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-63** NIT — The ruleset cites a section that is in another file. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-64** MINOR — A Level AAA criterion is presented as part of the AA target. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-65** MINOR — A missing help menu is reported as a WCAG failure it is not. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-66** MINOR — The dashboard rules contradict themselves on headings and on reflow. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-67** NIT — The limit of two header actions is both mandatory and not enforced. *Fixed on a branch of its own, which waits for question 23.*
-- **Q1-68** MINOR — The size of the marketplace's skill listing is out of date in six pages, and the README differs from the other five. *Fixed in part: the README and five of the six other places; `guideline-reviewers`' page goes with that plugin's next release.*
+- **Q1-34** MAJOR — Nine of the 24 API guideline files are never loaded, so their rules are not applied and compliant APIs are marked wrong. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-35** MAJOR — The agent's rule for a scope's resource contradicts the mapping it loads. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-36** MINOR (first MAJOR) — The linter flags the guideline's own form of a custom method. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-37** MAJOR — `check_guidelines.py` reports critical violations on correct JSX and misses real ones, because a tag "ends" at an arrow function. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-38** MAJOR — The override shown for adopting the ruleset is not a valid rule, and following it turns the lint off. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-39** MINOR — `extends` needs a stable path to the bundled ruleset, and none is given. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-40** MINOR — Four rules read schema properties as headers and scopes. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-41** MINOR — Nobody checks an operation marked `security: []`. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-42** MINOR — A naming violation is a Mistake with the linter and an Improvement without it. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-43** MINOR — A missing `operationId` is a Mistake by the agent's list and a warning from the linter. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-44** MINOR — A repository's `.spectral.js` ruleset is ignored. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-45** MINOR — Current Bun and TypeScript ESLint set-ups are not recognised. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-46** MINOR — The scanner reports "No violations found." for code it never opened. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-47** MINOR — Two of the scanner's checks do not test what they say. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-48** MINOR — Nothing says what to do with the scanner's findings. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-49** MINOR — The agent must always offer a report file that nothing can write. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-50** MINOR — The overlay's result has no place in either report format, and the API command does not hand over `--rules`. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-51** MINOR — The starter template breaks two of the rules a review applies. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-52** MINOR — Update responses must carry `version`, which the recommended locking mechanism does not use. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-53** MINOR — Documented value lists break the enum rule, which the linter enforces at `error`. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-54** MINOR — Bulk operations contradict two other rules. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-55** MINOR — `createdTime` is required in one file and is the example of a bad name in another. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-56** MINOR — An idempotent custom method has no allowed HTTP method. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-57** MINOR — Versioning of operational APIs is mandatory in one file and optional in another, and an example breaks the version rule. *Question 23 is answered; the edit is not made yet.*
+- **Q1-58** MINOR — The error envelope is **should** in one file and **must** in three. *Question 23 is answered; the edit is not made yet.*
+- **Q1-59** MINOR — The words that make a rule binding are defined in a form no file uses. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-60** MINOR — The multi-service example maps a POST to `read`. *Question 23 is answered; the edit is not made yet.*
+- **Q1-61** NIT — `nextPageKey` is required and optional for page-number paging. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-62** NIT — The guide names a service in the form it forbids. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-63** NIT — The ruleset cites a section that is in another file. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-64** MINOR — A Level AAA criterion is presented as part of the AA target. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-65** MINOR — A missing help menu is reported as a WCAG failure it is not. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-66** MINOR — The dashboard rules contradict themselves on headings and on reflow. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-67** NIT — The limit of two header actions is both mandatory and not enforced. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-68** MINOR — The size of the marketplace's skill listing is out of date in six pages, and the README differs from the other five. *Fixed: the README and five places with the first wave, `guideline-reviewers`' page in `guideline-reviewers` 1.3.0.*
 - **Q1-69** MINOR — The README says every `product-workflows` command stops without `SPECS_PATH`, and leaves `/fix` out. *Fixed in part: the README; `docs-workflows`' page: `to-fix.md`, DOCS-WAVE-2.*
-- **Q1-70** NIT — `guideline-reviewers`' homepage is the repository's front page. *Goes with `guideline-reviewers`' next release.*
+- **Q1-70** NIT — `guideline-reviewers`' homepage is the repository's front page. *Fixed: `guideline-reviewers` 1.3.0.*

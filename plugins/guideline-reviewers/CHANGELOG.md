@@ -5,6 +5,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.3.0] — 2026-12-24
+
+Needs nothing from the other plugins' releases. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: the name of a file or a folder is never run as a command** by either reviewer (Q1-5).
+
+### Changed
+
+- **Copy the new example if you replaced the ruleset's five placeholders as the page said.** The old example made Spectral refuse your file, and the review ran without the lint (Q1-38, Q1-39).
+- **`/api-guideline-reviewer` applies the bundled API guidelines it left out**: locking, long running operations, context headers, the scopes of internal APIs. It passed over eight files that it should have read, and could mark a correct API wrong (Q1-34, Q1-35).
+- `/api-guideline-reviewer` checks that an endpoint without authentication is meant to be public, and accepts one, such as a health probe, that declares `security: []` and says why (Q1-41).
+- `/api-guideline-reviewer` counts a missing `operationId`, and a field or a parameter in the wrong case, as a Mistake with Spectral and without it (Q1-42, Q1-43).
+- `/api-guideline-reviewer` uses a `.spectral.js` or `.spectral.mjs` of your own. Where your ruleset does not extend the bundled one, the review itself makes the checks yours leaves out (Q1-44).
+
+### Fixed
+
+- **`/guideline-reviewer`'s scanner no longer calls correct code with arrow functions a critical violation**, and finds real ones it missed. The reviewer confirms each line before it reports it (Q1-37, Q1-47, Q1-48).
+- `/guideline-reviewer`'s scanner reads code under a folder named `build` or `dist`, says how many files it read, and names the tags it could not read, which the reviewer reads itself (Q1-46).
+- `/api-guideline-reviewer` no longer reports a custom method on one resource (`/widgets/{widget-id}:archive`), a schema property named `headers` or `security`, or an enum value the guide itself writes otherwise (Q1-36, Q1-40, Q1-53).
+- `/guideline-reviewer` recognises `.mts` and `.cts` ESLint files and the `eslintConfig` key, and no longer offers a report file it cannot write (Q1-45, Q1-49).
+- Both reports say which rules were used, yours or the bundled ones, and a `README.md` in your rules folder is not read as rules (Q1-50, Q1-19).
+- The bundled guidance no longer contradicts itself on enum values, bulk operations, locking, paging, focus indicators, help menus and dashboard headings, and the starter template keeps its own rules on long numbers, scopes and service names (Q1-51 to Q1-56, Q1-59, Q1-61 to Q1-67).
+- The manifest's homepage is this plugin's folder in the repository (Q1-70).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+
+### Left
+
+- Three places where the bundled API guidelines still disagree come later: whether an operational API is versioned, whether an error response has to carry the envelope, and which action a query sent with POST maps to (Q1-57, Q1-58, Q1-60).
+- `/guideline-reviewer` still runs a repository's own lint script, also where that script rewrites files (Q1-33).
+
 ## [1.2.16] — 2026-12-24
 
 ### Fixed

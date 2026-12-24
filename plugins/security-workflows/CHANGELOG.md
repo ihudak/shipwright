@@ -5,6 +5,42 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.14.0] — 2026-12-24
+
+Install with `workflows-core` 1.138.0, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: a file path in a recorded decision can no longer run a command** when the Security Engineer reviews it (review of S1).
+- **SECURITY: the register is never written through a symbolic link.** Anyone who can push to the specs repository can commit one. A run stops before it scans where a folder of the register is a link (S1-9).
+- **SECURITY: a real password put on the line of an accepted test password is no longer accepted with it**, and neither is a copy of code you accepted (review of S1).
+
+### Changed
+
+- **Update every machine that shares your specs repository.** An older version stops on a register written by this one, and its message says to update the plugin and to delete no record (CE1-1).
+- **Run `--verify-fixes` once more if you ran it with Claude Security 0.13.1.** With that version, no such run and no whole-repository scan closed a finding whose file is still there. Fixes close again (S1-1).
+- **You may find some accepted risks and false positives open again.** Your decision covers the code you judged. When a scan reports such a finding, git is asked whether that code is still the same: the line, the three lines on either side, what it stands in, such as its function's head, a decorator or a guard, and what the function did before it, such as an early return. For a false positive, the line you named as evidence counts too. If any of it was edited, moved or taken out, the scan asks you again, shows your old decision with its reason, and says in one line why it asks. Until you decide, the finding is `open`. Changes elsewhere in the file ask nothing, and the old decision stays in the finding's history (review of S1).
+- **Expect more questions at the first scan after this update.** It asks again about each false positive or accepted risk whose code changed since you judged it, or whose judged version your clone does not hold. Later scans ask only about new changes (review of S1).
+- **Expect new findings that are other places of a flaw you know.** Where Claude Security lists several places of one flaw, each place now has its own number, decision and follow-up. Only the first used to be recorded, and the others came back as new later (CE1-1).
+- **A fix is no longer closed by itself while the scans report something in that file that may be the same flaw**, however many scans later. The scan proposes the closure and names the finding to look at (review of S1).
+- **A flaw that moved to another file is no longer closed by itself** where its function left the file, or where the flagged line newly stands in another one. The scan names the place and asks, and `--verify-fixes` reads that file too. A fix that changes the first line of its function is asked about for the same reason (review of S1).
+- Where one of several copies of the same code is fixed, `/security-workflows:scan` asks you which one, unless git shows it (review of S1).
+- The report names each open finding the scan could not judge, and why (S1-5).
+- When the Security Engineer confirms a false positive, the run shows its evidence line as it stood when it was named, and goes on watching that line. `register.json` names the commit as `evidence_commit`, so the next run changes that file once where it holds a false positive. A triage in a clone that lacks the finding's last commit records the commit it read the evidence at (review of S1).
+
+### Fixed
+
+- A scan that finds the same block of code vulnerable twice in one file is recorded. It used to be refused (S1-3).
+- `--verify-fixes` reads a renamed file under its new name. Where a scan did not read that file, its row says so and no longer suggests *confirm fixed* (review of S1).
+- A repository name the register cannot hold, or a register that cannot be read, stops the run before the scan, not after it (S1-8).
+- `--import` takes a report from any folder: run it from the repository, or give the repository's path (S1-6).
+- Patches are offered also where you have committed since the scan (S1-6).
+- Cancelling a follow-up in a `--verify-fixes` run no longer drops a `--triage` offer that waits (S1-10).
+- A file with a `%` in its name is no longer proposed as gone. The next run corrects such a name in `register.json` and `register.md`, so you may see that change in the specs repository (S1-7).
+- A repository in a folder whose name holds a space or a quote is scanned as any other (S1-12).
+- `/security-workflows:scan` sees that a branch was deleted on origin in every language of git, and never proposes an edit to a threat model (D4-11, D4-12).
+- The pages say when a scan counts as unverified, and hold the whole table of statuses (S1-13, S1-14).
+
 ## [0.13.34] — 2026-12-24
 
 With `workflows-core` 1.136.0; nothing breaks where one side lags. The review's findings in this plugin come with a later release.
