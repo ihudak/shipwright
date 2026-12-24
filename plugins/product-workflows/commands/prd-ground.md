@@ -1100,8 +1100,10 @@ the manual path:
    ```
    One option per repository, the absolute path of the clone preferred of it, up to three before *Cancel*; past three, the
    third is `Another of them (you'll be prompted for its path)`, its `description` naming every one
-   (`workflows-core:epic-picker` *The cap*). None is marked, and the one chosen takes the slug's place
-   in the set. The question goes through `run-gate`, gate `p1-which-<the slug's id form>`
+   (`workflows-core:epic-picker` *The cap*). None is marked. Where `grounding/baselines.md` records the slug, the option whose clone holds the
+   latest recorded commit (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<dir>' cat-file -e '<commit>^{commit}' 2>/dev/null`
+   exits 0) says in its `description` that this folder was ground against it before. The one chosen
+   takes the slug's place in the set. The question goes through `run-gate`, gate `p1-which-<the slug's id form>`
    (`p45-which-<the slug's id form>` in Phase 4.5), its shown text the array, then each repository's
    path, one per line; *Cancel* ends the run and is not recorded. **An entry Phase 4.5 adds is never
    asked about against the set**, whose repositories are pinned by then: the set's stands, and one line
@@ -1510,7 +1512,7 @@ the list holds it, say so and leave it for the operator to remove by hand):
      prerequisite's default state — grounding is what tells the operator when a decision is about
      to move the ground it is standing on, so it is stated even when obvious.
 
-No declared prerequisites at all → `prerequisites: none declared`. Hold this block, and each
+No declared prerequisite but this slice's own key, or none at all → `prerequisites: none declared`. Hold this block, and each
 prerequisite's report above, for the final report; Phase 6 also uses it to decide which findings get
 `horizon: will-change`, and Phase 10 to decide whether its offer names deciding a prerequisite
 first. **That offer reads one set, the undecided prerequisites**: each declared prerequisite whose
@@ -3235,7 +3237,7 @@ writing it** (`workflows-core:grounding-format` §2.3). On `route: brd` every gr
 phase writes — `grounding/code-grounding.md`, `grounding/design-grounding.md`,
 `grounding/baselines.md` — goes to the customer in the review bundle as written, and
 `/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save
-a model id in the customer's naming a block records, and a route or a path through a `references/`
+a model id in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, and a route or a path through a `references/`
 directory that its scanner cannot tell from the plugin's own, which it puts to the operator to rule
 on (`bundle-packaging.md` §6.3) — days after this run, where the only repair is a hand edit. So, on both routes — the idea route bundles nothing,
 but the same agents write both:
@@ -3315,7 +3317,8 @@ but the same agents write both:
    naming itself would break the record if reworded, so leave it as written and name it in the Final
    report — on `route: brd` as one `/product-workflows:brd-package` will stop on or put to the
    operator to rule on, as `bundle-packaging.md` §6.3 decides: a model id in a block's `claim` or in
-   what a block quotes beside where it comes from, and a route or a path through a `references/`
+   what a block quotes beside where it comes from, a model's name and version in words,
+   `Claude Opus 4.6`, and a route or a path through a `references/`
    directory that the package's scanner cannot tell from the plugin's own, go to that ruling, and any
    other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that
    route bundling nothing. A model id the customer's material names that stands loose in a sentence
