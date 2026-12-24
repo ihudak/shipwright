@@ -191,11 +191,12 @@ never as its identifier.
 `readiness_tier: <n> · <name>`, `engagement_model`, `revision_of`, `none` on a first revision, and
 `draft: true`. `proposal-brief.md` opens with the same lines, its own `kind: proposal-brief`.
 
-**`draft: true` stands in both until the review has ended**, so that a file left by a run that was cut
-off, or that stopped, says of itself that it is not finished. The run takes the line out of each once
+**`draft: true` stands in both until the review has ended**, by its verdict, or by a person's answer to one
+that stayed `BLOCK`, so that a file left by a run that was cut off, or that stopped, says of itself that it is not finished. The run takes the line out of each once
 its last review is settled and before it hands off (`commands/prd-proposal.md` Phase 10,
-`commands/brd-proposal.md` Phase 11), and that is no edit after the verdict. **A draft is never
-current** (§15.5). A person who has read one and lets it stand takes the line out by hand.
+`commands/brd-proposal.md` Phase 11), and that is no edit after the verdict, and none the stamp follows:
+the `check` the run makes after it reads the record. **A draft is never current** (§15.5). A person who
+has read one and lets it stand takes the line out by hand.
 
 The sections, in this order. Two sections are conditional and are marked; every other section renders at every
 tier, and a section with nothing to say says so rather than being omitted.
