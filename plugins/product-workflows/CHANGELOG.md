@@ -5,14 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.110.4] — 2026-12-24
+## [3.110.5] — 2026-12-24
 
-With `workflows-core` 1.142.0; nothing breaks where one side lags.
+With `workflows-core` 1.143.0; nothing breaks where one side lags.
 
 ### Changed
 
 - **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [3.110.4] — 2026-12-24
+
+With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **`/create-ard`, `/epics` and `/specify` read a repository you name by its path, also where its `origin` has another name or is missing** (E1-10).
+- **`/epics` and `/specify` say what each answer does where a repository could not be refreshed**, and *Continue with current local state* reads what the clone holds in place of dropping the repository (E6-6).
+
+### Fixed
+
+- The environment page says that a scan can switch a clean clone to its default branch, pull it and leave it there. It called the default of `$REPOS_PATH` safe because nothing was ever written (E10-8).
 
 ## [3.110.3] — 2026-12-24
 

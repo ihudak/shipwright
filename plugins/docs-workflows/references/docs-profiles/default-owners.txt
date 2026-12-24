@@ -6,5 +6,6 @@
 # same bundled file: it is the value both of its writers, /docs-profile and
 # /docs-init, are instructed to put there, and no consumer resolves it, so it
 # redirects neither of them.
-# One ID per line; blank lines and `#` comments are ignored.
+# One ID per line; blank lines and `#` comments are ignored. The one below is a
+# stand-in, nobody's ID: neither consumer asks for it or writes it to a page.
 docs-owner-placeholder

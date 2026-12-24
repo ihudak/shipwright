@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.79.0] — 2026-12-24
 
-Install with `workflows-core` 1.142.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.143.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,21 @@ Install with `workflows-core` 1.142.0. Beside an older one your code is committe
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [4.78.4] — 2026-12-24
+
+With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **`/design` reads a repository you name by its path, also where its `origin` has another name or is missing.** Where a repository can neither be refreshed nor read as it stands, `/design` asks its question on missing repositories again for that one (E1-10, E6-6).
+
+### Fixed
+
+- **The page of `/upgrade` says that the bare name reaches Claude Code's own command.** Type `/dev-workflows:upgrade` (E6-14).
+- The environment page says that a scan can switch a clean clone to its default branch, pull it and leave it there. It called the default of `$REPOS_PATH` safe because nothing was ever written (E10-8).
+
+`workflows-core` 1.142.0 also changes `/implement`, `/upgrade`, `/vuln` and `/fix`: a branch name `origin` has counts as taken. Its changelog says how.
 
 ## [4.78.3] — 2026-12-24
 

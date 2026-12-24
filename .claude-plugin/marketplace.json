@@ -58,7 +58,7 @@
     },
     {
       "name": "workflows-core",
-      "version": "1.142.0",
+      "version": "1.143.0",
       "description": "Shared foundation for the workflow plugin family: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, documentation and architecture grounding, cost/feedback/follow-up emission, and the reference loader skill that lets a dependent plugin read them. Also carries the family-meta utility commands — /feedback, /prompt, /prompt-brainstorm, /prompt-grill-me, /statusline — /frames for indexing design frame sets, /diagnose-session for reading a session's transcripts to report, with evidence, why a run went wrong, and /after-merge for checking that the pull requests a run opened have merged, cleaning up their branches on your machine and naming the next command.",
       "author": {
         "name": "Ivan Gudak",
@@ -70,7 +70,7 @@
     },
     {
       "name": "docs-workflows",
-      "version": "1.62.0",
+      "version": "1.63.0",
       "description": "Commands for a product's documentation and release notes. /docs-init scaffolds a docs repository: MkDocs, public and internal builds, Vale, CI and a profile. /docs-brand applies the product's logo and colours, contrast-checked. /docs-serve runs the site's dev server. /docs-audit turns code and specs into a coverage grid and a backlog of missing pages; /docs-capture records a process in session or from a folder, /docs-write drafts a unit's page from its evidence or capture, and /docs-verify checks it by a code read or a walk, each committing on a branch. /docs-drift lists finished pages whose sources changed, and one you mark stale is checked or assembled again. /document edits prose, or documents a PRD folder's code changes behind an Opus review. /docs-profile refreshes the profile; /release-notes drafts a release note from the same folder. Depends on workflows-core and prose-style.",
       "author": {
         "name": "Ivan Gudak",
@@ -82,7 +82,7 @@
     },
     {
       "name": "product-workflows",
-      "version": "3.110.4",
+      "version": "3.110.5",
       "description": "Nineteen slash commands for defining a product's requirements, architecture and specification: a six-command BRD-to-PRD route (/brd-intake → /brd-split → /prd-ground → /brd-split → /brd-interview → /brd-package → /brd-reconcile) that grounds a customer's requirements, settles them and seeds the PRD, ARD and specification; the idea→PRD→ARD→specification ladder (/idea → /create-prd → /update-prd → /create-ard → /specify), and /update-spec revising a merged spec; /epics, deriving Epics; /init-architecture, setting up an architecture repository, and /harvest-decisions, /promote-decisions and /apply-decisions, keeping ARD decisions as team records, ADRs and its chapters; and /prd-proposal and /brd-proposal, pricing graded requirements in human hours, never money. Fifteen agents carry the grounding, review, threat modelling and Epic writing; thirteen reference files hold formats.",
       "author": {
         "name": "Ivan Gudak",
