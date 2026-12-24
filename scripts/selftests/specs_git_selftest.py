@@ -2691,7 +2691,8 @@ def selftest(groups=None):
               "l_loc_pins: with no addressing text every loc. template fails, naming addressing.md (%r)" % got)
 
         # DOC-D-G1's batch 3, as main merged it (docs-workflows 1.56.0, 43d95e635): PH §4.0's advisory row, word for
-        # word, and §4.3's advisory array's second option, which the scripted handoff keeps as that batch ships them.
+        # word, and §4.3's advisory array's second option, which the scripted handoff keeps as that batch ships them;
+        # with the reader DOC-D-G2 added to the row, /docs-workflows:docs-drift (docs-workflows 1.59.0).
         DOCDG1_ROW = (
             '| **advisory** | no §3.4 row, **but** a command reads the artifact and never gates on it | '
             'nothing stops **because of the decline**. The reader reads the working copy, so it still sees '
