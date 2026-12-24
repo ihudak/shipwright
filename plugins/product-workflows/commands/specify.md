@@ -1016,7 +1016,8 @@ be consumed downstream while open (§3) and reach the spec as `- [ ]` items unde
 chosen here, because the depths differ per stage and heading depth alone is what places an
 open-questions heading under its story or its criterion, so a gap written at the wrong one reads as
 the neighbouring criterion's. Placing them there is also what keeps the header's `- **Open questions**: N` count honest.
-**A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` is no input on its own.** While that
+**A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]`, whose `Reopened` paragraph names it, is
+no input on its own.** While that
 `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided it again, and the
 rejection still stands against what it now holds
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are
