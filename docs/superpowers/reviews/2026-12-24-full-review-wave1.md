@@ -1,10 +1,10 @@
 # Full review, first wave — `771197c7f` (2026-12-24)
 
-**Reviewed state:** `main` at `771197c7f`: `product-workflows`, `dev-workflows`, `security-workflows`, `prose-style`, `acli`, `guideline-reviewers` and the root README, 18 slices, one reviewer each. `workflows-core`, `docs-workflows`, CI and `scripts/` come in a second wave.
+**Reviewed state:** `main` at `771197c7f`: `product-workflows`, `dev-workflows`, `security-workflows`, `prose-style`, `acli`, `guideline-reviewers` and the root README, 18 slices, one reviewer each. `docs-workflows` is in `2026-12-24-full-review-wave2-docs.md` beside this file; `workflows-core`, CI and `scripts/` are still to come.
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 244 fixed, 8 fixed in part, 138 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 246 fixed, 7 fixed in part, 138 that wait for a design, a later release or the work a question allows, 1 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
@@ -448,7 +448,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **Q1-21** MINOR — Files from two repositories are all checked under the first one's overlay. *Fixed: `prose-style` 0.9.0.*
 - **Q1-22** MINOR — The baseline both requires and forbids `>` between navigation steps. *Fixed: `prose-style` 0.9.0.*
 - **Q1-23** MINOR — Product commands pass an input the checker does not declare. *Fixed: `product-workflows` 3.109.0.*
-- **Q1-24** MINOR — `/release-notes` has no branch for a style check that failed. *In `to-fix.md`: DOCS-WAVE-2.*
+- **Q1-24** MINOR — `/release-notes` has no branch for a style check that failed. *Fixed: `docs-workflows` 1.62.0.*
 - **Q1-25** NIT — One bullet says inline code is never flagged and gives a flagged example in inline code. *Fixed: `prose-style` 0.9.0.*
 - **Q1-26** NIT — After a git failure the user is told to give file paths, which the command does not take. *Fixed: `prose-style` 0.9.0.*
 - **Q1-27** NIT — The fix offers promise formatting fixes the fixer refuses. *Fixed: `prose-style` 0.9.0.*
@@ -493,5 +493,5 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **Q1-66** MINOR — The dashboard rules contradict themselves on headings and on reflow. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-67** NIT — The limit of two header actions is both mandatory and not enforced. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-68** MINOR — The size of the marketplace's skill listing is out of date in six pages, and the README differs from the other five. *Fixed: the README and five places with the first wave, `guideline-reviewers`' page in `guideline-reviewers` 1.3.0.*
-- **Q1-69** MINOR — The README says every `product-workflows` command stops without `SPECS_PATH`, and leaves `/fix` out. *Fixed in part: the README; `docs-workflows`' page: `to-fix.md`, DOCS-WAVE-2.*
+- **Q1-69** MINOR — The README says every `product-workflows` command stops without `SPECS_PATH`, and leaves `/fix` out. *Fixed: the README, and `docs-workflows` 1.62.0.*
 - **Q1-70** NIT — `guideline-reviewers`' homepage is the repository's front page. *Fixed: `guideline-reviewers` 1.3.0.*
