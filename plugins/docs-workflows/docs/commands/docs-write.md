@@ -30,6 +30,7 @@ All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips the 
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit a session of 200K tokens.
 - **A documentation repository that is a git work tree**, with a profile and a backlog. The run resolves the repository, reports which rung of the ladder answered, and works at its git top level. A directory in no git work tree is refused before anything is read, since a run that commits needs one.
 - **The backlog and the profile committed.** Both must be tracked, with nothing uncommitted in either, before the run writes anything; otherwise it stops and names the file to commit. A change folded in from an uncommitted backlog or profile would otherwise ride into a page's pull request.
 - **A backlog in the shape the run reads.** No YAML parser ships with this plugin, so the backlog is read line by line, and every line must be a whole item: no value continues past the line it opens on. **A limit:** a backlog formatted by hand that a YAML reader accepts can still be refused — by its indentation or by a key form above all. The stop names the line and the reason; reformat that line, or re-run `/docs-audit --refresh`, whose write is in shape. Where a formatter such as Prettier has probably rewritten the file, the stop says so, and the refresh is the cure: see [If your repository formats YAML](../reference/docs-backlog.md#if-your-repository-formats-yaml).
