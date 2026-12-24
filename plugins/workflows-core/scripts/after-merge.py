@@ -1724,7 +1724,8 @@ def _some(paths):
 
 def _pull(sg, root, at, on):
     """Bring the local default branch up to origin's, already fetched, by a fast-forward alone: (how it
-    moved, where that was while HEAD is elsewhere, else None; why it does not hold origin's, or None). Where
+    moved, where that was while HEAD is elsewhere, else None; why it does not hold origin's, or None; the
+    paths that changed meanwhile and that no git status shows, where a move of the checkout broke off). Where
     <on>, HEAD stands on it and git merge --ff-only moves it with the checkout. Else the ref alone moves, before the
     switch, so that git carries a changed file over the commits that matter and not over a stale copy of the branch;
     git fetch moves it, never update-ref, since it refuses a branch any worktree has checked out or is rebasing or
@@ -1732,11 +1733,11 @@ def _pull(sg, root, at, on):
     default, theirs, ref = at["default"], _full(at["default_ref"]), "refs/heads/" + at["default"]
     new, old = sg.sb.rev(root, theirs), sg.sb.rev(root, ref)
     if new is None:
-        return None, "%s names no commit here" % at["default_ref"]
+        return None, "%s names no commit here" % at["default_ref"], ()
     if old is not None and sg.sb.is_ancestor(root, new, old):
-        return None, None
+        return None, None, ()
     if old is not None and not sg.sb.is_ancestor(root, old, new):
-        return None, "%s has diverged from origin's" % default
+        return None, "%s has diverged from origin's" % default, ()
     if on:
         # Emptied, since a strategy named in either makes git merge drop --ff-only, and no option takes it back.
         r = sg.sb.git(root, "merge", "--ff-only", "--no-squash", "--no-autostash", "--no-overwrite-ignore", new, check=False,
@@ -1745,20 +1746,20 @@ def _pull(sg, root, at, on):
         r = sg.sb.git(root, *FETCH, "--no-write-fetch-head", "--no-auto-maintenance", ".",
                       "%s:%s" % (theirs, ref), check=False)
     if sg.sb.rev(root, ref) != new:
-        return None, "%s was not moved: %s" % (default, _said(sg, r))
+        return None, "%s was not moved: %s" % (default, _said(sg, r)), getattr(r, "hidden", ())
     if on:
-        return None, None
+        return None, None, ()
     if old is None:  # its upstream is a configuration, which a container can hold read-only
         sg.sb.git(root, "branch", "--set-upstream-to=" + theirs, default, check=False)
-    return "%s origin's commit" % ("created at" if old is None else "fast-forwarded to"), None
+    return "%s origin's commit" % ("created at" if old is None else "fast-forwarded to"), None, ()
 
 
 def _move(sg, root, at, switch, unfetched, entry, before):
     """Pull the default branch and, where <switch>, switch the checkout to it, writing what happened into <entry>;
     <unfetched> says why the fetch before it failed, or is None, and <before> are the paths the user has changes at. A
     switch is judged by where HEAD stands after it: a post-checkout hook's failure is its exit code too."""
-    default, ahead, r = at["default"], None if switch else _ahead(sg, root, _full(at["default_ref"])), None
-    moved, why = _pull(sg, root, at, not switch)
+    default, ahead = at["default"], None if switch else _ahead(sg, root, _full(at["default_ref"]))
+    moved, why, hidden = _pull(sg, root, at, not switch)
     entry["pull_error"] = "; ".join(x for x in (unfetched, why) if x) or None
     entry["pulled"] = entry["pull_error"] is None
     if switch:
@@ -1768,11 +1769,12 @@ def _move(sg, root, at, switch, unfetched, entry, before):
             entry["switched"] = True
         else:
             entry["stayed"], entry["way"] = "git refused the switch to %s: %s" % (default, _said(sg, r)), GIT_SAYS
+            hidden = getattr(r, "hidden", ())
             if moved:
                 entry["notes"].append("the local %s was %s all the same" % (default, moved))
     if entry["stayed"] or why and not switch:
         try:
-            entry["broken"] = _half_made(sg, root, ahead, before, getattr(r, "hidden", ()))
+            entry["broken"] = _half_made(sg, root, ahead, before, hidden)
         except (sg.NotRun, OSError) as e:
             entry["notes"].append("whether git left files changed or missing there cannot be told: " + _reason(e))
 
@@ -1821,7 +1823,7 @@ def _stands_as(sg, root, wanted):
 def _half_made(sg, root, ahead, before, hidden):
     """What git left of a move it broke off, or None: it writes the files one by one and takes none back where a required
     filter fails, say; session-branch.py's git has then taken back what it could, and <hidden> are the paths it found
-    otherwise after a switch that no status shows. Told by content, never by a time, out of <ahead>, looked at before the move, less
+    otherwise that no status shows. Told by content, never by a time, out of <ahead>, looked at before the move, less
     <before>, where the user has changes. As {
       left      the files HEAD has that are gone since, or hold the other commit's version; veiled: those of them that a
                 mark hides from every git status; skipped: whether one is marked skip-worktree, which git restore passes over
@@ -6895,6 +6897,11 @@ def group_settle_broken(tmp):
         return lambda repo: _write(os.path.join(repo, file), "mine\n")
 
     nothing = lambda repo: None
+    for on in (FEAT, "main"):
+        repo, head = world(on, many=1, mine=marked, smudge="echo again > keep.cfg; exit 1")
+        entry, notes = settle(repo, head)
+        check(any(x.startswith("keep.cfg changed while git was at it") for x in notes) and _read(repo, "keep.cfg") == "again\n",
+              "from %s: a marked file that somebody wrote meanwhile is named, and left: %s" % (on, notes))
     for name, on, smudge, mine, after, file in (
             ("an edit in a marked file", "main", breaks, marked, nothing, "keep.cfg"),
             ("an edit in a submodule, which a setting hides", "main", breaks, recurse("all"), nothing, "p/l.txt"),
