@@ -615,7 +615,15 @@ behaviour, not the behaviour.
     - **Any row reads `unallocated`** — `The parent's ledger still holds <N> unallocated row(s), so its carve is not finished: run '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' to completion — it walks those rows, then reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against the parent's ledger — merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
     - **None does** — `Every row of the parent's ledger is allocated, so run the bare '/product-workflows:brd-split <PARENT-KEY>': it reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against that ledger, asking first where a carve of this slice was cut off, and writes nothing for a child already in step. Merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
 6i. **On `route: idea`, gate `prd.md` on main instead — there is neither a ledger nor an inventory
-    on this route.** Execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+    on this route.** **First, a draft PRD**: on a specs tree that is a git repository whose
+    `<default-ref>` exists, where `<PRD-dir>/prd.md` carries no `upstreams:` in its frontmatter, read it by
+    `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`).
+    Where it is a draft, do not execute the gate, whose stops name the commands that land the file,
+    and stop with neither form of `PRD_GROUND_PRD_NOT_HANDED_OFF` below but this one, `<path>` the
+    prd.md's path:
+    `PRD_GROUND_PRD_NOT_HANDED_OFF: <KEY>'s prd.md at <path> carries no lineage record: a /create-prd run stopped before it finished the file, or a person or a product-workflows release before 3.72.0 wrote it. This run read none of it and grounded nothing. Do not land what a stopped run left: start it again with '/product-workflows:create-prd <KEY>', which goes on from the ids of a PRD the default branch holds, and merge its handoff, then re-run '/product-workflows:prd-ground <KEY>'. Only a PRD you know to be finished is committed and merged as it stands, or taken through '/product-workflows:update-prd <KEY>', which asks and then hands it off; to keep the PRD <default> holds instead, where it holds one, move this copy out of the folder and restore that one. Ignored, every /prd-ground run on this folder stops here while this copy stands.`
+
+    Otherwise execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
     against `<PRD-dir>/prd.md`. Map its §3.7 return by `stopped` first, exactly as step 6 does for
     the BRD route: any stopping row → stop, naming the concrete branch/PR state it reports;
     `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message; `unmanaged` →

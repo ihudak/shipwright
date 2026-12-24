@@ -376,7 +376,10 @@ per repository — or, where a repository has more than 30 claims to answer, one
   branch, where `origin` does not already hold every commit of it, and, for one of your own,
   merging it, or, where the default branch is protected, a new `prd/` branch and a pull request —
   and explicitly **not** re-running `/create-prd`, which would author a second PRD over the one
-  already written.
+  already written. Beside a `prd.md` with no lineage record that neither the default branch
+  nor a `prd/` branch holds as it stands, or that a `prd/` branch holds over a finished one — a draft
+  a stopped `/create-prd` left, over a merged PRD too, or one that a person or a release before 3.72.0
+  wrote — the stop names that command instead, to start it again.
 - **A claim list built from `prd.md`, not an inventory, and from live rows only** — a requirement
   marked `Superseded by` or `Withdrawn` grounds nothing. Every `[AC#n]` row under
   `## Acceptance Criteria`, every `[FR#n]` row under `## Functional requirements` (present only on a
