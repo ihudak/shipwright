@@ -5,13 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.135.1] — 2026-12-24
+## [1.135.2] — 2026-12-24
 
 Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
 
 ### Fixed
 
 - **The self-tests of `git-read.py` and `specs-git.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test copied the repository, or between the two listings that show that a call wrote nothing. The self-tests' git no longer starts that clean-up; nor does the self-test of `forge.py`, `lineage.py`, `run-folder.py`, `session-branch.py`, `sibling-epics.py`, `tree-snapshot.py` or `weakness-classes.py`.
+
+## [1.135.1] — 2026-12-24
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `code-scanner` no longer shows the address of a remote when it looks whether a clone is a partial one.** A fetch with `--filter` from a URL leaves a remote named by that URL, and the test printed its name, credential included. So did the same test in `read-only-repos` §4, which a caller makes by hand.
 
 ## [1.135.0] — 2026-12-24
 
