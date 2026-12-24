@@ -295,7 +295,8 @@ Under the BRD folder:
 | `contract-answers-<date>.md` | Contract mode only: each answer you confirmed — its question, document, version or date, place, passage, option and statement — written before the freeze, handed off, never edited |
 
 The reconciliation record also names, on an `- **Agreed:**` line, each requirement you rejected that the
-review agrees is not built, so that the next package does not ask about it again.
+review agrees is not built, so that neither the next package nor a later
+[`/brd-interview`](brd-interview.md) round asks about it again.
 
 A **customer decision that overturns an earlier customer decision** is handled like any other
 overturn, not left to mint a rival answer: the earlier `[CD#n]` is `superseded` where the new answer

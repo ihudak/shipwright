@@ -679,12 +679,16 @@ and nothing downstream can tell the difference afterwards.
    `workflows-core:addressing` §2's class first, as `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md`
    §7 holds a source slice's, and the run stopping on one outside it as that section says), which is how it tells a defect already asked from
    one that is not — an absent one holds no entry — **with every `interview/round-<N>.md` beside
-   it**, since an entry no round record names is a torn write and asks nothing. **And, where this
-   BRD holds a `code-defect-log.md`, every reconciliation record of every source slice**
+   it**, since an entry no round record names is a torn write and asks nothing. **And every
+   reconciliation record of every source slice**
    (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7) — every slice under the parent,
    this one included, by the same parent test, and the slice each key of this BRD's `depends-on:`
    resolves to, where it resolves to one — in each folder every `reconciliation-<YYYYMMDD>.md`, whatever its date, every pass
-   in each, none where the folder holds none — because a reconciliation's stale cross-reference
+   in each, none where the folder holds none. Their `- **Frozen:**` lines say which decisions of a
+   slice's the customer rejected (*Tag every question*, *Then merge*); this slice's own, and its
+   `- **Agreed:**` lines, say which rejected requirement the customer has already answered for
+   (*Round 1 is generated from the grounding*). **Where this BRD holds a `code-defect-log.md`, they
+   flag its entries too**, because a reconciliation's stale cross-reference
    sweep reaches this log from any slice under the parent, and from a slice under another parent
    this BRD declares it depends on, and records what it found in that slice's record, not in this
    one's (`commands/brd-reconcile.md`, *The stale cross-reference sweep* and *Write the
@@ -694,7 +698,7 @@ and nothing downstream can tell the difference afterwards.
    reported now, by key, as adding no record; one that resolves `ambiguous` stops the run with
    `resolve-address`'s own stop, naming every match (§7), and one that resolves `misnamed` with its
    stop on a folder's name, naming none. A record that exists and cannot be read is
-   reported now, by path, and the flags it would carry are undecidable. Wherever this run names one
+   reported now, by path, and the flags and the customer's words it would carry are undecidable. Wherever this run names one
    of these records — a report line, the round record, the final report — it names it as §7 spells
    one: by its path relative to the parent's folder where it lies under this BRD's parent, and
    relative to `$SPECS_PATH/specifications/` where it lies under another. **And, for the question
@@ -1274,8 +1278,9 @@ and the account line naming it goes into the round record that phase writes last
 (`decision-register-format.md` §8), so a run that stops first leaves the entry as it found it.
 Where no held entry is the row's — none names it, more than one could be it, or its question was
 already answered — a question is raised in the round the branches above place it in, and the final
-report names any candidates it could not choose between. **An earlier answer does not settle it**:
-`/brd-reconcile` copies `settles` from the entry's labelled lines when it freezes the answer, and an
+report names any candidates it could not choose between. **An earlier answer settles it only where it
+says whether they accept the rejection** (*Round 1 is generated from the grounding*).
+After any other, the defect is still to be asked: `/brd-reconcile` copies `settles` from the entry's labelled lines when it freezes the answer, and an
 answer frozen before this defect had one there does not name it, so the defect is asked anew — its question
 states what the defect records and names that earlier `[CD#n]` as context, so the customer sees what
 they already said about the row.
@@ -1388,7 +1393,8 @@ This stop is an allocation outcome, never a plugin gap, so it does not fire `emi
 
 **Round 1 is generated from the grounding.** Work the verified findings and the in-scope rows
 together — and, for requirement defects, the parent's defect log, inventory and ledger and the
-sibling slices' ledgers and question sets that decide who asks one (*Resolve inputs and gate the
+sibling slices' ledgers and question sets that decide who asks one, and this slice's reconciliation
+records, which say what the customer has answered already (*Resolve inputs and gate the
 grounded BRD*, step 9) — and raise a question wherever they leave something unsettled that a PRD
 would have to state. **No finding raises a question on a row this ledger reads `rejected` or
 `superseded-by`**: nobody builds it, and the bullet on a `rejected` row says when that one is asked
@@ -1451,7 +1457,13 @@ about. The sources:
   settled**, and raises nothing, where it reads `rejected: <SLICE-KEY>/[CD#n]` — the customer's own
   decision withdrew it (`coverage-ledger-format.md` §3) — or where the `[DEF#n]` it cites is no
   longer `open` in the log, is **asked** (the next bullet's test), is **owned through a live row by
-  any slice under the same parent, this one included**, or is carried by another slice (below). A
+  any slice under the same parent, this one included**, or is carried by another slice (below).
+  **A row the customer has already answered for is settled too**: this slice's reconciliation records and register
+  hold their latest word on whether the requirement is built, read as `commands/brd-package.md`'s
+  *Part 6 — Review scope* reads it — an `- **Agreed:**` line that names the row, or a `decided`
+  `[CD#n]` that a `- **Frozen:**` line names against it or that answered a question on it. Where they
+  agreed that it is not built, nothing is left to ask; where they asked for it after all, it waits for
+  a person to settle its row, and is not put to them again. A
   defect of the five classes the next bullet asks, owned through a live row, is raised by that
   bullet in the slice that owns it, and its question names every row the defect joins as context,
   this row among them — so a question of this row's own would put one row to the customer twice, in
@@ -1503,7 +1515,11 @@ about. The sources:
   slice records `rejected: [DEF#n]` citing this defect, so an orphan row carrying the parent's own
   rejection never makes its slice a carrier — and asks it on that row's question (the bullet above),
   carrying it on the labelled line; this bullet raises no second question for it, in whichever round
-  it is asked. Where there is no carrier either — every row it joins `superseded-by`, never
+  it is asked. **Where the customer has already answered for that row** (the bullet above), the carrier
+  asks it on the lowest-numbered other row it joins that this slice records `rejected` citing it and
+  they have not answered for, and, where there is none, **does not own it**: nobody builds what the
+  defect joins, so nothing turns on the answer, and the account line withholds it as `answered`. A row
+  a person puts back to `covered-here` is live, and the defect is then asked as a live row's is. Where there is no carrier either — every row it joins `superseded-by`, never
   delegated, or rejected citing something else — **no slice owns it, and this route never puts it to
   the customer**: the defect stays `open` in the log, and the account line of a slice whose in-scope
   set holds one of its rows withholds it as `no live row`, naming each row and its disposition.
@@ -1531,14 +1547,16 @@ about. The sources:
   question that re-puts that record (*A decision the re-grounding moved*, below). One the rule held
   `conditional_on` its prerequisite is `decided`, and resolved its defects when it was frozen
   (`/product-workflows:brd-reconcile`, *Resolve the defects the review settled*), so none of them is
-  `open` any longer and nothing here raises them. **Four states make the
+  `open` any longer and nothing here raises them. **Five states make the
   answer undecidable, and each withholds the defect**: a row it joins still `unallocated` — in the
   parent's ledger, or in the ledger of the slice the parent names — which may become live later and
   take it; a sibling ledger that cannot be read; a sibling `customer-questions.md` that exists
-  and cannot be read — an absent one holds no entry; and a sibling round record that exists and
+  and cannot be read — an absent one holds no entry; a sibling round record that exists and
   cannot be read, where an entry carrying the defect claims that round — an absent one names
-  nothing, so its entries are torn writes and count for nothing. This BRD raises nothing about such a defect and
-  reports it with the row or the sibling named — never a guess, because a guess asks the customer
+  nothing, so its entries are torn writes and count for nothing; and, on a defect this slice carries, a
+  reconciliation record of this slice that exists and cannot be read, which may hold the customer's
+  answer for the row. This BRD raises nothing about such a defect and
+  reports it with the row, the sibling or the record named — never a guess, because a guess asks the customer
   twice or not at all. **Which round a raised defect goes into is *Resolve the round*'s to decide**,
   by round 1's account line and, where that line sends it to a new round, by which round this run
   resolved. Every other row the defect joins is context for the question, a rejected row of any
@@ -4142,11 +4160,14 @@ requirement defects: [DEF#n], … asked; [DEF#m] withheld — <cause>
 ```
 
 — where `<cause>` is `not owned here` (another slice owns it — holds its lowest-numbered live row,
-or, none being live, is its carrier — and asks it),
+or, none being live, is its carrier — and asks it, or has the customer's answer for the row already),
+`answered — [BR#n] <agreed not to be built | asked for after all>, <the reconciliation record>` (this
+slice carries it, and the customer has already answered for each row here that cites it),
 `no live row — <each row it joins and its disposition>` (no row it joins is live and no slice
 carries it — each is `superseded-by`, never delegated, or rejected citing something else — so no
 slice owns it and this route will not put it to the customer), `undecidable — <why>` (the
-unallocated row, or the sibling whose ledger, question set or round record could not be read, named),
+unallocated row, the sibling whose ledger, question set or round record could not be read, or this
+slice's reconciliation record that could not be, named),
 `belongs to round 1 — re-open named`, `waits — round(s) <list> still open` (a defect for a new round
 that cannot open yet, `<list>` every open round), or `waits — round <N> open, not worked by this run`
 (a defect owed to open round `<N>` — a question for round 1 the round-1 test adds, or a defect line
@@ -4776,8 +4797,8 @@ question in the *needs grounding* holding state — the one the *Resolve the rou
 movable only by a grounding run — is answered by re-running `/product-workflows:prd-ground <BRD-KEY>`
 and returning to this round, which is a real next step and is named as one. A requirement defect this
 run withheld as undecidable is named with what decides it — the row it joins still `unallocated`, with
-the BRD whose `/product-workflows:brd-split` run allocates it, or the sibling whose ledger or question
-set could not be read — because until that changes no slice can tell whether to ask it.
+the BRD whose `/product-workflows:brd-split` run allocates it, the sibling whose ledger or question
+set could not be read, or this slice's reconciliation record that could not be — because until that changes no slice can tell whether to ask it.
 
 ### Context hygiene
 

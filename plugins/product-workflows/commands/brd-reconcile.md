@@ -4608,7 +4608,8 @@ changed, why, which ids, and what still needs a human:
   want of its reason included; never where a `[CD#n]` that reads `decided` or `open`, as this run leaves
   the register, asks for it to be built, nor where a row of this review on it was sent back, or recorded for a
   human. The line is no decision and freezes nothing:
-  `/product-workflows:brd-package` reads it, and asks for no row on them again.
+  `/product-workflows:brd-package` reads it, and asks for no row on them again;
+  `/product-workflows:brd-interview` reads it too, and raises no question on one.
 - **What still needs a human** — first, every case *Resolve the defects the review settled* names
   for a person under *Put back a withdrawal no answer still stands on* (its *What stays named for a
   person*), each with what it names there, and every run that section, or *The propagation sweep*,
