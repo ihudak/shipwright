@@ -5397,7 +5397,8 @@ def case_walk_mend_record_list(tmp):
     Prettier 2.8.8 and 3.10.3 spread one, under their defaults and under proseWrap always -- as the block list walk-new
     writes, every item in it, whatever its quotes: never as an empty list. It gives back a long text, observed, note or
     any other, whole. It refuses, record-form, untouched, a list holding what is no item walk-new writes, or a comment;
-    and an empty list under steps:, which `steps:` alone is not."""
+    and an empty list under steps:, which `steps:` alone is not; and, by shape, a list or a mapping that is no YAML, a
+    comma missing in it or an item empty."""
     record = _ec_files()[3]
     _eq((record.count(LISTED), record.count(IGNORE_LINE + "\n" + LISTED)), (1, 1), "the fixture's list")
     spread = ("  [\n    \"the catalog is seeded with the demo products\",\n    \"signed in as Anna, who may place an "
@@ -5441,27 +5442,29 @@ def case_walk_mend_record_list(tmp):
         (name, LISTED, "preconditions: [%s]%s\n" % (flow, tail), 6, reason) for name, flow, tail, reason in (
             ("nested", "[\"a\"], \"b\"", "", "rewrite"), ("mapping", "{ a: b }, c", "", "rewrite"),
             ("pair", "signed in: as Anna", "", "rewrite"), ("quoted-pair", "\"a\": b, c", "", "rewrite"),
-            ("bare-key", "\"a\", b:", "", "rewrite"), ("no-item", "\"a\", , \"b\"", "", "rewrite"),
-            ("no-first", ", \"a\"", "", "rewrite"), ("reserved", "\"a\", @b", "", "rewrite"),
+            ("bare-key", "\"a\", b:", "", "rewrite"), ("no-item", "\"a\", , \"b\"", "", "trailing"),
+            ("no-first", ", \"a\"", "", "trailing"), ("reserved", "\"a\", @b", "", "rewrite"),
             ("block", "|a, b", "", "rewrite"), ("dash", "\"a\", -", "", "rewrite"),
             ("dash-item", "- a", "", "rewrite"), ("colon", ":a", "", "rewrite"),
-            ("two-scalars", "\"a\" b", "", "rewrite"), ("escape", "\"a\\qb\"", "", "rewrite"),
+            ("two-scalars", "\"a\" b", "", "trailing"), ("escape", "\"a\\qb\"", "", "rewrite"),
             ("null", "\"a\", null", "", "class"), ("number", "\"a\", 12", "", "class"),
             ("line-break", "\"a\\nb\"", "", "class"), ("too-long", "\"%s\"" % ("z" * 501), "", "class"),
             ("comment", "\"a\"", " # why", "rewrite"))] + [
-        ("target-" + name, label, "{ label: %s }" % flow, 16, "class") for name, flow in (
-            ("mapping", "a: b"), ("reserved", "@a"), ("block", "|a"), ("dash", "- a"))]
+        ("target-" + name, label, "{ label: %s }" % flow, 16, reason) for name, flow, reason in (
+            ("mapping", "a: b", "trailing"), ("reserved", "@a", "class"), ("block", "|a", "class"), ("dash", "- a", "class"))]
     for name, old, new, line, reason in refused:
         top = os.path.join(tmp, name)
         if old is not None:
             _rput(top, _bare(record).replace(old, new))
         code, out, err = _rcall("walk-check", top)
-        got = _obj(out)
-        _eq((got["shape"], got["form"], got["mendable"]),
-            ("ok", {"state": "out", "line": line, "reason": reason}, False), name)
+        got, shape = _obj(out), reason == "trailing"  # no YAML: out of the shape itself (E9-6)
+        _eq((got["shape"], got.get("form"), got.get("line"), got.get("reason"), got["mendable"]),
+            ("out", None, line, reason, False) if shape else
+            ("ok", {"state": "out", "line": line, "reason": reason}, None, None, False), name)
         data, before = _rget(top), _rstat(top)
         code, out, err = _mend(top, "U-001", record=True)
-        _eq((code, err, _obj(out)), (3, "", {"refused": "record-form", "line": line, "reason": reason}), name)
+        _eq((code, err, _obj(out)), (3, "", {"refused": "shape" if shape else "record-form", "line": line,
+                                             "reason": reason}), name)
         _eq((_rget(top), _rstat(top)), (data, before), name + ": untouched")
 
 
