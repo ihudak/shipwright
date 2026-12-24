@@ -124,7 +124,7 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 5 | Work packages | the `[WP#n]` set — §7, each with its share of the naive baseline in hours (§8); the shares add up to it; an umbrella's own packages have none, and each says what it rests on (§14) |
 | 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions, its table as §4.1 fixes it; and one sentence that the hours are <the vendor>'s own estimate, made package by package, with no fixed rate per requirement |
 | 7 | Confidence and range | per package, with a stated reason (§6), its table as §4.1 fixes it |
-| 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event, one for each requirement not priced that a gate will price (§8), naming the requirement — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
+| 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event; one, on a slice's proposal, for each requirement not priced that a gate will price (§8), naming the requirement — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
 | 9 | Delivery approach | how the packages sequence into deliverable increments |
 | 10 | Team composition | roles and counts, from the profile |
 | 11 | Indicative schedule | with peak concurrency, never a sum of FTEs; its table as §4.1 fixes it, its weeks as §8 reaches them |
@@ -183,11 +183,12 @@ letter, and one table of each in the document. Every other table is the run's ow
   back takes its own number again.
 
 **Sections 20 and 21 keep one form, since a programme's proposal reads there what became of each
-requirement** (§14 rule 2). A row of section 21 that maps a requirement is one line of a table and holds
-the story's id, `[US#n]`, and each `[WP#n]` that delivers it: no range of ids, and never the criteria
-alone. A line of section 20 that leaves a story out whole opens, after its list's mark, with the id,
-`[US#n] <its words>: <the reason>`; one that leaves out a part opens with the part's words and names the
-id after them.
+requirement** (§14 rule 2). Their headings are `## 20. Exclusions from scope` and `## 21. Traceability`.
+A row of section 21 that maps a requirement is one line of a table and holds the story's id, `[US#n]`,
+and each `[WP#n]` that delivers it: no range of ids, and never the criteria alone. A line of section 20
+that leaves a story out whole opens, after its list's mark, with the id,
+`[US#n] <its words>: <the reason>`, its words being the story's title in the PRD, one line for each
+story; a line that leaves out a part opens with the part's words and names the id after them.
 
 **A total is the sum of the figures as printed.** Every figure is rounded once, halves up, to one decimal
 (an FTE to two), and computed with `decimal`, never with binary floating point: 45 hours at −15 % is
@@ -526,7 +527,7 @@ ends with the same footer note:
 | 1 | The driver argument | §8's bridge, every line of it — an umbrella's, the slices' lines of section 4 and the four rows of its table *Programme* — and the Expected total with its Low and High, called a credible range and no ceiling |
 | 2 | Corrections this revision owes the customer | §12's correction rows |
 | 3 | Reconciliation to their prior estimate | §4 section 22, where `--baseline` was given |
-| 4 | Each requirement or item not priced, with its reason, and the gate that will price it where there is one | section 20 and §8's re-estimate gates; an umbrella's, from section 21's statement |
+| 4 | Each requirement or item not priced, with its reason, and the gate that will price it where there is one | section 20 and §8's re-estimate gates; an umbrella's, each requirement section 21's statement counts as not priced, in a slice left out, not yet placed or not readable |
 | 5 | What is needed before week 1 | §8's open-items sweep |
 | 6 | Any requirement where the vendor's architecture and the customer's own text still contradict each other | the register and the grounding findings |
 
@@ -622,16 +623,19 @@ six rules.
 
 **Rule 1 — a slice's line is read, never worked out.** `figures` (§15.3) reads it from that slice's
 landed `proposal.md`: its hours by role, Expected, Low and High, its hours by grade, its tier. The
-umbrella computes none of them again, and restates neither the slice's drivers nor its packages,
-save the rows rules 3 and 4 quote. A proposal `figures` cannot read, or in which a figure disagrees,
-is priced again by `/prd-proposal`, never mended here. A line whose slice's inputs have moved since
-it was priced carries a note under the table naming them, in §11's words. Where the slice no longer
-builds a requirement as it was priced — the customer has withdrawn it since, it was deferred, replaced
-or given to another slice, or the slice's PRD has dropped it or put a new story in its place — the note
-names it and says that its hours are still in the
-line, whether or not anything else of the slice has moved. What the umbrella adds around the lines
-is its own: aggregated roles, one team, one schedule, the dependencies between slices, and the
-coverage statement.
+umbrella computes none of them again, and restates neither the slice's drivers nor its packages, save
+the rows rules 3 and 4 quote. A proposal `figures` cannot read, or in which a figure disagrees, is
+priced again by `/prd-proposal`, never mended here. A line whose slice's inputs have moved since it was
+priced carries a note under the table naming them, in §11's words. Where the slice no longer builds a
+requirement as it was priced — the customer has withdrawn it since, it was deferred, replaced or given
+to another slice, or the slice's PRD has dropped it or put a new story in its place — the note names it
+and says that its hours are still in the line, whether or not anything else of the slice has moved. **It
+names a story by itself too**: one the slice's proposal prices (rule 2) that was live in the PRD it
+priced, and that the slice's PRD has withdrawn, replaced or dropped since, where its requirement still
+counts as priced through another story, or the story carries none. The note gives the story by id and
+words, and what replaced it where something did, and says the same of its hours. What the umbrella adds
+around the lines is its own: aggregated roles, one team, one schedule, the dependencies between slices,
+and the coverage statement.
 
 **Rule 2 — coverage follows each requirement into its slice.** Each row of the container's own
 `coverage-ledger.md` is counted once. A row `covered-by: <KEY>` is read on in that slice's
@@ -648,35 +652,39 @@ the working tree; a proposal prices what landed), and the slice's word comes fir
 | `covered-here`, in an excluded slice | in a slice left out |
 | `unallocated`, in any slice | not yet placed |
 | `superseded-by` | none: its replacement is counted by its own row |
-| `covered-by`, no row for the requirement, no ledger, or no such slice | not readable; nothing is followed a second hop (§6.1 there) |
+| `covered-by`, any other word, no row for the requirement, no ledger, no such slice, or two of that key | not readable; nothing is followed a second hop (§6.1 there) |
 
 A row of the container's own that reads `deferred-to` or `rejected` is counted as such;
-`unallocated` or `covered-here` is not yet placed; `superseded-by` is in no count.
+`unallocated` or `covered-here` is not yet placed; `superseded-by` is in no count; any other word is
+not readable.
 
 - **A slice's PRD holds a row** where a live story's `Traces to:` line carries its `[BR#n]`, or an open
   question, its box not ticked, names it: a line `- [ ] …` under `## Assumptions & open questions` that
-  holds the id (`workflows-core:prd-format`). A line that reads `not in this PRD` is no such question,
-  and the statement gives its reason. Where a story carries the row and such a line leaves a part of it
-  out, the statement names that part under the row. Where an open question names a row that a story
-  carries, the statement gives the question under the row too, save a line that reads `left to` a later
-  document. A PRD with no `Traces to:` line was written before a run checked this: its rows count as
-  priced, and the statement says of that slice that *priced* means *taken on by it*.
+  names the id (`workflows-core:prd-format`). The ids such a line names stand at its end, or directly
+  before `, not in this PRD:` or `, left to`, and these two count there alone. A line that reads
+  `not in this PRD` is no such question, and the statement gives its reason. Where a story carries the
+  row and such a line leaves a part of it out, the statement names that part under the row. Where an
+  open question names a row that a story carries, the statement gives the question under the row too,
+  save a line that reads `left to` a later document. A story is live where no line of its own under its
+  `### [US#n]:` heading opens `**Withdrawn:**` or `**Superseded by:**`; a mark at the end of a
+  criterion's line is the criterion's. A PRD with no `Traces to:` line was written before a run checked
+  this: its rows count as priced, and the statement says of that slice that *priced* means *taken on by
+  it*.
 - **A slice's proposal prices a row** where section 21 of its landed `proposal.md` maps a live story
   that carries the row in its PRD to a `[WP#n]` (§4.1). Where it maps none of them the row is not
-  priced,
-  for the reason section 20 gives; where section 20 names none of them either, as a proposal written
-  before §8 asked for it may leave it, the reason reads `its slice's proposal gives no hours for it`;
-  where
-  the PRD that proposal priced (rule 1) carries the row in a story it maps, the reason reads
-  `its wording has changed since its slice was priced`. Where it maps some of them alone, or section 20
-  leaves out a criterion or another part of one it
-  maps, the row is priced and the statement names that part under it. A row that only an open
-  question names is not priced, and its reason is the question. In a PRD with no `Traces to:` line
-  nothing says which story carries a row, and this test is not made. A range, two ids joined by a dash,
-  names each id in it, a criterion the story the PRD holds it under, and a package marked `Withdrawn`
-  prices nothing. A story that section 21 maps and section 20 names whole is not priced; in a proposal
-  written before §4.1 fixed the form, a line there that names the story and no part of it names it
-  whole.
+  priced, for the reason section 20 gives; where section 20 names none of them either, as a proposal
+  written before §8 asked for it may leave it, the reason reads
+  `its slice's proposal gives no hours for it`; where the PRD that proposal priced (rule 1) carries the
+  row in a story it maps, the reason reads `its wording has changed since its slice was priced`. Where
+  it maps some of them alone, or section 20 leaves out a criterion or another part of one it maps, the
+  row is priced and the statement names that part under it. A row that only an open question names is
+  not priced, and its reason is the question. In a PRD with no `Traces to:` line nothing says which
+  story carries a row, and this test is not made. A range, two ids of one kind joined by a hyphen or a
+  dash, with or without spaces, in a `Traces to:` line as well, names each id in it; a criterion names
+  the story the PRD holds it under, which is the one its label line names, `**For [US#n] — …**`; and a
+  package marked `Withdrawn` or of 0 hours prices nothing. A story that section 21 maps and section 20
+  names whole is not priced; in a proposal written before §4.1 fixed the form, a line there that names
+  the story and no part of it names it whole.
 
 **The statement** opens `<N> requirements, and <M> more replaced by another`, then gives the seven
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;
@@ -697,7 +705,8 @@ container's ledger's `text`, and its reason, in these words, or as the last two 
 | not priced | as this rule gives it above |
 
 Only the first of these is always the customer's own doing (`references/coverage-ledger-format.md` §3),
-so no other says `you`.
+so no other says `you`. A slice's title is its `prd.md`'s `title:`, among the copies the run landed
+(§15.3); where they hold no `prd.md` of it, its folder's name after the key, each dash read as a space.
 
 **It names each slice left out**, whether or not a requirement is counted there, and what that slice
 needs before it can be priced. Where the container holds no landed ledger, the document claims no count,

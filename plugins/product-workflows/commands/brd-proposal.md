@@ -836,28 +836,32 @@ since is what Phase 2's `check` of the umbrella listed.
    coverage statement, together with the reason it was excluded here rather than in the walk. Where
    it leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3).
 
-   **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then
-   see, whatever a slice's currency, whether its line still holds hours for a requirement that slice no
+   **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then see,
+   whatever a slice's currency, whether its line still holds hours for a requirement that slice no
    longer builds as it was priced.** Take each row its landed `coverage-ledger.md` (read as Phase 7
-   reads it) reads `rejected`,
-   in either spelling (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3),
-   `deferred-to`, `superseded-by` or `covered-by`, and each it reads `covered-here` that the container's
-   landed ledger does not give to that slice; and, where Phase 2's `check` of that slice lists `prd.md`
-   under `changed` or `removed`, each other row it reads `covered-here` that §14 rule 2 does not count
-   as priced. Read the `prd.md` its proposal priced: the
-   landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under `changed` or
-   `removed`,
+   reads it) reads `rejected`, in either spelling
+   (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), `deferred-to`, `superseded-by` or
+   `covered-by`, and each it reads `covered-here` that the container's landed ledger does not give to
+   that slice; and, where Phase 2's `check` of that slice lists `prd.md` under `changed` or `removed`,
+   each other row it reads `covered-here` that §14 rule 2 does not count as priced. Read the `prd.md`
+   its proposal priced: the landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under
+   `changed` or `removed`,
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`,
    `<id>` standing beside `prd.md` in that proposal's record. Where a live story's `Traces to:` line
-   there carries the row, and that slice's proposal prices that story (§14 rule 2), the requirement
-   was priced before it went, and the note under the table names it, by id and words, says what
-   became of it, and that its hours are still in the line. Where no story there carries it, there is
-   nothing to note. Where that ledger cannot be read, that PRD holds no `Traces to:` line, the proposal
-   carries no record, or
-   git no longer holds the blob, the note says of that slice, once, that this could not be told.
+   there carries the row, and that slice's proposal prices that story (§14 rule 2), the requirement was
+   priced before it went, and the note under the table names it, by id and words, says what became of
+   it, and that its hours are still in the line. Where no story there carries it, there is nothing to
+   note. **Where that `check` lists `prd.md` under `changed` or `removed`, see each story by itself
+   too**: one live in the PRD the proposal priced, and marked `Withdrawn` or `Superseded by` in the
+   landed one or no longer in it, that the proposal prices and that no note above covers. The note names
+   it, by id and words, with the story that replaced it where one did, and says that its hours are still
+   in the line. Where that ledger cannot be read, the PRD the proposal priced holds no `Traces to:`
+   line, the proposal carries no record, or git no longer holds the blob, the note says of that slice,
+   once, that this could not be told.
 
-   Print each note. Where an included slice has no requirement of the container's that counts as priced
-   (§14 rule 2), ask:
+   Print each note. Where the container's ledger is landed and holds no row that reads `unallocated`
+   while an included slice's reads `covered-here`, and an included slice has no requirement of the
+   container's that counts as priced (§14 rule 2), ask:
    `choices: ["Keep it — its hours stay in the total, with the notes", "Exclude it, and disclose the exclusion in the coverage statement"]`
    The second is an exclusion as above.
 2. **The umbrella's own work packages** — §14 rule 3's, in its order: running the programme, the
@@ -957,20 +961,21 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory>/<slice-dir>" --ledger-only
 ```
 
-`<the directory>` is Phase 6 step 1's, and `<slice-dir>` the slice whose `brd-link.md` asserts the
-key the row names (Phase 2); a key none asserts is *not readable*. An exit of 2 is a ledger the
-script cannot split: read that file as it stands (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
-§2.3), and count what cannot be read there as *not readable*. Any other non-zero exit stops the run
-with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+`<the directory>` is Phase 6 step 1's, and `<slice-dir>` the slice whose `brd-link.md` asserts the key
+the row names (Phase 2); a key that none asserts, or two, is *not readable*. An exit of 2 is a ledger
+the script cannot split: read that file as it stands (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
+§2.3), and count what cannot be read there as *not readable*. Any other non-zero exit stops the run with
+`BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 For each `covered-here` row of an included slice, see that its landed `prd.md` holds it, with
 `grep -nE '^[[:space:]]*Traces to:'` once for each PRD and `grep -nF '[BR#n]'` for each row, on
-`<the directory>/<slice-dir>/prd.md`; a line under a story marked `Withdrawn` or `Superseded by`, and a
-question whose box is ticked, count for nothing. Where a story carries it, see whether that slice's
-proposal prices it:
-`grep -nF` for the id of each story that carries the row, on
-`<the directory>/<slice-dir>/proposal.md`, each hit read in section 21 first, then in section 20 (§14
-rule 2); where section 21 has none, it is read whole for a range or a criterion that names the story.
+`<the directory>/<slice-dir>/prd.md`. A range on a `Traces to:` line names each row in it. These count
+for nothing: a line under a story that a line of its own marks `Withdrawn` or `Superseded by`; a
+question whose box is ticked; and an id in a question that stands elsewhere than where §14 rule 2 says.
+Where a story carries the row, see whether that slice's proposal prices it: `grep -nF` for the id of
+each story that carries the row, on `<the directory>/<slice-dir>/proposal.md`, each hit read in section
+21 first, then in section 20 (§14 rule 2); where section 21 has none, it is read whole for a range or a
+criterion that names the story.
 
 **Which slices are included is this run's own input to that**: the list as Phase 3 and Phase 6 step
 1 left it, the one `--excluded` passes to Phase 8's `stamp`. Check that the seven counts add up to N
@@ -1427,7 +1432,8 @@ their total, the programme's own packages, what came off, and **the programme's 
 its summed low and high** (hours, never money); every group of shared work with its ruling, those
 taken over from the prior revision apart, or that none was found; peak concurrency; that `figures`
 found nothing in disagreement on its last run, and each figure it had put right before; every
-inclusion taken against the walk's recommendation, and every note a line carries; **what the
+inclusion taken against the walk's recommendation, each slice kept though no requirement of it counts
+as priced, and every note a line carries; **what the
 container-level defect sweep found** — every candidate confirmed and every one rejected, or that it
 found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
 priced* with its reason, and each row whose slice's ledger and PRD disagree; every slice left out,
