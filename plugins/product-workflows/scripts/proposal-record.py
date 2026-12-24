@@ -23,7 +23,8 @@ already ends it, removing any other record block (whole or damaged) so none hide
 and preserving every other byte; --excluded re-marks which slices of an umbrella's record are
 excluded; prints {"written": true} or {"written": false}. The proposal is written whole to a temporary
 file beside it, which then replaces it, so a write that is cut off leaves it as it was; one that
-somebody edits meanwhile is left as they made it, and stamp cannot run.
+somebody edits meanwhile is left as they made it, and stamp cannot run. Only a run that is killed leaves
+the temporary file, .tmp-proposal-<name>: nothing reads it, and a person may delete it.
 check: parses the record <proposal.md> ends with and compares it with the inputs; prints
 {"basis": "content", "current", "changed", "added", "removed"} -- an umbrella's adding "included",
 "excluded", "stale_slices" (each included slice whose own record reads stale, with why) and
@@ -50,18 +51,19 @@ slices: settles the slices of the BRD folder the working tree holds -- the ones 
 walks -- against those the ref's commit holds, landing and recording nothing, and prints {"commit",
 "slices"}, the working tree's; one only the commit holds cannot run ("slices not checked out:").
 figures: adds up the tables of a slice's proposal and writes nothing. It reads the tier from the
-frontmatter's readiness_tier, and five tables, each found by its header row, outside code blocks and
-comments, one of each in the document, its last row opening with **Total** (the plugin's proposal-format
-reference, section 4.1): baseline, drivers (not at tier 1, where no driver is known), hours, grades and
-weeks. A figure is digits with one decimal at most; any other form is not read, never guessed at. With
+frontmatter's readiness_tier, and five tables, each found by its header row, outside code blocks, HTML,
+comments and quotations, one of each in the document, its last row opening with **Total** (the plugin's
+proposal-format reference, section 4.1): baseline, drivers (not at tier 1, where no driver is known), hours, grades and
+weeks. A figure is the digits 0 to 9 with one decimal at most; any other form is not read, never guessed at. With
 --ref the proposal is the one the commit holds at its path. It prints
   "readable": true where the tier, baseline, drivers, hours and grades were read; weeks does not count;
   "unread": [{"table", "why"}], table one of proposal (the commit holds none), tier, baseline, drivers,
     hours, grades, weeks, and why what is not in the form, with its line;
   "mismatches": [{"table", "row", "column", "printed", "computed", "what"}]: row the [WP#n], the [ED#n],
     the week, or Total; column the header of the cell at fault; printed what stands there; computed the
-    figure it ought to be, or null where no figure settles it; what the disagreement in words. A total is
-    the sum of the figures as printed above it; a Low, a High or a range end is the package's Expected by
+    figure it ought to be, or null where no figure settles it, as where the weeks give a role other hours
+    than the hours table; what the disagreement in words. A total is the sum of the figures as printed
+    above it, a wrong one among them included; a Low, a High or a range end is the package's Expected by
     its band, a half up, at the precision it is printed in; an FTE, with --hours-per-week, is the role's
     hours by the week's, to two decimals;
   "deviations": [{"row", "grade", "side", "band", "default", "narrower_than_allowed"}], each side, low or
@@ -69,13 +71,15 @@ weeks. A figure is digits with one decimal at most; any other form is not read, 
     of the grade one step above, for High than its own;
   "tier": 1 to 4; "roles" {<role>: hours}, "expected", "low", "high" and "by_grade" ("High 45, Medium 75"):
     the sums of the packages' rows as printed; "baseline"; "drivers", their total, and "largest_driver"
-    {"id", "hours"}, of equals the lowest number, both null at tier 1;
+    {"id", "hours"}, of equals the lowest number, both null at tier 1, and the second too where no
+    driver is live;
   "deductions", with --deduct alone: [{"from", "roles", "expected", "low", "high"}], for each option in
     its order what those hours of the package are in the package's own proportion, the role with the most
     hours in it taking what the rounding leaves; the options that name one package take no more than it holds.
 Each figure it works out is a string of one decimal at most, a 0 there dropped, and an FTE's of two; a
 field whose table could not be read is null. A --deduct it cannot answer -- a package withdrawn or not
-there, no hours or more than the package holds, hours or grades it could not read -- cannot run.
+there, no hours or more than the package holds, too few to divide over its roles to one decimal, hours
+or grades it could not read -- cannot run.
 
 --ref: the folder's inputs are those the commit the ref names holds, each identified by its blob id
 there and enumerated by the same rules as on disk; a symlink at the commit is no input, since nothing
@@ -1938,6 +1942,8 @@ def case_figures_names_the_one_figure_that_is_wrong(tmp):
         ("the weeks against the hours", _swap(SLICE_A, ("| 5 (0.13 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 25 |", "| 6 (0.15 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 26 |"),
                                               ("| **Total** | | **21** | **69** | **30** | **120** |", "| **Total** | | **22** | **69** | **30** | **121** |")),
          ("weeks", "Total", "TL", "22", None), "21"),
+        ("a week against the hours and the total", _swap(SLICE_A, ("| 5 (0.13 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 25 |", "| 6 (0.15 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 26 |")),
+         ("weeks", "Total", "TL", "21", None), "22"),
         ("the weeks' total", _swap(SLICE_A, ("| **Total** | | **21** | **69** | **30** | **120** |", "| **Total** | | **22** | **69** | **30** | **120** |")),
          ("weeks", "Total", "TL", "22", "21"), "21"),
         ("an FTE", _swap(SLICE_A, ("7 (0.18 FTE) | 45 |", "7 (0.17 FTE) | 45 |")), ("weeks", "2", "QA", "0.17", "0.18"), "40"),
@@ -2022,6 +2028,16 @@ def case_figures_names_each_table_it_cannot_read(tmp):
         ("a driver's part in words", _swap(SLICE_A, ("[WP#2] 18, [WP#4] 4", "[WP#2] 18 and [WP#4] 4")), "drivers", ["Packages and hours", "[WP#2] 18, [WP#4] 4"]),
         ("a driver's part twice", _swap(SLICE_A, ("[WP#2] 18, [WP#4] 4", "[WP#2] 18, [WP#2] 4")), "drivers", ["[WP#2]", "twice"]),
         ("a table in a code fence", _swap(SLICE_A, (baseline, "```\n" + baseline + "```\n")), "baseline", ["code block", "line 12"]),
+        ("a table in a quotation", _swap(SLICE_A, (baseline, "> " + baseline.strip().replace("\n", "\n> ") + "\n\n")), "baseline", ["line 11 stands in a quotation"]),
+        ("a table as it stands", _swap(SLICE_A, (baseline, "<pre>\n\n" + baseline + "</pre>\n\n")), "baseline", ["line 13 stands in an HTML block"]),
+        ("a table under a tag", _swap(SLICE_A, (baseline, "<div class=\"wide\">\n" + baseline + "</div>\n\n")), "baseline", ["line 12 stands in an HTML block"]),
+        ("a package that is gone, in small letters, and has hours", _swap(SLICE_A, ("[WP#3] Intake screens", "[WP#3] withdrawn")), "hours", ["[WP#3]", "Withdrawn"]),
+        ("a driver that is gone and has hours", _swap(SLICE_A, ("[ED#2] | **A reason", "[ED#2] Withdrawn | **A reason")), "drivers", ["withdrawn"]),
+        ("a grade that is gone and has a range", _swap(SLICE_A, ("| [WP#3] | Medium |", "| [WP#3] | withdrawn |")), "grades", ["[WP#3] is withdrawn"]),
+        ("a drivers' total with parts", _swap(SLICE_A, ("| **Total** | | | | **31** |", "| **Total** | | | [WP#2] 31 | **31** |")), "drivers", ["total row"]),
+        ("a row with no figure", _swap(SLICE_A, ("| [WP#3] Intake screens | 2 | 21 | 7 | 30 | 24.0 | 48.0 |", "| [WP#3] Withdrawn: the customer dropped it | | | | | | |")), "hours", ["has no figure", "`[WP#3] Withdrawn`"]),
+        ("an empty line in a table", _swap(SLICE_A, (row, "\n" + row)), "hours", [_line_of(SLICE_A, "| Package | TL |"), "ends at line 35"]),
+        ("a role that holds what does not show", _swap(SLICE_A, ("| Package | TL |", "| Package | TL\u3164 |")), "hours", ["U+3164"]),
         ("a table in a comment", _swap(SLICE_A, (baseline, "<!--\n" + baseline + "-->\n")), "baseline", ["comment"]),
         ("no separator line", _swap(SLICE_A, ("Hours |\n|---|---|---|\n| Refuse", "Hours |\n| Refuse")), "baseline", ["separator"]),
         ("a separator that is too short", _swap(SLICE_A, ("Hours |\n|---|---|---|\n| Refuse", "Hours |\n|---|---|\n| Refuse")), "baseline", ["separator"]),
@@ -2044,14 +2060,14 @@ def case_figures_takes_a_figure_in_its_one_form_alone(tmp):
         assert list(why) == ["hours"] and _line_of(SLICE_A, "| [WP#2] Dup") in why["hours"] and "Expected" in why["hours"], (cell, why)
         assert not any(unicodedata.category(c)[0] == "C" or c in "\u2028\u00a0" for c in why["hours"]), (cell, why)
         assert got["mismatches"] == [] and got["baseline"] == "14" and got["tier"] == 3, (cell, got)
-    for cell, code in (("45\u200b", "U+200B"), ("45\u00a0", "U+00A0"), ("4\r5", "U+000D")):
+    for cell, code in (("45\u200b", "U+200B"), ("45\u00a0", "U+00A0"), ("4\r5", "U+000D"), ("45\ufe0f", "U+FE0F"), ("\u280045", "U+2800"), ("４５", "0 to 9")):
         assert code in _unread(_figures(tmp, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 | %s |" % cell))))["hours"], code
     for cell in ("**45**", "  45  ", "45.0", "\t45 "):
         assert _clean(_figures(tmp, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 |%s|" % (" " + cell + " ")))))["expected"] == "120", cell
 
 
 def case_figures_without_the_weeks_is_readable(tmp):
-    for old, new in (("| Week | Packages |", "| Weeks | Packages |"), ("10 (0.25 FTE)", "10"), ("10 (0.25 FTE)", "10 (25 %)"), ("| 1 | [WP#1] |", "| first | [WP#1] |"),
+    for old, new in (("| Week | Packages |", "| Weeks | Packages |"), ("10 (0.25 FTE)", "10"), ("10 (0.25 FTE)", "10 (25 %)"), ("| 1 | [WP#1] |", "| first | [WP#1] |"), ("| 4 | [WP#4] |", "| 3 | [WP#4] |"),
                      ("| Week | Packages | TL | BE | QA |", "| Week | Packages | TL | BE | FE |")):
         got = _figures(tmp, _swap(SLICE_A, (old, new)), hours_per_week="40")
         assert list(_unread(got, readable=True)) == ["weeks"] and got["mismatches"] == [] and got["expected"] == "120", (new, got)
@@ -2076,6 +2092,8 @@ def case_figures_reads_a_cell_whole_and_passes_over_what_is_no_table(tmp):
         ("a fence", _swap(SLICE_A, ("## 7.", "```markdown\n" + hours + "```\n\n## 7."))),
         ("a fence of tildes that holds backticks", _swap(SLICE_A, ("## 7.", "~~~~\n```\n~~~\n" + hours + "~~~~~\n\n## 7."))),
         ("an indented block", _swap(SLICE_A, ("## 7.", "    " + hours.strip().replace("\n", "\n    ") + "\n\n## 7."))),
+        ("a fence in a list", _swap(SLICE_A, ("## 4.", "- ```\n  " + hours.strip().replace("\n", "\n  ") + "\n  ```\n\n1. ~~~\n   not closed\n\n## 4."))),
+        ("what an empty line ends", _swap(SLICE_A, ("| Package | TL |", "<details>\n<summary>The hours</summary>\n\n| Package | TL |"), ("| Week |", "<a id=\"weeks\"></a>\n| Week |"))),
         ("a comment", _swap(SLICE_A, ("## 7.", "<!-- the first draft\n\n" + hours + "-->\n\n## 7."))),
         ("the frontmatter", _swap(SLICE_A, ("kind: proposal\n", "kind: proposal\nnote: |\n  " + hours.strip().replace("\n", "\n  ") + "\n"))),
         ("another table that names packages", _swap(SLICE_A, ("## 7.", "| Package | Accepted when |\n|---|---|\n| [WP#1] | it is |\n\n## 7."))),
@@ -2109,6 +2127,10 @@ def case_figures_reads_the_tier_of_the_frontmatter_alone(tmp):
 def case_figures_names_the_largest_driver_by_the_lowest_number_of_equals(tmp):
     text = _swap(SLICE_A, ("| [ED#1] | **Copies", "| [ED#10] | **Copies"), ("| [WP#3] 9 | 9 |", "| [WP#3] 22 | 22 |"), ("**31** |", "**44** |"))
     assert _clean(_figures(tmp, text))["largest_driver"] == {"id": "[ED#2]", "hours": "22"}
+
+
+def case_figures_lets_a_driver_fill_its_package(tmp):
+    _clean(_figures(tmp, _swap(SLICE_A, ("| [WP#3] 9 | 9 |", "| [WP#3] 30 | 30 |"), ("**31** |", "**52** |"))))
 
 
 def case_figures_says_what_comes_off_a_package(tmp):
@@ -2282,6 +2304,13 @@ def case_a_stamp_that_is_cut_off_leaves_the_proposal_as_it_was(tmp):
         _refused(lambda: stamp(prop, rec), "cannot write")
         left("a file nobody may write")
     os.chmod(prop, 0o640)
+    os.chmod(folder, 0o550)
+    try:
+        if not os.access(folder, os.W_OK):
+            _refused(lambda: stamp(prop, rec), "cannot write beside")
+            left("a folder nobody may write")
+    finally:
+        os.chmod(folder, 0o755)
     held = os.path.join(tmp, "held.md")
     os.rename(prop, held)
     os.symlink(held, prop)
@@ -3084,7 +3113,10 @@ def _write_whole(path, was, text):
     try:
         if not os.access(target, os.W_OK):  # a file in a folder one may write is replaced all the same
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".tmp-proposal-")  # a name no run commits (workflows-core:specs-repo-git section 2.1)
+        try:
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".tmp-proposal-")  # a name no run commits (workflows-core:specs-repo-git section 2.1)
+        except OSError as e:
+            raise Unrunnable("cannot write beside %s, where its new text is put first: %s" % (path, e.strerror or type(e).__name__))
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             _write_body(fh, text)
             fh.flush()
@@ -3295,11 +3327,18 @@ WEEK_RE = re.compile(r"[1-9][0-9]{0,3}")
 ROLE_RE = re.compile(r"\w[\w .&/+-]*")
 BOLD_RE = re.compile(r"\*\*(?=\S)([^*]+)(?<=\S)\*\*")
 BARE_BAR_RE = re.compile(r"(?<!\\)(?:\\\\)*\|")  # behind no backslash, or behind as many as escape each other: a page ends the cell there
-FENCE_RE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+# what a page shows as it stands: a fence, in a list item that opens on its line too; or HTML, to its closing mark or to an empty line
+FENCE_RE = re.compile(r" {0,3}((?:(?:[-*+]|[0-9]{1,9}[.)]) {1,4})*)(`{3,}(?=[^`]*$)|~{3,})")
+HTML_RE = re.compile(r" {0,3}<(?:(!--)|(pre|script|style|textarea)(?=[\s>]|$)|/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|"
+                     r"col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|"
+                     r"iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|"
+                     r"th|thead|title|tr|track|ul)(?=\s|/?>|$))", re.IGNORECASE)
+QUOTED_RE = re.compile(r" {0,3}>[> \t]*(?=\|)")
 BLOCK_RE = re.compile(r" {0,3}(?:#{1,6}[ \t]|>|[-*+][ \t]|[0-9]{1,9}[.)][ \t]|<|```|~~~)")  # what ends a table with no empty line
 TIER_RE = re.compile(r"readiness_tier:[ \t]+(['\"]?)([1-4])(?: · (\w+))?\1[ \t]*(?:[ \t]#.*)?")
 DEDUCT_RE = re.compile(r"(\[WP#[1-9][0-9]{0,5}\])=(%s)" % FIGURE)
-A_FIGURE = "a figure is digits, six at most before the point and one after it, with no unit, no sign and no separator for thousands"
+UNSEEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # shows nothing, and no category says so
+A_FIGURE = "a figure is the digits 0 to 9, six at most before the point and one after it, with no unit, no sign and no separator for thousands"
 
 Figure = collections.namedtuple("Figure", "text value")  # as printed, and what it is worth
 
@@ -3316,13 +3355,18 @@ def _shown(text, most=80):
     """A text of the file as a message quotes it: on one line, cut where it is long, each character a reader would not see named."""
     def seen(c):
         kind = unicodedata.category(c)
-        return "<U+%04X>" % ord(c) if kind[0] == "C" or kind in ("Zl", "Zp") or kind == "Zs" and c != " " else "'" if c == "`" else c
+        return "<U+%04X>" % ord(c) if kind[0] == "C" or kind in ("Zl", "Zp") or kind == "Zs" and c != " " or UNSEEN_RE.match(c) else "'" if c == "`" else c
     return "`%s`" % ("".join(map(seen, text[:most])) + ("…" if len(text) > most else ""))
 
 
 def _bare(cell):
     """A cell less its padding and its bold marks."""
     return BOLD_RE.sub(r"\1", cell.strip(" \t"))
+
+
+def _gone(text):
+    """Whether a cell, or what follows an id in it, says that the package or the driver is withdrawn, in capitals or not."""
+    return text.strip().casefold() == "withdrawn"
 
 
 def _figure(text):
@@ -3355,7 +3399,7 @@ def _kind(names, near=False):
         fixed, roles = names[:len(head)] + names[len(names) - len(tail):], names[len(head):len(names) - len(tail)]
         if bool(roles) != bool(tail) or len(names) < len(head) + len(tail):
             continue
-        if fixed == head + tail and all(ROLE_RE.fullmatch(role) and role == role.upper() for role in roles) or \
+        if fixed == head + tail and all(ROLE_RE.fullmatch(role) and role == role.upper() and not UNSEEN_RE.search(role) for role in roles) or \
                 near and [_like(name) for name in fixed] == [_like(name) for name in head + tail]:
             return kind
     return None
@@ -3367,24 +3411,30 @@ def _header(kind):
 
 
 def _hidden_in(lines, start):
-    """For each line, what a reader of the page does not see as a table: "a code block", "a comment", or None."""
-    out, ends, inside = [None] * start, None, None
+    """For each line, what it stands in that a page shows no table of: "a code block", "a comment", "an HTML block", or None."""
+    out, ends, inside, depth = [None] * start, None, None, 0
+
+    def closes(mark):
+        return lambda line: set(line.strip(" \t")) == {mark[0]} and len(line.strip(" \t")) >= len(mark) and len(line) - len(line.lstrip(" ")) <= depth + 3
+
     for content, _ in lines[start:]:
+        if ends and depth and content.strip() and len(content) - len(content.lstrip(" ")) < depth:
+            ends = None  # the list item the fence stands in is over, and the fence with it
         if ends:
             out.append(inside)
             if ends(content):
                 ends = None
             continue
-        first = content.lstrip(" ")[:1]
-        fence = FENCE_RE.match(content) if first in ("`", "~") else None
+        first, inside, depth = content.lstrip(" ")[:1], None, 0
+        fence = FENCE_RE.match(content) if first and first in "`~-*+0123456789" else None
+        html = HTML_RE.match(content) if first == "<" else None
         if fence:
-            mark = fence.group(1)
-            inside, ends = "a code block", lambda line, mark=mark: (FENCE_RE.match(line) is not None and set(line.strip(" \t")) == {mark[0]}
-                                                                    and len(line.strip(" \t")) >= len(mark))
-        elif first == "<" and re.match(r" {0,3}<!--", content):
+            inside, ends, depth = "a code block", closes(fence.group(2)), fence.start(2) if fence.group(1) else 0
+        elif html and html.group(1):
             inside, ends = "a comment", None if CLOSE in content else lambda line: CLOSE in line
-        else:
-            inside = None
+        elif html:
+            inside, tag = "an HTML block", html.group(2) and "</%s>" % html.group(2).lower()
+            ends = (lambda line: not line.strip(" \t")) if not tag else None if tag in content.lower() else lambda line, tag=tag: tag in line.lower()
         out.append(inside)
     return out
 
@@ -3398,6 +3448,9 @@ def _tables(lines, start):
     hidden, found, i = _hidden_in(lines, start), [], start
     while i < len(lines):
         if not LE.TABLE_LINE_RE.match(lines[i][0]):
+            quoted = QUOTED_RE.match(lines[i][0])
+            if quoted:
+                found.append((i, tuple(_bare(cell) for cell in LE._split(lines[i][0][quoted.end():])[1]), i + 1, "stands in a quotation"))
             i += 1
             continue
         end = i + 1
@@ -3435,7 +3488,7 @@ class _Table:
     def __init__(self, kind, names, lines, at, end, hidden):
         head, tail = TABLES[kind]
         self.names, self.roles = names, names[len(head):len(names) - len(tail)]
-        self.rows, self.total, self.faults, self.at = [], None, [], {}
+        self.rows, self.total, self.faults, self.at, self.span = [], None, [], {}, (at + 1, end)
         for role in sorted({role for role in self.roles if self.roles.count(role) > 1}):
             self.faults.append("its header, at line %d, names %s twice" % (at + 1, role))
         for n in range(at + 2, end):
@@ -3461,7 +3514,7 @@ class _Table:
 
     def settle(self):
         if not self.faults and self.total is None:
-            self.faults.append("no row opens with `%s`, as its total row does" % TOTAL)
+            self.faults.append("the table at line %d ends at line %d, and no row of it opens with `%s`, as its total row does" % (self.span + (TOTAL,)))
         if self.faults:
             raise _Unread("; ".join(self.faults[:3]) + ("; and %d more" % (len(self.faults) - 3) if len(self.faults) > 3 else ""))
 
@@ -3491,7 +3544,7 @@ class _Table:
             self.faults.append("the row at line %d opens neither with a `[%s#n]` nor with `%s`: its first cell %s"
                                % (row[0], kind, TOTAL, "reads " + _shown(text) if text else "is empty"))
             return None
-        return self.once(row, m.group(1)) and (m.group(1), (m.group(2) or "").strip() == "Withdrawn")
+        return self.once(row, m.group(1)) and (m.group(1), _gone(m.group(2) or ""))
 
     def once(self, row, name, word=""):
         if name in self.at:
@@ -3540,6 +3593,9 @@ def _read_hours(table):
         if name and name[1]:
             table.empty(row, columns, "the row of %s says it is Withdrawn" % name[0])
             rows[name[0]] = None
+        elif name and not any(_bare(row[1][column]) for column in columns):
+            table.faults.append("the row at line %d has no figure; a package that is gone reads `%s Withdrawn` and nothing more, its cause in the grades table"
+                                % (row[0], name[0]))
         elif name:
             rows[name[0]] = {column: table.figure(row, column) for column in columns}
     total = table.total and {column: table.figure(table.total, column) for column in columns}
@@ -3557,7 +3613,7 @@ def _read_grades(table):
     for row in table.rows:
         name = table.named(row, "WP")
         grade = _bare(row[1]["Confidence"])
-        if name and grade == "Withdrawn":
+        if name and _gone(grade):
             table.empty(row, ("Band", "Range (hours)"), "%s is withdrawn" % name[0])
             rows[name[0]] = None
         elif name:
@@ -3703,16 +3759,18 @@ class _Check:
                 value = _half_up(figure.value / week, HUNDREDTH)
                 if fte and fte.value != value:
                     self.off("weeks", name, role, fte.text, str(value), "%s hours in a week of %s are %s FTE" % (figure.text, week, value))
+        apart = False
         for role in roles:
             above = [cells[role][0] for cells, _ in rows.values()]
-            self.total("weeks", role, total[role], above)
-            # the total agrees with the weeks, and the weeks not with the hours: which week is wrong no figure says
-            if packages is not None and total[role].value == _add(figure.value for figure in above):
-                value = _add(row[role].value for row in packages.values() if row)
-                if total[role].value != value:
-                    self.off("weeks", "Total", role, total[role].text, None, "the weeks give %s %s hours, and the hours table %s"
-                             % (role, total[role].text, _num(value)))
-        self.total("weeks", "Hours", total["Hours"], [hours for _, hours in rows.values()])
+            given = _add(figure.value for figure in above)
+            held = given if packages is None else _add(row[role].value for row in packages.values() if row)
+            if given == held:
+                self.total("weeks", role, total[role], above)
+            else:  # which week is wrong no figure says, and a total row that is right must not follow it
+                apart = True
+                self.off("weeks", "Total", role, total[role].text, None, "the weeks give %s %s hours, and the hours table %s" % (role, _num(given), _num(held)))
+        if not apart:
+            self.total("weeks", "Hours", total["Hours"], [hours for _, hours in rows.values()])
 
 
 def _asked_off(options):
