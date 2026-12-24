@@ -90,7 +90,7 @@ So: **read a `findings` count as "what this run reported", never as "how many de
 | Gate id | Phase | Precondition | Primary | Fallback |
 |---|---|---|---|---|
 | `toolchain_preflight` | 0 | always (runs after profile resolution) | the required set's checks, as `toolchain-preflight.md` §2–§3 define them | none |
-| `source_truth_verification` | 5.8 | ≥1 entry of `code_repos` with a `path` (`key-discovery.md` §7) | claim-class verification per `workflows-core:source-truth` §2–§3 | one supplementary direct grep against the resolved local path |
+| `source_truth_verification` | 5.8 | ≥1 entry of `code_repos` with a `path` (`key-discovery.md` §7) | claim-class verification per `workflows-core:source-truth` §2–§3 | one supplementary grep of the commit that `path` was read at |
 | `style_check` | 6.4 | ≥1 text file written in the docs repository | the repo linter ladder **plus** `prose-style-checker` complementary | `prose-style-checker` alone |
 | `repo_checklist` | 6.4 | the repo publishes authoring/verification guidance | `repo_verification_gates` applied to the written files | none |
 | `build_check` | 6.5 S1 | write context is a buildable repo — `docs_repo`, or a confirmed `non_docs_repo` — with ≥1 file written in it; a profile that records no build command still meets it | every `builds[]` entry's `command` where the profile records `builds[]`; else `commands.per_space.<space>.build` for every space in the render verification set, else whole-repo `commands.build` (`docs-profiles/render-verification.md` §1–§2) | the Step 2 dev-server boot |
@@ -130,6 +130,9 @@ choices: ["Install <named tool> and retry this gate", "Proceed without this chec
   verbatim in `user_decision` — or, where another part of the gate failed on its content, as
   `FAILED` with that choice in `user_decision` and the declined part in `not_run` (§2).
 - "Cancel the run" → stop.
+
+Where a timeout ended the gate's build, no tool is missing: the question's own text names the build and says that it did not
+finish in time, and the first choice reads `Run this build again`, which does so.
 
 The orchestrator never selects among these on the user's behalf.
 
@@ -185,7 +188,7 @@ block to its review gate with the §6 contract. Nothing in §2, §3, or §5 is `
 
 **One ledger per unit.** Each unit a run drafts has its own ledger, and the run's `toolchain_preflight` row, made once at Phase 0, is copied into each. `source_truth_verification`, `render_smoke_check` and `image_review` never appear in it — not even as `NOT_APPLICABLE`.
 
-**`build_check` decides whether the unit moves.** It permits the unit's move only at `RAN` with every build passing, or at `NOT_APPLICABLE` where the profile records no build command for the page's own space at any of `render-verification.md` §1's three levels — a build for another space builds nothing of the page, so it meets no part of the precondition. A content failure gets one `doc-fixer` pass with the build output and one re-run — save on a `release` unit's page, whose body is its drafts' bytes, which gets neither: it records `FAILED` and ends the unit at once (`/docs-workflows:docs-write` Phase 7); a build still failing records `FAILED` and ends the unit, with no question. An environmental failure — no fallback being registered — is `UNAVAILABLE` and takes §5's conversion, whose question names the tool of the page's space's build that will not run and says, above its choices, that *Proceed without this check* ends the unit: that answer records `SKIPPED_BY_USER`, and the unit ends uncommitted. Where the toolchain preflight finds a build tool missing, the run says so at Phase 0, before it writes any page, navigation or backlog change.
+**`build_check` decides whether the unit moves.** It permits the unit's move only at `RAN` with every build passing, or at `NOT_APPLICABLE` where the profile records no build command for the page's own space at any of `render-verification.md` §1's three levels — a build for another space builds nothing of the page, so it meets no part of the precondition. A content failure gets one `doc-fixer` pass with the build output and one re-run, save where the build reports an error at a file the run did not write, which records `FAILED` at once — save, too, on a `release` unit's page, whose body is its drafts' bytes, which gets neither: it records `FAILED` and ends the unit at once (`/docs-workflows:docs-write` Phase 7); a build still failing records `FAILED` and ends the unit, with no question. An environmental failure — no fallback being registered, and a build cut off by its timeout among them — is `UNAVAILABLE` and takes §5's conversion, whose question names the tool of the page's space's build that will not run and says, above its choices, that *Proceed without this check* ends the unit: that answer records `SKIPPED_BY_USER`, and the unit ends uncommitted. Where the toolchain preflight finds a build tool missing, the run says so at Phase 0, before it writes any page, navigation or backlog change.
 
 §2, §5 and §6 apply unchanged, and §3 with this section's ids where it names §4's; no `/docs-write` phase writes a provisional row, §3's two sanctioned cases being `/document`'s. The block goes to `doc-reviewer` under a unit brief, whose Verification-gate integrity dimension reads it against this section and §6 (`docs-iteration/unit-brief.md` §4) — save a `release` unit's, which no `doc-reviewer` reads: its ledger goes to no agent, and is printed in the run's report, as every unit's is (`/docs-workflows:docs-write` Phase 8).
 

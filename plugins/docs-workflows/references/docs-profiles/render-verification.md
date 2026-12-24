@@ -9,7 +9,7 @@ not hard-code example-docs specifics.
 
 "Affected files" = every file Phase 6.3 wrote inside the docs repository, and
 "affected pages" = the pages among them, as its *What the checks read* tells them
-from an image and a snippet — never a build config its *Regenerate* rewrote.
+from an image, a snippet and a configuration — never a build config its *Regenerate* rewrote.
 
 ## 1. Build vs boot
 
@@ -141,8 +141,9 @@ Phase 5). Where the listening read cannot be made at all — off Linux with
 no `lsof` installed, which never ends this check on its own — the probe alone decides, as before.
 
 Every **GET** below — step 3's readiness poll and step 4's page requests — is
-`command curl -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 '<url>'`, the URL in single
-quotes, each `'` in it written `'\''`, since it holds a page's own name — read by the status it
+`command curl -g -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 '<url>'`, the URL
+percent-encoded (§3) and in single quotes, each `'` in it written `'\''`, since it holds a page's own
+name, and `-g` keeping curl from reading a `[` or a `{` as a pattern of its own — read by the status it
 prints: the last response's, since `-L` follows a redirect — `mkdocs serve`, for one, answers §3's
 route, which carries no trailing slash, with a 302 to the same path with one — and `000` where no
 response came. **Every request this check makes carries `--noproxy '*'`**, because each is meant
@@ -346,7 +347,7 @@ them blocks the run.
 
 **Portability.** The shell semantics above are bash's, by step 2's and step 5's explicit `command bash -c`.
 `curl -s -o /dev/null --noproxy '*' --max-time 2`, the GET's
-`curl -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10`, `awk -v`, and `mktemp -t` —
+`curl -g -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10`, `awk -v`, and `mktemp -t` —
 which BSD reads as a prefix rather than a template and which still names a fresh file, and whose
 template ends in `XXXXXX`, the only ending BusyBox's accepts — are called in forms BSD's and
 BusyBox's tools document as well as GNU's.
@@ -435,7 +436,9 @@ The page URL is `http://localhost:<port><base_path>/<route>`, where `<port>` and
 `<base_path>` come from the `dev_servers.servers[]` entry §2 chose for the page
 (no `<base_path>` where that entry records none) and `<route>` is
 the page path relative to its space's `content_root`, both written as §2 compares
-them, with a trailing `index.md` or `.md` removed. Example: `cloud/_content/setup/foo/index.md` in the `cloud`
+them, with a trailing `index.md` or `.md` removed, and percent-encoded, its `/` aside, by
+`python3 -I -X utf8 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]))' '<route>'`: unencoded,
+a `#` in a page's name ends the address, and a space or a bracket stops curl before it asks. Example: `cloud/_content/setup/foo/index.md` in the `cloud`
 space (`base_path: /docs`, port 4000) → `http://localhost:4000/docs/setup/foo`.
 
 This is best-effort, so a 404 cannot tell a wrong route from a missing page. A
@@ -464,7 +467,8 @@ of the four blocks the run either.
 A 404 and a 5xx on an affected page are both surfaced, never silently dropped,
 and each has exactly one disposition:
 
-- **404** — ❌ with its URL, and the page stays on the manual table. It is
+- **404**, and any other status but a 200 and a 5xx, `000`, no answer within
+  10 seconds, among them — ❌ with its URL, and the page stays on the manual table. It is
   **never a content failure by itself** and never dispatches `doc-fixer`: §3's
   route is best-effort, so a 404 cannot tell a wrong route from a missing page,
   and §1's build check — which runs every build that compiles an affected page —
