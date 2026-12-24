@@ -13,22 +13,26 @@ Confluence content — using the `acli` CLI.
 - `acli` must be installed (`acli --version` to check) and authenticated
   - OAuth (Jira + Confluence together): `acli auth login`
   - Product-scoped OAuth: `acli jira auth login --web` / `acli confluence auth login`
-  - API token: `acli jira auth login --site <site>.atlassian.net --email <you>@... --token`
+  - API token, for each product on its own: `acli jira auth login --site <site>.atlassian.net --email <you>@... --token`,
+    and the same with `confluence` in place of `jira`
   - Verify with `acli auth status` (global) or `acli jira auth status` / `acli confluence auth status`
 - For multi-account setups, switch the active account with `acli jira auth switch` /
   `acli confluence auth switch`
 
 - **Headless environments (containers, CI, remote shells):** `--web` OAuth cannot complete, because
   the callback is a loopback URL only a browser on the same machine can open. Use the API-token
-  form and feed the token on **stdin**:
+  form and feed the token on **stdin**, once for each product you use — a Jira login does not sign
+  you in to Confluence:
 
   ```bash
   echo "$ATLASSIAN_API_TOKEN" | acli jira auth login \
       --site "<site>.atlassian.net" --email "<you>@example.com" --token
+  echo "$ATLASSIAN_API_TOKEN" | acli confluence auth login \
+      --site "<site>.atlassian.net" --email "<you>@example.com" --token
   ```
 
   `acli` stores profiles *and* credentials under `~/.config/acli`, so wherever that directory
-  persists, one login serves every later session.
+  persists, one login per product serves every later session.
 - **Never pass a token as a command-line argument.** It lands in shell history and in the process
   list. Pipe it on stdin as above, never echo it back into the conversation, and never write it to
   a file in the repository.
@@ -75,11 +79,18 @@ mutating command driven by `--jql` or `--filter`, count the blast radius first a
 the number:
 
 ```bash
-acli jira workitem search --jql "<the same jql>" --count
+acli jira workitem search --jql '<the same jql>' --count
 ```
 
 Run the mutation only after the user has approved that exact set of items, adding `--yes` where the
 command takes it.
+
+**Put every text you pass in single quotes, never double**: a comment, a summary, a JQL query. Inside
+double quotes the shell runs what stands between backticks or in `$(…)` and drops a `$word`, and the
+result is posted at once. Write a `'` in the text as `'\''`. A longer comment goes into a file
+written with the Write tool, never through a here-document, which a line of the text can end, and is
+passed with `--body-file`. The examples below use
+double quotes only where the text holds none of these.
 
 ## Work Items
 
@@ -149,7 +160,6 @@ acli jira workitem comment create --key "<issue_id>" --body "This is a comment"
 acli jira workitem search --jql "project = <project_key>" --count                          # count first; show the user
 acli jira workitem comment create --jql "project = <project_key>" --body-file comment.txt  # after approval; no --yes: posts to every match at once
 acli jira workitem comment create --key "<issue_id>" --body "Updated" --edit-last   # amend your last comment
-acli jira workitem comment create --key "<issue_id>" --editor                       # open $EDITOR
 
 # List comments
 acli jira workitem comment list --key "<issue_id>"
@@ -338,6 +348,7 @@ acli jira auth status
 acli jira auth switch --site mysite.atlassian.net --email "user@atlassian.com"
 
 acli confluence auth login
+acli confluence auth login --site "mysite.atlassian.net" --email "user@atlassian.com" --token   # token via stdin
 acli confluence auth status
 ```
 

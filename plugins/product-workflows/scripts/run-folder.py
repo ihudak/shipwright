@@ -41,6 +41,15 @@ match too.
 Every subcommand prints one JSON object on stdout. open reports state "new" (folder made), "unfinished" (an
 earlier run's folder; ownership is not taken) or "unavailable" (the folder cannot be made or written; exit 0,
 the caller goes on without a run folder). Each open first removes run folders no session wrote for 30 days.
+In every state open also returns a delimiter, drawn anew by each call: DELIMITER_STEM and 16 random hex digits, the
+word that ends each here-document the session hands a text in (run-folder.md section 1). A fixed word is public, so a
+line of another author's text could be it, and the shell would run the lines after it. One delimiter serves the whole
+session, and no other call returns one: an author whose text the run reads sees nothing of the session, and the
+delimiter is kept in no file of the folder and, by that section, put in no file, prompt or printed line. What could
+still learn it is a process that reads the session's transcript or its command lines on this machine, a misled agent
+among them; only a word drawn after that agent ended is safe from it. None is drawn then: it would cost the run one more
+call after each Agent message, against a hole that opens only where an agent is first misled into reading the
+transcript, and that section has a run draw another word where its text holds the one it has.
 The owner is CLAUDE_CODE_SESSION_ID (null where unset or empty); a writing call from another session, both
 non-null, exits 9 and writes nothing. resume --args records the arguments given now in place of the run's.
 discard and close refuse a path that is not a direct child of the runs root holding a run.json; both wait for
@@ -92,6 +101,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -108,6 +118,7 @@ GIT_TIMEOUT = 5
 # A writing call retries the lock only while the folder is replaced under it (a Start over in between);
 # past this many attempts it stops with exit 2 rather than spin.
 LOCK_ATTEMPTS = 5
+DELIMITER_STEM = "RUN_FOLDER_EOF_"
 
 
 class CannotRun(Exception):
@@ -531,6 +542,11 @@ def other_runs(root, command, workdir, own_folder, own_args):
     return found[:OTHERS_MAX]
 
 
+def new_delimiter():
+    """The word that ends this session's here-documents (the docstring above)."""
+    return DELIMITER_STEM + secrets.token_hex(8)
+
+
 def cmd_open(a):
     for label, value in (("--command", a.command), ("--key", a.key)):
         if value is not None and value != "" and not NAME_RE.match(value):
@@ -575,7 +591,8 @@ def cmd_open(a):
                     os.unlink(rj)
             if run is not None:
                 emit({"state": "unfinished", "folder": folder, "run_key": run_key, "reason": "",
-                      "pruned": pruned, "others": others, "summary": summarize(run), "credential_line": credential})
+                      "pruned": pruned, "others": others, "summary": summarize(run), "credential_line": credential,
+                      "delimiter": new_delimiter()})
                 return 0
             os.makedirs(folder, mode=0o700, exist_ok=True)
             os.chmod(folder, 0o700)
@@ -586,7 +603,8 @@ def cmd_open(a):
             if create_json_exclusive(rj, run):
                 append_progress(folder, "opened %s" % run_key)
                 emit({"state": "new", "folder": folder, "run_key": run_key, "reason": "",
-                      "pruned": pruned, "others": others, "summary": summarize(run), "credential_line": credential})
+                      "pruned": pruned, "others": others, "summary": summarize(run), "credential_line": credential,
+                      "delimiter": new_delimiter()})
                 return 0
             # another open made this run's run.json first: read theirs on the next pass
         raise OSError("run.json could not be created: " + rj)
@@ -594,7 +612,8 @@ def cmd_open(a):
         reason = "%s: %s" % (type(e).__name__, e)
         print("NOTE: no run folder (%s); continuing without one" % reason, file=sys.stderr)
         emit({"state": "unavailable", "folder": None, "run_key": run_key, "reason": reason,
-              "pruned": pruned, "others": [], "summary": None, "credential_line": None})
+              "pruned": pruned, "others": [], "summary": None, "credential_line": None,
+              "delimiter": new_delimiter()})
     return 0
 
 
@@ -1224,7 +1243,7 @@ def selftest():
             return r.returncode, obj, r.stderr.decode("utf-8")
 
         def git(cwd, *args):
-            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", cwd, *args],
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "maintenance.auto=false", "-C", cwd, *args],
                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            env=env_for(cwd))
 
@@ -2118,6 +2137,28 @@ def selftest():
             rc, err = call_patched(home, ["log", f, "x"], patch, unpatch)
             expect(rc == 2 and "kept changing" in err, (rc, err, calls[0]))
             expect(run_state(f) == before, "a write went through without the lock")
+
+        @case("open-delimiter")
+        def _():
+            # every state of open returns a delimiter of its own, one shell word, new for each call; no call keeps it
+            home, specs = newdir("home"), repo()
+            _a, o1, _e = op(home, specs, session="A")
+            _a, o2, _e = op(home, specs, session="B")
+            blocker = mkfile("not a directory")
+            _a, o3, _e = op(home, specs, xdg=os.path.join(blocker, "x"))
+            expect([o["state"] for o in (o1, o2, o3)] == ["new", "unfinished", "unavailable"], (o1, o2, o3))
+            drawn = [o.get("delimiter") for o in (o1, o2, o3)]
+            expect(all(re.fullmatch(r"RUN_FOLDER_EOF_[0-9a-f]{16}", d or "") for d in drawn), drawn)
+            expect(len(set(drawn)) == 3, drawn)
+            folder = o1["folder"]
+            for args, stdin in ((["resume", folder], None), (["phase", folder, "p1"], None),
+                                (["gate-record", folder, "g1", "--shown", "-", "--answer", "yes", "--keep-shown"], b"q")):
+                rc, _o, err = cli(args, home, "B", stdin=stdin)
+                expect(rc == 0, (args, err))
+            kept = [os.path.join(d, f) for d, _dirs, files in os.walk(folder) for f in files]
+            expect(len(kept) >= 4, kept)
+            for path in kept:
+                expect("RUN_FOLDER_EOF_" not in read(path), "a delimiter kept in " + path)
 
         @case("resume-args")
         def _():

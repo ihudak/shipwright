@@ -196,8 +196,10 @@ Add a `Severity` column to any table above to override the calibration table in
 
 | Term | Why |
 |---|---|
-| tenant | Kept in the multi-tenancy architecture page only. |
+| log in | The product's own button reads **Log in**. |
 ```
+
+An entry has no page scope: it allows the term everywhere.
 
 ### Replacing this baseline file
 

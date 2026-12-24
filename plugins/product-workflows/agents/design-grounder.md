@@ -46,8 +46,8 @@ result_path: <absolute path — optional; where given, the complete return is wr
 
 **`inventory_paths` names the claim-list files: read each whole, by its absolute path, in the order
 given.** Together they are the claim list — every requirement row your caller claims, each as its
-`- id:` line, with the requirement identifier as the caller supplied it (`BR#n`, `AC#n`, `FR#n` or
-`US#n`), then its `text:` line, with the requirement's premise, verbatim or closely paraphrased, and
+`- id:` line, with the requirement identifier as the caller supplied it (`[BR#n]`, `[AC#n]`, `[FR#n]` or
+`[US#n]`), then its `text:` line, with the requirement's premise, verbatim or closely paraphrased, and
 any line continuing that text, indented six spaces, or empty where that line of the text is empty.
 Read no other file in the directory that holds them, but the `cg_findings` parts `cg_findings_paths`
 names, nor list it.
@@ -65,7 +65,8 @@ its `id` the number to cite it by:
 ```
 
 To find what they hold on a requirement, search each part by its absolute path with `Grep` — for
-the requirement's id as the claim-list files hold it, or for a term from its text — and read only
+the requirement's id as the claim-list files hold it, each bracket escaped (`\[BR#7\]`), or for a
+term from its text — and read only
 the lines a match leads you to, with `Read`'s offset and limit. Read no other file in a directory
 that holds a part, but the claim-list files `inventory_paths` names, nor list it.
 
@@ -219,7 +220,7 @@ frame_set_dir: <absolute path as received>
 index_file: <relative path to the index file found>
 findings:
   - id: DG#<n>
-    claim: <the requirement id as given — BR#n, AC#n, FR#n, or US#n> — <the requirement text>, or "none — frame-only: <field>" for a class-1 finding with no corresponding requirement, where <field> is the one field the frame shows and no requirement asks for — its label copied exactly as the frame displays it, never paraphrased, and the same string on every run that finds it, because /product-workflows:brd-interview matches a class-1 finding's successor on it (a class-1 finding is always about one field, per workflows-core:grounding-format §6.3; a frame showing two unasked-for fields gets two findings, one per field)
+    claim: <the requirement id as given, in its brackets — [BR#n], [AC#n], [FR#n], or [US#n]> — <the requirement text>, or "none — frame-only: <field>" for a class-1 finding with no corresponding requirement, where <field> is the one field the frame shows and no requirement asks for — its label copied exactly as the frame displays it, never paraphrased, and the same string on every run that finds it, because /product-workflows:brd-interview matches a class-1 finding's successor on it (a class-1 finding is always about one field, per workflows-core:grounding-format §6.3; a frame showing two unasked-for fields gets two findings, one per field)
     verdict: CONFIRMED | AMENDED | REWRITTEN | FALSE-FRIEND | NOT-PROVABLE   # never SUPERSEDED — never emitted by a grounder; only a re-grounding run marks a finding SUPERSEDED, writing its prior_verdict (workflows-core:grounding-format §2)
     evidence:
       - path: <relative path to the frame image, per the index>

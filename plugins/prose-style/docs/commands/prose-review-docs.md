@@ -14,13 +14,13 @@ You do, by typing it; it is typed-only. It needs no other plugin and no workflow
 
 | Argument | What it does |
 |---|---|
-| `<path>` | A `.md` file, or a directory searched recursively; more than one may be given, relative or absolute |
+| `<path>` | A `.md` file, or a directory searched recursively; more than one may be given, relative or absolute. A file of another kind is left out, with a warning |
 | `--fix` | After the review, apply the safe fixes through `prose-fixer`, then check the changed files again |
 | `--doc-type <type>` | Severity calibration — `product-docs` (default), `epic`, `prd`, `ard` or `general` |
-| `--severity <level>` | Report only violations at this level or above; default, all |
+| `--severity <level>` | Report only violations at this level or above; default, all. Vale's `error`, `warning` and `suggestion` count as `MAJOR`, `MINOR` and `NIT` |
 | `--rules <path>` | An overlay directory to use for this run, in place of the discovered one |
 
-With no path, it asks for one. A directory search leaves out `node_modules/`, `.git/`, `vendor/`, `build/` and `dist/`.
+With no path, it asks for one. A directory search leaves out any `node_modules/`, `.git/`, `vendor/`, `build/` or `dist/` below the directory you name.
 
 ## What it needs
 
@@ -31,10 +31,10 @@ With no path, it asks for one. A directory search leaves out `node_modules/`, `.
 ## What it does
 
 1. Resolves every path to its markdown files, and says how many it is about to review — warning above fifty.
-2. Runs `prose-style-checker` on them, twenty at a time. Every batch infers the dialect — the spelling and dash style — from the whole set of files, so one review holds every file to one dialect.
+2. Runs `prose-style-checker` on them, one repository after another, each under its own overlay, twenty files at a time. Every batch infers the dialect — the spelling and dash style — from all the files of its repository, so one review holds a repository's files to one dialect.
 3. Runs Vale from the directory holding its configuration, where there is one and `vale` is installed, and merges its findings, reporting a line flagged by both once.
 4. Drops violations below `--severity`, and reports the rest by file.
-5. With `--fix`, has `prose-fixer` apply the fixable violations, then runs the checker again on the changed files, with the same dialect, and reports what was fixed and what remains. Without it, the report ends by naming the `--fix` command to run.
+5. With `--fix`, has `prose-fixer` apply the fixable violations, then runs the checker again on the changed files, with the same rules and dialect, and reports what was fixed and what remains in all the files reviewed. Without it, the report ends by naming the `--fix` command to run.
 
 ## What it produces
 
