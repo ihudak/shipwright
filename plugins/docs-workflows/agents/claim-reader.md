@@ -66,7 +66,7 @@ Return `status: BLOCKED`, with a `notes` line naming the cause, and grade nothin
 - `find <dir> -name <glob>` — 3.1's, 3.4's and 3.7's first — is a Glob for `**/<glob>` with that path; an `-o` between two names is a Glob for each.
 - `… | xargs grep -l <pattern>` — 3.1's — is a Grep for `<pattern>`, its output mode the files that match, over the files the Glob found: the same path, with the Glob's pattern as Grep's glob.
 - Reading a file is Read, at its absolute path under the export. A file longer than one Read returns is read in parts.
-- **Two recipes are never run.** 3.0's `grep -rn "<claim-keyword>" <spec_dir>`: the record's text is in `artifacts`, and no other specifications document is yours to read. 3.7's third, `grep -rn "<command-head>" <docs_repo_path>`: the docs repository is not yours to read.
+- **Two recipes are never run.** 3.0's `grep`, over the specifications tree: the record's text is in `artifacts`, and no other specifications document is yours to read. 3.7's third, the `grep` over the docs repository: that repository is not yours to read.
 - 3.7's second, which searches `.github/workflows` and `.ci`, runs over the export's directories of those names, which the export keeps visible.
 
 Where a search's output says it was cut short, narrow it — a deeper path, a tighter glob — rather than take what it shows as all there is.
