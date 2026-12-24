@@ -3131,12 +3131,12 @@ def _paged(tmp, pages):
 
 def case_front_forms(tmp):
     """Every form a page's evidence takes gives the same entries, each at its position; and with them the page's bytes,
-    the blob git gives those bytes, its review_by and its images outside fenced blocks."""
+    the blob git gives those bytes, its review_by, its title and its images outside fenced blocks."""
     for name, got in _paged(tmp, FRONT_FORMS).items():
         data = FRONT_FORMS[name].encode("utf-8")
         _eq(got, {"why": None, "data": data, "blob": hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(),
                   "evidence": _entries(CODE, ARD), "review_by": None if name == "last-key" else "2027-01-31",
-                  "images": 0}, name)
+                  "title": "A page", "images": 0}, name)
     walk = "{ kind: walkthrough, id: W-001 }"
     images = ("![a](a.png) and ![b [c] d][ref], [no](b.png)\n\n![over\ntwo lines](c.png) \\![no](d.png)\n"
               "<img src=\"e.png\">\n<IMG\n src=f.png> <image>\n\n```md\n![no](g.png)\n~~~\n```\n~~~~ `x`\n<img src=h>\n"
@@ -3162,6 +3162,8 @@ def case_front_forms(tmp):
     got = _paged(tmp + "/keys", {"key-%d" % k: _page().replace("review_by:", key) for k, key in enumerate(
         ('"review_by":', "'review_by' :", "x:"))})
     _eq([g["review_by"] for g in got.values()], ["2027-01-31"] * 2 + [None], "the review_by key spelled another way")
+    got = _paged(tmp + "/titles", {"title-%d" % k: _page().replace("title:", key) for k, key in enumerate(('"title":', "'title' :", "x:"))})
+    _eq([g["title"] for g in got.values()], ["A page"] * 2 + [None], "the title key spelled another way")
 
 
 def case_front_out_of_form(tmp):
@@ -4455,7 +4457,7 @@ def case_release_accented_folder(tmp):
                     new = fh.read()
                 os.remove(out)
                 _eq([(e["path"], e["ref"]) for e in _evidence(_front(new)[0])], [(at % now, commit)], "its evidence")
-                _true(new.endswith(b"\n\n## Fixes\n\nFixed a, and b.\n"), "its body, the drafts once")
+                _true(new.endswith(b"\n\n" + _between(b"## Fixes\n\nFixed a, and b.\n")), "its body, the drafts once")
         for how, run in (("this machine's git", lambda thunk: thunk(texts)), ("a Mac's", BL._on_a_mac)):
             try:
                 run(look)
