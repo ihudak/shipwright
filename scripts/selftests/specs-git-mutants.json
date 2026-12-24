@@ -5363,15 +5363,15 @@
     "id": "bcheck_bc_switch_behind",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        pull = r.returncode == 0 and ctx.lags == \"behind\"",
-    "new": "        pull = False",
+    "old": "        behind = r.returncode == 0 and ctx.lags == \"behind\"",
+    "new": "        behind = False",
     "fails": "bc_switch_behind: this clone's branch"
   },
   {
     "id": "bcheck_bc_switch_behind_hidden",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, theirs)))",
+    "old": "            brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))",
     "new": "            pass",
     "fails": "bc_switch_behind: an ignored copy"
   },
@@ -5380,23 +5380,23 @@
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "    elif ctx.lags:",
-    "new": "    elif pulled:",
+    "new": "    elif merged:",
     "fails": "bc_switch_apart: apart:"
   },
   {
     "id": "bcheck_bc_switch_apart_refused",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if pulled and pulled.returncode == 0:",
-    "new": "    if pulled:",
+    "old": "    if merged and merged.returncode == 0:",
+    "new": "    if merged:",
     "fails": "bc_switch_apart: a pull git refuses"
   },
   {
     "id": "bcheck_bc_switch_apart_lift",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                   remedy=([lift.text] if lift else []) + [merge],",
-    "new": "                   remedy=[merge],",
+    "old": "                   remedy=([lift.text] if lift else []) + cmds + [merge],",
+    "new": "                   remedy=cmds + [merge],",
     "fails": "bc_switch_apart: apart-sb:"
   },
   {
@@ -5446,5 +5446,45 @@
     "old": "            tip = sb.rev(root, \"refs/remotes/origin/\" + branch)",
     "new": "            tip = None",
     "fails": "hpr_renamed: moved, --mode reused"
+  },
+  {
+    "id": "bcheck_bc_switch_between",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"merge\", \"--ff-only\", \"--no-overwrite-ignore\",",
+    "new": "\"merge\", \"--ff-only\",",
+    "fails": "bc_switch_between: an ignored copy"
+  },
+  {
+    "id": "bcheck_bc_switch_between_later",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"--no-autostash\", \"--no-stat\", ctx.theirs)",
+    "new": "\"--no-autostash\", \"--no-stat\", sb.git(root, \"fetch\", \"-q\", \"origin\", branch) and \"FETCH_HEAD\")",
+    "fails": "bc_switch_between: a commit pushed"
+  },
+  {
+    "id": "bcheck_bc_switch_between_part_way",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if args[0] not in (\"switch\", \"merge\", \"pull\") or not os.path.isdir(root):",
+    "new": "    if args[0] not in (\"switch\", \"pull\") or not os.path.isdir(root):",
+    "fails": "bc_switch_between: a filter"
+  },
+  {
+    "id": "bcheck_bc_switch_between_words",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"<the copies>\": lines.AsIs(words) if words else None}) + \" \" + rerun",
+    "new": "\"<the copies>\": None}) + \" \" + rerun",
+    "fails": "bc_switch_between: an ignored copy"
+  },
+  {
+    "id": "bcheck_bc_switch_apart_gone",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            ctx.lags = None  # origin has the branch no longer, so no push of it is refused",
+    "new": "            pass",
+    "fails": "bc_switch_apart: origin has the branch no longer"
   }
 ]

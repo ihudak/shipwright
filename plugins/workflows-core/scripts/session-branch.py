@@ -514,12 +514,12 @@ def _fetch_command(root):
 
 
 def _move_from(root, args):
-    """What `git <args>` starts from, where it is a switch or a pull: (HEAD's commit, the ref HEAD names or None, the
+    """What `git <args>` starts from, where it is a switch, a merge or a pull: (HEAD's commit, the ref HEAD names or None, the
     paths to leave alone, whatever becomes of them: those changed, missing or untracked before it, an ignored file and one
     in an ignored folder too, each by itself, those the index hides from git status, assume-unchanged or skip-worktree,
     and submodules, how each of these hidden ones and submodules stands on disk, _stands'); None for any other call, on a HEAD with no commit, and where one of these cannot be read, so that
     _move_ended then puts nothing back."""
-    if args[0] not in ("switch", "pull") or not os.path.isdir(root):
+    if args[0] not in ("switch", "merge", "pull") or not os.path.isdir(root):
         return None
     try:
         head = rev(root, "HEAD")
@@ -550,8 +550,8 @@ def _head_ref(root):
 
 
 def _move_ended(root, args, before, r):
-    """A switch or a pull that ended other than 0, or by a signal (<r> None): its CompletedProcess. A switch whose hook
-    failed after HEAD had moved went through, so it is 0. Else HEAD stands where it was, and git can have stopped part-way:
+    """A switch, a merge or a pull that ended other than 0, or by a signal (<r> None): its CompletedProcess. A switch
+    whose hook failed after HEAD had moved went through, so it is 0, and so is a fast-forward merge ended after that. Else HEAD stands where it was, and git can have stopped part-way:
     in a partial clone it removes the files the commit it goes to lacks and only then fetches those that commit adds; and
     a required filter that fails, or a folder it cannot write, stops it after it wrote others (measured on git 2.56.1). A
     commit of the session files could take a file so lost for deleted. So of the paths the two commits hold otherwise --
@@ -563,9 +563,13 @@ def _move_ended(root, args, before, r):
         return r
     head, ref, leave, unseen = before
     until = time.monotonic() + WRITE_BACK
-    name = args[-1] if args[0] == "pull" or args[-2:-1] != ("-c",) else None
+    name = args[-1] if args[0] != "switch" or args[-2:-1] != ("-c",) else None
     if args[0] == "pull":
         to = rev(root, "refs/remotes/origin/" + re.sub("^refs/heads/", "", name))  # the scripts' own names it in full
+    elif args[0] == "merge":
+        to = rev(root, name)
+        if to and head != to == rev(root, "HEAD"):
+            return r and subprocess.CompletedProcess(r.args, 0, r.stdout, r.stderr)
     else:
         onto = "refs/heads/" + (args[args.index("-c") + 1] if "-c" in args else name)
         if ref != onto == _head_ref(root):
@@ -2982,7 +2986,7 @@ def bring_changed(root, seconds, refs):
 
 def git_bounded(root, seconds, *args, bring=False, settings=()):
     """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
-    pull that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
+    pull or a merge that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
     before = _move_from(root, args)
     try:
         r = (_pulled(root, seconds, args[-1]) if args[0] == "pull"

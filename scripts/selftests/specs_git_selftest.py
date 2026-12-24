@@ -2743,7 +2743,8 @@ def selftest(groups=None):
             "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
             "switch.skipped", "session-not-run", "switched", "unread", "started-none", "record.refused", "unasked",
-            "unfetched", "brought", "apart", "apart.each")]
+            "unfetched", "brought", "apart", "apart.each",
+            "apart.capped", "apart.named", "apart.unread")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
         # l_loc_ids, l_loc_pins: every line locate prints is a PH_T template pinned to addressing.md, not to
@@ -20208,10 +20209,11 @@ def selftest(groups=None):
 
         def lagging():
             """bc_switch_behind, bc_switch_apart: the branch is here too, and a teammate has pushed to it since: the
-            question is asked of origin's copy, so the switch brings this one up to it, or, where each holds commits the
-            other lacks, stops there and names the merge; an ignored copy at a path only that pull writes stops it."""
+            question is asked of origin's copy, so the switch brings this one up to the commit it read, or, where each
+            holds commits the other lacks, stops there and names the merge; an ignored copy at a path only that merge
+            writes stops it, one that appears between the read and the merge too, and no later push is brought."""
             def world_(name, mine=False, **fields):
-                r, env, s = reuse_world(name, **fields)
+                r, env, s = reuse_world("lag-" + name, **fields)
                 if mine:
                     r.git("switch", "-q", OWN)
                     r.write(D + "/notes/mine.md", "mine\n")
@@ -20224,12 +20226,26 @@ def selftest(groups=None):
                 o.git("push", "-q", "origin", OWN)
                 return r, env, s, o.git("rev-parse", "HEAD")
 
-            brought = lines.fill(PT.get("bc.brought", "<no template>"), {"<branch>": OWN})
+            host_mod = _load_module("specs_git_handoff")
+
+            def brought(tip):
+                return lines.fill(PT.get("bc.brought", "<no template>"), {"<branch>": OWN, "<sha7>": tip[:7]})
+
+            def apart(v, why, copies="", lift=None):
+                return lines.fill(PT.get("bc.apart", "<no template>"), dict(v, **{
+                    "<the reason>": lines.AsIs(why), "<the merge>": lines.AsIs(ren("rom.stop.d.pull", v)),
+                    "<the lift>": lines.AsIs(lift) if lift else None,
+                    "<the copies>": lines.AsIs(copies) if copies else None})) + " " + ren("rom.stop.rerun", v)
+
+            def after_switch(r, script):
+                """A post-checkout hook: what happens between the --switch call's read and its merge."""
+                os.makedirs(os.path.join(r.path, ".git", "hooks"), exist_ok=True)
+                hook(os.path.join(r.path, ".git", "hooks", "post-checkout"), script)
             r, env, s, tip = world_("behind")
             q = bc(env, "--started", s, "--prefix", "spec")
             got = shell(on(q, "1"), env)
             say("bc_switch_behind: this clone's branch behind origin's: switched to, then brought up to it, and said",
-                (passed(got, [switched_line(), brought], OWN) and r.git("rev-parse", "HEAD") == tip, repr(got)))
+                (passed(got, [switched_line(), brought(tip)], OWN) and r.git("rev-parse", "HEAD") == tip, repr(got)))
             r, env, s, tip = world_("behind-hidden")
             rule = hide(r, D + "/notes/late.md")
             r.write(D + "/notes/late.md", "a copy of my own\n")
@@ -20240,7 +20256,7 @@ def selftest(groups=None):
             text = lines.fill(PT.get("bc.switch.ignored", "-"), v) + " " + words + ". " + ren("rom.stop.rerun", v)
             with open(os.path.join(r.path, D, "notes", "late.md"), encoding="utf-8") as fh:
                 kept = fh.read()
-            say("bc_switch_behind: an ignored copy at a path that pull alone would write stops the switch before it",
+            say("bc_switch_behind: an ignored copy at a path that merge alone would write stops the switch before it",
                 (bc_ok(got, [text], cmds, v)[0] and standing(r) == before and kept == "a copy of my own\n",
                  repr((got, kept))))
             for name, fields in (("apart", {}), ("apart-sb", {"mode": "on", "session_branch": S_BRANCH})):
@@ -20250,21 +20266,102 @@ def selftest(groups=None):
                 v = V(r, OWN)
                 merge = ren("rom.stop.d.pull", v)
                 lift = ren("rom.stop.lift", dict(v, **{"<script>": SB_SCRIPT, "<session branch>": S_BRANCH}))
-                text = lines.fill(PT.get("bc.apart", "<no template>"), dict(v, **{
-                    "<the reason>": PT.get("bc.apart.each", "-"), "<the merge>": lines.AsIs(merge),
-                    "<the lift>": lines.AsIs(lift) if fields else None})) if "bc.apart" in PT else "-"
+                text = apart(v, PT.get("bc.apart.each", "-"), lift=lift if fields else None)
                 say("bc_switch_apart: %s: each holds commits the other lacks: switched to, nothing merged, and the stop "
                     "names the merge" % name,
-                    (bc_ok(got, [text + " " + ren("rom.stop.rerun", v)], ([lift] if fields else []) + [merge], v,
+                    (bc_ok(got, [text], ([lift] if fields else []) + [merge], v,
                            lead=[switched_line()], switched=OWN)[0] and r.git("rev-parse", "HEAD") == mine, repr(got)))
+            r, env, s, tip = world_("apart-gone", mine=True)
+            q = bc(env, "--started", s, "--prefix", "spec")
+            subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + OWN], check=True)
+            got = shell(on(q, "1"), env)
+            say("bc_switch_apart: origin has the branch no longer: no push of it is refused, so nothing stops",
+                (passed(got, [switched_line()], OWN), repr(got)))
+            r, env, s, tip = world_("apart-unread", mine=True)
+            real = host_mod._bc_warn
+            calls = []
+
+            def unread(ctx, paths):
+                calls.append(1)
+                if len(calls) > 1:
+                    raise ctx.host.not_run("git diff: a read that fails")
+                return real(ctx, paths)
+            host_mod._bc_warn = unread
+            try:
+                with in_env(env):
+                    got = host_mod.branch_switch(_handoff_host(), r.path, "/specify", [D], s, "spec", OWN)
+            except Exception as e:  # the check fails, never crashes
+                got = {"_raised": "%s: %s" % (type(e).__name__, e)}
+            finally:
+                host_mod._bc_warn = real
+            say("bc_switch_apart: a read that fails after the switch ends no call: the stop says what to look for",
+                (got.get("stopped") is True and got.get("switched") == OWN and ren("bc.apart.unread", V(r, OWN)) in (
+                    got.get("finding") or ""), repr(got)))
             r, env, s, tip = world_("apart-refused")
             q = bc(env, "--started", s, "--prefix", "spec")
             r.write(D + "/notes/late.md", "an untracked copy of my own\n")
             got = shell(on(q, "1"), env)
-            say("bc_switch_apart: a pull git refuses, over an untracked file: the stop names git's line and the merge",
+            say("bc_switch_apart: a merge git refuses, over an untracked file: the stop names the file, git's line and "
+                "the way on, never that the two have parted",
                 (got.get("stopped") is True and got.get("switched") == OWN and "late.md" in (got.get("finding") or "")
-                 and got.get("remedy") == [ren("rom.stop.d.pull", V(r, OWN))] and brought not in got.get("print", []),
-                 repr(got)))
+                 and got.get("remedy") == [ren("rom.stop.d.pull", V(r, OWN))] and brought(tip) not in got.get("print", [])
+                 and PT.get("bc.apart.each", "-") not in got["finding"]
+                 and "Before that merge: " + PT.get("bc.apart.named", "-") + "." in got["finding"], repr(got)))
+
+            r, env, s, tip = world_("between")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            rule = hide(r, D + "/notes/late.md")
+            after_switch(r, "printf 'a copy of my own\\n' > %s/notes/late.md" % shlex.quote(D))
+            got = shell(on(q, "1"), env)
+            v = V(r, OWN)
+            words, cmds = warned(v, [(D + "/notes/late.md", rule)])
+            with open(os.path.join(r.path, D, "notes", "late.md"), encoding="utf-8") as fh:
+                kept = fh.read()
+            finding_ = got.get("finding") or ""
+            say("bc_switch_between: an ignored copy that appears between the read and the merge: kept, the stop naming "
+                "it, its commit before the merge",
+                (got.get("stopped") is True and got.get("switched") == OWN and kept == "a copy of my own\n"
+                 and got.get("remedy") == cmds + [ren("rom.stop.d.pull", v)] and words in finding_
+                 and PT.get("bc.apart.each", "-") not in finding_ and r.git("rev-parse", "HEAD") != tip,
+                 repr((got, kept))))
+            for c in got.get("remedy") or []:  # as a person runs them
+                subprocess.run(["sh", "-c", c], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            say("bc_switch_between: the commands it names, run as printed: the copy stands in a commit before the merge "
+                "meets it", (r.git("show", "HEAD:%s/notes/late.md" % D, check=False) == "a copy of my own", repr(got)))
+
+            r, env, s, tip = world_("later")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            o = clone(r, "bc-later-still")
+            o.git("switch", "-q", OWN)
+            o.write(D + "/notes/later.md", "later still\n")
+            o.commit_all("pushed between the read and the merge")
+            after_switch(r, "git -C %s push -q origin %s" % (shlex.quote(o.path), OWN))
+            got = shell(on(q, "1"), env)
+            say("bc_switch_between: a commit pushed to origin between the read and the merge is not brought, and the line "
+                "says up to which commit the branch was",
+                (passed(got, [switched_line(), brought(tip)], OWN) and r.git("rev-parse", "HEAD") == tip
+                 and not os.path.exists(os.path.join(r.path, D, "notes", "later.md"))
+                 and subprocess.run(["git", "-C", r.bare, "rev-parse", OWN], stdout=subprocess.PIPE).stdout.decode().strip()
+                 == o.git("rev-parse", "HEAD"), repr(got)))
+
+            r, env, s, tip = world_("part-way")
+            o = clone(r, "bc-part-way-o")
+            o.git("switch", "-q", OWN)
+            o.write(D + "/notes/open.md", "changed by the later commit\n")
+            o.write(D + "/notes/z.png", "a picture\n")
+            o.commit_all("a filtered file beside a plain one")
+            o.git("push", "-q", "origin", OWN)
+            for k, w in (("clean", "cat"), ("smudge", "false"), ("required", "true")):
+                r.git("config", "filter.up." + k, w)
+            r.write(".git/info/attributes", "*.png filter=up\n")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            was = r.git("rev-parse", OWN)
+            got = shell(on(q, "1"), env)
+            say("bc_switch_between: a filter that fails part-way through the merge: what git had written is put back, HEAD "
+                "on the branch as it was, the stop naming git's line",
+                (got.get("stopped") is True and got.get("switched") == OWN and r.git("rev-parse", "HEAD") == was
+                 and r.git("symbolic-ref", "--short", "HEAD") == OWN and r.git("status", "--porcelain") == ""
+                 and "z.png" in (got.get("finding") or ""), repr((got, r.git("status", "--porcelain")))))
 
         def switched_line(branch=OWN, root=D):
             return lines.fill(PT.get("bc.switched", "<no template>"), {"<branch>": branch, "<root>": root})

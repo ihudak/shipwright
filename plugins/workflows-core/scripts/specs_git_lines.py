@@ -772,9 +772,12 @@ PH_T = {
     "bc.switch.skipped": "the switch to <branch> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
     "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
-    "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to it",
-    "bc.apart": "switched to <branch>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ Lift the session files first (<the lift>), since git will not merge over them; the re-run puts them back.] Merge origin's in (<the merge>), settling any conflict and committing the merge.",
+    "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to origin's copy as this run fetched it (<sha7>)",
+    "bc.apart": "switched to <branch>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ Lift the session files first (<the lift>), since git will not merge over them; the re-run puts them back.][ Before that merge: <the copies>.] Merge origin's in (<the merge>), settling any conflict and committing the merge.",
     "bc.apart.each": "each holds commits the other lacks",
+    "bc.apart.capped": "the merge did not finish within 60 s",
+    "bc.apart.named": "commit or remove what git names yourself",
+    "bc.apart.unread": "look for a file an ignore rule hides, which it would write over without a word and which could not be read here (git -C \"$SPECS_PATH\" status --short --ignored)",
     "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
     # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place
     # of the no-remote line, its two alternations picked together (blocked's, or misrooted's).

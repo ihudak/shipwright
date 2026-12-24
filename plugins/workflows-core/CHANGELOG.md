@@ -13,7 +13,7 @@ With `product-workflows` 3.110.1; nothing breaks where one side lags. Known defe
 
 - **A command asks `origin` for its branches before it asks you about an open one.** The question whether to continue on the open branch of the same document, or stop, read your clone's refs alone, so nobody was told of a branch a teammate had pushed: two people wrote one ARD or one specification, and the second push was refused. Now each command that hands a document off asks `origin` first, fetches the branches your clone lacks, and asks you about the one it finds. This costs one connection a run, 1.8 to 1.95 seconds over ssh to GitHub when measured, and two where your clone lacks a branch; a later gate of the same run then asks no more for a document no branch holds. A run that stands on the document's own branch already asks nothing.
 - **Where `origin` does not answer, the run says so and goes on** by what your clone holds. A branch `origin` has and that could not be fetched is named.
-- **Choosing to continue brings your branch up to `origin`'s**, by a fast-forward, where the branch in your clone is behind it, and says so: the question is about `origin`'s copy. Where each holds commits the other lacks, or the pull fails, the run stops there and names the merge, since the push at its end would be refused.
+- **Choosing to continue brings your branch up to `origin`'s**, by a fast-forward to the commit the run has just fetched, where the branch in your clone is behind it, and says so: the question is about `origin`'s copy. It writes over no file an ignore rule hides. Where each holds commits the other lacks, or git refuses, the run stops there and names the merge, since the push at its end would be refused.
 
 ### Fixed
 
