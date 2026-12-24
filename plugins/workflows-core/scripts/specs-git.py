@@ -1670,6 +1670,7 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     or the hook's output). paths: what the commit carries; hook_paths: those of them its pathspecs did not name.
     in-progress, naming the marker or unmerged path as error, where a rebase, merge, cherry-pick or revert, or an
     unresolved conflict, stands (_g1_in_progress), tested before staging, so nothing is staged or committed in it.
+    NotRun, nothing staged, where one is git-lfs's pointer with an entry after it (sb.refuse_pointer).
     <on_write> is called just before `git update-index`, the call's first write; <on_staged>, just before `git commit`, with
     {path: the blob the index holds for it, or None for a staged removal} over the paths the commit is about to name."""
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
@@ -1683,6 +1684,10 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     held = _g1_in_progress(root)  # a merge's commit would carry what this stages, and a revert would be committed through
     if held:
         return dict(out, status="in-progress", error=held)
+    for p in paths:  # as store_blob does for the session branch and a landing
+        if os.path.isfile(os.path.join(root, p)) and not os.path.islink(os.path.join(root, p)):
+            with open(os.path.join(root, p), "rb") as fh:
+                sb.refuse_pointer(p, fh.read())
     if on_write:
         on_write()
     r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths

@@ -11223,7 +11223,8 @@ def selftest(groups=None):
         r.write("notes.log", "mine\n")
         got = run_start(env, "/design", "--key", "A-1")
         shown = " ".join(got.get("print") or [])
-        check("overwritten by checkout: notes.log)" in shown and got.get("branch") == A and read(r, "notes.log") == "mine\n",
+        check("overwritten by checkout: notes.log)" in shown and got.get("branch") == A
+              and open(os.path.join(r.path, "notes.log"), encoding="utf-8").read() == "mine\n",
               "t_merged_ignored: the ignored file is written over, or not named (%r)" % got)
 
         # t_merged_leave_kept (in process): the leave's pull fails, so -d keeps the branch; the settle loop, which skips the
@@ -23983,7 +23984,7 @@ exec '%s' "$@"
         def switch_back_refused():
             r, env, s = ha_world("back-refused", wrote=False)
             refusal = "fatal: injected: the switch back refused"
-            d = ahead_of_guard("back-refused", 'case " $* " in *" switch main "*) echo "%s" >&2; exit 128 ;; esac\n'
+            d = ahead_of_guard("back-refused", 'case " $* " in *" switch "*" main "*) echo "%s" >&2; exit 128 ;; esac\n'
                                % refusal)
             got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s, paths=(DECL,))
             say("hact_nothing_switch_back_refused: nothing to commit on the branch this run cut, git refusing the switch "
@@ -31007,7 +31008,7 @@ exit 3
         tip = r.commit_all("new deck")
         r.git("reset", "-q", "--hard", old)
         r.git("restore", "--source=" + tip, "--worktree", "--", "deck.bin")
-        said = raised(lambda: sb._undo_partial(r.path, old, tip, (), lambda p: True))
+        said = raised(lambda: sb._undo_partial(r.path, old, tip))
         check(said is None and worktree(r) == "slides " * 100,
               "i_undo_filtered: a filtered file a failed move wrote is not put back (%r)" % said)
         r.write("deck.bin", "mine\n")
@@ -31100,13 +31101,19 @@ exit 3
             r.git("config", "filter.up.smudge", smudge)
             return r
 
-        r = handed("smudge-skips", "sed -n p")
+        # as git-lfs stores a file: three lines that stand for it, here by its first letter
+        r = handed("smudge-skips", "cat", clean="read l; printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:"
+                   "%064d\\nsize 4\\n' \"$(printf %d \"'$l\")\"")
+        r.write(costs[0], "one\n")  # as where the content was downloaded
+        r.git("add", costs[0])
+        check(r.git("cat-file", "blob", "session/aa:" + costs[0]).startswith("version https://git-lfs") and worktree(r, costs[0]) == "one\n",
+              "i_put_back_pointer: the fixture stores no pointer (%r)" % r.git("cat-file", "blob", "session/aa:" + costs[0]))
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
-        check(said is not None and "gave back what git stores" in said and worktree(r, costs[0]) == "one\n",
-              "i_put_back_stored: what git stores is written as the file (%r)" % said)
-        r = handed("smudge-cat", "cat", clean="sed s/x/y/")
+        check(said is not None and "git-lfs left its pointer" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_pointer: the pointer is written as the file (%r)" % said)
+        r = handed("smudge-cat", "sed s/x/y/", clean="cat")  # as a keyword filter does in a file with no keyword
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
-        check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that changes nothing is refused (%r)" % said)
+        check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that finds nothing to change is refused (%r)" % said)
         r = handed("smudge-slow", "sleep 20; cat")
         sb.WRITE_BACK = 1
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
@@ -31172,40 +31179,104 @@ exit 3
             check(got.returncode == 0 and r.git("branch", "--show-current") == args[-2 if how == "cut" else -1],
                   "i_move_hook_%s: a switch whose hook failed after it moved reads as refused (%d)" % (how, got.returncode))
 
-        # a file of the user's that the repository ignores, at a path the other commit adds: a switch refuses before it
-        # writes, and what a pull undoes never takes it away; nor does the undoing outlast its seconds
-        for n, (ignore, path, mine) in enumerate((("x.png", "x.png", "mine\n"), ("x.txt", "x.txt", "mine\n"),
-                                                  ("x.txt", "x.txt", "theirs\n"), ("tmp/", "tmp/a/x.png", "mine\n"),
-                                                  ("tmp/", "tmp/a/x.txt", "theirs\n"))):
-            r = new_repo(base, "moves-ignored-%d" % n)
+        r = handed("pointer-default", "cat", clean="cat")  # where the default branch takes the commit, too
+        r.write(costs[0], pointer + "\n## an entry\n")
+        said = raised(lambda: commit_session_files(r.path, "m"))
+        check(said is not None and "git lfs pull" in said and r.git("log", "-1", "--format=%s") == "one"
+              and r.git("diff", "--cached", "--name-only") == "", "i_pointer_default: a pointer with an entry after it is committed (%r)" % said)
+
+        # what a move that failed is undone by: only what git alone can have written. <mine> is what stood there before it,
+        # each a path the other commit has otherwise
+        def part_way(name, ignore="", smudge="cat"):
+            r = new_repo(base, "undo-" + name)
             for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat"), ("filter.up.required", "true")):
                 r.git("config", k, v)
             r.write(".gitattributes", "*.png filter=up\n")
-            r.write("a.md", "one\n")
-            head = r.commit_all("one")
+            for rel in ("a.md", "b.md", "h.png", "h.txt", "c.png", "df", "gone.md"):
+                r.write(rel, "one\n")
+            r.commit_all("one")
             r.git("switch", "-q", "-c", "spec/A-1-x")
-            for rel, body in (("a.md", "two\n"), (path, "theirs\n"), ("z.png", "z\n")):
-                r.write(rel, body)
-            r.git("add", "-Af")
-            r.git("commit", "-q", "-m", "two")
-            tip = r.git("rev-parse", "HEAD")
+            r.git("rm", "-q", "df", "gone.md")
+            for rel in ("a.md", "b.md", "h.png", "h.txt", "c.png", "df/in.md", "new.md", "x.png", "x.txt", "tmp/a/x.png", "tmp/a/x.txt", "z.png"):
+                r.write(rel, "two\n")
+            r.commit_all("two")
             r.git("switch", "-q", "main")
             r.write(".git/info/exclude", ignore + "\n")
+            r.git("config", "filter.up.smudge", smudge)
+            return r
+
+        MOVE = ("switch", "--no-guess", "spec/A-1-x")
+        FAILED = subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")
+        for n, (ignore, path, mine) in enumerate((("x.png", "x.png", "mine\n"), ("x.txt", "x.txt", "two\n"),
+                                                  ("tmp/", "tmp/a/x.png", "mine\n"), ("tmp/", "tmp/a/x.txt", "two\n"))):
+            r = part_way("ignored-%d" % n, ignore)
             r.write(path, mine)
-            r.git("config", "filter.up.smudge", "false")
-            got = sb.git(r.path, "switch", "--no-guess", "spec/A-1-x", check=False)
+            got = sb.git(r.path, *MOVE, check=False)
             check(got.returncode != 0 and path in got.stderr.decode() and worktree(r, path) == mine and worktree(r, "a.md") == "one\n",
                   "i_move_ignored_%d: the switch does not stop at the ignored file (%r)" % (n, got.stderr))
-            before = sb._move_from(r.path, ("switch", "spec/A-1-x"))
-            subprocess.run(["git", "-C", r.path, "restore", "--source=" + tip, "--worktree", "--", "a.md"], check=True)
-            failed = subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")
-            got = sb._move_ended(r.path, ("switch", "spec/A-1-x"), before, failed)
+            before = sb._move_from(r.path, MOVE)
+            r.write("a.md", "two\n")  # as git leaves it where it stops part-way
+            got = sb._move_ended(r.path, MOVE, before, FAILED)
             check(worktree(r, "a.md") == "one\n" and os.path.exists(os.path.join(r.path, path)) and worktree(r, path) == mine,
                   "i_undo_ignored_%d: the user's ignored file is taken for the move's (%r)" % (n, got))
-            said = raised(lambda: sb._undo_partial(r.path, head, tip, (), lambda p: not sb._stood(p, before[3])))
-            check(os.path.exists(os.path.join(r.path, path)) and worktree(r, path) == mine,
-                  "i_undo_vouched_%d: a file nobody vouched for is removed (%r)" % (n, said))
-        r = new_repo(base, "moves-slow")
+        for flag in ("--skip-worktree", "--assume-unchanged"):  # changes git status does not show
+            r = part_way("hidden" + flag)
+            r.write("h.png", "mine\n")
+            r.write("h.txt", "two\n")
+            r.git("update-index", flag, "h.png", "h.txt")
+            got = sb.git(r.path, *MOVE, check=False)
+            check(got.returncode != 0 and (worktree(r, "h.png"), worktree(r, "h.txt")) == ("mine\n", "two\n"),
+                  "i_undo_hidden%s: a change git status hides is lost (%r)" % (flag, got.stderr))
+        r = part_way("meanwhile")
+        before = sb._move_from(r.path, MOVE)
+        for rel, body in (("a.md", "two\n"), ("b.md", "one\nanother session's\n"), ("c.png", "one\nanother session's\n"),
+                          ("new.md", "two\n"), ("x.txt", "another session's\n"), ("other.md", "another session's\n")):
+            r.write(rel, body)
+        os.unlink(os.path.join(r.path, "gone.md"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check([worktree(r, rel) for rel in ("a.md", "gone.md")] == ["one\n"] * 2 and not os.path.lexists(os.path.join(r.path, "new.md")),
+              "i_undo_made: what git wrote is not put back (%r)" % r.git("status", "--porcelain"))
+        check(all("another session's" in worktree(r, rel) for rel in ("b.md", "c.png", "x.txt", "other.md"))
+              and got.stderr.startswith(b"error: it stopped part-way, and b.md stands changed; and 2 more\nerror: stopped"),
+              "i_undo_meanwhile: another session's text is lost, or not named (%r)" % got.stderr)
+        r = part_way("folder", smudge="case %f in z.png) exit 1 ;; esac; cat")
+        got = sb.git(r.path, *MOVE, check=False)
+        check(got.returncode != 0 and worktree(r, "df") == "one\n" and got.stderr.startswith(b"error: it stopped part-way, and c.png stands changed;")
+              and all(x.endswith(".png") for x in r.git("status", "--porcelain", "--untracked-files=all").split("\n")),
+              "i_undo_folder: a file that became a folder is not put back (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        r = part_way("folder-held")
+        before = sb._move_from(r.path, MOVE)
+        os.unlink(os.path.join(r.path, "df"))
+        r.write("df/in.md", "two\n")
+        r.write("df/theirs.md", "another session's\n")
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(worktree(r, "df/theirs.md") == "another session's\n" and b"a folder stands in the place of df" in got.stderr,
+              "i_undo_folder_held: a folder is deleted with what it holds (%r)" % got.stderr)
+        r = part_way("head-locked")
+        r.write(".git/HEAD.lock", "")
+        got = sb.git(r.path, *MOVE, check=False)
+        os.unlink(os.path.join(r.path, ".git", "HEAD.lock"))
+        check(got.returncode != 0 and r.git("status", "--porcelain") == "" and worktree(r, "gone.md") == "one\n",
+              "i_undo_index: the index stays the other commit's (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        inner = new_repo(base, "undo-inner")
+        inner.write("i", "two\n")
+        inner.commit_all("i")
+        r = part_way("module")
+        r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner.path, "lib")
+        r.commit_all("a submodule")
+        r.git("switch", "-q", "spec/A-1-x")
+        shutil.rmtree(os.path.join(r.path, "lib"), ignore_errors=True)
+        r.write("lib/i", "two\n")
+        r.git("add", "-A")
+        r.git("commit", "-q", "-m", "plain files")
+        shutil.rmtree(os.path.join(r.path, "lib"))
+        r.git("switch", "-q", "main")
+        r.git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+        r.write("a.md", "mine\n")
+        got = sb.git(r.path, *MOVE, check=False)
+        check(got.returncode != 0 and worktree(r, "lib/i") == "two\n" and b"part-way" not in got.stderr and worktree(r, "a.md") == "mine\n",
+              "i_undo_module: a refused switch touches a submodule (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        r = new_repo(base, "undo-slow")
         for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat")):
             r.git("config", k, v)
         r.write(".gitattributes", "*.png filter=up\n")
@@ -31217,10 +31288,10 @@ exit 3
             os.unlink(os.path.join(r.path, rel))
         r.git("config", "filter.up.smudge", "sleep 20; cat")
         sb.WRITE_BACK, began = 2, time.monotonic()
-        got = sb._move_ended(r.path, ("switch", "main"), before, subprocess.CompletedProcess([], 1, b"", b"error: stopped\n"))
+        got = sb._move_ended(r.path, ("switch", "main"), before, FAILED)
         sb.WRITE_BACK = 30
         check(time.monotonic() - began < 12 and got.stderr.startswith(b"error: it stopped part-way, and a.png could not be put back (the 2 seconds")
-              and b"; nor could 1 more\n" in got.stderr and got.stderr.endswith(b"error: stopped\n") and worktree(r, "c.md") == "one\n",
+              and b"; and 1 more\n" in got.stderr and got.stderr.endswith(b"error: stopped\n") and worktree(r, "c.md") == "one\n",
               "i_undo_deadline: (%.1f s, %r)" % (time.monotonic() - began, got.stderr))
 
         # --- partial clones ---
