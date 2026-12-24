@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.142.1] — 2026-12-24
+## [1.144.1] — 2026-12-24
 
 On its own; nothing breaks where one side lags.
 
@@ -19,6 +19,45 @@ On its own; nothing breaks where one side lags.
 - **A hook's words are left out where they could be another program's**: a line that repeats a word of a command line git ran in the call; a shell's message that a command was not found or not run, with what stands ahead of it, save one about the hook's own file; and all of them, with a line that says so, where another program ran and failed in the same call, or could not be started and its command line holds a shell variable, where a git that your hook started without git's environment reports that a program failed, and where git's record breaks off. **What stays possible**: a hook that prints a password in another form than the command line has it, or one that is also the name of a file in the repository; a hook whose own git, started without git's environment, ran such a program and did not report in English that it failed; beside a hook, or on git's standard output, the words of a program that works; beside a hook, those of one that ends with 127 or 126, the exit codes of one that was not found or could not be run; a password in the place of a user's name in one of the usual messages; what a remote helper that is not git's own says, where git repeats it in a message of its own; and what `gh` prints when a call of it fails, of which addresses alone are cleaned.
 - Where git keeps no record, before 2.22 or with no temporary folder to write to, and for calls that only read, a line is taken for git's by its first word, `fatal:` or `error:` say, and of the other lines only the usual messages above and the refs a push did not move are shown, nothing of what a push prints on its standard output, where a hook can write. A program, or a hook, that begins its message so, and repeats a password there, is not caught.
 - git writes the record through `GIT_TRACE2_EVENT`, so where you send those events somewhere yourself, these calls' do not arrive there. The record is in a folder only you can read and is removed when the call ends. A run that is killed (SIGKILL) leaves it until a later run removes it. Where git starts its own file-system monitor in such a call, the run starts that once more, without the record.
+
+## [1.144.0] — 2026-12-24
+
+Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
+
+### Changed
+
+- **A run that stands on its own open branch sees what was pushed to it since.** The branch check asks `origin` for that branch too, once a run, and brings yours up to `origin`'s copy where a fast-forward does it. It says so in one line and asks nothing. Until now the run worked on the older document, and its push was refused at the end. Where each copy holds commits the other lacks, or git would write over a file of yours, the run stops before its work and names what to do; where `origin` does not answer, it goes on from yours and says so. It asks first only where another command of the session is open on that branch. A re-run waits one connection longer, about 2 seconds, or two in a partial clone.
+- **A command that ends while another one you typed later is still open there moves nothing under it.** It commits its session files, pulls nothing and pushes nothing, and its `Specs repo:` line names the open command. The commit goes out with the next push of that branch: the open command's own end, where it commits there too, or a later start. Where `origin` refused that branch before, the line says that nothing pushes it. Until now that end could bring a colleague's commits into the files under the open command. In session-branch mode the push goes to your session branch, as before.
+- **Looking up one section of `phase-handoff` reads that section and not the whole file.** The generated files name each section's lines, `scripts/reference-parts.py` keeps them right, and a lookup reads about 12,000 bytes for §3.2 where it read 271,000, or 500,000 outside the phase that runs the gate. A run that executes an entry point by hand still reads its file whole. The request says which it is: a second word names an entry point.
+
+### Fixed
+
+- **An open branch of the same document under a suffix is found although the plain name is free.** Where `spec/<KEY>-<slug>` was merged and is gone, and `spec/<KEY>-<slug>-2` is open, a run now asks about `-2`, and its handoff joins that pull request. It opened a second one beside it before. Past a free name only a branch counts that changed something under the document's folder and that `origin` still has, so somebody's `…-2025` is left alone. The handoff's line then says that it used the open branch, not that the plain name was taken.
+- **The branch check names a submodule its update leaves behind**, where `submodule.recurse` is set, with the command that brings it up. It ran without a word before. The run does not make that call itself, since git writes over an ignored file in the submodule there.
+
+## [1.143.0] — 2026-12-24
+
+With `product-workflows` 3.111.0, `dev-workflows` 4.79.0 and `security-workflows` 0.15.0: install the four together, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "design A" are explained too.
+
+### Changed
+
+- **An open question in a PRD is one `- [ ]` line in every profile.** Raising or settling one no longer makes later documents ask about a changed PRD. The first run that rewrites an older PRD's section makes them ask once (P7-15, question 13).
+- **A user story of a BRD slice's PRD carries a `Traces to:` line**, the check before the review names each requirement no such line accounts for, and the comparison of documents reads past the line (P7-1).
+- **A PRD, specification or design that waits on its own open branch is not taken for a half-written one**, however old it is. A half-written one committed over a finished one is (P7-3).
+- **A finding marked as about to change loses the mark also where the other BRD's customer has dropped or put off everything the naming decision was taken on**, unless that decision was taken with their word in view. Until now only the decision's release did that. Every rule that waits for it then waits no longer (review of the join).
+- **Ticking a follow-up says that its fix was committed, never that the defect is gone.** The follow-up rules and the format of the security register say who ticks one, and when a fix is asked for again (D4-1, S1-2, question 15).
+- The rules for the customer's agent ask for a review row only on the requirements a package puts for review, and never propose agreement to one that will not be built (design A).
+- The BRD route's next steps hold the PRD back while a customer's "no" is unsettled, and name `/create-prd` for a half-written PRD. The next steps after `/update-prd`, `/update-spec` and `/create-ard` name the run on each Epic concerned (P6-3, P7-3, P8-1).
+- The architecture references hold the rules behind the tests before the approvals, the packages those tests run with, and the numbering of ADRs (P11-2, P11-6, final review).
+- Where a unit's branch is found gone from the remote, the removed reference's commit is printed with the command that brings the branch back (review of the join).
+
+### Fixed
+
+- The grounding format says how the second check's result follows from the two verdicts (P3-1).
+- The fetches `/design` and `/specify` make for the other Epics delete no branch reference in your clone, and a branch the remote has deleted is passed over (review of the join).
+- The rules for branch names say that `/vuln` asks one question for all its CVEs and never adds a suffix (D5-14, D5-15).
+- `phase-handoff` says what the commands do with a half-written PRD, what `/create-prd` is made from on a BRD slice, which files never travel to the customer, and when `/brd-split` can give an empty slice a requirement (P7-1, P7-3, review of the join).
+- `components` and `document-lineage` name who confirms an ARD's components, and what an Epic is drafted from (P8-2, P8-26).
 
 ## [1.142.0] — 2026-12-24
 

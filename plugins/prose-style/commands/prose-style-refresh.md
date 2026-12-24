@@ -118,7 +118,12 @@ Exit without writing.
 
 ### 4. Distil into the reference structure
 
-For each target file:
+**Generate a target only where every source of it was read whole and at least one of them states a rule
+for it.** A page listed in `source.yml` is a source of the target it is listed under; every other source —
+git, local, `--source`, `--from` — is a source of every target. Leave the file of a target you do not
+generate as it stands, under either `mode`, and create none.
+
+For each target you generate:
 
 - Read the **existing overlay file** if there is one, to see the current structure and
   what has already been captured.
@@ -134,19 +139,72 @@ For each target file:
 - **Write only what the source actually says.** Never carry a rule over from the
   baseline into the overlay, and never invent one to fill a section. An empty section is
   correct when the source is silent — under `mode: layer` the baseline still covers it underneath.
+  What only the existing overlay file holds is step 5's to settle.
 - When `mode: replace`, put `<!-- prose-style: replace -->` on the first line of each
-  generated file, and generate none for a target the source does not cover: the marker switches
-  the whole baseline file off, so an empty one would leave its subject with no rules at all.
-- Preserve any `## Allowed` section already present in the overlay file unless the
+  generated file.
+- Preserve any `## Allowed` entry already present in the overlay file unless the
   source contradicts it; those are deliberate local exceptions.
 
 ### 5. Write
 
-Write the generated files into the overlay directory. Under `--dry-run`, write nothing
-and print the diff instead.
+**What the user added is theirs to drop, never this run's.** Compare each generated file with the overlay
+file it would replace, and list by file what the old one holds and the new one does not: each rule, each
+term, each `## Allowed` entry, each note and, unless `mode: replace` is set, a `replace` marker on the
+first line. A rule or a term that the sources state in another form is changed, not lost, and is not
+listed — but what only the old form holds, and nothing in the new one takes the place of, is: a
+`Severity`, a further ❌ form, an exception, a condition or a note.
 
-Files that would be identical are left untouched, so timestamps and version control
-stay meaningful.
+**What the user chose to keep once is not asked about again.** `<overlay directory>/kept.yml` records it,
+beside the rules and read by this command alone:
+
+```yaml
+kept:
+  - file: terminology.md
+    rule: |-            # the whole entry as the file holds it, word for word
+      | workspace | tenant, org | One workspace per customer environment |
+    source: |-          # what the sources stated of that rule or term; empty where nothing
+      workspace, not tenant
+```
+
+Look up each record of a file this run generates, taking the first of these that applies:
+
+1. The old file holds the rule in no form, or in one that the sources now state whole, wording aside: drop
+   the record.
+2. The old file holds the rule in another form: the user has edited it, and that form is on the list, a
+   changed value as much as an addition, even where the sources would make it changed and not lost.
+3. The sources state something of the rule that `source` does not record: the rule is on the list, even
+   where they would make it changed and not lost.
+4. Otherwise the record holds: put the rule into the new file as *Keep them* does below, and leave it off
+   the list.
+
+A `kept.yml` you cannot read may have recorded any rule, so a rule the sources state in another form is
+then on the list too. The question and the report say that the file could not be read, so that rules kept
+before are asked about again, and that *Keep them* writes it anew.
+
+Under `--dry-run`, print the diff and that list, ask nothing and write nothing. Otherwise, where the
+list is not empty, ask once for all the files, with AskUserQuestion. Its text gives the list and says
+that nothing this run read states these as they stand; where `--source` or `--from` stood in for a
+`source.yml`, that the sources it names were not read and may state them; and, beside each that a source
+states otherwise or contradicts, what it states. A question holds about 2,000 characters: for a longer
+list, give the number per file and the path of a scratch file (`command mktemp`) that holds it whole,
+removed once the question is answered.
+
+```
+choices: ["Keep them (Recommended)", "Remove them", "Write nothing"]
+```
+
+- *Keep them* — put each back into the new file where it stood, a part of a rule into that rule, and in
+  place of what the sources state otherwise. Record each in `kept.yml`, `rule` as the new file holds it,
+  in place of any record the rule had.
+- *Remove them* — leave them out, and drop any record they had.
+- *Write nothing* — leave the overlay as it was, and go on to step 6, whose report says so.
+
+A typed answer that keeps some and removes others is followed entry by entry, and an entry it does not
+name is kept.
+
+Then write the files, and `kept.yml` where it changed, into the overlay directory — never under
+`--dry-run`, nor on *Write nothing*. Files that would be identical are left untouched, so timestamps and
+version control stay meaningful.
 
 ### 6. Report
 
@@ -155,12 +213,15 @@ Summarise per file:
 - Rules added
 - Rules changed
 - Rules removed
+- Rules kept that nothing this run read states, and which of them unasked, by `kept.yml`
+- A `kept.yml` that could not be read, and whether this run wrote it anew
 - Terminology entries added or removed
 - Sources that failed and were skipped
-- Under `mode: replace`, the baseline rules the file switches off without restating them, and each
-  target left out because the source does not cover it
+- Each target left as it was, and why: the source that could not be read whole, or that none states a
+  rule for it — where the style guide has dropped that subject, deleting the file drops its rules
+- Under `mode: replace`, the baseline rules the file switches off without restating them
 
-If nothing changed, say the overlay is already up to date.
+If nothing would have changed and no source failed, say the overlay is already up to date.
 
 Close with the resolved paths, so the next run is unambiguous:
 
@@ -179,11 +240,12 @@ Baseline: <baseline>  (unchanged — always)
   writes only the overlay.
 - **Never write into the source.** A git source is cloned read-only; a local source is
   read, never edited.
-- **Never invent a rule.** Every generated line traces to the fetched source. A silent
-  source produces an empty section, not a guess.
+- **Never invent a rule.** Every line written traces to the fetched source, or stood in the
+  overlay before. A silent source produces an empty section, not a guess.
+- **Never drop what the user added unasked** (step 5), a part of a rule as little as a rule.
 - **Keep the eight file names and their structure.** `prose-style-checker` and
   `prose-style-rules` both read them by name.
-- **A failed source is reported, not fatal.** Partial refreshes are fine; a total
-  failure leaves the overlay exactly as it was.
+- **A failed source is reported, not fatal.** The targets it is a source of stay as they
+  were, and the others are refreshed; a total failure leaves the overlay exactly as it was.
 - **Credentials are the user's.** Use whatever git or network auth is already
   configured; never prompt for, store, or echo a secret.

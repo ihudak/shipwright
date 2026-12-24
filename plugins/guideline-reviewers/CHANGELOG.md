@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.3.1] — 2026-12-24
+
+Needs nothing from the other plugins' releases. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Fixed
+
+- **`/guideline-reviewer` calls your installed ESLint itself, and never your lint script.** A script with `--fix`, or with a `prelint` that fixes, rewrote your files during a review (Q1-33, question 22).
+- It no longer deletes your `.eslintcache`. Its page says that ESLint runs your repository's own configuration and plugins (review of Q1).
+
 ## [1.3.0] — 2026-12-24
 
 Needs nothing from the other plugins' releases. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.

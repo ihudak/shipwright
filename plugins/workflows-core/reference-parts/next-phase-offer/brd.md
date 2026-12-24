@@ -63,7 +63,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 4. **Mode-aware** — the forward recommendation is a PIPELINE handoff. In a command's direct /
    ad-hoc mode (no PRD/Epic context — `/dev-workflows:implement` direct, `/docs-workflows:document` doc-edit) it is OMITTED,
    not invented.
-5. **Epic fan-out** — a command operating at **Epic scope** offers TWO branches (and `/dev-workflows:implement` names more before them: each follow-up task its Phase 1 printed and the run answered, to tick once its change merges, then one for each other code repository it recorded a change for — the run from that repository, addressed to the unit it implemented, the Epic itself where it was one):
+5. **Epic fan-out** — a command operating at **Epic scope** offers TWO branches (and `/dev-workflows:implement` names more before them: each follow-up task its Phase 1 printed, the run answered and its file still holds open, to tick once its change merges, then one for each other code repository it recorded a change for — the run from that repository, addressed to the unit it implemented, the Epic itself where it was one):
    - **Depth** — the next command for the SAME Epic (`/dev-workflows:design <EPIC>` → `/dev-workflows:implement <EPIC>`).
    - **Breadth** — the SAME command for the NEXT Epic under the PRD (`/dev-workflows:design <EPIC-1>` →
      `/dev-workflows:design <EPIC-2>`).
@@ -162,10 +162,12 @@ array carries every option.
 - `/product-workflows:brd-intake <BRD-KEY> @<brd-file>` — the route's entry point → hand to PM →
   `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` (PM; the instruction is mandatory on a
   root, since a root is never ground and carries no finding to cluster by).
-- `/product-workflows:brd-split <BRD-KEY>` on a root (`split_mode: full`) → `/product-workflows:prd-ground <CHILD-KEY>` (PM) once per child that **gained a row this run** — run here by the offer's *Ground now* where the operator elects it (rule 1's exception), or typed later — the slices the run keyed and still claiming at least one `[BR#n]`, plus any standing child its walk newly resolved a row to — each such child re-entering the route at grounding. **The set is what the run did, never what the tree looks like afterwards**, and both directions of that matter: a non-empty child that gained nothing has grounding that still covers everything it claims, so offering a re-run for it asks an operator to re-derive work nothing needs; and a **standing receiver** — a child that already stood and has just been given a row, the one whose grounding demonstrably no longer covers what it claims — is the child that most needs the offer and is exactly what a set defined over emptiness would miss. A child whose `claims:` list is empty — including one the parent's walk emptied by withdrawing a claim, **provisional or committed**, leaving it holding only orphan rows — is a standing empty child (`/product-workflows:brd-split` Phase 7), and grounding it stops at `PRD_GROUND_EMPTY_INVENTORY`, so it is not offered either. The root's own key is offered no further: `/product-workflows:brd-interview` refuses any root outright.
+- `/product-workflows:brd-split <BRD-KEY>` on a root (`split_mode: full`) → `/product-workflows:prd-ground <CHILD-KEY>` (PM) once per child that **gained a row this run** — run here by the offer's *Ground now* where the operator elects it (rule 1's exception), or typed later — the slices the run keyed and still claiming at least one `[BR#n]`, plus any standing child its walk newly resolved a row to, or one of whose requirements its reconcile step reworded from a revised document — each such child re-entering the route at grounding. **The set is what the run did, never what the tree looks like afterwards**, and both directions of that matter: a non-empty child that gained nothing, and none of whose requirements was reworded, has grounding that still covers everything it claims, so offering a re-run for it asks an operator to re-derive work nothing needs; and a **standing receiver** — a child that already stood and has just been given a row, the one whose grounding demonstrably no longer covers what it claims — is the child that most needs the offer and is exactly what a set defined over emptiness would miss. A child whose `claims:` list is empty — including one the parent's walk emptied by withdrawing a claim, **provisional or committed**, leaving it holding only orphan rows — is a standing empty child (`/product-workflows:brd-split` Phase 7), and grounding it stops at `PRD_GROUND_EMPTY_INVENTORY`, so it is not offered either. The root's own key is offered no further: `/product-workflows:brd-interview` refuses any root outright.
 - `/product-workflows:prd-ground <CHILD-KEY>` (PM) → `/product-workflows:brd-split <CHILD-KEY>` (PM),
   which always runs `allocate-only` here (`/product-workflows:prd-ground` never resolves a root) and
-  creates no further child → `/product-workflows:brd-interview <CHILD-KEY>` (PM).
+  creates no further child → `/product-workflows:brd-interview <CHILD-KEY>` (PM). Where no row of the
+  slice's ledger reads `unallocated`, as after a `--rebaseline`, that `/product-workflows:brd-split` run
+  does nothing, and `/product-workflows:prd-ground` offers `/product-workflows:brd-interview <CHILD-KEY>` itself.
 - `/product-workflows:brd-interview <BRD-KEY>` → `/product-workflows:brd-package <BRD-KEY>` (PM), offered
   only where this run's own state is one `/product-workflows:brd-package` would accept
   (`/product-workflows:brd-package` Phase 0 owns that test), and beside it, where a question is held for the customer, `/product-workflows:brd-reconcile <BRD-KEY> --contract` (PM), which records first an answer a contract document the customer issued or signed already gives, so the package leaves that question out; otherwise → another
@@ -175,14 +177,15 @@ array carries every option.
   (PM), `/product-workflows:create-ard <BRD-KEY>` (PA, optional) and `/product-workflows:specify <BRD-KEY>`
   (PE), on the conditions `/product-workflows:brd-reconcile`'s advancing list applies, stated in this
   lane's `/product-workflows:brd-reconcile` bullet — all three where the slice passes its ledger
-  tests and *The landed condition* holds, save `/product-workflows:create-prd` where it holds on a
+  tests and *The landed condition* holds, and not where the customer's latest decision asks for a requirement
+  the ledger does not build, save `/product-workflows:create-prd` where it holds on a
   `prd.md` the slice holds. Here the slice's ledger tests
   reduce to PRD-eligibility: `/product-workflows:brd-interview`'s own Phase 0 refuses a slice with a
   row still `unallocated`, so the `covered-here` test is what its offer has left to read
   (`/product-workflows:brd-interview`'s next-step phase owns that list).
 - `/product-workflows:brd-package <BRD-KEY>` → *(the customer reviews it off-platform, and the round
   holding each customer question stays open until the answer comes back, or the question stops
-  applying, or `/product-workflows:brd-reconcile <BRD-KEY> --contract` records an answer the customer already gave in a contract document; a question that stopped applying because its requirement defects were withdrawn applies again, held for the customer and its round open again, where `/product-workflows:brd-reconcile` puts one of those defects back)* →
+  applying, or `/product-workflows:brd-reconcile <BRD-KEY> --contract` records an answer the customer already gave in a contract document; a question that stopped applying because its requirement defects were withdrawn, or its requirement dropped, applies again, held for the customer and its round open again, where `/product-workflows:brd-reconcile` puts one of those defects or that requirement back)* →
   `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]` (PM) — `@<review-file>` on the
   archive route, and on the repository route only where the customer sent a file back instead of
   committing the review beside the bundle, which `/product-workflows:brd-reconcile` finds without a
@@ -190,14 +193,14 @@ array carries every option.
 - `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]`, or `--contract [@<contract-answer record>]` → the route's hand-over into the PRD
   pipeline for a slice the customer reviewed (a slice needing no review hands over from
   `/product-workflows:brd-interview`, above), and its own re-entry. **Re-entry:** another `/product-workflows:brd-interview <BRD-KEY>`
-  round where this run reopened a decision and no round stays open holding only questions held for the
-  customer, or where a round stays open on a question `/product-workflows:brd-package`'s rounds gate
+  round where a decision reads `reopened`, or a code defect is flagged and no round has answered it, and no
+  round stays open holding only questions held for the customer, or where a round stays open on a question `/product-workflows:brd-package`'s rounds gate
   refuses — a *deferred*, *untagged* or *needs grounding* question, a `[V]` whose wait on the customer
   this run ended among them, save a `[V]` deferred only on questions held for the customer — which that
   run resumes, with `--round <N>` naming that round where more than one round is open —
   `/product-workflows:brd-package <BRD-KEY>` where questions
-  remain for the customer, or where a contract-mode run froze an answer and that command has something to send, `/product-workflows:prd-ground <BRD-KEY> --rebaseline` where the review
-  challenged a code claim, or `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on the same review where this run could only record a dependent's sweep — `--contract @<the contract-answer record>` after a contract-mode pass. **Advance is offered off the slice key this run reconciled** —
+  remain for the customer, where a decision they rejected and the team has decided again waits for their answer, or where a contract-mode run froze an answer and that command has something to send, `/product-workflows:prd-ground <BRD-KEY> --rebaseline` where the review
+  challenged a code or a design finding, or `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on the same review where this run could only record a dependent's sweep — `--contract @<the contract-answer record>` after a contract-mode pass — or left a requirement the customer calls missing recorded for a human, or with `@<the customer's reply> --free-text` where the operator sent back a row on a requirement or a decision, or the review is `not-approved` or names a blocker. **Advance is offered off the slice key this run reconciled** —
   `/product-workflows:brd-reconcile` itself never resolves a root, so there is no level of its own
   left to test here. The BRD route on `/product-workflows:create-prd`, `/product-workflows:create-ard`
   and `/product-workflows:specify` all ship, and that command's next-step phase offers all three off
@@ -206,8 +209,8 @@ array carries every option.
   `product-workflows:coverage-ledger-format` §5) — a defense this offer never needs to invoke, since
   the key it hands over is always the slice `/product-workflows:brd-reconcile` was given.
   **The three are offered only on a run that left nothing to re-enter for.** Advance and re-entry are
-  separate arrays, not one: where that run reopened a
-  decision, left a `[C]` held for the customer, left a finding for a `--rebaseline` pass, could only record a dependent's sweep, left a round open on a question `/product-workflows:brd-package`'s rounds gate refuses, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
+  separate arrays, not one: where a
+  decision reads `reopened`, a `[C]` is held for the customer, an answer or a row was sent back, a missing requirement was recorded for a human, the review challenged a code or a design finding, reads `not-approved` or names a blocker, a flagged code defect is unanswered, the customer's latest decision asks for a requirement the ledger does not build, a decision they rejected and the team has decided again waits for their answer, or that run could only record a dependent's sweep, left a round open on a question `/product-workflows:brd-package`'s rounds gate refuses, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
   be consumed downstream (`product-workflows:decision-register-format` §3) and all three consume the
   register, a dependent recorded-not-written still reads a position the customer has since
   settled, and an answer recorded from the operator's reading of a contract document reaches the customer only in the register a package ships (`product-workflows:decision-register-format` §10). On an advancing slice run, each of the three carries two further conditions:
@@ -273,7 +276,8 @@ array carries every option.
     - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no branch this plugin hands off — the
       condition holds, and all three are named, save `/product-workflows:create-prd` where the file is
       on `<default-ref>`, in whose place the offering run names `/product-workflows:update-prd <SLICE-KEY>`
-      in prose: that run counts the file as found and opens on its existing-PRD question, whose
+      in prose, with the line its own text gives on what that run does not check yet:
+      `/product-workflows:create-prd` counts the file as found and opens on its existing-PRD question, whose
       recommended answer stops for `/product-workflows:update-prd`, as it does beside an unlanded one.
     - **Not landed** — on a plugin branch and not on `<default-ref>` (`phase-handoff.md` §3.3's rows
       D and E), or in the slice folder and on no branch this plugin hands off (row F) — none of the three is named. In their
@@ -286,6 +290,10 @@ array carries every option.
       them — each on a line of its own with no `#` comment and `$SPECS_PATH` substituted, then, in
       prose, the pull request to open and merge, or the open one to merge. The offering command says
       in its own words why `/product-workflows:create-prd` is left out beside them.
+    - **A draft** — a file the last case would land that is a draft by `epic-picker.md`'s *Finished, or a
+      draft* test — is not to be landed: print no landing for it, drop `/product-workflows:create-ard` and
+      `/product-workflows:specify` as on any `prd.md` not landed, and name
+      `/product-workflows:create-prd <SLICE-KEY>` in prose, whose first question starts it again.
     - **`<default-ref>` does not exist** (`phase-handoff.md` §3.3's row G) → §4.4's *The first missing
       document* reads nothing: none of the three is named, and in their place the offering run says
       that the specs repository's default branch could not be read and names row G's commands, as

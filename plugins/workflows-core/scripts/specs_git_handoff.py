@@ -42,8 +42,8 @@ VERSION = 1
 
 def others_open(host, specs, session, own_started, ended, move):
     """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's or a
-    continuation's, row C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch (§6.2's *Switch*), or the handoff's switch
-    or cut -- in its act call, before the move itself (§2.2's *The move asks first*), its consent step asking nothing
+    continuation's, row C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch or its fast-forward of the run's own branch (§6.2), or the
+    handoff's switch or cut -- in its act call, before the move itself (§2.2's *The move asks first*), its consent step asking nothing
     (§4.3's *The consent step asks no question about another open run*): the open-run
     test (host.open_runs_of) on HEAD's branch in the repository whose top level is <specs>, over every record of the
     session <session> but the run's own -- the one state.find names by <own_started> for move["command"], none where
@@ -77,7 +77,7 @@ def others_open(host, specs, session, own_started, ended, move):
 # --repair-declined): a capped pull and a capped gh probe fit in it many times over.
 GATE_TIMEOUT_MS = 600000
 GH_CAP = 30  # seconds: a gh call's cap, as an ls-remote's (the global constraints' bounded calls)
-PULL_CAP = 60  # seconds: row C's repair's pull, and the merge after branch-check's switch, as the preflight caps a pull
+PULL_CAP = 60  # seconds: row C's repair's pull, and branch-check's fast-forward, as the preflight caps a pull
 _PLUGIN_REF = re.compile(r"refs/(?:remotes/origin|heads)/(.+)\Z", re.S)
 
 
@@ -1922,20 +1922,22 @@ def _bc_ctx(host, root, command, folders, started, prefix, reuse_later, notice, 
         host=host, sb=sb, lines=host.lines, root=root, top=g["top"], read_only=g["state"] == "read-only",
         command=command, started=started, rec=rec, prefix=prefix, reuse_later=reuse_later, notice=notice,
         ended=list(ended), given=list(folders), folders=rels, roots=roots, head=head, default=d["default"],
-        ref=d["default_ref"], remote=d["remote"], notes=[], switched=False,
+        ref=d["default_ref"], remote=d["remote"], notes=[], switched=False, own=None, subs=[], switches=False,
         values={"<default>": d["default"], "<default-ref>": d["default_ref"], "<branch>": head, "<command>": command})
 
 
 def _bc_call(ctx, stamps, branch):
     """The branch-check call §6.2's question's first option -- and its switch's moving question's -- runs: the asking
     call's --specs, --command, --started, every --folder= and --prefix, the --ended stamps <stamps>, and --switch
-    <branch>, every value quoted, as the skill runs it."""
+    <branch>, every value quoted, as the skill runs it; with no <branch>, the check's own call again, the answer to the
+    moving question before the run's own branch is brought up to origin's (_bc_own)."""
     parts = ["--specs", ctx.root, "branch-check", "--command", ctx.command]
     parts += ["--started", ctx.started] if ctx.started else []
     parts += ["--folder=" + f for f in ctx.given] + ["--prefix", ctx.prefix]
     for s in stamps:
         parts += ["--ended", s]
-    return " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts + ["--switch", branch]])
+    parts += ["--switch", branch] if branch else []
+    return " ".join(["python3", shlex.quote(ctx.host.script), *(shlex.quote(p) for p in parts)])
 
 
 def _bc_reuse(ctx):
@@ -1948,8 +1950,9 @@ def _bc_reuse(ctx):
     before the merge test; unmerged by branch_merged, where it cannot answer, unmerged), not HEAD, and holding open
     work under the first folder's root -- none to list where there is no fork point, in a shallow clone too: the
     question, kind reuse, its on["1"] the --switch call (_bc_call), its on["2"] the Stop line, stop: true. None
-    otherwise. origin is asked first (_bc_ask), so a branch pushed from another clone is one of them -- save where the
-    refs this clone holds make HEAD's own branch the one, on which nothing is asked. Returns (the question or None, the
+    otherwise. origin is asked first (_bc_ask), so a branch pushed from another clone is one of them, and so is what
+    origin's copy of HEAD's own branch holds: where HEAD's is the one, ctx.own is set, (origin's answer, why it is
+    short), for _bc_own to bring it up. Returns (the question or None, the
     lines on what origin did not say, which the question's print holds where there is one): bc.unfetched for a branch of
     the run's own name origin has and this clone could not fetch; bc.gone for one origin has no longer; bc.shallow in
     place of the question where a shallow clone holds no fork point; and, origin not fetched at the run's start or not
@@ -1974,9 +1977,6 @@ def _bc_reuse(ctx):
         ref = _rb_ref(host, ctx.root, own, remote, heads)
         return (own, ref) if ref and _rb_own(host, ctx.root, own, ref, ctx.prefix, None, ctx.ref) else (None, None)
 
-    if settled("none")[0] == ctx.head:
-        return None, []
-
     def named(name):
         return name == own or _bc_suffixed(name, own)
 
@@ -1990,6 +1990,7 @@ def _bc_reuse(ctx):
         return lead + [lines.fill(tid, {"<branch>": branch, lines.placeholder(tid, "<could not be"): short})]
 
     if name is None or name == ctx.head:
+        ctx.own = None if name is None else (asked, short)
         return None, unsaid("bc.unasked", own)
     mb = ctx.sb.git(ctx.root, "merge-base", ref, ctx.ref, check=False)
     if mb.returncode not in (0, 1):
@@ -2030,6 +2031,131 @@ def _bc_ask(ctx, named):
     return asked, 1 if asked is None else None
 
 
+def _bc_own(ctx, lead, asked, short):
+    """§6.2's *The run's own branch, behind `origin`'s*: HEAD's branch, the one the handoff would reuse, brought up to
+    origin's copy of it, <asked> and <short> _bc_ask's. None where the check goes on from it, its lines added to <lead>:
+    where this clone has no ref of origin's copy, origin has the branch no longer (said by <asked>, or, where an earlier
+    call of the run asked, by one ls-remote), or HEAD's holds all of origin's commits; and bc.parted, where origin did not
+    say that it has the branch, and each holds commits the other lacks or no fast-forward went through. Else what the call
+    returns: the moving question, where another run of the session is open here (others_open, its answer this call again
+    with --ended, which ends their protection as the call's first write) -- save where a file stands in the merge's way
+    (_bc_in_way), which stops it unasked, naming nothing to run; bc.apart, where each holds commits the other lacks or git
+    refuses the merge; or §6.1's read under bc.brought (_bc_moved). The merge is the switch's (_bc_merge), of the one
+    commit read here."""
+    host, lines, sb, root, head = ctx.host, ctx.lines, ctx.sb, ctx.root, ctx.head
+    ctx.theirs = sb.rev(root, "refs/remotes/origin/" + head) if ctx.remote == "origin" else None
+    ctx.lags = _bc_lags(ctx, "refs/heads/" + head)
+    if not ctx.lags:
+        return None
+    has = head in asked.heads if asked else None
+    if asked is None and short is None:
+        said = sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + head)
+        has = {0: True, 2: False}.get(said.returncode)
+    if has is False:
+        return None
+
+    def behind(why):  # origin did not say that it has the branch, so nothing stops a run for it
+        lead.append(lines.fill("bc.parted", {"<branch>": head, "<the reason>": why, lines.placeholder(
+            "bc.parted", "<your <branch>"): 1}))
+
+    if ctx.lags == "apart":
+        if has:
+            return _bc_apart(ctx, None, lead, None, _others_open(ctx))
+        lead.append(lines.fill("bc.parted", {"<branch>": head, lines.placeholder("bc.parted", "<your <branch>"): 0}))
+        return None
+    _mode(ctx)  # read, with what follows, before the call's first write
+    ctx.subs = _bc_submodules(ctx, "refs/heads/" + head)
+    runs = [r for r in _others_open(ctx) if r[1].get("started") not in ctx.ended]
+    if not has:
+        _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered
+    if runs:  # nobody is asked to end a run's protection for a move git then refuses
+        try:
+            way = _bc_in_way(ctx, _bc_diff(ctx, "HEAD", ctx.theirs), _lift(ctx))[2]
+        except (host.not_run, _Unread) as e:
+            if has or host.signal_of(e) is not None:
+                raise
+            behind(_first_said(host, e))  # a partial clone that cannot fetch what the read needs
+            return None
+        if way and has:
+            return _bc_apart(ctx, None, lead, None, runs, way)
+        if way:
+            behind(_render(ctx, "bc.own.way", {"<path list>": lines.shown_list(way)}))
+            return None
+    what = lines.fill("bc.own.move", {"<branch>": head})
+    move = {"command": ctx.command, "the move": what, "call": lambda stamps: _bc_call(ctx, stamps, None),
+            "timeout_ms": GATE_TIMEOUT_MS}
+    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]
+    if ask is not None:
+        return _bc_out(ask=ask)
+    with _as_called(ctx):
+        sess = _session_of(ctx, "bc.session-not-run")
+        moved, merged = (True, _bc_merge(ctx)) if sess is None else sess.wrap(lambda: _bc_merge(ctx))
+    lead += ctx.notes
+    if not moved:
+        text = lines.fill("bc.switch.skipped", {lines.placeholder("bc.switch.skipped", "<the switch"): 1, "<branch>": head,
+                                                "<the lift's line>": merged})
+        return _bc_out(stopped=True, finding=text, print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
+    if merged.returncode != 0 and not has:
+        behind(_render(ctx, "bc.apart.capped") if merged.returncode == 124 else _refused_over(ctx, merged))
+        return None
+    if merged.returncode != 0:
+        return _bc_apart(ctx, merged, lead, None)
+    return _bc_moved(ctx, lead + _bc_brought(ctx, head), None)
+
+
+def _bc_merge(ctx):
+    """The fast-forward of HEAD's branch to the commit of origin's copy this call read (ctx.theirs), capped (PULL_CAP):
+    nothing is fetched again, so nothing is written that was not read, and a file an ignore rule hides is refused, never
+    written over."""
+    return ctx.sb.git_bounded(ctx.root, PULL_CAP, "merge", "--ff-only", "--no-overwrite-ignore", "--no-stat", ctx.theirs,
+                              settings=("-c", "merge.autoStash=false"))
+
+
+def _bc_submodules(ctx, mine):
+    """The submodules checked out here of which the merge brings another commit than <mine> names, and which it leaves
+    where they stand: where submodule.recurse is set, git's own pull and switch bring them along. Named after it, never
+    brought up here, since `submodule update` takes no option that keeps a file an ignore rule hides in one."""
+    if ctx.sb.config(ctx.root, "submodule.recurse", as_bool=True) != "true":
+        return []
+    raw = ctx.sb.nul_list(ctx.sb.git(ctx.root, "diff-tree", "-r", "-z", "--raw", "--no-renames", mine, ctx.theirs))
+    return [p for modes, p in zip(raw[::2], raw[1::2]) if modes.split(" ")[:2] == [":160000", "160000"]
+            and os.path.lexists(os.path.join(ctx.top, p, ".git"))]
+
+
+def _bc_brought(ctx, branch):
+    """The lines after a fast-forward that went through (_bc_merge)."""
+    out = [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})]
+    if ctx.subs:
+        out.append(_render(ctx, "bc.submodules", {"<path list>": ctx.lines.shown_list(ctx.subs)}))
+    return out
+
+
+def _first_said(host, e):
+    """The first line of what <e> says, redacted, else its type."""
+    return next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
+
+
+def _bc_moved(ctx, lead, switched):
+    """§6.1 on HEAD's branch after a move this call made, printed under <lead>: past the first write no read exits 2, so
+    one that raises stops with bc.unread, its opening the switch's where <switched>, else the fast-forward's."""
+    host, lines = ctx.host, ctx.lines
+    branch = host.head_branch(ctx.root)
+    try:
+        with _no_lazy_fetch():
+            stops = _bc_behind(ctx)
+    except Exception as e:  # past the first write no read exits 2: the stop says the check could not be read
+        if host.signal_of(e) is not None:
+            raise
+        first = _first_said(host, e)
+        rerun = _render(ctx, "rom.stop.rerun")
+        text = lines.fill("bc.unread", {lines.placeholder("bc.unread", "<switched to"): 0 if ctx.switches else 1,
+                                        "<branch>": branch, "<default>": ctx.default, "<git's first line>": first,
+                                        "<root>": lines.Shown(lines.shown_path(_bc_root(ctx.folders[0])))}) + " " + rerun
+        return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched,
+                       print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
+    return _bc_result(ctx, stops, lead, switched)
+
+
 def branch_check(host, root, command, folders, started, prefix=None, reuse_later=False, misrooted_notice=None,
                  ended=()):
     """phase-handoff §6's branch-check for the run of this session and <command>, on the specs tree at <root> (SPECS_PATH
@@ -2052,7 +2178,8 @@ def branch_check(host, root, command, folders, started, prefix=None, reuse_later
             return _bc_out()
         ctx.lazy = lazy
         ask, lead = _bc_reuse(ctx)
-        out = _bc_out(ask=ask) if ask is not None else _bc_result(ctx, _bc_behind(ctx), lead)
+        own = _bc_own(ctx, lead, *ctx.own) if ctx.own is not None else None
+        out = _bc_out(ask=ask) if ask is not None else own or _bc_result(ctx, _bc_behind(ctx), lead)
         if started and ctx.rec is None:  # GATE-STARTED-NONE: read as with no record, and said
             _note_unrecorded(out, ctx.lines.fill("bc.started-none", {"<stamp>": started, "<command>": command}))
         return out
@@ -2100,6 +2227,7 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
             ctx.lags = {0: "apart", 2: None}.get(said, "parted")
         if ctx.lags == "behind":
             brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))
+            ctx.subs = _bc_submodules(ctx, mine)
         words, cmds = _bc_warn(ctx, brings)
         _mode(ctx)
         if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing
@@ -2176,16 +2304,15 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
         args = (["switch", "--no-track", "-c", branch, "origin/" + branch]
                 if target == "refs/remotes/origin/" + branch else ["switch", branch])
         r = sb.git(root, *args, check=False)
-        behind = r.returncode == 0 and ctx.lags == "behind"
-        return before, r, behind and sb.git_bounded(root, PULL_CAP, "merge", "--ff-only", "--no-overwrite-ignore",
-                                                    "--no-stat", ctx.theirs, settings=("-c", "merge.autoStash=false"))
+        return before, r, r.returncode == 0 and ctx.lags == "behind" and _bc_merge(ctx)
 
-    ctx.lazy = lazy
+    ctx.lazy, ctx.switches = lazy, True
     with _as_called(ctx):
         sess = _session_of(ctx, "bc.session-not-run")
         moved, got = (True, move()) if sess is None else sess.wrap(move)
     if not moved:
-        return stopped(lines.fill("bc.switch.skipped", dict(v, **{"<the lift's line>": got})))
+        return stopped(lines.fill("bc.switch.skipped", dict(v, **{
+            "<the lift's line>": got, lines.placeholder("bc.switch.skipped", "<the switch"): 0})))
     before, r, merged = got
     if r.returncode != 0:
         named = any(x.startswith("\t") for x in r.stderr.decode("utf-8", "replace").splitlines())
@@ -2206,29 +2333,34 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
         if why is not None:
             lead.append(lines.fill("bc.record.refused", dict(v, **{"<the reason>": why})))
     if merged and merged.returncode == 0:
-        lead.append(lines.fill("bc.brought", dict(v, **{"<sha7>": ctx.theirs[:7]})))
+        lead += _bc_brought(ctx, branch)
     elif ctx.lags == "parted":
-        lead.append(lines.fill("bc.parted", v))
+        lead.append(lines.fill("bc.parted", dict(v, **{lines.placeholder("bc.parted", "<your <branch>"): 0})))
     elif ctx.lags:
         ctx.values["<branch>"] = branch
         with _no_lazy_fetch():
             return _bc_apart(ctx, merged, lead, switched)
-    try:
-        with _no_lazy_fetch():
-            stops = _bc_behind(ctx)
-    except Exception as e:  # past the first write no read exits 2: the stop says the check could not be read
-        if host.signal_of(e) is not None:
-            raise
-        first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
-        text = lines.fill("bc.unread", dict(v, **{"<default>": ctx.default, "<git's first line>": first,
-                                                  "<root>": lines.Shown(lines.shown_path(root_))})) + " " + rerun
-        return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched,
-                       print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
-    return _bc_result(ctx, stops, lead, switched)
+    return _bc_moved(ctx, lead, switched)
 
 
-def _bc_apart(ctx, merged, lead, switched):
+def _bc_in_way(ctx, paths, lift):
+    """What stands at <paths>, those a merge writes, that git refuses to write over, or that a person's own pull would
+    without a word: the words and commands for each copy an ignore rule hides (_bc_warn), and every such path, those
+    first, then each other file that stands uncommitted -- less, where a lift takes them back first (<lift>), the session
+    files."""
+    words, cmds = _bc_warn(ctx, paths)
+    hidden = ignored(ctx.host, ctx.root, paths) if words else {}
+    mine = set(_changed(ctx.host, ctx.root, "HEAD", [], relative=True)[0]) | _names(
+        ctx.host, ctx.root, "ls-files", "--others", "--exclude-standard", "-z")
+    return words, cmds, [p for p in paths if p in hidden] + [
+        p for p in paths if p in mine and p not in hidden and not (lift and ctx.sb.classify(p))]
+
+
+def _bc_apart(ctx, merged, lead, switched, runs=(), way=()):
     """§6.2's stop on a branch HEAD now stands on whose copy at origin holds commits the one here lacks: bc.apart, its
+    opening the switch's or the run's own branch's; where <runs>, the runs open there, holds any, bc.apart.midrun, by
+    <way> where files stand in the merge's way, and bc.midrun.merge for each run, with nothing to run, as §6.1's stop has
+    it; else its
     reason bc.apart.each where each holds commits the other lacks, read again where a merge was made (<merged>), since
     another session can have committed meanwhile, else bc.apart.capped or git's line and the files it names; the lift
     first in session-branch mode; then what has to go out of that merge's way first: the commit of each ignored copy the
@@ -2237,14 +2369,23 @@ def _bc_apart(ctx, merged, lead, switched):
     stopped for another reason, bc.apart.cause; then the re-run clause, printed under <lead>. Made after the switch, so
     no read it makes ends the call."""
     lines, host = ctx.lines, ctx.host
+    opening = {lines.placeholder("bc.apart", "<switched to"): 0 if ctx.switches else 1}
+    if runs:
+        rerun = _render(ctx, "rom.stop.rerun")
+        text = " ".join([_render(ctx, "bc.apart.midrun", {
+            lines.placeholder("bc.apart.midrun", "<it and origin's"): 1 if way else 0,
+            "<path list>": lines.shown_list(way) if way else None})] + [lines.fill("bc.midrun.merge", {
+            "<command>": rec.get("command"), "<branch>": ctx.head,
+            "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}) for _, rec in runs] + [rerun])
+        return _bc_out(stopped=True, finding=text, rerun=rerun,
+                       print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
     each, words, cmds, lift = not merged, "", [], _lift(ctx)
     try:
         each = each or merged.returncode != 124 and _bc_lags(ctx, "HEAD") == "apart"
         paths = _bc_diff(ctx, "HEAD", ctx.theirs)
-        words, cmds = _bc_warn(ctx, paths)
-        mine = set(_changed(host, ctx.root, "HEAD", [], relative=True)[0]) | _names(
-            host, ctx.root, "ls-files", "--others", "--exclude-standard", "-z")
-        dirty = [p for p in paths if p in mine and not (lift and ctx.sb.classify(p))]
+        words, cmds, found = _bc_in_way(ctx, paths, lift)
+        hidden = ignored(host, ctx.root, paths) if words else {}
+        dirty = [p for p in found if p not in hidden]
         if dirty:
             words += ("; " if words else "") + _render(ctx, "bc.apart.dirty", {"<path list>": lines.shown_list(dirty)})
         elif not words and not each and merged.returncode != 124:
@@ -2257,9 +2398,9 @@ def _bc_apart(ctx, merged, lead, switched):
            else _refused_over(ctx, merged))
     merge = _render(ctx, "rom.stop.d.pull")
     rerun = _render(ctx, "rom.stop.rerun")
-    text = _render(ctx, "bc.apart", {"<the reason>": why, "<the merge>": lines.AsIs(merge),
-                                     "<the lift>": lines.AsIs(lift.text) if lift else None,
-                                     "<the copies>": lines.AsIs(words) if words else None}) + " " + rerun
+    text = _render(ctx, "bc.apart", dict(opening, **{
+        "<the reason>": why, "<the merge>": lines.AsIs(merge), "<the lift>": lines.AsIs(lift.text) if lift else None,
+        "<the copies>": lines.AsIs(words) if words else None})) + " " + rerun
     return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched,
                    remedy=([lift.text] if lift else []) + cmds + [merge],
                    print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
@@ -2746,6 +2887,40 @@ def _rb_ref(host, root, name, remote, heads=None):
     return "refs/remotes/origin/" + name if rem else "refs/heads/" + name if local else None
 
 
+def _rb_suffixes(host, root, name):
+    """(number, name) of each name rule 4 gives <name> a suffix by, <name>-2 and on, that a ref of this clone holds, its
+    own or origin's, the lowest number first."""
+    r = host.sb.git(root, "for-each-ref", "--format=%(refname)", "refs/heads/" + name.split("/")[0] + "/",
+                    "refs/remotes/origin/" + name.split("/")[0] + "/")
+    found = set()
+    for line in host.sb.text(r).split("\n"):
+        tail = line.partition("/" + name + "-")[2] if line.startswith(("refs/heads/" + name + "-",
+                                                                       "refs/remotes/origin/" + name + "-")) else ""
+        if re.fullmatch(r"[1-9][0-9]*", tail, re.ASCII) and 1 < int(tail) < SUFFIX_LIMIT:
+            found.add(int(tail))
+    return [(n, "%s-%d" % (name, n)) for n in sorted(found)]
+
+
+def _rb_open(host, root, name, ref, folder, remote, default_ref, heads):
+    """Whether a suffixed branch that stands past a free name is this document's open one, <ref> its ref here: it changed
+    something under the folder's root since it forked, since a number after a name can be anything a person typed; and
+    origin, where it was pushed there -- its remote-tracking ref stands here, or, once that one is pruned, its upstream
+    still names it -- and can be asked, has it still, since one deleted there was closed or merged. False where no fork
+    point tells what it changed."""
+    top = _bc_root(_bc_rel(root, folder)) if folder else None
+    mb = host.sb.git(root, "merge-base", ref, default_ref, check=False)
+    if top is None or mb.returncode != 0 or not host.sb.nul_list(host.sb.git(
+            root, "diff", "--name-only", "-z", "--no-renames", "--relative", host.sb.text(mb), ref, "--",
+            ":(literal)./" + top + "/")):
+        return False
+    there = "refs/remotes/origin/" + name
+    if remote != "origin" or not host.sb.rev(root, there) and host.sb.text(host.sb.git(
+            root, "for-each-ref", "--format=%(upstream)", "refs/heads/" + name)) != there:
+        return True
+    return name in heads if heads is not None else host.sb.git_bounded(
+        root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + name).returncode != 2
+
+
 def _rb_own(host, root, name, ref, prefix, keys, default_ref):
     """§2.2 rule 3's test of a branch either ref holds, <ref> the one rule 1 resolved: its prefix <prefix> and
     branch-key resolving <name> to a key of the run key set <keys> -- the test left out where <keys> is None, as
@@ -2795,12 +2970,14 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
     """phase-handoff §2.2's branch for a handoff of <prefix> and <folder> (or <keyless>), read without a move: {name,
     how, ref, substituted} -- how create (rule 2, <name> free), reuse (rule 3's own branch, or a suffixed one of the
     run's own rule 4's walk meets, or <recorded>) or suffix (rule 4's first suffixed name neither ref holds); ref the
-    ref rule 1 resolved for a reused branch, else None; substituted whether the name is not the intended one. <recorded>
+    ref rule 1 resolved for a reused branch, else None; substituted whether the name is not the intended one, with free
+    beside it, true, where that one is free and the run's own open branch stands under a suffix. <recorded>
     -- the branch an earlier session of the run settled (§2.2's *The branch an earlier session cut, on a resumed run*)
     -- is tested first where it is another name (R1), and reused where rule 1 finds it and rule 3's test passes; then the
-    intended name (intended_name): neither ref (_rb_ref) -> create; rule 3's test passes (_rb_own, <keys> the run key
-    set) -> reuse; otherwise rule 4's walk, <name>-2, -3 and on, each suffixed name either ref holds held to rule 3's
-    test and reused where it passes -- the run's own open branch never passed over (R-P) -- the first free one taken.
+    intended name (intended_name): rule 3's test passes (_rb_own, <keys> the run key set) -> reuse; else the lowest
+    suffixed name a ref here holds (_rb_suffixes) that passes it -> reuse, so the run's own open branch is never passed
+    over (R-P) -- past a free name, only one that _rb_open shows to be this document's and open; else the intended name where neither ref holds it (_rb_ref) ->
+    create, or the lowest free suffix, <name>-2, -3 and on.
     <remote> is §2.1's probe's: no ls-remote is made where it is not origin, nor with <heads> (_rb_ref). <default_ref>
     is §3.2's, resolved here
     where None. Every read with GIT_NO_LAZY_FETCH=1; it moves and writes nothing. NotRun where a read it needs fails."""
@@ -2812,19 +2989,27 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
         if recorded and recorded != name and host.branch_key(recorded, [])["plugin_branch"]:
             ref = _rb_ref(host, root, recorded, remote)
             if ref is not None and _rb_own(host, root, recorded, ref, prefix, keys, default_ref):
-                return {"name": recorded, "how": "reuse", "ref": ref, "substituted": True}
+                return dict({"name": recorded, "how": "reuse", "ref": ref, "substituted": True},
+                            **({"free": True} if _rb_ref(host, root, name, remote, heads) is None else {}))
         ref = _rb_ref(host, root, name, remote, heads)
+        if ref is not None and _rb_own(host, root, name, ref, prefix, keys, default_ref):
+            return {"name": name, "how": "reuse", "ref": ref, "substituted": False}
+        free, due = ref is None, 2  # whether a free name stands below the candidate, and the number due next
+        for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)
+            free, due = free or n != due, n + 1
+            held = _rb_ref(host, root, candidate, "none" if free else remote, heads)  # past a free one _rb_open asks origin
+            if held is None:
+                free = True
+            elif _rb_own(host, root, candidate, held, prefix, keys, default_ref) and (
+                    not free or _rb_open(host, root, candidate, held, folder, remote, default_ref, heads)):
+                return dict({"name": candidate, "how": "reuse", "ref": held, "substituted": True},
+                            **({"free": True} if ref is None else {}))
         if ref is None:
             return {"name": name, "how": "create", "ref": None, "substituted": False}
-        if _rb_own(host, root, name, ref, prefix, keys, default_ref):
-            return {"name": name, "how": "reuse", "ref": ref, "substituted": False}
         for n in range(2, SUFFIX_LIMIT):
             candidate = "%s-%d" % (name, n)
-            ref = _rb_ref(host, root, candidate, remote, heads)
-            if ref is None:
+            if _rb_ref(host, root, candidate, remote, heads) is None:
                 return {"name": candidate, "how": "suffix", "ref": None, "substituted": True}
-            if _rb_own(host, root, candidate, ref, prefix, keys, default_ref):  # rule 4 reuses the run's own (R-P)
-                return {"name": candidate, "how": "reuse", "ref": ref, "substituted": True}
     raise host.not_run("rule 4 found no free suffix for %s below -%d" % (name, SUFFIX_LIMIT))
 
 
@@ -3588,7 +3773,8 @@ def _ha_finish(ctx, done, created, refused):
     name, head, how = done["branch"], done["head"], done["how"]
     remote = done.get("remote") or (ctx.rec or {}).get("remote") or "origin"
     stacked = list(done.get("clauses") or [])
-    subst = ([lines.fill("hand.substituted", {"<intended>": done["intended"], "<actual>": name})]
+    subst = ([lines.fill("hand.substituted.open" if ctx.free else "hand.substituted",
+                         {"<intended>": done["intended"], "<actual>": name})]
              if done.get("substituted") else [])
     unfetched = how == "reuse" and (remote == "unreachable" or done.get("noted") == "fetch-failed")
     st, why = None, None
@@ -3793,6 +3979,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
                            [k for k in rec.get("keys") or [] if k], recorded=recorded,
                            remote=base["remote"] or rec.get("remote") or "origin", default_ref=ctx.ref)
             name, how = got["name"], got["how"]
+            ctx.free = got.get("free", False)
             out = dict(base, branch=name, intended=intended, how=how, substituted=got["substituted"], head=head)
             stay = name == head  # the branch settled is HEAD's: nothing moves, nothing is asked
             if not stay:

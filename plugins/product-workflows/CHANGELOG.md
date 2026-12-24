@@ -5,6 +5,166 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.111.1] — 2026-12-24
+
+With `workflows-core` 1.144.0; nothing breaks where one side lags.
+
+### Changed
+
+- The pages on session cost and session feedback say that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
+## [3.111.0] — 2026-12-24
+
+Install with `workflows-core` 1.143.0 and `dev-workflows` 4.79.0, on every machine that shares your specs repository. The route from a customer's BRD to the Epics, and the architecture commands. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "design A" are explained too.
+
+**None of this has been run live.** The scripts are held by their self-tests, and the command lines were run on scratch repositories. No agent has followed the new texts, and nothing but the self-tests runs on macOS.
+
+### Security
+
+- **SECURITY: a file with a name made for it can no longer stall a run or speak for it.** In an architecture or specs repository, such a name could keep `/promote-decisions` busy without end, or put a line of its own into what the run shows you. A link in an ARD could stall `/harvest-decisions` and `/apply-decisions` the same way (review of P11).
+- **SECURITY: a name, a heading or a test's message in one of your repositories can no longer put a line, or a terminal's escape, into what `/harvest-decisions`, `/apply-decisions` and `/init-architecture` show you** (review of P11).
+
+### Changed
+
+**What to do first**
+
+- **Update every machine that shares your specs repository before you go on with a `/brd-reconcile` run started under this release.** An older version that takes it up closes every open defect on a corrected requirement, whatever you answered. An older `/brd-package` asks your customer again about what they dropped, and an older `/create-ard` prints the commands that merge a half-written PRD (design A).
+- **Finish a stopped `/prd-ground` run before you update, if you can.** The second check's instructions changed, so its saved results are made again (P3-1).
+- **To change an Epic that exists, run `/epics` on that Epic.** A run on the PRD drafts only what no Epic covers yet (P8-1, P8-6).
+- **Commit and merge an old PRD you have edited by hand.** One written before 3.72.0 has no lineage record. Edited and left uncommitted, it now reads as half-written, and the next commands name `/create-prd` (P7-3).
+- **After a customer's later review of a slice that has a PRD, read the updated PRD against the slice's requirements and the customer's decisions yourself**, or answer `/create-prd`'s question on the existing PRD with *Overwrite*: `/update-prd` checks neither yet (final review).
+- **Run the longer commands in a session with a large context window, about 1M tokens.** `/brd-reconcile`, `/prd-ground` and `/brd-interview` do not fit one of 200K. The getting-started page says so now (LB23, final review).
+
+**`/brd-intake`**
+
+- **It says when the document refers to pictures it cannot read**, as after a Word conversion that left them out, before it copies anything, and recommends stopping. Whichever way you go on, each package names such a picture to your customer and asks what it requires (P1-1, question 1).
+- **For a picture nobody could read you can record *Not checked*.** The run no longer recommends recording that it holds no requirement. Each later intake asks about it again (P1-7, question 2).
+- **It asks where the conversion left a folder of your machine in the document, your login name included.** The document goes to your customer as it is. The run prints the command that converts it again, and recommends that only where the path is known to be yours (review of P1).
+- Handed a Word document, it prints the command that converts it and keeps its pictures (review of the join).
+
+**`/brd-split`**
+
+- **One confirmation covers every requirement of the slices you confirmed.** Only those you left out are asked about one at a time, and the proposal lists them (P2-1, P2-9, question 3).
+- **A later run can carve a slice from requirements you put off.** Name them in the instruction (P2-8, question 6).
+- **After a cancelled run or a revised document, each slice gets its own requirements back.** It used to propose new slices beside the old ones and offer to delete the old ones (P2-2).
+- **An emptied slice that holds grounding, decisions, a PRD or anything else is kept unless you say otherwise.** The run names what a removal would delete, what colleagues have merged into the slice among it, and the pull request carries every deletion (P2-3, question 4).
+- **When a revised document changes a requirement, its slice takes the new wording**, and `/prd-ground` checks that requirement again. Decisions stay until a new finding reopens them. A new file name of the document reaches the slice too (P2-5, question 5).
+- **An unfinished `/brd-intake` is named as the cause, with the command to resume it.** Where the ledger or the inventory is missing from your checkout, the run looks on every branch first and says how to bring it back. It used to send you to a new intake (P2-7, P1-9, review of P2).
+- Where the customer put a requirement off themselves, it says so in their words before you move it to a slice that builds it, and recommends nothing (review of the join).
+
+**`/prd-ground`**
+
+- **When the blind second check cannot settle a finding, the finding stands, marked inconclusive**, and the report lists it. In some runs it used to be overwritten (P3-1, question 7).
+- **A requirement a revised document reworded is checked again, even where no code has moved.** Its earlier findings are kept as superseded. A repository you leave out is named at the start, with the run that brings its new finding (P2-5, question 5).
+- Where a slice words a requirement otherwise than its BRD, the run stops and names the `/brd-split` to run (P2-5).
+- **A finding marked as about to change loses the mark once the other BRD's customer drops or puts off what would have changed it.** A decision that waited for it can then be taken. `/brd-reconcile` names the slice that needs the new `/prd-ground` run (review of the join).
+- On a slice whose requirements are all allocated it offers `/brd-interview`, no longer a `/brd-split` that does nothing (review of the join).
+
+**`/brd-interview`**
+
+- **A decision is put again where the new finding corrects a reworded requirement, or where the second check could not settle it.** Both used to count as confirmation (review of P3).
+- A decision is not put again only because a repository was left out of the grounding. It waits, and the report names the run to make (review of P3).
+- **It does not ask your customer again about a requirement they agreed not to have built**, or have asked you to build after all (review of the join).
+- **It settles no question from a decision your customer rejected, nor from their rejection, until they have answered what you decided since.** At its start it names each such decision, so you know why a question comes up (review of the join).
+- It shows you the customer's words when you decide again what they rejected. The next package shows them your answer and its reason (review of the join).
+- It asks nothing about a finding on a requirement that was rejected or replaced (review of the join).
+- It names a customer's correction whose requirement their document has since reworded, and settles nothing about it (design A).
+
+**`/brd-package`**
+
+- **A second package no longer asks your customer about a requirement they dropped, put off, or agreed not to have built.** It lists each once, with the date and, where it can, their own words. A corrected requirement is put as corrected. One they want after all is named as waiting for your answer (design A).
+- **It puts back to the customer each decision of yours they did not accept and you have decided again**, with their words and your reason, until they have answered. Where what you decided gives them less than they asked, it says so (review of the join).
+- **An assumption is answered in one place of the review sheet**, section 8, with its reason. A review of a package you have already sent is read wherever it answers one (P5-7, P6-7).
+- **A name such as "D30", a file of your customer's called `code-review.md`, or a `$DOCS_PATH` in a file of theirs no longer stops the package where a finding quotes it.** You are asked, as for a model name. In a sentence of your own such a name still stops the package, and so does such a variable in a finding's evidence path (P5-10, question 8).
+- **What would stop a package is named before the self-review, all at once**, no longer after you have gone through every finding. So is a captured file it cannot read (review of P5).
+- A home folder's path in anything your customer would receive is put to you, and sending it is not recommended (review of P1).
+- A slice that gave a requirement to another slice can be packaged again (review of the join).
+
+**`/brd-reconcile`**
+
+- **What the customer says without being asked becomes a decision, once you confirm it**: a requirement they corrected, dropped or called missing, and a decision of yours they rejected, wherever in the review it stands. A rejected decision is reopened. A later word on a requirement replaces the earlier one. A missing requirement taken in has no `[BR#n]`: it reaches the PRD, but it is never checked against the code, and nothing that counts requirements counts it, a proposal's coverage included (P6-1, P6-2, P6-7, P6-9, P6-11, P6-15, design A).
+- **A bare `confirmed` on a requirement they dropped or corrected earlier leaves that word standing.** Only a row that says the requirement holds after all takes it back (design A).
+- **Up to four of the customer's decisions stand on one screen.** Each keeps its own quotation and its own answer, and points that affect each other never share a screen. A review with 26 decisions takes about 8 screens. Read each quotation: four at once are easy to skim (design A).
+- **Your answers are kept if the run is cut off, or if you type `cancel`.** Run the command again on the same review and machine, and it goes on after the last screen you sent. Nothing is frozen until all are answered. The answers, and the customer's rows they quote, lie on your machine only, and are removed once they are frozen, or after 30 days (design A).
+- **No PRD is offered while a customer's "no" is unsettled.** The run holds back `/create-prd`, `/create-ard` and `/specify`, and names each point with what settles it: a reopened decision, a disputed code defect, an answer you sent back, a missing requirement recorded for a person, a `not-approved` review or a blocker, a requirement they want and your ledger does not build, or a decision of yours they rejected and have not answered since. Typed by hand, `/create-prd` is still stopped by nothing (P6-3, P6-4, design A).
+- **A code defect the review disputes comes back in the next `/brd-interview` round** (P6-5).
+- **The review's required changes are shown as one list**, which you take or change, before anything is edited (P6-14).
+- **A question held for the customer falls with the requirement they drop**, and is held again if they want the requirement after all (design A).
+- **It prints the command that puts a requirement you rejected back into the slice**, filled in, where the customer wants it after all (final review).
+- A customer's word on a requirement that another slice holds names that slice, and says that you have to carry it there (final review).
+- **A challenged finding that `/prd-ground` upholds no longer holds the PRD.** Run `/brd-reconcile` again on the review, and it asks you (P6-4).
+- The walk says how many decisions it will put, and each question says what confirming it does. The review is read on the Opus chain, and the run itself counts the rows its reader passed over (P6-18, P6-23, design A).
+- The missing reason of an assumption or an escalated finding is no longer frozen as open, since nothing would ask for it again (P6-10).
+- Right before it freezes, it reads your records once more. Where one changed while you were answering, it asks only the questions that rest on it (design A).
+
+**`/create-prd` and `/update-prd`**
+
+- **On a BRD slice, `/create-prd` reads every requirement the slice builds, whole, from the customer's document.** Each thing a requirement asks for is in the PRD, or the PRD or the report says that it is not there. The review blocks the PRD otherwise (P7-1, design A).
+- **Each user story of such a PRD carries a `Traces to:` line**: the requirements it delivers and the decisions it rests on (P7-1).
+- **The review blocks a PRD that passes over your customer's own word**: on a requirement this PRD builds, on one they called missing or want after all, or against a decision of yours that is not settled. It never asks for a requirement another slice builds (design A).
+- **What you cut on purpose stays out.** You are asked once for each requirement or customer's decision, and the PRD names it with your reason (review of P7).
+- **A PRD that a stopped `/create-prd` left half-written is started again, never merged.** `/create-prd` recognises it and asks. `/create-ard`, `/specify`, `/epics`, `/prd-ground`, `/prd-proposal`, `/update-spec` and the offers of the BRD route name `/create-prd` for it. Over a merged PRD, they used to print the commands that push the half over the whole. `/update-prd` asks first (P7-3).
+- **An open trade-off in a PRD is sent to `/update-prd`**, which can close it, and a question only the code can answer to `/create-ard` or `/specify`. Both used to go to a run that did nothing with them (P7-2).
+- **Told of a customer's decision that is not on file, `/create-prd` sends you to `/brd-reconcile`** for a changed or dropped requirement and for a rejected decision too (design A).
+- **`/update-prd` on a BRD slice says what it does not check yet**: the PRD against the slice's requirements and the customer's decisions. Its report says so, and so do `/brd-reconcile`, `/brd-interview`, `/idea` and `/create-prd`'s question where they send you there (final review).
+- `/create-prd` says that `/update-prd` takes new customer decisions in. It used to say the opposite, and sent you to overwrite the PRD. They are taken in, though not yet checked (see *Left*) (P7-4).
+- `/create-prd <KEY> idea.md`, the `@` forgotten, stops and shows the right form (P7-11).
+- Where the customer's document has changed since a slice took a requirement, `/create-prd` says so and names the `/brd-split` run that renews it (review of P7).
+
+**`/create-ard` and `/specify`**
+
+- **Where the customer rejected a decision and you kept it, neither builds on one side.** They record both as a contradiction. Without a PRD, they also read which requirements the customer dropped, put off, corrected or added (review of the join).
+- **The ARD of a BRD slice is reviewed as a PRD-level ARD**, with no detailed solution for each repository (P8-7, question 12).
+- An ARD names repositories by name, never by a path on your machine, and is marked `reviewed` once its review passes. A run that ends early says where its draft is and how to undo it (P8-5, P8-8, P8-17).
+- `/create-ard` names the Epics a changed decision reaches, each with its own command (P8-1, P8-2).
+- Neither command, nor `/update-prd`, fixes anything on a finding whose second check settled nothing (review of P3).
+
+**`/epics`**
+
+- **It asks you to approve its plan after it has read the PRD, the ARD and the existing Epics**, so the plan is the one it drafts (P8-3, question 9).
+- **On a PRD whose Epics cover everything it stops before any code scan**, and names the Epics to refine. `/update-prd`, `/update-spec` and `/create-ard` name the run on each Epic concerned (P8-1, P8-6).
+- **An Epic may depend on an earlier Epic of the same run.** The review still rejects a dependency on a later one, or a circle (P8-4, question 10).
+- **It asks what to do with a requirement no Epic covers on a first run too** (P8-11, question 11).
+- **An Epic records the ARD it was drafted from**, so later commands tell you when a decision changed. Epics written before are asked nothing (P8-2).
+- After a run that was cut off, the next one offers to go on with the Epics it left, and hands off none that was not reviewed. It offers the handoff of an Epic that was reviewed and never handed off (review of P8).
+
+**`/init-architecture`, `/promote-decisions`, `/apply-decisions`**
+
+- **They run the architecture repository's own tests before you approve anything.** Where one fails already, or a test file does not load, they name it and ask whether to go on, with stopping recommended. Before, they found out after your approvals, and stopped. `/init-architecture` does so where it adds standards. Tests that leave files in the clone are named at the start (P11-2, question 24).
+- **Those tests run with the packages the repository declares**, in a requirements file, `pyproject.toml`, its CI or its README's test command, and no longer with a package named after an import. A test file that needs a module none of them brings is reported as not run, with the module's name (final review).
+- **`/promote-decisions` shows the number each new ADR gets before you approve it**, with the files it was read from, and lets you give another. The number is past every proposal still in review, on any branch of your clone or of `origin` (P11-6, question 25).
+- Two ADRs that got one number are named on each run (P11-6).
+- An ADR with no `id:` whose file name holds a space goes by its number where no other file has it. Otherwise it is left out, and named, until you give it an `id:`. Where you change an ADR's `id:`, change it in `applied.yaml` too; the run says so (review of P11).
+- `/apply-decisions` gives a new chapter an id that no other branch holds (P11-6).
+
+### Fixed
+
+- `/brd-intake`: a run that read a picture and was then cut off no longer lets the next run keep the answer you gave before anyone had read it (review of P1).
+- `/brd-split`: `slices.md` keeps earlier runs' slices and the reasons for deferrals, so `/brd-package` no longer calls a correct reference to a sibling slice dead (P2-4).
+- `/brd-split`: "defer the rest" in an instruction is understood on a whole BRD, and one slice can be left out while keys are chosen (P2-10, P2-11).
+- `/brd-split`: *Ground now* says that design screens must be in the slice first (P2-12).
+- `/brd-split`: a requirement's id is quoted in each command, which zsh asks for (P2-6). Its page and the ledger's format say what they should (P2-13 to P2-16).
+- Every offer for a slice left without requirements names the way to give it one the BRD put off (review of P2).
+- `/brd-reconcile` writes each ledger row through the plugin's script, and names a row the script refused (review of the join).
+- `/brd-reconcile`: taking an earlier review up again never puts its words over a later one's, and two runs on one review on the same machine can no longer freeze its answers twice (design A).
+- `/create-prd` and `/idea`, typed on an Epic whose PRD has its old file name, print the rename. They used to send you to write a second PRD (OLD-NAME-PARENT).
+- `/create-prd`: started with an `@<folder>` address, it offers its next steps with that address (P7-16). Implementation detail that comes up is listed in full in the report, with the command to give it to (P7-9). It hands off every archived copy the default branch lacks (review of P7).
+- Two leftovers in `/create-prd`: a field it was to read that no `idea.md` has, and inputs that no longer exist (P7-13, P7-17).
+- `/create-ard`: a run that ends early removes its temporary files, and `derived_from` names a file that exists, or none (P8-12, P8-22).
+- `/epics`: one question for each open point, four on a screen (P8-15). `_coverage.md` follows later changes to what an Epic covers (P8-10).
+- `/create-ard` and `/epics`: small gaps in questions, reports, tables and pages (P8-9, P8-13, P8-14, P8-16, P8-18 to P8-21, P8-23 to P8-26, D4-12).
+- `/promote-decisions`, `/apply-decisions` and `/init-architecture` delete no branch reference in your clone when they fetch, and no longer wait without end for a remote that does not answer (review of P11).
+- `/promote-decisions` and `/apply-decisions` work in a repository whose default branch is `master` or another name and that has no remote, and say so when they are pointed at a folder of a larger repository (P11-12, P11-18).
+- `/apply-decisions` no longer stops after your approvals because of one ADR with an odd file name. Where it cannot tell which ADR a file is, it says so and leaves what you settled as it is (review of P11).
+- The architecture commands read `origin`'s branch, also beside a tag or a branch of yours named `origin/<name>` (review of P11).
+- `/init-architecture`: one package file it cannot read no longer ends the inventory (review of P11).
+
+### Left
+
+- **`/update-prd` does not check a PRD against the slice's requirements yet**, and does not mark the decisions it takes in. Its first section above says what to do instead (BRD-CARRY-LATER in `docs/superpowers/to-fix.md`).
+- `/prd-ground` does not read a customer's challenge to a finding. `/brd-reconcile` prints their words beside the run, for you to compare (BRD-CARRY-LATER).
+- `/brd-proposal` can still count release work twice and call unpriced requirements priced. Its totals come with a later release (P10-1 and the rest of P10).
+
 ## [3.110.4] — 2026-12-24
 
 With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.

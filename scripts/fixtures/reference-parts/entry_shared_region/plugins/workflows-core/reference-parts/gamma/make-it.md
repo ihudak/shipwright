@@ -2,7 +2,7 @@
 
 # Gamma steps — entry point make-it
 
-This file holds entry point `make-it` of `gamma`: §1 and §2. Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. This file is 16 lines long.
+This file holds entry point `make-it` of `gamma`: §1 and §2. Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. A lookup of one section reads its lines alone: §1 9-12 and §2 14-16. This file is 16 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 

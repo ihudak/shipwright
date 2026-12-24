@@ -61,7 +61,11 @@ A request on one of their references, with or without a second argument,
 reads the entry-point rules,
 `${CLAUDE_PLUGIN_ROOT}/skills/reference/entry-files.md`, with or before its
 other reads, unless their text is in this conversation word for word, and
-follows them.
+follows them. There, `args:` that hold the reference's name alone, in a
+sentence that names a § such a file holds and does not say *whole*, are a
+lookup, which reads that section's lines alone, as those rules say; `args:`
+with a second word execute an entry point, which is never worked from a
+section's lines.
 
 **Two entry points of `specs-repo-git` run in a script.** A request `args: "specs-repo-git specs-preflight"` or `args: "specs-repo-git commit-artifacts"` reads no reference: invoke `Skill(skill: "workflows-core:specs-git", args: "start")` for the first and `args: "end"` for the second, and follow that skill. A request `args: "specs-repo-git"` made for a citation of it — by name or by its file's path — reads nothing more in two cases: a citation in a command's own start or end step (the paragraph that makes either request or calls that skill, and the command's commit step), which that skill's text and its script's output serve; and, anywhere in a command's own text, a citation of its §3.2 run key set, its §5 notices or its §6 outcome lines. For the run key set read `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/run-key-set.md`, unless its text is in this conversation word for word; §5's notices and §6's lines are what the script prints. Every other request on `specs-repo-git` — a citation anywhere else in a command, one a step of another reference makes, a command's own session-branch call, and that skill's fallback — reads the whole reference, as a request on any other reference does.
 
