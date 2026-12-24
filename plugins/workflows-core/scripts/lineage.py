@@ -25,6 +25,15 @@ import re
 import shlex
 import sys
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS_FILE = os.path.join(HERE, "lineage-kinds.json")
 
@@ -1751,6 +1760,20 @@ def test_a_code_block_that_holds_items_is_read_as_it_was():
     got = items("decisions", text)
     _check(name, [k for k in got if k != "§Decisions"] == ["[VD#1]", "[VD#2]", "§Sources"], str(got))
     _check(name, "decision: one" in got["[VD#1]"] and "decision: two" in got["[VD#2]"] and "# a log" in got["§Sources"], str(got))
+
+
+def test_prd_traces_line_is_no_text():
+    """A story's 'Traces to:' line is no part of a requirement's text (prd-format, § Changing a requirement):
+    adding, changing or indenting one moves nothing, and a change of the story beside it still does."""
+    traced = PRD.replace("### [US#1]: Pay by card\n", "### [US#1]: Pay by card\n\nTraces to: [BR#4]; [CD#9], [VD#2]\n")
+    traced = traced.replace("within one minute.\n", "within one minute.\n  Traces to: [BR#5]\n")
+    none = {"added": [], "changed": [], "withdrawn": []}
+    r = compare("prd", PRD, traced)
+    _check("traces line added", r == none, str(r))
+    r = compare("prd", traced, traced.replace("[BR#4]; [CD#9]", "[BR#6]"))
+    _check("traces line changed", r == none, str(r))
+    r = compare("prd", traced, traced.replace("so that I can finish", "so that I can leave"))
+    _check("the story beside it still counts", r["changed"] == ["[US#1]"], str(r))
 
 
 def test_no_id_kind():

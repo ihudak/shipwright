@@ -146,6 +146,10 @@ file visited once — a cycle is a silent skip, not an error — so the walk ter
 `.jpeg`, `.gif`, `.svg`, `.webp`), or **other** — anything else. Only a markdown file is opened, and
 only to find its links.
 
+**A link that resolved to no file has no kind, and is a picture's all the same** where `![…](…)`,
+`![…][…]` or `<img>` uses it, or where its target, normalised (§2), ends in one of those image
+extensions or opens `data:image/`.
+
 **Read-only, and first.** The walk copies nothing, writes nothing, dispatches nothing and reads no
 image or *other* file. It runs before a caller copies or hands anything to an agent, which is what
 lets an operator decline for free.

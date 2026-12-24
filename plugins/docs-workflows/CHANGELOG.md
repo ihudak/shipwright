@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.63.0] — 2026-12-24
+## [1.64.0] — 2026-12-24
 
-Install with `workflows-core` 1.143.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.147.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,42 @@ Install with `workflows-core` 1.143.0. Beside an older one the documentation bra
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [1.63.2] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/document` and `/release-notes` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. The match of a clone to your docs profile and the look at where a pull request goes had the same fault. The search for a key's commits gives a clone the same name as the commands do, for every form of address, on GNU's `sed` and on BSD's.
+
+### Fixed
+
+- **`/document` and `/release-notes` ask nothing about a clone where the only uncommitted change is a walkthrough or a capture's record.**
+- **The scripts read a name that is not ASCII under the Chinese, Japanese and Korean locales too.** They started again in Python's UTF-8 mode since 1.56.0, but not where the encoding is GBK, Big5, EUC-JP or EUC-KR, which could not give the arguments back.
+
+## [1.63.1] — 2026-12-24
+
+With `workflows-core` 1.144.0; nothing breaks where one side lags.
+
+### Changed
+
+- The page on session cost says that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
+## [1.63.0] — 2026-12-24
+
+With `workflows-core` 1.143.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Changed
+
+- **The style check of `/document`, `/docs-write` and `/docs-verify` runs your repository's lint command only where it knows every program and option in it to only read**: Vale, markdownlint, remark, textlint, ESLint and Prettier. A command with anything else, a spelling checker or a script of your own among them, is not run, and neither is a linter whose configuration makes it write. The check goes on with the next linter. The report says why a command was not run where no other linter gave a result (Q1-33, question 22).
+- `/release-notes` no longer prints the commands that merge a PRD a stopped `/create-prd` left half-written. It names `/create-prd`, which starts it again (P7-3).
+
+## [1.62.1] — 2026-12-24
+
+### Fixed
+
+- **`backlog-lines.py --selftest` passes on macOS again.** Two of its cases named their folders `null`, `Null` and `NULL`, which a Mac's file system takes for one. No command changes, and nothing that a command does.
 
 ## [1.62.0] — 2026-12-24
 

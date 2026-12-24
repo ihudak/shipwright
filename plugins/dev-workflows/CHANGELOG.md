@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.79.0] — 2026-12-24
+## [4.81.0] — 2026-12-24
 
-Install with `workflows-core` 1.143.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.147.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,99 @@ Install with `workflows-core` 1.143.0. Beside an older one your code is committe
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [4.80.1] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/design`, `/ready` and `/conformance` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `workflows-core` 1.146.0 says where to look for a token an earlier run committed.
+
+### Fixed
+
+- **A file a run stops tracking stays untracked.** Where `/implement`, `/fix`, `/vuln` or `/upgrade` began on a tree with changes of yours, took a file out of git, kept it on disk and ignored it, such as `.env`, its commit put the file back into git, content and all. The commit now holds the removal. Where you had a staged change of your own, the removal stays staged beside it and the `Code repo:` line says so. On such a tree the commit also failed whole where the run had put a folder in a file's place; it lands now.
+- **The stash `/implement` and `/upgrade` offer leaves an uncommitted walkthrough or capture record where it stands**, in a repository that also holds its documentation. `/docs-verify` and `/docs-capture` take the answers in it up again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, the code commands read `origin`'s branch**: the base a branch is cut from, how far HEAD is behind it, and the base of the pull request.
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: the branch a run keeps in its state, and the list of files it found changed, then held the name wrong. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+
+## [4.80.0] — 2026-12-24
+
+Install with `workflows-core` 1.145.0 and `product-workflows` 3.112.0. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **`/design` hands off a design that departs from an architecture Rule.** The departure also became an open question before, and an open question blocks the handoff. Now it is one line under `## ARD deviations`, and the final report and the pull request carry it to the architect. A design that still holds the departure as a `- [ ]` question: run `/design` on it again, choose *Revise* and name the departure as the change (D3-2, question 14).
+- **`/design` never departs from an architecture Rule by itself.** It asks you, quoting the Rule, and says why the design departs and what keeping the Rule would change. A departure you chose earlier, or one the specification records, is not asked about again (D3-2).
+- **`/design`'s review accepts a departure only in the form that `/implement`, `/ready` and `/harvest-decisions` find.** One recorded in other words used to pass there and to block `/ready` (D3-2).
+- **`/fix` asks you about a review finding that needs your decision as soon as its fixer sets it aside**, not after the third review round. The fixer then carries your decision out, also where that means adding a guard. A decision that would change what a document states sends the fix to `/implement` (D2-8, question 18).
+- **A finding you accept in `/fix`, or overrule with the brief, is not sent to the fixer again**, and the review goes on for the others. A blocker or major finding left that way makes the pull request a draft (D2-8).
+- **The final reports of `/implement`, `/fix`, `/design` and `/upgrade` name the models that did the work**, with the class and its reason (D1-6, question 19).
+
+### Fixed
+
+- `/conformance` no longer shows a departure that has ended beside its requirement (review of D3-2).
+
+## [4.79.1] — 2026-12-24
+
+With `workflows-core` 1.144.0; nothing breaks where one side lags.
+
+### Changed
+
+- The pages on session cost and session feedback say that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
+## [4.79.0] — 2026-12-24
+
+Install with `workflows-core` 1.143.0 and `security-workflows` 0.15.0. `/vuln`, `/upgrade`, `/fix` and `/conformance`, from the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" is explained too.
+
+**None of this has been run live.** npm, pip and uv were run against a registry on the local machine. pnpm, yarn, Composer, pipenv, Poetry, Maven, Gradle, .NET, Go and Cargo were not: what the rules say of them rests on their documentation.
+
+### Security
+
+- **SECURITY: `/vuln`, `/upgrade`, `/implement` and `/fix` no longer run code that a dependency taken from a git repository ships.** npm prepared such a dependency during an install, and ran its code although install scripts were switched off. The install refuses it now, and the summary names it (D5-1, question 26).
+- **SECURITY: a line in a requirements file, or a setting of pip's or uv's, no longer turns the build of a Python package back on** during an install (D5-2, question 26).
+- **SECURITY: the command that builds a skipped package takes its name from the folder it stands in, in quotes.** It was made from the name the package gives itself, which could hold a command. Every package name, version and branch name in a command is quoted now (D5-22, review of D5).
+- **SECURITY: no password of a package index is shown** while the settings of pip or uv are read (review of D5).
+- The secret scan before a commit reads every credential on a line, not the first alone (D5-19).
+
+### Changed
+
+- **Install a project that lists a git dependency once by hand** before `/vuln`, `/upgrade`, `/implement` or `/fix` works on it. The run refuses such a dependency, also one your project has listed for long, and then goes through once it is there. For a Python package that has to be built, use `--allow-install-scripts <name>`, which now works with uv too (D5-1, CE5-1, questions 26 and 28).
+- **Run `/implement` in a session with a large context window, about 1M tokens.** It does not fit one of 200K. The getting-started page says so now (LB23, final review).
+- **With an npm too old to refuse git dependencies the run goes on.** It reads your project's own lists and those of the package it moves, refuses a git dependency it finds there, and says that nothing deeper was checked (question 27).
+- **A run of `/vuln` or `/upgrade` that an earlier version began makes its saved research, plans and reviews again** where its agents changed. It says how many (review of D5).
+- **`/vuln` checks every installed copy after a fix.** Where an older, vulnerable copy remains, the CVE reads `STILL_VULNERABLE`, and its pull request is a draft marked do not merge, with the reason in its first line (D5-4, question 29).
+- **`/vuln` says when a library is already safe, and when no release is fixed yet** (`NO_FIX`). It used to guess a version (D5-3).
+- **`/vuln` confirms all branch names in one question**, after its research. It takes no name you or `origin` already have (D5-14, D5-15, question 30).
+- **`/upgrade`: the risk plan you approve reaches the agent that makes the upgrade** (D5-9).
+- **`/upgrade` does not ask again about a test failure you kept**, and does not charge it to the next component (D5-8).
+- **A resumed `/upgrade` goes back to where its branch is to start.** It used to plan on whatever branch you had gone back to (D5-7).
+- **`/fix` ticks the follow-up of each fix it commits**, and `/implement` that of a fix `/conformance` or `/security-workflows:scan` queued. A second `/fix` of the Epic no longer takes up what the first one fixed. The tick says that the change was made; `/conformance` and the scan still decide whether the defect is gone (D4-1, S1-4, question 15).
+- **`/fix` and `/implement` build no follow-up whose defect is settled already**, and print it as settled. They build a security finding's follow-up only where the findings register confirms which finding it means, and otherwise say what to correct (D4-1, review of S1).
+- **`/conformance` asks for a fix again** where it still finds the discrepancy and no follow-up asks for it, as after a fix that did not hold or a follow-up you cancelled (D4-9).
+- **`/conformance` asks about a resolved discrepancy that is back.** The record used to go on saying resolved (D4-7).
+- After fixing a scan's finding, `/fix` names `--verify-fixes` for after the merge. Before the merge that run has nothing to verify, and stops (FIX-OFFERS-VERIFY-EARLY).
+- **Where `/implement`, `/fix` or `/conformance` removes the reference of a branch the remote has deleted, it prints the commit it stood at** and the command that brings the branch back. The fetches of `/conformance`, and those `/design` makes for the other Epics, delete no branch reference in your clone (review of the join).
+- `/design` and `/implement` no longer print the commands that merge a PRD a stopped `/create-prd` left half-written. They name `/create-prd`, which starts it again (P7-3).
+- `/design`, `/ready` and `/implement` say that `/brd-split` can carve a slice from requirements the BRD put off (P2-8).
+- `/vuln` and `/upgrade`, typed with nothing after them, print their usage line (D5-21).
+
+### Fixed
+
+- **Files your tests leave behind no longer end up in a commit, and a reverted fix no longer opens a pull request** (D5-5).
+- **The review of a risky fix or upgrade is shown that change alone**, not your own uncommitted work (D5-6).
+- **Python tests that would run on the old version are reported as not run**, not as passed. The run installs into the project's own environment (D5-12).
+- The Spring Boot 3 step renames only the packages that moved, static imports and Kotlin files among them (D5-10).
+- A version range in the manifest no longer makes the run refuse a good report as out of date (D5-11).
+- `/upgrade`'s plan holds the many versions a repository's `.github/workflows` files pin (D5-23).
+- An install runs in the folder of the manifest it changes, or for the member of a workspace that lists the package (D5-13).
+- The summary names the install scripts skipped in every result a run can end with, `/fix`'s report included (D2-13, review of D5).
+- A package you allowed is no longer reported as built where npm ran nothing (D5-16).
+- Where the second, stronger pass disagrees with the first, the run goes on with the second (D5-17).
+- The rules for Gradle say what its lock and checksum files need, and those of `/vuln` agree on the lowest safe release (D5-18, D5-20).
+- The lookup rules for Go, Node and the CVE database are corrected (D5-24), with small slips (D5-25).
 
 ## [4.78.4] — 2026-12-24
 

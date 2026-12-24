@@ -627,8 +627,8 @@
     "id": "redact_url_first_line",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "             for line in redact_text(sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"))).splitlines() if line.strip()]",
-    "new": "             for line in sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if line.strip()]",
+    "old": "    found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]",
+    "new": "    found = [line.strip() for stream in sb.streams(r) for line in stream.splitlines() if line.strip()]",
     "fails": "redact-url: git's first error line comes back redacted"
   },
   {
@@ -2043,8 +2043,8 @@
     "id": "bcheck_bc_paste_quoting_switch_calls",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return \" \".join([\"python3\", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts + [\"--switch\", branch]])",
-    "new": "    return \" \".join([\"python3\", shlex.quote(ctx.host.script)] + [p for p in parts + [\"--switch\", branch]])",
+    "old": "shlex.quote(ctx.host.script), *(shlex.quote(p) for p in parts)])",
+    "new": "shlex.quote(ctx.host.script), *parts])",
     "fails": "bc_paste_quoting_switch_calls:"
   },
   {
@@ -2467,8 +2467,8 @@
     "id": "hprep_hprep_rule4_reuses_own_suffix",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            if _rb_own(host, root, candidate, ref, prefix, keys, default_ref):  # rule 4 reuses the run's own (R-P)",
-    "new": "            if False:",
+    "old": "        for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)",
+    "new": "        for n, candidate in ():",
     "fails": "hprep_rule4_reuses_own_suffix:"
   },
   {
@@ -2702,78 +2702,6 @@
     "old": "            return left(_hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded]))",
     "new": "            return left(_hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})]))",
     "fails": "hpr_nopr_open_reused:"
-  },
-  {
-    "id": "hpr_hpr_record_not_opened",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return left(not_opened(why, more))",
-    "new": "        return not_opened(why, more)",
-    "fails": "hpr_record: --mode new, row pr-not-opened"
-  },
-  {
-    "id": "hpr_hpr_record_none",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first}))",
-    "new": "        return left(cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first})))",
-    "fails": "hpr_record_none:"
-  },
-  {
-    "id": "hpr_hpr_record_key",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        opened.write(dict(fields, key=branch_key(fields[\"branch\"], named)[\"key\"] or (last if is_key(last) else None),",
-    "new": "        opened.write(dict(fields, key=(last if is_key(last) else None) or branch_key(fields[\"branch\"], named)[\"key\"],",
-    "fails": "hpr_record_key: the branch's own key"
-  },
-  {
-    "id": "hpr_hpr_record_kept",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return left(cannot(why), mode == \"reused\")",
-    "new": "        return left(cannot(why), True)",
-    "fails": "hpr_record_kept: --mode new keeps none"
-  },
-  {
-    "id": "hpr_hpr_record_head",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                return entry.get(\"sha\") if mode == \"new\" else sb.rev(root, \"refs/remotes/origin/\" + branch)",
-    "new": "                return sb.rev(root, \"refs/heads/\" + branch)",
-    "fails": "hpr_record_head: --mode new, a commit made there since"
-  },
-  {
-    "id": "hpr_hpr_record_head_damaged",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        fields.update(head=fields[\"head\"] if opened.is_commit(fields[\"head\"]) else None)",
-    "new": "        pass",
-    "fails": "hpr_record_head: --mode new, a damaged one"
-  },
-  {
-    "id": "hpr_hpr_record_kept_commit",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if old and old[\"head\"] and old[\"head\"] == fields[\"head\"]:",
-    "new": "        if old:",
-    "fails": "hpr_record_kept: an old record of another commit gives none"
-  },
-  {
-    "id": "hpr_hgl_record_opened",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            return left(_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
-    "new": "            return (_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
-    "fails": "hgl_opened: one record"
-  },
-  {
-    "id": "hpr_hgl_record_held",
-    "group": "hpr",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                        held={\"number\": held[\"number\"], \"url\": str(url)})",
-    "new": "                        held=None)",
-    "fails": "hgl_answers: one whose state git cannot tell"
   },
   {
     "id": "end_end_not_acted_line",
@@ -3931,7 +3859,7 @@
     "id": "quote_git_unredacted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r.stderr), fetch_note(root, args, r)))",
+    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r), fetch_note(root, args, r)))",
     "new": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300], fetch_note(root, args, r)))",
     "fails": "i_quote_branch_merged_plain:"
   },
@@ -3939,15 +3867,15 @@
     "id": "quote_cut_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
-    "new": "    return redact_text(without_commands(said).strip()[:QUOTE_CAP])",
+    "old": "    return redact_text(without_commands(said, ran, hooks)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(without_commands(said, ran, hooks).strip()[:QUOTE_CAP])",
     "fails": "i_quote_branch_merged_long:"
   },
   {
     "id": "quote_porcelain_raw",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            return \"\\t\".join(fields[:2] + [quoted(\"\\t\".join(fields[2:]))])",
+    "old": "            return \"\\t\".join(fields[:2] + [quoted(\"\\t\".join(fields[2:]), ())])",
     "new": "            return line",
     "fails": "i_quote_replay_push_plain:"
   },
@@ -4283,8 +4211,8 @@
     "id": "i_filter_plain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        r = subprocess.run(git_read.argv(read, \"add\", \"-f\", \"--\", spec, settings=(\"-c\", \"core.quotePath=false\", *_WHOLE_INDEX)),",
-    "new": "        r = subprocess.run([\"git\", \"-C\", root, \"add\", \"-f\", \"--\", spec],",
+    "old": "        argv = git_read.argv(read, \"add\", \"-f\", \"--\", spec, settings=(\"-c\", \"core.quotePath=false\", *_WHOLE_INDEX))",
+    "new": "        argv = [\"git\", \"-C\", root, \"add\", \"-f\", \"--\", spec]",
     "fails": "i_filter_only:"
   },
   {
@@ -4480,22 +4408,6 @@
     "fails": "i_filter_bare:"
   },
   {
-    "id": "i_filter_command",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND) \\",
-    "new": "    if True or False \\",
-    "fails": "i_filter_command_quoted:"
-  },
-  {
-    "id": "i_filter_command_git",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
-    "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
-    "fails": "i_filter_command_quoted:"
-  },
-  {
     "id": "i_filter_told_twice",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -4542,14 +4454,6 @@
     "old": "                and config(root, \"remote.origin.promisor\", as_bool=True) != \"true\":",
     "new": "                and False:",
     "fails": "i_bring_promisor:"
-  },
-  {
-    "id": "i_filter_killed",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    re.compile(r\"((?:error|fatal|warning): )(.*)( died of signal \\d+)\", re.DOTALL),",
-    "new": "",
-    "fails": "i_filter_killed:"
   },
   {
     "id": "merged_tree_store",
@@ -4638,30 +4542,6 @@
     "old": "        if \"@\" in asked:  # what stands before it can be a password's own text",
     "new": "        if False:",
     "fails": "owner-repo: https://usr7:FAKE#0000@git.example.com/acme/docs.git's"
-  },
-  {
-    "id": "i_filter_shell_line",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            and not _names_command(text):",
-    "new": "            and True:",
-    "fails": "i_filter_killed_words:"
-  },
-  {
-    "id": "i_filter_shell_line_hook",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
-    "new": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not alone:",
-    "fails": "i_filter_killed_words:"
-  },
-  {
-    "id": "i_filter_shell_line_ahead",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        alone = m.start() == 0 or re.match(_GITS, ahead)",
-    "new": "        alone = True",
-    "fails": "i_filter_killed_words:"
   },
   {
     "id": "i_put_back_known",
@@ -4766,14 +4646,6 @@
     "old": "            if tag != \"H\" or mode == \"160000\":",
     "new": "            if tag != \"H\":",
     "fails": "i_undo_module:"
-  },
-  {
-    "id": "i_undo_at_once",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not look.missing(p)})",
-    "new": "",
-    "fails": "i_undo_at_once:"
   },
   {
     "id": "i_undo_meanwhile",
@@ -5054,6 +4926,238 @@
     "old": "        sb.write_through(root, source, p, strict=False)",
     "new": "        sb.write_through(root, source, p)",
     "fails": "i_lift_plain:"
+  },
+  {
+    "id": "hpr_hpr_record_not_opened",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return left(not_opened(why, more))",
+    "new": "        return not_opened(why, more)",
+    "fails": "hpr_record: --mode new, row pr-not-opened"
+  },
+  {
+    "id": "hpr_hpr_record_none",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first}))",
+    "new": "        return left(cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first})))",
+    "fails": "hpr_record_none:"
+  },
+  {
+    "id": "hpr_hpr_record_key",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        opened.write(dict(fields, key=branch_key(fields[\"branch\"], named)[\"key\"] or (last if is_key(last) else None),",
+    "new": "        opened.write(dict(fields, key=(last if is_key(last) else None) or branch_key(fields[\"branch\"], named)[\"key\"],",
+    "fails": "hpr_record_key: the branch's own key"
+  },
+  {
+    "id": "hpr_hpr_record_kept",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return left(cannot(why), mode == \"reused\")",
+    "new": "        return left(cannot(why), True)",
+    "fails": "hpr_record_kept: --mode new keeps none"
+  },
+  {
+    "id": "hpr_hpr_record_head",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                return entry.get(\"sha\") if mode == \"new\" else sb.rev(root, \"refs/remotes/origin/\" + branch)",
+    "new": "                return sb.rev(root, \"refs/heads/\" + branch)",
+    "fails": "hpr_record_head: --mode new, a commit made there since"
+  },
+  {
+    "id": "hpr_hpr_record_head_damaged",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        fields.update(head=fields[\"head\"] if opened.is_commit(fields[\"head\"]) else None)",
+    "new": "        pass",
+    "fails": "hpr_record_head: --mode new, a damaged one"
+  },
+  {
+    "id": "hpr_hpr_record_kept_commit",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if old and old[\"head\"] and old[\"head\"] == fields[\"head\"]:",
+    "new": "        if old:",
+    "fails": "hpr_record_kept: an old record of another commit gives none"
+  },
+  {
+    "id": "hpr_hgl_record_opened",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return left(_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
+    "new": "            return (_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
+    "fails": "hgl_opened: one record"
+  },
+  {
+    "id": "hpr_hgl_record_held",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                        held={\"number\": held[\"number\"], \"url\": str(url)})",
+    "new": "                        held=None)",
+    "fails": "hgl_answers: one whose state git cannot tell"
+  },
+  {
+    "id": "i_undo_at_once",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not look.missing(p)})",
+    "new": "",
+    "fails": "i_undo_at_once:"
+  },
+  {
+    "id": "undo_look_write",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        batch = [p for p in batches.pop(0) if free(p)]",
+    "new": "        batch = batches.pop(0)",
+    "fails": "undo_look_write:"
+  },
+  {
+    "id": "undo_look_removal",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if free(p):",
+    "new": "        if True:",
+    "fails": "undo_look_removal:"
+  },
+  {
+    "id": "undo_way",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if self._blocked(path):",
+    "new": "        if False:",
+    "fails": "undo_way_merge:"
+  },
+  {
+    "id": "undo_name",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "and p[:1] != '\"' and p[-1:] != \"\\r\" ",
+    "new": "",
+    "fails": "undo_name:"
+  },
+  {
+    "id": "undo_slow_name",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        files = files[len(ids) + 1:] if r.returncode else []",
+    "new": "        files = []",
+    "fails": "undo_unread_alone:"
+  },
+  {
+    "id": "undo_unread",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            except (NotRun, OSError) as e:  # one that cannot be read keeps no other from being put back",
+    "new": "            except ZeroDivisionError as e:",
+    "fails": "undo_unread:"
+  },
+  {
+    "id": "undo_new_at_once",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                _put_back(root, head, p, None, folders)",
+    "new": "                _put_back(root, head, p, None)",
+    "fails": "undo_new_at_once:"
+  },
+  {
+    "id": "undo_own_step",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            look.found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written",
+    "new": "            pass",
+    "fails": "undo_own_step:"
+  },
+  {
+    "id": "undo_own_step_back",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            batches[:0] = [[p] for p in batch if p in still]",
+    "new": "            batches[:0] = [[p] for p in batch]",
+    "fails": "undo_own_step:"
+  },
+  {
+    "id": "undo_replay_look",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        why = look.barred(path, had[path])",
+    "new": "        why = None",
+    "fails": "undo_replay_look:"
+  },
+  {
+    "id": "undo_replay_unread",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return ask(root, path) == goes[path][1]",
+    "new": "        return True",
+    "fails": "undo_replay_unread:"
+  },
+  {
+    "id": "undo_replay_hidden",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
+    "new": "        if why and why[0] and not why[1]:",
+    "fails": "undo_replay_hidden:"
+  },
+  {
+    "id": "undo_replay_way",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
+    "new": "        if False:",
+    "fails": "undo_replay_way:"
+  },
+  {
+    "id": "undo_replay_late",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if free is None or free():",
+    "new": "    if True:",
+    "fails": "undo_replay_late:"
+  },
+  {
+    "id": "undo_index",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        moved = {p for p in moved if goes[p] or p not in above and not _under(p, staged)}",
+    "new": "        pass",
+    "fails": "undo_index:"
+  },
+  {
+    "id": "undo_replay_index",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if _index_moved(root, *_sides(root, old, tip))[1]:",
+    "new": "            if nul_list(git(root, \"diff-index\", \"--cached\", \"-z\", \"--name-only\", \"--no-renames\", old)):",
+    "fails": "undo_replay_index:"
+  },
+  {
+    "id": "undo_mode",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return (stood & 0o100 != 0) == (mode == \"100755\") or config(self.root, \"core.fileMode\", as_bool=True) == \"false\"",
+    "new": "        return True",
+    "fails": "undo_mode:"
+  },
+  {
+    "id": "undo_replay_mode",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if goes[path] is None or not look.has_mode(path, goes[path][0]):",
+    "new": "        if goes[path] is None:",
+    "fails": "undo_replay_mode:"
+  },
+  {
+    "id": "undo_left",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        done.gits, done.hidden, done.left = r, hidden, left",
+    "new": "        done.gits, done.hidden, done.left = r, hidden, left[:1]",
+    "fails": "undo_left:"
   },
   {
     "id": "start_t_merged_ignored",
@@ -5432,14 +5536,6 @@
     "fails": "loc_vanished:"
   },
   {
-    "id": "i_filter_shell_line_args",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
-    "new": "        if not (alone or posixpath.basename(m[1]) in _HOOKS):",
-    "fails": "i_filter_killed_words:"
-  },
-  {
     "id": "t_catch_up_ignored_plain",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -5595,8 +5691,8 @@
     "id": "bcheck_bc_ask_own_head",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if settled(\"none\")[0] == ctx.head:",
-    "new": "    if False:",
+    "old": "    asked, short = _bc_ask(ctx, named)",
+    "new": "    asked, short = _bc_ask(ctx, named) if settled(\"none\")[0] != ctx.head else (None, None)",
     "fails": "bc_ask_own_head:"
   },
   {
@@ -5643,8 +5739,8 @@
     "id": "bcheck_bc_switch_behind",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        behind = r.returncode == 0 and ctx.lags == \"behind\"",
-    "new": "        behind = False",
+    "old": "r.returncode == 0 and ctx.lags == \"behind\" and _bc_merge(ctx)",
+    "new": "False",
     "fails": "bc_switch_behind: this clone's branch"
   },
   {
@@ -5739,8 +5835,8 @@
     "id": "bcheck_bc_switch_between_later",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"--no-stat\", ctx.theirs, settings=",
-    "new": "\"--no-stat\", sb.git(root, \"fetch\", \"-q\", \"origin\", branch) and \"FETCH_HEAD\", settings=",
+    "old": "\"--no-stat\", ctx.theirs,",
+    "new": "\"--no-stat\", ctx.sb.git(ctx.root, \"fetch\", \"-q\", \"origin\", ctx.host.head_branch(ctx.root)) and \"FETCH_HEAD\",",
     "fails": "bc_switch_between: a commit pushed"
   },
   {
@@ -5755,8 +5851,8 @@
     "id": "bcheck_bc_switch_between_words",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"<the copies>\": lines.AsIs(words) if words else None}) + \" \" + rerun",
-    "new": "\"<the copies>\": None}) + \" \" + rerun",
+    "old": "\"<the copies>\": lines.AsIs(words) if words else None})) + \" \" + rerun",
+    "new": "\"<the copies>\": None})) + \" \" + rerun",
     "fails": "bc_switch_between: an ignored copy"
   },
   {
@@ -5795,8 +5891,8 @@
     "id": "bcheck_bc_switch_apart_stash",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "ctx.theirs, settings=(\"-c\", \"merge.autoStash=false\"))",
-    "new": "ctx.theirs)",
+    "old": "settings=(\"-c\", \"merge.autoStash=false\"))",
+    "new": "settings=())",
     "fails": "bc_switch_apart: merge.autoStash"
   },
   {
@@ -5832,155 +5928,739 @@
     "fails": "bc_ask_pushed: a commit made"
   },
   {
-    "id": "undo_look_write",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        batch = [p for p in batches.pop(0) if free(p)]",
-    "new": "        batch = batches.pop(0)",
-    "fails": "undo_look_write:"
+    "id": "e_beside_branch",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    opened = _open_there(run, branch) if session is None and check[\"row\"] in (None, \"refused-before\") else None",
+    "new": "    opened = None",
+    "fails": "e_beside_branch:"
   },
   {
-    "id": "undo_look_removal",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if free(p):",
+    "id": "e_beside_refused_before",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    opened = _open_there(run, branch) if session is None and check[\"row\"] in (None, \"refused-before\") else None",
+    "new": "    opened = _open_there(run, branch) if session is None and check[\"row\"] is None else None",
+    "fails": "e_beside_no_push: a refusal"
+  },
+  {
+    "id": "e_beside_no_remote",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    opened = _open_there(run, branch) if session is None and check[\"row\"] in (None, \"refused-before\") else None",
+    "new": "    opened = _open_there(run, branch) if session is None else None",
+    "fails": "e_beside_no_push: no origin"
+  },
+  {
+    "id": "e_beside_catch_up",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    still = standing or _open_there(run, branch) is not None",
+    "new": "    still = standing",
+    "fails": "e_beside_default:"
+  },
+  {
+    "id": "e_beside_mode",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "catch=not still)",
+    "new": "catch=not standing)",
+    "fails": "e_beside_mode:"
+  },
+  {
+    "id": "e_beside_replay",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    opened = None if timed_out else _open_there(run, branch)",
+    "new": "    opened = None",
+    "fails": "e-beside-replay:"
+  },
+  {
+    "id": "e_beside_replay_timed_out",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    opened = None if timed_out else _open_there(run, branch)",
+    "new": "    opened = _open_there(run, branch)",
+    "fails": "e-beside-replay-timed-out:"
+  },
+  {
+    "id": "e_beside_landing",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if branch is None or _head_branch(run[\"specs\"]) != branch:",
+    "new": "    if branch is None:",
+    "fails": "e_beside_landing:"
+  },
+  {
+    "id": "bcheck_bc_own_behind",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ctx.own = None if name is None else (asked, short)",
+    "new": "        ctx.own = None",
+    "fails": "bc_own_behind: a teammate's"
+  },
+  {
+    "id": "bcheck_bc_own_gone",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if has is False:",
+    "new": "    if False:",
+    "fails": "bc_own_gone:"
+  },
+  {
+    "id": "bcheck_bc_own_silent",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if has:",
     "new": "        if True:",
-    "fails": "undo_look_removal:"
+    "fails": "bc_own_silent:"
   },
   {
-    "id": "undo_way",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if self._blocked(path):",
+    "id": "bcheck_bc_own_asked",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if asked is None and short is None:",
+    "new": "    if False:",
+    "fails": "bc_own_apart: apart-asked"
+  },
+  {
+    "id": "bcheck_bc_own_open",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]",
+    "new": "    ask = None",
+    "fails": "bc_own_open: another run"
+  },
+  {
+    "id": "bcheck_bc_own_open_answer",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"call\": lambda stamps: _bc_call(ctx, stamps, None),",
+    "new": "\"call\": lambda stamps: _bc_call(ctx, [], None),",
+    "fails": "bc_own_open:"
+  },
+  {
+    "id": "bcheck_bc_own_apart_open",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return _bc_apart(ctx, None, lead, None, _others_open(ctx))",
+    "new": "            return _bc_apart(ctx, None, lead, None)",
+    "fails": "bc_own_apart: another run"
+  },
+  {
+    "id": "bcheck_bc_own_apart",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    opening = {lines.placeholder(\"bc.apart\", \"<switched to\"): 0 if ctx.switches else 1}",
+    "new": "    opening = {lines.placeholder(\"bc.apart\", \"<switched to\"): 0}",
+    "fails": "bc_own_apart: apart:"
+  },
+  {
+    "id": "bcheck_bc_own_unread",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"<switched to\"): 0 if ctx.switches else 1,",
+    "new": "\"<switched to\"): 0,",
+    "fails": "bc_own_unread:"
+  },
+  {
+    "id": "bcheck_bc_own_submodule",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if ctx.sb.config(ctx.root, \"submodule.recurse\", as_bool=True) != \"true\":",
+    "new": "    if False:",
+    "fails": "bc_own_submodule: submodule.recurse not-set"
+  },
+  {
+    "id": "bcheck_bc_own_submodule_said",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if ctx.subs:",
+    "new": "    if False:",
+    "fails": "bc_own_submodule: submodule.recurse set"
+  },
+  {
+    "id": "hprep_free_beside_suffix",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        for n, candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)",
+    "new": "        for n, candidate in _rb_suffixes(host, root, name) if ref is not None else ():",
+    "fails": "hprep_free_beside_suffix: free"
+  },
+  {
+    "id": "hprep_free_beside_suffix_lowest",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "for n in sorted(found)]",
+    "new": "for n in sorted(found, reverse=True)]",
+    "fails": "hprep_free_beside_suffix: lowest"
+  },
+  {
+    "id": "hprep_free_beside_suffix_gone",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                free = True",
+    "new": "                pass",
+    "fails": "hprep_free_beside_suffix: -2 free by rule 1"
+  },
+  {
+    "id": "hact_free_beside_suffix",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"hand.substituted.open\" if ctx.free else \"hand.substituted\"",
+    "new": "\"hand.substituted\"",
+    "fails": "hact_free_beside_suffix:"
+  },
+  {
+    "id": "hprep_free_beside_suffix_elsewhere",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                    not free or _rb_open(host, root, candidate, held, folder, remote, default_ref, heads)):",
+    "new": "                    True):",
+    "fails": "hprep_free_beside_suffix: another document's"
+  },
+  {
+    "id": "hprep_free_beside_suffix_deleted",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if remote != \"origin\" or not host.sb.rev(root, there) and host.sb.text(host.sb.git(",
+    "new": "    if True or not host.sb.rev(root, there) and host.sb.text(host.sb.git(",
+    "fails": "hprep_free_beside_suffix: a local branch deleted"
+  },
+  {
+    "id": "hprep_recorded_free",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "if _rb_ref(host, root, name, remote, heads) is None else {}))",
+    "new": "if False else {}))",
+    "fails": "hprep_recorded_first: the recorded branch reused where"
+  },
+  {
+    "id": "bcheck_bc_own_open_in_way",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if way and has:",
     "new": "        if False:",
-    "fails": "undo_way_merge:"
+    "fails": "bc_own_open: a file in the way"
   },
   {
-    "id": "undo_name",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "and p[:1] != '\"' and p[-1:] != \"\\r\" ",
-    "new": "",
-    "fails": "undo_name:"
+    "id": "bcheck_bc_own_silent_refused",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if merged.returncode != 0 and not has:",
+    "new": "    if False:",
+    "fails": "bc_own_silent: origin did not answer and git refuses"
   },
   {
-    "id": "undo_slow_name",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        files = files[len(ids) + 1:] if r.returncode else []",
-    "new": "        files = []",
-    "fails": "undo_unread_alone:"
+    "id": "e_beside_refused_said",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                                          1 if refused else 0)})",
+    "new": "                                          0)})",
+    "fails": "e_beside_no_push: a refusal"
   },
   {
-    "id": "undo_unread",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            except (NotRun, OSError) as e:  # one that cannot be read keeps no other from being put back",
-    "new": "            except ZeroDivisionError as e:",
-    "fails": "undo_unread:"
+    "id": "hprep_free_beside_suffix_pruned",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            root, \"for-each-ref\", \"--format=%(upstream)\", \"refs/heads/\" + name)) != there:",
+    "new": "            root, \"for-each-ref\", \"--format=%(upstream)\", \"refs/heads/\")) != there:",
+    "fails": "hprep_free_beside_suffix: its tracking ref pruned"
   },
   {
-    "id": "undo_new_at_once",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                _put_back(root, head, p, None, folders)",
-    "new": "                _put_back(root, head, p, None)",
-    "fails": "undo_new_at_once:"
-  },
-  {
-    "id": "undo_own_step",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            look.found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written",
-    "new": "            pass",
-    "fails": "undo_own_step:"
-  },
-  {
-    "id": "undo_own_step_back",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            batches[:0] = [[p] for p in batch if p in still]",
-    "new": "            batches[:0] = [[p] for p in batch]",
-    "fails": "undo_own_step:"
-  },
-  {
-    "id": "undo_replay_look",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        why = look.barred(path, had[path])",
-    "new": "        why = None",
-    "fails": "undo_replay_look:"
-  },
-  {
-    "id": "undo_replay_unread",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return ask(root, path) == goes[path][1]",
-    "new": "        return True",
-    "fails": "undo_replay_unread:"
-  },
-  {
-    "id": "undo_replay_hidden",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
-    "new": "        if why and why[0] and not why[1]:",
-    "fails": "undo_replay_hidden:"
-  },
-  {
-    "id": "undo_replay_way",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
-    "new": "        if False:",
-    "fails": "undo_replay_way:"
-  },
-  {
-    "id": "undo_replay_late",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if free is None or free():",
-    "new": "    if True:",
-    "fails": "undo_replay_late:"
-  },
-  {
-    "id": "undo_index",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        moved = {p for p in moved if goes[p] or p not in above and not _under(p, staged)}",
+    "id": "bcheck_bc_own_silent_read",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered",
     "new": "        pass",
-    "fails": "undo_index:"
+    "fails": "bc_own_silent: answered"
   },
   {
-    "id": "undo_replay_index",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if _index_moved(root, *_sides(root, old, tip))[1]:",
-    "new": "            if nul_list(git(root, \"diff-index\", \"--cached\", \"-z\", \"--name-only\", \"--no-renames\", old)):",
-    "fails": "undo_replay_index:"
+    "id": "bcheck_bc_own_silent_diff",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if has or host.signal_of(e) is not None:",
+    "new": "            if True:",
+    "fails": "bc_own_silent: asked"
   },
   {
-    "id": "undo_mode",
-    "group": "undo",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return (stood & 0o100 != 0) == (mode == \"100755\") or config(self.root, \"core.fileMode\", as_bool=True) == \"false\"",
-    "new": "        return True",
-    "fails": "undo_mode:"
+    "id": "bcheck_bc_own_submodule_absent",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            and os.path.lexists(os.path.join(ctx.top, p, \".git\"))]",
+    "new": "            and True]",
+    "fails": "bc_own_submodule: a submodule not checked out"
   },
   {
-    "id": "undo_replay_mode",
-    "group": "undo",
+    "id": "leak_quoted",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if goes[path] is None or not look.has_mode(path, goes[path][0]):",
-    "new": "        if goes[path] is None:",
-    "fails": "undo_replay_mode:"
+    "old": "    return redact_text(without_commands(said, ran, hooks)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
+    "fails": "leak_seen: a filter that cannot be run"
   },
   {
-    "id": "undo_left",
-    "group": "undo",
+    "id": "leak_first_line",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]",
+    "new": "    found = [line.strip() for stream in ((r.stderr or b\"\").decode(\"utf-8\", \"replace\"), \"\") for line in redact_text(stream).splitlines() if line.strip()]",
+    "fails": "leak_seen: a filter that cannot be run"
+  },
+  {
+    "id": "leak_no_log",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        done.gits, done.hidden, done.left = r.stderr, hidden, left",
-    "new": "        done.gits, done.hidden, done.left = r.stderr, hidden, left[:1]",
-    "fails": "undo_left:"
+    "old": "        return _by_first_word(text)",
+    "new": "        return text",
+    "fails": "leak_no_log:"
+  },
+  {
+    "id": "leak_no_events",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        begun = next((e for e in events if e[\"event\"] == \"start\"), None)",
+    "new": "        begun = next((e for e in events if e[\"event\"] == \"start\"), {\"argv\": [], \"sid\": None})",
+    "fails": "leak_no_events:"
+  },
+  {
+    "id": "leak_log_ended",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        hidden = failed = not any(e[\"event\"] == \"exit\" and e[\"sid\"] == begun[\"sid\"] for e in events)",
+    "new": "        hidden = failed = False",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_no_log_names",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            said = re.sub(shape, masked, said, flags=re.DOTALL)",
+    "new": "            pass",
+    "fails": "leak_by_hand: 'error: enc -k x died of signal 9'"
+  },
+  {
+    "id": "leak_message_whole",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if True), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_word",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            word = row[:m.start()] if row[:m.start()] in (\"fatal\", \"error\", \"warning\") else \"error\"",
+    "new": "            word = row[:m.start()]",
+    "fails": "leak_by_hand: 'Schwerwiegend:"
+  },
+  {
+    "id": "leak_message_command",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            return at + m.end() + len(said) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", _masked(shown, ran)))",
+    "new": "            return at + m.end() + len(said) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", shown))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_as_configured",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    lines = _forms(lines + _configured(lines, values))",
+    "new": "    lines = _forms(lines)",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_cut_masked",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_forms_printed",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(x, _CONTROL.sub(\"?\", x), _CODES.sub(\"\", x))",
+    "new": "(x, _CODES.sub(\"\", x))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_forms_codes",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(x, _CONTROL.sub(\"?\", x), _CODES.sub(\"\", x))",
+    "new": "(x, _CONTROL.sub(\"?\", x))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_configured_percent",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "parts = [x.replace(\"%%\", \"%\") for x in v.split(\"%f\")]",
+    "new": "parts = v.split(\"%f\")",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_first_word_open",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(%s'.*)\" % whole",
+    "new": "('.*')\"",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_configured_time",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if any(fits(line, *parts) for line in known) if parts[1:] else parts[0] in known:",
+    "new": "        if any(re.fullmatch(\".*\".join(map(re.escape, parts)), line, re.DOTALL) for line in known):",
+    "fails": "leak_many_paths:"
+  },
+  {
+    "id": "leak_configured_ends",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "return 0 <= at <= len(line) - len(rest[-1]) and line.endswith(rest[-1])",
+    "new": "return False",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_unlogged_off",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "[1] if unlogged else []",
+    "new": "[1] if False else []",
+    "fails": "leak_few_files: filter.up.clean, log"
+  },
+  {
+    "id": "leak_no_shell",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "[argv[0], shlex.join(argv), \" \".join(argv)]",
+    "new": "[shlex.join(argv), \" \".join(argv)]",
+    "fails": "leak_few_files: core.gitProxy, log, 64"
+  },
+  {
+    "id": "leak_first_word_cut",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        whole = \"\" if len(said.encode(\"utf-8\", \"replace\")) > 4095 else \"'.*'|\"",
+    "new": "        whole = \"'.*'|\"",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_first_word_pipe",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "|create standard \\w+ pipe for)|waitpid ",
+    "new": ")|waitpid ",
+    "fails": "leak_few_files: filter.up.clean, no log"
+  },
+  {
+    "id": "leak_message_cut",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], \"\"))",
+    "fails": "leak_seen: a switch over more files"
+  },
+  {
+    "id": "leak_message_repeats",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                shown = re.sub(r\"%[.\\d*]*\\w\", \"...\", form) if _REPEATS.match(text) or failed and text.startswith(\"remote error: \") else text",
+    "new": "                shown = text",
+    "fails": "leak_url:"
+  },
+  {
+    "id": "leak_message_signing",
+    "group": "leak_table",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if e[\"sid\"] in signs and form.split(\"\\n\")[-1] == \"%s\":  # what the signing program said",
+    "new": "                if False:",
+    "fails": "leak_table: gpg"
+  },
+  {
+    "id": "leak_fixed",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "new": "        if row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "fails": "leak_seen:"
+  },
+  {
+    "id": "leak_repeats",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "new": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row) and (",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_line_whole",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row)) and (",
+    "new": "        if _FIXED.fullmatch(row) or row and not (repeats.search(row)) and (",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_unlogged",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_hidden",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and n >= start):",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_hooks",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                not ran.failed and _UNLOGGED.match(row) or ran.hooks and not ran.hidden and n >= start):",
+    "fails": "leak_hooks:"
+  },
+  {
+    "id": "leak_hook_ran",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start):",
+    "new": "                not ran.failed and _UNLOGGED.match(row) or hooks and not ran.hidden and n >= start):",
+    "fails": "leak_by_hand: 'enc: a word of its own"
+  },
+  {
+    "id": "leak_far_shell",
+    "group": "leak_table",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        lines += argv[-1:] if e[\"child_class\"] == \"transport/ssh\" else []  # what the shell at the other end is given",
+    "new": "        pass",
+    "fails": "leak_table: receivepack over ssh that goes through, beside a hook"
+  },
+  {
+    "id": "leak_unlogged_git",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        hidden = failed = True",
+    "new": "        pass",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_shell_line",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            start = n + 1",
+    "new": "            pass",
+    "fails": "leak_shells:"
+  },
+  {
+    "id": "leak_shell_ahead",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if m and m[1] not in ran.hooks and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "new": "        if m and m[1] not in ran.hooks and (not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "fails": "leak_by_hand: 'if x; then enc"
+  },
+  {
+    "id": "leak_shell_hook",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if m and m[1] not in ran.hooks and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "new": "        if m and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_no_secret",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_QUOTED = r\"'(?:[^']|'\\\\'')*'\"  # one word as git quotes it for a shell",
+    "new": "_QUOTED = r\"'.*'\"",
+    "fails": "leak_no_secret:"
+  },
+  {
+    "id": "leak_glued",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    parts = lambda words: {x.strip() for w in words for x in (w, *re.split(r\"[=:,@&]\", w), *re.findall(r\"(?s)^-\\w(.+)\", w))}",
+    "new": "    parts = lambda words: {x.strip() for w in words for x in (w, *re.split(r\"[=:,@&]\", w))}",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_ours",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if code in (126, 127) and e[\"use_shell\"] and (probe or kind != \"ssh command\"):  # else it can be the far shell's",
+    "new": "                if False:",
+    "fails": "leak_seen:"
+  },
+  {
+    "id": "leak_redact",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                     GIT_TRACE2_REDACT=\"0\") if folder else env)",
+    "new": "                     GIT_TRACE2_REDACT=\"1\") if folder else env)",
+    "fails": "leak_url:"
+  },
+  {
+    "id": "leak_log_signal",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if signal.getsignal(s) is signal.SIG_DFL:",
+    "new": "                if False:",
+    "fails": "leak_log_signal: git,"
+  },
+  {
+    "id": "leak_log_left",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        for left in () if _swept else os.scandir(tempfile.gettempdir()):",
+    "new": "        for left in ():",
+    "fails": "leak_log_left:"
+  },
+  {
+    "id": "leak_log_alive",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    os.kill(int(pid[1]), 0)",
+    "new": "                    raise ProcessLookupError",
+    "fails": "leak_log_left:"
+  },
+  {
+    "id": "leak_monitor",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                for step in (\"stop\", \"start\"):",
+    "new": "                for step in ():",
+    "fails": "leak_monitor:"
+  },
+  {
+    "id": "leak_reads_only",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    r.ran = None if inert else ()",
+    "new": "    r.ran = None",
+    "fails": "leak_reads_only:"
+  },
+  {
+    "id": "leak_read",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    r.ran = None if inert else ()",
+    "new": "    r.ran = ()",
+    "fails": "leak_read:"
+  },
+  {
+    "id": "leak_read_reason",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return quoted(re.sub(r\"( exited \\d+): (?!(?:fatal|error|warning|hint): ).*\", r\"\\1\", str(e), flags=re.DOTALL), ())",
+    "new": "    return quoted(str(e), ())",
+    "fails": "leak_read:"
+  },
+  {
+    "id": "leak_push_outcome",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if access or _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if access:",
+    "fails": "leak_push: ssh -k hunter2"
+  },
+  {
+    "id": "leak_push_unstarted",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if access or _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if access or _ACCESS.search(raw):",
+    "fails": "leak_push:"
+  },
+  {
+    "id": "leak_push_login",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if access or _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "fails": "leak_push_login:"
+  },
+  {
+    "id": "leak_ran_failed",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                hidden |= bad and kind != \"hook\" and code not in (126, 127)",
+    "new": "                pass",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_refused",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif m and {m[2], m[3]} <= ran.asked:",
+    "new": "        elif False:",
+    "fails": "leak_seen: a protected branch"
+  },
+  {
+    "id": "leak_refused_asked",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif m and {m[2], m[3]} <= ran.asked:",
+    "new": "        elif m:",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_refused_reason",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            out.append(\"%s%s)\\n\" % (m[1], m[4] if _REASON.fullmatch(m[4]) else \"the reason is not shown\"))",
+    "new": "            out.append(\"%s%s)\\n\" % (m[1], m[4]))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_codes",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    text = _CODES.sub(\"\", text)",
+    "new": "    pass",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_no_log_push",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if ran is None and \"push\" in r.args:",
+    "new": "    if False:",
+    "fails": "leak_no_log_push:"
+  },
+  {
+    "id": "leak_stdout",
+    "group": "leak_table",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return without_commands(err, ran, hooks), _others(_CODES.sub(\"\", out), ran, hooks) if ran and (ran.hooks or ran.failed) else out",
+    "new": "    return without_commands(err, ran, hooks), _others(_CODES.sub(\"\", out), ran, hooks) if ran and (ran.hooks) else out",
+    "fails": "leak_table: merge driver"
+  },
+  {
+    "id": "leak_monitor_where",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            for top in _monitored(told):",
+    "new": "            for top in [root] if _monitored(told) else []:",
+    "fails": "leak_monitor: commit"
+  },
+  {
+    "id": "leak_push_helper",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    why = next((x for x in said if x.startswith(\"!\")), None) or next((x for x in said if x.lower().startswith((\"error:\", \"fatal:\"))), None)",
+    "new": "    why = next((x for x in said if x.lower().startswith((\"error:\", \"fatal:\"))), None)",
+    "fails": "leak_push_helper:"
   }
 ]

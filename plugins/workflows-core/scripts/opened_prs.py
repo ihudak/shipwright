@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """opened_prs.py — the records of the branches a handoff pushed and left to merge.
 
 One JSON file per pushed branch in ~/.claude/dev-workflows/opened-prs/ (~ is HOME), outside every repository, named

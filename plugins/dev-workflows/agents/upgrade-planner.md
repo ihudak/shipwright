@@ -43,6 +43,9 @@ Receive a single upgrade request (one component, one target spec).
    - Do NOT block; return the conflict info so the orchestrator can surface it to the user.
 
 6. **Output** — Produce the plan record (see `${CLAUDE_PLUGIN_ROOT}/references/handoff/upgrade-planner.md` output format).
+   - Each `files` entry carries `old:`, the text its change replaces, copied from the file as it stands, and `new:`, what replaces it; `old:` is `null` where the change adds what the file does not hold.
+   - `from:` is the installed version, from the lockfile where there is one, never a manifest's range. For a path such as `.github/workflows`, which pins many components at many versions, `from:` and `to:` read `per file`, and each pin is a `files` entry of its own. The pins of every `related` upgrade are entries here too.
+   - Where the upgrade crosses a migration *Known major migrations* in `compatibility.md` describes, name its heading in `migration:`; the executor reads it there.
 
 ## Invariants
 

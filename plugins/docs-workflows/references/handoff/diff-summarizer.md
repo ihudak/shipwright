@@ -59,8 +59,8 @@ commit with no parent is read against the empty tree, or, in a shallow clone, wh
 the clone's boundary, comes back unresolved.
 
 When `repo_url_slug` is provided, before summarising run
-`git -c safe.bareRepository=explicit -C "<repo_path>" remote get-url origin 2>/dev/null | sed -E -n '$!q; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` as one command, never `get-url` on its own, since origin's URL can carry a credential and the pipe keeps it out of your output, and compare
-what it prints — the URL's last path segment, what follows its last `/`, `:` or `@` once a trailing `/` and then `.git` are stripped — to `repo_url_slug`. On mismatch, or where it prints nothing, return
+`git -c safe.bareRepository=explicit -C "<repo_path>" remote get-url origin 2>/dev/null | sed -E -n '$!q; \,^[^/]*[Tt][Pp][Ss]?://,{\,[?#].*@,q; s,[?#].*,,;}; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` as one command, never `get-url` on its own, since origin's URL can carry a credential and the pipe keeps it out of your output, and compare
+what it prints — the URL's last path segment, what follows its last `/`, `:` or `@` once a query, a trailing `/` and then `.git` are stripped — to `repo_url_slug`. On mismatch, or where it prints nothing, return
 `status: REPO_MISSING` with a note naming both slugs, or saying the clone has no `origin` a slug can be read from — do NOT summarise the wrong
 repository. When `repo_url_slug` is absent, trust `repo_path` as given.
 
@@ -109,7 +109,7 @@ aggregate_summary: |
 |---------------------|--------------------------------------------------------------------------------|
 | `OK`                | Every element resolved on its own ref; summaries complete.                     |
 | `REPO_MISSING`      | `repo_path` does not exist, holds no `.git` of its own, or is not a git repo; or, where `repo_url_slug` was given, its `origin` slug differs from it. |
-| `DIRTY_TREE`        | Working tree is dirty and `refresh.pull` was requested, on a **writable** mount; orchestrator must escalate. A read-only mount never returns this. |
+| `DIRTY_TREE`        | Working tree is dirty, beyond a walkthrough or record under `.dev-workflows/` that is not committed, and `refresh.pull` was requested, on a **writable** mount; orchestrator must escalate. A read-only mount never returns this. |
 | `REFRESH_BLOCKED`   | The fetch, the switch or the pull genuinely failed (auth, network, non-fast-forward, or a file in the way, such as one the clone ignores and its default branch tracks); `prep.refresh_note` gives the reason and names each such file; orchestrator escalates, its question giving that reason. A read-only mount is NOT a cause — resolution proceeds at `prep.scanned_ref` with `prep.read_only: true`. |
 | `NO_PRS_RESOLVED`   | None of the provided `refs` elements could be resolved; `unresolved_prs` lists all of them.|
 | `PARTIAL`           | Some elements resolved and some did not (both `per_pr` and `unresolved_prs` populated), **or** at least one element resolved only through the key-commit fallback, whose content correctness is reduced. |

@@ -273,7 +273,8 @@ in a question of its own, as *A decision a finding needs — one question per fi
 after the offer is answered, whatever the answer, *Go on without applying them* included, since each
 question carries its own *Leave it open*; and where no finding whose fix is only an edit is open, no
 offer is made and those questions alone are asked. In the asking set the offer's own text says that
-each such decision follows as a question of its own. Every other command records such a finding where
+each such decision follows as a question of its own. Every other command — save `/fix`, which asks
+about a `BLOCKER` or `MAJOR` its fixer defers as soon as it does (its Phase 6) — records such a finding where
 *A finding left open that needs a decision is recorded in the artifact* (below) names the command, and
 otherwise lists it in the final report and the pull request.
 
@@ -453,8 +454,9 @@ the artifact's own format keeps its open questions:
   concerns, at the depth `product-workflows:specification-format` fixes for that stage, with the
   header's `- **Open questions**: N` count updated;
 - `ard.md` — an entry under `## Open questions`;
-- `prd.md` — an entry under `## Assumptions & open questions`, adding that adapt-in section where a
-  hybrid or full PRD does not carry it yet, since the finding now warrants it. A PRD on the lean
+- `prd.md` — a `- [ ]` line (`references/prd-format.md` § Adapt-in menu) under
+  `## Assumptions & open questions`, adding that adapt-in section where a hybrid or full PRD does
+  not carry it yet, since the finding now warrants it. A PRD on the lean
   profile — `/create-prd`'s kept `--lean`, or the profile `/update-prd` infers from the sections
   present — has no such cluster, so there the PRD gets no entry and the final report carries it,
   as `/create-prd` already records a kept contradiction. On the BRD route, `/create-prd` also puts

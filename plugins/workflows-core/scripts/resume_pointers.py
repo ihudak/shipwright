@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """resume_pointers.py — which resume pointers of one folder are open, which can be deleted, and what one says.
 
 The rules are session-hygiene §1's (*Read the folder's open pointers first*). A folder holds one pointer per run,

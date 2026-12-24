@@ -64,7 +64,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 4. **Mode-aware** — the forward recommendation is a PIPELINE handoff. In a command's direct /
    ad-hoc mode (no PRD/Epic context — `/dev-workflows:implement` direct, `/docs-workflows:document` doc-edit) it is OMITTED,
    not invented.
-5. **Epic fan-out** — a command operating at **Epic scope** offers TWO branches (and `/dev-workflows:implement` names more before them: each follow-up task its Phase 1 printed and the run answered, to tick once its change merges, then one for each other code repository it recorded a change for — the run from that repository, addressed to the unit it implemented, the Epic itself where it was one):
+5. **Epic fan-out** — a command operating at **Epic scope** offers TWO branches (and `/dev-workflows:implement` names more before them: each follow-up task its Phase 1 printed, the run answered and its file still holds open, to tick once its change merges, then one for each other code repository it recorded a change for — the run from that repository, addressed to the unit it implemented, the Epic itself where it was one):
    - **Depth** — the next command for the SAME Epic (`/dev-workflows:design <EPIC>` → `/dev-workflows:implement <EPIC>`).
    - **Breadth** — the SAME command for the NEXT Epic under the PRD (`/dev-workflows:design <EPIC-1>` →
      `/dev-workflows:design <EPIC-2>`).
@@ -160,7 +160,7 @@ array carries every option.
 
 **PE — breakdown & specification**
 
-- `/product-workflows:specify <PRD>` (PRD-level spec) → `/product-workflows:epics <PRD>`, or Dev → `/dev-workflows:design <PRD>` to design
+- `/product-workflows:specify <PRD>` (PRD-level spec) → `/product-workflows:epics <PRD>`, or, where the PRD folder holds Epics, `/product-workflows:epics <EPIC>` for each, which folds the spec into it; or Dev → `/dev-workflows:design <PRD>` to design
   the spec whole rather than through Epics — on a multi-component PRD only as `/dev-workflows:design`'s override where the
   PRD folder holds no Epic folder, and, where it holds Epics, as designing those Epics — only where an
   Epic's `specification.md` is on the default branch, since `/dev-workflows:design` stops without
@@ -188,8 +188,10 @@ array carries every option.
   names — one citing an ID that changed, or one built on the specification it replaced — Dev →
   `/dev-workflows:design <ITS-KEY>` `<merge-clause>` to revise it; for each Epic's `specification.md` it names,
   `/product-workflows:update-spec <EPIC>` `<merge-clause>`;
-  where it names an Epic's `## Covers` or the PRD's `_coverage.md`, `/product-workflows:epics <PRD>` to
-  refine; where it names nothing, the next step `/product-workflows:specify` gives a specification at
+  for each Epic whose `## Covers` it names, `/product-workflows:epics <EPIC>` to refine it, and,
+  where the PRD has Epics and the revision added an item that replaces none, or `_coverage.md` was
+  named for an ID no Epic covers, `/product-workflows:epics <PRD>` to draft for what none covers;
+  where it names nothing, the next step `/product-workflows:specify` gives a specification at
   the same altitude. Where the PRD folder holds no `prd.md`, or its Phase 0 went on past a PRD
   `/product-workflows:specify` stops on, its Phase 8 says what it names first and names no run that
   would stop on that PRD. On a BRD-route slice — the PRD folder carrying a `brd-link.md` — each

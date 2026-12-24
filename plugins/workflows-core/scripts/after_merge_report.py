@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """after_merge_report.py — the words of /workflows-core:after-merge: its questions, its report and its next step.
 
 after-merge.py finds out what happened and keeps it in its plan, a dict; this module puts the plan in words and changes

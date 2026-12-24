@@ -51,6 +51,15 @@ import tempfile
 import time
 import urllib.parse
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROBE_CAP, GREET_CAP, PUSH_CAP = 20, 10, 300
 OPTION = 65000  # bytes of the longest push option git sends whole
@@ -145,8 +154,10 @@ def origin(root):
         r = git(root, *ask)
         url = r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else ""
         first = url if first is None else first
-        m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", url, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//)([^\\].*)$", url)
-        if m and not re.match(r"^[A-Za-z]:[\\/]", url) and "@" not in m.group(4):
+        # A web URL's query can hold a token, and one with an @ after its ? names no host safely; <transport>::<address> names none.
+        at = re.sub(r"[?#].*", "", url) if re.match(r"https?://", url, re.I) else url
+        m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", at, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//|:)([^\\].*)$", at)
+        if m and not re.match(r"^[A-Za-z]:[\\/]", url) and "@" not in m.group(4) + url[len(at):]:
             return url, m.group(2), re.sub(r"\.git$", "", m.group(4).strip("/")), m.group(3) or None
     return first, None, None, None
 
@@ -396,18 +407,19 @@ def push_request(root, branch, target, title, body_file, draft=False):
     out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab"}
 
     def go(options):
-        """(git's exit status, or None where the call was ended; what it said)"""
+        """(git's exit status, or None where the call was ended; what it said, to be read; the same as it may be printed)"""
         try:
             r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", "refs/heads/" + branch, *[x for o in options for x in ("-o", o)])
         except core.NotRun as e:
-            return None, _line(str(e)) or "git push was ended"
-        said = (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace")
+            return None, _line(str(e)) or "git push was ended", None
         if r.returncode < 0:
-            return None, "git push ended by signal %d" % -r.returncode
-        return (None, "git push did not finish within %d s" % PUSH_CAP) if r.returncode == 124 else (r.returncode, said)
-    code, said = go(p["options"])
+            return None, "git push ended by signal %d" % -r.returncode, None
+        if r.returncode == 124:
+            return None, "git push did not finish within %d s" % PUSH_CAP, None
+        return r.returncode, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace"), core.sb.said(r)
+    code, said, shown = go(p["options"])
     if code and NO_OPTIONS in said:
-        code, said = go(())
+        code, said, shown = go(())
         if code == 0:
             got = answer(root, dict(p, draft=False), said, at)  # nothing asked for a draft, so nothing marked one
             note = got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"
@@ -423,9 +435,9 @@ def push_request(root, branch, target, title, body_file, draft=False):
         left = _request(root, at, branch, seen[1], p["known"])
         return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if left else _new(at, branch, target, p["title"]), request=left)
     if code:
-        lines = said.splitlines()
+        lines = shown.splitlines()
         return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
-                    or git_said(core, said)[:SHORT] or "git exited %d" % code)
+                    or git_said(core, shown)[:SHORT] or "git exited %d" % code)
     return dict(out, pushed=True, **{k: v for k, v in answer(root, p, said, at).items()})
 
 
@@ -565,6 +577,10 @@ def selftest():
         # which forge an origin is: only what its server says
         w, bare = world("a")
         kind = lambda url: (sh(w, "remote", "set-url", "origin", url, env=env), run("which", "--repo", w).get("forge"))[1]
+        check(kind("https://gitlab.com/acme/shop.git?private_token=FAKE/TOKEN") == "gitlab" and run("which", "--repo", w)["slug"] == "acme/shop",
+              "a token in origin's query is no part of the repository's name: %r" % run("which", "--repo", w))
+        for url in ("https://gitlab.com?private_token=FAKE/TOKEN", "x::https://gitlab.com/a/b.git?t=FAKETOKEN", "https://u?FAKE@gitlab.com/a/TOKEN", "https://gitlab.com/a/b?t=FAKE@x/TOKEN"):
+            check(kind(url) == "other" and not re.search("FAKE|TOKEN", json.dumps(run("which", "--repo", w))), "a token in %s: %r" % (url, run("which", "--repo", w)))
         for url, want in (("git@github.com:acme/shop.git", "github"), ("https://github.com/acme/shop", "github"), ("git@git.example.com:acme/shop.git", "gitlab"), ("ssh://git@git.example.com:2222/a/b/shop.git", "gitlab"),
                           ("https://gitlab.com/acme/shop.git", "gitlab"), ("git@gitlab.nowhere.example:acme/shop.git", "other"), ("https://u:tok@forge.example/acme/shop.git", "other"), ("/srv/shop.git", "other")):
             check(kind(url) == want, "%s is %s: %r" % (url, want, kind(url)))
@@ -733,6 +749,11 @@ def selftest():
         commit(r, "x/three")
         got = run("push", "--repo", r, "--branch", "x/three", "--target", "main", "--title", "T", "--body-file", body)
         check(got.get("pushed") is False and "not allowed" in (got.get("why") or "") and got.get("request") is None, "refused: %r" % got)
+        # the command that takes the push at origin is not there: git's words, and nothing of the command, which can hold a password
+        sh(r, "config", "remote.origin.receivepack", "no-such-program \\\nfatal: -k hunter2", env=env)
+        commit(r, "x/no")
+        got = run("push", "--repo", r, "--branch", "x/no", "--target", "main", "--title", "T", "--body-file", body)
+        check(got.get("pushed") is False and (got.get("why") or "").startswith("fatal: ") and "hunter2" not in repr(got), "a command line: %r" % got)
         # the clone's own ssh settings hold
         used = os.path.join(tmp, "own-ssh.log")
         with open(os.path.join(tmp, "own-ssh"), "w") as fh:

@@ -257,6 +257,15 @@ import time
 import types
 import unicodedata
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SELFTEST_FILE = os.path.join(HERE, "..", "..", "..", "scripts", "selftests", "specs_git_selftest.py")
 
@@ -374,7 +383,7 @@ def _merged_tree(root, ours, theirs):
         return first[0] if r.returncode == 0 else None
     if b"--write-tree" in r.stderr or r.returncode == 129:  # taken for a revision, or for no option
         return None
-    raise NotRun("git merge-tree: %s%s" % (sb.quoted(r.stderr) or "exit %d" % r.returncode, sb.fetch_note(root, ("merge-tree",), r)))
+    raise NotRun("git merge-tree: %s%s" % (sb.quoted(r) or "exit %d" % r.returncode, sb.fetch_note(root, ("merge-tree",), r)))
 
 
 # specs-repo-git §2.2's plugin-branch prefixes, in its order; the selftest fails where they differ.
@@ -1296,10 +1305,10 @@ START_TIMEOUT_MS = 600000  # the Bash call the skill runs start and end in
 def _first_line(r, error=False):
     """The first non-empty line of a git call's stderr, else of its stdout; else how it exited. With <error>, the first
     that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error. Each
-    stream is redacted whole (redact_text), the commands git quotes taken out first, before it is split into lines: an older git, or a transport helper, can quote
-    origin's URL whole, and a credential a line break splits is stripped only across the break."""
-    found = [line.strip() for stream in (r.stderr, r.stdout)
-             for line in redact_text(sb.without_commands((stream or b"").decode("utf-8", "replace"))).splitlines() if line.strip()]
+    stream, of which only what may be shown is read (sb.streams), is redacted whole (redact_text) before it is split into
+    lines: an older git, or a transport helper, can quote origin's URL whole, and a credential a line break splits is
+    stripped only across the break."""
+    found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]
     if error:
         found = [line for line in found if line.startswith(("fatal:", "error:"))] or found
     return found[0] if found else "git exited %d" % r.returncode
@@ -2347,7 +2356,10 @@ def _push_step(run, rec, commit, default, view):
     differences, a push that lands is pushed-session with <F>, and a rejection is the session branch's push-rejected
     row, never a replay (§4 step 6: in session-branch mode nothing is replayed). Every line carries §6's session
     appends -- after a landing's (_landing_append), where §4 step 1's landing made <commit> on <default> -- and a push
-    refused on the default branch outside the mode names the mode it turns on."""
+    refused on the default branch outside the mode names the mode it turns on. Outside the mode, with HEAD on <branch>
+    and another run of the session open there (_open_there), nothing is pushed: the beside row, since a push origin
+    rejects is replayed in the checkout (§4 step 5's *Under an open run*). It stands in place of the push, and of the
+    refused-before row, whose remedy moves the checkout; any other row says as ever why nothing is pushed."""
     lines, specs, branch = run["lines"], run["specs"], commit["branch"]
     session = commit.get("session")
     run["commit"] = commit
@@ -2356,6 +2368,10 @@ def _push_step(run, rec, commit, default, view):
     facts = {"sha7": commit["sha7"], "files": commit["files"], "branch": branch, "default": default, "specs": specs,
              "session_branch": sbranch, "sync": (session or {}).get("sync")}
     hook, pushed = (), False
+    opened = _open_there(run, branch) if session is None and check["row"] in (None, "refused-before") else None
+    if opened is not None:
+        return finish_end(run, "beside", _beside_line(run, rec, commit, opened, check["date"]), view, commit=commit,
+                          branch=branch)
     if check["row"] is None:
         p = push(specs, branch, check["set_upstream"])
         if p["outcome"] == "rejected" and session is None:
@@ -2389,6 +2405,28 @@ def _push_step(run, rec, commit, default, view):
             + _kept_append(lines, commit.get(KEPT), branch)
             + _appends(lines, _append_facts(specs, rec, branch, session)))
     return finish_end(run, row, line, view, commit=commit, branch=branch, pushed=pushed, hook=hook)
+
+
+def _open_there(run, branch):
+    """The oldest run of the session but this one that §3.5's open-run test finds on <branch>, whichever of the two
+    started first, where HEAD stands on <branch>: what an end moves nothing under (specs-repo-git §4 steps 2, 5 and 6);
+    else None. A read."""
+    if branch is None or _head_branch(run["specs"]) != branch:
+        return None
+    top = gate(run["specs"], notices=False)["top"]
+    return next((rec for _, rec in _beside(run, branch, top, time.time())), None)
+
+
+def _beside_line(run, rec, commit, opened, refused=None):
+    """§6's *beside* row for the end's <commit>, which stays on local <branch> while the run <opened> is open there, with
+    the appends every row of a commit carries: what becomes of it, the next push, or none where origin refused the
+    branch on <refused>, a date."""
+    lines, branch = run["lines"], commit["branch"]
+    return (lines.fill("row.beside", {"<sha7>": commit["sha7"], "<N>": commit["files"], "<branch>": branch,
+                                      "<command>": opened.get("command"), "<keys>": open_run_keys(opened),
+                                      "<date>": refused, lines.placeholder("row.beside", "<the commit stays"): (
+                                          1 if refused else 0)})
+            + _kept_append(lines, commit.get(KEPT), branch) + _appends(lines, _append_facts(run["specs"], rec, branch)))
 
 
 def _record_at(state, session, command, started):
@@ -2643,6 +2681,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     # (1)); where it no longer stands, the change is taken against HEAD.
     midrun = rec.get("midrun") if found else None
     standing = bool(midrun) and _midrun_stands(run, midrun, branch, g["top"])
+    still = standing or _open_there(run, branch) is not None  # any other run open there: no catch-up under it either
     here = midrun is not None and stay is None and mode != "on" and branch == midrun.get("branch")
     if standing and mode != "on" and (stay is not None or here) and rec.get("start_dirty") is None:
         return _midrun_kept(run, midrun, branch, lines.T["reason.land.no-snapshot"],
@@ -2692,12 +2731,12 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         return _landing_end(run, saved, d, stay, got, view)
     shown = _end_view(lines, keep, view, d["default"], specs, None, True)
     if mode == "on":
-        return _end_session(run, saved, d, branch, message, shown, boundary, catch=not standing)
+        return _end_session(run, saved, d, branch, message, shown, boundary, catch=not still)
     if here:  # §4 step 1's here form, in place of steps 2-4; None where its refusal sends the run on to them
         got = _here_end(run, saved, d, branch, message, view, boundary, standing, midrun)
         if got is not None:
             return got
-    if not standing:  # §4 step 2's catch-up, never while the open run stands on HEAD's branch (§3.5)
+    if not still:  # §4 step 2's catch-up, never while another run of the session is open on HEAD's branch (§3.5)
         pulled = catch_up(specs, d["default"], d["default_ref"], on_write=boundary)
         if pulled:
             run["pre"].append(pulled)
@@ -3052,8 +3091,8 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     that could not run after a lift's commit did is reported as end.session-not-run, that commit pushed. Just before the
     first of them the pending end_commit is saved (_landed_session reads it on --resume). A creation by any of them is
     the run's session_branch_created, saved at once; the last commit's sync, unsettled and stranded fill the
-    appends. Without <catch> -- a run typed mid-run whose open run still stands on HEAD's branch (§3.5) -- there is no
-    catch-up, which would move HEAD's branch under that run; the mode's commit is as always."""
+    appends. Without <catch> -- another run of the session open on HEAD's branch (§3.5) -- there is no catch-up, which
+    would move HEAD's branch under that run; the mode's commit is as always, and its push, which moves nothing here."""
     lines, specs = run["lines"], run["specs"]
     session_branch = saved["session_branch"]
 
@@ -3367,7 +3406,9 @@ def _replay_end(run, rec, branch, set_upstream, timed_out):
     """replay --for end: the replay of the commit end made and saved as end_commit at stage end-replay. A pending
     end_commit (no sha7: end stopped between staging and its commit) is end --resume's, and is refused. A commit §4
     step 1's landing made on <default> takes the landing's appends (_landing_append) and G1's landing form, and the
-    branch the run stands on is the stayed one, so the rejected row's remedy switches first."""
+    branch the run stands on is the stayed one, so the rejected row's remedy switches first. Where another run of the
+    session is open on <branch> by now and HEAD stands there, nothing is replayed and the row is the beside one, as the
+    end's own (_push_step) -- save under <timed_out>, whose replay can have moved the branch already."""
     lines = run["lines"]
     commit = rec.get("end_commit") or {}
     if rec.get("stage") != "end-replay" or not commit.get("sha7") or commit.get("branch") != branch:
@@ -3376,6 +3417,10 @@ def _replay_end(run, rec, branch, set_upstream, timed_out):
     run["commit"] = commit
     landing = commit.get("landing") if isinstance(commit.get("landing"), dict) else None
     stay = rec.get("stay") if landing else None
+    opened = None if timed_out else _open_there(run, branch)  # one can have been typed since end's push was rejected
+    if opened is not None:
+        view = _end_view(lines, rec, _view(rec), rec.get("default"), run["specs"], None, True)
+        return finish_end(run, "beside", _beside_line(run, rec, commit, opened), view, commit=commit, branch=branch)
     result, error, partial = _run_replay(run["specs"], branch, rec.get("register_rebuild"), set_upstream, timed_out)
     cls = classify_replay(result, error, partial, timed_out)
     f = _replay_facts(run, rec, cls, result, error, branch, (stay or {}).get("branch") or branch, False)
@@ -3765,7 +3810,7 @@ def open_runs_of(state, session, head, top, now, own=None):
 def end_protection(state, session, command, found, stamps):
     """§3.5's answer *Finished or abandoned*, given in the call of <command> that carries the stamps <stamps> (--ended)
     -- a first start's, a start --rerun's or --resume's before a move, a require-on-main --repair call's before row C's repair, a
-    branch-check --switch call's before its switch, or a handoff act call's before its move
+    branch-check call's before its switch or its fast-forward of the run's own branch, or a handoff act call's before its move
     (specs_git_handoff.others_open): for each (path, record) of <found>
     whose started <stamps> names, the run's protection ended, nothing deleted -- a record of this command at
     <command>.json parked, parked: true and protects: false (state.park), since a start of this command saves its own
@@ -4160,7 +4205,7 @@ def _moving_question(run, tid, target, ended, call):
 
 def _beside(run, head, top, now):
     """The runs open beside this one on HEAD's branch <head> (open_runs_of), its own record left out."""
-    own = run["record_path"] or run["state"].path(run["session"], run["command"])
+    own = run.get("record_path") or run["state"].path(run["session"], run["command"])
     return open_runs_of(run["state"], run["session"], head, top, now, own=own)
 
 

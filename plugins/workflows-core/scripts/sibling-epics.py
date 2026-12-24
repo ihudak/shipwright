@@ -11,12 +11,13 @@ It judges nothing: it finds passages, and an agent reads them.
 folders beside it, each by the key its carrier says, and a sibling's documents its design.md and its specification.md, or, where <ref> holds neither, its epic.md: an Epic not
 specified yet still says what it will do. A document is `merged` as <ref> holds it, and
 `branch` as an unmerged design/, spec/ or epics/ branch holds it, local or origin's: one that branch changed since it
-left <ref>, in a text <ref> never held. Those branches of origin are fetched first, best-effort. Everything is read as git objects, never from the working tree, the index or a
+left <ref>, in a text <ref> never held. Those branches of origin are fetched first, best-effort, and no ref is removed; one that
+origin then says it has no more is read by nothing. Everything is read as git objects, never from the working tree, the index or a
 checkout, by git-read.py's inert read, which runs no program the repository's configuration names; a symbolic link is no document.
 
 Writes into <dir> a copy of each document, names.json, shared.json, threats.json and index.json, and prints the last:
 {epic, ref, fetched, known, documents, found, files, left_out, unread}.
-- fetched: whether that fetch ran, null with no origin. known: what --since took as read.
+- fetched: whether that fetch ran and origin said which of those branches it has, null with no origin; where false, they are read as last fetched. known: what --since took as read.
 - documents: {key, name, state, branch, local, blob, repos, copy}, `local` where only this clone holds the branch so, `copy` being the text's file, `repos` the design's own `Repos` line.
 - found: how many entries each of the three files holds; files: where each stands; left_out: how many of each its limit
   left out; unread: documents, or whole branches, it could not read.
@@ -49,6 +50,15 @@ import sys
 import tempfile
 import time
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 TEXT = 600     # characters of one passage
 SHORT = 320    # of one that names a file
 NAMES = 160    # passages that name the Epic
@@ -56,7 +66,7 @@ SHARED = 80    # files both name
 PLACES = 3     # places a file is shown at, in each document
 THREATS = 400
 LARGEST = 4 * 1024 * 1024
-FETCH = 30      # seconds a fetch may take
+FETCH = 30      # seconds a fetch may take; what it leaves of them, and at least 5, is what the question after it may take
 
 
 class Stop(Exception):
@@ -173,9 +183,10 @@ def entries(root, ref, parent, own):
     return out
 
 
-def documents(root, sha, parent, own, folder):
+def documents(root, sha, parent, own, folder, heads=None):
     """(each document of a sibling: (key, name, state, branch, blob, local), merged ones first; the refs git could not list).
-    local: only this clone holds the branch in that state."""
+    local: only this clone holds the branch in that state. heads: the branches origin has, None where it did not say; a ref of
+    origin's whose branch it has no more is passed over."""
     unlisted = []
     held = entries(root, sha, parent, own)
     if held is None:
@@ -191,8 +202,10 @@ def documents(root, sha, parent, own, folder):
         short = re.sub(r"^refs/(?:heads|remotes/origin)/", "", ref)
         if not BRANCH_RE.match(short):
             continue
-        mine, theirs = ref.startswith("refs/heads/"), "refs/remotes/origin/" + short
-        if mine and git(root, "merge-base", "--is-ancestor", ref, theirs) is not None:
+        mine, theirs, there = ref.startswith("refs/heads/"), "refs/remotes/origin/" + short, heads is None or short in heads
+        if not mine and not there:
+            continue
+        if mine and there and git(root, "merge-base", "--is-ancestor", ref, theirs) is not None:
             continue  # origin's branch of that name holds all of it
         now = entries(root, ref, parent, own)
         if now is None:
@@ -329,20 +342,16 @@ def answered(text):
     return out
 
 
-def fetched(specs, cap=FETCH):
-    """Whether origin's design/, spec/ and epics/ branches were fetched now, one deleted there removed here: best-effort and
-    capped; None with no origin. The clone's own ssh settings hold; in a session of its own, nothing it starts can prompt in the terminal, and
-    at the cap all of it ends."""
-    if not (git(specs, "config", "--get", "remote.origin.url") or "").strip():
-        return None
+def ask_origin(specs, args, cap, out=subprocess.DEVNULL):
+    """Whether `git <args>`, a call at origin, exited 0 within <cap> seconds, its output in <out>. The clone's own ssh settings
+    hold; in a session of its own, nothing it starts can prompt in the terminal, and at the cap all of it ends."""
     env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(("GIT_SSH", "GIT_ASKPASS"))}, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     try:
-        p = subprocess.Popen(["git", "-C", specs, "fetch", "--quiet", "--prune", "--no-tags", "origin", *(FOUND_IN % (k, k) for k in ("design", "spec", "epics"))],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+        p = subprocess.Popen(["git", "-C", specs, *args], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
     except OSError:
         return False
     finally:
-        _INERT.clear()  # no read is made until this returns, and a hook the fetch runs can change the configuration
+        _INERT.clear()  # no read is made until this returns, and a hook the call runs can change the configuration
     for sent, wait in ((None, cap), (signal.SIGTERM, 5), (signal.SIGKILL, 5)):
         try:
             if sent:
@@ -359,6 +368,23 @@ def fetched(specs, cap=FETCH):
         except OSError:
             pass
     return p.returncode == 0
+
+
+def fetched(specs, cap=FETCH):
+    """(whether origin's design/, spec/ and epics/ branches were fetched now and origin then said which of them it has, None with no
+    origin; the names it has, or None where it did not say). No ref is removed here, whatever fetch.prune says: one whose branch origin
+    has deleted can be the last copy of it."""
+    if not (git(specs, "config", "--get", "remote.origin.url") or "").strip():
+        return None, None
+    end = time.monotonic() + cap
+    if not ask_origin(specs, ["fetch", "--quiet", "--no-prune", "--no-tags", "origin", *(FOUND_IN % (k, k) for k in ("design", "spec", "epics"))], cap):
+        return False, None
+    with tempfile.TemporaryFile() as said:
+        if not ask_origin(specs, ["ls-remote", "--heads", "origin", *("refs/heads/%s/*" % k for k in ("design", "spec", "epics"))], max(5, end - time.monotonic()), said):
+            return False, None
+        said.seek(0)
+        rows = said.read().decode("utf-8", "surrogateescape").splitlines()
+    return True, {r.partition("\t")[2][len("refs/heads/"):] for r in rows if "\trefs/heads/" in r}
 
 
 def collect(specs, ref, key, folder, out, draft, since):
@@ -399,9 +425,10 @@ def collect(specs, ref, key, folder, out, draft, since):
     whole = re.compile(r"(?:(?<![A-Za-z0-9_-])|(?<=EPIC-))%s(?![A-Za-z0-9_]|-\d)|(?<![A-Za-z0-9_-])%s(?![\w-])" % (re.escape(key), re.escape(folder.rpartition("/")[2])))
     out = os.path.realpath(out)
     res = {"names": [], "shared": [], "threats": []}
-    index = {"epic": key, "ref": sha, "fetched": fetched(specs), "known": sorted(known), "documents": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
+    now, heads = fetched(specs)
+    index = {"epic": key, "ref": sha, "fetched": now, "known": sorted(known), "documents": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
     shared, merged = {}, {}
-    listed, unlisted = documents(specs, sha, parent, key, folder)
+    listed, unlisted = documents(specs, sha, parent, key, folder, heads)
     index["unread"] = [{"key": None, "name": None, "state": "branch", "branch": b} for b in unlisted]
     for k, name, state, branch, blob, local in listed:
         if (k, name, blob) in known:
@@ -651,13 +678,34 @@ def selftest():
         check(o["fetched"] is False and len(o["names"]) == 1, "an origin out of reach: what was fetched before: %r" % o)
         check(o["threats"] == [] and all("local" in d for d in o["documents"]), "local is said: %r" % o["documents"])
         check(World(tmp, "no-origin", ME).run()["fetched"] is None, "no origin: nothing to fetch")
-        # a branch of origin's merged by squash and deleted there leaves nothing behind here
+        # a branch of origin's merged by squash and deleted there says nothing here, and its ref, maybe the last copy of it, stays
         x.git("remote", "set-url", "origin", far)
         subprocess.run(["git", "-C", y, "push", "-q", "origin", "HEAD:epics/ACME-1-06-x"], check=True)
         x.run()
         check(x.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/epics") != "", "epics/ is fetched")
         subprocess.run(["git", "-C", y, "push", "-q", "origin", ":epics/ACME-1-06-x", ":design/ACME-1-05-x"], check=True)
-        check(x.run()["documents"] == [], "a branch deleted at origin is gone here: %r" % x.run()["documents"])
+        x.git("config", "fetch.prune", "true")  # what the user's own configuration may say
+        o = x.run()
+        check(o["documents"] == [] and o["fetched"] is True, "a branch deleted at origin says nothing: %r" % o["documents"])
+        check(x.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/epics", "refs/remotes/origin/design").split() == ["refs/remotes/origin/design/ACME-1-05-x", "refs/remotes/origin/epics/ACME-1-06-x"], "and its ref stays")
+        x.git("branch", "--no-track", "design/ACME-1-05-x", "refs/remotes/origin/design/ACME-1-05-x")
+        o = x.run()
+        check([(d["branch"], d["local"]) for d in o["documents"]] == [("design/ACME-1-05-x", True)], "deleted at origin and held by a local branch: %r" % o["documents"])
+        x.git("remote", "set-url", "origin", os.path.join(tmp, "nowhere"))
+        o = x.run()
+        check(o["fetched"] is False and [(d["branch"], d["local"]) for d in o["documents"]] == [("origin/design/ACME-1-05-x", False)], "origin silent: as last fetched: %r" % o["documents"])
+        x.git("branch", "-D", "design/ACME-1-05-x")
+        # origin lets itself be fetched and then does not say what it has: read as last fetched, and said so
+        once, asked = os.path.join(tmp, "once"), os.path.join(tmp, "once.log")
+        with open(once, "w") as fh:
+            fh.write("#!/bin/sh\necho x >> '%s'\n[ \"$(wc -l < '%s')\" -eq 1 ] || exit 1\nexec git-upload-pack \"$@\"\n" % (asked, asked))
+        os.chmod(once, 0o755)
+        x.git("remote", "set-url", "origin", far), x.git("config", "remote.origin.uploadpack", once)
+        o = x.run()
+        with open(asked) as fh:
+            check(fh.read() == "x\nx\n", "one fetch and one question")
+        check(o["fetched"] is False and [d["branch"] for d in o["documents"]] == ["origin/design/ACME-1-05-x"], "origin does not say what it has: %r" % o["documents"])
+        x.git("config", "--unset", "remote.origin.uploadpack")
         # the clone's own ssh settings, and a transport that hangs
         shim, said = os.path.join(tmp, "own-ssh"), os.path.join(tmp, "own-ssh.log")
         with open(shim, "w") as fh:
@@ -665,7 +713,7 @@ def selftest():
         os.chmod(shim, 0o755)
         x.git("remote", "set-url", "origin", "git@git.example.com:acme/specs.git"), x.git("config", "core.sshCommand", shim)
         t0 = time.monotonic()
-        got = fetched(x.root, 2)
+        got = fetched(x.root, 2)[0]
         check(got is False and os.path.exists(said) and time.monotonic() - t0 < 20, "core.sshCommand is used, and capped: %r" % got)
         with open(said + ".pid") as fh:
             pid = int(fh.read())

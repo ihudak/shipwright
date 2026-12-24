@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.143.0] — 2026-12-24
+## [1.147.0] — 2026-12-24
 
-With `dev-workflows` 4.79.0, `docs-workflows` 1.63.0, `product-workflows` 3.110.5 and `security-workflows` 0.14.3. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.81.0, `docs-workflows` 1.64.0, `product-workflows` 3.112.2 and `security-workflows` 0.15.2. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -35,6 +35,90 @@ With `dev-workflows` 4.79.0, `docs-workflows` 1.63.0, `product-workflows` 3.110.
 - **A pull, a merge or a switch that breaks off half way no longer costs you a file you saved meanwhile.** Every command puts back then what git left undone. Where git had taken a folder away and you had made a file of its name, bringing the folder's files back removed yours. The same happened where a push of session files was refused and moving your branch onto `origin`'s broke off: a file you saved meanwhile got its old text back, or was removed. A version you had staged meanwhile could be unstaged, and an executable bit you had set taken off. A path is written or removed now only while what git left still stands there; anything else stays as it is, and the run names the first such path and counts the rest (`/workflows-core:after-merge` names more of them).
 - **Where a pull or a switch breaks off after git wrote many files, a run takes them back in seconds.** It asked git about each file on its own, so with some 300 files its minute was over first, and all of them were left as they were.
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the new skill that records a branch.
+
+## [1.146.1] — 2026-12-24
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: update, and then change each password that stands in a command line of your git configuration and that a run has shown you**, since the session's transcript holds it. Such a line is a filter's (`filter.<name>.clean`, `smudge` or `process`), a credential helper's, `core.sshCommand`, `core.fsmonitor`, `gpg.ssh.defaultKeyCommand`, or a remote's `receivepack` or `uploadpack`. From 1.25.0 on, where such a program could not be started or failed, a message of a run could hold the whole line, or what the program said of its key. 1.134.0, 1.134.3 and 1.135.0 each closed a part of this for filters.
+
+### Changed
+
+- **Of what a git call prints, a run now shows only what is known to be safe.** That is git's own messages, as git records them for these calls, with `'...'` for a command line one quotes; ssh's, a forge's and gpg's usual messages, such as `Permission denied (publickey).`; what your hook says; the refs a push did not move; and, where no other program failed in the call, any other `remote:` line of the server's and git's hints. The reason beside a ref is shown where it is a usual one, such as `fetch first` or `pre-receive hook declined`, or where no other program failed. What any other program says is not shown, save as said below. Where git could not find or run a filter, a credential helper or an ssh command, the run says that itself, with the program's name where the line is a simple one; save an ssh command named `ssh`, `plink` or `tortoiseplink`, or one whose kind `ssh.variant` gives, since git asks such a one nothing first: there git's own `Could not read from remote repository.` is all there is.
+- **A hook's words are left out where they could be another program's**: a line that repeats a word of a command line git ran in the call; a shell's message that a command was not found or not run, with what stands ahead of it, save one about the hook's own file; and all of them, with a line that says so, where another program ran and failed in the same call, or could not be started and its command line holds a shell variable, where a git that your hook started without git's environment reports that a program failed, and where git's record breaks off. **What stays possible**: a hook that prints a password in another form than the command line has it, or one that is also the name of a file in the repository; a hook whose own git, started without git's environment, ran such a program and did not report in English that it failed; beside a hook, or on git's standard output, the words of a program that works; beside a hook, those of one that ends with 127 or 126, the exit codes of one that was not found or could not be run, and a piece of a password that git cut in two, as it does with a message at 4,095 bytes; a password in one of the usual messages, in the place of a part that varies there: a host, a user, a login method, a path, a repository or its owner, a kind of key, a signing key's name or a git command's; what a remote helper that is not git's own says, where git repeats it in a message of its own; and what `gh` prints when a call of it fails, of which addresses alone are cleaned.
+- Where git keeps no record, before 2.22 or with no temporary folder to write to, and for calls that only read, a line is taken for git's by its first word, `fatal:` or `error:` say, and of the other lines only the usual messages above and the refs a push did not move are shown, nothing of what a push prints on its standard output, where a hook can write. A program, or a hook, that begins its message so, and repeats a password there, is not caught, nor is a command line of 4,095 bytes or more that a signal ended.
+- git writes the record through `GIT_TRACE2_EVENT`, so where you send those events somewhere yourself, these calls' do not arrive there. The record is in a folder only you can read and is removed when the call ends. A run that is killed (SIGKILL) leaves it until a later run removes it. Where git starts its own file-system monitor in such a call, the run starts that once more, without the record.
+
+## [1.146.0] — 2026-12-24
+
+Known defects, batch K5. With `dev-workflows` 4.80.1, `product-workflows` 3.112.1, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` the command every plugin finds a clone's name by printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `code-scanner`, the architecture links and the look at a GitLab `origin` had the same fault. **If a clone of yours has such an `origin`, look for the token** in what the runs committed to your specs and architecture repositories (`implementation.md`'s `repo:`, a follow-up's `repository`, an ADR's `Origin` line, the name of a security register's folder), and rotate it.
+
+### Fixed
+
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a lineage check, a list of changed files or a merge request then showed the name wrong, or the script ended with an error. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+- **A scan no longer asks about a clone where the only uncommitted change is a walkthrough or a capture record**, and *Stash changes* leaves such a file where it stands. In a repository that holds the code and its documentation, these files are what a person answered in `/docs-verify` or `/docs-capture`; the stash took them out of sight, and the next run asked for all of it again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, a run reads `origin`'s branch** where it looks for the branch of a unit and brings it up to date. git takes the short name for the tag there.
+
+## [1.145.0] — 2026-12-24
+
+With `dev-workflows` 4.80.0 and `product-workflows` 3.112.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **A departure from an architecture Rule has one recorded form in every document**: a plain line, a decision and no open question. The checkbox form of older specifications is still read. In `/design`, `/specify` and `/update-spec` it is written only on your answer to one question, whose words stand in the same place (D3-2, question 14).
+- **The routing policy asks a report for the class, the reason and the models**, no longer for a verdict on each item of the review checklist. No reviewer ever returned those (D1-6, question 19).
+
+### Fixed
+
+- The read of a design against its Rules counts a departure the specification records, so `/design` does not ask you about it again (review of D3-2).
+- The rules for questions say that `/fix` asks about a finding its fixer sets aside at once (D2-8).
+
+## [1.144.0] — 2026-12-24
+
+Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
+
+### Changed
+
+- **A run that stands on its own open branch sees what was pushed to it since.** The branch check asks `origin` for that branch too, once a run, and brings yours up to `origin`'s copy where a fast-forward does it. It says so in one line and asks nothing. Until now the run worked on the older document, and its push was refused at the end. Where each copy holds commits the other lacks, or git would write over a file of yours, the run stops before its work and names what to do; where `origin` does not answer, it goes on from yours and says so. It asks first only where another command of the session is open on that branch. A re-run waits one connection longer, about 2 seconds, or two in a partial clone.
+- **A command that ends while another one you typed later is still open there moves nothing under it.** It commits its session files, pulls nothing and pushes nothing, and its `Specs repo:` line names the open command. The commit goes out with the next push of that branch: the open command's own end, where it commits there too, or a later start. Where `origin` refused that branch before, the line says that nothing pushes it. Until now that end could bring a colleague's commits into the files under the open command. In session-branch mode the push goes to your session branch, as before.
+- **Looking up one section of `phase-handoff` reads that section and not the whole file.** The generated files name each section's lines, `scripts/reference-parts.py` keeps them right, and a lookup reads about 12,000 bytes for §3.2 where it read 271,000, or 500,000 outside the phase that runs the gate. A run that executes an entry point by hand still reads its file whole. The request says which it is: a second word names an entry point.
+
+### Fixed
+
+- **An open branch of the same document under a suffix is found although the plain name is free.** Where `spec/<KEY>-<slug>` was merged and is gone, and `spec/<KEY>-<slug>-2` is open, a run now asks about `-2`, and its handoff joins that pull request. It opened a second one beside it before. Past a free name only a branch counts that changed something under the document's folder and that `origin` still has, so somebody's `…-2025` is left alone. The handoff's line then says that it used the open branch, not that the plain name was taken.
+- **The branch check names a submodule its update leaves behind**, where `submodule.recurse` is set, with the command that brings it up. It ran without a word before. The run does not make that call itself, since git writes over an ignored file in the submodule there.
+
+## [1.143.0] — 2026-12-24
+
+With `product-workflows` 3.111.0, `dev-workflows` 4.79.0 and `security-workflows` 0.15.0: install the four together, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "design A" are explained too.
+
+### Changed
+
+- **An open question in a PRD is one `- [ ]` line in every profile.** Raising or settling one no longer makes later documents ask about a changed PRD. The first run that rewrites an older PRD's section makes them ask once (P7-15, question 13).
+- **A user story of a BRD slice's PRD carries a `Traces to:` line**, the check before the review names each requirement no such line accounts for, and the comparison of documents reads past the line (P7-1).
+- **A PRD, specification or design that waits on its own open branch is not taken for a half-written one**, however old it is. A half-written one committed over a finished one is (P7-3).
+- **A finding marked as about to change loses the mark also where the other BRD's customer has dropped or put off everything the naming decision was taken on**, unless that decision was taken with their word in view. Until now only the decision's release did that. Every rule that waits for it then waits no longer (review of the join).
+- **Ticking a follow-up says that its fix was committed, never that the defect is gone.** The follow-up rules and the format of the security register say who ticks one, and when a fix is asked for again (D4-1, S1-2, question 15).
+- The rules for the customer's agent ask for a review row only on the requirements a package puts for review, and never propose agreement to one that will not be built (design A).
+- The BRD route's next steps hold the PRD back while a customer's "no" is unsettled, and name `/create-prd` for a half-written PRD. The next steps after `/update-prd`, `/update-spec` and `/create-ard` name the run on each Epic concerned (P6-3, P7-3, P8-1).
+- The architecture references hold the rules behind the tests before the approvals, the packages those tests run with, and the numbering of ADRs (P11-2, P11-6, final review).
+- Where a unit's branch is found gone from the remote, the removed reference's commit is printed with the command that brings the branch back (review of the join).
+
+### Fixed
+
+- The grounding format says how the second check's result follows from the two verdicts (P3-1).
+- The fetches `/design` and `/specify` make for the other Epics delete no branch reference in your clone, and a branch the remote has deleted is passed over (review of the join).
+- The rules for branch names say that `/vuln` asks one question for all its CVEs and never adds a suffix (D5-14, D5-15).
+- `phase-handoff` says what the commands do with a half-written PRD, what `/create-prd` is made from on a BRD slice, which files never travel to the customer, and when `/brd-split` can give an empty slice a requirement (P7-1, P7-3, review of the join).
+- `components` and `document-lineage` name who confirms an ARD's components, and what an Epic is drafted from (P8-2, P8-26).
 
 ## [1.142.0] — 2026-12-24
 

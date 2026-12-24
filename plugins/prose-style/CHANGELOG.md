@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.10.1 — 2026-12-24
+
+Needs nothing from the other plugins' releases. Not run live.
+
+### Fixed
+
+- **`/prose-review-pr` compares with `origin`'s branch also beside a tag, or a branch of yours, named `origin/<name>`.** git takes the short name for the tag there, so the review could cover other changes than the pull request's.
+
+## 0.10.0 — 2026-12-24
+
+Needs nothing from the other plugins' releases. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" is explained too.
+
+### Changed
+
+- **`/prose-style-refresh` drops nothing of yours without asking.** Where your overlay holds what no source states, a rule or only a severity, an exception or a note of one, it lists each and asks. Keeping them is recommended. `--dry-run` prints the same list (Q1-4, question 21).
+- **What you keep is asked about once.** A new file, `kept.yml` in your rules folder, records it. Commit it with your rules, and the answers hold for everyone who shares them. You are asked again only when you edit the rule or your style guide says something new of it (review of Q1).
+- **`/prose-review-pr` asks you for the branch when neither the git host nor a commit knows the number you give.** It used to review a branch because its name held the digits, such as `fix/b142` for 42 (Q1-3, question 20).
+- `/prose-review-pr` takes `#42` as well as `42`, and a branch named `42`. For a branch that is already merged it says so, and no longer that no documentation was changed (review of Q1).
+
+### Fixed
+
+- **A page `/prose-style-refresh` cannot read, or a one-off `--source` on one subject, no longer empties the other files of your overlay.** A file is written only where all its sources were read and state a rule for it (Q1-4).
+- `/prose-review-pr` reads the default branch from the host, so a renamed one is found, and its fetches delete no branch reference in your clone (review of the join).
+
 ## 0.9.0 — 2026-12-24
 
 ### Security

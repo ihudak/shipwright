@@ -26,7 +26,7 @@ For writing child Epic drafts from a PRD, use the pipeline plugin's `/product-wo
 
 ## How it runs
 
-`/document` has **34 `## Phase` headings — more than any other command in the family** (the pipeline plugin's `/product-workflows:epics`, the next-largest, has 24). Almost all of that comes from running two pipelines under one name: 23 phases belong to keyed mode, 11 to direct mode, each numbered from its own Phase 0. A 34-node diagram would not be a diagram, it would be the file, so the graph below shows the shape a reader actually navigates — the mode split, then each mode's own phases collapsed into the steps a reader experiences as one decision or one unit of work.
+`/document` has **34 `## Phase` headings — more than any other command in the family** (the pipeline plugin's `/product-workflows:epics`, the next-largest, has 25). Almost all of that comes from running two pipelines under one name: 23 phases belong to keyed mode, 11 to direct mode, each numbered from its own Phase 0. A 34-node diagram would not be a diagram, it would be the file, so the graph below shows the shape a reader actually navigates — the mode split, then each mode's own phases collapsed into the steps a reader experiences as one decision or one unit of work.
 
 ```mermaid
 flowchart TD
@@ -139,7 +139,7 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 | The plan | every run | Approve it, change it, or cancel. |
 | Which clone | a repository has several clones | Use the preferred one (recommended), or name another. |
 | A repository has no clone | the work names a repository the run cannot find | Mount it and have the run look again (recommended), give its path, or go on without its changes. |
-| A code clone has uncommitted changes | the clone was to be switched and pulled | *Stash* **puts them away, and only you bring them back**: the report gives the commands. Or read the clone as it stands, or skip it. |
+| A code clone has uncommitted changes, other than a walkthrough or a capture's record | the clone was to be switched and pulled | *Stash* **puts them away, and only you bring them back**: the report gives the commands. Or read the clone as it stands, or skip it. |
 | A code clone could not be refreshed | a fetch or a pull failed | Go on with what the clone holds, or skip that repository. |
 | A read-only clone is old | what it holds is more than 14 days old, or its checkout is ahead of its branch | Go on with it, or cancel and refresh it where it can be written. |
 | No commit could be read | every commit the work names is missing here | Go on from the PRD alone (recommended), or cancel. |
@@ -176,7 +176,7 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 
 ## Gates
 
-**`docs-style-checker` is mandatory in both modes** and dispatched unconditionally — the orchestrator never skips it on its own judgement of which linters are installed. It runs the repo's primary linter (Vale or equivalent) and `prose-style-checker` as a complementary semantic pass, merging both finding sets. `doc-fixer` gets one pass at the findings of severity `BLOCKER` and `MAJOR`; a smaller one is never sent to it, nor asked about: the report names each one left, by its file, line and rule. `prose-style` is a declared dependency, so the complementary pass has no absent case — it is also what carries the check on a repository that configures no linter of its own.
+**`docs-style-checker` is mandatory in both modes** and dispatched unconditionally — the orchestrator never skips it on its own judgement of which linters are installed. It runs the repo's primary linter (Vale or equivalent) and `prose-style-checker` as a complementary semantic pass, merging both finding sets. A lint script that rewrites files, or that it cannot tell from one, is not run, and the ledger names it where no other linter gave a result. `doc-fixer` gets one pass at the findings of severity `BLOCKER` and `MAJOR`; a smaller one is never sent to it, nor asked about: the report names each one left, by its file, line and rule. `prose-style` is a declared dependency, so the complementary pass has no absent case — it is also what carries the check on a repository that configures no linter of its own.
 
 Every gate's outcome is recorded in a run-scoped gate ledger with six possible outcomes — `RAN`, `DEGRADED`, `FAILED`, `UNAVAILABLE`, `SKIPPED_BY_USER`, `NOT_APPLICABLE` — and no outcome is orchestrator-assignable to mean "I decided this wasn't necessary": `UNAVAILABLE` must be converted to one of the other five before the run proceeds, `SKIPPED_BY_USER` must carry the user's decision verbatim, and `NOT_APPLICABLE` must name the unmet precondition. **Every gate in the registry appends its row when that gate completes; a missing row, an unconverted `UNAVAILABLE`, or an unattributed skip is a `doc-reviewer` BLOCKER.** keyed mode's registry has seven gate ids:
 

@@ -105,9 +105,16 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   them. With `--sort-existing` it names each seed file it writes over, too. Only a read that finds no
   requirement at all leaves the ledger as it was.
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
-  you what it found. Where anything lies outside the document's own folder it asks whether to capture
-  it; where anything is neither markdown nor an image it asks you to convert it first
-  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop*), because nothing reads such a file. A run then
+  you what it found. Where the text holds a path of the machine it was converted on — your home folder with your login
+  name in it, a `file:` address, a picture linked by its full path — it asks first whether to stop and convert again
+  (`BRD_INTAKE_MACHINE_PATHS`), since the document is never edited afterwards and your customer receives it as it is. A path your customer's own document holds, a link to a share of theirs for example, is still there after a new conversion: go on with it.
+  It recommends converting only where every such link still leads to a file on your machine, which shows that the path is yours.
+  A `/home/app` in a sentence about your customer's servers is not taken for one. Where anything lies outside the document's own folder it asks whether to capture
+  it. Where a linked file is neither markdown nor an image, or the text refers to a picture that is in no file the run
+  can read, it names each and recommends stopping to convert it or write it out
+  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop and convert*), because nothing would read it. You can go on instead, recording that
+  none of them carries an obligation, or that nobody has checked them. Either way, each package [`/brd-package`](brd-package.md)
+  builds from this BRD names such a picture to your customer and asks what it requires. A run then
   asks you to confirm: *Proceed with <folder>*, which it recommends, *Use a different key or path*,
   or *Cancel*. *Use a different key or path* asks for the other one, ends the run and prints the
   command to type with it.
@@ -116,11 +123,11 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   immutable the moment it is intaken, and every `[BR#n]` this run writes anchors into it, so an
   unchecked machine conversion must never silently become the record of what the customer asked
   for. Converting is the operator's own step, done where the result can be checked against the
-  original. A source that is a symbolic link stops the run with
+  original; for a Word document the stop prints the `pandoc` command that keeps its pictures. A source that is a symbolic link stops the run with
   `BRD_INTAKE_SOURCE_NOT_A_FILE`: the document is captured only as the file it is, never through a
   link. **Its pictures must be image files the markdown links**, since those are the ones the run
   transcribes: a conversion that writes no picture files, or that writes the pictures into the text
-  itself, leaves them unread. For a Word document,
+  itself, leaves them unread, as does a picture on the web, and the run says so before it copies anything. For a Word document,
   `pandoc orders.docx -t gfm --extract-media=. -o orders-brd.md` writes the pictures out beside the
   text and links them.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
@@ -294,9 +301,13 @@ branch and names the next command.
   shown the text it is checked against, one obligation to a quote and as many quotes as the item
   binds; each is checked against the source word for word and becomes a row of its own. A quote the
   source does not hold is never written through: the item's question comes back with it, so you can
-  quote again, record that it holds nothing, or stop. Every account is kept in the inventory — an
+  quote again, record that it holds nothing, or stop. **A picture the run could not read has nothing to
+  quote**, so its question tells you to open it, recommends no answer, and offers *They hold no
+  obligation*, *Not checked* or *Cancel*. *Not checked* keeps it from passing for a picture that requires
+  nothing: the final report names it, each later intake asks about it again, and the prompt `/brd-package`
+  builds puts it to your customer. What you type about a picture stands beside it in a file your customer receives. Every account is kept in the inventory — an
   image's also shown on its line in the figures file — so a re-run over an unchanged file does not
-  ask about the same section or image again, while a changed file's accounts, and that of an image read for the first time, are asked afresh. On a
+  ask about the same section or image again, while a changed file's accounts, and that of an image read for the first time or recorded *not checked*, are asked afresh. On a
   first intake the rows are numbered once, after the last read and any row a quote added, in reading
   order. **Section granularity is
   the point and was measured**: real BRDs carry fifty or sixty headings under about fifteen

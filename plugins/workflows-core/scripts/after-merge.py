@@ -242,6 +242,15 @@ import tempfile
 import threading
 import time
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 _LOADED = {}
 
@@ -1132,7 +1141,7 @@ def _still_recorded(op, item):
 def _said(sg, r):
     """Why the git call <r> failed, as one line (forge.py's git_said, which leaves out each command git or a shell names),
     without what session-branch.py's git puts before git's words where it could not take a switch back: _half_made says it."""
-    return _fo().git_said(sg, getattr(r, "gits", r.stderr)) or "git exited %d" % r.returncode
+    return _fo().git_said(sg, getattr(r, "gits", r).stderr) or "git exited %d" % r.returncode
 
 
 def _count(sg, root, tips, *known):

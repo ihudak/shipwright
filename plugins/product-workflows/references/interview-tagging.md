@@ -16,7 +16,7 @@ once in `workflows-core:grounding-format` §3 — cited here, not restated; requ
 test to a question already routed, and by `commands/brd-package.md`, which routes the `[C]` questions
 into the customer review prompt and reads §5's round vocabulary at its gate, and by
 `commands/brd-reconcile.md`, which writes §5's terminal disposition *answered by the customer* when
-an operator confirms a returned answer, or an answer the customer already gave in a contract document (`references/decision-register-format.md` §10), or where the question has stopped applying — a record it put again since withdrawn, or every requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own — no answer frozen against it and no `Re-puts:` line — the only command that closes a held `[C]` while it is a `[C]`; the one other way a round holding a `[C]` closes is `commands/brd-interview.md` re-tagging that `[C]` `[V]` under §3, before any package has carried it, where a delivery-team answer shows it was the delivery team's to decide all along.
+an operator confirms a returned answer, or an answer the customer already gave in a contract document (`references/decision-register-format.md` §10), or where the question has stopped applying — a record it put again since withdrawn, or every requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own — no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer — the only command that closes a held `[C]` while it is a `[C]`; the one other way a round holding a `[C]` closes is `commands/brd-interview.md` re-tagging that `[C]` `[V]` under §3, before any package has carried it, where a delivery-team answer shows it was the delivery team's to decide all along.
 `commands/create-prd.md` applies §2's test outside any round, to triage a gap its grill could not
 close by who could settle it, and `agents/customer-review-reader.md` cites §2 for why an escalated
 `[SR#n]` reaches the customer under its own id rather than as a `[C]`.
@@ -232,7 +232,7 @@ questions are typically the tedious ones, and the rule exists to resist exactly 
 leave them. A round with an outstanding `[C]` stays open until that answer comes back through the
 package, or until `commands/brd-reconcile.md`'s contract mode records an answer the customer already gave in a contract document (`references/decision-register-format.md` §10), or until its question stops applying — the record it put again withdrawn, or every
 requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own —
-no answer frozen against it and no `Re-puts:` line — or until, before any package has carried it, a
+no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
 under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
 the round finished around them.
@@ -244,13 +244,13 @@ asking a customer the same question twice is not an inefficiency, it is an invit
 answer, and two customer answers to one question is a contradiction the decision register has no way
 to resolve — one `[CD#n]` record holds one `chosen` (`references/decision-register-format.md` §1).
 A `[C]` closed *answered by the customer* with nothing frozen, because every requirement defect it
-carried was withdrawn, is held for the customer again — its round open again — where
-`commands/brd-reconcile.md` puts one of those defects back (its *Put back a withdrawal no answer
+carried, or every requirement it asks about, was withdrawn, is held for the customer again — its round open
+again — where `commands/brd-reconcile.md` puts one of those back (its *Put back a withdrawal no answer
 still stands on*); that asks no question twice, since no `[CD#n]` answers it, and the answer the next
 package fetches is the first the register records for it.
 
-**Round numbers are permanent and contiguous, and every decision records the round that produced
-it.** That is what makes it answerable later what was known at the time a position was taken — a
+**Round numbers are permanent and contiguous, and every decision that came from a round records it**
+(`references/decision-register-format.md` §1, `round`). That is what makes it answerable later what was known at the time a position was taken — a
 decision from round 1 was taken without anything round 2 discovered, and saying so requires the
 round number to still be there.
 

@@ -61,11 +61,10 @@ is one Read for every caller, and the model never assembles the always part itse
 
 AN ENTRY-POINT FILE is a second, narrower mechanism, for a reference that does NOT load by part:
 one entry point gets a generated file holding that entry point and the sections it needs. It
-has no rule index and no citation placement: every other request means the whole file, and so does
-every citation but one of a section the file holds, which the loader serves from the file -- from its
-text wherever a read of it, or of the whole reference, made in the run is in the conversation, and
-otherwise by reading it inside a `##` section that requests the entry point and the whole reference
-anywhere else (OUT-OF-FILE CITATIONS, below). A declaration
+has no rule index and no citation placement: every other request means the whole reference, and so does
+every citation but one of a section such a file holds, which the loader looks up -- from the text of any read
+made in the run that holds it, and otherwise by reading that section's lines of the file, and no others,
+wherever the citation stands (OUT-OF-FILE CITATIONS, below). A declaration
 block directly after the H1 line names each such entry
 point, and region markers select the lines its file holds:
 
@@ -100,10 +99,14 @@ plugins/workflows-core/reference-parts/<ref>/<entry>.md for each entry point: th
 and the `${CLAUDE_PLUGIN_ROOT}` sentence a part file carries; the title `# <H1> — entry point
 <entry>`; under it the line `This file holds entry point `check-it` of `gamma`: §1 and §3, and
 in part §4.0 ("never infer"). Any other section is in the whole reference: `Skill(skill:
-"workflows-core:reference", args: "gamma")`. This file is <N> lines long.` -- each list in
-source order, phrases as declared, <N> the generated file's own line count, so a run reading it in
-ranges knows where it ends; then the regions' text in source order. check-parts' byte-for-byte
-freshness compare covers the count. Its deletion of every file no declaration
+"workflows-core:reference", args: "gamma")`. A lookup of one section reads its lines alone: §1 13-16,
+§3 18-32, §3.1 20-22, §3.2 24-32 and §4.0 34-36. This file is <N> lines long.` -- each list in
+source order, phrases as declared; the lines of each § the file holds, whole or in part, and of each § under
+it, first to last in the generated file, a parent's holding its subsections'; <N> the generated file's own line
+count, so a run reading it in ranges knows where it ends; then the regions' text in source order. The lines are
+read off the source line each generated one came from, so a section whose heading no region holds has its own
+too. check-parts' byte-for-byte freshness compare covers the lines and the count, and the selftest holds the
+lines against the source by its headings alone (_ranges_hold). Its deletion of every file no declaration
 produces counts these files as produced.
 
 A SKILL FILE is the third kind, for a skill that reads a part of a reference whole in one Read: a
@@ -229,32 +232,29 @@ part a citation is placed on; `--verbose` lists each whole citation as
 OUT-OF-FILE CITATIONS. Where an entry point is declared, check-citations holds the files it scans to
 what the loader serves from that entry point's file. The unit is a `##` section -- from a `##` heading
 outside a fenced block to the next heading of level 1 or 2 -- whose text requests a declared entry
-point, `args: "<ref> <entry>"`. There the loader serves a citation of a section the file holds from
-the file, before the request or after it, and reads the whole reference for any other; so each
+point, `args: "<ref> <entry>"`. The loader looks a citation of a section some entry point's file holds up
+in that file, wherever the citation stands, and reads the whole reference for any other; so each
 sentence of that section citing <ref> -- a `workflows-core:<ref>` token, a loader call or a path -- or
 carrying a § reference that belongs to a citation of <ref>, by the rule above, is judged by its own
-numbered § references of <ref>. Each passes where it lies under a § the entry holds whole, or is a §
-held in part and the sentence holds one of that section's phrases, each normalised as a rule name is --
-the entry being the section's own, or one the file requested in an earlier section, whose file is in
-the conversation by then -- or, for an entry point routed to a skill, whose request reads no file, is read
-for that citation, as the loader's entry-point rules say;
+numbered § references of <ref>. Each passes where it lies under a § some declared entry point's file holds
+whole, or is a § held in part and the sentence holds one of that section's phrases, each normalised as a rule
+name is;
 any other fails, `ERROR <file>:<line>: cites workflows-core:<ref> §<n>, which the <entry> file does not
-hold, in a section that reads only that file -- ...`. A sentence citing <ref> by no § reference of it,
+hold, in a section that reads only that file -- ...`, every declared entry point named. A sentence citing <ref> by no § reference of it,
 with no request of the entry point among its calls, cites no section and fails the same way, `with no
 section` for `§<n>`. A whole load of <ref> at or before the sentence in its section holds every §:
-`args: "<ref>"`, or a request of an entry point that has no file of its own, which the loader answers
+`args: "<ref>"`, save in a sentence that names a § of <ref>, by the nearest name of a reference before it, each it
+names held by an entry point's file, and does not say *whole* within 60 characters before the call or in *the whole
+reference* right after it, which the loader reads as a lookup of that section, or a request of an entry point that has no file of its own, which the loader answers
 with the whole reference -- a sentence's calls are one load in any order, and a load after the sentence
 holds nothing. Before the first `##` section requesting an entry point in its file, a sentence citing
-<ref> by a token, a path or a call other than that request fails whatever § it names, unless its own
-calls load the whole reference: a run loads the whole reference there, ahead of the request, and the
-file then saves nothing. A § reference in a sentence citing nothing is not read there, since the
-citation it leans on is. After the first section requesting an entry point, the file's text is in the
-conversation -- or, for an entry point routed to a skill, whose request reads no file, the loader's
-entry-point rules have a citation of a section it holds read it there -- so the loader serves such a
-citation from that file, as a lookup, and reads the whole reference for any other: so, outside every section requesting it and until the
+<ref> by a token, a path or a call other than that request is judged the same way and fails `..., before the
+first `##` section requesting `<ref> <entry>`, so a run loads the whole reference ahead of that request -- ...`,
+unless its own calls load the whole reference: the entry point's file then saves nothing. A § reference in a
+sentence citing nothing is not read there, since the citation it leans on is. After the first section requesting
+an entry point, outside every section requesting it and until the
 file's first whole load of <ref> -- the first sentence whose calls load it whole, by the forms above --
-each sentence citing <ref> is judged as one inside a requesting section is, against every entry point
-the file has already requested, and fails `ERROR <file>:<line>: cites workflows-core:<ref> §<n>, which
+each sentence citing <ref> is judged as one inside a requesting section is, and fails `ERROR <file>:<line>: cites workflows-core:<ref> §<n>, which
 the <entry> file does not hold, after the first `##` section requesting `<ref> <entry>` and before any
 load of the whole reference in this file, so a run loads the whole reference here -- ...`, or `with no
 section`, where it cites a section the file does not hold or none; that first whole load's own sentence
@@ -609,6 +609,7 @@ class EntryRef(Source):
     def __init__(self, name, rel, lines):
         super().__init__(name, rel)
         self.lines = lines
+        self.extent = {}     # § number -> its (first, last) source lines (section_extents)
         self.entries = {}    # entry -> EntryDecl, declaration order
         self.skills = {}     # skill file name -> EntryDecl, declaration order
 
@@ -980,6 +981,19 @@ def parse_entry_source(root: Path, path: Path):
                 num = HEADING_NUMBER.match(h.group(2))
                 heads.append((n, len(h.group(1)), num and num.group(1)))
     extent, points = section_extents(heads, len(lines)), entry_points(path)
+    ref.extent = extent
+    # A numbered heading inside a numbered section, deeper than its own and not numbered under it, would end the section
+    # there for every line its files' lines name, though it reads as a part of it.
+    inside = []   # (level, §) of each numbered section still open
+    for n, level, num in heads:
+        while inside and inside[-1][0] >= level:
+            inside.pop()
+        cut = next((sec for _, sec in reversed(inside) if not num.startswith(sec + ".")), None) if num else None
+        if cut:
+            ref.err(n, "a heading numbered %s inside §%s ends that section here, for its lines and for what holds it -- "
+                       "number it under §%s, or word it without a number" % (num, cut, cut))
+        elif num:
+            inside.append((level, num))
 
     # The text before the first numbered heading, which no § names: whether a region of each entry
     # holds any of it.
@@ -1147,12 +1161,16 @@ def text_of(ref, parts):
 
 
 def joined(regions):
+    return laid(regions)[0]
+
+
+def laid(regions):
     """The text of regions, each (first line number, [lines]), in source order: each trimmed of its
     blank edge lines, and one blank line between two -- save two regions that touch, where a closing
     marker and an opening one are all that lies between their text, which one region cut in two there
     held as one line break; so a region split at a line that is no blank line, as a list item is, reads
-    as it did before the split."""
-    out, last = "", None
+    as it did before the split. And {source line number: its line in that text, the first being 0}."""
+    out, last, at = "", None, {}
     for first, lines in sorted(regions):
         lo, hi = 0, len(lines)
         while lo < hi and not lines[lo].strip():
@@ -1162,9 +1180,11 @@ def joined(regions):
         if lo < hi:
             if last is not None:
                 out += "\n" if first + lo - last == 3 else "\n\n"
+            start = out.count("\n")
+            at.update((first + k, start + k - lo) for k in range(lo, hi))
             out += "\n".join(lines[lo:hi])
             last = first + hi - 1
-    return out
+    return out, at
 
 
 def header(ref):
@@ -1269,12 +1289,31 @@ def held_text(decl, opening=False):
     return text
 
 
-def entry_line(ref, entry, decl, count):
-    """The line under an entry-point file's title: held_text, the whole reference's load, and the file's
-    own line count, so a run reading it in ranges knows where it ends without `wc -l`."""
+def entry_line(ref, entry, decl, ranges, count):
+    """The line under an entry-point file's title: held_text, the whole reference's load, the lines each
+    section it holds stands on in the file, <ranges> (section_ranges), and the file's own line count, so a run
+    reading it in ranges knows where it ends without `wc -l`."""
     return "This file holds entry point `%s` of `%s`: %s. Any other section is in the whole reference: " \
-           "`Skill(skill: \"%s\", args: \"%s\")`. This file is %d lines long." \
-           % (entry, ref.name, held_text(decl), LOADER_SKILL, ref.name, count)
+           "`Skill(skill: \"%s\", args: \"%s\")`. A lookup of one section reads its lines alone: %s. " \
+           "This file is %d lines long." \
+           % (entry, ref.name, held_text(decl), LOADER_SKILL, ref.name,
+              either(["§%s %d-%d" % (s, a, b) for s, a, b in ranges], "and", ""), count)
+
+
+def section_ranges(ref, decl, at):
+    """[(§, first, last)] in source order: for each numbered section `decl`'s file holds whole or in part, and each
+    under one of these, the lines of the generated text its own lines stand on, `at` mapping source line to line
+    there (laid). Read off the source line each came from, never off a heading of the generated text, since a section
+    held in part can lack its heading; and one unbroken range, since the text keeps the source's order."""
+    out = []
+    for sec, (first, last) in sorted(ref.extent.items(), key=lambda kv: (kv[1][0], -kv[1][1])):
+        lines = [at[n] for n in range(first, last + 1) if n in at and ref.lines[n - 1].strip()]
+        if lines and any(within(sec, s) for s in [*decl.holds, *decl.partial]):
+            out.append((sec, min(lines), max(lines)))
+    return out
+
+
+LEAD_LINES = 8   # an entry-point file's lines before its text: header, title, the line under it, the root's sentence, a blank after each
 
 
 def entry_tree(entries):
@@ -1285,13 +1324,15 @@ def entry_tree(entries):
         if ref.errors:
             continue
         for entry, decl in ref.entries.items():
-            text = joined([(first, ref.lines[first - 1:last]) for first, last in decl.regions])
+            text, at = laid([(first, ref.lines[first - 1:last]) for first, last in decl.regions])
+            lead = 1 + LEAD_LINES
+            ranges = section_ranges(ref, decl, {n: k + lead for n, k in at.items()})
             def build(count):
                 blocks = [header(ref), "# %s — entry point %s" % (ref.title, entry),
-                          entry_line(ref, entry, decl, count), ROOT_SENTENCE, text]
+                          entry_line(ref, entry, decl, ranges, count), ROOT_SENTENCE, text]
                 return "\n\n".join(b for b in blocks if b) + "\n"
-            # The count line is one line whatever its number, so the count of a build with any number
-            # is the count of the file it names.
+            # The line under the title is one line whatever its numbers, so the count of a build with any
+            # number is the count of the file it names, and the text starts where any build has it.
             body = build(0)
             out["%s/%s/%s/%s.md" % (CORE_PLUGIN_REL, PARTS_DIR, ref.name, entry)] = (
                 build(body.count("\n")), ref.rel)
@@ -1633,11 +1674,39 @@ def level2_sections(text):
     return out
 
 
-def loads_whole(toks, ref, entries):
-    """Whether a loader call's tokens load all of `ref`, a reference declaring entry-point files: no second
-    token, or one naming an entry point with no file of its own, which the loader answers with the whole
-    reference; a placeholder loads nothing."""
-    return toks[0] == ref and (len(toks) == 1 or toks[1] not in entries) and not toks[-1].startswith("<")
+# A code span naming a reference, by its file's name with or without a plugin or a path before it, or a loader call's
+# arguments: what a § reference belongs to, by the nearest before it in its sentence (sections_of).
+NAMED = re.compile(r"`(?:[^`\s]*[:/])?([A-Za-z0-9][A-Za-z0-9_-]*?)(?:\.md)?`|args:\s*\"([^\"\s]+)[^\"]*\"")
+LOAD_WHOLE = (re.compile(r"\bwhole\b(?! (?:folder|file|tree|run|set|list)\b)[^.;]{0,60}$", re.I),   # before the call
+              re.compile(r"^[^A-Za-z]*(?:the )?whole reference\b", re.I))                         # right after it
+
+
+def sections_of(ref, sentence, known):
+    """The §§ of a sentence that belong to `ref`: each whose nearest name of a reference before it, one of `known`, is
+    `ref`'s, or, with none before it, any."""
+    names = [(m.start(), n) for m in NAMED.finditer(sentence) for n in [(m.group(1) or m.group(2)).split("/")[-1]] if n in known]
+    out = []
+    for m in SECTION_NUM.finditer(sentence):
+        near = [n for at, n in names if at < m.start()]
+        if not near or near[-1] == ref:
+            out.append(m.group(1))
+    return out
+
+
+def loads_whole(toks, ref, entries, sentence, at, known):
+    """Whether a loader call's tokens, the call standing at `at` in its sentence, load all of `ref`, a reference
+    declaring entry-point files `entries`, `known` the names of every plugin's references: no second token, save in a sentence that names a § of `ref`, each it names
+    held by one of those files, and does not say beside the call to load it *whole*, whose call is a lookup of these
+    sections alone, as the loader reads one; or a second naming an entry point with no file of its own, which the loader
+    answers with the whole reference; a placeholder loads nothing."""
+    if toks[0] != ref or toks[-1].startswith("<"):
+        return False
+    if len(toks) > 1:
+        return toks[1] not in entries
+    cited, end = sections_of(ref, sentence, known), sentence.find(")", at)
+    if not cited or LOAD_WHOLE[0].search(sentence[:at]) or LOAD_WHOLE[1].search(sentence[end + 1:] if end >= 0 else ""):
+        return True
+    return not all(any(holds_cited(d, n, sentence) for d in entries.values()) for n in cited)
 
 
 def holds_cited(decl, number, sentence):
@@ -1780,6 +1849,8 @@ def cmd_check_citations(root, verbose):
     preamble = PREAMBLE.format(list=listing(split), loader=LOADER_SKILL)
     plugins_dir, resolved = root / os.path.dirname(CORE_PLUGIN_REL), {}
 
+    known = {f.stem for f in (root / Path(CORE_PLUGIN_REL).parent).glob("*/%s/**/*.md" % REF_DIR)}   # every plugin's references
+
     def is_reference(plugin, name):
         """Whether `<plugin>:<name>` names a reference file the tree holds -- resolved, never
         guessed. A directory is no reference: a command or skill shares its name with one."""
@@ -1847,9 +1918,11 @@ def cmd_check_citations(root, verbose):
         for bi, (joined, at, table) in enumerate(blocks):
             for m in CALL.finditer(joined):
                 t = m.group(1).split()
-                if t and t[0] in asked and t[0] not in first_whole and loads_whole(t, t[0], declared[t[0]]):
-                    first_whole[t[0]] = (bi, next(i for i, (a, b) in enumerate(sentences(joined, table))
-                                                  if a <= m.start() < b))
+                if not t or t[0] not in asked or t[0] in first_whole:
+                    continue
+                i, a, b = next((i, a, b) for i, (a, b) in enumerate(sentences(joined, table)) if a <= m.start() < b)
+                if loads_whole(t, t[0], declared[t[0]], joined[a:b], m.start() - a, known):
+                    first_whole[t[0]] = (bi, i)
         for r, secs in asked.items():
             for es in secs.values():
                 for e in es:
@@ -1957,18 +2030,14 @@ def cmd_check_citations(root, verbose):
                 c = owner_of(s, offset)
                 return NO_CITATION if c is None else c[1]
 
-            # The out-of-file citation check (the docstring's "OUT-OF-FILE CITATIONS"). In a `##` section
-            # requesting a declared entry point, the loader serves a citation of a section that entry's
-            # file holds from the file, and reads the whole reference for any other: so each sentence
-            # there citing the reference -- or carrying a § reference that belongs to a citation of it --
-            # is judged by its own § references, and passes where each is held, or where a whole load of
-            # the reference is made at or before it in the section. Before the first section requesting
-            # the entry point, a citation loads the whole reference ahead of the request, so a sentence
-            # citing it there fails unless it loads the whole reference itself. After that section, until
-            # the file first loads the reference whole, a citation of a section the file holds is a lookup
-            # the file's text in the conversation serves, and any other loads the whole reference: so each
-            # such sentence outside every requesting section is judged as one inside, against the file
-            # already read, and passes from that first whole load on.
+            # The out-of-file citation check (the docstring's "OUT-OF-FILE CITATIONS"). The loader looks a
+            # citation of a section an entry point's file holds up in that file, by the section's lines,
+            # wherever it stands, and reads the whole reference for any other: so in a file that requests a
+            # declared entry point, each sentence citing the reference -- or carrying a § reference that
+            # belongs to a citation of it -- is judged by its own § references, and passes where some entry
+            # point's file holds each, or where the reference is loaded whole: at or before it in its own
+            # section, where that requests an entry point; by its own calls, before the first that does; and,
+            # after that, from the file's first whole load on.
             here = at[0][1]
             here_sec = section_of.get(here)
             for r in sorted(asked):
@@ -1985,22 +2054,13 @@ def cmd_check_citations(root, verbose):
                     if late and r in first_whole and (bi, u) > first_whole[r]:
                         break
                     calls = [(m.start(), m.group(1).split()) for m in CALL.finditer(joined) if a <= m.start() < b]
-                    whole = any(loads_whole(t, r, decls) for _, t in calls if t)
+                    whole = any(loads_whole(t, r, decls, joined[a:b], o - a, known) for o, t in calls if t)
                     requests = {o for o, t in calls if len(t) == 2 and t[0] == r and t[1] in decls}
                     ours = [c for c in cites if a <= c[0] < b and c[2] == rpath]
-                    if early:
-                        direct = [c for c in ours if c[0] not in requests]
-                        if not direct:
+                    if early:  # a § in a sentence citing nothing leans on a citation judged by itself
+                        ours = [c for c in ours if c[0] not in requests]
+                        if not ours:
                             continue
-                        for e in early:
-                            entry_census[(r, e)][1] += 1
-                        if not whole:
-                            problems.append("%s:%d: cites %s:%s before the first `##` section requesting %s, so a run "
-                                            "loads the whole reference ahead of that request -- load the whole reference "
-                                            "in this sentence, or reword it so it implies no load"
-                                            % (rel, line_at(at, direct[0][0]), CORE_NAME, r,
-                                               either(["%s %s" % (r, e) for e in early])))
-                        continue
                     numbers = []   # (offset, §) of each numbered § reference belonging to a citation of r
                     for offset, readings, section in names[u]:
                         c = owner_of(u, offset) if section else None
@@ -2009,25 +2069,28 @@ def cmd_check_citations(root, verbose):
                             numbers.append((offset, num.group(1)))
                     if not ours and not numbers:
                         continue
-                    # Inside a requesting section the files of entry points requested in an earlier
-                    # section are in the conversation too, and serve a citation of what they hold.
-                    holders = sorted(set(inside) | {e for e, first in first_asked[r].items()
-                                                    if here_sec is not None and first < here_sec}) if inside else late
-                    for e in holders:
+                    # The census counts a sentence for the entry points its place in the file speaks of: its
+                    # section's and those requested in an earlier one; else those requested so far, or, before
+                    # any, those the file requests first.
+                    asked_for = sorted(set(inside) | {e for e, first in first_asked[r].items()
+                                                      if here_sec is not None and first < here_sec}) if inside else late or early
+                    for e in asked_for:
                         entry_census[(r, e)][1] += 1
                     if whole and inside:
                         whole_in.add((r, here_sec))
                     if whole or (r, here_sec) in whole_in:
                         continue
                     where = ("in a section that reads only that file" if inside else
+                             "before the first `##` section requesting %s, so a run loads the whole reference ahead of "
+                             "that request" % either(["%s %s" % (r, e) for e in early]) if early else
                              "after the first `##` section requesting %s and before any load of the whole reference in "
                              "this file, so a run loads the whole reference here" % either(["%s %s" % (r, e) for e in late]))
                     tail = (", which the %s file does not hold, %s -- name a section it holds, load the whole reference "
                             "at or before this sentence, or reword it so it implies no load"
-                            % (" or ".join(sorted(holders)), where))
+                            % (" or ".join(sorted(decls)), where))
                     said = set()
                     for offset, n in numbers:
-                        if n not in said and not any(holds_cited(decls[e], n, joined[a:b]) for e in holders):
+                        if n not in said and not any(holds_cited(d, n, joined[a:b]) for d in decls.values()):
                             said.add(n)
                             problems.append("%s:%d: cites %s:%s §%s%s" % (rel, line_at(at, offset), CORE_NAME, r, n, tail))
                     if ours and not numbers and not requests:
@@ -2366,6 +2429,45 @@ def _order(rel, wanted, absent=()):
     return check
 
 
+def _ranges_hold(src, *files):
+    """A post-check: in each generated entry-point file of `files`, the lines the line under its title gives for a §
+    hold that section and nothing else, held against the source `src` read by its headings alone, never by the
+    generator's own reading: a § held whole, every non-blank line from its heading to the next one that is not under
+    it, markers apart; one held in part, lines of it alone. No line on either side of the range is one of its, no
+    range opens or ends on a blank line, and one range at least is read."""
+    def check(_fixture, root):
+        source = (root / src).read_text(encoding='utf-8').split('\n')
+        heads, fence = [], None
+        for i, line in enumerate(source):
+            mark = re.match(r'(`{3,}|~{3,})', line)
+            if mark:
+                fence = None if fence and line.startswith(fence) else fence or mark.group(1)
+            elif not fence and line.startswith('#'):
+                num = re.match(r'#+ (\d[\d.]*)?', line).group(1)
+                heads.append((i, len(line) - len(line.lstrip('#')), (num or '').rstrip('.')))
+        for rel in files:
+            lines = (root / rel).read_text(encoding='utf-8').split('\n')
+            held, _, rest = lines[4].partition(' A lookup of one section reads its lines alone: ')
+            ranges = re.findall(r'§([\d.]*\d) (\d+)-(\d+)', rest)
+            whole = re.findall(r'§([\d.]*\d)', held.partition(' of `')[2].partition('in part')[0])
+            if not ranges:
+                return '%s gives no section its lines' % rel
+            for sec, a, b in ranges:
+                at, a, b = next(k for k, h in enumerate(heads) if h[2] == sec), int(a), int(b)
+                end = next((h[0] for h in heads[at + 1:]
+                            if not (h[2].startswith(sec + '.') if h[2] else h[1] > heads[at][1])), len(source))
+                want = [l for l in source[heads[at][0]:end] if l.strip() and not l.startswith('<!-- ')]
+                got = [l for l in lines[a - 1:b] if l.strip()]
+                left = iter(want)
+                right = got == want if any(sec == w or sec.startswith(w + '.') for w in whole) else \
+                    got and all(l in left for l in got)
+                beside = [next((l for l in side if l.strip()), None) for side in (lines[a - 2:7:-1], lines[b:])]
+                if not right or not lines[a - 1].strip() or not lines[b - 1].strip() or any(l in want for l in beside if l):
+                    return '%s: lines %d-%d are not §%s and nothing else' % (rel, a, b, sec)
+        return None
+    return check
+
+
 def _variant(rel, base, *pairs):
     """A pre-step: the copy's `rel` becomes the fixture `base`'s, with each `old` -- found exactly once --
     replaced by its `new`, in order, so a run of steps each starts from the same text."""
@@ -2421,6 +2523,7 @@ def _unchanged(fixture, root):
 
 A = 'plugins/workflows-core/references/alpha.md'
 G = 'plugins/workflows-core/reference-parts'
+GS = 'plugins/workflows-core/references/gamma.md'
 SKILLS = 'plugins/workflows-core/skills'
 U = 'plugins/dev-workflows/commands/use.md'
 SK = 'plugins/workflows-core/skills/reference/SKILL.md'
@@ -2891,15 +2994,42 @@ CASES = [
                    ['# Gamma steps — entry point check-it',
                     'This file holds entry point `check-it` of `gamma`: §1 and §3, and in part §4.0 ("never infer"). Any '
                     'other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. '
+                    'A lookup of one section reads its lines alone: §1 13-16, §3 18-32, §3.1 20-22, §3.2 24-32 and §4.0 34-36. '
                     'This file is 36 lines long.',
                     '`${CLAUDE_PLUGIN_ROOT}` in this file', 'Scope: the steps', '## 1. Hard rules',
                     '## 3. `check-it` — the entry point', '## 4. Not a heading', '### 4.0 The downstream classes',
                     '*Never infer'],
                    absent=['`make-it`', '## 4. Reporting', 'Each artifact is in one class', '<!-- entry', '<!-- /entry']),
+            _ranges_hold(GS, G + '/gamma/check-it.md'),
             _entry_files({'gamma': {'check-it': (['1', '3'], {'4.0': ['never infer']}, [(9, 16), (24, 38), (44, 46)])}})]),
         Step(['check-citations'], 0, ['entry-point file gamma check-it: 1 request section(s), 1 citation(s) checked',
                                       'check-citations: PASS'], errors=0),
         Step(['generate'], 0, ['0 written, 0 removed'], errors=0, on_copy=True, post=[_unchanged]),
+    ]),
+    # The lines the line under an entry-point file's title gives for each section. entry_minimal's tree, on a copy: §4.0
+    # held by two paragraphs with one left out between them, its heading in no region, §4.1 held whole behind it, and an
+    # unnumbered heading under §3.2; then §1 grown by two lines: stale until generate, and the lines right after it.
+    ('entry_line_ranges', 'the lines given for a section hold all of it and nothing of the next, after every generate', [
+        Step(['generate'], 0, ['1 written, 0 removed'], errors=0, on_copy=True, pre=_rewrite(GS,
+             ('entry check-it holds=1,3\n', 'entry check-it holds=1,3,4.1\n'), ('"never infer"', '"never infer" "gates it"'),
+             ('```\n<!-- /entry -->', '```\n\n#### Read it so\n\nOne row at a time.\n\n<!-- /entry -->'),
+             ('<!-- entry: check-it -->\n### 4.0 The downstream classes\n', '### 4.0 The downstream classes\n\n<!-- entry: check-it -->'),
+             ('Each artifact is in one class, and a class is advisory where nothing gates it.\n',
+              'A paragraph no file holds.\n\n<!-- entry: check-it -->\nEach artifact is in one class, and a class is advisory '
+              'where nothing gates it.\n\n'), ('Print one line.', 'Print one line.\n<!-- /entry -->')),
+             post=[_order(G + '/gamma/check-it.md', ['§3 18-36, §3.1 20-22, §3.2 24-36, §4.0 38-40 and §4.1 43-45. This file is 45 lines'],
+                          absent=['A paragraph no file holds']), _ranges_hold(GS, G + '/gamma/check-it.md')]),
+        Step(['check-parts'], 0, ['check-parts: PASS'], errors=0, on_copy=True),
+        Step(['check-parts'], 1, [G + '/gamma/check-it.md: stale'], errors=1, on_copy=True, pre=_rewrite(GS,
+             ('1. Never push to the default branch.\n', '1. Never push to the default branch.\n\n   Nor to any other.\n'))),
+        Step(['generate'], 0, ['1 written, 0 removed'], errors=0, on_copy=True, post=[
+            _order(G + '/gamma/check-it.md', ['§1 13-18, §3 20-38,']), _ranges_hold(GS, G + '/gamma/check-it.md')]),
+        Step(['check-parts'], 1, [G + '/gamma/check-it.md: stale'], errors=1, on_copy=True,
+             pre=_rewrite(G + '/gamma/check-it.md', ('§1 13-18', '§1 13-17'))),
+        Step(['check-parts'], 1, ['a heading numbered 1 inside §3.2 ends that section here'], errors=1, on_copy=True,
+             pre=_rewrite(GS, ('#### Read it so', '#### 1. Read it so'))),
+        Step(['check-parts'], 1, ['a heading numbered 1 inside §3 ends that section here'], errors=1, on_copy=True,
+             pre=_rewrite(GS, ('#### 1. Read it so', '### Read it so\n\n#### 1. One row'))),
     ]),
     # entry_minimal's tree with a second entry point, make-it, holding §1 and §2: §1 lies in one region
     # naming both entries, so each file holds it. The consumer requests check-it in Phase 0 and make-it
@@ -2916,9 +3046,11 @@ CASES = [
             _order(G + '/gamma/make-it.md',
                    ['# Gamma steps — entry point make-it',
                     'This file holds entry point `make-it` of `gamma`: §1 and §2. Any other section is in the whole '
-                    'reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. This file is 16 lines long.',
+                    'reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. A lookup of one section reads its '
+                    'lines alone: §1 9-12 and §2 14-16. This file is 16 lines long.',
                     '## 1. Hard rules', '2. `check-it` is fatal by design.', '## 2. `make-it` — the producer'],
                    absent=['Scope: the steps', '## 3. `check-it`', '<!-- entry', '<!-- /entry']),
+            _ranges_hold(GS, G + '/gamma/check-it.md', G + '/gamma/make-it.md'),
             _entry_files({'gamma': {'check-it': (['1', '3'], {'4.0': ['never infer']},
                                                  [(10, 12), (16, 19), (29, 43), (49, 51)]),
                                     'make-it': (['1', '2'], {}, [(16, 19), (23, 25)])}})]),
@@ -3205,9 +3337,22 @@ CASES = [
                                       'entry-point file gamma check-it: 1 request section(s), 3 citation(s) checked'],
              errors=1),
     ]),
+    # On a copy, a call beside a § the file holds, which does not say to load it whole, is a lookup of that section: the
+    # §2.3 after it loads the whole reference, red -- until that call says *whole*.
     ('entry_cite_later_section_whole_load', "the same citation passes where its own sentence loads the whole reference", [
         Step(['check-citations'], 0, ['entry-point file gamma check-it: 1 request section(s), 3 citation(s) checked',
                                       'check-citations: PASS'], errors=0),
+        Step(['check-citations'], 1, [U + ":28: cites workflows-core:gamma §2.3, which the check-it file does not hold, after "
+                                          "the first `##` section"], errors=1, on_copy=True, pre=_rewrite(U,
+             ("row as `workflows-core:gamma` §3.1 gives it.", 'row as `workflows-core:gamma` §3.1 gives it (`Skill(skill: '
+              '"workflows-core:reference", args: "gamma")`).'),
+             ('says, loading it whole with\n`Skill(skill: "workflows-core:reference", args: "gamma")`.', 'says.\n'))),
+        Step(['check-citations'], 1, [U + ':28: cites workflows-core:gamma §2.3'], errors=1, on_copy=True, pre=_rewrite(U,
+             ('args: "gamma")`).', 'args: "gamma")`), for the whole folder, on the item `workflows-core:notes` §7 names.'))),
+        Step(['check-citations'], 1, [U + ':28: cites workflows-core:gamma §2.3'], errors=1, on_copy=True, pre=_rewrite(U,
+             ('`workflows-core:gamma` §3.1 gives it (', "`workflows-core:gamma`'s `check-it` gives it in §3.1 ("))),
+        Step(['check-citations'], 0, ['check-citations: PASS'], errors=0, on_copy=True, pre=_rewrite(U,
+             ('gives it in §3.1 (`Skill', 'gives it in §3.1 (load it whole, `Skill'))),
     ]),
     # Phase 8 loads gamma whole, so Phase 9's §2.3 after it is a lookup that read serves: not judged.
     ('entry_cite_later_section_after_whole_load', 'a citation in a later section after a whole load of the reference '
@@ -3215,14 +3360,22 @@ CASES = [
         Step(['check-citations'], 0, ['entry-point file gamma check-it: 1 request section(s), 2 citation(s) checked',
                                       'check-citations: PASS'], errors=0),
     ]),
-    # Before the first section requesting check-it, a citation of a held section loads the whole reference
-    # ahead of the request: red; with a whole load in its own sentence, green.
-    ('entry_cite_before_request_section', 'a citation before the first section requesting the file fails', [
-        Step(['check-citations'], 1, [U + ":13: cites workflows-core:gamma before the first `##` section requesting "
-                                          "`gamma check-it`, so a run loads the whole reference ahead of that request -- "
-                                          "load the whole reference in this sentence, or reword it so it implies no load",
+    # Before the first section requesting check-it, a citation of a section no entry point's file holds loads the
+    # whole reference ahead of the request: red, as one naming no section is; with a whole load in its own sentence,
+    # green. One of a held section is a lookup of its lines, there as anywhere: green.
+    ('entry_cite_before_request_section', 'a citation the files do not hold, before the first section requesting one, fails', [
+        Step(['check-citations'], 1, [U + ":13: cites workflows-core:gamma §2, which the check-it file does not hold, before the "
+                                          "first `##` section requesting `gamma check-it`, so a run loads the whole reference "
+                                          "ahead of that request -- name a section it holds, load the whole reference at or "
+                                          "before this sentence, or reword it so it implies no load",
                                       'entry-point file gamma check-it: 1 request section(s), 2 citation(s) checked'],
              errors=1),
+        Step(['check-citations'], 1, [U + ":13: cites workflows-core:gamma with no section, which the check-it file does not "
+                                          "hold, before the first `##` section"], errors=1, on_copy=True,
+             pre=_rewrite(U, ('`workflows-core:gamma` §2 requires', '`workflows-core:gamma` requires'))),
+        Step(['check-citations'], 0, ['entry-point file gamma check-it: 1 request section(s), 2 citation(s) checked',
+                                      'check-citations: PASS'], errors=0, on_copy=True,
+             pre=_rewrite(U, ('`workflows-core:gamma` requires', '`workflows-core:gamma` §3 requires'))),
     ]),
     ('entry_cite_before_request_whole_load', 'a citation before the first requesting section that loads the whole passes', [
         Step(['check-citations'], 0, ['entry-point file gamma check-it: 1 request section(s), 2 citation(s) checked',

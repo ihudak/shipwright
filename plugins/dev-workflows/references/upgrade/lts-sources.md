@@ -34,7 +34,7 @@ Alternatively:
 ```
 GET https://endoflife.date/api/nodejs.json
 ```
-Latest entry where `lts == true` and `eol` is in the future.
+Latest entry whose `lts` is a date that has passed — the day the release line became LTS, `false` for a line that never does — and whose `eol` is in the future.
 
 ---
 

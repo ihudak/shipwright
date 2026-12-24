@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """split-rows.py — /brd-split's mechanical reads and writes of a BRD's and its slices' rows.
 
-  split-rows.py rows --brd <dir> [--disposition <value>]... [--id <[BR#n]>]... [--ledger-only | --inventory <file>]
+  split-rows.py rows --brd <dir> [--disposition <value>]... [--id "<[BR#n]>"]... [--ledger-only | --inventory <file>]
   split-rows.py ranges                                       (the sets, one JSON object, on standard input)
   split-rows.py select              (a set and an answer, one JSON object, on standard input)
   split-rows.py seed --parent <BRD-dir> --child <dir> --key <CHILD-KEY> --parent-key <BRD-KEY>
@@ -12,6 +12,8 @@
   split-rows.py disposition --ledger <coverage-ledger.md> [--expect <disposition>]
                                                              (the map, one JSON object, on standard input)
   split-rows.py check --brd <BRD-dir> --key <BRD-KEY>
+  split-rows.py reworded --was <inventory> --now <inventory>
+  split-rows.py holds --child <dir> --key <CHILD-KEY> [--specs <specs root> [--ref <ref>] [--out <file>]]
   split-rows.py --selftest
 
 A BRD folder's files are <dir>/brd-link.md (a slice's only), <dir>/brd/brd-inventory.md and
@@ -20,6 +22,9 @@ ledger-evidence.py splits a ledger by, which this script loads from beside it ra
 on every delimiting "|" -- one that opens the row or has a space directly before it -- as the plugin's
 brd-format reference, section 2.3, fixes. A cell copied from one file into another is copied as it
 stands, never decoded and encoded again; a cell shown or compared is decoded by that section's rule.
+A row is reworded where its text, source_anchor or defects cell, so decoded and its whitespace
+collapsed, differs between two copies of an inventory; each such row is printed as {"id", "cells"},
+cells naming those that differ, in that order.
 
 rows: prints {"inventory": true|false, "rows": [...]}, one entry per row of <dir>'s ledger, in file
 order, whose disposition is one of the --disposition values (every row where none is given) and whose
@@ -76,19 +81,24 @@ already claimed.
 reconcile: brings a standing slice's three files into step with the parent's ledger, as /brd-split
 Phase 4 Step 3 does: its claims become exactly the ids the parent's ledger reads covered-by: <the
 slice's key> for, whole value. Where the claims list, the inventory's ids and that set already agree,
-nothing is written. Every refusal is made, over all three files and both of the parent's, before
-anything is written. Otherwise, in this order: the slice's ledger gains a new unallocated row for each
-claim it holds no row for -- a row it already holds for a claim, whatever it reads, is left as it
-stands -- and each withdrawn id's row still reading unallocated takes the disposition the brd-format
-reference's orphan table gives for what the parent's ledger reads (covered-by: <another child> as it
-stands, covered-here or deferred-to: <the parent> as covered-by: <the parent>, rejected: [DEF#n] and
-superseded-by: [BR#n] verbatim), a withdrawn id's row already terminal left as it stands; then the
-inventory keeps the claimed rows it holds as they stand, gains the parent's row for each claim it
-lacks and loses each withdrawn row, its notes copied again by seed's test; then the claims list is
-written whole. The ledger goes first so that no state an interruption leaves holds a claim with no
+no claimed row is reworded in the parent's inventory, and the slice's source: names the document the
+parent's document: does, nothing is written. Every refusal is made,
+over all three files and both of the parent's, before anything is written. Otherwise, in this order:
+the slice's ledger gains a new unallocated row for each claim it holds no row for -- a row it already
+holds for a claim, whatever it reads, is left as it stands, save the text and defects cells of a
+reworded one, which take the parent's -- and each withdrawn id's row still reading unallocated takes
+the disposition the coverage-ledger-format reference, section 3, its orphan table, gives for what the
+parent's ledger reads (covered-by: <another child> as it stands, covered-here or deferred-to: <the
+parent> as covered-by: <the parent>, rejected: [DEF#n] and superseded-by: [BR#n] verbatim), a
+withdrawn id's row already terminal left as it stands; then the inventory keeps the claimed rows it
+holds as they stand, takes the parent's row for each claim it lacks and for each reworded one, and
+loses each withdrawn row, its notes copied again by seed's test, or left as they stand where its rows
+keep their ids and it holds a line after its table that is no note, and its source: is written again,
+as seed writes it, where it names another document, was and now both printed as source; then the
+claims list is written whole. The ledger goes first so that no state an interruption leaves holds a claim with no
 ledger row, nor a withdrawn claim whose row still reads unallocated once the claim is gone. Prints
-{"written", "added", "withdrawn", "seeded", "orphaned", "left_standing", "conflicts", "claims"}:
-left_standing names each added claim whose row already read a terminal disposition, and conflicts each
+{"written", "added", "withdrawn", "reworded", "source", "seeded", "orphaned", "left_standing",
+"conflicts", "claims"}: left_standing names each added claim whose row already read a terminal disposition, and conflicts each
 claim whose own row reads covered-by -- the two ledgers disagreeing about who owns it, which only the
 operator can settle; both are reported whether or not anything was written.
 
@@ -97,11 +107,11 @@ other byte of the file kept. It refuses, writing nothing: a value that is not on
 spellings the plugin's coverage-ledger-format reference, section 3, fixes, and unallocated always,
 since no command writes a row back to it on a slice's ledger, and the one that may on a root, an
 intake rewriting that ledger whole, never comes here; covered-by naming the ledger's own key, or
-deferred-to naming another, where its frontmatter carries key:; an id the ledger has no row for, an id
-named twice, a key that is not a [BR#n]; and a row whose disposition is not --expect (default
-unallocated). --expect is one whole value for every row the map names, so a map whose rows read
-different values is refused: /brd-reconcile, putting back a row its own recorded withdrawal rejected,
-makes one call per row, --expect the rejected value that withdrawal wrote and the map the value the
+deferred-to, or a rejected value citing a [CD#n], naming another, where its frontmatter carries
+key:; an id the ledger has no row for, an id named twice, a key that is not a [BR#n]; and a row
+whose disposition is not --expect (default unallocated). --expect is one whole value for every row
+the map names, so a map whose rows read different values is refused: /brd-reconcile, putting back a
+row its own recorded withdrawal rejected, makes one call per row, --expect the rejected value that withdrawal wrote and the map the value the
 row held before it. It writes covered-by naming any key but the ledger's own -- a sibling's on a
 slice's ledger -- and a rejected row's put-back must never write one, so that caller refuses
 covered-by itself before it calls. Prints {"written", "rows", "set", "before", "after"}: before and
@@ -110,16 +120,43 @@ after tally the ledger's rows by disposition kind.
 check: verifies a BRD's ledger against its children -- every immediate subdirectory holding a
 brd-link.md whose parent: is --key -- and writes nothing: each covered-by key names exactly one such
 child; each id the ledger reads covered-by: <K> for is in K's claims and in no other child's; each
-child's claims, inventory ids and the ledger's covered-by rows for it agree; each child's ledger holds
-a row for every claim, and no row for an id it does not claim still reads unallocated; a child is
+child's claims, inventory ids and the ledger's covered-by rows for it agree; no claimed row is
+reworded in the BRD's inventory, and the child's source: names the document the BRD's document: does,
+where the BRD's inventory carries one; each child's ledger holds
+a row for every claim, and no row for an id it does not claim still reads unallocated; and the ledger
+holds a row for every row of the BRD's inventory, unledgered naming each it lacks; a child is
 reported as unreconcilable -- the plugin's coverage-ledger-format reference, section 3.2, defines the
 extent -- where its inventory or ledger is missing, unreadable or refused, or its claims list is one
-this script does not read whole. Prints {"in_step",
-"children", "mismatches"}; a child is named by its key, and a brd-link.md that cannot be read by its
-position among the BRD folder's subdirectories in byte-wise order.
+this script does not read whole. Prints {"in_step", "unledgered", "unrenewed", "children",
+"mismatches"}, each child with its reworded rows and its source: where it differs. unrenewed names
+each row whose text the BRD's ledger gives otherwise than its inventory, and is no mismatch, since a
+ledger an earlier release wrote may shorten a text. A child is named by its key, and a brd-link.md that cannot be read by
+its position among the BRD folder's subdirectories in byte-wise order.
+
+reworded: prints {"reworded": [...]}, the rows both inventories hold that --now words otherwise than
+--was, in --now's order, and writes nothing: how a run tells which requirements changed since the
+copy an earlier run read.
+
+holds: what removing a slice's folder would take, read and never changed. Prints {"git", "default",
+"holds", "session", "ahead", "uncommitted", "named_by"}: holds names each file or folder directly
+under <dir> besides the slice's own three files and its dev-workflows/, as {"name", "files"}, a
+folder's name ending in "/" and files counting the files under it; session counts the files under
+dev-workflows/, and those of them uncommitted. --ref names the default branch as this clone last
+fetched it: ahead is then each path under <dir>, relative to it, the slice's own files among them,
+that <ref> holds and neither HEAD nor the commit the two share holds so -- work this branch has not
+taken -- and holds counts such a file as held. default is "read", "unread" where <ref> names no
+commit here or git could not read it, and null without --ref; uncommitted names each file among those, relative to <dir>, whose copy
+HEAD does not hold as it stands -- untracked, ignored, staged or changed since; named_by names each
+brd-link.md, decisions.md and brd/brd-defect-log.md under <specs root>/specifications/, outside <dir>,
+that names the slice's key, relative to <specs root>. Without --specs, for a tree that is no git
+repository, git is false, and ahead, uncommitted and named_by are empty. A character of a name that does not print is
+written as its \\u escape. --out appends to a file, each relative to <specs root> and ended by a NUL
+byte, every path under <dir> that HEAD or the index holds: the workflows-core:phase-handoff
+reference's deliverable_paths_file, so no name is typed into a command. git is read by the inert read
+git-read.py beside this script makes; where it cannot be read, the call is refused (exit 2).
 
 The ledger is written whole to a temporary file beside it, which then replaces it, and so is every
-other file this script writes, so a write that fails part-way leaves the file as it was and no
+other file this script writes, holds' --out aside, so a write that fails part-way leaves the file as it was and no
 temporary file behind. Where one run writes several files, a write that fails puts back each file it
 had already written -- its earlier bytes written again, or, where it did not exist, removed -- and
 the refusal names any it could not put back. A frontmatter that opens after a byte-order mark is read
@@ -131,7 +168,9 @@ malformed, an id no row holds, a row not reading what the caller expected -- whi
 rebuild and send once more. Exit 2: it refused a file -- one missing, unreadable, or not in the
 layout its owner fixes, a claims list it cannot read whole, a seed over an existing slice -- or could
 not write one. A refusal writes nothing, and a failed write leaves every file as it was, save one it
-names as not put back; the cause is one line on stderr. No output names a path. Python standard library only.
+names as not put back; the cause is one line on stderr. A file that changed between this script's read
+of it and its write is left as it stands, and the same call can be sent again (exit 3). No output
+names a path from outside the specs repository. Python standard library only.
 """
 
 import argparse
@@ -142,8 +181,18 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
+
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INVENTORY_COLUMNS = ["id", "text", "source_anchor", "defects"]
@@ -413,9 +462,10 @@ def _write_body(fh, text):
     fh.write(text)
 
 
-def _write_text(path, text, what, raw=False):
+def _write_text(path, text, what, raw=False, was=None):
     """Writes a whole file to a temporary file in its own directory, then renames it over the target;
-    raw writes bytes as they are, which is how a file is put back."""
+    raw writes bytes as they are, which is how a file is put back. was is the text the caller read
+    there: where the file holds another by now, another run wrote it, and it is left as it stands."""
     target = os.path.realpath(path)
     existed = os.path.exists(target)
     tmp = None
@@ -430,6 +480,8 @@ def _write_text(path, text, what, raw=False):
             shutil.copymode(target, tmp)
         else:
             os.chmod(tmp, 0o666 & ~_umask())
+        if was is not None and _read(target, what) != was:
+            raise InputRefused("%s changed while this run worked on it; send the same call again" % what)
         _replace(tmp, target)
         tmp = None
     except OSError as e:
@@ -441,13 +493,13 @@ def _write_text(path, text, what, raw=False):
 
 
 def _write_all(writes):
-    """Writes each (path, text, what) whole, in order. Where one fails, every file this call already
+    """Writes each (path, text, what, was) whole, in order, was as _write_text takes it. Where one fails, every file this call already
     wrote is put back -- its earlier text written again, or, where it did not exist, removed -- with
     each directory in made (path, what, created) -- and the failure is raised, naming any file it could
     not put back."""
     done = []
     try:
-        for path, text, what in writes:
+        for path, text, what, was in writes:
             before = None
             if os.path.lexists(path):
                 try:
@@ -455,7 +507,7 @@ def _write_all(writes):
                         before = fh.read()
                 except OSError as e:
                     raise Refused("cannot read %s: %s" % (what, e.strerror or type(e).__name__))
-            _write_text(path, text, what)
+            _write_text(path, text, what, was=was)
             done.append((path, before, what))
     except Refused as e:
         stuck = []
@@ -612,11 +664,53 @@ def _yaml_quote(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _inventory_rows(table, ids, parent):
-    """The table rows for ids, in id order: the slice's own row where it holds one, else the parent's line."""
+def _reworded(was, now, ids):
+    """The rows of ids both tables hold whose cells now differ, as {"id", "cells"}, whitespace collapsed."""
+    out = []
+    for rid in ids:
+        if rid in was.by_id and rid in now.by_id:
+            cells = [c for c in INVENTORY_COLUMNS[1:]
+                     if _decode(was.cell(rid, c)).split() != _decode(now.cell(rid, c)).split()]
+            if cells:
+                out.append({"id": rid, "cells": cells})
+    return out
+
+
+def _source_change(cinv, pinv):
+    """(was, now) where a slice's inventory names another document in source: than the one the parent's names in
+    document:, which its rows are copied from, else None: nothing to compare where the parent's names none, as one
+    an earlier release wrote may, or where the slice's opens with no frontmatter to hold the line."""
+    doc = _field(pinv.lines, "document")
+    if not doc or not _frontmatter_end(cinv.lines):
+        return None
+    was, now = _field(cinv.lines, "source"), "brd/" + doc
+    return None if was == now else (was, now)
+
+
+def _source_shown(change):
+    return change and {"was": change[0] and _shown(change[0]), "now": _shown(change[1])}
+
+
+def _with_source(lines, source):
+    """An inventory's lines with its source: line written again, or added at the end of a frontmatter with none."""
+    end = _frontmatter_end(lines) - 1
+    at = next((i for i in range(1, end) if re.match(r"source:", lines[i][0])), None)
+    line = ("source: " + _yaml_quote(source), lines[end][1] or "\n")
+    return lines[:end] + [line] + lines[end:] if at is None else lines[:at] + [line] + lines[at + 1:]
+
+
+def _put_cells(content, delims, cells):
+    """A row's line with each {column index: raw cell} written in place, every other byte kept."""
+    for k in sorted(cells, reverse=True):
+        content = content[:delims[k] + 1] + cells[k] + content[delims[k + 1]:]
+    return content
+
+
+def _inventory_rows(table, ids, parent, stale=()):
+    """The table rows for ids, in id order: the slice's own row where it holds one, none in stale, else the parent's."""
     out = []
     for rid in sorted(ids, key=_num):
-        src = table if table is not None and rid in table.by_id else parent
+        src = table if table is not None and rid in table.by_id and rid not in stale else parent
         out.append(src.lines[src.by_id[rid]][0])
     return out
 
@@ -678,9 +772,10 @@ def seed(parent_dir, child_dir, key, parent_key, claims, document=None):
     except OSError as e:
         raise Refused("cannot make the slice's brd/: %s" % (e.strerror or type(e).__name__))
     try:
-        _write_all([(os.path.join(child_dir, "brd-link.md"), link_text, "the slice's brd-link.md"),
-                    (os.path.join(brd, "brd-inventory.md"), eol.join(inv_lines) + eol, "the slice's inventory"),
-                    (os.path.join(child_dir, "coverage-ledger.md"), eol.join(led_lines) + eol, "the slice's ledger")])
+        _write_all([(os.path.join(child_dir, "brd-link.md"), link_text, "the slice's brd-link.md", None),
+                    (os.path.join(brd, "brd-inventory.md"), eol.join(inv_lines) + eol, "the slice's inventory", None),
+                    (os.path.join(child_dir, "coverage-ledger.md"), eol.join(led_lines) + eol, "the slice's ledger",
+                     None)])
     except Refused:
         if made:
             with contextlib.suppress(OSError):
@@ -700,7 +795,7 @@ def claim(child_dir, key, parent_key, ids):
     eol = lines[start][1] or "\n"
     block = [(c, eol) for c in _claims_text(have + added, eol).split(eol)[:-1]]
     _write_text(os.path.join(child_dir, "brd-link.md"), _join(lines[:start] + block + lines[end:]),
-                "the slice's brd-link.md")
+                "the slice's brd-link.md", was=_join(lines))
     return {"written": True, "added": added, "claims": len(have) + len(added)}
 
 
@@ -729,9 +824,10 @@ def reconcile(parent_dir, child_dir, key, parent_key):
     tset, hset, iset = set(target), set(have), set(cinv.by_id)
     conflicts = [{"id": r, "disposition": cled.value(r, "disposition")} for r in target
                  if r in cled.by_id and kind_of(cled.value(r, "disposition")) == "covered-by"]
-    out = {"written": False, "added": [], "withdrawn": [], "seeded": [], "orphaned": [], "left_standing": [],
-           "conflicts": conflicts, "claims": len(target)}
-    if tset == hset == iset:
+    reworded, source = _reworded(cinv, pinv, target), _source_change(cinv, pinv)
+    out = {"written": False, "added": [], "withdrawn": [], "reworded": reworded, "source": _source_shown(source), "seeded": [],
+           "orphaned": [], "left_standing": [], "conflicts": conflicts, "claims": len(target)}
+    if tset == hset == iset and not reworded and not source:
         return out
     missing = sorted((r for r in target if r not in cinv.by_id and r not in pinv.by_id), key=_num)
     if missing:
@@ -739,13 +835,19 @@ def reconcile(parent_dir, child_dir, key, parent_key):
                       % ", ".join(missing))
     added = sorted((tset - hset) | (tset - iset), key=_num)
     withdrawn = sorted((hset | iset) - tset, key=_num)
-    # the ledger: a new row for each claim it holds none for, an orphan disposition for each withdrawn row
+    # the ledger: a new row for each claim it holds none for, the parent's wording on each reworded one, an orphan
+    # disposition for each withdrawn row
     led_lines = list(cled.lines)
     eol = cled.eol()
     new_rows, orphaned, left = [], [], []
+    stale = {x["id"] for x in reworded}
     for r in target:
+        if r in stale and r in cled.by_id:
+            i = cled.by_id[r]
+            cells = {LEDGER_COLUMNS.index(c): pinv.cell(r, c) for c in ("text", "defects")}
+            led_lines[i] = (_put_cells(led_lines[i][0], cled.cells[r][0], cells), led_lines[i][1])
         if r not in cled.by_id:
-            src = cinv if r in cinv.by_id else pinv
+            src = cinv if r in cinv.by_id and r not in stale else pinv
             new_rows.append((r, _ledger_row(src.lines[src.by_id[r]][0], r)))
         elif r in added and cled.value(r, "disposition") != "unallocated":
             left.append({"id": r, "disposition": cled.value(r, "disposition")})
@@ -759,10 +861,8 @@ def reconcile(parent_dir, child_dir, key, parent_key):
             raise Refused("the slice's claim on %s is withdrawn, and the parent's ledger reads %s for it, which the"
                           " orphan table gives no disposition for" % (r, json.dumps(pledger.value(r, "disposition"))))
         i = cled.by_id[r]
-        delims = cled.cells[r][0]
-        k = LEDGER_COLUMNS.index("disposition")
-        content = led_lines[i][0]
-        led_lines[i] = (content[:delims[k] + 1] + " %s " % value + content[delims[k + 1]:], led_lines[i][1])
+        led_lines[i] = (_put_cells(led_lines[i][0], cled.cells[r][0],
+                                   {LEDGER_COLUMNS.index("disposition"): " %s " % value}), led_lines[i][1])
         orphaned.append({"id": r, "disposition": value})
     if new_rows:
         rows_at = {cled.by_id[r]: _num(r) for r in cled.by_id}
@@ -776,24 +876,28 @@ def reconcile(parent_dir, child_dir, key, parent_key):
     ieol = cinv.eol()
     tail = cinv.lines[cinv.end:]
     rest = [c for c, _ in tail if c.strip()]
+    inv_rows = [(c, ieol) for c in _inventory_rows(cinv, target, pinv, stale)]
+    notes = _notes_section(_notes_lines(pinv, target), ieol)
     if rest and (rest[0].rstrip() != "## Inventory notes"
                  or any(not (RESTATES_RE.fullmatch(c) or re.fullmatch(r"- \[BR#[1-9][0-9]*\] — .*", c))
                         for c in rest[1:])):
-        raise Refused("the slice's inventory holds lines after its table that are not its notes")
-    inv_rows = [(c, ieol) for c in _inventory_rows(cinv, target, pinv)]
-    notes = _notes_section(_notes_lines(pinv, target), ieol)
-    inv_lines = [(c, e or ieol) for c, e in cinv.lines[:cinv.header + 2]] + inv_rows + notes
+        if iset != tset:
+            raise Refused("the slice's inventory holds lines after its table that are not its notes")
+        notes = list(tail)  # its rows keep their ids, so what somebody wrote there still stands
+    head = [(c, e or ieol) for c, e in cinv.lines[:cinv.header + 2]]
+    inv_lines = (_with_source(head, source[1]) if source else head) + inv_rows + notes
     # the claims list, whole -- and only now, every check made, is anything written: ledger, inventory, claims
     writes = []
     if led_lines != cled.lines:
-        writes.append((cled_path, _join(led_lines), "the slice's ledger"))
+        writes.append((cled_path, _join(led_lines), "the slice's ledger", cled.text))
     if inv_lines != cinv.lines:
-        writes.append((os.path.join(child_dir, "brd", "brd-inventory.md"), _join(inv_lines), "the slice's inventory"))
+        writes.append((os.path.join(child_dir, "brd", "brd-inventory.md"), _join(inv_lines), "the slice's inventory",
+                       cinv.text))
     if hset != tset:
         leol = lines[start][1] or "\n"
         block = [(c, leol) for c in _claims_text(target, leol).split(leol)[:-1]]
         writes.append((os.path.join(child_dir, "brd-link.md"), _join(lines[:start] + block + lines[end:]),
-                       "the slice's brd-link.md"))
+                       "the slice's brd-link.md", _join(lines)))
     _write_all(writes)
     out.update({"written": True, "added": added, "withdrawn": withdrawn, "seeded": [r for r, _ in new_rows],
                 "orphaned": orphaned, "left_standing": left})
@@ -828,6 +932,9 @@ def disposition(ledger_path, mapping, expect="unallocated"):
         if own and kind_of(value) == "deferred-to" and value != "deferred-to: " + own:
             raise InputRefused("the value for %s defers it to %s, not to the ledger's own key, %s"
                                % (rid, value[len("deferred-to: "):], own))
+        if own and value.startswith("rejected: ") and "/" in value and not value.startswith("rejected: " + own + "/"):
+            raise InputRefused("the value for %s cites a decision of %s, not under the ledger's own key, %s"
+                               % (rid, value[len("rejected: "):].split("/")[0], own))
     missing = sorted((r for r in mapping if r not in table.by_id), key=_num)
     if missing:
         raise InputRefused("the map names %s, which no row of the ledger holds" % ", ".join(missing))
@@ -844,11 +951,11 @@ def disposition(ledger_path, mapping, expect="unallocated"):
         i = table.by_id[rid]
         delims = table.cells[rid][0]
         content = lines[i][0]
-        lines[i] = (content[:delims[k] + 1] + " %s " % value + content[delims[k + 1]:], lines[i][1])
+        lines[i] = (_put_cells(content, delims, {k: " %s " % value}), lines[i][1])
     new = _join(lines)
     written = new != table.text
     if written:
-        _write_text(ledger_path, new, "the ledger")
+        _write_text(ledger_path, new, "the ledger", was=table.text)
     after = _tally(Table(new, LEDGER_COLUMNS, "the ledger"))
     return {"written": written, "rows": len(table.by_id), "set": len(mapping), "before": before, "after": after}
 
@@ -858,11 +965,18 @@ def disposition(ledger_path, mapping, expect="unallocated"):
 def check(brd_dir, key):
     _key(key, "the BRD's key")
     pledger = _ledger(os.path.join(brd_dir, "coverage-ledger.md"), "the BRD's ledger")
+    pinv = _inventory(brd_dir, "the BRD's inventory")
+    unledgered = sorted((r for r in pinv.by_id if r not in pledger.by_id), key=_num)
+    unrenewed = sorted((r for r in pinv.by_id if r in pledger.by_id and _decode(pinv.cell(r, "text")).split()
+                        != _decode(pledger.cell(r, "text")).split()), key=_num)
     try:
         subdirs = sorted(n for n in os.listdir(brd_dir) if os.path.isdir(os.path.join(brd_dir, n)))
     except OSError as e:
         raise Refused("cannot list the BRD's folder: %s" % (e.strerror or type(e).__name__))
     mismatches, children = [], {}
+    for r in unledgered:
+        mismatches.append({"child": None, "id": r, "what": "this BRD's inventory holds %s, and its ledger holds no row"
+                           " for it" % r})
     for pos, n in enumerate(subdirs, 1):
         d = os.path.join(brd_dir, n)
         if not os.path.isfile(os.path.join(d, "brd-link.md")):
@@ -895,8 +1009,8 @@ def check(brd_dir, key):
     claimed_by = {}
     for ckey in sorted(children):
         d, lines = children[ckey]
-        entry = {"key": ckey, "claims": None, "inventory": None, "ledger": None, "orphans": None,
-                 "unreconcilable": None}
+        entry = {"key": ckey, "claims": None, "inventory": None, "ledger": None, "orphans": None, "reworded": [],
+                 "source": None, "unreconcilable": None}
         report.append(entry)
         before = len(mismatches)
         try:
@@ -936,6 +1050,15 @@ def check(brd_dir, key):
         for r in sorted(cset - set(led.by_id), key=_num):
             mismatches.append({"child": ckey, "id": r, "what": "%s claims %s, and its ledger holds no row for it"
                                % (ckey, r)})
+        entry["reworded"] = _reworded(inv, pinv, sorted(cset & mine, key=_num))
+        for x in entry["reworded"]:
+            mismatches.append({"child": ckey, "id": x["id"], "what": "%s's inventory gives %s otherwise than this BRD's: %s"
+                               % (ckey, x["id"], ", ".join(x["cells"]))})
+        entry["source"] = _source_shown(_source_change(inv, pinv))
+        if entry["source"]:
+            mismatches.append({"child": ckey, "what": "%s's inventory names %s as its source:, and the rows it copies stand on"
+                               " %s; the next /product-workflows:brd-split %s run writes it"
+                               % (ckey, json.dumps(entry["source"]["was"]), json.dumps(entry["source"]["now"]), key)})
         orphans = [r for r in led.by_id if r not in cset]
         entry["orphans"] = len(orphans)
         for r in sorted(orphans, key=_num):
@@ -946,7 +1069,139 @@ def check(brd_dir, key):
     for r, owners in sorted(claimed_by.items(), key=lambda x: _num(x[0])):
         if len(owners) > 1:
             mismatches.append({"child": None, "id": r, "what": "%s is claimed by %s" % (r, ", ".join(owners))})
-    return {"in_step": not mismatches, "children": report, "mismatches": mismatches}
+    return {"in_step": not mismatches, "unledgered": unledgered, "unrenewed": unrenewed, "children": report,
+            "mismatches": mismatches}
+
+
+def reworded(was_path, now_path):
+    was = Table(_read(was_path, "the inventory --was names"), INVENTORY_COLUMNS, "the inventory --was names")
+    now = Table(_read(now_path, "the inventory --now names"), INVENTORY_COLUMNS, "the inventory --now names")
+    return {"reworded": _reworded(was, now, now.order)}
+
+
+# ---- holds ----
+
+OWN_FILES = ("brd-link.md", "brd/brd-inventory.md", "coverage-ledger.md")
+
+
+def _shown(name):
+    """A name as one printable line: a character that does not print, or a byte that is no UTF-8, as its \\u escape."""
+    return "".join(c if c.isprintable() else json.dumps(c)[1:-1] for c in name)
+
+
+def _files_under(d):
+    """Every file under d, a symbolic link among them and never followed, relative to d with "/" between names."""
+    def failed(e):
+        raise Refused("cannot list the slice's folder: %s" % (e.strerror or type(e).__name__))
+    out = []
+    for r, dirs, names in os.walk(d, onerror=failed):
+        links = [n for n in dirs if os.path.islink(os.path.join(r, n))]
+        out += [os.path.relpath(os.path.join(r, n), d).replace(os.sep, "/") for n in names + links]
+    return sorted(out)
+
+
+def _naming(specs, child, key):
+    """The brd-link.md, decisions.md and brd/brd-defect-log.md files of the folders under specifications/ that name the
+    key, outside the slice's own folder: a folder sits at most three levels down (workflows-core:addressing, section 3)."""
+    token = re.compile(r"(?<![A-Z0-9_-])" + re.escape(key) + r"(?!-?[0-9A-Z_])")
+    out, level = [], [os.path.join(specs, "specifications")]
+    for _depth in range(3):
+        below = []
+        for d in level:
+            with contextlib.suppress(OSError):
+                below += [e.path for e in os.scandir(d) if e.is_dir(follow_symlinks=False)
+                          and os.path.realpath(e.path) != os.path.realpath(child)]
+        for d in below:
+            for n in ("brd-link.md", "decisions.md", os.path.join("brd", "brd-defect-log.md")):
+                with contextlib.suppress(OSError, UnicodeDecodeError):
+                    with open(os.path.join(d, n), encoding="utf-8") as fh:
+                        if token.search(fh.read()):
+                            out.append(os.path.relpath(os.path.join(d, n), specs).replace(os.sep, "/"))
+        level = below
+    return sorted(out)
+
+
+def _tracked(specs, child, ref=None):
+    """(the paths HEAD holds under child, those the index holds, those changed since HEAD), each relative to specs, and
+    what ref holds that HEAD has not taken: the paths whose copy there neither HEAD nor the commit the two share holds,
+    or None where ref names no commit or git cannot read it."""
+    spec = importlib.util.spec_from_file_location("git_read", os.path.join(HERE, "git-read.py"))
+    gr = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = gr  # its dataclass looks its module up there
+    spec.loader.exec_module(gr)
+    try:
+        read = gr.inert(os.path.realpath(specs))
+
+        def ask(sub, *args, ok=(0,)):
+            r = gr.run(read, sub, *args, settings=("--literal-pathspecs",), capture_output=True)
+            if r.returncode not in ok:
+                raise gr.NotRun(sub)
+            return r.stdout
+
+        def names(out):
+            return {os.fsdecode(p) for p in out.split(b"\0") if p}
+
+        def tree(rev):
+            """{path: its mode and blob} of the files rev holds under child, or {} where it is no commit."""
+            rev = os.fsdecode(ask("rev-parse", "--verify", "--quiet", rev + "^{commit}", ok=(0, 1)).strip())
+            out = ask("ls-tree", "-r", "-z", rev, "--", top + "/") if rev else b""
+            return {os.fsdecode(p): h for h, _, p in (e.partition(b"\t") for e in out.split(b"\0")) if p}, rev
+
+        top = os.path.relpath(os.path.realpath(child), read.repo)
+        prefix = os.fsdecode(ask("rev-parse", "--show-prefix").rstrip(b"\n"))
+        head, at = tree("HEAD")
+        index = names(ask("ls-files", "-z", "--", top))
+        changed = {p[len(prefix):] for _xy, paths in gr.changes(read, top, untracked="all")[0] for p in paths
+                   if p.startswith(prefix)}
+    except (gr.NotRun, OSError):
+        raise Refused("git could not read the specs repository, so what of the slice's folder it holds cannot be told")
+    ahead = None
+    if ref is not None:
+        with contextlib.suppress(gr.NotRun, OSError):
+            theirs, tip = tree(ref)
+            if tip:
+                base = ask("merge-base", at, tip, ok=(0, 1)).split() if at else []
+                shared = tree(os.fsdecode(base[0]))[0] if base else {}
+                ahead = {p for p, h in theirs.items() if h not in (head.get(p), shared.get(p))}
+    return set(head), index, changed, ahead
+
+
+def holds(child_dir, key, specs=None, out_path=None, ref=None):
+    _key(key, "the slice's key")
+    if specs is None and (out_path is not None or ref is not None):
+        raise InputRefused("--out and --ref speak of the specs repository: give --specs")
+    if ref is not None and (not ref or ref.startswith("-")):
+        raise InputRefused("--ref %s names no ref" % json.dumps(ref))
+    if not os.path.isdir(child_dir):
+        raise Refused("the slice's folder does not exist")
+    here = _files_under(child_dir)
+    session = [f for f in here if f.startswith("dev-workflows/")]
+    out = {"git": specs is not None, "default": None, "holds": [], "session": {"files": len(session), "uncommitted": 0},
+           "ahead": [], "uncommitted": [], "named_by": []}
+    ahead = set()
+    if specs is not None:
+        head, index, changed, theirs = _tracked(specs, child_dir, ref)
+        top = os.path.relpath(os.path.realpath(child_dir), os.path.realpath(specs)).replace(os.sep, "/") + "/"
+        lost = [f for f in here if f not in OWN_FILES and (top + f not in head or top + f in changed)]
+        ahead = {p[len(top):] for p in theirs or ()}
+        out["default"] = None if ref is None else "unread" if theirs is None else "read"
+        out["session"]["uncommitted"] = len(set(lost) & set(session))
+        out["ahead"] = [_shown(f) for f in sorted(ahead)]
+        out["uncommitted"] = [_shown(f) for f in lost if f not in session]
+        out["named_by"] = [_shown(p) for p in _naming(specs, child_dir, key)]
+    count = {}
+    for f in set(here) | ahead:
+        if f not in OWN_FILES and not f.startswith("dev-workflows/"):
+            first, sep, _rest = f.partition("/")
+            count[first + sep] = count.get(first + sep, 0) + 1
+    out["holds"] = [{"name": _shown(n), "files": count[n]} for n in sorted(count)]
+    if out_path is not None:
+        try:
+            with open(out_path, "ab") as fh:
+                fh.write(b"".join(os.fsencode(p) + b"\0" for p in sorted(head | index)))
+        except OSError as e:
+            raise Refused("cannot write the declared-paths file: %s" % (e.strerror or type(e).__name__))
+    return out
 
 
 # ---- self-test ----
@@ -1174,6 +1429,7 @@ def case_disposition_refuses_unallocated_a_bad_value_an_unknown_or_repeated_id(t
                           ({"[BR#1]": "covered-by:K-1-01"}, "not one of the six"),
                           ({"[BR#1]": "covered-by: K-1"}, "own key"),
                           ({"[BR#1]": "deferred-to: K-1-01"}, "not to the ledger's own key"),
+                          ({"[BR#1]": "rejected: K-1-02/[CD#3]"}, "not under the ledger's own key"),
                           ({"[BR#9]": "covered-here"}, "[BR#9]"),
                           ({"BR#1": "covered-here"}, "not a [BR#n]"),
                           ([], "JSON object")):
@@ -1181,7 +1437,7 @@ def case_disposition_refuses_unallocated_a_bad_value_an_unknown_or_repeated_id(t
     _refused(_json, '{"[BR#1]": "covered-here", "[BR#1]": "covered-here"}', "map", want="twice", exc=InputRefused)
     _refused(disposition, path, {}, expect="pending", want="not one of the six", exc=InputRefused)
     assert _get(path) == before
-    ok = ["covered-here", "covered-by: K-1-02", "deferred-to: K-1", "rejected: [DEF#4]", "rejected: K-1-02/[CD#3]",
+    ok = ["covered-here", "covered-by: K-1-02", "deferred-to: K-1", "rejected: [DEF#4]", "rejected: K-1/[CD#3]",
           "superseded-by: [BR#4]"]
     disposition(path, {"[BR#%d]" % (i + 1): v for i, v in enumerate(ok[:5])})
     assert kind_of("superseded-by: [BR#4]") == "superseded-by"
@@ -1558,6 +1814,259 @@ def case_claim_with_an_empty_list_reads_the_list_whole_and_writes_nothing(tmp):
     assert code == 2 and "does not read whole" in err and _get(link) == before, (code, err)
 
 
+def _reword(path, old, new):
+    text = _get(path)
+    assert text.count(old) == 1, (old, text.count(old))
+    _put(path, text.replace(old, new))
+
+
+def case_reconcile_takes_the_parents_new_wording_and_leaves_what_was_decided(tmp):
+    p = _parent(tmp, ROWS)
+    c = _child(tmp, p, ["[BR#1]", "[BR#2]", "[BR#4]"])
+    disposition(os.path.join(p, "coverage-ledger.md"), {r: "covered-by: K-1-01" for r in ("[BR#1]", "[BR#2]", "[BR#4]")})
+    cled, cinv = os.path.join(c, "coverage-ledger.md"), os.path.join(c, "brd", "brd-inventory.md")
+    disposition(cled, {"[BR#1]": "covered-here", "[BR#4]": "deferred-to: K-1-01"})
+    _reword(cled, "| covered-here | [DEF#1] | |", "| covered-here | [DEF#1] | [CG#2] |")
+    assert reconcile(p, c, "K-1-01", "K-1")["reworded"] == [] and check(p, "K-1")["in_step"] is True
+    pinv, link = os.path.join(p, "brd", "brd-inventory.md"), _get(os.path.join(c, "brd-link.md"))
+    _reword(pinv, "| The report lists every invoice. | 2. Monthly report | [DEF#1] |",
+            r"| The report lists every invoice \| credit note. | 3. Monthly report | [DEF#1], [DEF#7] |")
+    _reword(pinv, "| The monthly report lists all invoices. | 5. Summary | |", "| The  monthly report lists all invoices. | 5. Summary | [DEF#8] |")
+    got = check(p, "K-1")
+    assert got["in_step"] is False and got["children"][0]["in_step"] is False, got
+    want = [{"id": "[BR#1]", "cells": ["text", "source_anchor", "defects"]}, {"id": "[BR#4]", "cells": ["defects"]}]
+    assert got["children"][0]["reworded"] == want, got
+    assert any(m["id"] == "[BR#1]" and "text, source_anchor, defects" in m["what"] for m in got["mismatches"]), got
+    got = reconcile(p, c, "K-1-01", "K-1")
+    assert got["written"] and got["reworded"] == want and not (got["added"] or got["withdrawn"] or got["seeded"]), got
+    inv, led = _get(cinv), _get(cled)
+    assert r"| [BR#1] | The report lists every invoice \| credit note. | 3. Monthly report | [DEF#1], [DEF#7] |" in inv, inv
+    assert r"| [BR#1] | The report lists every invoice \| credit note. | covered-here | [DEF#1], [DEF#7] | [CG#2] |" in led, led
+    assert "| deferred-to: K-1-01 | [DEF#8] | |" in led, led
+    assert _get(os.path.join(c, "brd-link.md")) == link and ROWS[1][1] in inv and ROWS[1][1] in led
+    assert reconcile(p, c, "K-1-01", "K-1")["written"] is False and check(p, "K-1")["in_step"] is True
+
+
+def case_a_reworded_row_beside_added_and_withdrawn_ones_and_a_hand_note(tmp):
+    p = _parent(tmp, ROWS, notes=NOTES)
+    c = _child(tmp, p, ["[BR#1]", "[BR#2]"])
+    pled, pinv = os.path.join(p, "coverage-ledger.md"), os.path.join(p, "brd", "brd-inventory.md")
+    disposition(pled, {"[BR#1]": "covered-by: K-1-01", "[BR#4]": "covered-by: K-1-01", "[BR#2]": "deferred-to: K-1"})
+    _reword(pinv, "| The report lists every invoice. |", "| The report lists every open invoice. |")
+    _reword(pinv, "| Columns: ", "| Columns now: ")
+    got = reconcile(p, c, "K-1-01", "K-1")
+    assert got["reworded"] == [{"id": "[BR#1]", "cells": ["text"]}] and got["added"] == ["[BR#4]"], got
+    assert got["withdrawn"] == ["[BR#2]"] and got["orphaned"] == [{"id": "[BR#2]", "disposition": "covered-by: K-1"}], got
+    led = _get(os.path.join(c, "coverage-ledger.md"))
+    assert "| [BR#2] | Columns: " in led and "| covered-by: K-1 |" in led, "an orphan row keeps the text it was given"
+    assert _get(os.path.join(c, "brd", "brd-inventory.md")).endswith("- [BR#4] — restates [BR#1]\n")
+    # a line somebody wrote after the table stops a change of rows, and never a change of wording alone
+    cinv = os.path.join(c, "brd", "brd-inventory.md")
+    _put(cinv, _get(cinv) + "\nA hand note.\n")
+    _reword(pinv, "| The report lists every open invoice. |", "| The report lists every paid invoice. |")
+    assert reconcile(p, c, "K-1-01", "K-1")["reworded"] == [{"id": "[BR#1]", "cells": ["text"]}]
+    assert _get(cinv).endswith("- [BR#4] — restates [BR#1]\n\nA hand note.\n") and "every paid invoice" in _get(cinv)
+
+
+def case_check_names_each_inventory_row_the_ledger_lacks(tmp):
+    p = _parent(tmp, ROWS)
+    pled = os.path.join(p, "coverage-ledger.md")
+    assert check(p, "K-1") == {"in_step": True, "unledgered": [], "unrenewed": [], "children": [], "mismatches": []}
+    _put(pled, "".join(l for l in _get(pled).splitlines(True) if not l.startswith(("| [BR#5] |", "| [BR#3] |"))))
+    got = check(p, "K-1")
+    assert got["unledgered"] == ["[BR#3]", "[BR#5]"] and got["in_step"] is False, got
+    assert [m["id"] for m in got["mismatches"]] == ["[BR#3]", "[BR#5]"] and "holds no row" in got["mismatches"][0]["what"]
+    os.remove(os.path.join(p, "brd", "brd-inventory.md"))
+    _refused(check, p, "K-1", want="the BRD's inventory is missing")
+
+
+def case_reworded_compares_two_copies_of_one_inventory(tmp):
+    p = _parent(tmp, ROWS)
+    now = os.path.join(p, "brd", "brd-inventory.md")
+    was = os.path.join(tmp, "was.md")
+    _put(was, _get(now).replace("\n", "\r\n"))
+    argv = ["reworded", "--was", was, "--now", now]
+    assert json.loads(_main_with(argv)[1]) == {"reworded": []}
+    _reword(now, "| The page shows the count. |", "| The page shows the total. |")
+    _reword(now, "| 5. Summary |", "| 6. Summary |")
+    _put(was, "".join(l for l in _get(was).splitlines(True) if not l.startswith("| [BR#1] |")))
+    code, out, err = _main_with(argv)
+    assert code == 0 and json.loads(out) == {"reworded": [{"id": "[BR#4]", "cells": ["source_anchor"]},
+                                                          {"id": "[BR#5]", "cells": ["text"]}]}, (code, out, err)
+    os.remove(was)
+    code, out, err = _main_with(argv)
+    assert code == 2 and not out and "missing" in err and tmp not in err, (code, out, err)
+
+
+def _git(root, *args):
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": root, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+           "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+    subprocess.run(("git", "-C", root, "-c", "gc.auto=0", "-c", "maintenance.auto=false") + args, check=True, env=env, stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def case_holds_lists_what_a_removal_takes_and_declares_what_git_tracks(tmp):
+    specs = os.path.join(tmp, "specs")
+    p = _parent(os.path.join(specs, "specifications"), ROWS)
+    c = _child(tmp, p, ["[BR#1]"])
+    argv = ["holds", "--child", c, "--key", "K-1-01"]
+    code, out, err = _main_with(argv)
+    assert code == 0 and json.loads(out) == {"git": False, "default": None, "holds": [], "session": {
+        "files": 0, "uncommitted": 0}, "ahead": [], "uncommitted": [], "named_by": []}, (code, out, err)
+    _put(os.path.join(c, "dev-workflows", "cost", "a.md"), "x")
+    _put(os.path.join(c, "implementation.md"), "x")
+    _put(os.path.join(c, "grounding", "code-grounding.md"), "x")
+    _put(os.path.join(c, "bundle-20261201", "dev-workflows", "it's $(touch x).md"), "x")
+    _put(os.path.join(c, "decisions.md"), "x")
+    _git(specs, "init", "-q")
+    _git(specs, "add", "-A")
+    _git(specs, "commit", "-q", "-m", "one")
+    _put(os.path.join(c, "decisions.md"), "changed")
+    _put(os.path.join(c, "prd.md"), "new")
+    _put(os.path.join(c, "dev-workflows", "cost", "b.md"), "new")
+    _git(specs, "rm", "-q", "--cached", os.path.join(c, "implementation.md"))
+    _put(os.path.join(c, "interview", "round-\u202e1.md"), "ignored")
+    _put(os.path.join(specs, ".git", "info", "exclude"), "interview/\n")
+    b = _child(tmp, p, ["[BR#2]"], key="K-1-010")
+    _put(os.path.join(b, "decisions.md"), "Applied from K-1-01 [VD#4] on 2026-12-01.\n")
+    _put(os.path.join(p, "brd", "brd-defect-log.md"), "| resolved-by: K-1-010/[CD#2] |\n")
+    _put(os.path.join(specs, "specifications", "BRD-Z-2-y", "PRD-Z-2-1-q", "brd-link.md"), "depends-on:\n  - K-1-01\n")
+    out_file = os.path.join(tmp, "declared")
+    code, out, err = _main_with(argv + ["--specs", specs])
+    got = json.loads(out)
+    assert code == 0 and got["git"] is True and got["holds"] == [
+        {"name": "bundle-20261201/", "files": 1}, {"name": "decisions.md", "files": 1}, {"name": "grounding/", "files": 1},
+        {"name": "implementation.md", "files": 1}, {"name": "interview/", "files": 1}, {"name": "prd.md", "files": 1}], (out, err)
+    assert got["uncommitted"] == ["decisions.md", "implementation.md", "interview/round-\\u202e1.md", "prd.md"], got
+    assert got["session"] == {"files": 2, "uncommitted": 1} and got["default"] is None and got["ahead"] == [], got
+    assert got["named_by"] == ["specifications/BRD-K-1-x/PRD-K-1-010-a/decisions.md",
+                               "specifications/BRD-Z-2-y/PRD-Z-2-1-q/brd-link.md"], got
+    assert not os.path.exists(out_file)
+    top = "specifications/BRD-K-1-x/PRD-K-1-01-a/"
+    _put(out_file, "earlier\0")
+    code, out, err = _main_with(argv + ["--specs", specs, "--out", out_file])
+    assert code == 0 and _get(out_file).split("\0") == ["earlier"] + [top + n for n in (
+        "brd-link.md", "brd/brd-inventory.md", "bundle-20261201/dev-workflows/it's $(touch x).md", "coverage-ledger.md",
+        "decisions.md", "dev-workflows/cost/a.md", "grounding/code-grounding.md", "implementation.md")] + [""], (
+            code, _get(out_file), err)
+    code, out, err = _main_with(argv + ["--specs", tmp])
+    assert code == 2 and not out and "git could not read" in err and tmp not in err, (code, out, err)
+    assert _main_with(argv + ["--out", out_file])[0] == 3, "a list to declare needs the specs repository"
+    _refused(holds, os.path.join(p, "none"), "K-1-01", want="does not exist")
+
+
+def case_holds_counts_what_the_default_branch_holds_and_this_branch_has_not_taken(tmp):
+    specs = os.path.join(tmp, "specs")
+    p = _parent(os.path.join(specs, "specifications"), ROWS)
+    c = _child(tmp, p, ["[BR#1]"])
+    for n in ("prd.md", "idea.md", "ard.md"):
+        _put(os.path.join(c, n), "one")
+    _git(specs, "init", "-q", "-b", "main")
+    _git(specs, "add", "-A")
+    _git(specs, "commit", "-q", "-m", "one")
+    _git(specs, "switch", "-q", "-c", "brd/K-1")
+    _put(os.path.join(c, "prd.md"), "this branch's")
+    os.remove(os.path.join(c, "idea.md"))
+    _git(specs, "add", "-A")
+    _git(specs, "commit", "-q", "-m", "mine")
+    argv = ["holds", "--child", c, "--key", "K-1-01", "--specs", specs, "--ref", "main"]
+    got = json.loads(_main_with(argv)[1])
+    assert got["default"] == "read" and got["ahead"] == [] and [x["name"] for x in got["holds"]] == ["ard.md", "prd.md"], got
+    _git(specs, "switch", "-q", "main")
+    _put(os.path.join(c, "decisions.md"), "a colleague's")
+    _put(os.path.join(c, "grounding", "code-grounding.md"), "a colleague's")
+    _put(os.path.join(c, "ard.md"), "a colleague's")
+    _put(os.path.join(c, "coverage-ledger.md"), _get(os.path.join(c, "coverage-ledger.md")) + "\n")
+    _git(specs, "add", "-A")
+    _git(specs, "commit", "-q", "-m", "two")
+    _git(specs, "switch", "-q", "brd/K-1")
+    code, out, err = _main_with(argv)
+    got = json.loads(out)
+    assert got["ahead"] == ["ard.md", "coverage-ledger.md", "decisions.md", "grounding/code-grounding.md"], (got, err)
+    assert got["holds"] == [{"name": "ard.md", "files": 1}, {"name": "decisions.md", "files": 1},
+                            {"name": "grounding/", "files": 1}, {"name": "prd.md", "files": 1}], got
+    assert got["uncommitted"] == [], got
+    _put(os.path.join(c, "ard.md"), "a colleague's")  # the same change on both sides: this branch has it
+    _git(specs, "add", "-A")
+    _git(specs, "commit", "-q", "-m", "mine too")
+    assert "ard.md" not in json.loads(_main_with(argv)[1])["ahead"]
+    for ref in ("origin/main", "no such ref"):
+        got = json.loads(_main_with(argv[:-1] + [ref])[1])
+        assert got["default"] == "unread" and got["ahead"] == [] and len(got["holds"]) == 2, (ref, got)
+    assert _main_with(argv[:-2] + ["--ref=--all"])[0] == 3 and _main_with(argv[:5] + argv[7:])[0] == 3
+    _git(specs, "switch", "-q", "--orphan", "alone")  # no commit yet, and then none shared with main
+    os.makedirs(c, exist_ok=True)
+    assert "decisions.md" in json.loads(_main_with(argv)[1])["ahead"]
+    _git(specs, "commit", "-q", "--allow-empty", "-m", "alone")
+    assert "decisions.md" in json.loads(_main_with(argv)[1])["ahead"]
+
+
+def case_reconcile_names_the_document_the_rows_now_stand_on(tmp):
+    p = _parent(tmp, ROWS)
+    c = _child(tmp, p, ["[BR#1]", "[BR#2]"])
+    disposition(os.path.join(p, "coverage-ledger.md"), {"[BR#1]": "covered-by: K-1-01", "[BR#2]": "covered-by: K-1-01"})
+    pinv, cinv = os.path.join(p, "brd", "brd-inventory.md"), os.path.join(c, "brd", "brd-inventory.md")
+    others = {n: _get(os.path.join(c, n)) for n in ("brd-link.md", "coverage-ledger.md")}
+    first = _get(cinv)
+    assert check(p, "K-1")["in_step"] is True and reconcile(p, c, "K-1-01", "K-1")["source"] is None
+    _reword(pinv, 'document: "source/brd.md"', 'document: "source/brd \\"v2\\".md"')
+    want = first.replace('source: "brd/source/brd.md"', 'source: "brd/source/brd \\"v2\\".md"')
+    # as seed wrote it; unquoted, on another base, as an earlier release might; with no source: line; and with CRLF
+    for text, after in ((first, want), (first.replace('"brd/source/brd.md"', "source/brd.md"), want),
+                        (first.replace('source: "brd/source/brd.md"\n', ""), want), (first.replace("\n", "\r\n"), want.replace("\n", "\r\n"))):
+        _put(cinv, text)
+        got = check(p, "K-1")
+        assert got["in_step"] is False and got["children"][0]["source"] is not None, got
+        assert ["next /product-workflows:brd-split K-1 run" in m["what"] for m in got["mismatches"]] == [True], got
+        got = reconcile(p, c, "K-1-01", "K-1")
+        assert got["written"] is True and got["source"]["now"] == 'brd/source/brd "v2".md' and got["reworded"] == [], got
+        assert _get(cinv) == after, _get(cinv)
+        assert {n: _get(os.path.join(c, n)) for n in others} == others
+        assert reconcile(p, c, "K-1-01", "K-1")["written"] is False and check(p, "K-1")["in_step"] is True
+    # a BRD whose inventory names no document, and a slice's inventory with no frontmatter, are compared with nothing
+    _put(cinv, first[first.index("# Inventory"):])
+    assert check(p, "K-1")["in_step"] is True and reconcile(p, c, "K-1-01", "K-1")["written"] is False
+    _put(cinv, first)
+    _reword(pinv, 'document: "source/brd \\"v2\\".md"\n', "")
+    assert check(p, "K-1")["in_step"] is True and reconcile(p, c, "K-1-01", "K-1")["written"] is False
+
+
+def case_check_names_each_row_the_ledger_words_as_an_earlier_inventory_did(tmp):
+    p = _parent(tmp, ROWS)
+    pinv = os.path.join(p, "brd", "brd-inventory.md")
+    assert check(p, "K-1")["unrenewed"] == []
+    _reword(pinv, "| The page shows the count. |", "| The page shows the total. |")
+    _reword(pinv, "| 5. Summary |", "| 6. Summary |")
+    got = check(p, "K-1")
+    assert got["unrenewed"] == ["[BR#5]"] and got["in_step"] is True, got  # an earlier release's ledger may shorten a text
+
+
+def case_a_file_that_changed_under_a_write_is_left_as_it_stands(tmp):
+    p = _parent(tmp, ROWS)
+    c = _child(tmp, p, ["[BR#1]"])
+    path, link = os.path.join(p, "coverage-ledger.md"), os.path.join(c, "brd-link.md")
+    disposition(path, {"[BR#4]": "covered-by: K-1-01", "[BR#1]": "covered-by: K-1-01"})
+    real = globals()["_write_body"]
+    for argv, stdin, target in (
+            (["disposition", "--ledger", path], '{"[BR#2]": "deferred-to: K-1"}', path),
+            (["claim", "--child", c, "--key", "K-1-01", "--parent-key", "K-1"], '["[BR#3]"]', link),
+            (["reconcile", "--parent", p, "--child", c, "--key", "K-1-01", "--parent-key", "K-1"], "", link)):
+        def meanwhile(fh, text):
+            real(fh, text)
+            if "claims" in text or target == path:
+                _put(target, _get(target) + "\nanother run's\n")
+        others = {f: b for f, b in _tree(p).items() if f != target}
+        globals()["_write_body"] = meanwhile
+        try:
+            code, out, err = _main_with(argv, stdin)
+        finally:
+            globals()["_write_body"] = real
+        assert code == 3 and "changed while" in err and not out, (argv, code, err)
+        assert _get(target).endswith("another run's\n") and {f: b for f, b in _tree(p).items() if f != target} == others, argv
+        _put(target, _get(target).replace("\nanother run's\n", ""))
+        assert _main_with(argv, stdin)[0] == 0, argv
+
+
 def case_the_split_is_ledger_evidences_own(tmp):
     assert _split is _LE._split and _name is _LE._name, "a second split"
     row = "| [BR#1] | ends \\ | unallocated | | |"
@@ -1620,6 +2129,15 @@ def main(argv):
     k = sub.add_parser("check")
     k.add_argument("--brd", required=True)
     k.add_argument("--key", required=True)
+    w = sub.add_parser("reworded")
+    w.add_argument("--was", required=True)
+    w.add_argument("--now", required=True)
+    h = sub.add_parser("holds")
+    h.add_argument("--child", required=True)
+    h.add_argument("--key", required=True)
+    h.add_argument("--specs")
+    h.add_argument("--ref")
+    h.add_argument("--out")
     try:
         args = parser.parse_args(argv)
         if LOAD_ERROR:
@@ -1642,6 +2160,10 @@ def main(argv):
             result = reconcile(args.parent, args.child, args.key, args.parent_key)
         elif args.command == "disposition":
             result = disposition(args.ledger, _json(sys.stdin.read(), "map"), args.expect)
+        elif args.command == "reworded":
+            result = reworded(args.was, args.now)
+        elif args.command == "holds":
+            result = holds(args.child, args.key, args.specs, args.out, args.ref)
         else:
             result = check(args.brd, args.key)
         print(json.dumps(result, ensure_ascii=False))

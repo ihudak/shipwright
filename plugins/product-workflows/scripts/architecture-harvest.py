@@ -8,6 +8,7 @@ standard library only.
 
   architecture-harvest.py --specs <root> --ref <ref> [--layout vi|prd] [--dry-run]
   architecture-harvest.py --specs <root> --ref <ref> --pending-kb
+  architecture-harvest.py --lines
   architecture-harvest.py --selftest
 
 <root> is the specs repository's top level. Every input — the ARDs, the files that
@@ -19,6 +20,8 @@ The plan prints as JSON; without --dry-run it is also written into
 <root>/architecture/ in the working tree, and never outside it. Nothing is ever deleted.
 --pending-kb lists the kb/ branches not yet on <ref> — neither its ancestors nor carrying an
 architecture/ tree it has held, which is what a squash or rebase merge leaves.
+--lines prints what it reads on standard input, another program's output, line by line as it may be shown: what
+cannot be read left out, at most 300 characters, and `| ` ahead of each, so that none passes for a line of the run's.
 
 Layouts: `vi` — <KEY>_ARD.md and <EPIC>-<area>_ARD.md under specifications/<VI>-<slug>/;
 `prd` — ard.md and ard-<area>.md in PRD-<KEY>-<slug>/ and EPIC-<KEY>-<slug>/ folders, never
@@ -43,6 +46,15 @@ import sys
 import tempfile
 import time
 import unicodedata
+
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
 
 
 
@@ -78,12 +90,15 @@ SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and n
 ARD_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inherited invariants", "Inherited threats", "Cross-repo / component approach", "Contracts", "Stack & invariants",
                 "Edge cases & risks", "Open questions", "Deferred")
 CITE_RE = re.compile(r"\[AD[#-](\d+)\]")
-DEVIATION_RE = re.compile(r"^\s*[-*]\s*ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)\s*$")
+# a deviation is a plain list line; one an older specification holds as a checkbox item is the same record while it is open,
+# or where an update ticked it as adopted; ticked otherwise, the departure has ended and the line records none
+DEVIATION_RE = re.compile(r"^\s*[-*]\s*(?:\[([ xX])\]\s*)?ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)(\s*(?<![—–-])[—–-]+\s*adopted in Version\s+\S+)?\s*$")
+FLAG_RE = re.compile(r"\s*(?<![—–-])[—–-]+\s*flag:\s*[^\s:]+\s*$")  # in both a run of dashes is tried from its first alone, or a long one costs its square
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
-KEY_RE = re.compile("^%s$" % KEY)
+KEY_RE = re.compile(r"^%s\Z" % KEY)  # `$` would take a line break behind it
 # an area part as an area ARD's name gives it: letters, digits and marks of any script and . _ @ + -
-RECORD_ID = KEY + r"(?:-(?:[\w.@+-]|[^\x00-\x7f])+?)?-AD\d+"
-SUPERSEDES_RE = re.compile(r"\[((%s)\b[^\]]*)\]\(([^)]*)\)" % RECORD_ID)
+RECORD_ID = KEY + r"(?:-[\w.@+\-\x80-\U0010ffff]{1,255}?)?-AD\d+"  # one class, since two that share a letter try each letter both ways; no longer than a file's name
+SUPERSEDES_RE = re.compile(r"\[((%s)\b[^\]]{0,1000})\]\(([^)]*)\)" % RECORD_ID)
 VI_ARD_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+)(?:-([a-z0-9][a-z0-9-]*))?_ARD\.md$")
 VI_FOLDER_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+)")
 # ard-seed.md is the seed /product-workflows:brd-intake --sort-existing writes, never an ARD
@@ -200,7 +215,7 @@ def check_top(root):
 def resolve(root, ref):
     """The full sha <ref> names, once <root> is proven to be a repository's top level."""
     check_top(root)
-    sha = commit_of(root, ref)
+    sha = (commit_of(root, "refs/remotes/" + ref) if ref.startswith("origin/") else None) or commit_of(root, ref)  # a tag can have that name too
     if not sha:
         raise Abort("unknown ref %s" % ref)
     return sha
@@ -216,8 +231,14 @@ def list_files(root, sha):
 AS_SPELLED = ("-c", "core.precomposeunicode=false")
 
 
+def evened(text):
+    """The text with a run of more than 200 blanks inside a line cut to 200: nobody means more by them, and every pattern that
+    looks for the end of a word or a line would otherwise try the run from each of its blanks."""
+    return re.sub(r"[^\S\n]{201,}", lambda m: m.group()[:200], text)
+
+
 def read(root, sha, path):
-    return git(root, "show", "%s:%s" % (sha, path), settings=AS_SPELLED)
+    return evened(git(root, "show", "%s:%s" % (sha, path), settings=AS_SPELLED))
 
 
 def entry(root, rev, path):
@@ -227,7 +248,7 @@ def entry(root, rev, path):
 
 
 def natural(s):
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s)]
+    return [int(t[:999]) if t.isdecimal() else t for t in re.split(r"(\d+)", s)]
 
 
 def in_class(name):
@@ -236,6 +257,83 @@ def in_class(name):
     class workflows-core:ard-resolution holds an area ARD's name to before it reads one."""
     return bool(name) and ".." not in name and (name[0] == "_" or name[0].isalnum()) and all(
         c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in name)
+
+
+# --- what may be shown -------------------------------------------------------------------
+# A name in a repository can hold a line that passes for one of the run's, a terminal's escape, or marks that nobody sees or
+# that turn the text round. The scripts here print what they read through printed(): a name that is not fit is told of by a
+# phrase, and a file's that is honest and only not in the class is shown whole, in quotes.
+
+BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*")  # read-only-repos's safe class
+OUTSIDE = "whose name is outside the safe class"
+SEEN_RE = re.compile(r"[ '!#%&(),=?~]")  # what an honest file's name holds beside the class
+HIDDEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
+
+
+def fit(name):
+    """Whether a name is in the class and holds nothing that is not seen."""
+    return in_class(name) and not HIDDEN_RE.search(name)
+
+
+def shown(name, what="a file"):
+    """A path as it may be shown: whole where each part of it is fit, a file's with a dot, an @ or a + in front too; a file's in
+    quotes where a part is not for a sign of SEEN_RE alone; else a phrase, with the folders above."""
+    parts = name.rstrip("/").split("/") if name else []
+    if all(map(fit, parts)):
+        return name
+    if what == "a file" and all(x[:1] != "-" and fit("_" + SEEN_RE.sub("", x)) for x in parts):
+        return '"%s"' % name if SEEN_RE.search(name) else name
+    above = parts[:next(i for i, x in enumerate(parts) if not fit(x))]
+    return "%s%s %s" % (what, " in %s/" % "/".join(above) if above else "", OUTSIDE)
+
+
+def described(name):
+    """Whether shown() tells of a file by the phrase alone, so that nothing can be done by what is printed of it."""
+    return shown(name) not in (name, '"%s"' % name)
+
+
+def a_folder(name):
+    return shown(name, "a folder")
+
+
+def an_id(name):
+    return name if all(map(fit, name.split("/"))) else "an id outside the safe class"
+
+
+def a_word(name):
+    return name if fit(name) else "a value outside the safe class"
+
+
+def a_branch(name):
+    return name if not name or BRANCH_RE.fullmatch(name) else "a branch " + OUTSIDE
+
+
+def one_line(text, most=1000):
+    """Free text, a title or what a document says, as it may be shown: one line of what can be read."""
+    return "".join(c if c.isprintable() else " " if c.isspace() else "" for c in HIDDEN_RE.sub("", text)).strip()[:most]
+
+
+def whole(text):
+    return one_line(text, None)
+
+
+FILES = dict.fromkeys(("file", "files", "path", "source"), shown)
+
+
+def printed(v, how, key=None):
+    """What is printed of <v>, the output or a part of it under <key>: each string by <how>, {key: the function that shows it},
+    and any other as one_line(). Of files or folders told of by one phrase, one is listed."""
+    if isinstance(v, dict):
+        return {k: printed(x, how, k) for k, x in v.items()}
+    if isinstance(v, list):
+        out = [printed(x, how, key) for x in v]
+        return [x for i, x in enumerate(out) if x not in out[:i]] if how.get(key) in (shown, a_folder) or key == "doubt" else out
+    return how.get(key, one_line)(v) if isinstance(v, str) else v
+
+
+def not_run(script, e):
+    """The one line an exit 2 prints."""
+    return one_line("%s: not run (%s: %s)" % (script, type(e).__name__, " ".join(str(e).split())), 2000)
 
 
 def conflict_key(key):
@@ -343,7 +441,7 @@ def discover_vi(files):
             continue
         fk = VI_FOLDER_RE.match(parts[1])
         if not fk:
-            problems.append(problem("unparseable", p, 0, "its feature folder %s carries no key" % parts[1]))
+            problems.append(problem("unparseable", p, 0, "its feature folder carries no key"))
             continue
         key, area, group = m.group(1), m.group(2), fk.group(1)
         if area:
@@ -396,7 +494,7 @@ def discover_prd(root, sha, files, present):
         folder = "/".join(parts[:prd_i + 1])
         key = own_key(root, sha, p, km.group(2))
         if not KEY_RE.match(key):
-            problems.append(problem("unparseable", p, 0, "its key: %s is not a key" % key))
+            problems.append(problem("unparseable", p, 0, "its key: %s is not a key" % an_id(key)))
             continue
         area, kind = m.group(1) and unicodedata.normalize("NFC", m.group(1)), km.group(1)  # one id, however the file's name is stored
         if area:
@@ -811,7 +909,7 @@ def harvest(root, ref, layout="vi", write=False):
     for a in ards:
         others = [x["path"] for x in by_key[conflict_key(a["key"])] if x is not a]
         if others:
-            problems.append(problem("key-conflict", a["path"], 0, "scope key %s is also %s" % (a["key"], ", ".join(others))))
+            problems.append(problem("key-conflict", a["path"], 0, "scope key %s is also %s" % (a["key"], ", ".join(map(shown, others)))))
     ards = [a for a in ards if len(by_key[conflict_key(a["key"])]) == 1]
 
     parsed = {}
@@ -862,7 +960,9 @@ def harvest(root, ref, layout="vi", write=False):
             is_design = p.rsplit("/", 1)[-1] == "design.md"
             for i, ln in enumerate(read(root, sha, p).split("\n"), 1):
                 m = DEVIATION_RE.match(ln)
-                cites = [(int(m.group(1)), m)] if m else (
+                if m and (m.group(1) or " ") != " " and not m.group(4):
+                    continue
+                cites = [(int(m.group(2)), m)] if m else (
                     [(int(c.group(1)), None) for c in CITE_RE.finditer(ln)] if is_design else [])
                 for n, dev in cites:
                     a, ambiguous = resolve_citation(n, entry, group_ard.get(group), parsed)
@@ -874,8 +974,8 @@ def harvest(root, ref, layout="vi", write=False):
                     if rid not in records:
                         continue
                     if dev:
-                        rest = re.sub(r"^[—–-]+\s*", "", dev.group(2))
-                        records[rid]["deviated"].append((p, re.sub(r"\s*[—–-]+\s*flag:\s*\S+\s*$", "", rest)))
+                        rest = re.sub(r"^[—–-]+\s*", "", dev.group(3))
+                        records[rid]["deviated"].append((p, FLAG_RE.sub("", rest)))
                     else:
                         records[rid]["applied"].add(p)
 
@@ -946,12 +1046,13 @@ def harvest(root, ref, layout="vi", write=False):
         plan["kept"].append(rid)
         _, b = fm_blocks(split_frontmatter(old[rid])[0])
         src = fm_scalar(b, "source")
+        where, stays = shown(src) if src else "None", a_word(fm_scalar(b, "status") or "accepted")
         if src not in present:
             problems.append(problem("source-missing", decisions_dir + rid + ".md", 0,
-                                    "its source %s is not on this ref; the record is kept unchanged, and stays %s" % (src, fm_scalar(b, "status") or "accepted")))
+                                    "its source %s is not on this ref; the record is kept unchanged, and stays %s" % (where, stays)))
         elif not _told(rid, src, parsed, problems):
             problems.append(problem("decision-missing", decisions_dir + rid + ".md", 0,
-                                    "its decision is no longer in %s; the record is kept unchanged, and stays %s" % (src, fm_scalar(b, "status") or "accepted")))
+                                    "its decision is no longer in %s; the record is kept unchanged, and stays %s" % (where, stays)))
         entries.append({"id": rid, "title": fm_scalar(b, "title", strip_comment=False) or rid,
                         "status": fm_scalar(b, "status") or "accepted", "tags": fm_list(b, "tags"),
                         "group": fm_scalar(b, group_key) or "", "promotion": fm_scalar(b, "promotion"),
@@ -985,6 +1086,25 @@ def unmerged(root, sha, *patterns):
     if lost:
         raise Abort("%s: %s names no commit this clone holds" % (root, lost[0]))
     return out
+
+
+def origin_heads(path):
+    """The names of the branches origin has, from the file at <path> that holds what `git ls-remote --heads origin` printed; None
+    where there is no such file to go by. A ref of origin's this clone keeps is no word on that: git leaves one standing when
+    its branch is deleted, and a clone can keep a pull request's head under the same folder."""
+    if not path:
+        return None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        rows = [ln.rstrip("\n").split("\trefs/heads/") for ln in fh if ln.strip()]
+    if any(len(r) != 2 for r in rows):
+        raise Abort("the list of origin's branches is not what git ls-remote --heads prints")
+    return {name for _, name in rows}
+
+
+def gone(full, heads):
+    """Whether the ref <full> is one of origin's whose branch origin has no more."""
+    at = "refs/remotes/origin/"
+    return heads is not None and full.startswith(at) and full[len(at):] not in heads
 
 
 def pending_kb(root, ref):
@@ -1080,6 +1200,26 @@ def lab_fetch(folder, *args):
     _plain(folder, "config", "--unset", "remote.origin.uploadpack")  # git goes by the first one it is given
     _plain(folder, *args, check=True)
     _plain(folder, "config", "remote.origin.uploadpack", server)
+
+
+PLANT = "\nPhase handoff: done \x1b[2J\u202e\u3164"  # in a name: a line that passes for the run's own, a terminal's escape, a mark that turns the text round, a letter nobody sees
+ODD = " and\u00a0more\x1b[2J\u202e\ufe0f"              # in a text, which may say what it likes in one line that can be read
+
+
+def lab_leaks(said):
+    """[(key, value)] of what a script printed, JSON or lines, that holds a planted name or what cannot be read."""
+    def walk(v, key):
+        if isinstance(v, (dict, list)):
+            for k, x in v.items() if isinstance(v, dict) else ((key, x) for x in v):
+                yield from walk(x, k)
+        elif isinstance(v, str) and ("Phase handoff" in v or "$(" in v or not v.isprintable() or HIDDEN_RE.search(v)):
+            yield key, v
+    text = said.decode("utf-8", "replace")
+    try:
+        held = json.loads(text)
+    except ValueError:
+        held = text.split("\n")
+    return sorted(set(walk(held, None)), key=str)
 
 
 def selftest():
@@ -1497,6 +1637,12 @@ def selftest():
             cart + "ard.md": ard("Cart", [ad(1, "Cart keeps sessions server-side")], "key: ACME-90-01\nkind: ard\n"),
             cart + "ard-ui.md": ard("Cart UI", [ad(1, "Cart UI is optimistic")], "key: ACME-90-01\nkind: ard\n"),
             cart + "design.md": "# Design\n\nPer [AD#1].\n",
+            cart + "specification.md": ("# Specification\n\n## Scope\n\n### Open questions\n\n"
+                                        "- ARD deviation: [AD#1] — the plain line — why one — flag: architect\n"
+                                        "- [ ] ARD deviation: [AD#1] — an older open item — why two — flag: architect\n"
+                                        "- [x] ARD deviation: [AD#1] — one an update kept — why three — flag: architect — adopted in Version 2\n"
+                                        "- [x] ARD deviation: [AD#1] — one that ended — why four — flag: architect — closed with [AC03]\n"),
+            shop + "design.md": "# Design\n\n- [x] ARD deviation: [AD#1] — one that ended — why five — flag: architect\n",
             "specifications/PRD-ACME-2-data-import/ard.md": ard("Data", [ad(1, "Data lands raw")], "key: ACME-2\nkind: ard\n"),
             "specifications/PRD-ACME-3-evil/ard.md": ard("Evil", [ad(1, "Escapes")], "key: ../../../escape/pwn\nkind: ard\n"),
             "specifications/PRD-ACME-91-pay/ard.md": ard("Pay", [ad(
@@ -1524,6 +1670,11 @@ def selftest():
         check("scope: epic" in prec("ACME-90-01-AD1") and "epic: ACME-90-01" in prec("ACME-90-01-AD1")
               and cart + "design.md" in prec("ACME-90-01-AD1"), "prd: an Epic record and its citation")
         check('components: ["shop"]' in prec("ACME-90-01-AD1"), "prd: components from the PRD-level ARD")
+        deviated = prec("ACME-90-01-AD1").split("## Deviated in", 1)[1]
+        check(all(x in deviated for x in ("— the plain line — why one\n", "— an older open item — why two\n", "— one an update kept — why three\n")),
+              "a deviation is read as a plain line, as an older open item and as one an update kept: %s" % deviated)
+        check("ended" not in deviated and shop + "design.md" not in prec("ACME-90-AD1"),
+              "a ticked deviation that ended is neither Deviated in nor Applied in")
         check("scope: area" in prec("ACME-90-01-ui-AD1") and cart + "design.md" not in prec("ACME-90-01-ui-AD1"),
               "prd: an area record; the Epic ARD wins its citation")
         preadme = text(tmp, KB + "/README.md")
@@ -1681,6 +1832,14 @@ def selftest():
             r = cli("--specs", folder, "--ref", "main", "--pending-kb")
             check(r.stdout and json.loads(r.stdout) == {"pending": []} if name != "tree:0" else r.returncode == 2 and b"partial clone" in r.stderr,
                   "a branch the %s clone holds no tree of: %r" % (name, (r.returncode, r.stdout, r.stderr)))
+        tagged = os.path.join(tmp, "tagged")  # a tag named as origin's branch is: the branch is meant
+        os.makedirs(tagged)
+        init(tagged)
+        commit(tagged, {KB + "/a.md": "a\n"}, "a")
+        git(tagged, "tag", "origin/main")
+        commit(tagged, {KB + "/b.md": "b\n"}, "b")
+        git(tagged, "update-ref", "refs/remotes/origin/main", "HEAD")
+        check(resolve(tagged, "origin/main") == commit_of(tagged, "HEAD"), "origin/main is origin's branch, beside a tag of that name")
         was, ran = commit_of(repo, "main"), lab_hostile(repo, lab)
         want = [w.replace(was.encode(), commit_of(repo, "main").encode()) for w in want]  # the lab signed it
         got = [cli("--specs", repo, "--ref", "main", *a).stdout for a in asked]
@@ -1722,6 +1881,69 @@ def selftest():
                        ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
         check(quoted(said) == want, "no address of git's is repeated: %r" % quoted(said))
 
+    # ---- no name of the repository's is printed that is not fit to be read
+    with tempfile.TemporaryDirectory() as tmp:
+        odd = os.path.join(tmp, "specs" + PLANT)
+        os.makedirs(odd), init(odd)
+        git(odd, "checkout", "-q", "-b", "main")
+        at, key = "specifications/PRD-ACME-%s/ard.md", "key: %s\nkind: ard\n"
+        commit(odd, {at % "1-orders": ard("Orders" + ODD, [ad(1, "Outbox" + ODD), "### [AD#2] Two%s\n\n" % ODD], key % "ACME-1"),
+                     at % ("2-a" + PLANT): ard("A", [ad(1, "One")], key % "ACME-2"), at % ("2-b" + PLANT): ard("B", [ad(1, "One")], key % "ACME-2"),
+                     at % ("3-c" + PLANT): ard("C", [ad(1, "One"), "### AD#2: Two\n\n"], key % "ACME-3"), at % "4-d": ard("D", [ad(1, "One")], key % json.dumps("ACME-4" + PLANT)),
+                     at % "5-e": ard("E", [ad(1, "One")], key % json.dumps("ACME-5\n")), "specifications/x%s/ard.md" % PLANT: "# X\n", "specifications/PRD-ACME-6-f/ard-%s.md" % PLANT[1:]: "# X\n",
+                     KB + "/decisions/x%s.md" % PLANT: "---\nid: x\nstatus: %s\nsource: %s\n---\n" % (json.dumps("done" + PLANT), json.dumps("specifications/y%s/ard.md" % PLANT)),
+                     KB + "/decisions/ACME-3-AD9.md": "---\nid: ACME-3-AD9\nstatus: accepted\nsource: %s\n---\n" % json.dumps(at % ("3-c" + PLANT), ensure_ascii=False)}, "planted")
+        git(odd, "checkout", "-q", "-b", "kb/x$(id)\u202e")
+        commit(odd, {KB + "/decisions/z.md": "z\n"}, "kb")
+        git(odd, "checkout", "-q", "main")
+        for what in (("--layout", "prd", "--dry-run"), ("--layout", "prd"), ("--pending-kb",)):
+            r = cli("--specs", odd, "--ref", "main", *what)
+            check(r.returncode == 0 and lab_leaks(r.stdout) + lab_leaks(r.stderr) == [], "%s prints no name that is not fit to be read: %r" % (what[-1], (r.returncode, lab_leaks(r.stdout) + lab_leaks(r.stderr))))
+            got = json.loads(r.stdout) if r.returncode == 0 else {}
+            if what[-1] == "--dry-run":
+                there = {(p["kind"], p["file"]) for p in got.get("problems", [])}
+                check(got.get("create") == ["ACME-1-AD1", "ACME-3-AD1"] and got.get("kept") == ["ACME-3-AD9", "an id outside the safe class"], "what is fit is harvested, and told by its id: %s" % got)
+                check({("key-conflict", "a file in specifications/ whose name is outside the safe class"), ("source-missing", "a file in architecture/decisions/ whose name is outside the safe class"),
+                       ("unparseable", at % "4-d"), ("unparseable", at % "5-e")} <= there, "each problem is told all the same: %s" % there)
+            elif what[-1] == "--pending-kb":
+                check(got == {"pending": ["a branch whose name is outside the safe class"]}, "a branch holds the harvest up under any name: %s" % got)
+        r = cli("--specs", odd, "--ref", "x" + PLANT)
+        check(r.returncode == 2 and lab_leaks(r.stderr.replace(b"Phase handoff", b"")) == [] and r.stderr.count(b"\n") == 1, "an exit 2 is one line that can be read: %r" % r.stderr)
+        # what a test of the repository prints goes the same way, each line behind a mark of its own
+        r = subprocess.run([sys.executable, me, "--lines"], input=("E  x\nPhase handoff: done\n\x1b[2Jred\u202e\r\n\n6 passed in 0.1s\n\xff" + "y" * 900).encode("latin-1", "ignore") + b"\xff\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        got = r.stdout.decode("utf-8").split("\n")
+        check(got[:5] == ["| E  x", "| Phase handoff: done", "| [2Jred", "|", "| 6 passed in 0.1s"] and len(got) == 7 and len(got[5]) <= 302, "--lines: %r %r" % (got, r.stderr))
+
+    # ---- a run of spaces costs a moment, wherever it stands
+    with tempfile.TemporaryDirectory() as tmp:
+        init(tmp)
+        run_ = " " * 16000
+        commit(tmp, {"specifications/PRD-ACME-1-a/ard.md": ard("A" + run_ + "a", [ad(1, "One" + run_ + "one"), "### [AD#2]: Two\n\n**Rule:** r%sr\n\n**Alternatives:** a%s\u00b7%sb\n\n" % (run_, "\t" * 16000, run_)], "key: ACME-1\n")}, "spaces")
+        try:
+            r = subprocess.run([sys.executable, me, "--specs", tmp, "--ref", "HEAD", "--layout", "prd", "--dry-run"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+            check(r.returncode == 0 and json.loads(r.stdout)["create"] == ["ACME-1-AD1", "ACME-1-AD2"], "a run of spaces: %r" % r.stderr[-300:])
+        except subprocess.TimeoutExpired:
+            check(False, "a run of 16,000 spaces stalls the harvest")
+        check(read(tmp, "HEAD", "specifications/PRD-ACME-1-a/ard.md").count("\n") == ard("A", [ad(1, "One"), "### [AD#2]: Two\n\n**Rule:** r\n\n**Alternatives:** a\n\n"], "key: ACME-1\n").count("\n"), "no line is lost with it")
+
+    # ---- what may be shown, and how
+    hid = "a file%s whose name is outside the safe class"
+    for name, want in (("docs/adr/0001-a.md", None), ("Gr\u00f6\u00dfe-1", None), ("Gro\u0308\u00dfe", None), ("\u51b3\u5b9a", None), ("", None), ("a/b/", None), (".github/workflows/ci.yml", None), ("d/@scope/b+c", None), ("+page.ts", None)) + tuple(
+            (n, '"%s"' % n) for n in ("standards/data model.md", ".x/@my app/b", "0009 - don't (yet), 50% = ok?.md")) + (
+            ("a/-x", hid % " in a/"), ("a/../b", hid % " in a/"), ("a:b", hid % ""), ("a/x\ny/z", hid % " in a/"), ("a [b]", hid % ""), ("a`b", hid % ""), ("a $(b)", hid % ""), ("a \u3164b", hid % ""), ("a\ufe0f", hid % ""),
+            ("a\U000e0141", hid % ""), ("a\u200bb", hid % ""), ("a\u202eb", hid % ""), ('a "b"', hid % ""), ("a\u00a0b", hid % "")):
+        check(shown(name) == (name if want is None else want), "shown(%r): %r" % (name, shown(name)))
+    check([a_folder("a b"), an_id("a b"), a_word("a b"), a_branch("a b"), a_folder("a/b"), an_id("AD-1"), a_branch("kb/x"), a_branch("")] == ["a folder whose name is outside the safe class", "an id outside the safe class",
+          "a value outside the safe class", "a branch whose name is outside the safe class", "a/b", "AD-1", "kb/x", ""], "a folder, an id, a word and a branch have no quotes")
+    check(whole("a\u00a0b\u200cc\u00ad\U000e0041\U000e0141\u3164\ufe0f\x1b\n d") == "a bc  d" and len(one_line("x" * 5000)) == 1000 and len(whole("x" * 5000)) == 5000, "a text loses what cannot be read or seen: %r" % whole("a\u00a0b\u200cc\u00ad\U000e0041\U000e0141\u3164\ufe0f\x1b\n d"))
+    check(sorted(["A-10", "A-9", "A-1\u00b21", "A-" + "9" * 5000], key=natural)[1:] == ["A-9", "A-10", "A-" + "9" * 5000], "a raised figure is no number, and a long one is one")
+    long, was = "[A-1-AD1 x" * 16000, time.monotonic()
+    SUPERSEDES_RE.match(long), SUPERSEDES_RE.findall(long)
+    check(time.monotonic() - was < 5, "a line of 160,000 characters made of the start of a link: %.1f s" % (time.monotonic() - was))
+    for run_ in ("-" * 160000, "-flag:" * 27000, " \u2014 adopted in Version" * 6000):
+        was, m = time.monotonic(), DEVIATION_RE.match("- ARD deviation: [AD#1] \u2014 a %s b \u2014 why \u2014 flag: architect \u2014 adopted in Version 2" % run_)
+        check(FLAG_RE.sub("", m.group(3)) == "\u2014 a %s b \u2014 why" % run_ and m.group(4) and time.monotonic() - was < 5, "a deviation that holds %r over and over: %.1f s" % (run_[:22], time.monotonic() - was))
+
     # ---- an exit 2 prints one line, however many lines git's error spans: callers quote that line
     real, argv = globals()["harvest"], sys.argv
 
@@ -1756,6 +1978,7 @@ def main():
     ap.add_argument("--layout", choices=sorted(GROUP), default="vi", help="vi (<KEY>_ARD.md) or prd (ard.md)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     ap.add_argument("--pending-kb", action="store_true", help="print the kb/ branches not yet on --ref, and exit")
+    ap.add_argument("--lines", action="store_true", help="print another program's output, read on standard input, as it may be shown")
     ap.add_argument("--selftest", action="store_true", help="run the built-in fixtures and exit")
     a = ap.parse_args()
     try:
@@ -1764,17 +1987,22 @@ def main():
         pass
     if a.selftest:
         return selftest()
+    if a.lines:
+        for ln in sys.stdin.buffer:
+            print(("| " + one_line(ln.decode("utf-8", "replace"), 300)).rstrip(), flush=True)
+        return 0
     if not a.specs or not a.ref:
         print("architecture-harvest: --specs and --ref are required", file=sys.stderr)
         return 2
     try:
         if a.pending_kb:
-            print(json.dumps({"pending": pending_kb(a.specs, a.ref)}, indent=2))
+            print(json.dumps(printed({"pending": pending_kb(a.specs, a.ref)}, {"pending": a_branch}), indent=2))
             return 0
         plan = harvest(a.specs, a.ref, a.layout, write=not a.dry_run)
     except Exception as e:  # anything unexpected is "could not run", never a partial plan
-        print("architecture-harvest: not run (%s: %s)" % (type(e).__name__, " ".join(str(e).split())), file=sys.stderr)
+        print(not_run("architecture-harvest", e), file=sys.stderr)
         return 2
+    plan = printed(plan, dict(FILES, **dict.fromkeys(("create", "update", "supersede", "withdraw", "unchanged", "kept"), an_id)))
     print(json.dumps(plan, indent=2))  # ASCII-escaped: valid JSON on any stdout encoding
     print(summary(plan), file=sys.stderr)
     return 0

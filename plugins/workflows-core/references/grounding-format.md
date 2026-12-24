@@ -387,11 +387,14 @@ the record's own field names and values, which are the record being read. A sect
 of the customer's own document is written `source/<basename> › § <n>` — its captured path, then the
 section — never a bare `§ <n>`, which reads as one of the plugin's (`product-workflows:bundle-packaging`
 §6.3 rule 1). What stays may still match a class there — a `references/` directory of the customer's,
-a `§` inside the requirement a `claim` quotes, a model id their configuration sets — and it stays all
+a `§` inside the requirement a `claim` quotes, a model id their configuration sets, the D30 a
+requirement asks for — and it stays all
 the same, since rewording it would break the record. The package's scan stops on such a token, save
-three it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
-§6.3): a model id quoted where the record shows whose it is, a model's name and version in words,
-`Claude Opus 4.6`, and a route or a path through a
+those it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
+§6.3): a model id, a bare `D<n>` or an agent's filename quoted where the record shows whose it is, a
+path variable quoted from a file of the customer's, in the `claim` or as the pattern a command
+searched for, never in an evidence `path`, a model's name and version in words, `Claude Opus 4.6`, a
+home folder's path their code names, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes
 such a token reports it rather than leaving it to be found at packaging.
 
@@ -407,7 +410,7 @@ hand edit to its free text is sanctioned (§2.1) and touches none of those field
 
 ### 2.4 The lineage frontmatter
 
-`code-grounding.md` and `design-grounding.md` each carry a lineage record (`workflows-core:document-lineage` §1): an `upstreams:` block naming what the run that last wrote the file grounded — on the BRD route the slice's `brd/brd-inventory.md` and each frame-set index (§6.2) it read, on the idea route the folder's `prd.md` — and an `accepted:` block where an operator went on past a moved one. `/product-workflows:prd-ground` stamps it after its last write to the file, in a `---` frontmatter above the file's first line, with `document-lineage`'s script; nothing else writes it, and a consuming command's `consumed_by` write leaves it as it stands. It is not a finding: readers find findings by their `id:` field (§2.1), and a frontmatter holds none. A file written before product-workflows 3.72.0 carries none, and a consumer's lineage check asks about it once (`document-lineage` §3).
+`code-grounding.md` and `design-grounding.md` each carry a lineage record (`workflows-core:document-lineage` §1): an `upstreams:` block naming what the run that last wrote the file grounded — on the BRD route the slice's `brd/brd-inventory.md` and each frame-set index (§6.2) it read, on the idea route the folder's `prd.md` — and an `accepted:` block where an operator went on past a moved one. `/product-workflows:prd-ground` stamps it after its last write to the file, in a `---` frontmatter above the file's first line, with `document-lineage`'s script; nothing else writes it, and a consuming command's `consumed_by` write leaves it as it stands. A later run of that command reads the recorded inventory to tell which requirements were reworded since (its Phase 3). It is not a finding: readers find findings by their `id:` field (§2.1), and a frontmatter holds none. A file written before product-workflows 3.72.0 carries none, and a consumer's lineage check asks about it once (`document-lineage` §3).
 
 **A run's heading in `design-grounding.md` is `## <YYYY-MM-DD>`**, the run's date first on the line and at that level: a consumer's lineage check leaves a run's own section out by that heading, and can read one headed otherwise as a change to the grounding.
 
@@ -423,7 +426,7 @@ Exactly six:
 | `REWRITTEN` | The premise is materially wrong; the finding replaces it |
 | `FALSE-FRIEND` | A name, field or constant appears to support the premise and does not |
 | `NOT-PROVABLE` | Cannot be established from the repository — a valid, final answer |
-| `SUPERSEDED` | Replaced by a later finding; the ID is retained, and the verdict it carried is kept as `prior_verdict` (§2) |
+| `SUPERSEDED` | Replaced by a later finding, or answering words a revised document replaced; the ID is retained, and the verdict it carried is kept as `prior_verdict` (§2) |
 
 ### `NOT-PROVABLE` is a destination, not a defeat
 
@@ -549,7 +552,7 @@ That block is the form the customer's reviewer runs by hand, in plain git. **A r
    `baselines.md` — in the same write as the findings pinned to it, never before them, so a run that
    stops after this procedure and before its findings are written leaves the previously recorded
    pin standing (`product-workflows:prd-ground` Phase 3). **An entry names its repository by slug**:
-   the last path segment of the clone's `origin` remote URL — what follows its last `/`, `:` or `@`, once any trailing `/` and then a trailing `.git` are stripped — the identifier
+   the last path segment of the clone's `origin` remote URL — what follows its last `/`, `:` or `@`, once any query, any trailing `/` and then a trailing `.git` are stripped — the identifier
    `product-workflows:prd-ground` Phase 1 resolves a named repository by — or, for a clone with no
    readable `origin`, which Phase 1 reaches only through an absolute path (its zero-match
    escalation's *Specify a different absolute path* option, or a path `--repos` or its repo prompt
@@ -686,7 +689,13 @@ finding that touches it stays `current`, and that absence is itself reported rat
 assumed. A `will-change` finding is not deleted once its prerequisite ships and the code catches up
 — it stays as a true record of what the pinned commit showed; what changes is that a *later*
 finding supersedes it (§3, `SUPERSEDED`) — at a *later* commit once the code has caught up, or at
-the same commit where a grounding run's horizon pass sees the naming decision ship.
+the same commit where a grounding run's horizon pass sees the naming decision ship. **A naming decision
+nobody builds is met as one that has shipped**: where the prerequisite's customer has since dropped or put
+off every requirement it was taken on, and neither they nor the team decided it with that word in view, it
+moves no code, the horizon pass supersedes the finding
+with one that reads `current`, or that names another decision which does overturn it, and every rule of
+this route that waits for the decision to ship waits no longer. Where they want the requirement after
+all, a later pass sets `will-change` again.
 
 **A finding's `horizon` and `prerequisite` are never moved in place once the finding is written.** A
 decision taken on a finding records its id, not its horizon, so a horizon rewritten under that id
@@ -1064,8 +1073,8 @@ outcome can never become evidence by the rule below.
 |---|---|
 | `agree` | Independent re-derivation reaches the same verdict |
 | `extend` | The claim holds, but the blind re-derivation surfaces evidence the original finding missed |
-| `contradict` | Independent re-derivation reaches a different verdict. The caller rewrites an own-run finding in place and supersedes an on-file one (below) |
-| `unprovable` | The verifier could not settle the claim either way, independent of what the original finding concluded |
+| `contradict` | Independent re-derivation reaches a different verdict, and not `NOT-PROVABLE`, or the control route (below) forces it. The caller rewrites an own-run finding in place and supersedes an on-file one (below) |
+| `unprovable` | The re-derivation could not settle a claim the finding settled — it reaches `NOT-PROVABLE`, and the finding another verdict — or a rule below settles it so. The finding stands, marked inconclusive |
 
 **What a `contradict` writes turns on whether the finding is already on file.** An **own-run
 finding** — produced by the run verifying it and not yet written — is cited by nothing outside that
@@ -1108,20 +1117,15 @@ there, and where the two disagree, the outcome is `unprovable`, the finding keep
 its notes record why rather than either comparison's argument.
 `product-workflows:prd-ground`'s *Verify* phase holds the procedure.
 
-**`agree` and `extend` both assert the verdict holds, so a differing re-derived verdict falsifies the
-outcome rather than qualifying it.** The verifier returns its own re-derived verdict alongside every
-outcome, `agree` included. Where that verdict differs from the finding's while the outcome reads
-`agree` or `extend`, the two halves of the return contradict each other — this table defines `agree`
-as reaching *the same verdict* and `extend` as the claim *holding* — and the caller **normalises the
-outcome to `contradict`** and acts on that branch, which is the one that believes the re-derivation.
-The normalisation is recorded, never silent. **`unprovable` is never normalised on this ground**:
-its re-derived verdict is `NOT-PROVABLE` and therefore differs from the finding's by definition,
-while the outcome means only that the verifier's own search settled nothing — which is not the same
-as the finding being wrong, and normalising it would rewrite every inconclusive finding into a
-contradiction nobody reached. The control route below is the one exception, and it is not this rule
-bending: there the verifier has established that the **original** search was incapable, which is a
-fact about that search rather than about the verifier's own, and an inconclusive re-derivation does
-not rescue an absence that rested on nothing.
+**The two verdicts decide the outcome, never its label.** The verifier returns its own re-derived
+verdict alongside every outcome, `agree` included. Where the two are the same, `NOT-PROVABLE` on both
+sides included, the outcome is `agree`, or `extend` where evidence is added; where the re-derived one
+is `NOT-PROVABLE` and the finding's another, it is `unprovable`, since the verifier's own search
+settled nothing, which is not the finding being wrong; any other difference is `contradict`. Where a
+return's label says otherwise, the caller **normalises it** to what the verdicts give, recorded, never
+silent, save a `contradict` returned on two equal verdicts, which it acts on as it stands. The control route below is the one exception: there the verifier has established that the
+**original** search was incapable, and an inconclusive re-derivation does not rescue an absence that
+rested on nothing.
 
 **The control is a second, independent route to `contradict`, and it opens only after owed-ness is
 settled.** The verifier decides first whether this finding owes a control at all — §2.2's closed-set

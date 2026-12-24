@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""check-inline-python.py [--root <repository>] | --selftest -- every inline Python program a plugin's text runs is isolated.
+"""check-inline-python.py [--root <repository>] | --selftest -- every inline Python program a plugin's text runs is isolated,
+and every script a plugin ships reads its arguments as UTF-8.
 
 Python started on a program from its command line (-c) or from stdin (-, <<, <) looks for each module it imports in the
 working folder first. A command typed in a cloned repository that holds a json.py then runs that file, with nothing to
@@ -7,8 +8,8 @@ show for it. -I leaves the folder, the PYTHON* variables and the user's own site
 read its arguments and stdin as UTF-8 under any locale, as the texts it compares them with are read; PYTHONUTF8 would
 too, but -I ignores it. So each such program opens with one lead, `python3 -I -X utf8`, in that order.
 
-The scan covers each text file of each plugin under plugins/, hooks included, but its scripts/ folder, whose files are
-run by path, and CHANGELOG.md, which is history. docs-workflows' backlog-lines.py holds that plugin to the same lead by a
+The scan for programs covers each text file of each plugin under plugins/, hooks included, but its scripts/ folder, whose
+files are run by path, and CHANGELOG.md, which is history. docs-workflows' backlog-lines.py holds that plugin to the same lead by a
 test of its own (case_inline_programs_utf8); a lead that passes there passes here.
 
 A python here is python, python3 or python3.<n>, behind a path or not; a shell variable whose name opens with "py" or
@@ -27,10 +28,19 @@ What this cannot see: a program run by another tool's option (uv run -) or xargs
 variable of another name; one another program builds and runs; and one a command's text describes in words alone. And
 prose that writes a lower-case python and then a lone dash is taken for one: reword it.
 
-Prints `<file>:<line>: <the text>` for each program without the lead, then a line that counts them. Exit 0 where each has
-it, 1 where one has not or where the scan finds no program at all, 2 on a wrong call. Standard library only, Python 3.11
-or newer.
+A script is run by its path with neither flag, from over nine hundred places, and Python before 3.15 decodes its arguments
+by the locale's codec: under one that is not UTF-8, a name that is not ASCII never equals the same name read from a file or
+from git. So each script in a plugin's scripts/ folder that opens with a #! line or has an `if __name__ == "__main__":` holds START, character for
+character, once, after its docstring and its imports and before anything else: under such a codec it starts itself again
+under -X utf8, with the bytes its arguments came in. Decoding sys.argv again would not do: open() encodes a path by the
+same codec. Nor would sys.orig_argv, which some codecs (GBK, Big5, EUC-JP, EUC-KR) cannot turn back into the bytes;
+/proc/self/cmdline holds them. Where there is no /proc, as on macOS, the codec is UTF-8 whatever the locale. An explicit -X utf8=0 is kept.
+
+Prints `<file>:<line>: <the text>` for each program without the lead, `<file>: <what>` for each script without START, then a
+line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
+script at all, 2 on a wrong call. Standard library only, Python 3.11 or newer.
 """
+import ast
 import os
 import re
 import subprocess
@@ -51,6 +61,16 @@ FED = re.compile(r'\|&?%s*(?:(?:[\w./-]*/)?env%s+)?(?:\w+=\S*%s+)*"?(?:[\w./-]*/
 QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*\"""")
 TARGET = r"(?!\()[^\s<>|;&)`]+"
 OWN = frozenset(("unittest",))  # the standard library's modules that are given the working folder's on purpose
+START = '''\
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+'''
 
 
 def programs(text):
@@ -116,6 +136,35 @@ def texts(root):
                 yield os.path.relpath(path, root), raw.decode("utf-8", "replace")
 
 
+def scripts(root):
+    """(path, what is wrong with its START or None) for each script a plugin's scripts/ folder holds that is run by its path."""
+    plugins = os.path.join(root, "plugins")
+    for plugin in sorted(os.listdir(plugins)) if os.path.isdir(plugins) else ():
+        folder = os.path.join(plugins, plugin, "scripts")
+        for at, names, files in os.walk(folder):
+            names.sort()
+            for name in sorted(files):
+                path = os.path.join(at, name)
+                if name.endswith(".py"):
+                    with open(path, encoding="utf-8") as fh:
+                        text = fh.read()
+                    if text.startswith("#!") or re.search(r"""(?m)^if __name__\s*==\s*["']__main__["']""", text):
+                        yield os.path.relpath(path, root), _start(text)
+
+
+def _start(text):
+    held = text.count("\n" + START)
+    if held != 1:
+        return "holds the start in UTF-8 mode %s" % ("%d times" % held if held else "nowhere")
+    body = ast.parse(text).body
+    first = next(n for i, n in enumerate(body) if not isinstance(n, (ast.Import, ast.ImportFrom)) and (i or not isinstance(n, ast.Expr)))
+    if first.lineno != text[:text.index(START)].count("\n") + 1 + START[:START.index("if ")].count("\n"):
+        return "does more than import before the start in UTF-8 mode"
+    if not {"os", "sys"} <= {a.name for n in body[:body.index(first)] if isinstance(n, ast.Import) for a in n.names if not a.asname}:
+        return "imports os or sys only after the start in UTF-8 mode"
+    return None
+
+
 def check(root):
     found, bare = 0, 0
     for path, text in texts(root):
@@ -128,7 +177,16 @@ def check(root):
         print("check-inline-python: no inline program found under %s, so nothing was checked" % os.path.join(root, "plugins"))
         return 1
     print("check-inline-python: %d inline programs, %d without `%s`" % (found, bare, LEAD))
-    return 1 if bare else 0
+    shipped = list(scripts(root))
+    for path, wrong in shipped:
+        if wrong:
+            print("%s: %s" % (path, wrong))
+    unready = sum(1 for _, wrong in shipped if wrong)
+    if not shipped:
+        print("check-inline-python: no script found in any plugin's scripts folder, so none was checked")
+    else:
+        print("check-inline-python: %d scripts, %d without the start in UTF-8 mode" % (len(shipped), unready))
+    return 1 if bare or unready or not shipped else 0
 
 
 # --- self-test: each row is a text and, for each program in it, whether it opens with the lead ----
@@ -261,15 +319,78 @@ def selftest():
         put("plugins/a/pic.png", b"\0" + bad)
         expect("a tree with no program in scope", said()[0], 1)
         put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\n")
-        expect("a tree whose one program is led", said(), (0, ["check-inline-python: 1 inline programs, 0 without `%s`" % LEAD]))
+        led = "check-inline-python: 1 inline programs, 0 without `%s`" % LEAD
+        expect("a tree whose one program is led, with no script", said(),
+               (1, [led, "check-inline-python: no script found in any plugin's scripts folder, so none was checked"]))
+        put("plugins/a/scripts/x.py", ('"""class A"""\nimport os\nimport sys\n\n%s\nif __name__ == "__main__":\n'
+                                       '    print("python3 -c 1")\n' % START).encode())
+        put("plugins/a/scripts/module.py", b"def f():\n    pass\n")
+        for name, text in (("guard", b'if __name__=="__main__":\n    pass\n'), ("shebang", b"#!/usr/bin/env python3\nprint(1)\n")):
+            put("plugins/a/scripts/%s.py" % name, text)
+            expect("a script known by its %s" % name, said()[1][1:-1], ["plugins/a/scripts/%s.py: holds the start in UTF-8 mode nowhere" % name])
+            os.remove(os.path.join(tmp, "plugins", "a", "scripts", name + ".py"))
+        expect("one led program and one script that starts in UTF-8 mode", said(),
+               (0, [led, "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode"]))
         where = ["plugins/a/%s" % n for n in ("README.md", "agents/a.md", "commands/deep/c.md", "docs/d.md", "hooks/h.sh",
                                               "reference-parts/r/p.md", "references/r.md", "skills/s/SKILL.md", "skills/s/scripts/x.py")]
         for name in where:
             put(name, b"\xff one\n" + bad)
         expect("one in each kind of file", said(), (1, ["%s:2: %s" % (n, bad.decode().strip()) for n in where]
-                                                    + ["check-inline-python: 10 inline programs, 9 without `%s`" % LEAD]))
+                                                    + ["check-inline-python: 10 inline programs, 9 without `%s`" % LEAD,
+                                                       "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode"]))
+        main = 'if __name__ == "__main__":\n    pass\n'
+        for name, text, want in (
+                ("nowhere", "import os\nimport sys\n\n" + main, "holds the start in UTF-8 mode nowhere"),
+                ("changed", "import os\nimport sys\n\n" + START.replace("utf8", "utf-8") + main, "holds the start in UTF-8 mode nowhere"),
+                ("twice", "import os\nimport sys\n\n" + START + "\n" + START + main, "holds the start in UTF-8 mode 2 times"),
+                ("late", "import os\nimport sys\nHERE = 1\n\n" + START + main, "does more than import before the start in UTF-8 mode"),
+                ("no os", "import sys\n\n" + START + main, "imports os or sys only after the start in UTF-8 mode"),
+                ("more imports after", "import os\nimport sys\n\n" + START + "\nimport json\n" + main, None)):
+            expect("a script, " + name, _start(text), want)
+        started(put, tmp, expect)
     print("check-inline-python selftest: %s" % ("FAIL (%d)" % failed if failed else "PASS (%d rows)" % len(ROWS)))
     return 1 if failed else 0
+
+
+def started(put, tmp, expect):
+    """START at work: under a codec that is not UTF-8 a script reads each argument, a path to open among them, as the text its
+    bytes are in UTF-8, keeps an empty one, its flags, its stdin and its exit code, and is started again once; under -X utf8=0
+    it runs as it is. In each locale this machine has whose codec Python does not read as UTF-8, one of each codec, and
+    under C with Python's own way out of it switched off, which every machine has."""
+    put("s/x.py", ("import os\nimport sys\n\n" + START + r"""
+raw = lambda text: text.encode("utf-8", "surrogateescape").decode("latin-1")
+held = raw(open(sys.argv[1], encoding="utf-8").read()) if os.path.exists(sys.argv[1]) else "no file"
+os.write(1, ascii([[raw(a) for a in sys.argv[1:]], held, raw(sys.stdin.read()), sys.flags.utf8_mode, sys.flags.isolated]).encode())
+sys.exit(7)
+""").encode())
+    name = "caf\u00e9 \u041f\u0440\u0438 \u4e2d.txt"
+    put("s/" + name, name.encode())
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}
+    env.update(PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+    try:
+        listed = subprocess.run(["locale", "-a"], capture_output=True, timeout=30).stdout.decode("ascii", "replace").split()
+    except (OSError, subprocess.SubprocessError):
+        listed = []
+    legs = {}
+    for loc in ["C"] + [n for n in listed if n not in ("C", "POSIX") and not re.search(r"utf-?8", n, re.I)]:
+        said = subprocess.run([sys.executable, "-c", "import sys; print(sys.getfilesystemencoding())"], env=dict(env, LC_ALL=loc),
+                              capture_output=True, text=True).stdout.strip()
+        if said and said != "utf-8":  # empty where Python knows no codec for it, and starts no program at all
+            legs.setdefault(said, loc)
+    path = os.path.join(tmp, "s", name)
+    raw = lambda text: text.encode().decode("latin-1")
+    want = lambda isolated: (7, ascii([[raw(path), "", raw(name)], raw(name), raw(name), 1, isolated]).encode())
+    for codec, loc in sorted(legs.items()):
+        for flags in ([], ["-I"], ["-X", "utf8=0"]):
+            r = subprocess.run([sys.executable, *flags, os.path.join(tmp, "s", "x.py"), path, "", name], input=name.encode(),
+                               env=dict(env, LC_ALL=loc), capture_output=True, timeout=60)
+            got = (r.returncode, r.stdout)
+            if flags[-1:] == ["utf8=0"]:
+                expect("under %s (%s), -X utf8=0 kept" % (loc, codec), got != want(0), True)
+            else:
+                expect("under %s (%s), started with %s" % (loc, codec, flags), got, want(1 if flags else 0))
+    print("check-inline-python selftest: START was run under %s" % (", ".join("%s (%s)" % (legs[c], c) for c in sorted(legs)) or
+                                                                    "no codec but UTF-8, which is all this machine has"))
 
 
 if __name__ == "__main__":
