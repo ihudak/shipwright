@@ -34,6 +34,14 @@ Update `dev-workflows`, `product-workflows` and `security-workflows` with this r
 - An ADR without an `id:` has one name everywhere: the `ADR-0004` that opens its file's name, else the whole name (P11-10).
 - The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
 
+## [1.135.1] — 2026-12-24
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `code-scanner` no longer shows the address of a remote when it looks whether a clone is a partial one.** A fetch with `--filter` from a URL leaves a remote named by that URL, and the test printed its name, credential included. So did the same test in `read-only-repos` §4, which a caller makes by hand.
+
 ## [1.135.0] — 2026-12-24
 
 GIT-READ-CONFIG batch P-core, with `dev-workflows` 4.77.2, `product-workflows` 3.108.1, `docs-workflows` 1.60.1 and `security-workflows` 0.13.32, each for its copy of `git-read.py`. Nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and no `--filter`, what changes is where a message says something new.

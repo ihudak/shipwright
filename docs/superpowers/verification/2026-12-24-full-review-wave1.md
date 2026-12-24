@@ -1,6 +1,6 @@
 # Verification record: the full review's first wave
 
-**Releases:** `workflows-core` 1.136.0, `dev-workflows` 4.78.0, `product-workflows` 3.109.0, `docs-workflows` 1.60.2, `security-workflows` 0.13.33, `prose-style` 0.9.0, `acli` 0.1.7. **Findings:** `docs/superpowers/reviews/2026-12-24-full-review-wave1.md`. **Branch:** `fix/full-review-wave1`. Written on 2026-12-24, on the tree named in section 1. What the whole-branch review finds after it, and a last small commit to the architecture scripts, are not in these figures.
+**Releases:** `workflows-core` 1.136.0, `dev-workflows` 4.78.0, `product-workflows` 3.109.0, `docs-workflows` 1.61.1, `security-workflows` 0.13.33, `prose-style` 0.9.0, `acli` 0.1.7. **Findings:** `docs/superpowers/reviews/2026-12-24-full-review-wave1.md`. **Branch:** `fix/full-review-wave1`. Written on 2026-12-24, on the tree named in section 1. What the whole-branch review finds after it, and a last small commit to the architecture scripts, are not in these figures.
 
 ## 1. The tree, at `d2fac10bc`
 

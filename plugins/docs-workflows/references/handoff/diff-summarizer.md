@@ -44,7 +44,7 @@ build an element from it, so the agent's test is a second line.
 records an entry's refs as `repo` / `branch` / `base` / `commit` / `pushed` — its other fields, an
 `at:` instant and any `accepted:` lineage links, are no refs — and records no URL, no host, no PR id,
 so there is no host to route on and no forge to ask. The diff is taken directly
-(`git -c safe.bareRepository=explicit -C "<repo_path>" diff '<branch_to>...<branch_from>'`, `branch_from` accepted as a commit sha, the
+(git's `diff '<branch_to>...<branch_from>'`, by the inert read the agent's own file gives, `branch_from` accepted as a commit sha, the
 form both callers hand, `branch_to` read as `origin/<branch_to>` wherever the local branch is absent
 or an ancestor of it) — except where `branch_from` has already landed on `branch_to`, which empties that range:
 the agent then reads the merge that landed it (`<landing>^1...<branch_from>`), or, where a
