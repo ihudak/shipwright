@@ -3,18 +3,20 @@
 
 Usage:
   test-reports.py mark --dir <run directory> --to <file>
-  test-reports.py read --dir <run directory> --since <file>
+  test-reports.py read --since <file> [--only maven|gradle]
   test-reports.py --selftest
 
 A green Maven or Gradle run names no passing test on its console, and Gradle, or Maven under -q, prints no count either.
 Both write a report per test class: target/surefire-reports/TEST-*.xml and build/test-results/<task>/TEST-*.xml.
 
-mark records in <file> which reports stand under the directory before the run. read prints what the reports written since
-say, and leaves out every report that stands as mark found it: one a task that did not run, or a class since deleted, left
-behind. The two are told apart by each file's own time, size and inode, never by a clock, which a mounted repository may
-not share with this machine.
+mark records in <file> the directory, the time and which reports stand under it before the run. read looks in that same
+directory, wherever it is called from, and counts only a report it can place in the run. A report that stands as mark
+found it was left behind, by a task that did not run or a class since deleted: each file's own time, size and inode tell,
+never a clock, which a mounted repository may not share with this machine. Two more are refused, and named: one whose own
+timestamp is from before the mark, as a build cache restores it (that is the test's clock, this machine's; a stamp with no
+zone is read as the latest it can be, and a minute is let pass), and one in a folder mark could not list.
 
-read prints, one test per line under each heading, a heading with nothing under it left out:
+read prints, one entry per line under each heading, a heading with nothing under it left out:
   reports: <n> written by this run, <m> left by an earlier one
   Total <n>, Passing <n>, Failing <n>, Skipped <n>
   passing:                 <classname>#<name>
@@ -22,27 +24,33 @@ read prints, one test per line under each heading, a heading with nothing under 
   skipped:                 <classname>#<name>
   printed more than once:  <classname>#<name> (<times>)
   unreadable:              <path>: <why>
+  not this run's:          <path>: <why>
 The counts are of test cases, the lists of names. A name that failed once is failing, however often it also passed; one
-Surefire re-ran until it passed is passing, as Surefire counts it. A line break in a name is one space, and the hash Java
-prints for an object that has no text of its own, Foo@1b6d3586, is Foo@*, since each run has another.
+Surefire re-ran until it passed is passing, as Surefire counts it. A line break in a name is one space; the hash Java
+prints for an object that has no text of its own, Foo@1b6d3586, is Foo@*, since each run has another; and a name past 300
+characters is cut, a hash of the whole after it. --only reads one build tool's reports, where one run drove both.
 
-Exit codes: 0 done; 3 no report was written since mark, or none that was can be read (what there is to say is printed all
-the same); 2 cannot run. Reads only, save mark's <file>. No program is started, and a report that declares a document type
-is not read. Standard library only.
+Exit codes: 0 done; 3 no report can be placed in the run and read (what there is to say is printed all the same); 2 cannot
+run. Reads only, save mark's <file>. No program is started, and a report that declares a document type is not read.
+Standard library only.
 """
 
 import argparse
+import calendar
+import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 from xml.parsers import expat
 
 SKIPPED_DIRS = {".git", ".gradle", ".venv", "venv", "node_modules", "vendor"}
 # A build directory is entered for its reports alone: what else it holds is the build's own, copies of test resources too.
 REPORTS_IN = {"target": "surefire-reports", "build": "test-results"}
 HASH = re.compile(r"(?<=[\w;\]])@[0-9a-f]{5,8}(?![\w.])")
+STAMP = re.compile(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:[.,]\d+)?(?:(Z)|([+-])(\d\d):?(\d\d))?$")
 
 
 class CannotRun(Exception):
@@ -50,18 +58,33 @@ class CannotRun(Exception):
 
 
 def reports(top):
-    """{path relative to top: [mtime_ns, size, inode]} of every report under it."""
+    """({path: [mtime_ns, size, inode]} of every report under top, {path: why} of what could not be looked at), each path
+    relative to top."""
     if not os.path.isdir(top):
         raise CannotRun("not a directory: " + top)
-    found = {}
+    found, shut = {}, {}
+
+    def closed(e):
+        if not isinstance(e, (FileNotFoundError, NotADirectoryError)):
+            shut[os.path.relpath(e.filename, top)] = e.strerror or str(e)
+
+    def listing(folder):
+        try:
+            return sorted(os.scandir(folder), key=lambda e: e.name)
+        except OSError as e:
+            closed(e)
+            return []
 
     def take(folder):
         for entry in listing(folder):
-            if entry.name.startswith("TEST-") and entry.name.endswith(".xml") and entry.is_file():
-                st = entry.stat()
-                found[os.path.relpath(entry.path, top)] = [st.st_mtime_ns, st.st_size, st.st_ino]
+            try:
+                if entry.name.startswith("TEST-") and entry.name.endswith(".xml") and entry.is_file():
+                    st = entry.stat()
+                    found[os.path.relpath(entry.path, top)] = [st.st_mtime_ns, st.st_size, st.st_ino]
+            except OSError as e:
+                closed(e)
 
-    for here, dirs, _ in os.walk(top):
+    for here, dirs, _ in os.walk(top, onerror=closed):
         for name in [d for d in dirs if d in REPORTS_IN]:
             folder = os.path.join(here, name, REPORTS_IN[name])
             if name == "target":
@@ -71,33 +94,59 @@ def reports(top):
                     if task.is_dir():
                         take(task.path)
         dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS and d not in REPORTS_IN]
-    return found
+    return found, shut
 
 
-def listing(folder):
-    try:
-        return sorted(os.scandir(folder), key=lambda e: e.name)
-    except (FileNotFoundError, NotADirectoryError):
-        return []
+def mark(top):
+    top = os.path.realpath(top)
+    at = time.time()
+    found, shut = reports(top)
+    return {"dir": top, "at": at, "reports": found, "shut": sorted(shut)}
 
 
 def one_line(s):
     return " ".join(HASH.sub("@*", s).split())
 
 
+def named(who, what):
+    """Always with its #, so that no name reads as one of read's headings."""
+    name = one_line(who) + "#" + one_line(what)
+    if len(name) > 300:
+        name = name[:300] + "…" + hashlib.sha256(name.encode("utf-8", "surrogatepass")).hexdigest()[:8]
+    return name
+
+
+def latest(stamp):
+    """The latest time an ISO timestamp can mean, in seconds since the epoch; None where it is none."""
+    m = STAMP.match(stamp)
+    if not m:
+        return None
+    try:
+        t = calendar.timegm(tuple(int(x) for x in m.groups()[:6]) + (0, 0, 0))
+    except ValueError:
+        return None
+    if m.group(7):
+        return t
+    if m.group(8):
+        away = int(m.group(9)) * 3600 + int(m.group(10)) * 60
+        return t - away if m.group(8) == "+" else t + away
+    return t + 12 * 3600
+
+
 def cases(path):
-    """[(name, outcome, first failure line)] of one report; raises CannotRun where it cannot be read whole."""
-    out, stack, now = [], [], {}
+    """([(name, outcome, first failure line)], the latest time its suites say they began or None) of one report; raises
+    CannotRun where it cannot be read whole."""
+    out, stack, now, stamps = [], [], {}, []
 
     def start(tag, attrs):
         parent = stack[-1] if stack else None
         stack.append(tag)
         if tag == "testsuite":
             now["suite"] = attrs.get("name", "")
+            stamps.append(latest(attrs.get("timestamp", "")))
         elif tag == "testcase":
-            who = one_line(attrs.get("classname") or now.get("suite", ""))
-            what = one_line(attrs.get("name", ""))
-            now.update(name=who + "#" + what if who and what else who or what, outcome="passing", line="", body=None)
+            now.update(name=named(attrs.get("classname") or now.get("suite", ""), attrs.get("name", "")),
+                       outcome="passing", line="", body=None)
         elif parent == "testcase" and tag in ("failure", "error"):
             if now["outcome"] != "failing":
                 now.update(outcome="failing", line=attrs.get("message", ""), body="")
@@ -125,34 +174,45 @@ def cases(path):
     try:
         with open(path, "rb") as fh:
             p.ParseFile(fh)
-    except (OSError, expat.ExpatError) as e:
+    except (OSError, ValueError, LookupError, expat.ExpatError) as e:  # the middle two: an encoding expat does not know
         raise CannotRun(str(e))
-    return out
+    return out, max((s for s in stamps if s is not None), default=None)
 
 
-def read(top, before):
+def read(before, only=None):
     """(lines to print, exit code)"""
-    now = reports(top)
-    new = [p for p in sorted(now) if now[p] != before.get(p)]
-    lines = ["reports: %d written by this run, %d left by an earlier one" % (len(new), len(now) - len(new))]
-    if not new:
-        return lines, 3
+    top = before["dir"]
+    now, shut = reports(top)
+    if only:
+        now = {p: v for p, v in now.items() if (os.path.basename(os.path.dirname(p)) == REPORTS_IN["target"]) == (only == "maven")}
+    new = [p for p in sorted(now) if now[p] != before["reports"].get(p)]
     count = {"passing": 0, "failing": 0, "skipped": 0}
-    times, outcome, why, unread = {}, {}, {}, []
+    times, outcome, why, refused = {}, {}, {}, []
+    unread = ["%s: %s" % (one_line(p), shut[p]) for p in sorted(shut)]
     rank = ("skipped", "passing", "failing")
+    placed = 0
     for path in new:
-        try:
-            found = cases(os.path.join(top, path))
-        except CannotRun as e:
-            unread.append("%s: %s" % (one_line(path), e))
+        if any(path.startswith(folder + os.sep) for folder in before["shut"]):
+            refused.append("%s: its folder could not be read before the run" % one_line(path))
             continue
+        try:
+            found, began = cases(os.path.join(top, path))
+        except CannotRun as e:
+            unread.append("%s: %s" % (one_line(path), one_line(str(e))))
+            continue
+        if began is not None and began + 60 < before["at"]:
+            refused.append("%s: its own timestamp is from before the run" % one_line(path))
+            continue
+        placed += 1
         for name, result, line in found:
             count[result] += 1
             times[name] = times.get(name, 0) + 1
-            if rank.index(result) > rank.index(outcome.get(name, "skipped")) or name not in outcome:
+            if name not in outcome or rank.index(result) > rank.index(outcome[name]):
                 outcome[name], why[name] = result, line
-    lines.append("Total %d, Passing %d, Failing %d, Skipped %d"
-                 % (sum(count.values()), count["passing"], count["failing"], count["skipped"]))
+    lines = ["reports: %d written by this run, %d left by an earlier one" % (len(new) - len(refused), len(now) - len(new) + len(refused))]
+    if new or unread:
+        lines.append("Total %d, Passing %d, Failing %d, Skipped %d"
+                     % (sum(count.values()), count["passing"], count["failing"], count["skipped"]))
     for kind in ("passing", "failing", "skipped"):
         names = sorted(n for n in outcome if outcome[n] == kind)
         lines += [kind + ":"] * bool(names)
@@ -160,7 +220,8 @@ def read(top, before):
     twice = sorted(n for n in times if times[n] > 1)
     lines += ["printed more than once:"] * bool(twice) + ["%s (%d)" % (n, times[n]) for n in twice]
     lines += ["unreadable:"] * bool(unread) + unread
-    return lines, 3 if len(unread) == len(new) else 0
+    lines += ["not this run's:"] * bool(refused) + refused
+    return lines, 0 if placed else 3
 
 
 def load(path):
@@ -169,7 +230,7 @@ def load(path):
             before = json.load(fh)
     except (OSError, ValueError) as e:
         raise CannotRun("the mark cannot be read: %s" % e)
-    if not isinstance(before, dict):
+    if not isinstance(before, dict) or set(before) != {"dir", "at", "reports", "shut"}:
         raise CannotRun("the mark is not one this script wrote: " + path)
     return before
 
@@ -183,14 +244,14 @@ def selftest():
         if not ok:
             failures.append("%s: %r" % (what, got))
 
-    def put(top, path, body):
+    def put(top, path, body, encoding="utf-8"):
         full = os.path.join(top, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w", encoding="utf-8") as fh:
+        with open(full, "w", encoding=encoding) as fh:
             fh.write(body)
 
-    def suite(*rows):
-        return '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="s">%s</testsuite>\n' % "".join(rows)
+    def suite(*rows, attrs=""):
+        return '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="s"%s>%s</testsuite>\n' % (attrs, "".join(rows))
 
     def case(name, inner="", cls="a.FooTest"):
         return '<testcase name="%s" classname="%s" time="0.1">%s</testcase>' % (name, cls, inner)
@@ -200,13 +261,14 @@ def selftest():
         put(top, gradle + "TEST-old.xml", suite(case("gone")))
         put(top, maven + "TEST-a.FooTest.xml", suite(case("one"), case("two")))
         put(top, "node_modules/x/target/surefire-reports/TEST-n.xml", suite(case("n")))
-        before = reports(top)
-        check("both layouts are found, a dependency's is not", sorted(before) == [gradle + "TEST-old.xml", maven + "TEST-a.FooTest.xml"], before)
-        check("nothing written since", read(top, before) == (["reports: 0 written by this run, 2 left by an earlier one"], 3), read(top, before))
+        before = mark(top)
+        check("both layouts are found, a dependency's is not",
+              sorted(before["reports"]) == [gradle + "TEST-old.xml", maven + "TEST-a.FooTest.xml"], before)
+        check("nothing written since", read(before) == (["reports: 0 written by this run, 2 left by an earlier one"], 3), read(before))
 
         put(top, "build/resources/test/target/surefire-reports/TEST-copy.xml", suite(case("copy")))
         put(top, "build/test-results/TEST-astray.xml", suite(case("astray")))
-        check("a copy of a test resource is no report", read(top, before)[1] == 3, read(top, before))
+        check("a copy of a test resource is no report", read(before)[1] == 3, read(before))
 
         put(top, gradle + "TEST-a.xml", suite(
             case("adds()"),
@@ -219,39 +281,105 @@ def selftest():
             case("[1] a&#10;b, a.Foo@1b6d3586"), case("mail a@bad.com x@12345678901"),
             case("both", "<failure message='f'/>"), case("both"), case("twice"), case("twice"),
             case("", cls="a.Bar"), case("", "<error message='init'/>", cls="a.Baz")))
-        lines, code = read(top, before)
+        lines, code = read(before)
         want = ["reports: 1 written by this run, 2 left by an earlier one", "Total 16, Passing 9, Failing 6, Skipped 1",
-                "passing:", "a.Bar", "a.FooTest#[1] a b, a.Foo@*", "a.FooTest#adds()", "a.FooTest#flaky",
+                "passing:", "a.Bar#", "a.FooTest#[1] a b, a.Foo@*", "a.FooTest#adds()", "a.FooTest#flaky",
                 "a.FooTest#mail a@bad.com x@12345678901", "a.FooTest#twice", "s#no class",
-                "failing:", "a.Baz — init", "a.FooTest#both — f", "a.FooTest#fails twice — first", "a.FooTest#fails() — expected: 1",
+                "failing:", "a.Baz# — init", "a.FooTest#both — f", "a.FooTest#fails twice — first", "a.FooTest#fails() — expected: 1",
                 "a.FooTest#no message — boom", "a.FooTest#silent — (no failure line)",
                 "skipped:", "a.FooTest#off()", "printed more than once:", "a.FooTest#both (2)", "a.FooTest#twice (2)"]
         check("each outcome", (lines, code) == (want, 0), (lines, code))
 
-        # Written again with the same bytes is written by this run: the time tells, whatever the clocks say.
-        again = reports(top)
+        # Written again with the same bytes is written by this run: the file tells, whatever the clocks say.
+        again = mark(top)
         st = os.stat(os.path.join(top, maven, "TEST-a.FooTest.xml"))
         os.utime(os.path.join(top, maven, "TEST-a.FooTest.xml"), ns=(st.st_atime_ns, st.st_mtime_ns - 10 ** 12))
-        lines, code = read(top, again)
+        lines, code = read(again)
         check("a rewritten report under an older time", code == 0 and lines[0].startswith("reports: 1 written") and "a.FooTest#two" in lines, lines)
 
-        again = reports(top)
+        # One run that drives both build tools: each suite's row takes its own layout.
+        both = mark(top)
+        put(top, maven + "TEST-m.xml", suite(case("m")))
+        put(top, gradle + "TEST-g.xml", suite(case("g")))
+        check("each layout alone", [read(both, only)[0][2:] for only in (None, "maven", "gradle")]
+              == [["passing:", "a.FooTest#g", "a.FooTest#m"], ["passing:", "a.FooTest#m"], ["passing:", "a.FooTest#g"]], read(both, "maven"))
+
+        # A report that says itself that it is older than the run, as one a build cache restored does.
+        def stamped(*stamps):
+            m = mark(top)
+            for i, stamp in enumerate(stamps):
+                put(top, gradle + "TEST-t%d.xml" % i, suite(case("t%d" % i), attrs=' timestamp="%s"' % stamp))
+            return read(m)
+        now = time.time()
+        zulu = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t))
+        lines, code = stamped("2020-01-02T03:04:05.678Z", zulu(now) + ".5Z", zulu(now + 7200) + "+02:00", zulu(now - 11 * 3600), zulu(now - 30) + "Z", "2020-13-41T00:00:00Z")
+        check("a report of an earlier run is refused", code == 0 and lines[0].startswith("reports: 5 written")
+              and [x for x in lines if x.startswith("a.")] == ["a.FooTest#t%d" % i for i in (1, 2, 3, 4, 5)]
+              and lines[-2:] == ["not this run's:", gradle + "TEST-t0.xml: its own timestamp is from before the run"], lines)
+        lines, code = stamped("2020-01-02T03:04:05Z", "2020-01-02T03:04:05", zulu(now) + "+05:00")
+        check("nothing but such reports is no evidence", code == 3 and len(lines) == 6
+              and lines[0] == "reports: 0 written by this run, %d left by an earlier one" % len(mark(top)["reports"]), lines)
+        again = mark(top)
+        put(top, gradle + "TEST-many.xml", "<testsuites>%s%s</testsuites>" % tuple(
+            '<testsuite timestamp="%s"/>' % x for x in (zulu(now) + "Z", "2020-01-02T03:04:05Z")))
+        lines, code = read(again)
+        check("one suite of a report that began in the run places it", code == 0, lines)
+
+        # Odd files: each is named and the rest is read.
+        again = mark(top)
         put(top, maven + "TEST-cut.xml", suite(case("one"))[:60])
         put(top, maven + "TEST-dtd.xml", '<!DOCTYPE x [<!ENTITY e "v">]>\n' + suite(case("&e;"))[39:])
-        lines, code = read(top, again)
+        put(top, maven + "TEST-jis.xml", suite(case("jis")).replace("UTF-8", "Shift_JIS"), "shift_jis")
+        put(top, maven + "TEST-enc.xml", suite(case("enc")).replace("UTF-8", "no-such"))
+        lines, code = read(again)
         check("a report that cannot be read is named", code == 3 and lines[1].startswith("Total 0,") and lines[2] == "unreadable:"
-              and [x.split(":")[0] for x in lines[3:]] == [maven + "TEST-cut.xml", maven + "TEST-dtd.xml"]
+              and [x.split(":")[0] for x in lines[3:]] == [maven + "TEST-%s.xml" % n for n in ("cut", "dtd", "enc", "jis")]
               and "document type" in lines[4], lines)
         put(top, maven + "TEST-none.xml", suite())
-        check("a report of no test beside them is read", read(top, again)[1] == 0, read(top, again))
+        check("a report of no test beside them is read", read(again)[1] == 0, read(again))
 
-        mark = os.path.join(top, "mark")
-        check("mark", main(["mark", "--dir", top, "--to", mark]) == 0 and load(mark) == reports(top))
+        long = mark(top)
+        put(top, maven + "TEST-long.xml", suite(case("x" * 5000 + "1"), case("x" * 5000 + "2"), '<testcase name="failing:"/>'.replace("<testcase", '<testcase classname=" "')))
+        lines, code = read(long)
+        check("a long name is cut and stays its own", len(lines) == 6 and lines[4] != lines[5] and all(x.startswith("a.FooTest#xxx") and len(x) < 320 for x in lines[4:]), [x[:40] for x in lines])
+        check("no name reads as a heading", "#failing:" in lines and "failing:" not in lines, [x[:40] for x in lines])
+
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            shut = os.path.join(top, "shut/build/test-results/test")
+            put(top, "shut/build/test-results/test/TEST-s.xml", suite(case("s")))
+            for folder in (shut, os.path.join(top, "shut")):
+                was = mark(top)
+                os.chmod(folder, 0)
+                put(top, gradle + "TEST-beside.xml", suite(case("beside")))
+                lines, code = read(was)
+                check("a folder that cannot be listed is named, the rest read", code == 0 and "a.FooTest#beside" in lines and lines[-2] == "unreadable:"
+                      and lines[-1].startswith(os.path.relpath(folder, top) + ": "), lines)
+                was = mark(top)
+                os.chmod(folder, 0o755)
+                lines, code = read(was)
+                check("a report in a folder closed to the mark is refused", code == 3 and lines[-2:] == [
+                    "not this run's:", "shut/build/test-results/test/TEST-s.xml: its folder could not be read before the run"], lines)
+
+        # The mark names its folder, so a command that moved the shell moves no reading.
+        kept = os.path.join(top, "mark")
+        here = os.getcwd()
+        try:
+            os.chdir(top)
+            check("mark", main(["mark", "--dir", ".", "--to", kept]) == 0 and load(kept)["reports"] == mark(top)["reports"], None)
+            os.chdir(os.path.join(top, "books"))
+            check("the reading stays where the mark was made", read(load(kept))[1] == 3, read(load(kept)))
+        finally:
+            os.chdir(here)
         sys.stderr.flush()
         keep, sys.stderr = sys.stderr, open(os.devnull, "w")
         try:
-            check("no mark", main(["read", "--dir", top, "--since", mark + "x"]) == 2)
-            check("no directory", main(["mark", "--dir", top + "x", "--to", mark]) == 2)
+            check("no mark", main(["read", "--since", kept + "x"]) == 2)
+            put(top, "listing", '{"a": [1, 2, 3]}')
+            check("not a mark", main(["read", "--since", os.path.join(top, "listing")]) == 2)
+            check("no directory", main(["mark", "--dir", top + "x", "--to", kept]) == 2)
+            with open(kept, "w", encoding="utf-8") as fh:
+                json.dump(dict(mark(top), dir=top + "x"), fh)
+            check("the folder is gone", main(["read", "--since", kept]) == 2)
         finally:
             sys.stderr.close()
             sys.stderr = keep
@@ -269,18 +397,20 @@ def main(argv):
         return selftest()
     ap = argparse.ArgumentParser(prog="test-reports.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, other in (("mark", "--to"), ("read", "--since")):
-        s = sub.add_parser(name)
-        s.add_argument("--dir", required=True)
-        s.add_argument(other, required=True, dest="file")
+    s = sub.add_parser("mark")
+    s.add_argument("--dir", required=True)
+    s.add_argument("--to", required=True)
+    s = sub.add_parser("read")
+    s.add_argument("--since", required=True)
+    s.add_argument("--only", choices=("maven", "gradle"))
     args = ap.parse_args(argv)
     try:
         if args.cmd == "mark":
-            found = reports(args.dir)
-            with open(args.file, "w", encoding="utf-8") as fh:
+            found = mark(args.dir)
+            with open(args.to, "w", encoding="utf-8") as fh:
                 json.dump(found, fh)
             return 0
-        lines, code = read(args.dir, load(args.file))
+        lines, code = read(load(args.since), args.only)
         sys.stdout.flush()
         sys.stdout.buffer.write(("\n".join(lines) + "\n").encode("utf-8", errors="backslashreplace"))
         sys.stdout.buffer.flush()

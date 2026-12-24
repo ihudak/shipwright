@@ -175,17 +175,20 @@ holds and every unit of a divided candidate such a fold took, with the fact that
 its identifiers are not attributed to them, a `Make` wrapper one level did not
 settle, a CTest candidate with no configured tree, the file and step each declared
 suite was read from, an identifier one suite printed more than once, a suite
-whose passing tests are not named, a test report that could not be read, a
+whose passing tests are not named, a test report that could not be read or is
+not this run's, a run whose command failed outside its tests, a runner that is
+not installed, a
 best-effort suite recorded by its exit status, "no runner found" with the files
 read. **Two of those read, from the `Status` and `### Suites` alone, exactly like
 a suite that genuinely failed** — a carve-out that did not fire and a best-effort
 command that printed no count and exited non-zero, each leaving a `RUN_FAILED`
 row with a command beside it — so a caller that reports a failed suite without
-reading this section reports the wrong cause. **Seven more stand beside a return
-whose every row reads `OK`**: the unsettled `Make` wrapper, the fold's
+reading this section reports the wrong cause. **Nine more stand beside a return
+whose every row can read `OK`**: the unsettled `Make` wrapper, the fold's
 unattributed identifiers, a qualifying marker a non-recursing container kept out
 of the candidate set, a duplicated identifier, a suite whose passing tests are
-not named, a suite recorded by its exit
+not named, a test report left out, a run whose command failed outside its tests,
+a suite recorded by its exit
 status alone, and a declared suite — which is what
 the marked lines below are for, and why they are read on every status rather than
 on the ones a caller already stops at. Verify mode has carried the same
@@ -197,7 +200,7 @@ moved between the two calls, never that anything about it failed.
 
 **A line opening with the literal `CAVEAT: ` is a note whose harm the `Status`,
 the counts and the test lists cannot show, and a caller surfaces every one of
-them on every status — `OK` and `NO_TESTS` included.** Seven of the kinds that
+them on every status — `OK` and `NO_TESTS` included.** Nine of the kinds that
 carry the mark can stand beside a green return: a `Make` fold's identifiers,
 which are not attributed to what printed them — the candidates it folded, or
 the units of a divided candidate it took, the wrapper rule being asked before
@@ -213,7 +216,10 @@ or one of the six cases the rows for .NET, PHPUnit, sbt, Mix, Dart and CTest
 add (capture step 1); an identifier one suite printed more than once, where the
 lists record it once and a loss of one copy is masked by the other; a suite
 whose passing tests are not named, as Karma's are not, which verify compares by
-count, so a test lost while another is added goes unseen; a suite
+count, so a test lost while another is added goes unseen; a test report that
+could not be read or is not this run's, whose tests are in neither list; a run
+whose command failed outside its tests, as a module that does not compile fails
+it, which is listed as one failing test, `command failed outside its tests`; a suite
 recorded by its exit status alone — a `Make` suite, or a declared or hinted one
 naming no runner of the table, whose output yielded no count or no test name —
 where one identifier stands for every test; and a declared suite, whose command
