@@ -152,7 +152,7 @@ components:
 - The document **must** declare exactly one OAuth 2.0 security scheme.
 - That scheme **must** declare the `clientCredentials` flow and **must not** declare any other flow (`authorizationCode`, `implicit`, `password`).
 - The security scheme name **must** be the same across every API in the organization. This template uses `oauth2`.
-- Every operation **must** carry a `security` requirement naming that scheme with at least one scope, either on the operation or inherited from the document-level `security` field.
+- Every operation **must** carry a `security` requirement naming that scheme with at least one scope, either on the operation or inherited from the document-level `security` field, unless [Authentication](../rest-api-guidelines/Authentication.md#permission-scopes) lets it be public.
 - Other authentication schemes (`http basic`, `apiKey`, …) **must not** be declared. See [Authentication](../rest-api-guidelines/Authentication.md).
 
 ## Additional Guidelines

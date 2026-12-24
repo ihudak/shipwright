@@ -4,8 +4,9 @@
 #
 # This file makes the machine-checkable half of `references/api-guidelines/`
 # executable. It is run by the `api-guideline-reviewer` agent as a deterministic
-# pre-pass; whatever it reports is authoritative, and the LLM review passes cover
-# only what a linter cannot express (semantic naming quality, resource
+# pre-pass; whatever it reports is authoritative, but for the enum values that
+# `api-enum-value-upper-snake-case` cannot tell apart, and the LLM review passes
+# cover only what a linter cannot express (semantic naming quality, resource
 # modelling, documentation adequacy).
 #
 # ------------------------------------------------------------------------------
@@ -86,6 +87,8 @@
 #      all (OpenAPI.md: only for APIs exposed on the gateway), and whether
 #      `deprecated` must be set (API Versioning.md: only for a deprecated service
 #      version), both depend on facts outside the document.
+#   6. WEBHOOKS AND CALLBACKS. The rules on scopes and on response headers read the
+#      operations under `paths` alone, not those under `webhooks` or `callbacks`.
 #
 # ------------------------------------------------------------------------------
 # SEVERITY MAPPING (rest-api-guidelines/Introduction.md § Conventions)
@@ -126,9 +129,10 @@ rules:
   # Inherited rules re-severitied to match the guidelines' RFC 2119 keywords
   # --------------------------------------------------------------------------
 
-  # Authentication.md: "All API endpoints must be protected by at least one
-  # permission scope." This inherited rule is the one that verifies each scope
-  # named in a `security` requirement is DECLARED in the scheme's `scopes` map
+  # Authentication.md § Permission Scopes: all API endpoints must be protected by
+  # at least one permission scope, but for the public ones. This inherited rule is
+  # the one that verifies each scope named in a `security` requirement is DECLARED
+  # in the scheme's `scopes` map
   # (@stoplight/spectral-rulesets oasSecurityDefined). MUST -> error.
   oas3-operation-security-defined: error
 
@@ -309,9 +313,8 @@ rules:
     description: >-
       Conventions.md § Field Values: enum values must be in UPPER_SNAKE_CASE.
       This includes enums used in query parameters. Non-string enum members are
-      skipped. The exceptions named there (`errorCode`, the `operations` of a
-      `resourceContext`, a context header's values) are not told apart here, so
-      the review pass drops a finding on one of them.
+      skipped. The exceptions named there are not told apart here, so the review
+      leaves out a finding on one of them.
     message: "Enum value `{{value}}` must be UPPER_SNAKE_CASE."
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#240
@@ -410,9 +413,10 @@ rules:
     description: >-
       OpenAPI.md § Authentication Context: every operation must carry a
       `security` requirement, either on the operation or inherited from the
-      document-level `security` field. Authentication.md: all API endpoints must
-      be protected by at least one permission scope. This rule is evaluated over
-      the whole document because the inheritance makes it a cross-node question;
+      document-level `security` field. A public endpoint carries `security: []`
+      (Authentication.md § Permission Scopes) and satisfies this rule. This rule is
+      evaluated over the whole document because the inheritance makes it a
+      cross-node question;
       `api-operation-security-explicit` gives the per-operation location.
     message: "At least one operation has no `security` requirement and the document declares no document-level `security` to inherit."
     severity: error

@@ -56,7 +56,7 @@ Service names **must** be URL-safe strings. They are used for internal service n
 ## Field Values
 
 - Enum values **must** be in _UPPER_SNAKE_CASE_. This includes enums used in query parameters.
-    - **Exception**: values that another section fixes in another form keep that form: `errorCode` and the `operations` of a `resourceContext` ([Common Schemas](../rest-api-guidelines/Common%20Schemas.md)), and the values of a context header ([API Context Information](../rest-api-guidelines/API%20Context%20Information.md)).
+    - **Exception**: a value that another section fixes in another form keeps that form, such as `errorCode` and the `operations` of a `resourceContext` ([Common Schemas](../rest-api-guidelines/Common%20Schemas.md)), a context header's value ([API Context Information](../rest-api-guidelines/API%20Context%20Information.md)), a language, country or time zone code ([Common Datatypes](../rest-api-guidelines/Common%20Datatypes.md)), and a field name listed for `sort` or `add-fields` ([Filtering And Sorting](../rest-api-guidelines/Filtering%20And%20Sorting.md)).
 
 ## Query Parameters
 

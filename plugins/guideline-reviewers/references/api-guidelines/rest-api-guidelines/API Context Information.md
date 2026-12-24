@@ -14,7 +14,7 @@ Every context header **must** carry a single organization-wide prefix, so that i
 
 - The prefix **must** be identical in every API the organization publishes.
 - The prefix **must not** be `X-` ([RFC 6648](https://www.rfc-editor.org/rfc/rfc6648.html)).
-- Header names **must** be written in hyphenated title case (`Example-App-Context`), and **must** be accepted case-insensitively ([RFC 9110, Section 5.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.1)).
+- The casing of a header name (`Example-App-Context`) and its case-insensitive matching are as for [every header](../rest-api-guidelines/Conventions.md#headers).
 - Where a standard header already carries the information (`Authorization`, `Accept-Language`, `Forwarded`, `traceparent`), the standard header **must** be used instead of a custom one.
 
 ## Tenant Context
