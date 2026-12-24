@@ -56,9 +56,9 @@ repo_verification_gates:        # [] when the repo publishes no checklist
 
 ## 5. Applying it
 
-- **`/document` keyed mode** — `doc-planner` emits the block during its guidance scan; `doc-reviewer`
-  holds the written files against each entry; `/document` Phase 6.4 records the `repo_checklist`
-  ledger row.
+- **`/document` keyed mode** — `doc-planner` emits the block during its guidance scan; `/document`
+  Phase 6.4 holds the written files against each entry and records the `repo_checklist` ledger row;
+  `doc-reviewer` then judges each entry again, in its own *Repo verification gates* dimension.
 - **`/document` direct mode** — there is no planner. The orchestrator extracts the block itself at
   Phase 0, in the same pass that reads the repo's `Prerequisites` for
   `${CLAUDE_PLUGIN_ROOT}/references/toolchain-preflight.md` §2 source 3, checks the edited files

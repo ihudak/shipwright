@@ -7,8 +7,9 @@ This is the single source of truth for the mechanics; Phase 6.5 cites it and
 stays lean. Read every path, command, and port from the resolved `profile` — do
 not hard-code example-docs specifics.
 
-"Affected pages" = every file in Phase 6.3's `files_written` — never a build
-config its *Regenerate* rewrote, which is no page.
+"Affected files" = every file Phase 6.3 wrote inside the docs repository, and
+"affected pages" = the pages among them, as its *What the checks read* tells them
+from an image and a snippet — never a build config its *Regenerate* rewrote.
 
 ## 1. Build vs boot
 
@@ -21,14 +22,21 @@ Resolve the builds to run, most specific first — the precedence `/docs-serve -
    of them would pass a page the other cannot build.
 2. **Otherwise, per space** — `profile.commands.per_space.<space>.build` when the profile declares
    one for that space, else the flat `profile.commands.build`, run for every space in the
-   **verification set** defined in §2 — every space whose `content_root` holds at least one affected
-   page. For example-docs the two commands are `pnpm cloud:build` and `pnpm self-hosted:build` — both
+   **verification set** defined in §2 — every space whose `content_root` or `snippet_root` holds at
+   least one affected file. For example-docs the two commands are `pnpm cloud:build` and `pnpm self-hosted:build` — both
    exist, and an earlier version of this file wrongly claimed the repo had only `commands.lint` and
    the `*:start` servers, which disabled this gate entirely.
 
 Every build runs from `<docs_repo_path>` — the docs repository's git top level (`/document` Phase 0
 step 2), which is where every command the profile records runs (`docs-profile-schema.md`, **Where
-the profile lives**) — and so does every dev-server command §2 boots.
+the profile lives**) — and so does every dev-server command §2 boots. A build is one Bash call,
+`( builtin cd -- '<docs_repo_path>' >/dev/null && <command> )`, with a timeout of 600000 ms, since the
+Bash tool otherwise ends a call at two minutes. A build that timeout ends has not run: that is an
+environmental failure, never a content one.
+
+**A build answers for the files as they stood when it ran.** `/document` can edit pages after Phase
+6.5 — its review's fixer, its maintenance agents — so its Phase 8 (*Build again*) runs once more each
+build that ran, where a file was edited after it, and that run's result is the one recorded.
 
 **Each build is recorded on its own**, named by its `builds[]` `id` — or, at rung 2, by its space —
 with its command, its exit code and, where it failed, its output. A failure therefore names the build
@@ -62,16 +70,17 @@ servers need the same `pnpm` as its builds.
 
 `profile.dev_servers.concurrent: false` means one server at a time.
 
-**The verification set — which spaces to build and boot.** Match every affected page against each
+**The verification set — which spaces to build and boot.** Match every affected file against each
 `profile.spaces[].content_root`/`snippet_root` prefix; the set is the spaces those matches name. Each
-root, and each page's path relative to the repository's top level, is compared written with every
+root, and each file's path relative to the repository's top level, is compared written with every
 empty and `.` segment dropped — `.` where none is left — so that a root `./docs/` is `docs` and
-matches `docs/guide.md`, and a root `.` matches every page; a page matches a root whose segments its
+matches `docs/guide.md`, and a root `.` matches every file; a file matches a root whose segments its
 own path opens with, never a root that is a string prefix alone, so `docs` does not match
 `docs-extra/a.md`. A
 repo declaring one content root always yields one space; a repo declaring several yields only the
-ones this run actually wrote into. A space that owns no affected page is neither built nor booted —
-nothing changed in it.
+ones this run actually wrote into. A space that owns no affected file is neither built nor booted —
+nothing changed in it — and one whose affected files are all images or snippets is built and not
+booted, since the check below has no page of it to request.
 
 This set governs **both** gates: §1's build check, on a profile that records no `builds[]`, runs each
 of its spaces' build commands (with `builds[]` it runs every entry, since they all render the one
@@ -462,7 +471,10 @@ and each has exactly one disposition:
   owns compile failures.
 - **5xx** — a render defect: a content failure, handled exactly as a build's
   content failure (`/document` Phase 6.5 Step 1), because a server error is not
-  a routing question.
+  a routing question: one `doc-fixer` pass, and then the page's server is booted
+  once more, by §2, and the page asked for again, whose answer is the one
+  recorded. A page still at a 5xx, or whose server does not come up again, stays
+  ❌.
 
 The **pages-to-visit table** is always emitted, one row per affected page: its
 URL on the server §2 chose for it (§3) and what to verify ("confirm the page
