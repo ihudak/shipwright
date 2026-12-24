@@ -327,6 +327,34 @@ Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_REC
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a
 default branch that moved while the run asked.
 
+**Bring in the proposal profile, where this checkout holds none.** The runs that priced the slices wrote
+it, and a second grill would write a second file that conflicts with it; and each `check` below reads the
+profile where it stands, so that without it every slice would read as stale. So on a git tree where no
+`.dev-workflows/proposal-profile.yml` stands, run `require-on-main`
+(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that path,
+with no repair offer on row C, to learn where one does. **No row stops this run here**: print what §3.7
+has such a site print, and take `<ref>` by the return's `row`:
+
+- **D or E**, naming a `branch`: `refs/remotes/origin/<branch>`, or, where this clone has no such ref,
+  `refs/heads/<branch>`, always in full, since a tag may bear a branch's name;
+- **a row that finds it on the default branch** (A, B, B′, C, C′ or C″): `<default-ref>`;
+- **any other**: none that this run can read. Print the row's `finding`, where it has one, and go on:
+  Phase 5 asks for a profile.
+
+Then write that copy's bytes to the file:
+
+```bash
+command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null > "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+```
+
+Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
+`<default-ref>`, `Proposal profile: read from the default branch, since this checkout holds none.` Phase
+5 shows it back as any profile that was there, and the handoff adds the same bytes that branch adds, so
+the two merge in either order. Where it exits otherwise, remove the file it opened, print
+`Proposal profile: <branch, or the default branch> holds one that could not be read here. A new one is asked for, and git will stop on the file when both are merged.`,
+and go on without one. **An end of the run before the handoff removes a profile brought in here**, unless
+it was corrected or grilled again: the branch it came from holds it.
+
 **Basis `content` first** (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.5):
 
 ```bash
@@ -457,7 +485,16 @@ recommendation in the walk below.
 
 ## Phase 3 — The readiness walk
 
-**Read each slice's figures first.** For each slice holding a `proposal.md`, on `<default-ref>` or only
+**Learn first which proposals wait on a branch.** On a git tree, for each slice whose `proposal.md`
+`<default-ref>` does not hold, run `require-on-main`
+(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that file,
+with no repair offer on row C. **No row stops this run here**: print what §3.7 has such a site print. On
+row D or E the slice is priced and its proposal waits on that branch, a colleague's pushed a moment ago
+among them. Where the call finds the file on the default branch by now, take Phase 2's `check` of that
+slice again. On any other row the other rows of the table below place the slice, and the row's `finding`,
+where it has one, is printed.
+
+**Then read each slice's figures.** For each slice holding a `proposal.md`, on `<default-ref>` or only
 in the working tree:
 
 ```bash
@@ -465,13 +502,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --specs "$SPE
 ```
 
 Any non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where `unread` names
-`proposal`, the default branch holds none, and the slice is on the row for a time that cannot be
-ordered, below.
+`proposal`, the default branch holds none, and the slice is on the first **Land it** row below, or on the
+one for a time that cannot be ordered.
 
 Walk every slice Phase 2 enumerated, one at a time, and **carry a computed recommendation for each —
 the decision stays the operator's**. A slice is in the first of these states that fits, *no
-`proposal.md`* meaning none on `<default-ref>` and none in the working tree; on a specs tree that is no
-git repository the files as they stand are what `<default-ref>` holds:
+`proposal.md`* meaning none on `<default-ref>`, none on an open branch and none in the working tree; on a
+specs tree that is no git repository the files as they stand are what `<default-ref>` holds:
 
 | Slice state | Recommendation |
 |---|---|
@@ -480,8 +517,9 @@ git repository the files as they stand are what `<default-ref>` holds:
 | no `proposal.md`, and the slice grades tier 1 | **Exclude, and disclose.** Nothing better is available today, and stopping buys nothing |
 | `proposal.md` present on `<default-ref>`, its `working_copy` anything but `current`, and `readable` false or `mismatches` not empty, whatever its currency | **Re-price it.** Print each entry of `unread` and `mismatches`. Its line cannot be read, or would carry a wrong figure to the customer; where only the form is at fault, a hand edit that is merged does too (§4.1) |
 | `proposal.md` present and stale — basis `content`: an input it priced changed, added or removed; a time basis: older than its own `prd.md`, `decisions.md` or grounding files — and its `working_copy` anything but `current` | **Re-run it.** The common case, and the easiest to miss |
+| `proposal.md` on an open branch, row D or E above, and not on `<default-ref>` | **Land it.** The slice is priced. Print the row's `finding`, which names the branch and its pull request: that is to be merged, or opened and merged, then the umbrella re-run |
 | `proposal.md` present and stale, unreadable or holding a figure that disagrees at `<default-ref>`, and its `working_copy` `current` — re-priced, or put right by hand, and not landed | **Land it.** Land the handoff of that slice's proposal — merge its pull request — then re-run the umbrella: re-pricing it would repeat a pricing run already done |
-| `proposal.md` present with no readable record, and its time cannot be ordered against its inputs' (Phase 2 basis `undecidable`) | **Include, and say why the times cannot tell** — a tie, a shallow clone, or a proposal `<default-ref>` does not hold, which Phase 4's gate then stops on until it lands. The **Re-run it** row's array below, with this recommendation printed beside it: the operator, who knows what the proposal priced, decides |
+| `proposal.md` present with no readable record, and its time cannot be ordered against its inputs' (Phase 2 basis `undecidable`) | **Include, and say why the times cannot tell** — a tie, a shallow clone, or a proposal only the working tree holds, which Phase 4's gate then stops on until it lands. The **Re-run it** row's array below, with this recommendation printed beside it: the operator, who knows what the proposal priced, decides |
 | `proposal.md` present and current — basis `content`: every input it priced unchanged; a time basis: older than none of them | **Include.** The slice is priced and current, so there is nothing to decide: the walk asks no question for it and records it as included |
 
 Grade a slice's tier against `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §5's ladder, over
@@ -551,8 +589,8 @@ For a slice on the **Re-price it** row nothing can be included as it stands, so 
 choices: ["Re-price it first — /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
 ```
 
-For a slice on the **Land it** row — stale as the default branch holds it, re-priced in the working
-tree — *Include it as it stands* includes the default branch's copy, the one Phase 5 rolls up:
+For a slice on the second **Land it** row — stale as the default branch holds it, re-priced in the
+working tree — *Include it as it stands* includes the default branch's copy, the one Phase 5 rolls up:
 
 ```
 choices: ["Include it as it stands", "Land it first — merge the handoff of <SLICE-KEY>'s proposal, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
@@ -560,8 +598,8 @@ choices: ["Include it as it stands", "Land it first — merge the handoff of <SL
 
 Its middle option, **"Land it first"**, is the **Land it** row's own recommendation, an option for the
 same reason, and ends the run on the same path: the umbrella then waits on a merge rather than on a
-slice run. **Where the default branch's copy is unreadable or holds a figure that disagrees**, that copy
-cannot be included, and the array is:
+slice run. **Where the default branch holds no copy**, as on the first **Land it** row, **or one that is
+unreadable or holds a figure that disagrees**, there is none to include, and the array is:
 
 ```
 choices: ["Land it first — merge the handoff of <SLICE-KEY>'s proposal, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
@@ -690,8 +728,8 @@ this run reads it rather than defining a second one.
 
 **How the profile is obtained, in three states** — the same three, for the same reasons:
 
-- **Absent** — grill it into existence (`workflows-core:grilling-technique`), field by field, clear
-  its confirmation gate, and write it. **The depth is relentless**: no cap and no `Q<n>/<cap>` numbering — the grill is done
+- **Absent** — Phase 2 found none to bring in: grill it into existence
+  (`workflows-core:grilling-technique`), field by field, clear its confirmation gate, and write it. **The depth is relentless**: no cap and no `Q<n>/<cap>` numbering — the grill is done
   when every field of the profile `/prd-proposal` Phase 2 defines has been asked and none is left as a recorded gap, and it cannot
   close while `roles`, `productivity` or `calendar` lacks an answer — a proposal cannot state a
   team, a schedule or a productivity basis without them. A field only the operator holds, with no
@@ -727,7 +765,9 @@ stops:
 this run never re-prices a slice (§14). Name the affected slices in the report and recommend
 re-running `/product-workflows:prd-proposal` on each; the umbrella's own figures use the corrected
 profile from here on. **Any change to the profile**, a `share` added among them, makes every
-proposal priced under the old one read as stale (§15.1): say so, naming the field.
+proposal priced under the old one read as stale (§15.1): say so, naming the field. Where Phase 2 read the
+profile from a branch that waits to be merged, say too that git will stop on the file when the second of
+the two branches is merged, and name that branch.
 
 **The profile is committed by this run's handoff, not by `commit-artifacts`**, as in
 `/prd-proposal` Phase 2: it is not one of `workflows-core:specs-repo-git` §2.1's bookkeeping paths,
@@ -960,7 +1000,8 @@ includes. **Take the statement from the file it wrote**: `n` and `replaced`, the
 entry of `rows` outside the first count, under its own, with its `id`, its `text` and its `reason`. Under
 each row name every entry of its `parts` and of its `questions`. Say of each included slice whose `traced`
 is false that *priced* means *taken on by it*, and name each slice left out with what it needs first,
-which Phase 3 and Phase 6 know and the script does not.
+which Phase 3 and Phase 6 know and the script does not: of one whose proposal waits on a branch, that it is
+priced and its proposal not released yet.
 
 **Four things are this run's to settle, from the landed copies:**
 
@@ -1315,10 +1356,10 @@ the build ladder, so there is no next phase to wait on a merge. `<SLICE-KEY>` an
 substitutions, not rewordings (`workflows-core:escalation-rules`, *Choice lists are presented
 verbatim*).
 
-**`<SLICE-KEY>` is never a slice on Phase 3's *Land it* row**: for each such slice print, beside
-the array, `<its KEY>'s re-priced proposal is not on the default branch yet — land its handoff, then
-re-run the
-umbrella`, so no pricing run is repeated. **Drop the second option where the readiness walk flagged nothing else** — no slice left out that holds a merged `prd.md`, none stale or unreadable but those to land, none the walk recommended pricing first. A slice without a merged `prd.md` is none for this option: print beside the array what it needs first, as the walk did. Two options remain, which is the minimum `AskUserQuestion`
+**`<SLICE-KEY>` is never a slice on one of Phase 3's *Land it* rows**: for each such slice print, beside
+the array, `<its KEY>'s proposal is not on the default branch yet — land its handoff, then re-run the umbrella`,
+so no pricing run is repeated. **Drop the second option where the readiness walk flagged nothing else** —
+those to land aside, no slice left out that holds a merged `prd.md`, none stale or unreadable, none the walk recommended pricing first. A slice without a merged `prd.md` is none for this option: print beside the array what it needs first, as the walk did. Two options remain, which is the minimum `AskUserQuestion`
 requires, and the third then reads as the standing re-run offer it is: the umbrella is recomputed
 from whatever the slices hold on the day it is run. Nothing is ever added beyond the three above, and
 no option's wording is adjusted.
@@ -1418,7 +1459,7 @@ whose figure could not be read — the report is the walk, as this section's fir
 it; the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held
 no umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
 each included slice; the profile's `engagement_model`, whether the profile was read back, corrected,
-re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with
+re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with
 the slices it affects; every slice step 1 excluded before that answer, and why, with what could not be
 read and from where; and the slice the run ended over, quoting what could not be read and from where,
 with the re-pricing run the answer named. It says
@@ -1454,7 +1495,7 @@ and, when it was not, which of the two reasons applied** — the tier, or `--no-
 prior brief is left standing beside a newly written umbrella, that it describes the archived revision
 and not this one; whether this run was a revision, the archived paths, and whether `--redo` was given; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
 during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected,
-re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with the
+re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with the
 slices it affects; the pre-lint findings; the `proposal-reviewer` verdict with the triage line per
 `workflows-core:finding-triage` § Reporting — the counts, survivors, unverified findings, every
 dismissal with its reason and any settle prompt's answer — and every survivor whose location was a

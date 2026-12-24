@@ -721,7 +721,8 @@ so no other says `you`. A slice's title is its `prd.md`'s `title:`, among the co
 (§15.3); where they hold no `prd.md` of it, its folder's name after the key, each dash read as a space.
 
 **It names each slice left out**, whether or not a requirement is counted there, and what that slice
-needs before it can be priced. Where the container holds no landed ledger, the document claims no count,
+needs before it can be taken in. One that is priced, its proposal not merged yet, is called priced, and
+waits for the release of its proposal. Where the container holds no landed ledger, the document claims no count,
 never one made up from the slices' own ledgers, and says so.
 
 **Rule 3 — the umbrella prices only work that no slice holds**, in packages printed in this order:

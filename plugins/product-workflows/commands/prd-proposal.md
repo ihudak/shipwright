@@ -378,6 +378,34 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    its unspent re-review offer included, since a re-review reads these copies too — and by every stop
    after this step, before it reports.
 
+7. **Bring in the proposal profile, where this checkout holds none.** The run that priced another slice
+   before this one wrote it, and a second grill would write a second file that conflicts with it; and the
+   `check` below reads the profile where it stands. So on a git tree where no
+   `.dev-workflows/proposal-profile.yml` stands, run `require-on-main`
+   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that path,
+   with no repair offer on row C, to learn where one does. **No row stops this run here**: print what
+   §3.7 has such a site print, and take `<ref>` by the return's `row`:
+
+   - **D or E**, naming a `branch`: `refs/remotes/origin/<branch>`, or, where this clone has no such ref,
+     `refs/heads/<branch>`, always in full, since a tag may bear a branch's name;
+   - **a row that finds it on the default branch** (A, B, B′, C, C′ or C″): `<default-ref>`;
+   - **any other**: none that this run can read. Print the row's `finding`, where it has one, and go on:
+     Phase 2 asks for a profile.
+
+   Then write that copy's bytes to the file:
+
+   ```bash
+   command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null > "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+   ```
+
+   Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
+   `<default-ref>`, `Proposal profile: read from the default branch, since this checkout holds none.`
+   Phase 2 shows it back as any profile that was there, and the handoff adds the same bytes that branch
+   adds, so the two merge in either order. Where it exits otherwise, remove the file it opened, print
+   `Proposal profile: <branch, or the default branch> holds one that could not be read here. A new one is asked for, and git will stop on the file when both are merged.`,
+   and go on without one. **An end of the run before the handoff removes a profile brought in here**,
+   unless it was corrected or grilled again: the branch it came from holds it.
+
 **`--baseline <path>` may sit outside `$SPECS_PATH`, and is read strictly read-only.** Nothing is
 copied, committed or rewritten. The reconciliation section cites a baseline under `$SPECS_PATH` by
 its path relative to it, and one outside it by its file name alone — a local path has no place in a
@@ -495,8 +523,8 @@ calendar:
 
 **How the profile is obtained, in three states:**
 
-- **Absent** — grill it into existence (`workflows-core:grilling-technique`), field by field, clear
-  its confirmation gate, and write it. **The depth is relentless**: no cap and no `Q<n>/<cap>` numbering — the grill is done
+- **Absent** — Phase 0 step 7 found none to bring in: grill it into existence
+  (`workflows-core:grilling-technique`), field by field, clear its confirmation gate, and write it. **The depth is relentless**: no cap and no `Q<n>/<cap>` numbering — the grill is done
   when every field of the profile above has been asked and none is left as a recorded gap, and it cannot
   close while `roles`, `productivity` or `calendar` lacks an answer — a proposal cannot state a
   team, a schedule or a productivity basis without them. A field only the operator holds, with no
@@ -523,7 +551,8 @@ all of them (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.1), so a
 re-grilled profile makes every proposal priced under the old one — this slice's siblings and any
 umbrella above them included — read as stale to `/product-workflows:brd-proposal`, which names the
 profile as the reason. Say so whenever a field is corrected or the profile re-grilled, naming the
-field.
+field. Where Phase 0 step 7 read the profile from a branch that waits to be merged, say too that git
+will stop on the file when the second of the two branches is merged, and name that branch.
 
 **`engagement_model` is a closed vocabulary, so a free-text answer to either picker is normalised
 into it or the question is re-asked — never written through as a third value**
@@ -1192,8 +1221,8 @@ substitutions, not rewordings (`workflows-core:escalation-rules`, *Choice lists 
 verbatim*).
 
 **Where this run wrote or corrected the profile and its handoff is not merged**, on a specs tree that is
-a git repository, print beside the array:
-`The proposal profile is on <branch> alone until that is merged. Merge it before the next slice or PRD is priced, so that both are priced under one profile.`,
+a git repository, and not where it only brought one in (Phase 0 step 7), print beside the array:
+`The proposal profile is on <branch> until that is merged. A run whose checkout holds no profile reads it from there; one whose checkout holds an older profile prices by that. Merge it before the next slice or PRD is priced, so that both are priced under one profile.`,
 `<branch>` being the one the `Phase handoff:` line names; or, where that line names none, the handoff
 having been declined or having failed,
 `The proposal profile is not committed. Land it before the next slice or PRD is priced, so that both are priced under one profile.`
@@ -1298,7 +1327,8 @@ newly written proposal, that it describes an earlier proposal and not this one; 
 a revision, the archived paths, which copy was the anchor and whether the operator named it,
 and whether `--redo` was given; **the `priced-against` record** — stamped, and every input Phase 7's `check` found moved during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the `--baseline` path where
 one was given, cited as the operator gave it; the profile's `engagement_model` and whether the profile
-was read back, corrected, re-grilled, or grilled because none was on disk; the pre-lint findings; the `proposal-reviewer` verdict with
+was read back, corrected, re-grilled, or grilled because there was none, and where Phase 0 step 7 brought
+it in from, where it did; the pre-lint findings; the `proposal-reviewer` verdict with
 the triage line per `workflows-core:finding-triage` § Reporting — the counts, survivors, unverified
 findings, every dismissal with its reason and any settle prompt's answer; resolved model routing (+ any Opus gate or degradation, or `Model routing: bypassed — enforced <id> (flag|env)` in its place wherever `run_flags.enforced_model` is set, per `workflows-core:model-routing/classification` §10 — no gate or degradation applies); the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line), follow-up and cost paths (or, under `--skip-costs`, the `Session cost: …` line), with the cost line
 labelled as **model spend in USD, a different quantity from the hours above**; the
