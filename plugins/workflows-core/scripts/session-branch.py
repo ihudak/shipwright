@@ -415,7 +415,10 @@ def _ran(told, said, root):
                 words.update(*(_words(x, root, given) for x in held))
                 bad = code != 0 and not probe and (kind != "hook" or e["use_shell"])
                 failed |= bad
-                # a word the shell makes as it runs is not known: from a backtick or a $, but for git's arguments and the home folder
+                # A program that ran and failed can have said anything, a key it holds itself too; one that did not start leaves
+                # the shell's line alone. And a word the shell makes as it runs is not known: from a backtick or a $, but for
+                # git's arguments and the home folder.
+                hidden |= bad and kind != "hook" and code not in (126, 127)
                 hidden |= any(re.search(r"`|\$(?![@*0-9]|HOME\b|\{HOME\})", x) for x in held) and (bad or kind == "hook")
                 if code in (126, 127) and e["use_shell"] and (probe or kind != "ssh command"):  # else it can be the far shell's
                     name = re.match(r"(?:git credential-)?(?!(?:\S*/)?(?:env|exec|nice|sudo|sh|bash) )([\w./+~-]+)(?: [^;&|<>(){}`\n]*)?$", e["argv"][0])

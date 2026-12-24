@@ -5523,16 +5523,32 @@
     "id": "leak_push_outcome",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
-    "new": "    if any(map(_ACCESS.search, said)) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "old": "    if access or _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if access:",
     "fails": "leak_push: ssh -k hunter2"
   },
   {
     "id": "leak_push_unstarted",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
-    "new": "    if _ACCESS.search(raw):",
+    "old": "    if access or _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if access or _ACCESS.search(raw):",
     "fails": "leak_push:"
+  },
+  {
+    "id": "leak_push_login",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if access or _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "fails": "leak_push_login:"
+  },
+  {
+    "id": "leak_ran_failed",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                hidden |= bad and kind != \"hook\" and code not in (126, 127)",
+    "new": "                pass",
+    "fails": "leak_by_hand:"
   }
 ]

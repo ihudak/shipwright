@@ -3230,9 +3230,11 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         return "failed", lines.T["text.push-capped"]
     raw = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
     said = [x.strip() for x in host.redact_text(sb.said(p)).splitlines() if x.strip()]
-    # The outcome is read off all that was printed, save where a program could not even be run, which a shell words alike.
-    if _ACCESS.search(raw) and not (getattr(p, "ran", None) and p.ran.ours):
-        return "refused", next((x for x in said if _ACCESS.search(x)), "origin gave no access; the words it came with can hold a command line, so they are not shown")
+    # The outcome is read off all that was printed, save where a program could not even be run, which a shell words alike:
+    # there, off what may be shown, which holds no shell's line.
+    access = next((x for x in said if _ACCESS.search(x)), None)
+    if access or _ACCESS.search(raw) and not (getattr(p, "ran", None) and p.ran.ours):
+        return "refused", access or "origin gave no access; the words it came with can hold a command line, so they are not shown"
     why = next((x for x in said if x.startswith("!") or x.lower().startswith(("error:", "fatal:"))), None)
     return "failed", why or (said[0] if said else "git exited %d" % p.returncode)
 

@@ -33155,14 +33155,14 @@ exit 3
         WAYS["is ended by a signal"] = script("shot", given + "echo \"enc: key $v\" >&2\nkill -9 $$\n")
         FORMS = {"plain": "%s -k hunter2", "attached": "%s -khunter2", "$NAME": "%s -k \"$KEY\"", "a $ beside it": "%s -k hunter2 \"$OTHER\"",
                  "$(…)": "%s -k \"$(cat " + key + ")\"", "several lines": "%s \\\n -k \\\n 'hunter2'", "a block": "if true\nthen %s -k 'hunter2'\nfi",
-                 "no key, the program holds it": "%s"}  # not of a hook's, whose own words are its author's to show
+                 "no key, the program holds it": "%s"}
 
         import http.server
         import threading
 
         class Asks(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                self.send_response(403 if "closed" in self.path else 401)
+                self.send_response(403 if "closed" in self.path or "Authorization" in self.headers and "barred" in self.path else 401)
                 self.send_header("WWW-Authenticate", 'Basic realm="x"')
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -33325,7 +33325,8 @@ exit 3
                     ("lint\nenc -k hunter2 \\\n -v: 1: enc: not found\nno\n", told(pre), "no"), ("if x; then enc -k x\nfi: line 1: enc: not found\nno\n", told(pre), "no"),
                     ("lint\n.git/hooks/pre-commit: line 3: x: not found\n", told(pre), "lint\n.git/hooks/pre-commit: line 3: x: not found"),
                     ("lint: 3\n", told(pre, {"argv": ["enc -k \"$KEY\""], "code": 3}), "a hook ran; what it may have said is not shown, since that can hold a command line"),
-                    ("lint: 3\n", told(pre, {"argv": ["enc -k \"$KEY\""]}), "lint: 3"), ("lint: 3\n", told(pre, {"argv": ["enc -k \"$HOME/k\" $@"], "code": 3}), "lint: 3"),
+                    ("lint: 3\n", told(pre, {"argv": ["enc -k \"$KEY\""]}), "lint: 3"), ("lint: 3\n", told(pre, {"argv": ["enc -k \"$HOME/k\" $@"], "code": 127}), "error: the program git ran was not found: enc\nlint: 3"),
+                    ("lint: 3\nkey s3\n", told(pre, {"argv": ["enc"], "code": 3}), "a hook ran; what it may have said is not shown, since that can hold a command line"),
                     ("lint: 3\nfatal: the remote end hung up unexpectedly\n", told(pre, said="fatal: the remote end hung up unexpectedly"), "a hook ran; what it may have said is not shown, since that can hold a command line"),
                     ("lint: 3\nremote: a\n", told(pre, ended=False), "a hook ran; what it may have said is not shown, since that can hold a command line"),
                     ("lint: 3\n  | fatal: a: b: smudge filter x failed\n", told(pre, said="  | fatal: a: b: smudge filter x failed"),
@@ -33415,6 +33416,12 @@ exit 3
                 got = gate._ha_push(ctx, "main")
                 check(got == want, "leak_push: %s: %r, not %r" % (setting, got, want))
             r.git("config", "--unset", "core.sshCommand")
+            r.git("config", "remote.origin.url", http_ + "barred/x.git")
+            for helper in ("!no-such-helper", "!f() { echo username=u; echo password=p; }; f"):  # one is not there, the other's login is refused
+                r.git("config", "--add", "credential.helper", helper)
+            got = gate._ha_push(ctx, "main")
+            check(got[0] == "refused" and "The requested URL returned error: 403" in got[1], "leak_push_login: %r" % (got,))
+            r.git("config", "--unset-all", "credential.helper")
 
             # git's log: gone after a call, and after a signal; a killed script's is removed by the next, a living one's is not
             logs = os.path.join(base, "logs")
@@ -33489,10 +33496,10 @@ exit 3
             found, spoke, unsaid = [], 0, 0
             for how, program in WAYS.items():
                 for form, line in FORMS.items():
-                    if "hook" in kind and "holds it" in form:
-                        continue
-                    if "goes through" in kind and form in ("$NAME", "$(…)"):
-                        continue  # a limit: a hook's words stay where no program failed, and the key the shell made is not known
+                    if kind == "hook, a command line" and "holds it" in form:
+                        continue  # a hook's own words are its author's to show
+                    if "goes through" in kind and ("holds it" in form or form in ("$NAME", "$(…)")):
+                        continue  # a limit: a hook's words stay where no program failed, and what this one says is not known
                     write(r)
                     configured(config, text, settings(line % program))
                     done = called(r, *args)
