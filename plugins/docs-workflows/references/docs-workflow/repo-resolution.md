@@ -194,5 +194,5 @@ One Bash call a branch, with a timeout of 600000 ms. A call that prints no such 
 
 `0` means that `<base>` held all of the branch's work at some commit since the two parted, merged, squashed or rebased, whatever `<base>` has changed since. Any other number means that the branch **adds work**. So does what the test cannot see: a merge more than 200 commits back, one that settled a conflict on `<base>` itself, or a squash of a pull request that got commits on the host this clone never had.
 
-- **`/docs-profile` and `/docs-brand`** go on with the first branch of the list that adds work, since its pull request may be open. Where none does, they cut a new one from `<base>`, under `<name>` where no branch has it and with §3's suffix otherwise. Whichever it is, that branch is the command's `<name>` from there on: the one it commits on, pushes and reports.
+- **`/docs-profile` and `/docs-brand`** go on with the first branch of the list that adds work, since its pull request may be open. Where none does, they cut a new one from `<base>`, under `<name>` where it is not taken (`workflows-core:branch-naming` §3, *A taken name*) and with that section's suffix otherwise. Whichever it is, that branch is the command's `<name>` from there on: the one it commits on, pushes and reports.
 - **`/docs-init`** stops where one adds work: that is a scaffold nobody has merged yet.
