@@ -188,7 +188,11 @@ Classify what is left of `$ARGUMENTS` once **the Phase 0 key token — or the `@
 
 1. An existing `.md` or `.markdown` path, written `@<path>` or bare → **markdown** (a community post is just a
    markdown file — the reader tags it `community-post`; an existing `idea.md` passed back for
-   re-refinement is detected here too).
+   re-refinement is detected here too). **The path is tested, and the file opened, as
+   `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3 says, never by a command built from it**:
+   made absolute as text, a leading `~/` expanded, it is handed with its own directory to that
+   section's program, whose exit 0 alone is an existing file. **A path that holds a line break is
+   handed to no program and names nothing**, since a line of it could end a here-document.
 2. Otherwise → **prompt** (the argument text is the raw idea).
 
 **No idea at all is not a prompt.** Where nothing is left once the key and every recognised flag are removed, or what is left is only unfilled placeholders such as `<idea>` or `<source>` copied from a synopsis, no source was given. **On a *Refine* (Phase 0) the brief is then the idea, and this run has no new source**: ask for none, skip Phase 1.5 and Phase 2's readers, take the problem, the outcome and the capability themes from the brief wherever a later phase takes them from the digest, add no `sources` entry, and copy nothing in Phase 4.5, whose step 3 still runs. **On any other run there is no idea to refine**: ask for it in one question in prose — the idea as text, or a path to a markdown file — before the source is classified, and classify the answer by the precedence above. Never grill a placeholder as though it were the idea.
@@ -202,7 +206,7 @@ types to disambiguate.
 
 **Confirm the classification — conditionally.** Per `workflows-core:escalation-rules` ("When a choice list fires"), a list is shown only where the answer genuinely varies. One case here does, Case B; the rest do not.
 
-**B — the argument is path-like but names no markdown file**: nothing is there, or what is there is no `.md` or `.markdown` file. An argument is path-like where it starts with `@`, `/`, `~/`, `./` or `../`; names a file that exists; ends in `.md` or `.markdown`; holds a `/` and ends in another file extension (a dot, then letters and digits, a letter among them); or holds no whitespace and either contains `/` or ends in such an extension. So *Support CI/CD pipelines* is prose, and `My Vault/notes/dark mode.md` is a path. Without this gate it falls through precedence rule 2 to **prompt** and the path string itself becomes the raw idea text — a mistyped path, or a PDF's name, silently ingested as prose. Say which of the two it is, naming the path, then ask:
+**B — the argument is path-like but names no markdown file**: nothing is there, or what is there is no `.md` or `.markdown` file, or is a symbolic link, which this run follows nowhere. An argument is path-like where it starts with `@`, `/`, `~/`, `./` or `../`; names a file that exists; ends in `.md` or `.markdown`; holds a `/` and ends in another file extension (a dot, then letters and digits, a letter among them); or holds no whitespace and either contains `/` or ends in such an extension. So *Support CI/CD pipelines* is prose, and `My Vault/notes/dark mode.md` is a path. Without this gate it falls through precedence rule 2 to **prompt** and the path string itself becomes the raw idea text — a mistyped path, or a PDF's name, silently ingested as prose. Say which of the three it is, naming the path, then ask:
 ```
 choices: ["Re-enter the path (you'll be prompted) (Recommended)", "Read the argument as a prompt — the literal text is the idea", "Cancel"]
 ```
@@ -339,6 +343,13 @@ re-dispatched, never recorded as an unread image. **Collect each dispatch's own 
 Final report** — an image too low in resolution for its small text, say — because a transcription
 the operator is not told was partial reads as a complete one.
 
+**An image no return holds a whole entry for** — its dispatch ended in an error, or the return is cut
+off, is not the YAML `${CLAUDE_PLUGIN_ROOT}/agents/figure-reader.md` fixes, or leaves the image out —
+is dispatched once more when every wave is back, **alone in its dispatch**, at most 4 dispatches in a
+single response: at most ten more for one failed batch, and an image that breaks its reader takes no
+other with it. One with no entry after that goes to the reader as `read: false`, `reason: unreadable`,
+the Final report names it, and the run goes on: **no image stops the run**.
+
 **Then the reader**, handed everything it is to read:
 
 → Agent (subagent_type: "product-workflows:idea-reader", model: `<detection_model — §2.1 Sonnet chain>`):
@@ -347,7 +358,7 @@ the operator is not told was partial reads as a complete one.
   > argument:        [what Phase 1 classified — the prompt text, or the file's path with no leading `@`]
   > provenance_hint: [prompt | markdown — the only two Phase 1 computes; the reader upgrades to community-post or prd off the file itself]
   > walk:            [Phase 1.5's walk record, every entry with its `taken` state — omit for a prompt]
-  > figures:         [every entry `figure-reader` returned, in the walk's order — omit where no image was taken]"
+  > figures:         [one entry for each taken image, in the walk's order: what `figure-reader` returned, or the `read: false` entry above — omit where no image was taken]"
 
 Wait for the digest. If `status: NOT_FOUND` (a missing or unreadable file), surface:
 ```

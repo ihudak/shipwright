@@ -19,7 +19,7 @@ grilling loop refines into `idea.md`. This agent does NOT grill, decide gaps, or
 argument:        <what the caller's Phase 1 classified: prompt text | file path, with no leading @>
 provenance_hint: prompt | markdown   # the caller's Phase 1 classification — the only two it computes
 walk:            <the caller's walk record — ${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md §5, every entry carrying `taken`, `false` on one carrying a walk `reason`; absent for a prompt>
-figures:         <every figure-reader return entry for the taken images; absent where none was taken>
+figures:         <one entry for each taken image: figure-reader's own, or `read: false`, `reason: unreadable` where its reading failed; absent where none was taken>
 ```
 
 Refuse to run without `argument` and `provenance_hint`, and — for a markdown source — without `walk`,
