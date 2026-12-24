@@ -54,6 +54,22 @@ UNBLOCK = {"put them aside, or commit them on another branch":
 LOOK = "put right what the line on %s names"
 # Where a merge request that git does not show allows the delete of its branch: one that merged can have dropped a commit.
 SAFE = "merged with all your commits, or was closed and you no longer need them"
+# The commands that the report may name, each with what must stand before it: a closed list. The report names no other, since
+# none may delete, move or overwrite: what a command does is settled when it is typed, and no line knows what the user has
+# done by then. So it says what stands where, and the next run, which judges anew, does the work. Two take something, and say
+# what in the words before them: worktree remove, only for one that is not there, and submodule deinit. reset touches no file:
+# it takes back what git staged of one before it broke a move off. The last is no command to type but a call of the run's own,
+# named in the reason why it failed.
+_WORD = r"""(?:[^\s'"()]|'[^']*'|"[^"]*")+"""
+FORMS = [re.compile(form.replace("AT", "git -C " + _WORD).replace("WORD", _WORD)) for form in (
+    r"AT status(?: -u)?(?![\w-])", r"git status(?![\w-])", r"AT log -p --cc WORD(?: --not [0-9a-f]{12})?",
+    r"AT log -p --output=/dev/null WORD", r"AT worktree repair <where it is now>",
+    r"git still has what was staged there, its commits on no branch and its submodules' commits: if you need none of that, run "
+    r"(?:AT worktree unlock WORD, since it is locked, and then )?AT worktree remove WORD",
+    r"save what you need of it, the files git ignores there too.*?, then run AT submodule deinit -- WORD",
+    r"Put each back with AT reset -- <file>, which touches no file, only what is staged of that one",
+    r"AT remote set-head origin -a", r"AT config --remove-section branch\.WORD", r"gh auth status",
+    r"git [a-z-]+[^;()]*?(?: exited \d+|, which runs the filter that applies to it, could not store it)?: (?:fatal|error): ")]
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
 # word, and what shows that all it waits for has happened: OWN, the merge of the request its own run opened; BROUGHT, only that
 # the default branch has the pointer with work, since a run that wrote this one pushed nothing, so that a request of that branch
@@ -195,42 +211,29 @@ def _state(item, got=None):
             "wanted")
 
 
-def _delete(item, got):
-    """The command that deletes the branch of <item>, which leaves it first where the checkout stands on it; None where
-    another worktree has it, settle offers none, or git would remove a folder with it (_before_leaving)."""
-    if not got["command"] or got["at"] not in (None, item["repo_path"]) or got.get("first"):
-        return None
-    root = word(item["repo_path"])
-    alone = "--no-recurse-submodules " * got["alone"]
-    away = "" if not got["at"] else "git -C %s switch --detach %s&& " % (root, alone) if got.get("detach") else (
-        "git -C %s switch --no-overwrite-ignore %s%s && " % (root, alone, item["default"]))  # what git ignores stays too
-    return "%sgit -C %s branch -D %s" % (away, root, item["branch"])
-
-
 def _before_leaving(item, got):
     """What git would remove on the way off <item>'s branch, and what to do before; "" where nothing."""
     return "; %s. Before you leave %s, %s, then run this command again" % (
         got["first"][0], item["branch"], got["first"][1]) if got.get("first") else ""
 
 
-def _elsewhere(got):
-    """That another worktree has the branch, whose delete waits for that."""
-    return "; " + _tilde(got["held"])
-
-
-def _unlike(item, got, gone):
-    """Why the branch stays that holds only what was pushed, where the request got other commits before it merged and the
-    default branch lacks some of these as they were. Git cannot tell one that was amended from one that was dropped, so the
-    user reads them before the branch goes."""
-    n, default = got["ahead"], item["default"]
-    it, delete = "it" if n == 1 else "them", _delete(item, got)
-    return ("its pull request got other commits before it merged, and %d commit%s here %s not on %s as you pushed %s%s. Look at "
-            "%s: git -C %s log -p %s..%s \u2014 and if nothing of %s is missing on %s%s%s" % (
-                n, *(("", "is") if n == 1 else ("s", "are")), default, it, gone, it, word(item["repo_path"]),
-                item["default_ref"], item["branch"], it, default,
-                ": " + delete if delete else ", %s can go" % item["branch"] if got["command"] else
-                ", delete %s here yourself" % item["branch"],
-                _before_leaving(item, got) if got["at"] in (None, item["repo_path"]) else _elsewhere(got)))
+def _look(item, got, gone):
+    """Why the branch stays though git, or the hosting service, shows it merged, and the commits to read before it goes: an
+    amended one looks no other than one that was dropped in review, and one that was taken back is no work of the sum."""
+    (n, alone), default, branch, ahead = got["look"], item["default"], item["branch"], got["ahead"]
+    host, them = item["evidence"] == "host" and not got["replaced"], "it" if n == 1 else "them"
+    why = "its pull request got other commits before it merged" if got["replaced"] else \
+        "git shows it merged but would not delete it" if not host else "%d later commit%s on it, which%s nothing that %s lacks" % (
+            n, *(("", " changes") if n == 1 else ("s", " together change")), default)
+    if ahead:
+        why += ", and %d commit%s here %s not on %s as you pushed %s" % (
+            ahead, *(("", "is") if ahead == 1 else ("s", "are")), default, them)
+    if alone:
+        why += ". No other branch or tag holds %s" % (them if alone == n else "%d of them" % alone)
+    return "%s. Look at %s: git -C %s log -p --cc %s..%s%s \u2014 %s" % (
+        why, them, word(item["repo_path"]), item["default_ref"], branch, " --not " + item["merged_head"][:12] if host else "",
+        (_before_leaving(item, got)[len("; "):] or _tilde(got["held"])) if got["at"] else
+        "and if you need none of %s, delete %s here yourself%s" % (them, branch, gone))
 
 
 def _done(item, got):
@@ -247,19 +250,11 @@ def _done(item, got):
                        else "")
     if item.get("lacks"):  # so what is later on it is not known either; _lacking has the way on
         return "kept %s: %s" % (it, got["kept"])
-    if got["replaced"] and got["ahead"]:
-        return "kept %s: %s" % (it, _unlike(item, got, gone))
+    if got["look"]:
+        return "kept %s: %s" % (it, _look(item, got, gone))
     if item["later"] or got["ahead"] and origin:
         return "kept %s: %s, %s \u2014 push it and open a pull request %s%s" % (
             it, later, *(("session files only", "to keep them") if got["session"] else ("not merged", "for them")), gone)
-    if got["command"]:
-        why = ("its pull request got other commits before it merged" if got["replaced"] else
-               "its later commits change nothing that %s lacks" % item["default"] if origin else
-               "git shows it merged but would not delete it")
-        delete = _delete(item, got)
-        return "kept %s: %s" % (it, why) + (
-            " \u2014 to delete it, if you have committed nothing to it since: " + delete if delete else
-            _before_leaving(item, got) or _elsewhere(got))
     look = "" if not (item["loose"] and item["url"]) else (
         ". Where %s shows it merged with all your commits, or you no longer need them, delete %s here yourself" % (
             item["url"], branch) + _before_leaving(item, got))
@@ -323,23 +318,7 @@ def _repositories(plan):
         entry = next((e for e in (_entry(plan, i)[0] for i in items) if e), None)
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
-            lines += _by_hand(entry) if entry["finish"] else []
     return lines
-
-
-def _by_hand(entry):
-    """How the user finishes where another worktree has the default branch: the commands, where the line above them says all
-    that they take, or, for a worktree with submodules, what was found in these, and the rest in words."""
-    where, finish, held = short(entry["repo_path"]), entry["finish"], entry["submodules"]
-    branches = _and(line.rpartition(" ")[2] for line in finish[1:])  # one can get a commit in any other worktree
-    if held is None:
-        return ["  To finish by hand, if you have committed nothing to %s since, and nothing has changed in %s. This also deletes "
-                "every file git ignores there, repositories among them:" % (branches, where)] + ["    " + line for line in finish]
-    return ["  In %s/%s there is what may stand nowhere else: %s" % (
-        where, name, "; ".join(what[:5]) + " and %d more" % (len(what) - 5) * bool(what[5:])) for name, what in held] + [
-            "  To finish by hand, first push or save what you need in the submodules of %s, their stashes, branches and worktrees "
-            "included, and what you have committed to %s since. Then, in %s: %s, which takes %s with all that is in it and asks "
-            "nothing%s" % (where, branches, short(entry["default_at"]), finish[0], where, "".join("; and " + x for x in finish[1:]))]
 
 
 # ---- what is left to do, and what was left alone ----
@@ -379,7 +358,7 @@ def _nothing_left(item):
 def _again(plan):
     """The line that says when to run this command again, where something merged and something else is left."""
     left = [i for i in plan["items"] if i["state"] not in ("merged", "closed") and not i["above"]]
-    stopped = any(e["stopped"] and not e["finish"] for e in _repos(plan))
+    stopped = any(e["stopped"] for e in _repos(plan))
     if not left and not stopped or not _merged(plan):
         return []
     opened = [_name(i) for i in left if i["state"] == "open"]
@@ -392,12 +371,11 @@ def _held(plan):
     """What Next: says where nothing was cleaned up, since each repository of merged work was stopped and a later run can
     finish it: what unblocks the first. That run says the rest. None otherwise."""
     entries = [_entry(plan, i)[0] for i in _merged(plan)] if plan["settled"] else []
-    if not entries or not all(e and e["stopped"] and not e["finish"] for e in entries):
+    if not entries or not all(e and e["stopped"] for e in entries):
         return None
     way, there = entries[0]["way"], entries[0]["default_at"]
-    return "%s, then run %s again" % (
-        way.replace("that worktree", "the worktree " + short(there)) if there else way if way.startswith("run git ") else
-        UNBLOCK.get(way, LOOK) % short(entries[0]["repo_path"]), _command(plan))
+    return "%s, then run %s again" % (way if there or way.startswith("run git ") else UNBLOCK.get(way, LOOK) % short(
+        entries[0]["repo_path"]), _command(plan))
 
 
 def _lacking(plan):
@@ -414,8 +392,7 @@ def _records(plan):
     for item in plan["items"]:
         entry, got = _entry(plan, item)
         stuck = item["state"] in ("none", "merged-elsewhere") or got is not None and got["record"] == "kept" and (
-            bool(entry["finish"]) if entry["stopped"] else not (
-                got["command"] or got["at"] or item.get("lacks") or item["loose"] and item["url"]))
+            not entry["stopped"] and not (got["look"] or got["at"] or item.get("lacks") or item["loose"] and item["url"]))
         if stuck and item["path"] and not _unsure(item):
             out.append("  %s \u2014 %s" % (item["branch"], short(item["path"])))
     return ["To stop hearing of one, delete its record:"] + out if out else []

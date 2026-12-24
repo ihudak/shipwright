@@ -67,7 +67,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" prune --plan '<plan>'
 ## Phase 4 — Report
 
 1. Where `next_step` is null, `report` is whole. Otherwise it stops short of the next step: load `Skill(skill: "workflows-core:reference", args: "next-phase-offer after-merge")`, and add to its end a blank line and the lines that *After the merge* gives.
-2. Print it, those lines in the same block.
+2. Print it, those lines in the same block, and add no command of your own: the report names none that deletes, moves or overwrites, save `git submodule deinit` and `git worktree remove`, each on a line that says what it takes.
 3. Remove the file: `command rm -f -- '<plan>'`.
 
 The run is over. Do not run the command it names.
