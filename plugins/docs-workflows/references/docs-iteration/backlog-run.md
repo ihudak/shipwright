@@ -268,13 +268,19 @@ For a `release-notes.md`:
 
    Where none of the four gives a name, the rule gives no `<default-ref>`, and the run does what it does where a start JSON gives none on a writable tree: a backlog run refuses the unit, `<RUN>_ARTIFACT` (§5 step 3), and `/docs-workflows:docs-audit` stops at its Phase 0 step 6 where it has no code repository to scan, and otherwise skips its Phase 2.5, and `/docs-workflows:docs-drift` compares no `ard.md` and no *What's new* page, and still compares the rest of every other page's evidence, and `/docs-workflows:document` and `/docs-workflows:release-notes` read the PRD folder's own files and check no lineage, each by its *Where there is no other copy*.
 2. **The ref.** Where `test -n "$(git -C "$SPECS_PATH" remote get-url origin 2>/dev/null)"` exits 0 — it prints nothing, since `origin`'s URL can carry a credential — the repository has an `origin`, and `<default-ref>` is `origin/<default>`; on any other exit it is `refs/heads/<default>`. Where that ref then names no commit, no other name is tried: the run does what it does for a start JSON's `default_ref` that names none.
-3. **The line.** Where step 2 found an `origin` and the ref it gave names a commit, and only there, print once in the run:
+3. **The line.** Only where step 2 found an `origin`, print one line, once in the run. Where the ref step 2 gave names a commit:
 
-   `Specs: the specs repository is mounted read-only, so its default branch is read as last fetched.`
+   `Specs: the specs repository is mounted read-only, so its default branch is read as last fetched. To read what has merged since, run 'git -C "<writable path>" fetch origin' with the path where this same repository can be written in place of <writable path>, then re-run.`
 
    Where step 1 passed over the name `origin/HEAD` gave because it is outside the class, and `git -C "$SPECS_PATH" rev-parse --verify --quiet refs/remotes/origin/HEAD >/dev/null 2>&1` exits 0 — that branch is there, and this names it in no command — print this in its place, so that the branch read instead is named:
 
-   `Specs: the specs repository is mounted read-only, so its default branch is read as last fetched; origin's default branch has a name this plugin never writes into a command, so <default> stands in for it.`
+   `Specs: the specs repository is mounted read-only, so its default branch is read as last fetched; origin's default branch has a name this plugin never writes into a command, so <default> stands in for it. To read what has merged since, run 'git -C "<writable path>" fetch origin' with the path where this same repository can be written in place of <writable path>, then re-run.`
+
+   Where step 1 passed that name over so and step 2's ref names no commit, print in place of both:
+
+   `Specs: origin's default branch has a name this plugin never writes into a command; <default> stands in for it, and <default-ref> names no commit here.`
+
+   Where that ref names no commit for any other reason, print none. `<default>` and `<default-ref>` are filled in, and `<writable path>` is printed as it stands, for the person to replace, as `workflows-core:phase-handoff` §4.4 prints it: this run knows no such path.
 
 **The merged test on that mount.** `workflows-core:specs-repo-git` §3.5's `branch-merged`, which `/docs-workflows:document` and `/docs-workflows:release-notes` ask, ends by merging the two, which stores objects. Where git can store none, that last test finds nothing merged, and the answer is `"merged": false`, exit 0, for a merged branch the tests before it miss. So on that mount each call runs with an object store of its own beside the repository's, in one Bash call, `<the call>` being §3.5's as it stands:
 
