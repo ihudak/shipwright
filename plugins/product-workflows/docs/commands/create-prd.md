@@ -110,7 +110,7 @@ With the BRD route the run is seeded by a BRD instead of an idea, and what it ne
 
 ## What it produces
 
-**prd.md**, written to the PRD folder under `$SPECS_PATH/specifications/` (the folder is auto-created on first write), authored against the PRD format for the chosen profile. Frontmatter carries the propagated `sources`, `derived_from` (the idea's own path), `seeded_from_prd` (only when `--from-prd` was used), and `key`. Behind Phase 5's consent choice, the PRD is committed, pushed, and a pull request opened against the specs repo's default branch. Every downstream command reads it from there — there is nothing to publish it to and nothing to import it back from, which is why the next-step offers below are unconditional.
+**prd.md**, written to the PRD folder under `$SPECS_PATH/specifications/` (the folder is auto-created on first write), authored against the PRD format for the chosen profile. Frontmatter carries the propagated `sources`, `derived_from` (the path the idea was read at, relative to `$SPECS_PATH` where it lies under it), `seeded_from_prd` (only when `--from-prd` was used), and `key`. Behind Phase 5's consent choice, the PRD is committed, pushed, and a pull request opened against the specs repo's default branch. Every downstream command reads it from there — there is nothing to publish it to and nothing to import it back from, which is why the next-step offers below are unconditional.
 
 **On the BRD route** it is written into the resolved `PRD-` slice folder as **prd.md** and carries `brd_key`, `brd_parent` (always present: [`/brd-split`](brd-split.md) writes a `parent:` into every slice's `brd-link.md`, and a slice whose `brd-link.md` names none stops the run first) and `depends_on` (omitted when empty) instead of `derived_from`, recording the BRD identity and the customer-committed prerequisites on the PRD itself.
 
@@ -169,7 +169,7 @@ Where you report a customer decision the register does not hold — one taken in
 
 ## What it offers next
 
-After the handoff, Phase 6 asks where to go next and runs nothing itself. Every option takes this run's own address, on either route:
+After the handoff, Phase 6 asks where to go next and runs nothing itself. Every option takes the address this run was given — the key, or the `@<path>` as you typed it — on either route:
 
 - **Draft the release note** (PM, recommended) → `/docs-workflows:release-notes <ADDRESS>`, from the companion `docs-workflows` plugin. It waits on no merge: it reads the PRD from the branch this run's handoff committed it on, where your specs checkout stays, whatever `-2`, `-3` suffix that branch's name carries. After a handoff that committed nothing — you declined it, or its gate, its switch or its commit failed — it reads no uncommitted PRD, and the run says so beside the options.
 - **Hand to a Product Architect** (PA, optional) → [`/create-ard <ADDRESS>`](create-ard.md). It gates this PRD on the specs repo's default branch — and on the BRD route the `decisions.md` this run hands off too — so the offer says what has to reach the default branch first, worded for how this run's handoff ended.
