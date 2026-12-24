@@ -4897,7 +4897,7 @@ reads off the files as it leaves them, rather than a judgement:
 | the operator **sent back** a row on a `[BR#n]`, a `[VD#n]` or a requirement already taken in | no question holds it, so no package asks again; the customer's written reply settles it, taken in by this command |
 | a requirement the customer calls missing was **recorded for a human** | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
 | section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no pass opened after the first over this review is over one that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
-| a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest), or whose row this run was to move and the script refused (*Update the coverage ledger*) | the PRD is authored from the register, so it would build what the ledger says we do not, or what the customer dropped; a person settles it: the row set to `covered-here`, by `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger '<BRD-dir>/coverage-ledger.md' --expect '<the value it reads>' <<< '{"[BR#n]": "covered-here"}'`, which the run prints with the row's own values, each `'` in one written `'\''`, and landed; or the customer's agreement in a later review |
+| a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest), or whose row this run was to move and the script refused (*Update the coverage ledger*) | the PRD is authored from the register, so it would build what the ledger says we do not, or what the customer dropped; a person settles it: the row set to `covered-here` by the command the run prints for it, or, where the script refused it, to what it was to take by hand (*A requirement they want and the ledger does not build*, below), and landed; or the customer's agreement in a later review |
 | a decision of ours the customer **rejected and the team has decided again since** waits for their answer: a `[VD#n]` that the dispatch's `standing` (*Ingest the review*) names once this run's own pass is counted too — save one that a pass in this folder, later than the one that froze their latest rejection of it, and over a review of a package built after the one that rejection answered, has shown them as giving all they asked: its review answers a package whose prompt lists it, with its `statement` as it now reads, under *Decisions of ours you did not accept, and what we have decided since*, as changed and with no `It does not give you:` | both records read `decided`, so a document authored now would build on a position the customer refused and has not answered. The next package (`/product-workflows:brd-package <BRD-KEY>`) lists it for their word: accepted, their later record ends it; refused again, it reads `reopened`, the first trigger; and where the team gave them what they asked, one package that shows it is enough, whether or not they speak of it |
 
 **What a later run sees of these.** One over any file reads the reopened records, the decisions rejected and
@@ -5052,8 +5052,22 @@ saying so. `<canonical copy>` is the copy *Canonicalise the returned review* wro
 dependent*'s, end with the `--free-text` this run was given.
 
 **A requirement they want and the ledger does not build** has no line. Print for each `[BR#n]` their words
-and what the row reads, then: `To build it: in <the slice's folder>/coverage-ledger.md, set this row's disposition to covered-here by hand, commit it and land it on <default>, then run this command on the same review again. To leave it out: ask them to say so in writing, then '/product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text'.`
-For a row the script refused, print in its place: `In <the slice's folder>/coverage-ledger.md, set this row's disposition to <what it was to take> by hand, commit it and land it on <default>, then run this command on the same review again.`
+and what the row reads, then these lines, the command on a line of its own:
+
+```
+To build it, run this in your shell. It sets this one row to covered-here, and writes nothing where the row has changed since:
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger '<BRD-dir>/coverage-ledger.md' --expect '<the value the row reads>' <<< '{"[BR#n]": "covered-here"}'
+Then commit that coverage-ledger.md, land it on <default>, and run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' again.
+To leave it out, ask them to say so in writing, then run '/product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text'.
+```
+
+Every value is filled in: `<BRD-dir>` the slice's folder as an absolute path, since the command is pasted wherever
+that shell stands; `<the value the row reads>` the row's whole disposition as this run leaves it, `rejected: [DEF#3]`
+say, which is what the script holds the row to; and each `'` in either written `'\''`.
+
+For a row this run was to move and the script refused, no command is printed, since the script has just refused that
+write. Print in place of those lines: `In <BRD-dir>/coverage-ledger.md, set this row's disposition to <what it was to take> by hand, commit it, land it on <default>, and run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' again.`
+In contract mode both texts name `--contract @<the contract-answer record>` in place of `@<canonical copy>`.
 
 ```
 choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the reopened decision, the flagged code defect or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]

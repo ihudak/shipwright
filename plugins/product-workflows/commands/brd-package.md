@@ -1591,7 +1591,7 @@ want to say more of one of them, give it a row marked* `corrected` *that says so
 
 **This command asks nobody for that answer.** Which row is built is a person's call, and
 `/product-workflows:brd-reconcile` names it as one (*what still needs a human*). Once the row reads
-`covered-here`, by hand or put back, the requirement is in scope, and where their word undid a
+`covered-here`, set by a person or put back, the requirement is in scope, and where their word undid a
 rejection, a drop or a deferral, its line says so in each package:
 `[BR#6] — in scope, as you asked on 12 October 2026: <its text>`.
 
