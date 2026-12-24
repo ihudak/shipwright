@@ -4928,12 +4928,12 @@ default branch, or in the folder where that condition reads the folder's own fil
 that is no git repository, or in a slice folder outside the work tree of the repository `$SPECS_PATH` stands in — the PRD line is left out of
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
-**That run stands in its place, first in both and recommended**, since it is the step that takes this review into the PRD, and what the
+**That run stands in its place, first in both and recommended**, since it is the step that takes into the PRD what was decided since it was written, and what the
 other two would be built on: in the prose, `• Update this slice's PRD — /product-workflows:update-prd <SLICE-KEY> <merge-clause>   (PM)`.
 Present:
 
 ```
-choices: ["Update this slice's PRD — /product-workflows:update-prd <SLICE-KEY> (PM) (Recommended) <merge-clause>, which takes this review into it", "Stop here — the decisions are frozen and both sweeps are recorded", "Author this slice's architecture — /product-workflows:create-ard <SLICE-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <SLICE-KEY> (PE) <merge-clause>"]
+choices: ["Update this slice's PRD — /product-workflows:update-prd <SLICE-KEY> (PM) (Recommended) <merge-clause>, which takes into it what was decided since it was written", "Stop here — the decisions are frozen and both sweeps are recorded", "Author this slice's architecture — /product-workflows:create-ard <SLICE-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <SLICE-KEY> (PE) <merge-clause>"]
 ```
 
 **Where it fails them, or they cannot be read, or *The landed condition* does not hold, put no
@@ -5198,8 +5198,8 @@ puts the record's question again (its *A decision reopened elsewhere*). On the d
 that run is named only by a `/brd-interview` run already made there, whose *Next steps* names it
 where the record waited on the round that run worked; until one is made, nothing on the dependent's
 side names it, so this is the first place it is named. It is prose and never an
-array option — it names work on a different key — and it carries no `<merge-clause>`: that command
-gates on the dependent's `grounding/code-grounding.md`, which this run never writes. A dependent
+array option — it names work on a different key — and it carries `<merge-clause>`, as *Work another round* does and for its reason: this run's
+handoff carries that register. A dependent
 recorded-not-written has no such line, since nothing was reopened there yet.
 
 Say plainly what remains, per `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane — names only,

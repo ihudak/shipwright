@@ -4559,6 +4559,7 @@ def test_a_finding_that_stands_asks_nothing():
             ("decided again after it was reopened", reopened, stands, ["[VD#4]"]),
             ("withdrawn", stands, stands.replace("status: decided", "status: withdrawn"), ["[VD#4]"]),
             ("still not built", "", stands.replace(pair, '["build it", "still not built"]').replace("chosen: the finding stands", "chosen: still not built"), ["[VD#4]"]),
+            ("the choice with more words", "", stands.replace("chosen: the finding stands", "chosen: the finding stands for now"), ["[VD#4]"]),
             ("the words with another pair", "", stands.replace(pair, '["the finding stands", "measure it again"]'), ["[VD#4]"]),
             ("the words in a reason alone", "", stands.replace(pair, '["a", "b"]').replace("chosen: the finding stands", "chosen: a")
              .replace("  The nightly job is the only writer.", "  options_considered: " + pair + "\n  chosen: the finding stands"), ["[VD#4]"]),

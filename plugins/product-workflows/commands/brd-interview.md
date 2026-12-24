@@ -4694,12 +4694,12 @@ default branch, or in the folder where that condition reads the folder's own fil
 that is no git repository, or in a slice folder outside the work tree of the repository `$SPECS_PATH` stands in — the PRD line is left out of
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
-**That run stands in its place, first in both and recommended**, since it is the step that takes what this slice has decided into the PRD, and what the other
+**That run stands in its place, first in both and recommended**, since it is the step that takes into the PRD what was decided since it was written, and what the other
 two would be built on: in the prose, `• Update this slice's PRD — /product-workflows:update-prd <BRD-KEY> <merge-clause>   (PM)`.
 The re-ground pass is then in the prose alone, as where all three authoring routes stand:
 
 ```
-choices: ["Update this slice's PRD — /product-workflows:update-prd <BRD-KEY> (PM) (Recommended) <merge-clause>, which takes these decisions into it", "Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>"]
+choices: ["Update this slice's PRD — /product-workflows:update-prd <BRD-KEY> (PM) (Recommended) <merge-clause>, which takes into it what was decided since it was written", "Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>"]
 ```
 
 Where it is PRD-eligible and *The landed condition* does not hold — the slice's `prd.md` written and
