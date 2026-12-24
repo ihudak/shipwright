@@ -2568,8 +2568,10 @@ Then, in the same phase and from the same confirmed set:
    earlier release made and no line records, off that record's `statement`. The new record's `statement`
    repeats it, in the customer's words and with the date they said so, and the new record stands in the
    `by` slot of this run's own `- **Withdrawal:**` line for that requirement, whose `defects` and `row`
-   read `none` (*Resolve the defects the review settled*). So a drop is taken back by the customer's word
-   on that requirement, or by their answer to a question that asks about it, and never by a word on another.
+   read `none` (*Resolve the defects the review settled*). So a word on another requirement never takes a
+   drop back. The customer's word on the dropped one does, at once: a record that only carries the drop on
+   keeps its status, is never `reopened` by it, and is no ground for that requirement from then on; the new
+   record's `statement` says that it takes back what that `[CD#n]` repeats.
 
    Say which, per record, in the reconciliation record — superseded, reopened, or left at its status
    with the constraining `[CD#n]` named: each leaves very different work behind, and the reader who
@@ -3225,7 +3227,8 @@ run's pass, before the first write this phase or *Update the coverage ledger* ma
 
 Its slots are separated by ` — ` and read by position, never as prose:
 - the requirement, a `[BR#n]` of the parent's inventory;
-- `by`, every record of this run whose answer withdraws it — `open` ones too, which write nothing; a
+- `by`, every record of this run whose answer withdraws it, or that carries an earlier drop of it on
+  (*Freeze the customer decisions*, step 3) — `open` ones too, which write nothing; a
   pass this run adopts counting as this run's — and every record this run read again and found
   still withdrawing it — a reverted ground, or the record read for an unread one (*The ground test*
   and *An unread ground, read again*, below) — in target order;
@@ -3245,7 +3248,7 @@ Withdrawal lines and before the first write the put-back makes:
 
 Its second slot gives each ground of the open span (below) one clause, separated by `; `:
 `<id> superseded by <id>`, `<id> re-decided in place`, `<id> completed`, `<id> reverted <YYYYMMDD>`
-— read again and found no longer withdrawing — or `<id> withdrawn`. Its third to fifth are the writes
+— read again and found no longer withdrawing — `<id> taken back by <id>`, or `<id> withdrawn`. Its third to fifth are the writes
 this run makes for the put-back: `row <value now> → <value restored>`, the defects it writes `open`,
 in id order, and the questions it holds again (the last step, above), by `<round>/<position>` in
 round-then-position order — each `none` where it makes none. The `re-held` slot is filled from step
@@ -3288,7 +3291,8 @@ changed* reports it once, in the run that writes it.
   names it for this requirement; or where its `argumentation` carries a `Reverted <YYYYMMDD>:`
   paragraph (`decision-register-format.md` §4) dated on or after the date of the record holding that
   latest naming line, "on or after" as `applied_from` is dated (§1 there), so a reversion of the same
-  day counts as moved.
+  day counts as moved; or where it only carries the drop on (*Freeze the customer decisions*, step 3)
+  and this run or a later pass froze a record on this requirement that takes it back.
 
 Otherwise the ground is **gone**: `superseded`, `withdrawn`, or moved. **A ground moved by a
 `Reverted` paragraph is read again**, as *Which of the three a settled defect takes* reads any
