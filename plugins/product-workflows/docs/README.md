@@ -42,7 +42,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/create-ard`](commands/create-ard.md) — author an Architecture Requirements/Decision Document for a PRD, or for one Epic inside it, grounded on the mounted code.
 - [`/create-prd`](commands/create-prd.md) — turn a refined idea plus a key into a reviewed Product Requirements Document.
 - [`/epics`](commands/epics.md) — break a Product Requirements Document into reviewed child Epic drafts.
-- [`/harvest-decisions`](commands/harvest-decisions.md) — harvest every merged ARD's decisions into the team architecture knowledge base `/create-ard`, `/specify` and `/dev-workflows:design` ground on.
+- [`/harvest-decisions`](commands/harvest-decisions.md) — harvest every merged ARD's decisions into the team architecture knowledge base `/create-ard`, `/specify`, `/update-spec` and `/dev-workflows:design` ground on.
 - [`/promote-decisions`](commands/promote-decisions.md) — rank the team's decisions and the ADRs teams depart from, draft the organisation ADRs the architect picks, and record the outcome on the records.
 - [`/init-architecture`](commands/init-architecture.md) — set up an architecture repository: a foundation with its own checks, a radar from the project's package files, and standards from the documents you name.
 - [`/apply-decisions`](commands/apply-decisions.md) — find the accepted decisions the architecture repository's chapters do not say yet, approve the edits, and settle the architecture reviews ARDs left open.

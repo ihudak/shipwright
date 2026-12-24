@@ -223,7 +223,10 @@
       ],
       "notes": [],
       "ignore_lines": [],
-      "_source": "product-workflows/references/brd-format.md (the inventory table: | [BR#1] | text | source_anchor | defects |, one row per requirement; frontmatter not compared)"
+      "drop_sections": [
+        "^Inventory notes$"
+      ],
+      "_source": "product-workflows/references/brd-format.md (the inventory table: | [BR#1] | text | source_anchor | defects |, one row per requirement; frontmatter not compared; drop_sections: §2's inventory notes, which change no row and which no grounding reads)"
     },
     "idea": {
       "match": [

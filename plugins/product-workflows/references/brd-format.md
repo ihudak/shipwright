@@ -542,7 +542,8 @@ holds two forms of line, and no other:
   rather than a `[DEF#n]` — one line per row the candidate names, `[BR#m]` the row it was raised
   on. A `duplicate` the operator logs as a `[DEF#n]` is a defect, and gets no note.
 
-**A note is no row and no defect.** It adds no `[BR#n]`, lists no `[DEF#n]` and changes no row's
+**A note is no row and no defect**, and one gained or lost puts no grounding out of date
+(`workflows-core:document-lineage` §4). It adds no `[BR#n]`, lists no `[DEF#n]` and changes no row's
 cells: it records where a row came from, or what it repeats, so a reader of the inventory sees which
 rows belong together. **A reader of the inventory's rows reads the table**, and a note is not one
 of them: a `[BR#n]` a note names is a row of the table above it, and a lookup of a row by its id
@@ -811,7 +812,8 @@ it came from (§2), and the note's `<item>` — the customer's lead-in or an anc
 cell — would stand in the bundle where the plugin-free scan reads the plugin's own writing, so a
 `§` in it would stop the package (`references/bundle-packaging.md` §6.3). A write that adds a row
 to a slice's inventory or withdraws one copies its notes again by the same test, so a note never
-outlives a row it names there. Where a `/brd-intake` re-run over a revised document changes a row the
+outlives a row it names there, and `/brd-split`'s reconcile step copies them again where the parent alone
+gained or lost one. Where a `/brd-intake` re-run over a revised document changes a row the
 slice claims, `/brd-split`'s reconcile step copies it again, and writes `source:` again where the
 document came under another name (`commands/brd-split.md` Phase 4 Step 3).
 **"Its parent" is literal and unambiguous**: nesting is capped at one level
