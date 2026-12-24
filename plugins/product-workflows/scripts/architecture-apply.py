@@ -198,14 +198,15 @@ def render_ledger(entries):
 
 
 def _names(root):
-    """Every name an edited chapter can go by in the work tree: an artifact's id, a file's stem and its path."""
+    """Every name an edited chapter can go by in the work tree: an artifact's id, its catalog's too, a file's stem and its path."""
     names = set()
     for p in git_files(root):
         base = p.rsplit("/", 1)[-1]
         names |= {p, base.rsplit(".", 1)[0]}
-        if base.endswith(".md"):
+        if base.endswith(".md") or p in S.CATALOGS:
             with open(os.path.join(root, p), encoding="utf-8", errors="replace") as fh:
-                names.add(S.artifact_id(H.fm_blocks(H.split_frontmatter(fh.read())[0])[1], base))
+                held = fh.read()
+            names |= set(S.catalog_ids(held)) if p in S.CATALOGS else {S.artifact_id(H.fm_blocks(H.split_frontmatter(held)[0])[1], base)}
     return names
 
 
@@ -218,8 +219,8 @@ def _umask():
 def _numbered(base):
     """The names an ADR whose file opens with its number goes by, `0005-x.md` and `ADR-0005-x.md` alike: `ADR-5`, `ADR-0005`
     and the widths between."""
-    m = re.match(r"^(?:ADR-)?0*(\d+)(?=\D|$)", base, re.I)
-    return {"ADR-%0*d" % (w, int(m.group(1))) for w in range(1, 5)} if m else set()
+    n = S.adr_number(base)
+    return set() if n is None else {"ADR-%0*d" % (w, n) for w in range(1, 5)}
 
 
 def git_files(root):
@@ -346,12 +347,10 @@ def record(root, plan_path, check=False, specs=None):
 # --- collecting --------------------------------------------------------------------------
 
 SECTIONS = ("Stack & invariants", "Contracts", "Cross-repo / component approach", "Edge cases & risks")
-OTHER_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inherited invariants", "Inherited threats", "Open questions", "Deferred")
-CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
+CHAPTER_DIRS = S.CHAPTER_DIRS
 MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 RULE_ROW_RE = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?\s*$")
-FENCE_RE = re.compile(r"^\s*((?:(?:[-*+]|\d+[.)])\s+)*)(`{3,}|~{3,})(.*)$")
-SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and no text
+SKIP = H.SKIP
 GOVERNANCE_RE = re.compile(r"^[*_`]*Architecture governance:", re.I)
 # the baseline an ARD opens its rules with: `Architecture governance: <repository> @ <commit> (<date>)`, or `<repository> (<why no commit>)`
 BASELINE_RE = re.compile(r"^[*_`]*Architecture governance:[*_`]*\s*(?:(?:\[[^\]]*\]\([^)]*\)|[^()@—–])*?@\s*[*_`]*[0-9a-f]{7,40}[*_`]*(?:\s*\([^)]*\)|,?\s*\d{4}-\d\d-\d\d)?"
@@ -363,60 +362,19 @@ GUIDE_RE = re.compile(r"(^|/)(README|CONTRIBUTING|CONTRIBUTION|AGENTS|CLAUDE|CHA
 OLD_STATUS = ("superseded", "deprecated", "withdrawn", "rejected")
 LIVE = ("accepted", "approved")
 CHECKBOX_RE = re.compile(r"^\s+(?=(?:[-*+]|\d+[.)])\s+\[[ xX]?\]\s)")
+_heading = H.heading
 
 
-def _comment_at(line):
-    """Where a comment opens on a line, or -1: a `<!--` inside an inline code span opens none."""
-    spans = [m.span() for m in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", line)]
-    return next((m.start() for m in re.finditer("<!--", line) if not any(a <= m.start() < b for a, b in spans)), -1)
-
-
-def _mask(text):
-    """(lines, code, open): the text's lines with every comment taken out — one that held nothing else is SKIP — the set of
-    the indexes of the lines inside a fenced block, its fences included, and the number of the first fence never closed,
-    or None. A fence may open on a list item's own line, which is then no code line itself. It is closed by its own
-    character, at least as many, alone on a line; one never closed opens nothing."""
-    raw = text.split("\n")
-    out, code, unclosed, comment, i = list(raw), set(), None, False, 0
-    while i < len(raw):
-        ln, had = raw[i], comment
-        if comment:
-            if "-->" not in ln:
-                out[i] = SKIP
-                i += 1
-                continue
-            ln, comment = ln.split("-->", 1)[1], False
-        f = FENCE_RE.match(ln) if not had else None
-        if f and not (f.group(2)[0] == "`" and "`" in f.group(3)):
-            close = re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(f.group(2)[0]), len(f.group(2))))
-            end = next((k for k in range(i + 1, len(raw)) if close.match(raw[k])), None)
-            if end is not None:
-                code |= set(range(i + (1 if f.group(1) else 0), end + 1))
-                i = end + 1
-                continue
-            unclosed = unclosed or i + 1
-        at = _comment_at(ln)
-        while at >= 0:
-            if "-->" in ln[at:]:
-                ln = ln[:at] + ln[at:].split("-->", 1)[1]
-            elif any("-->" in later for later in raw[i + 1:]):
-                ln, comment = ln[:at], True
-            else:
-                break
-            had, at = True, _comment_at(ln)
-        if had:
-            out[i] = (ln if raw[i][:1].isspace() else ln.lstrip()) if ln.strip() else SKIP
-        i += 1
-    return out, code, unclosed
+@functools.lru_cache(maxsize=32)  # asked of one ARD several times in a row, and changed by nobody
+def _outline(text):
+    return H.outline(text.split("\n"))
 
 
 def _unclosed(text):
-    """The number of the line where a code block runs on past its author's intent: the first fence never closed, or a
-    heading this script looks for taken in by a block, since a fence left open pairs with the next one below it."""
-    lines, code, unclosed = _mask(text)
-    looked = {_heading(h) for h in SECTIONS + ("Open questions", "Architecture decisions", "Decision", "Decision Outcome")}
-    taken = next((i + 1 for i in sorted(code) if lines[i].startswith("## ") and _heading(lines[i]) in looked), None)
-    return min((n for n in (unclosed, taken) if n), default=None)
+    """The number of the first line where a code block or a comment was left open, or a section's heading stands in a block:
+    what is there may be read otherwise than its author meant. None where there is no such line."""
+    o = _outline(text)
+    return min([i + 1 for i, _ in o.open] + [i + 1 for i, _, what, h in o.held if what == "code block" and h.startswith("## ")], default=None)
 
 
 def statements(section):
@@ -426,7 +384,8 @@ def statements(section):
     stand up to three spaces in; what stands deeper than its own markers is an item's. The governance baseline, which every
     ARD revision stamps anew, is left out with the links it lists, and what else its line says is a statement."""
     out, cur, blank, header, base = [], None, True, False, None  # base: where the text of the list item being read stands
-    lines, code, _ = _mask(section)
+    o = _outline(section)
+    lines, code = o.lines, o.code
 
     def start(n, text):
         out.append([n, [text]])
@@ -443,7 +402,7 @@ def statements(section):
             blank, header = True, False
             continue
         item = re.match(r"^( {0,3})(?:[-*+]|\d+[.)])\s+", ln)
-        if re.match(r"^#{1,6}\s", ln) or re.match(r"^\s{0,3}([-*_])(?:\s*\1){2,}\s*$", ln):
+        if n - 1 in o.heads or re.match(r"^\s{0,3}([-*_])(?:\s*\1){2,}\s*$", ln):
             cur = base = None
         elif GOVERNANCE_RE.match(MARKER_RE.sub("", ln)):
             start(n, MARKER_RE.sub("", ln))
@@ -472,30 +431,22 @@ def _beside(text):
     return rest if re.search(r"\w", re.sub(r"\[[^\]]*\]\([^)]*\)|\band\b", "", rest)) else ""
 
 
-def _heading(text):
-    """A heading's name as it is compared: no number before it, no emphasis, no words in brackets after it, `&` and `and`
-    one word, no spaces round a `/`, and in lower case."""
-    text = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", re.sub(r"[*_`]", "", text.strip().strip("#").strip()))
-    text = re.sub(r"\s*\([^)]*\)\s*$", "", text).rstrip(": ")
-    return " ".join(re.sub(r"\s*/\s*", "/", re.sub(r"\s*&\s*", " and ", text)).lower().split())
-
-
 def _strange(text):
     """([(line, heading)], text): each heading of an ARD that is no section of its format, `## ` ones and a second `# `, and
     each that names a section at another level; and the ARD with every line blank but those that stand under one of these, to
     the next heading as high, or under no section at all."""
-    known, read = {_heading(w) for w in SECTIONS + OTHER_SECTIONS}, {_heading(w) for w in SECTIONS + ("Open questions",)}
+    known, read = {_heading(w) for w in H.ARD_SECTIONS}, {_heading(w) for w in SECTIONS + ("Open questions",)}
     out, kept, under, titled, inside = [], [], [], False, False
-    lines, code, _ = _mask(text)
-    for n, ln in enumerate(lines, 1):
-        m = re.match(r"^ {0,3}(#{1,6})[ \t]+(.*)$", ln) if n - 1 not in code else None
-        if m:
-            level, name = len(m.group(1)), _heading(ln)
+    o = _outline(text)
+    for n, ln in enumerate(o.lines, 1):
+        h = o.heads.get(n - 1)
+        if h:
+            level, name = h.index(" "), _heading(h)
             while under and level <= max(under[-1], 2):
                 under.pop()
             inside = level == 2 or level > 2 and inside
             if name not in known if level == 2 else name in read or level == 1 and titled:
-                out.append((n, m.group(1) + " " + m.group(2).strip()))
+                out.append((n, h))
                 under.append(level)
             titled = titled or level == 1
         kept.append(ln if under or not inside else "")
@@ -507,12 +458,12 @@ def _sections(text, wanted):
     as one, its lines keeping their numbers. A line inside a fenced block or a comment is no heading."""
     names = {_heading(w): w for w in wanted}
     out, name = {}, None
-    lines, code, _ = _mask(text)
-    for n, ln in enumerate(lines, 1):
-        m = re.match(r"^ {0,3}(#{1,6})[ \t]+(.*)$", ln) if n - 1 not in code else None
-        level = len(m.group(1)) if m else 0
+    o = _outline(text)
+    for n, ln in enumerate(o.lines, 1):
+        h = o.heads.get(n - 1, "")
+        level = h.find(" ")
         if level in (1, 2):
-            name = names.get(_heading(ln)) if level == 2 else None
+            name = names.get(_heading(h)) if level == 2 else None
             if name:
                 at, body = out.setdefault(name, (n, []))
                 body += [""] * (n - at - len(body))
@@ -557,7 +508,7 @@ def _organisation(arch, sha, files):
                 problems.append(H.problem("unknown-status", p, 0, "status %r is none of %s, so it is not read as accepted"
                                           % (status, ", ".join(sorted(S.STATUS_MAP)))))
             if _unclosed("\n".join(body)):
-                problems.append(H.problem("open-fence", p, 0, "a code fence left open: what follows it may be read as code"))
+                problems.append(H.problem("open-fence", p, 0, "a code block or a comment left open: what follows it may be read as part of it"))
             said = "\n".join([H.fm_scalar(b, "status", strip_comment=False) or ""] + [ln for ln in body[:30] if S.STATUS_LINE_RE.match(S.EMPHASIS_RE.sub("", ln))]
                              + [_section_of(body, "Status")])
             one = H.fm_scalar(b, "supersedes") or ""
@@ -753,7 +704,7 @@ def _reviews(text, known):
     box of its own under another is an entry of its own."""
     out = []
     for name, (before, body) in _sections(text, ("Open questions",)).items():
-        code = _mask(body)[1]
+        code = _outline(body).code
         for n, t in statements("\n".join(ln if i in code else CHECKBOX_RE.sub("", ln) for i, ln in enumerate(body.split("\n")))):
             if re.match(r"^\[[xX]\]", t):
                 continue
@@ -966,10 +917,8 @@ class _Survey:
                             claimed.setdefault(target, set()).add("%s-AD%d" % (a["key"], d["n"]))
         for a in self.ards:
             text, parsed, ard = a["text"], a["parsed"], a["key"]
-            self.problems += a["bad"]
-            if _unclosed(text):
-                self.problems.append(H.problem("open-fence", a["path"], _unclosed(text), "a code fence left open: what follows it may be read as code"))
             strange, under = _strange(text)
+            self.problems += [p for p in a["bad"] if p["line"] not in dict(strange)]  # each heading is said once
             self.problems += [H.problem("section", a["path"], n, "`%s` is no section of an ARD, or stands at another level than `##`: what it holds is not read — correct it, or read it by hand" % h) for n, h in strange]
             under = text if _unclosed(text) else under
             for part in (under, "\n".join(CHECKBOX_RE.sub("", ln) for ln in under.split("\n"))):  # a box under another is an entry of its own
@@ -986,17 +935,11 @@ class _Survey:
             if missing or changed:
                 self.unharvested.append({"file": a["path"], "ids": missing, "changed": changed})
             changed_ids |= {c["id"] for c in changed}
-            for rid, r in self.recs.items():
-                n = re.search(r"-AD(\d+)$", rid)
-                if r["status"] == "accepted" and r["source"] == a["path"] and n and int(n.group(1)) not in parsed["numbers"]:
-                    self.problems.append(H.problem("decision-missing", r["path"], 0, "its decision is no longer in %s, and the record still says accepted: withdraw it there, or put it back" % a["path"]))
             self.own += _ard_items(a["key"], a["path"], text, known)
             self.sections |= {"%s ARD § %s" % (ard, name) for name in _sections(text, SECTIONS)} | {"%s ARD review" % ard for _ in _sections(text, ("Open questions",))}
             self.stands.setdefault(ard, set()).update(digest(t) for _, body in _sections(text, SECTIONS).values() for _, t in statements(body))
             self.ticked.setdefault(ard, []).extend(_ticked(text))
-        for rid, r in sorted(self.recs.items()):
-            if r["status"] == "accepted" and r["source"] and r["source"] not in files:
-                self.problems.append(H.problem("decision-missing", r["path"], 0, "its ARD, %s, is gone, and the record still says accepted: withdraw it there, or put it back" % r["source"]))
+        self.problems += S.astray(self.recs, {a["path"]: a["parsed"] for a in self.ards}, set(files))
         self.dead = {rid: (r["status"], r["superseded_by"]) for rid, r in self.recs.items() if r["status"] != "accepted"}
         self.dead.update({rid: ("rejected", None) for rid, r in self.recs.items() if r["promotion"] == "rejected" and rid not in self.dead})
         self.dead.update({a["id"]: (a["status"], a["successor"]) for a in adrs if a["status"] in OLD_STATUS})
@@ -1345,6 +1288,13 @@ def selftest():
             code, _, err = rec([ok] if why.startswith("what") else [], drop=d)
             check(code == 2 and text(path) == after, "record_refuses_drop: %s" % why)
         check(rec([dict(E[2], adr="ADR-9999")])[0] == 2 and text(path) == after, "record_refuses: an ADR nothing answers to")
+        for name, body in (("index.yaml", "artifacts:\n  - id: RADAR\n    path: radar/radar.yaml\n  - id: Data Radar\n"), ("catalog.yaml", "- {type: radar, id: 'RADAR'}\n- {id: \"Data Radar\"}\n"),
+                           ("index.json", '{"artifacts": [{"path": "radar/radar.yaml", "id": "RADAR"}, {"id": "Data Radar"}]}\n')):
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as fh:
+                fh.write(body)
+            got = [rec([dict(E[0], chapters=[c])], "--check")[0] for c in ("RADAR", "Data Radar", "RADARS", "Data", "radar.yaml")]
+            os.remove(os.path.join(tmp, name))
+            check(got == [0, 0, 2, 2, 2], "record_takes_an_id_the_catalog_alone_gives: %s: %r" % (name, got))
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(broken)
         code, _, err = rec([ok])
@@ -1369,14 +1319,17 @@ def selftest():
             ("an inline span that opens a line", "```GET /x``` answers 200.\n\n- after", ["```GET /x``` answers 200.", "after"]),
             ("four backticks round three", "Text\n\n````md\n```\n# x\n```\n````\n\n- after", ["Text ````md ``` # x ``` ````", "after"]),
             ("tildes inside backticks", "Text\n\n```\n~~~\n# x\n```\n\n- after", ["Text ``` ~~~ # x ```", "after"]),
-            ("a fence never closed", "Text\n\n```\n# x", ["Text", "```"]),
+            ("a fence never closed", "Text\n\n```\n# x", ["Text", "``` # x"]),
+            ("a comment never closed", "Text\n\n<!-- x\n# y", ["Text", "<!-- x # y"]),
+            ("a comment behind a heading", "- a\n\n### Sub <!-- so\n# far -->\n\n- b", ["a", "b"]),
             ("text after a comment", "<!-- why --> The api owns totals.\n\n- One\n  <!-- note -->\n  goes on", ["The api owns totals.", "One goes on"]),
             ("a comment's marks in inline code", "- write ``<!--`` first\n- between\n- and ``-->`` last", ["write ``<!--`` first", "between", "and ``-->`` last"]),
             ("a heading in a comment", "<!--\n## Contracts\n- no\n-->\n- yes", ["yes"])):
         got = split(body)
         check(got == (want, ["LAST"]), "fences and comments: %s: %r" % (why, got))
     lost = "## Contracts\n\n```yaml\na: 1\n\n## Edge cases & risks\n\n```yaml\nb: 2\n```\n"
-    check(_unclosed(lost) == 6 and _unclosed("```\n## Usage\n```\n") is None, "a fence that takes in a section's heading is known: %r" % _unclosed(lost))
+    check(_unclosed(lost) == 3 and [t for _, t in statements(_sections(lost, SECTIONS)["Edge cases & risks"][1])] == ["```yaml b: 2 ```"] and _unclosed("```\n## Usage\n```\n") is None, "a fence that takes in a section's heading is known, and the section read: %r" % _unclosed(lost))
+    check(_unclosed("## Contracts\n\n```md\n## Open questions\n```\n") == 4 and _unclosed("## Contracts\n\n<!--\n## Open questions\n-->\n") is None, "a section's heading in a closed block is known, and one commented out is none")
     check(_unclosed("a\n```\nb\n") == 2 and _unclosed("```\nb\n```\n") is None, "a fence never closed is known")
     check([n for n, _ in statements(sec)][:3] == [2, 5, 9], "statements_lines: %r" % [n for n, _ in statements(sec)])
 
@@ -1546,12 +1499,12 @@ def selftest():
         check(run()["pending"] == [], "pending_branch: merged with its ledger left out: %r" % run()["pending"])
         commit(ar, {"docs/adr/template.md": "# T\n\nStatus: <status>\n", "templates/x.md": "x\n"})
         commit(sp, {ARD_AT: moved + "\n```\nnever closed\n"})
-        check([(x["kind"], x["file"]) for x in run()["problems"]] == [("open-fence", ARD_AT)], "an open fence is said, an ADR template is not: %r" % run()["problems"])
+        check([(x["kind"], x["file"]) for x in run()["problems"]] == [("unparseable", ARD_AT)], "an open fence is said once, an ADR template is not: %r" % run()["problems"])
 
         # no team knowledge base
         commit(sp, dict({p: None for p in SPECS if p.startswith("architecture/")}))
         out = run()
-        check(out.get("team") is False and [u["ids"] for u in out["unharvested"]] == [["ACME-17-AD%d" % n for n in range(1, 9)]] and [p for p in out["problems"] if p["kind"] not in ("ledger", "open-fence")] == [], "no_team_kb: %r" % out["problems"])
+        check(out.get("team") is False and [u["ids"] for u in out["unharvested"]] == [["ACME-17-AD%d" % n for n in range(1, 9)]] and [p for p in out["problems"] if p["kind"] not in ("ledger", "unparseable")] == [], "no_team_kb: %r" % out["problems"])
         code, _, err = cli("--specs", sp, "--specs-ref", "nope", "--arch", ar, "--arch-ref", "main", "--collect")
         check(code == 2 and err.count("\n") == 1, "bad_ref")
 

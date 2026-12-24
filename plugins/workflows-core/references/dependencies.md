@@ -31,7 +31,7 @@ A companion outside the family is **convention + runtime-resolve + graceful fall
 
 **`mattpocock-skills` is not a dependency of this family and does not belong in either category above.** `references/grilling-technique.md` and `dev-workflows:bug-diagnosis` are both **adapted from** that author's `grilling` and `diagnosing-bugs`, and both say so. Since those skills now ship in the official marketplace, the distinction is worth stating outright: nothing here resolves them at runtime, nothing degrades when they are absent, and installing them changes no behaviour of any plugin in this family.
 
-**Why they are forks rather than dependencies** is recorded where the fork lives — see `references/grilling-technique.md`'s *Relationship to the upstream technique it was adapted from*, which compares the two on cadence, depth, the no-human-turn case and altitude, and says which way to jump on each. The short version: the technique is invoked mid-run from ten commands at two depths, any of which may run unattended, and a mid-run dependency on a plugin outside this family is precisely what the optional-companion rule above forbids.
+**Why they are forks rather than dependencies** is recorded where the fork lives — see `references/grilling-technique.md`'s *Relationship to the upstream technique it was adapted from*, which compares the two on cadence, depth, the no-human-turn case and altitude, and says which way to jump on each. The short version: the technique is invoked mid-run from every command its *Depth* section lists, at two depths, any of which may run unattended, and a mid-run dependency on a plugin outside this family is precisely what the optional-companion rule above forbids.
 
 ## Marketplace siblings (independent plugins, same marketplace)
 

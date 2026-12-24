@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.7 — 2026-12-24
+
+### Security
+
+- **SECURITY: the skill passes every text in single quotes.** Backticks or `$(…)` in a comment could run as a command, and a `$word` was lost (Q1-31).
+- **SECURITY: a longer comment is written to its file with the Write tool.** A line of the comment could end the shell text that wrote it, and the lines after it ran (final review).
+
+### Fixed
+
+- **Sign in to Confluence on its own when you use a token.** A Jira login does not sign you in there. The skill and the README give the command for each product (Q1-30).
+- The skill no longer offers `--editor`, which an agent cannot use (Q1-32).
+
 ## 0.1.6 — 2026-12-12
 
 ### Fixed

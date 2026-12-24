@@ -13,7 +13,7 @@ flowchart TD
     overlay -.->|"read by"| checker
 ```
 
-- [`/prose-review-pr`](commands/prose-review-pr.md) finds the markdown files a pull request changed and reviews them, showing each violation in its diff context, then offers to fix what is safe to fix.
+- [`/prose-review-pr`](commands/prose-review-pr.md) finds the markdown files a pull request changed and reviews them as the pull request has them, without checking it out, showing each violation in its diff context, then offers to fix what is safe to fix where your checkout holds the same files.
 - [`/prose-review-docs`](commands/prose-review-docs.md) reviews the files or directories you name, and with `--fix` applies the safe fixes and checks again.
 - [`/prose-style-refresh`](commands/prose-style-refresh.md) regenerates your overlay from the style-guide source you configure. It never writes into the shipped baseline.
 

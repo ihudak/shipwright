@@ -287,7 +287,7 @@ vocabulary and the exact rule.
   evidence:
     - an approval records no approver at this commit — no column, association or writer under app/models matches approver attribution
     - searched `git grep -n 'approv' <commit> -- app/models app/services`
-  control: same grep shape for `submitted` attribution, which BR#9 settled as written — app/models/request.rb:41
+  control: same grep shape for `submitted` attribution, which [BR#9] settled as written — app/models/request.rb:41
   commit: 4f1c9ab0d2e7c35a91b8f6e04c2d7a5b9e13f860
   altitude: implementation
   horizon: current
@@ -307,7 +307,7 @@ re-runs it and fails too **agrees** (§8):
   evidence:
     - no column, association or writer under app/models matches approver attribution
     - searched `git grep -n 'approv' <commit> -- app/models app/services`
-  control: same grep shape for `submitted` attribution, which BR#9 settled as written — no match
+  control: same grep shape for `submitted` attribution, which [BR#9] settled as written — no match
   commit: 4f1c9ab0d2e7c35a91b8f6e04c2d7a5b9e13f860
   altitude: implementation
   horizon: current
@@ -389,8 +389,9 @@ section — never a bare `§ <n>`, which reads as one of the plugin's (`product-
 §6.3 rule 1). What stays may still match a class there — a `references/` directory of the customer's,
 a `§` inside the requirement a `claim` quotes, a model id their configuration sets — and it stays all
 the same, since rewording it would break the record. The package's scan stops on such a token, save
-two it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
-§6.3): a model id quoted where the record shows whose it is, and a route or a path through a
+three it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
+§6.3): a model id quoted where the record shows whose it is, a model's name and version in words,
+`Claude Opus 4.6`, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes
 such a token reports it rather than leaving it to be found at packaging.
 
@@ -407,6 +408,8 @@ hand edit to its free text is sanctioned (§2.1) and touches none of those field
 ### 2.4 The lineage frontmatter
 
 `code-grounding.md` and `design-grounding.md` each carry a lineage record (`workflows-core:document-lineage` §1): an `upstreams:` block naming what the run that last wrote the file grounded — on the BRD route the slice's `brd/brd-inventory.md` and each frame-set index (§6.2) it read, on the idea route the folder's `prd.md` — and an `accepted:` block where an operator went on past a moved one. `/product-workflows:prd-ground` stamps it after its last write to the file, in a `---` frontmatter above the file's first line, with `document-lineage`'s script; nothing else writes it, and a consuming command's `consumed_by` write leaves it as it stands. It is not a finding: readers find findings by their `id:` field (§2.1), and a frontmatter holds none. A file written before product-workflows 3.72.0 carries none, and a consumer's lineage check asks about it once (`document-lineage` §3).
+
+**A run's heading in `design-grounding.md` is `## <YYYY-MM-DD>`**, the run's date first on the line and at that level: a consumer's lineage check leaves a run's own section out by that heading, and can read one headed otherwise as a change to the grounding.
 
 
 ## 3. Verdicts
@@ -535,12 +538,12 @@ content, not merely in `git status`**.
 Run once per repository, before the first finding against it:
 
 ```bash
-git -C "<repo>" rev-parse HEAD                      # record in baselines.md
-git -C "<repo>" diff --ignore-cr-at-eol --stat      # must be empty
-git -C "<repo>" status --porcelain                  # any entry -> line-count comparison
+git -C "<repo>" rev-parse HEAD                           # record in baselines.md
+git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --   # must be empty
+git -C "<repo>" status --porcelain                       # any entry -> line-count comparison
 ```
 
-That block is the form the customer's reviewer runs by hand, in plain git. **A run of this plugin makes the second and the third as `workflows-core:read-only-repos` §9's reads**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat` and the same script's `changes`, which lists what `status --porcelain` lists: a plain `diff` and `status` run the programs the repository's configuration names, a filter and a file-system monitor among them. Neither read runs a filter, so a file one covers, as git-lfs does, can show in the `diff` with nothing changed; `changes` leaves it out, so a file the `diff` names and `changes` does not is unchanged. A read that exits other than 0 is a check git did not make, and never a clean tree.
+That block is the form the customer's reviewer runs by hand, in plain git. **A run of this plugin makes the second and the third as `workflows-core:read-only-repos` §9's reads**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --` and the same script's `changes`, which lists what `status --porcelain` lists: a plain `diff` and `status` run the programs the repository's configuration names, a filter and a file-system monitor among them. Neither read runs a filter, so a file one covers, as git-lfs does, can show in the `diff` with nothing changed; `changes` leaves it out, so a file the `diff` names and `changes` does not is unchanged. A read that exits other than 0 is a check git did not make, and never a clean tree.
 
 1. **`rev-parse HEAD`** pins the commit every `file:line` in the package will cite. Record it in
    `baselines.md` — in the same write as the findings pinned to it, never before them, so a run that
@@ -579,13 +582,16 @@ That block is the form the customer's reviewer runs by hand, in plain git. **A r
    is the baseline `[CG#n]` minted for this pin (§4.1). Keys in this order, one space after each
    colon, as §2.1 fixes for a finding. An entry written before this layout existed is read by these
    fields wherever it carries them, and reported where it lacks one, never rewritten.
-2. **`diff --ignore-cr-at-eol --stat`** must produce no output, save files a filter covers and `changes` leaves out (above). `--ignore-cr-at-eol` is not
-   optional: without it, a checkout can report hundreds of modified files that differ only in line
+2. **`diff --ignore-cr-at-eol --stat HEAD --`** must produce no output, save files a filter covers and `changes` leaves out (above). No part of it is optional:
+   without `HEAD`, a change already staged does not show; without the last `--`, git refuses the
+   command where the repository holds a file or folder named `HEAD`; without `--ignore-cr-at-eol`, a checkout can report hundreds of modified files that differ only in line
    endings, and a gate that fires on every line-ending checkout trains its own operators to ignore
    it.
 3. **`status --porcelain`** — any entry it reports still needs a line-count comparison against the
-   pinned commit before the repository is trusted, even when step 2 came back empty. `--porcelain`
-   surfaces untracked and renamed paths that a `--stat` diff against `HEAD` would not.
+   pinned commit before the repository is trusted, even when step 2 came back empty — save an
+   untracked one, marked `??`, that the commit does not hold: there is nothing to compare it with,
+   and it is no mismatch. `--porcelain` surfaces untracked paths, which a `--stat` diff against
+   `HEAD` does not.
    **Take the path for that comparison from `changes`, whose line holds it as a JSON string, decoded
    before it is used, never from the plain form printed above.** `--porcelain` wraps a path carrying a space, a `"`, a `\` or a non-ASCII
    byte in double quotes and octal-escapes the non-ASCII bytes — `workflows-core:specs-repo-git`
@@ -594,7 +600,7 @@ That block is the form the customer's reviewer runs by hand, in plain git. **A r
    likeliest to have left lying about. The block above keeps the readable form deliberately: it is what the customer's
    reviewer runs and reads by hand (`product-workflows:brd-package` Part 4).
 
-**Four files carry this triad, so a change to it here is a change in four places — `grep -rln --exclude=CHANGELOG.md 'ignore-cr-at-eol' plugins/`, run from the repository root and less this file, is the recipe rather than a list to keep in step; the exclusion is not cosmetic, since the release record that states this recipe put the token into a changelog in the same commit — and two of the three that execute it diverge deliberately rather than by oversight:** `product-workflows:prd-ground` Phase 3, `product-workflows:brd-package` Part 4 and `product-workflows:grounding-verifier` step 1 each write the three commands out, and only `/prd-ground` takes step 3's path from `changes`, because it alone goes on to read a reported path — `/brd-package` prints the block for the customer's reviewer to run by hand, and `grounding-verifier` compares `HEAD` against a pinned commit and reads no path at all. The fourth executes nothing: `/prd-ground`'s own documentation page states the same three commands with the same flag, so it moves with them.
+**Four files carry this triad, so a change to it here is a change in four places — `grep -rln --exclude=CHANGELOG.md 'ignore-cr-at-eol --stat' plugins/`, run from the repository root and less this file, is the recipe rather than a list to keep in step; the exclusion is not cosmetic, since the release record that states this recipe put the token into a changelog in the same commit — and two of the three that execute it diverge deliberately rather than by oversight:** `product-workflows:prd-ground` Phase 3, `product-workflows:brd-package` Part 4 and `product-workflows:grounding-verifier` step 1 each write the three commands out, and only `/prd-ground` goes on to read a reported path, which it takes from its git script's `changes`, as step 3 says — `/brd-package` prints the block for the customer's reviewer to run by hand, and `grounding-verifier` opens no reported path. `/prd-ground` and `grounding-verifier` read through that script, which runs no filter, so an unchanged file a filter covers can show in step 2, and both count a file step 2 names only where step 3 lists it too. The fourth executes nothing: `/prd-ground`'s own documentation page states the same three commands with the same flag, so it moves with them.
 
 **The failure this prevents:** without this check, every `file:line` this package produces is a
 citation into an unidentifiable snapshot — a reviewer, or the customer's own reviewer, cannot tell
@@ -881,14 +887,14 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
 
 2. **Preserve every existing row whose image is still in that listing, verbatim** — the frame, its
    `Linked from`, and its description exactly as they stand. A run cannot reproduce a description it
-   never received, so a row it cannot reproduce is a row it must not rewrite. **One exception, and it
-   is that reason read forwards**: a row whose description is step 4's literal `_no description on
+   never received, so a row it cannot reproduce is a row it must not rewrite. **Two exceptions; the
+   first is that reason read forwards**: a row whose description is step 4's literal `_no description on
    record_` holds no description to preserve, so a writer that *can* obtain one replaces that row
    instead of preserving it. A writer that cannot leaves it exactly as it stands. Without this
    exception the placeholder would be permanent, and step 4 would convert every cap into a frame
    nothing could ever describe.
 
-   **The exception is keyed on that one literal, and step 4's other placeholder is deliberately
+   **The first exception is keyed on that one literal, and step 4's other placeholder is deliberately
    outside it.** A row reading `_could not be read: <reason>_` records a describer that *looked* and
    failed, not a run that never looked, so it is preserved like any real description and does **not**
    rejoin the describe set. Retrying it costs one read per run to reproduce the identical failure,
@@ -896,6 +902,9 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    converges, which is the property the cap's own recoverability argument rests on. A live run met
    exactly this: three oversized exports returned to the describe set on every future run, with
    nothing about the set having changed.
+
+   **The second exception is a row whose image this run replaced.** It describes the picture that
+   stood there before, so a writer that holds the new one's description replaces the row.
 3. **Append one row per frame this run accounts for and the index does not, in run order**, after the
    rows already present, built from that frame's description — **transcribed verbatim, never
    invented** — and its `Linked from` as defined above. A writer that holds no link for the frame
@@ -914,7 +923,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    - **`_no description on record_`** — the run **never looked at this file**: the cap bit before it,
      the frame is accounted for nowhere, the describing agent failed for the whole set rather than for
      this file, or it rejected the *entry* without ever opening the file. A re-run reaches it with a
-     fresh budget, so step 2's exception puts it back in the describe set and the set converges.
+     fresh budget, so step 2's first exception puts it back in the describe set and the set converges.
    - **`_could not be read: <reason>_`** — the describing agent **opened this file, or tried to, and
      could not read it**. Nothing about a re-run changes that, so step 2 preserves the row and the
      frame is not retried. The reason goes inside the literal because it is the operator's whole
@@ -945,8 +954,8 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
 **The index is written whole or not at all.** Steps 1–5 resolve every row before step 6 writes the file
 once, so a run stopped by a cap, an unreadable frame, or an image nothing could describe still leaves a
 **valid and complete** index — every frame in the listing carries a row — rather than a half-written
-one. What such a run leaves behind is step 4's placeholder and a report saying so; step 2's exception is
-what lets the next run finish the job for the frames a re-run can actually reach, and step 4's second
+one. What such a run leaves behind is step 4's placeholder and a report saying so; step 2's first
+exception is what lets the next run finish the job for the frames a re-run can actually reach, and step 4's second
 literal is what stops the ones it cannot from making every future run report unfinished work it can
 never finish.
 

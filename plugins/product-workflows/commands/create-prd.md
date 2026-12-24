@@ -866,7 +866,6 @@ is a **quality enhancement, not a gate** — it never blocks the handoff.
   >
   > files:    [absolute path to prd.md]
   > doc_type: prd
-  > emphasis: terminology and customer-facing captions, labels, messages, and text
   > fixed_headings: [the text of every `## ` heading `workflows-core:prd-format` names in its Spine list and its Adapt-in menu table, verbatim]"
 
 **Those headings are contract strings, so the check never changes one.** Pre-lint's PRD block
