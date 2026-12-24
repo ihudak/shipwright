@@ -5029,7 +5029,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        lines += argv[-1:] if e[\"child_class\"] == \"transport/ssh\" else []  # what the shell at the other end is given",
     "new": "        pass",
-    "fails": "leak_table: receivepack over ssh, beside a hook"
+    "fails": "leak_table: receivepack over ssh that goes through, beside a hook"
   },
   {
     "id": "leak_unlogged_git",

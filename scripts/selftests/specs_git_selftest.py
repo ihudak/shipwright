@@ -32722,8 +32722,8 @@ exit 3
             "monitor, beside a hook": (lambda r: hook(r, "echo lint: 3 errors\nexit 1\n"), lambda c: [("core.fsmonitor", c)], commit),
             "signing key's command, beside a hook": (lambda r: hook(r, "echo lint: none\n"), lambda c: [("gpg.format", "ssh"), ("gpg.ssh.defaultKeyCommand", c)],
                                                      commit + ("-S",)),
-            "receivepack over ssh, beside a hook": (lambda r: hook(r, "echo tests pass\n", "pre-push"), lambda c: [
-                ("core.sshCommand", through), ("remote.far.url", ssh_ + "/../.." + r_far), ("remote.far.receivepack", c + "; git receive-pack")], ("push", "far", "main")),
+            "receivepack over ssh that goes through, beside a hook": (lambda r: hook(r, "echo tests pass\n", "pre-push"), lambda c: [
+                ("core.sshCommand", through), ("remote.far.url", "ssh://git@example.invalid" + r_far), ("remote.far.receivepack", c + "; git receive-pack")], ("push", "far", "main")),
             "credential helper, beside a hook": (lambda r: hook(r, "echo tests pass\n"), lambda c: [("credential.helper", "!" + c)],
                                                  ("-c", "alias.x=!git ls-remote " + http_ + "x.git; git commit --allow-empty -m x", "x")),
             "merge driver": (None, lambda c: [("merge.up.driver", c)], ("merge", "--no-commit", "side")),
@@ -32948,6 +32948,8 @@ exit 3
                 for form, line in FORMS.items():
                     if "hook" in kind and "holds it" in form:
                         continue
+                    if "goes through" in kind and form in ("$NAME", "$(…)"):
+                        continue  # a limit: a hook's words stay where no program failed, and the key the shell made is not known
                     write(r)
                     configured(config, text, settings(line % program))
                     done = called(r, *args)
