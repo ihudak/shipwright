@@ -6907,7 +6907,7 @@
     "id": "rr_submodule_target",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        if r.returncode != 0 or not all(x.startswith(\"160000 \") for x in host.sb.nul_list(r)):",
+    "old": "        if r.returncode != 0 or [x[:7] for x in host.sb.nul_list(r)] != [\"160000 \"]:",
     "new": "        if False:",
     "fails": "rr_submodule_aside: one where main holds a file"
   },
@@ -6934,5 +6934,13 @@
     "old": "    return _whole(host, root, ignored(host, root, [p for p in want if p in met] + sorted(met - moves)), moves)",
     "new": "    return ignored(host, root, [p for p in want if p in met] + sorted(met - moves))",
     "fails": "bc_ignored_shapes: --switch, a folder of hidden files"
+  },
+  {
+    "id": "bc_ignored_nested",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if r.returncode != 0 or [x[:7] for x in host.sb.nul_list(r)] != [\"160000 \"]:",
+    "new": "        if r.returncode != 0 or [x for x in host.sb.nul_list(r) if not x.startswith(\"160000 \")]:",
+    "fails": "bc_ignored_shapes: --switch, a repository under a folder"
   }
 ]

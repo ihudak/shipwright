@@ -186,14 +186,15 @@ def ignored(host, root, paths):
 
 def _keeps(host, root, path, ends):
     """Whether a move of the checkout at <root> that ends at each commit of <ends> leaves the repository of its own that
-    stands at <path> as it is, as git does where the commit holds a submodule there, or nothing. False where none stands
-    there, a link or a file in its place, and where git cannot tell."""
+    stands at <path> as it is, as git does where the commit holds a submodule there. False where none stands there, a link
+    or a file in its place, where a commit holds anything else or nothing there -- it can hold a file at a folder above --
+    and where git cannot tell."""
     full = os.path.join(root, path)
     if os.path.islink(full) or not os.path.lexists(os.path.join(full, ".git")):
         return False
     for end in ends:
         r = host.sb.git(root, "ls-tree", "-z", end, "--", _spec(path), check=False)
-        if r.returncode != 0 or not all(x.startswith("160000 ") for x in host.sb.nul_list(r)):
+        if r.returncode != 0 or [x[:7] for x in host.sb.nul_list(r)] != ["160000 "]:
             return False
     return True
 

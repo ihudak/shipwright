@@ -22218,6 +22218,17 @@ def selftest(groups=None):
             got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
             say("bc_ignored_shapes: --switch, a submodule's folder left behind and ignored: the switch goes through",
                 (got.get("switched") == OWN and os.path.exists(os.path.join(r.path, "lib/.git")), repr(got)))
+            # a repository of its own under a folder where the branch has a file: git would put the file in the folder's place
+            r, env, s = reuse_world("igs-nested", files={D + "/top": "the branch's\n"})
+            q = bc(env, "--started", s, "--prefix", "spec")
+            hide(r, "/" + D + "/top/sub/")
+            nested = os.path.join(r.path, D, "top", "sub")
+            subprocess.run(["git", "init", "-q", nested], check=True)
+            r.write(D + "/top/sub/work.md", "mine\n")
+            got = shell(on(q, "1"), env)
+            say("bc_ignored_shapes: --switch, a repository under a folder where the branch has a file: the stop names it",
+                (got.get("stopped") is True and D + "/top/sub" in "".join(got.get("print") or [])
+                 and stands_at(r, D + "/top/sub/work.md") == "mine\n", repr(got)))
             # a whole folder of hidden files where the branch has a file: named once, and moved whole
             for more, n in ((None, 1), ("seen.md", 2)):
                 r, env, s = reuse_world("igs-many-%d" % n, files={D + "/keys": "the branch's\n"})
