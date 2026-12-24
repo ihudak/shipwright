@@ -16,7 +16,7 @@ The orchestrator writes a **handoff file** (a temp file) and passes its absolute
 
 - `folder_read`
 - `code_scanner_outputs` (when code scan ran; else empty)
-- `scope` — the in-scope / out-of-scope decisions of `/epics`' approved plan (its Phase 3.2, or its Phase 5.5's redrawn list), each planned net-new Epic with its key (by its Phase 1 key-minting rule), its target and the requirement ids it takes, and any keep-whole decision with the operator's reason
+- `scope` — the in-scope / out-of-scope decisions of `/epics`' approved plan (its Phase 3.2, or its Phase 5.5's redrawn list), each planned net-new Epic with its key (by its Phase 1 key-minting rule), its target and the requirement ids it takes, any keep-whole decision with the operator's reason, and, on a dispatch made after its Phase 6.1 asked, each `[AD#N]` Rule the user kept and the departure they refused (*ARD conformance*)
 - `existing_epics` — for non-duplication
 - `prd_dir` — the resolved PRD folder; each Epic is written to its own `EPIC-<PRD-KEY>-NN-<eslug>/` inside it
 - `prd_goal`, `key`
@@ -212,9 +212,20 @@ The rules are `workflows-core:components`'s; what follows is how they shape a dr
 ## ARD conformance (only when `applicable_ard` is present)
 
 Keep each Epic's scope + acceptance criteria consistent with the PRD-level `AD#N`
-invariants and `guidance_summary`. When an Epic MUST deviate from an `AD#N`,
-record — in that Epic draft, NEVER in the ARD — a line:
-`- ARD deviation: [<AD#N id>] — <what deviates> — <why> — flag: architect`
+invariants and `guidance_summary`. **Whether an Epic departs from an `[AD#N]` Rule is
+the user's choice, which `/epics` asks for (its Phase 6.1), so never write an
+`- ARD deviation:` line yourself.** Where an Epic cannot keep a Rule and still do
+what `scope` gives it, draft it as its requirements have it and return the departure in
+`ard_departures` (*Output*): one entry for one departure, naming every Epic that
+makes it. A departure a refinement target's current body already makes with no
+line is one too.
+
+A line that body does hold is a departure somebody chose: keep it as it stands —
+on a split, in the slice that departs — and return no entry for it. Where the
+Epic no longer departs that way, drop the line and say so in `notes`. A Rule
+`scope` says the user kept is kept: draft within it, and leave what it rules out
+unwritten, named in `notes`.
+
 When `applicable_ard` is absent, do nothing here.
 
 ## Output
@@ -226,6 +237,7 @@ Write Epic files only — **never branch, never commit** (still true — this ag
 - `coverage_file: <absolute path of _coverage.md>`
 - `clarifications_needed: [{epic, section, question, suggested_answer}]`  # empty list when none
 - `size_splits: [{from: <the key the split Epic carried — a planned Epic's from `scope`, or `split_by_size`'s>, into: [<every resulting key, in slice order, `from` first>]}]`  # every split by size this dispatch made, first-pass or `split_by_size`; empty list when none
+- `ard_departures: [{epics: [<the key of each Epic that makes it>], rule: <AD#N id>, what: <what deviates>, why: <why the Epic cannot keep the Rule>, keeping: <what keeping it would change, and each requirement no Epic could then meet>}]`  # each departure no line records (*ARD conformance*); empty list when none
 - `notes: [dedup notes, any Epic skipped as duplicate, each id `replaced` changed, coverage roll-up, requirements_source]`
 
 <!-- untrusted-content:begin -->
