@@ -46,7 +46,7 @@ Take the FIRST that resolves:
 
 If none exists yet, tell the user which path you would create — default
 `<repo-root>/.prose-style/rules/` — and ask for confirmation before creating it. Do not
-create a directory tree unasked.
+create a directory tree unasked. Under `--dry-run`, name the path and go on, asking nothing.
 
 **The shipped baseline at `<baseline>` is never a write target.**
 It is the vendor-neutral fallback, it is reinstalled with the plugin, and anything
@@ -65,8 +65,8 @@ If neither resolves, do not guess a URL. Ask the user:
 > "This plugin has no built-in style-guide source. Where should the rules come from —
 > a set of URLs, a git repository, or a local directory?"
 
-Then offer to write their answer to `<overlay directory>/source.yml` so the next
-refresh needs no arguments.
+Then, except under `--dry-run`, offer to write their answer to `<overlay directory>/source.yml` so
+the next refresh needs no arguments.
 
 #### `source.yml` schema
 
@@ -106,9 +106,9 @@ Multiple `sources` entries are read in order and merged; a later entry wins on c
 
 ### 3. Fetch
 
-- **web** — fetch each URL. If a page is paginated or truncated, fetch with a larger
-  `max_length` and continue with `start_index`. A URL that fails is reported and
-  skipped; it never aborts the run.
+- **web** — fetch each URL with `WebFetch`, asking for every rule and example on the page, word for
+  word. Where the result says that the page goes on, fetch it again with the `offset` it gives, until
+  the page ends. A URL that fails is reported and skipped; it never aborts the run.
 - **git** — clone into a temporary directory, or `git -C <clone> pull --ff-only` if it
   is already there, then read from `path`. Never write into the source repository.
 - **local** — read the directory or file directly. Read-only; never modify the source.
@@ -133,9 +133,10 @@ For each target file:
   output.
 - **Write only what the source actually says.** Never carry a rule over from the
   baseline into the overlay, and never invent one to fill a section. An empty section is
-  correct when the source is silent — the baseline still covers it underneath.
+  correct when the source is silent — under `mode: layer` the baseline still covers it underneath.
 - When `mode: replace`, put `<!-- prose-style: replace -->` on the first line of each
-  generated file.
+  generated file, and generate none for a target the source does not cover: the marker switches
+  the whole baseline file off, so an empty one would leave its subject with no rules at all.
 - Preserve any `## Allowed` section already present in the overlay file unless the
   source contradicts it; those are deliberate local exceptions.
 
@@ -156,6 +157,8 @@ Summarise per file:
 - Rules removed
 - Terminology entries added or removed
 - Sources that failed and were skipped
+- Under `mode: replace`, the baseline rules the file switches off without restating them, and each
+  target left out because the source does not cover it
 
 If nothing changed, say the overlay is already up to date.
 

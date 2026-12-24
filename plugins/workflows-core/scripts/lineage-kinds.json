@@ -7,7 +7,7 @@
       ],
       "covered": true,
       "altitude": "implementation",
-      "takes": ["prd", "ard", "grounding", "decisions", "epic"],
+      "takes": ["prd", "ard", "grounding", "decisions", "epic", "specification"],
       "reviser": "/product-workflows:update-spec <KEY>",
       "epic_ids": true,
       "version": "header",
@@ -27,6 +27,7 @@
       ],
       "notes": [
         "^##\\s+Engineering review\\b",
+        "^##\\s+Refinement notes\\b",
         "^#{2,6}\\s+Open questions\\b"
       ],
       "ignore_lines": [
@@ -46,12 +47,13 @@
       "version": null,
       "items": [],
       "notes": [
-        "^##\\s+Engineering review\\b"
+        "^##\\s+Engineering review\\b",
+        "^##\\s+Refinement notes\\b"
       ],
       "ignore_lines": [
         "^\\s*[-*]\\s+\\[[ xX]\\]"
       ],
-      "_source": "product-workflows/agents/epic-writer.md: the epic.md template under Write mechanics carries no item ids of its own; notes: /dev-workflows:conformance adds - [ ] notes under ## Engineering review to specification.md, prd.md, epic.md, ard.md and ard-<area>.md (conformance.md Phase 5)"
+      "_source": "product-workflows/agents/epic-writer.md: the epic.md template under Write mechanics carries no item ids of its own; notes: /dev-workflows:conformance adds - [ ] notes under ## Engineering review to specification.md, prd.md, epic.md, ard.md and ard-<area>.md (conformance.md Phase 5), and /epics adds ## Refinement notes for a finding the user deferred (workflows-core/references/escalation-rules.md)"
     },
     "design": {
       "match": [
@@ -95,10 +97,11 @@
         "^##\\s+Engineering review\\b"
       ],
       "ignore_lines": [
-        "^\\s*[-*]\\s+\\[[ xX]\\]"
+        "^\\s*[-*]\\s+\\[[ xX]\\]",
+        "^\\s*Traces to:"
       ],
       "label": "^\\*\\*For (\\[US#\\d+\\](?:(?:\\*\\*|[\\s,;/&+–—-]|and|or|to|through)*\\[US#\\d+\\])*)(?:\\s*[—–:-](?:(?!\\*\\*).)*|\\s*)\\*\\*:?",
-      "_source": "workflows-core/references/prd-format.md:144-147,153,162,181 (### [US#N]: headings; [AC#N] bullets under a label line; ids global, never renumbered); notes: /dev-workflows:conformance adds - [ ] notes under ## Engineering review to specification.md, prd.md, epic.md, ard.md and ard-<area>.md (conformance.md Phase 5)"
+      "_source": "workflows-core/references/prd-format.md: Spine (### [US#N]: headings; [AC#N] bullets under a label line; the Traces to: line), Adapt-in menu (the other series; the - [ ] line), Changing a requirement (ids global, never renumbered; the Traces to: line no part of a story's text); notes: /dev-workflows:conformance adds - [ ] notes under ## Engineering review to specification.md, prd.md, epic.md, ard.md and ard-<area>.md (conformance.md Phase 5)"
     },
     "ard": {
       "match": [

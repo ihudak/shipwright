@@ -16,10 +16,11 @@ top of upstream:
 - **Headless-environment authentication** — `--web` OAuth cannot complete in a container (loopback
   callback, no browser); the token-on-stdin form is documented instead, plus a rule against passing
   a token as a command-line argument.
-- **A Safety section** — treats every command that is not a read as a write and groups the writes
-  by consequence (irreversible, reversible but disruptive, visible to others); makes `--yes` the
-  user's approval, given in the conversation before the command runs, never the agent's own; and
-  requires a `--count` blast-radius check before any `--jql`/`--filter` mutation.
+- **A Safety section** — has every text passed in single quotes, so that nothing in it runs; treats
+  every command that is not a read as a write and groups the writes by consequence (irreversible,
+  reversible but disruptive, visible to others); makes `--yes` the user's approval, given in the
+  conversation before the command runs, never the agent's own; and requires a `--count` blast-radius
+  check before any `--jql`/`--filter` mutation.
 
 `LICENSE` (MIT © Daniel Ziegenberg) is carried over unchanged.
 
@@ -60,8 +61,12 @@ command-line argument, where it would land in your shell history and the process
 
 ```bash
 acli jira auth login --site yoursite.atlassian.net --email you@example.com --token < ~/.atlassian-api-token
+acli confluence auth login --site yoursite.atlassian.net --email you@example.com --token < ~/.atlassian-api-token
 acli jira auth status
+acli confluence auth status
 ```
+
+With a token each product signs in on its own: leave out the one you do not use.
 
 Create the token in your Atlassian account settings, under *Security → API tokens*, and keep
 the file readable by you alone (`chmod 600`).

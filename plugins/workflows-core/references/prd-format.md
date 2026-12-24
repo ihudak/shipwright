@@ -28,12 +28,12 @@ sources:                     # PROPAGATED from idea.md's recorded provenance —
   - provenance: prd | community-post | prompt | markdown
     ref: <as idea.md recorded it; absent on a prompt entry; on the BRD route, the slice inventory's source: value>
     vendored: <as idea.md recorded it; present only where idea.md's entry carries one and that idea.md is the one in this PRD's folder — the path is relative to it; never on the BRD route>
-derived_from: <path to the idea.md this PRD was built from>
+derived_from: <path of the idea.md this PRD was built from, relative to $SPECS_PATH where it lies under it>
 seeded_from_prd: <PRD key or path when this PRD was seeded from another PRD via `/create-prd --from-prd`; omit otherwise>
 brd_key: <the BRD key this PRD was authored from via `/create-prd` on the BRD route; omit otherwise>
 brd_parent: <that slice's parent BRD key, from its brd-link.md; always present on the BRD route, since /brd-split writes a parent: into every slice's brd-link.md and /create-prd stops on a slice whose brd-link.md names none; omit outside the BRD route>
 depends_on: [ ... ]           # prerequisite BRD keys, from that brd-link.md's depends-on; omit when empty or outside the BRD route
-revision_of: <path to the archived prior PRD snapshot; written by `/update-prd` on refresh; omit otherwise>
+revision_of: <path of the archived prior PRD snapshot, relative to $SPECS_PATH; written by `/update-prd` on refresh; omit otherwise>
 built_from_date: <YYYY-MM-DD of the resolved folder the `/update-prd` refresh was built from; omit otherwise>
 upstreams:                    # the lineage record — written only by `lineage.py` (workflows-core:document-lineage §1), by /create-prd and /update-prd: the idea on the idea route, the slice's decision register (and the `prd-seed.md` it read) on the BRD route; `upstreams: []` where the run read none
   - path: <the idea.md read, relative to $SPECS_PATH>
@@ -148,10 +148,12 @@ readers. **Never invent one** — an unanswered field is omitted, not filled.
 - `## Problem` — who is affected and why the current situation is insufficient; why now. Solution-free; no implementation detail.
 - `## Goal` — a crisp 2–3 sentence statement of the outcome (feeds the folder read's goal extraction and every downstream consumer).
 - `## Target audience` — the personas/roles served (specific roles, not "everyone").
-- `## User Stories` — `### [US#N]: <title>`, `As a [role], I want [capability], so that [benefit].` Contiguous IDs, never renumbered or reused (§ Changing a requirement).
+- `## User Stories` — `### [US#N]: <title>`, `As a [role], I want [capability], so that [benefit].` Contiguous IDs, never renumbered or reused (§ Changing a requirement). On the BRD route each story also carries a `Traces to:` line (below).
 - `## Acceptance Criteria` — `[AC#N]` under each story; externally-observable pass/fail (no "be reliable"/"improve performance"). Each is false before its story ships and true after it, through that story alone — except a **guard**, a criterion that keeps behaviour the story could break working as it does ("existing exports still open in version 1 readers"), which is true before and after and is worded as a guard; every criterion, a guard included, states the rule, not an example ("rejects any quantity over stock on hand", not "rejects quantity 999"), with a literal only where the value is the requirement — a limit, a rounding rule, exact text; and there are enough that building the wrong thing cannot pass, no more — past eight on one story, split the story. **Group them by story under a label line, never under a repeated heading**: `**For [US#2] — Export a report**`, then that story's `[AC#N]` bullets. A second `### [US#N]:` heading under this section defines the story twice, which pre-lint's identifier check reports as a duplicate, and a label opening with the id itself reads as a definition too.
 - `## Scope` — **In scope** (concrete delivered behaviours) / **Out of scope** (concrete confusable exclusions; never "anything else"/"future work").
 - `## Success Metrics` — `[SM#N]`; measurable, technology-agnostic outcomes. Optionally add **counter-metrics** (`[SMC#1]`, `[SMC#2]`…) — a metric explicitly named as *not* to be optimized or gamed, counterbalancing a Primary SM (e.g. "throughput up, but `[SMC#1]` error-rate must not rise").
+
+**The `Traces to:` line, on the BRD route only.** Each user story carries one, on a line of its own under its heading: `Traces to: [BR#4]; [CD#9], [VD#2]` — the requirement rows it delivers, then the decisions it took content from. A part with nothing to name is left out, and a story with neither reads `Traces to: none`. A row delivered by something with no id, such as a non-functional requirement, is traced from the story it serves. What of a row is below product level, or still open, is named by the row's id in an open-question line, beside the story that delivers the rest where there is one, the first as left to a later document: `- [ ] <the row's subject, in product terms> — [BR#4], left to the architecture record`, or `left to the specification`. A PRD written before the line existed carries none, and that is no fault.
 
 ## Adapt-in menu (pulled only when warranted)
 
@@ -159,7 +161,7 @@ readers. **Never invent one** — an unanswered field is omitted, not filled.
 |---|:-:|:-:|
 | `## Use cases & user journey` (`[UC#N]` narrative) | ✓ | ✓ |
 | `## Non-functional requirements` | ✓ | ✓ |
-| `## Assumptions & open questions` (hybrid: light list; full: Contradictions Log table — Item/Source/Impact/Resolution/Owner) | ✓ | ✓ |
+| `## Assumptions & open questions` (open questions as the line below; `--full` adds the Contradictions Log table, Item/Source/Impact/Resolution/Owner, for tensions kept on purpose) | ✓ | ✓ |
 | `## Why now / differentiation` | ✓ | ✓ |
 | `## References / linked issues` | ✓ | ✓ |
 | `## Documentation impact` | ✓ | ✓ |
@@ -173,6 +175,8 @@ readers. **Never invent one** — an unanswered field is omitted, not filled.
 | `## Key deliverable & plan` | | ✓ |
 | `## Enablement` (launch / preview) | | ✓ |
 | `## Cost analysis` | | ✓ |
+
+**An open question is one line, in either profile:** `- [ ] <the question, or what is assumed> — <the id of the record, of the requirement, or of both, that it concerns, where it has one>`, under `## Assumptions & open questions`. An open `[AS#n]`, `[VD#n]` or `[CD#n]` of a BRD slice's register is written so too. Settled, the line is ticked, `- [x]`, with its answer after it, and a requirement the answer changes is changed as § Changing a requirement says. A tension kept on purpose is no open question: it is a row of the table on `--full` and a plain bullet on `--hybrid`. The check of later documents passes over a question's line, open or ticked, so raising or settling a question makes none of them ask about a changed PRD (`references/document-lineage.md` §4). An entry an earlier release wrote in another form is read as it stands; the next run that writes the section writes it so.
 
 ## Quality rules
 
@@ -191,5 +195,6 @@ Epics' `## Covers`, `/epics`' `_coverage.md`, `/prd-ground`'s findings and the s
 - **A changed requirement is a new id.** One whose meaning changes gets the next free id; the old one keeps its place, id and text and gains `**Superseded by:** [AC#M] — <why>`, naming a live id of the same series. Wording that leaves the meaning unchanged is not a change, and it does so only where every case either text decides, the other decides the same way: a condition, exception, actor, value or limit added or dropped, or an open list closed to the members it names, is a change, however close the words. **A change elsewhere can change a requirement whose own text stands**: a new or changed one that overrides, narrows or widens it, or makes an exception to it or takes one away; an id it cites that changed or was withdrawn; a term it uses. The test is the same, one of its own cases decided otherwise, and so is what follows: it is superseded by one that states what now holds, its exception included. Where its own text already states exactly what now holds, as when an exception to it is withdrawn, it stands under its id. A line saying which of the two wins settles the conflict between them and tells no document that cites the id. A requirement that applies only once another's outcome occurs is not changed by a change to when that occurs; one that takes over another's value, set or condition changes with it. A story is changed only where its own role, capability or benefit has to read differently, a use case only where a step or its end does, and a metric only where the same facts would now give another figure or target. A marker always names a live id: when the replacement is itself superseded, every marker naming it is re-pointed to the one that replaced it, and when it is withdrawn, every requirement superseded by it is marked `Withdrawn` too.
 - **A requirement dropped with no replacement** keeps its place the same way and gains `**Withdrawn:** <why>`. A superseded or withdrawn `[US#N]` takes each `[AC#N]` under it along: each is marked `Withdrawn`, or `Superseded by` the criterion that replaces it under the new story.
 - The marker sits on its own line under a `### [US#N]:` heading, and at the end of the line for any other id.
+- **A story's `Traces to:` line is no part of its text.** Adding or changing one changes no requirement and moves no id, and no comparison of two versions of a PRD reads it: `/update-prd`'s two texts, `prd-reviewer`'s with the earlier PRD, the lineage check's (`references/document-lineage.md` §4).
 - **A superseded or withdrawn requirement binds nothing.** It is history, not product content, and every command that consumes a PRD reads its live requirements only — all but `/create-prd` and `/update-prd`, which carry marked rows forward, and `prd-reviewer` and `pre-lint`, which check them: `/epics` and `/dev-workflows:ready` leave it out of `requirements[]`, so an Epic still citing it is a stale reference and no coverage counts it; `/prd-ground` grounds no claim on it; and nothing specifies, plans, documents, prices or announces it.
 - IDs stay contiguous over live, superseded and withdrawn requirements alike.

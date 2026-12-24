@@ -344,21 +344,218 @@ def _pr(host, root, branch):
     return (n, True) if isinstance(n, int) and not isinstance(n, bool) else (None, False)
 
 
-def _carrier(host, root, path, partial=False):
-    """§3.2's plugin-branch scan: the bare name of the plugin branch whose ref holds <path> -- the remote-tracking ref
-    and the local one each scanned, a name outside the safe class or the eleven prefixes skipped (branch_key) -- the
-    remote ref preferred, so a branch a remote-tracking ref carries the path on comes before one only a local ref
-    does, then the first by name; or None."""
-    refs = host.sb.text(host.sb.git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin",
-                                    "refs/heads")).split("\n")
-    names, remote = set(), set()
-    for ref in refs:
-        m = _PLUGIN_REF.match(ref)
-        if m and host.branch_key(m.group(1), [])["plugin_branch"] and _holds(host, root, ref, path, partial):
-            names.add(m.group(1))
-            if ref.startswith("refs/remotes/origin/"):
-                remote.add(m.group(1))
-    return min(names, key=lambda name: (name not in remote, name)) if names else None
+# --- addressing §3's *When a run may say that something is not there*: what origin holds now, and what a ref only
+# inherited -- shared by locate and by the gate's rows D, E and F ---------------------------------------------------
+
+ASK_CAP = 30  # seconds: the ls-remote that asks origin for its branches, capped as every ls-remote is
+ASK_FETCH_CAP = 60  # seconds: the fetch of what it named and this clone lacks, capped as the preflight caps its own
+_OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
+# What no name of a ref may hold (git check-ref-format): git's own fetch passes over a ref so named, and ls-remote prints
+# it, so one the server made up never reaches a refspec, where a ":" would name a ref of this clone to write.
+_NO_REF = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{")
+
+
+def _plugin_prefixed(host, name):
+    """Whether <name> opens with one of specs-repo-git §2.2's eleven prefixes and a /, whatever the rest of it holds."""
+    head, slash, _ = name.partition("/")
+    return bool(slash) and head in host.prefixes
+
+
+def _origin_heads(host, root):
+    """Origin's branches as it names them now, {name: commit}, asked of it (ls-remote --heads, capped at ASK_CAP), which
+    writes nothing; None where it does not answer. A name no ref can have and a value that is no object id are passed
+    over."""
+    r = host.sb.git_bounded(root, ASK_CAP, "ls-remote", "--heads", "origin")
+    if r.returncode != 0:
+        return None
+    heads = {}
+    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
+        oid, _, ref = line.partition("\t")
+        name = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ""
+        if name and _OID.match(oid) and not _NO_REF.search(name):
+            heads[name] = oid
+    return heads
+
+
+def _lacked(sb, root, oids):
+    """Those of the object ids <oids> this clone holds no commit for (cat-file --batch-check, one call; no read fetches)."""
+    want = list(dict.fromkeys(oids))
+    if not want:
+        return set()
+    r = sb.git(root, "cat-file", "--batch-check=%(objectname) %(objecttype)", check=False,
+               data="".join(o + "\n" for o in want).encode())  # one that fails shows none of them held
+    held = {line.split(" ")[0] for line in sb.text(r).split("\n") if line.endswith(" commit")}
+    return {o for o in want if o not in held}
+
+
+def _ask_origin(host, root, default, wanted=None):
+    """What origin's branches hold now, brought into this clone: heads, every branch origin has ({name: commit});
+    unfetched, those a caller reads that this clone still lacks -- of <default> and the names <wanted> takes, every one
+    where None; and kept, whether each of those stands at its commit on a remote-tracking ref here, so that a later read
+    of this clone's refs alone sees what origin named. None where origin does not answer. Two calls: the ls-remote, and, only where one of them names a
+    commit this clone lacks or <default> has moved, one fetch of those, capped at ASK_FETCH_CAP in all; so a clone that
+    is up to date pays for one connection, as the fetch of <default> alone did. <default> is written to its
+    remote-tracking ref by name, as resolve_default writes it, whatever the clone's refspecs say; each other is asked for
+    by its name alone, so git moves the remote-tracking ref the clone's own refspecs give it and makes none in a clone
+    narrowed to some branches. None is pruned: a ref whose branch origin no longer has may be the only copy there is.
+    In a partial clone the fetch is made whatever is lacked, and brings the documents those branches changed, <default>'s
+    first (_ask_bring). Where the fetch leaves one out, origin is asked once more, and where its branches have changed since,
+    what it names now is fetched: a branch deleted in between fails a fetch for every other one. git's words are never read: what is lacked after it is what it did not bring."""
+    sb = host.sb
+    heads = _origin_heads(host, root)
+    if heads is None:
+        return None
+    mine, theirs = "refs/heads/%s" % default, "refs/remotes/origin/%s" % default
+    spec, refs, until = "+%s:%s" % (mine, theirs), ("HEAD", mine, theirs), None
+    for again in (False, True):
+        read = {n: o for n, o in heads.items() if n == default or wanted is None or wanted(n)}
+
+        def lacks():
+            absent = _lacked(sb, root, read.values())
+            return [n for n, o in read.items() if o in absent or n == default and sb.rev(root, theirs) != o]
+        want = lacks()
+        if want or read and sb.partial(root) and not again:
+            until = until or time.monotonic() + ASK_FETCH_CAP
+            specs = [spec if n == default else "refs/heads/" + n for n in want] or ([spec] if default in read else [])
+            for batch in _batches(specs) if specs else []:
+                left = until - time.monotonic()
+                if left > 0:
+                    sb.fetch(root, left, "--no-prune", "--no-tags", "origin", *batch, refs=refs)
+            want = lacks()
+        if again or not want or until - time.monotonic() <= 0:
+            break
+        now = _origin_heads(host, root)  # a branch deleted since it was named fails the fetch for every other one
+        if now is None or now == heads:
+            break
+        heads = now
+    if default in want and len(want) > 1 and until - time.monotonic() > 0:  # one that cannot be fetched fails them all
+        sb.fetch(root, until - time.monotonic(), "--no-prune", "--no-tags", "origin", spec, refs=refs)
+        want = lacks()
+    if read and sb.partial(root):
+        _ask_bring(sb, root, theirs, [o for n, o in read.items() if n != default and n not in want], until)
+    at = sb.text(sb.git(root, "for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes/origin", check=False))
+    held = {ref: oid for oid, _, ref in (line.partition(" ") for line in at.split("\n"))}
+    return types.SimpleNamespace(heads=heads, unfetched=sorted(want), kept=not want and all(
+        held.get("refs/remotes/origin/" + n) == o for n, o in read.items()))
+
+
+def _ask_bring(sb, root, default, tips, until):
+    """In a partial clone, what a read of the commits <tips>, branches of origin's, needs, brought until the time <until>:
+    the files each changed since it left <default> (session-branch.py's bring_changed), and, of a branch that shares no
+    commit with it here, an unrelated one or one a shallow clone cuts short, its folders and what differs from <default>'s
+    under specifications/, by two reads git may fetch for. Best effort, as that is."""
+    tips = list(dict.fromkeys(tips))[:sb.BRING]
+    apart = [t for t in tips if sb.git(root, "merge-base", default, t, check=False).returncode != 0]
+    sb.bring_changed(root, until - time.monotonic(), (default, *(t for t in tips if t not in apart)))
+    under = ("--", ":(literal)./specifications/")
+    for step in [s for tip in apart for s in (("ls-tree", "-r", "-d", "--name-only", tip, *under),
+                                              ("diff", "-p", "--output=/dev/null", default, tip, *under))]:
+        left = until - time.monotonic()
+        if left <= 0:
+            break
+        sb.git_bounded(root, left, *step, bring=True)
+
+
+def _maps_other(sb, root):
+    """Whether a ref under refs/remotes/origin/ is, by the clone's own refspecs, something else than origin's branch of
+    its name -- a pull request's head fetched into refs/remotes/origin/pr/, say: a function of the ref."""
+    specs = []
+    for s in sb.text(sb.git(root, "config", "--get-all", "remote.origin.fetch", check=False)).split("\n"):
+        source, _, target = s.lstrip("+").partition(":")
+        if target:
+            specs.append((source, *target.partition("*")))
+
+    def other(ref):
+        for source, before, star, after in specs:
+            if not star and ref == before:
+                got = source
+            elif star and len(ref) >= len(before + after) and ref.startswith(before) and ref.endswith(after):
+                got = source.replace("*", ref[len(before):len(ref) - len(after)], 1)
+            else:
+                continue
+            if got != "refs/heads/" + ref[len("refs/remotes/origin/"):]:
+                return True
+        return False
+    return other
+
+
+def _branches(host, root, default, asked=None):
+    """Every branch this clone can read but <default>: [(name, commit, where, full)], <where> "origin" for one of
+    origin's, "local" for one of this clone's own, "gone" for either where origin had the branch and has it no longer --
+    this clone holds its remote-tracking ref and <asked>, _ask_origin's answer, names no such branch -- "stale" for one
+    of origin's read as this clone last held it, though origin has moved it, and for a ref that is no branch of origin's
+    (_maps_other), of which <asked> says nothing -- and <full> the
+    ref that names it here, None for one origin has that no ref here names. Where origin answered, one of its branches is
+    read at the commit it named, or, where that could not be fetched, at the one this clone's ref holds; else each at the
+    ref's. origin's HEAD and any symbolic ref are left out. _Unread where git cannot list the refs."""
+    sb, prefix = host.sb, {"refs/remotes/origin/": "origin", "refs/heads/": "local"}
+    r = sb.git(root, "for-each-ref", "--format=%(objectname)%00%(refname)%00%(symref)", "refs/heads",
+               "refs/remotes/origin", check=False)
+    if r.returncode != 0:
+        raise _Unread(host.first_line(r, error=True))
+    held = {"origin": {}, "local": {}}
+    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
+        parts = line.split("\0")
+        if len(parts) == 3 and not parts[2]:
+            for p in prefix:  # a ref under neither, refs/remotes/origin itself, is no branch
+                if parts[1].startswith(p):
+                    held[prefix[p]][parts[1][len(p):]] = parts[0]
+    heads = asked.heads if asked else held["origin"]
+    unfetched = set(asked.unfetched) if asked else set()
+    out = []
+    for name, oid in heads.items():
+        here = held["origin"].get(name)
+        if name not in unfetched or here:
+            out.append((name, here if name in unfetched else oid, "stale" if name in unfetched else "origin",
+                        "refs/remotes/origin/" + name if here else None))
+    rest = {n for n in held["origin"] if n not in heads}
+    other = _maps_other(sb, root) if rest else None
+    gone = {n for n in rest if not other("refs/remotes/origin/" + n)}
+    out += [(n, held["origin"][n], "gone" if n in gone else "stale", "refs/remotes/origin/" + n) for n in rest]
+    out += [(n, oid, "gone" if n in gone else "local", "refs/heads/" + n) for n, oid in held["local"].items()]
+    return [b for b in out if b[0] != default and b[0] != "HEAD"]
+
+
+def _inherited(host, root, ref, commit, path):
+    """Whether <commit>, a branch's, holds <path>, which <ref> -- the default branch -- does not, by nothing the branch
+    did: the entry there is the one it was cut with (the commit it shares with <ref> holds the very same), so <ref> has
+    removed it since, or the branch is merged into <ref> (branch-merged). Merging such a branch brings nothing. False
+    where the two share no commit, or git cannot tell; None where they share none in a shallow clone, whose history may
+    stop short of it, so that it cannot be told: the caller's line says so."""
+    sb = host.sb
+
+    def entry(c):
+        r = sb.git(root, "rev-parse", "--verify", "--quiet", _obj(c, path), check=False)
+        return sb.text(r) if r.returncode == 0 else None
+    base = sb.git(root, "merge-base", ref, commit, check=False)
+    if base.returncode != 0:
+        return None if base.returncode == 1 and _is_shallow(host, root) else False
+    cut = entry(sb.text(base))
+    if cut is not None and cut == entry(commit):
+        return True
+    try:
+        return host.branch_merged(root, commit, ref)["merged"]
+    except host.not_run:
+        return False
+
+
+def _carrier(host, root, path, default, ref, partial=False, asked=None):
+    """§3.2's plugin-branch scan: the plugin branch that holds <path>, (name, where, full, commit) as _branches gives
+    one, and whether _inherited could not tell, or None. Each branch of the eleven prefixes is read, origin's and this clone's own, save one that only inherited
+    its copy (_inherited). One whose name is in the safe class comes before one whose name is not, whose name is then
+    None, since no command may hold it; one origin has, or this clone alone, before one origin has no longer; one
+    known to hold it by its own work before one a shallow clone cannot tell of; one
+    origin's ref carries it on before one only a local ref does; then the first by name."""
+    found = []
+    for name, commit, where, full in _branches(host, root, default, asked):
+        if _plugin_prefixed(host, name) and _holds(host, root, commit, path, partial):
+            only = _inherited(host, root, ref, commit, path)
+            if only:
+                continue
+            safe = host.branch_key(name, [])["plugin_branch"]
+            local = full is not None and full.startswith("refs/heads/")
+            found.append(((not safe, where == "gone", only is None, local, name), (name if safe else None, where, full, commit, only is None)))
+    return min(found, key=lambda f: f[0])[1] if found else None
 
 
 def _call(host, root, command, path, prefixes, started, ended, flag):
@@ -430,7 +627,7 @@ def _require_on_main(ctx):
         <form> builds (_stop), and <below> under it -- save where <shown> is given, row C's question, which prints
         nothing yet; the degraded clause last on every row but H."""
         if on_main is None and shown is None:  # built before out changes: a read the form makes may fail (_Unread)
-            ctx.values["<branch>"] = kw.get("branch") or ctx.head
+            ctx.values["<branch>"] = kw.get("branch") or getattr(ctx, "that", None) or ctx.head
             shown = _stop(ctx, row, finding, form or (lambda: []), kw) + list(below)
         out.update(row=row, stopped=on_main is None, on_main=on_main, finding=finding, files=list(files), **kw)
         out["print"] = list(shown or [])
@@ -466,21 +663,60 @@ def _require_on_main(ctx):
         partial = _partial(host, ctx.root)
         if _holds(host, ctx.root, ctx.ref, ctx.path, partial):
             return _on_ref(ctx)
-        carrier = _carrier(host, ctx.root, ctx.path, partial)
+        found = _carrier(host, ctx.root, ctx.path, ctx.default, ctx.ref, partial)
+        asked = _gate_ask(ctx, out, found)
+        if asked:  # origin answered: <default> and the plugin branches read again, as it holds them now
+            if _holds(host, ctx.root, ctx.ref, ctx.path, partial):
+                return _on_ref(ctx)
+            found = _carrier(host, ctx.root, ctx.path, ctx.default, ctx.ref, partial, asked)
     except _Unread as e:  # G: a read failed in a partial clone, or a filter driver applies to the copy (§3.6)
         return _unread(ctx, e)
-    if carrier is None:  # F
+    if found is None:  # F
         return done("F", on_main="absent")
+    carrier, where, full, commit, untold = found
+    late = lines.fill("rom.finding.shallow", ctx.values) if untold else ""
+    if carrier is None:  # E, on a branch whose name no command may hold
+        ctx.values["<commit>"], ctx.that = commit, "that branch"
+        return done("E", lines.fill("rom.finding.e.unnamed", ctx.values) + late, [ctx.path],
+                    form=lambda: _form_unnamed(ctx, where, full))
     on = dict(ctx.values, **{"<branch>": carrier})
+    if where == "gone":  # E, on a branch origin had and has no longer: no pull request can be open from it
+        return done("E", lines.fill("rom.finding.e.gone", on) + late, [ctx.path], branch=carrier,
+                    form=lambda: _form_gone(ctx))
     if ctx.remote != "origin":  # no origin, so no pull request can be open
-        return done("E", lines.fill("rom.finding.e", on), [ctx.path], branch=carrier, form=lambda: _form_de(ctx, "E"))
+        return done("E", lines.fill("rom.finding.e", on) + late, [ctx.path], branch=carrier,
+                    form=lambda: _form_de(ctx, "E"))
     n, checked = _pr(host, ctx.root, carrier)
     if n is not None:
         ctx.values["<n>"] = n
-        return done("D", lines.fill("rom.finding.d", dict(on, **{"<n>": n})), [ctx.path], branch=carrier, pr=n,
+        return done("D", lines.fill("rom.finding.d", dict(on, **{"<n>": n})) + late, [ctx.path], branch=carrier, pr=n,
                     form=lambda: _form_de(ctx, "D"))
-    return done("E", lines.fill("rom.finding.e" if checked else "rom.finding.e.unchecked", on), [ctx.path],
+    return done("E", lines.fill("rom.finding.e" if checked else "rom.finding.e.unchecked", on) + late, [ctx.path],
                 branch=carrier, form=lambda: _form_de(ctx, "E"))
+
+
+def _gate_ask(ctx, out, found):
+    """_ask_origin's answer for a path <default-ref> does not hold, over <default> and the plugin branches, before the
+    gate says that no branch holds it (row F) or names one for landing (rows D and E); None where origin was not asked
+    or did not answer. Not asked with no origin, on a read-only mount, under misrooted from any source, where the run's
+    start could not fetch (its record's offline), or, where this clone finds no branch (<found> None), by a run that has
+    asked before (its record's origin_asked, written here): what came of it stands for the run, as its start's fetch does.
+    Where origin did not answer, or a branch it named could not be fetched, <out> carries §3.6's degraded clause."""
+    rec = ctx.rec or {}
+    if ctx.remote != "origin" or ctx.read_only or rec.get("offline") or _misrooted_of(ctx) is not None:
+        return None
+    if found is None and rec.get("origin_asked"):
+        if rec["origin_asked"] != "answered":
+            out["degraded"] = ctx.lines.PH_T["rom.degraded"]
+        return None
+    with _as_called(ctx):
+        asked = _ask_origin(ctx.host, ctx.root, ctx.default, lambda name: _plugin_prefixed(ctx.host, name))
+    short = asked is None or bool(asked.unfetched)
+    # null where this clone's refs do not hold what origin named, so that the run's next gate asks again
+    _mark(ctx, origin_asked="short" if short else "answered" if asked.kept else None)
+    if short:
+        out["degraded"] = ctx.lines.PH_T["rom.degraded"]
+    return asked
 
 
 def _unread(ctx, e):
@@ -743,7 +979,7 @@ def _refused_over(ctx, r):
     try:
         with _no_lazy_fetch():
             here = (set(_changed(host, root, "HEAD", [])[0])
-                    | _names(host, root, "ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"))
+                    | _names(host, root, "ls-files", "--others", "--full-name", "-z", "--", ":/"))  # an ignored one too
     except (_Unread, host.not_run, OSError):
         return line
     return "%s %s" % (line, ctx.lines.shown_list(sorted(here & said))) if here & said else line
@@ -1212,7 +1448,7 @@ def _form_cdoubleprime(ctx):
     fix += [_cmd(ctx, "rom.stop.cdoubleprime.push"), _say(ctx, "rom.stop.cdoubleprime.protected.say"),
             _cmd(ctx, "rom.stop.cdoubleprime.branch", {"<new-branch>": new}),
             _cmd(ctx, "rom.stop.cdoubleprime.push-new", {"<new-branch>": new})]
-    return fix
+    return fix + _once_merged(ctx)
 
 
 def _form_c(ctx):
@@ -1231,13 +1467,24 @@ def _form_c(ctx):
     return fix + ([_cmd(ctx, "rom.stop.c.pull")] if ctx.remote == "origin" else [])
 
 
+def _once_merged(ctx):
+    """§4.4's *On a read-only specs mount*, after a landing that goes through a pull request: the line that says a run on
+    the mount fetches nothing, then the switch and the pull row C names too (_form_c), without which the re-run meets the same stop, the merge
+    in the forge having changed nothing the mount shows. None off a mount, nor under misrooted, which names no switch or
+    pull."""
+    if not ctx.read_only or _misrooted_of(ctx) is not None:
+        return []
+    return [_say(ctx, "rom.stop.once-merged")] + _form_c(ctx)
+
+
 def _form_de(ctx, row):
     """§4.4's D and E: with origin, the push D's ref test and two lists select -- pushed where origin lacks the branch
     or the local one is ahead alone; on diverged branches the merge of origin's commits first, on <branch>, or in the
     worktree that has it checked out (_held), or, where each worktree that holds it is prunable, on <branch> after the
     prune's line (_held_lines); nothing where the local branch is behind or in sync, or there is none -- then the
-    forge's step; with no origin (E), the switch onto <default> in §3.3's form, the line naming a worktree that holds
-    it before it (_switch, _held_lines), and the merge."""
+    forge's step, and on a read-only mount what follows it (_once_merged); with no origin (E), the switch onto
+    <default> in §3.3's form, the line naming a worktree that holds it before it (_switch, _held_lines), and the
+    merge."""
     if ctx.remote != "origin":
         sw, held = _switch(ctx)
         return _held_lines(ctx, held) + ([sw] if sw else []) + [_cmd(ctx, "rom.stop.e.merge")]
@@ -1264,7 +1511,59 @@ def _form_de(ctx, row):
                 fix += [_cmd(ctx, "rom.stop.d.pull"), _say(ctx, "rom.stop.d.settle"),
                         _cmd(ctx, "rom.stop.push-branch")]
                 fix += [_cmd(ctx, "rom.stop.d.back", {"<the branch the run stands on>": ctx.head})] if away else []
-    return fix + [_say(ctx, "rom.stop.d.forge" if row == "D" else "rom.stop.e.forge")]
+    return fix + [_say(ctx, "rom.stop.d.forge" if row == "D" else "rom.stop.e.forge")] + _once_merged(ctx)
+
+
+def _form_unnamed(ctx, where, full):
+    """§4.4's E for a branch whose name is outside the safe class: how to find it, by its commit, the name in no command
+    -- among this clone's branches where a ref here names it (<full>), else among origin's -- and what to do with it,
+    which for one origin has no longer (<where> gone) is no merge in the forge."""
+    say = "rom.stop.e.unnamed.gone.say" if where == "gone" else "rom.stop.e.unnamed.say"
+    return [_say(ctx, say), _cmd(ctx, "rom.stop.e.unnamed" if full else "rom.stop.e.unnamed.origin")]
+
+
+def _gone(ctx, branch, entry):
+    """What a stop or a line names for <branch>, which origin had and has no longer and which holds <entry> here: ref, the
+    copy the push takes, None where no push is named; ahead, whether the local branch holds commits this clone's copy of
+    origin's lacks, which no command that deletes it may be named beside; and drops, the commands that delete both --
+    none of them where it is ahead, or where HEAD or another worktree stands on it, since git refuses. The push takes the
+    newest copy that holds <entry>: the local branch where it lacks nothing of the other, else the other -- which leaves
+    the local one's own commits here. Where each holds commits the other lacks, or the other, which is ahead, holds no
+    <entry>, no push is named: git moves the remote-tracking ref with a push of the local branch, and what that ref
+    alone held would be on no ref."""
+    sb, root = ctx.sb, ctx.root
+    mine, theirs = "refs/heads/" + branch, "refs/remotes/origin/" + branch
+    here, there = sb.rev(root, mine), sb.rev(root, theirs)
+
+    def lacks(a, b):  # whether <a> holds commits <b> lacks; where git cannot tell, it is taken to
+        return sb.git(root, "merge-base", "--is-ancestor", a, b, check=False).returncode != 0
+
+    def holds(c):
+        return c is not None and sb.git(root, "rev-parse", "--verify", "--quiet", _obj(c, entry), check=False).returncode == 0
+    both = here is not None and there is not None and here != there
+    ahead = both and lacks(here, there)
+    behind = both and lacks(there, here)
+    stands = here is not None and (ctx.head == branch or _held(ctx, branch) is not None)
+    drops = [] if ahead or stands else [_cmd(ctx, tid, {"<branch>": branch}) for tid, at in (
+        ("rom.stop.e.gone.local", here), ("rom.stop.e.gone.tracking", there)) if at is not None]
+    ref = (None if ahead and behind else mine if here is not None and not behind and holds(here)
+           else theirs if holds(there) else None)
+    return types.SimpleNamespace(ref=ref, ahead=ahead, drops=drops)
+
+
+def _form_gone(ctx):
+    """§4.4's E for a branch origin has no longer: the push that brings it back and the forge's step, then, for a branch
+    dropped on purpose, the commands that delete this clone's copies, or what the local one holds that they would lose;
+    where no push is named (_gone), that alone and what to do first."""
+    g = _gone(ctx, ctx.values["<branch>"], ctx.path)
+    look = _cmd(ctx, "rom.stop.e.gone.look")
+    if g.ref is None:
+        return [_say(ctx, "rom.stop.e.gone.apart"), look]
+    fix = [_say(ctx, "rom.stop.e.gone.say"), _cmd(ctx, "rom.stop.e.gone.push", {"<ref>": g.ref}),
+           _say(ctx, "rom.stop.e.forge")]
+    if g.ahead:
+        return fix + [_say(ctx, "rom.stop.e.gone.look.say"), look]
+    return fix + ([_say(ctx, "rom.stop.e.gone.drop.say")] + g.drops if g.drops else [])
 
 
 # --- phase-handoff §6's branch-check: behind (§6.1), reuse (§6.2), and §6.2's switch -------------------------------
@@ -1838,7 +2137,7 @@ def _loc_carrier(ctx, commit, folder):
     """addressing §4's carrier of <folder>, relative to SPECS_PATH, on the commit <commit>, read as the resolution
     program reads one: the first of its top-level regular files named in §2's class (host.in_class), in byte-wise order
     of name, then brd/brd-inventory.md, whose frontmatter holds a kind: of brd, prd or epic and a key: §1's grammar
-    holds (host.key_re) -- (kind, key), or None. The files are listed off the commit's tree and each read with git
+    holds (host.key_re) -- (kind, key, the file's name), or None. The files are listed off the commit's tree and each read with git
     cat-file -p '<commit>:./<folder>/<file>'; a listing or a file listed that cannot be read is _Unread, never a folder
     with no carrier, since that file may be the carrier."""
     host = ctx.host
@@ -1854,7 +2153,7 @@ def _loc_carrier(ctx, commit, folder):
             raise _Unread(host.first_line(r, error=True))
         f = _loc_frontmatter(r.stdout)
         if f.get("kind") in ("brd", "prd", "epic") and host.key_re.fullmatch(f.get("key", "")):
-            return f["kind"], f["key"]
+            return f["kind"], f["key"], name
     return None
 
 
@@ -1868,8 +2167,16 @@ def _loc_find(ctx, commit):
     <KEY>- or <KEY>_ names, the top level first and one level inside only where the top level kept none; a candidate
     survives where its carrier (_loc_carrier) asserts the key -- and, given a kind, that kind -- or, on §5's fallback
     alone, where it has none. So the key is compared as a member of the set of keys the carriers assert, never matched
-    against a name. _Unread where the listing or a candidate's carrier cannot be read."""
+    against a name. _Unread where the listing or a candidate's carrier cannot be read. Where the call was given a path
+    in place of a key (ctx.path), that path, where the commit's tree holds a file there. The folder comes with the entry
+    its key stands on, (folder, entry): its carrier -- itself where it has none -- or the path."""
     sb, key, kind = ctx.sb, ctx.key, ctx.kind
+    if ctx.path is not None:
+        r = sb.git(ctx.root, "ls-tree", "-z", commit, "--", _spec(ctx.path), check=False)
+        if r.returncode != 0:
+            raise _Unread(ctx.host.first_line(r, error=True))
+        file = any(x.partition("\t")[0].split(" ")[1:2] == ["blob"] for x in sb.nul_list(r))
+        return (ctx.path, ctx.path) if file else None
     r = sb.git(ctx.root, "ls-tree", "-r", "-d", "-z", "--name-only", commit, "--", ":(literal)./specifications/",
                check=False)
     if r.returncode != 0:
@@ -1888,7 +2195,7 @@ def _loc_find(ctx, commit):
     def keep(rel, missing_ok):
         c = _loc_carrier(ctx, commit, rel)
         if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):
-            found.append(rel)
+            found.append((rel, rel if c is None else "%s/%s" % (rel, c[2])))
 
     for rel, name, depth in walk:
         if "-%s-" % key in name:
@@ -1905,28 +2212,23 @@ def _loc_find(ctx, commit):
 
 
 def _loc_refs(ctx):
-    """The branches locate reads after HEAD, the local <default> and <default-ref>: every ref under refs/heads/ and
-    refs/remotes/origin/ but those two, origin's HEAD and any symbolic one -- [(shown, commit, name)], newest commit
-    first, a remote-tracking ref before a local one of the same date, then by name. <shown> is origin/<name> for a
-    remote-tracking ref, <name> for a local one. _Unread where git cannot list them."""
+    """The branches locate reads after HEAD, the local <default> and <default-ref>, every one but <default> (_branches),
+    as origin holds them where it was asked: [(shown, commit, name, where, full)], newest commit first, a branch origin
+    has no longer after every other, one of origin's before a local one of the same date, then by name. <shown> is
+    origin/<name> where origin's ref names it, <name> for a local one. _Unread where git cannot list them."""
     sb = ctx.sb
-    r = sb.git(ctx.root, "for-each-ref", "--format=%(objectname)%00%(committerdate:unix)%00%(refname)%00%(symref)",
-               "refs/heads", "refs/remotes/origin", check=False)
-    if r.returncode != 0:
+    got = _branches(ctx.host, ctx.root, ctx.default, ctx.asked)
+    r = sb.git(ctx.root, "rev-list", "--no-walk=unsorted", "--timestamp", "--stdin", check=False,
+               data="".join(b[1] + "\n" for b in got).encode()) if got else None
+    if r is not None and r.returncode != 0:
         raise _Unread(ctx.host.first_line(r, error=True))
-    skip = {"refs/heads/" + ctx.default, "refs/remotes/origin/" + ctx.default, "refs/remotes/origin/HEAD"}
+    when = {oid: int(t) for t, oid in (x.split(" ") for x in sb.text(r).split("\n") if x)} if got else {}
     out = []
-    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
-        parts = line.split("\0")
-        if len(parts) != 4 or parts[3] or parts[2] in skip:
-            continue
-        oid, when, ref = parts[0], parts[1], parts[2]
-        remote = ref.startswith("refs/remotes/origin/")
-        name = ref[len("refs/remotes/origin/"):] if remote else ref[len("refs/heads/"):]
-        out.append((-int(when) if when.isdigit() else 0, 0 if remote else 1, _loc_bytes(name),
-                    ("origin/" + name) if remote else name, oid, name))
-    out.sort(key=lambda x: x[:3])
-    return [(shown, oid, name) for _, _, _, shown, oid, name in out]
+    for name, oid, where, full in got:
+        local = full is not None and full.startswith("refs/heads/")
+        out.append(((where == "gone", -when.get(oid, 0), local, _loc_bytes(name)),
+                    (name if local else "origin/" + name, oid, name, where, full)))
+    return [b for _, b in sorted(out, key=lambda x: x[0])]
 
 
 def _loc_runs(ctx):
@@ -2015,25 +2317,78 @@ def _loc_move(ctx, here, shown):
     return lead + warn + lifted + named + [text]
 
 
+def _loc_branch_line(ctx, tid, values, far=False, untold=False):
+    """loc.branch, loc.branch.mount or one of loc.branch.gone's: its two brackets that hold no placeholder kept where
+    origin did not say what the branch holds now (<far>) and where a shallow clone cannot tell whether <default> has
+    removed the folder since the branch was cut (<untold>), else dropped, before the rest is rendered."""
+    t = ctx.lines.PH_T[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
+    for seg, keep in ((_LOC_FAR, far), (_LOC_SHALLOW, untold)):
+        t = t.replace(seg, seg[1:-1] if keep else "")
+    return ctx.lines.fill(t, dict({"<default>": ctx.default, "<SPECS_PATH>": WRITABLE if ctx.read_only else ctx.root},
+                                  **values))
+
+
+_LOC_FAR = "[ (as far as this clone knows)]"
+_LOC_SHALLOW = "[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]"
+
+
+def _loc_gone(ctx, shown, name, entry, untold):
+    """The line for a folder on a branch origin has no longer, <entry> what it is read by there: the push that brings it
+    back, then the commands that delete this clone's copies, or the look at what the local one holds beside the other;
+    or, where no push is named (_gone), the look and what to do first -- and in words alone where its name is outside
+    the safe class, which no command may hold."""
+    lines = ctx.lines
+    v = {"<folder>": shown, "<branch>": lines.Shown(lines.shown_path(name))}
+    if not ctx.host.safe_branch(name):
+        return _loc_branch_line(ctx, "loc.branch.gone.unnamed", v, untold=untold)
+    g = _gone(ctx, name, entry)
+    look = lines.AsIs(_cmd(ctx, "rom.stop.e.gone.look", {"<branch>": name}).text)
+    if g.ref is None:
+        return _loc_branch_line(ctx, "loc.branch.gone.apart", dict(v, **{"<the look>": look}), untold=untold)
+    v.update({"<the push>": lines.AsIs(_cmd(ctx, "rom.stop.e.gone.push", {"<ref>": g.ref, "<branch>": name}).text),
+              "<the delete>": lines.AsIs(", then ".join(x.text for x in g.drops)) if g.drops else None,
+              "<the look>": look if g.ahead else None})
+    return _loc_branch_line(ctx, "loc.branch.gone", v, untold=untold)
+
+
+def _loc_what(ctx):
+    """What locate looks for, as its lines say it: a folder for the key, of the kind given, or the path."""
+    lines = ctx.lines
+    if ctx.path is not None:
+        return lines.Shown(lines.shown_path(ctx.path))
+    return lines.AsIs("a folder for %s%s" % (ctx.key, " of kind %s" % ctx.kind if ctx.kind else ""))
+
+
 def _loc_none(ctx, out, unread):
     """The print of a where: none line: loc.unread where a ref was unread (<unread>, [(shown, git's first line)]), else
-    loc.none, or loc.none.no-origin with no origin; under misrooted a line that names a command keeps its first
+    loc.unfetched where origin named a branch this clone could not fetch (each in unread too, as origin/<name>), else
+    loc.none where origin was asked, loc.none.unasked where it was not or did not answer, or loc.none.no-origin with no
+    origin; under misrooted a line that names a command keeps its first
     sentence and takes loc.misrooted in place of the rest; on a read-only mount, one that names a command stands under
-    the read-only line."""
+    the read-only line. A call for a run that creates what it does not find (ctx.create) prints nothing where nothing is
+    left to say: every branch read, or no origin to ask."""
     lines = ctx.lines
-    v = {"<K>": ctx.key, "<kind>": ctx.kind,
-         "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
+    unfetched = list(ctx.asked.unfetched) if ctx.asked else []
+    v = {"<what>": _loc_what(ctx), "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
+    out["unread"] = [s for s, _ in unread] + ["origin/" + n for n in unfetched]
     if unread:
-        out["unread"] = [s for s, _ in unread]
         v.update({"<ref list>": lines.Shown(", ".join(lines.shown_path(s) for s, _ in unread)),
                   "<git's first line>": unread[0][1]})
         tid = "loc.unread"
+    elif unfetched:
+        v.update({"<n>": len(unfetched), "<branch>": lines.Shown(lines.shown_path(unfetched[0]))})
+        tid = "loc.unfetched"
+    elif ctx.remote != "origin":
+        tid = "loc.none.no-origin"
     else:
-        tid = "loc.none" if ctx.remote == "origin" else "loc.none.no-origin"
-    if tid != "loc.none.no-origin" and ctx.misrooted is not None:
-        out["print"] = [_render(ctx, tid + ".found", v) + " " + lines.PH_T["loc.misrooted"]]
+        tid = "loc.none" if ctx.asked else "loc.none.unasked"
+    if ctx.create and tid in ("loc.none", "loc.none.no-origin"):
+        return out
+    if tid in ("loc.none.unasked", "loc.unread") and ctx.misrooted is not None:
+        goes_on = ctx.create and tid == "loc.none.unasked"  # nothing was found, so the run that creates it does
+        out["print"] = [_render(ctx, tid + ".found", v) + " " + lines.PH_T["loc.misrooted" + ".create" * goes_on]]
     else:
-        lead = ctx.read_only and tid != "loc.none.no-origin"
+        lead = ctx.read_only and tid in ("loc.none.unasked", "loc.unread")
         out["print"] = ([lines.PH_T["rom.stop.read-only"]] if lead else []) + [_render(ctx, tid, v)]
     return out
 
@@ -2042,12 +2397,15 @@ def _locate(ctx, out):
     """The refs in their order, the first whose tree holds the folder deciding (_loc_find): HEAD's commit (loc.head);
     the local <default>, where origin exists and HEAD is not on it (loc.default.here); <default-ref> (_loc_move --
     loc.default.here where there is no origin, <default-ref> then being the local <default>); then every other branch
-    (_loc_refs, read only once those three hold nothing; loc.branch). A ref read once per commit. A ref that cannot be
+    (_loc_refs, read only once those three hold nothing; loc.branch, loc.branch.mount on a read-only mount,
+    or _loc_gone for one origin has no longer), save one
+    that only inherited what is looked for (_inherited), which is passed over, as a local <default> behind
+    <default-ref> is where <default-ref> removed it. A ref read once per commit. A ref that cannot be
     read is unread: HEAD, the local <default> or <default-ref> ends the search there, since a later ref's line would
     assert what it could not read; any other is passed over, and a listing of the others that fails is unread as
     "the other branches". Where none holds it: _loc_none."""
     sb, root, lines = ctx.sb, ctx.root, ctx.lines
-    seen, unread = {}, []
+    seen, unread, untold = {}, [], []
     steps = [("HEAD", sb.rev(root, "HEAD"), "head", None)]
     if ctx.remote == "origin":
         if ctx.head != ctx.default:
@@ -2065,15 +2423,33 @@ def _locate(ctx, out):
                     seen[commit] = (_loc_find(ctx, commit), None)
                 except _Unread as e:
                     seen[commit] = (None, str(e))
-            folder, failed = seen[commit]
+            held, failed = seen[commit]
             if failed is not None:
                 unread.append((shown, failed))
                 if kind != "branch":
                     return None, True
                 continue
-            if folder is not None:
-                return (kind, folder, name), False
-        return None, False
+            only = held is not None and kind in ("here", "branch") and only_inherited(commit, held[1])
+            if held is not None and not only:
+                hit = (kind, held[0], name and (*name, only is None, held[1]))
+                if kind != "branch" or only is not None:
+                    return hit, False
+                untold.append(hit)  # named only where no branch known to hold it by its own work is found
+        return (untold[0] if untold else None), False
+
+    def only_inherited(commit, entry):
+        """_inherited, for a branch <default-ref> does not hold the folder beside: where it holds it too, or cannot be
+        read, the branch's line stands. Read of the carrier, <entry>, and not of the folder: a branch that added files to
+        a folder <default> removed, a session branch say, brings no folder back for the key when it is merged."""
+        tip = sb.rev(root, ctx.ref)
+        if tip is None or tip == commit:
+            return False
+        if tip not in seen:
+            try:
+                seen[tip] = (_loc_find(ctx, tip), None)
+            except _Unread as e:
+                seen[tip] = (None, str(e))
+        return _inherited(ctx.host, root, ctx.ref, commit, entry) if seen[tip] == (None, None) else False
 
     hit, blocked = search(steps)
     if hit is None and not blocked:
@@ -2082,7 +2458,7 @@ def _locate(ctx, out):
         except _Unread as e:
             unread.append(("the other branches", str(e)))
         else:
-            hit, blocked = search([(shown, oid, "branch", name) for shown, oid, name in others])
+            hit, blocked = search([(shown, oid, "branch", (name, where, full)) for shown, oid, name, where, full in others])
     if hit is None:
         return _loc_none(ctx, out, unread)
     kind, folder, name = hit
@@ -2090,23 +2466,34 @@ def _locate(ctx, out):
     out["folder"] = folder
     if kind == "head":
         out.update(where="head", branch=ctx.head, print=[lines.fill("loc.head", {"<folder>": sh})])
+    elif kind == "branch" and name[1] == "gone":
+        out.update(where="branch", branch=name[0], print=[_loc_gone(ctx, sh, name[0], name[4], name[3])])
     elif kind == "branch":
+        name, at, _, late, _ = name
         n = _pr(ctx.host, root, name)[0] if ctx.remote == "origin" else None
-        seg = "[ (as far as this clone knows)]"
-        t = lines.PH_T["loc.branch"].replace(seg, seg[1:-1])
-        out.update(where="branch", branch=name, pr=n, print=[lines.fill(t, {
-            "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n, "<default>": ctx.default})])
+        # on a mount the merge alone changes nothing the next run reads, so the move that run cannot make is named
+        mount = ctx.read_only and ctx.remote == "origin" and ctx.misrooted is None
+        sw, held = _switch(ctx) if mount else (None, None)
+        mount = mount and sw is not None
+        out.update(where="branch", branch=name, pr=n, print=[lines.PH_T["rom.stop.read-only"]] * mount + [
+            line.text for line in (_held_lines(ctx, held) if mount else [])] + [_loc_branch_line(
+                ctx, "loc.branch.mount" if mount else "loc.branch", {
+                    "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n,
+                    "<the switch>": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == "stale", late)])
     else:
         out.update(where="default", print=_loc_move(ctx, kind == "here", sh))
     return out
 
 
-def locate(host, root, command, key, kind=None, fetch=True, started=None, misrooted_notice=None):
+def locate(host, root, command, key, kind=None, fetch=True, started=None, misrooted_notice=None, path=None,
+           create=False):
     """workflows-core:addressing §3's *A not-found stop looks on the refs first*, for the not-found stop of <command> on
     the key <key>, of the kind <kind> where the stop knows one: where the folder is, on the refs of the specs tree at
     <root> (SPECS_PATH as set, "" meaning unset), and the one line to print. A tree that is no git repository, or an
-    unset SPECS_PATH, reads nothing and prints nothing. Otherwise <default> is fetched from origin first, capped at 60 s
-    (host.resolve_default) -- not with <fetch> false, with no origin, on a read-only mount, or under misrooted from any
+    unset SPECS_PATH, reads nothing and prints nothing. With <path>, a file relative to that root, it is that file it looks
+    for, in place of a key's folder; <create> says that the run creates what is not found, and leaves a look that read
+    everything and found nothing unprinted (_loc_none). Otherwise origin is asked first which branches it has, and
+    what this clone lacks of them is fetched (_ask_origin) -- not with <fetch> false, with no origin, on a read-only mount, or under misrooted from any
     source (_misrooted: the record <started> names, <misrooted_notice>, or that record's Environment: line) -- and that
     fetch is all it writes; then every read runs with GIT_NO_LAZY_FETCH=1 (_locate), and none ends the call: a read that
     fails is reported in what it prints (_locate's unread refs, _loc_move's lines), and a git failure no read names,
@@ -2116,7 +2503,8 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     without it -- nor where it names none, the call then reading as one given none, loc.started-none opening its print
     (addressing §3's *What it reads*). Returns {where, folder, branch, pr, fetched, unread, print}: where head, default,
     branch or none; folder the folder relative to SPECS_PATH; branch HEAD's on head, the branch's on branch; pr the pull
-    request gh found open from it; fetched whether the fetch ran and succeeded; unread the refs it could not read; print
+    request gh found open from it; fetched whether origin answered and this clone holds all its branches named; unread
+    the refs it could not read, a branch it could not fetch among them; print
     the lines to print, in order."""
     out = {"where": "none", "folder": None, "branch": None, "pr": None, "fetched": False, "unread": [], "print": []}
     g = host.gate(root, notices=False)
@@ -2131,15 +2519,17 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     read_only = g["state"] == "read-only"
     notice = _misrooted(host, root, rec, misrooted_notice)
     want = bool(fetch) and not read_only and notice is None
-    d = host.resolve_default(root, want)
+    d = host.resolve_default(root, False)
     if d["default"] is None:
         raise host.not_run("no default branch: origin/HEAD, main and master name none, and HEAD is on no branch a "
                            "command may name")
-    out["fetched"] = want and d["remote"] == "origin" and not d["offline"]
+    asked = _ask_origin(host, root, d["default"]) if want and d["remote"] == "origin" else None
+    out["fetched"] = asked is not None and not asked.unfetched
     head = host.head_branch(root)
     ctx = types.SimpleNamespace(
         host=host, sb=host.sb, lines=host.lines, root=root, top=g["top"], read_only=read_only, command=command,
-        started=started, rec=rec, misrooted=notice, key=key, kind=kind, head=head, default=d["default"],
+        started=started, rec=rec, misrooted=notice, key=key, kind=kind, path=path, create=create, asked=asked, head=head,
+        default=d["default"],
         ref=d["default_ref"], remote=d["remote"], notes=[],
         values={"<default>": d["default"], "<default-ref>": d["default_ref"], "<branch>": head, "<command>": command})
     with _no_lazy_fetch():

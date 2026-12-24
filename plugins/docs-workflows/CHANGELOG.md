@@ -5,6 +5,52 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.61.2] — 2026-12-24
+
+Pages only; no run changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- The pages of `/document` and `/release-notes` say in which form a conformance record has to give its date, `YYYY-MM-DD`, to be read (review of the shared files).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+
+## [1.61.1] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `drift-compare.py`, `key-discovery.py` and `git-read.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test deleted or copied the repository. The self-tests' git no longer starts that clean-up; nor does the self-test of `backlog-lines.py` or `tree-snapshot.py`.
+
+## [1.61.0] — 2026-12-24
+
+With `workflows-core` 1.134.0 or later; nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and nothing left out by `--filter`, a run answers as before.
+
+**None of this has been run live on a real project.** Each command's calls were taken out of its text and run on scratch repositories, with no agent taking part.
+
+### Changed
+
+- **SECURITY: the commands, `docs-auditor`, `docs-audit-reviewer` and `diff-summarizer` read your documentation repository, your specs repository and your code clones without running any program the repository's `.git/config` names**: a file-system monitor, a filter, an external diff, a hook, gpg, or the helper of a partial clone's remote. Until now only the bundled scripts did. Commits, pushes, pulls, fetches and switches are ordinary git, with your hooks and filters, so go on reading the `.git/config` of a repository that came with one before you work in it.
+- **What git could not read never counts as a clean folder, as a file that is not there or as nothing to commit.** The run stops and names it, or says so where it only reports it. `/docs-verify` and `/docs-capture` keep the answers you gave: they go on to the commit where git cannot tell whether there is anything to commit.
+- **In a partial clone of the specs repository (`git clone --filter=…`), `/document` and `/release-notes` fetch once, on purpose**: every version of the documents in the PRD's top folder, for at most a minute. What came stays, and a later run goes on from there. Until now git fetched file by file as the run read, with no limit. Where the fetch does not finish, the run says so in one line, and names each document it could not read.
+- **In a partial clone of your code, the change summaries fetch the files a change touches**, by their ids and for at most a minute a change. In a clone made with `--filter=tree:0`, which lacks the folders too, an older change is listed as not read, with the command that completes the clone; until now git fetched what it needed, with no limit. `/docs-audit` fetches nothing there: a part of the product with a file the clone lacks is reported as unresolved, with that command.
+- **A file git-lfs or another filter covers is listed as changed only where something wrote it since git last looked at it**, and the question or the stop then says that it may hold nothing new, and that your own `git status` settles it.
+- **`/docs-verify` refuses a page that a filter such as git-lfs or git-crypt covers.** It holds a page to the version git would store, and no longer runs the filter to compute it. Keep pages out of such a filter.
+
+### Fixed
+
+- **SECURITY: the text of a pull request is written to its file without a shell.** The step said only that it is written there. A run that took a shell command ending at a fixed word would have run whatever followed that word in the text, which holds words of other people.
+- **A pull stopped by the run's own redaction of the docs profile settles itself in a partial clone too**, where `origin` already holds the same redacted profile. It compares the two without the file's text.
+- **`/docs-profile` says that it could not read a page**, in place of counting it as one too large to read, where a partial clone lacks it.
+## [1.60.1] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
+
 ## [1.60.0] — 2026-12-24
 
 With `workflows-core` 1.134.2, which changes texts alone. **Update this plugin on every machine that works on your documentation repository.** An older version leaves nothing in the backlog that makes git stop where two people moved one page, and takes a *What's new* page of this version for one that somebody has edited. On a read-only specs folder, `/release-notes` also needs `workflows-core` 1.134.0 or later to see that a branch has been merged.

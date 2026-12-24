@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.0 — 2026-12-24
+
+### Security
+
+- **SECURITY: a file name or a branch name from a pull request can no longer run as a command** in `/prose-review-pr`, `/prose-review-docs` or the checker (Q1-5, Q1-10).
+- **SECURITY: `/prose-review-pr`'s diffs run no file-system monitor the repository's configuration names** (review of Q1).
+
+### Changed
+
+- **`/prose-review-pr` reviews the pull request's own files.** It read the files of whatever branch you had checked out, so it missed what the pull request added and reported what it had removed. You need not check the branch out, and your checkout is not touched. It offers fixes only for files your checkout holds exactly as reviewed (Q1-1).
+- **`/prose-review-pr` finds a pull request by its number on GitHub, GitLab and Bitbucket Server**, open or merged, a fork's included. The report says which commit it read, what it compared it with, and whether a fetch failed (Q1-2, Q1-7).
+- **Gendered language is now always MAJOR**, so `/create-prd`, `/update-prd`, `/epics`, `/document`, `/docs-write` and `/docs-verify` fix it. A third of the rules had no severity; every other one is MINOR, or NIT for an Epic, a PRD or an ARD (Q1-11).
+- "just", "simply" and the like are reported under one rule, so each command that applies fixes now always takes them out (Q1-12).
+
+### Fixed
+
+- `/prose-review-pr` works from a subfolder and with names outside ASCII, and uses a Vale configuration in a subfolder (Q1-6, Q1-13).
+- `/prose-review-docs` reviews a folder whose own path holds `build`, `dist` or `vendor`, and says when it leaves a file out (Q1-9, Q1-10).
+- `/prose-review-docs` checks each repository's files under that repository's rules, and `--severity` holds for Vale's findings too (Q1-21, Q1-14).
+- `/prose-review-docs --fix` checks again under the same rules, and counts what is left in every file (Q1-8).
+- `/prose-style-refresh` reads a long page to its end. A dry run creates and saves nothing, and `mode: replace` writes no file for a subject your source does not cover (Q1-16, Q1-17, Q1-18).
+- A `README.md` in your rules folder is never read as rules (Q1-19).
+- The bundled rules no longer contradict each other on `>` between navigation steps, and two examples of `## Allowed` say what the entry does (Q1-20, Q1-22, Q1-29).
+
 ## 0.8.10 — 2026-12-24
 
 ### Security

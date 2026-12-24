@@ -35,7 +35,7 @@ reaches no one. That is why this agent runs on Opus, and why the image rules bel
 source_path:  <absolute path to the customer's document under <BRD-dir>/brd/source/>
 appendices:                        # every markdown file /brd-intake Phase 2 copied, in capture order
   - <absolute path under <BRD-dir>/brd/source/ or <BRD-dir>/brd/source-external/>
-figures_path: <absolute path to the caller's copy of <BRD-dir>/brd/brd-figures.md, every section's *Rows* line removed — omitted when no figures file exists>
+figures_path: <absolute path to the caller's copy of <BRD-dir>/brd/brd-figures.md, its counts line and every section's *Rows* line removed — omitted when no figures file exists>
 result_path:  <absolute path of the file this agent writes its whole result to (Output)>
 ```
 

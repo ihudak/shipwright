@@ -125,7 +125,7 @@ def _write_text(path, text):
 def _git(cwd, *args):
     if args[0] in ("config", "init"):
         _open.cache_clear()  # what a run never does to the repository it reads
-    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", *args],
+    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", "-c", "maintenance.auto=false", *args],
                           cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
@@ -1073,7 +1073,7 @@ def case_a_ref_that_names_no_commit_cannot_run(tmp):
 
 
 def _git_in(cwd, data, *args):
-    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", *args],
+    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", "-c", "maintenance.auto=false", *args],
                           cwd=cwd, check=True, capture_output=True, input=data).stdout
 
 
@@ -1496,6 +1496,8 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
         _git(top, "config", "filter.up.clean", "tr a-z A-Z")
         if state.endswith("before the filter covered it"):
             _commit(top)
+            os.utime(path, (5, 5))
+            _git(top, "update-index", "-q", "--refresh")  # older than the index, or git stores it again, through the filter
         _put(os.path.join(top, ".gitattributes"), "prd.md filter=up\n*.yml filter=up\n")
         if state == "a link, as committed":  # the index holds the id of where it points, never the content's
             os.rename(path, path + ".real")
@@ -1521,6 +1523,7 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
             os.symlink(os.path.basename(path) + ".real", path)
         key, seen = (PROFILE_TOKEN if name == PROFILE_REL else "prd.md"), os.path.isfile(path)
         real = _git(specs, "hash-object", "--", name).strip() if seen else None
+        assert state != states[-1] or _git(specs, "rev-parse", ":./" + name).strip() != real, "the filter stored it"
         try:
             got = {p: e[0] for p, e in parse(record(specs, folder, None, []), umbrella=False)["entries"].items()}
         except Unrunnable as e:
@@ -1530,9 +1533,9 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
         if name != PROFILE_REL and state != "a link, as committed":
             out = land(specs, folder, None, [], head, os.path.join(tmp, "into"))
             differs = [] if state in ("as committed", "touched", "written back", "not tracked") else [name]
-            unread = [name] if state in ("touched", states[-1], "edited", "written back", "not tracked") else []
-            if state == "assumed unchanged":  # git is told not to look, and says what the index holds
-                differs = []
+            unread = [name] if state in ("touched", "edited", "written back", "not tracked") else []
+            if state in ("assumed unchanged", states[-1]):  # git is told not to look, and says what the index holds; and
+                differs = []  # there the commit holds the very bytes of the working copy
             assert out["unread"] == unread and out["differs"] == [p for p in differs if p not in unread], (below, state, out)
 
 

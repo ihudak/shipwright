@@ -1,7 +1,7 @@
 # /prd-ground
 
 Grounding workflow serving both routes into a PRD, its route detected from the resolved folder and
-never declared. Pins every mounted repository to a verified commit, grounds every claim in the
+never declared. Pins every repository you name to a verified commit, grounds every claim in the
 resolved folder's own claim list against code (`code-grounder`, Opus) and an exported design frame set
 (`design-grounder`, Opus), independently re-derives every live finding — blind, then compared, in batches (`grounding-verifier`, Opus) — each frontmatter-pinned, no override unless `--enforce-model` enforces one — and, on
 the BRD route, assigns each finding a `current` / `will-change` horizon against declared
@@ -72,15 +72,20 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   level it bounds (three), because a root or an Epic has to resolve before it can be refused by
   name; format-validated only, never checked against a tracker. **Only a slice or an idea-route PRD
   folder is ground**: a resolved `BRD-` root stops with `PRD_GROUND_ROOT_LEVEL`, naming
-  [`/brd-split`](brd-split.md) as the way to carve one; a resolved `EPIC-` folder stops with
+  the slices it is carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has
+  none; a resolved `EPIC-` folder stops with
   `PRD_GROUND_EPIC_LEVEL`, naming the PRD folder it sits in — or, where that folder is a slice whose
   `brd-link.md` names no `parent:`, stops with `PRD_GROUND_BRD_LINK_NO_PARENT` on that slice instead.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `PRD_GROUND_TWO_ADDRESSES`.
 - **`--repos <name>[,<name>…]`** (optional) — the repositories to ground against, as one
   comma-separated token — a slug, or an absolute path to a clone — so the run asks nothing about
-  them; without it the run lists the clones under `$REPOS_PATH` as candidates and asks — all but
+  them, a repository named twice being ground once, at the first clone given; without it the run lists the clones under `$REPOS_PATH` as candidates and asks — all but
   the specs repository and the documentation root, which are no code, though either may still be
-  named. It asks on every run not given this flag, a re-run included — save a run that resumes,
+  named. The list holds one clone for each repository, two clones being one repository only where
+  their `origin` is the same: where you have a second clone or a worktree, it names the clone the run
+  would ground and, beside it, the others as not ground unless you type their path instead. One run
+  grounds one repository of a name: where two share one — an `api` in each of two organisations — the
+  list shows both, the run offers no *all*, and it asks which one you mean wherever you name it. It asks on every run not given this flag, a re-run included — save a run that resumes,
   which takes the answer it recorded itself while the question it would ask, with its list of
   clones, is unchanged ([Stopping and resuming](#stopping-and-resuming)); where the folder's
   `grounding/baselines.md` records some of the clones listed, but not all, it offers those first, as
@@ -94,7 +99,7 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   given, typed by hand included, it must name the slice's own parent, and on the idea route, which
   has no parent, it always stops — both with `PRD_GROUND_NOT_FROM_SPLIT`. It changes nothing else.
 - **`--depends-on <BRD-KEY>`** (optional, repeatable, **BRD route only**) — declares a prerequisite
-  BRD. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
+  BRD; the slice's own key is dropped with a warning. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
   prerequisite contributes a `will-change` horizon only through its **frozen** decisions, and frozen
   is a field test rather than a judgement — `status: decided` in that BRD's own register, never a record
   that merely reads as settled. The register, and the round records that tell a torn write, are read
@@ -126,9 +131,11 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   repositories are still resolved and still pinned, because a design finding that reconciles
   against code is pinned to the commit of the code finding it cites. Documentation grounding and the
   derivation matrix are off under this mode — both are written into the file it holds read-only —
-  and the run refuses outright when combined with `--no-design` (nothing left to ground), with
-  `--rebaseline` (which rewrites code findings by id), with an explicit `--derivation-matrix`, or
-  against a folder with no verified code grounding to build on.
+  and the run refuses outright when combined with `--no-design` (nothing left to ground,
+  `PRD_GROUND_NOTHING_TO_GROUND`), with `--rebaseline` (which rewrites code findings by id,
+  `PRD_GROUND_NO_CODE_REBASELINE`), with an explicit `--derivation-matrix`
+  (`PRD_GROUND_NO_CODE_MATRIX`), or against a folder with no verified code grounding to build on
+  (`PRD_GROUND_NO_CODE_UNGROUNDED`).
 - **`--no-design`** (optional) — skip the `design-grounder` pass even when an exported frame set
   is present. Frame sets live in the resolved folder's reserved **design/** subdirectory, one
   subdirectory per set — images plus an index file naming what each frame depicts, which
@@ -177,11 +184,12 @@ per repository — or, where a repository has more than 30 claims to answer, one
 `code-grounder` instance has returned — its fourth reconciliation class cites a `[CG#n]` — frontmatter-pinned to Opus, no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one), and
 `grounding-verifier` (Phase 7, two dispatches per batch of up to 25 findings — a blind `mode: derive`, then `mode: compare` — frontmatter-pinned to Opus — no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one) — plus `workflows-core:impl-maintenance` (Phase 11, session lessons-learned, also read-only: it reads the session handoff and suggests, writing nothing — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`). In the specs tree, each grounder and the verifier reads only what its dispatch names — `code-grounder` nothing outside its repository, `design-grounder` and the verifier nothing outside the frame set they are handed — so none of them reads any folder's grounding, the one its run grounds or another. The claim list reaches `design-grounder`, and the verifier on a batch of design findings, as claim-list files, each holding at most 100 requirements, by id and text — in the run's folder, or, where no folder is kept, as temporary files in the session's scratchpad, or in the system's temporary directory where the session has none — and `code-grounder` as its own claims, copied from those files. The code findings reach `design-grounder` the same way, as files it searches rather than reads whole: this run's, one file for each of Phase 5's `code-grounder` dispatches, holding that dispatch's findings' ids, requirements, verdicts, evidence and commits — or, under `--no-code`, those on file, at most 30 to a file — every design dispatch but a frame-only one attaching them all; no verifier dispatch is handed them. And the result file, and the temporary file `code-grounder` and `grounding-verifier` write it through, are the only files those three write: none in the session's scratchpad or anywhere else, not even one they remove before replying; where no run folder is kept they write none, and return their results in their reply.
 
-**Each grounding file records its lineage**: the exact version (git blob id) of what it was built from — the slice's `brd/brd-inventory.md` on the BRD route, `prd.md` on the idea route — and, for `design-grounding.md`, each frame-set index it read; never a prerequisite BRD's register, the parent's files or this slice's own decision register, which is built on the grounding. On the idea route the run first checks `prd.md` up its chain: where the PRD was built from an idea that has since changed, or carries no lineage record yet, it shows what moved and asks whether to revise the PRD first or proceed, recording your answer in the grounding files. On the BRD route it checks nothing — the inventory is the top of the chain. **A re-run that changed nothing reads as no change to anything built on the grounding**: the fresh repository-pin finding each code run mints, each finding's re-verification outcome, and the divergences, frame-set and dated run sections are left out of the comparison, while a changed finding still reaches the documents at its altitude and a changed derivation matrix every specification.
+**Each grounding file records its lineage**: the exact version (git blob id) of what it was built from — the slice's `brd/brd-inventory.md` on the BRD route, `prd.md` on the idea route — and, for `design-grounding.md`, each frame-set index it read; never a prerequisite BRD's register, the parent's files or this slice's own decision register, which is built on the grounding. On the idea route the run first checks `prd.md` up its chain: where the PRD was built from an idea that has since changed, or carries no lineage record yet, it shows what moved and asks whether to revise the PRD first, which stops the run with `PRD_GROUND_UPSTREAM_STALE`, or proceed, which is recorded in the grounding files. On the BRD route it checks nothing — the inventory is the top of the chain — and on a specs tree that is no git repository it checks nothing either and says so. **On the BRD route a requirement reworded since the last grounding is checked again**, even where no code has moved: once [`/brd-split`](brd-split.md) has brought a revised document's wording into the slice, the run compares the inventory with the version the record names, grounds each reworded requirement again against the repositories it is given, and supersedes every earlier code finding on it. A repository left out of the run owes a new finding: the run names it before it grounds anything, the report gives the run that brings it, and a decision resting on the old one waits. Whether a new finding puts a decision again is [`/brd-interview`](brd-interview.md)'s to say. Where the recorded version cannot be read, the run compares the words each finding quotes. On either route, a record or a check whose script fails stops the run with `PRD_GROUND_LINEAGE_FAILED`. **A re-run that changed nothing reads as no change to anything built on the grounding**: the fresh repository-pin finding each code run mints, each finding's re-verification outcome, and the divergences, frame-set and dated run sections are left out of the comparison, while a changed finding still reaches the documents at its altitude and a changed derivation matrix every specification.
 
 ## What it needs
 
 - **`<KEY>`** — mandatory, unless an `@<path>` address names the folder; absent with no such address, or malformed, stops the run with `PRD_GROUND_NEEDS_KEY`.
+- **A folder for it in this checkout.** A key that resolves to none stops the run with `PRD_GROUND_NOT_FOUND`. The run looks on the specs repository's branches first and says where it found the folder; where it found none, the stop names the command that creates each kind of folder.
 - **Not a root, and not an Epic folder.** `PRD_GROUND_ROOT_LEVEL` and `PRD_GROUND_EPIC_LEVEL`, per
   "Which route" above.
 - **A slice whose `brd-link.md` names its `parent:`.** [`/brd-split`](brd-split.md) writes a `parent:` into every slice's `brd-link.md`; one a hand edit left with none stops the run with `PRD_GROUND_BRD_LINK_NO_PARENT` in Phase 0, before anything is read through it. The stop names the file, prints `git log -p` on it to find the commit that carried the line, and says to restore the line and land it — or, where no commit carried it, to write it by hand as the key of the BRD folder the slice sits in, or to report it. A legacy folder with no kind prefix whose `brd-link.md` names no `parent:` beside its ledger or inventory is read as a BRD container instead, as before (the [`coverage-ledger-format`](../reference/references.md) reference states the stop once).
@@ -202,17 +210,17 @@ per repository — or, where a repository has more than 30 claims to answer, one
   unreadable, or carrying no markdown file is a silent, non-blocking skip. Turned off with
   `--no-docs`, and also off under `--no-code` — a divergence is written into `code-grounding.md`,
   which that mode does not write. **A document is never evidence for a `[CG#n]`** — see the Phase 4.5 gate below.
-- **`python3`** — for four bundled scripts, standard library only: `scripts/bounded.py`, which caps
+- **`python3`** — for five bundled scripts, standard library only: `scripts/git-read.py`, which reads the clones and the specs repository without running a program their git configuration names; `scripts/bounded.py`, which caps
   the `git remote` call Phase 1 makes in each clone it lists; `scripts/run-folder.py`, which keeps
   the run's folder ([Stopping and resuming](#stopping-and-resuming)); `scripts/evidence-check.py`,
   which checks every place a finding cites before Phase 8 writes it; and, on the BRD route,
   `scripts/ledger-evidence.py`, which writes the coverage ledger's `evidence` column in Phase 8.
-  Without it the run stops at its start, having written nothing, before any of the four runs.
+  Without it the run stops at its start, having written nothing, before any of the five runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
-  `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat`, and a line-count check on anything
-  `status --porcelain` reports, **before any finding is written**, each read in a way that runs no
+  `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat HEAD --`, and a line-count check on any
+  tracked file `status --porcelain` reports, **before any finding is written**, each read in a way that runs no
   program the clone's own git configuration names ([Environment](../reference/environment.md)). Any
-  non-empty content diff stops the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would
+  non-empty content diff, staged or not, stops the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would
   cite an unidentifiable snapshot. So does a file git-lfs or another filter covers that was written
   since git last looked at it, even with the same content, since no filter is run: the stop says so,
   and your own `git status` in that clone settles it. And so does a clone whose files git cannot
@@ -224,16 +232,16 @@ per repository — or, where a repository has more than 30 claims to answer, one
 - **`--rebaseline` when code has moved.** If a repository's `HEAD` has moved since the last
   recorded pin and `--rebaseline` was not given, the run stops with `PRD_GROUND_NEEDS_REBASELINE`
   rather than silently grounding against a snapshot the last package never saw.
-- **A repository that stays put for the whole run.** If a resolved repository's `HEAD` moves
-  *after* Phase 3 pinned it, the verifier refuses rather than verifying and the run stops with
-  `PRD_GROUND_VERIFY_COMMIT_MISMATCH`, naming the finding, the pinned commit, and the `HEAD` it
-  actually found. The remedy is a re-run from a clean tree **with `--rebaseline`**: a new pin is
+- **A repository that stays put for the whole run.** If a resolved repository's `HEAD` moves, or a
+  tracked file in it changes, *after* Phase 3 pinned it, the verifier refuses rather than verifying and the run stops with
+  `PRD_GROUND_VERIFY_COMMIT_MISMATCH`, naming the finding, and the pinned commit with the `HEAD` it
+  actually found, or that the files changed. The remedy is a re-run from a clean tree **with `--rebaseline`**: a new pin is
   written to `grounding/baselines.md` only in Phase 8, with the findings it pins, so the pin an
   earlier run recorded still stands, and a plain re-run would find its `HEAD` no longer matching it
   and stop again, this time with `PRD_GROUND_NEEDS_REBASELINE`. Because no stop before Phase 8
   records a pin, a `--rebaseline` run that stops midway leaves the old pin recorded, and its re-run
-  supersedes the old findings as a completed run would have. The same applies to a `code-grounder` dispatch that reports a
-  moved `HEAD` in Phase 5.
+  supersedes the old findings as a completed run would have. A `code-grounder` dispatch that finds a moved
+  `HEAD` in Phase 5 stops the run with `PRD_GROUND_COMMIT_MISMATCH`, whose remedy is the same.
 
 ### On the BRD route
 
@@ -249,7 +257,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   needs a slicing instruction to group them. Where none is left, the **bare** run offers to remove
   this slice or to keep it against a recorded reason, and that is the whole of what it offers; adding
   an instruction to that same run can additionally **re-cut** onto this slice a row the parent
-  delegated to a sibling that has since recorded `deferred-to` against it — the one case in which
+  deferred itself, or delegated to a sibling that has since recorded `deferred-to` against it — the one case in which
   `/brd-split` re-allocates a row already carrying a fate, apart from the key repair a removal
   performs (its Phase 4.5). That third outcome is not guaranteed to be
   on offer: it needs such a row to exist and it needs this slice never to have been interviewed, so a
@@ -326,8 +334,8 @@ per repository — or, where a repository has more than 30 claims to answer, one
   names the producing command only where re-running it would actually stage them, and the clause it
   carries is read off this slice's own `claims:` list. Where this slice **claims rows**, a **bare**
   `/brd-split` on a fully-allocated parent writes nothing into this slice and declares none of its
-  files — but an instruction typed after the key can still make it a live run, where the parent holds a row a
-  child has recorded it will not build; that run stages what its own walk moved, never these files as
+  files — but an instruction typed after the key can still make it a live run, where the parent holds a row it
+  deferred itself or a child has recorded it will not build; that run stages what its own walk moved, never these files as
   they stand. Where this slice **claims nothing** the parent re-run is not a no-op at all: the bare
   form resolves the empty child and stages that decision rather than this slice's inventory and
   ledger, while an **instructed** run that re-cuts a row onto this slice does declare all three and
@@ -348,8 +356,9 @@ per repository — or, where a repository has more than 30 claims to answer, one
   rows of the parent's `coverage-ledger.md` reading exactly `covered-by: <this slice's key>`. Every
   completed `/brd-split` run leaves the three equal, so a difference means the slice's files are not
   the allocation the parent records — typically a carve cancelled mid-walk whose provisional files
-  were committed by hand, which both gates pass. The run stops with `PRD_GROUND_SLICE_UNRECONCILED`,
-  naming each id by the set that lacks it, and grounds nothing. Its remedy is the parent's
+  were committed by hand, which both gates pass. A requirement the parent's inventory now words
+  otherwise than the slice's is a difference too. The run stops with `PRD_GROUND_SLICE_UNRECONCILED`,
+  naming each id by the set that lacks it, or as reworded, and grounds nothing. Its remedy is the parent's
   **instructed** re-run where the parent still holds an `unallocated` row, and otherwise the **bare**
   `/brd-split <PARENT-KEY>`, which reconciles every child against the parent's ledger and writes
   nothing for a child already in step; where the parent's ledger cannot be read, it names no form.
@@ -367,7 +376,8 @@ per repository — or, where a repository has more than 30 claims to answer, one
   branch, where `origin` does not already hold every commit of it, and, for one of your own,
   merging it, or, where the default branch is protected, a new `prd/` branch and a pull request —
   and explicitly **not** re-running `/create-prd`, which would author a second PRD over the one
-  already written.
+  already written. Beside a draft that a stopped `/create-prd` left, the stop names that command
+  instead, to start it again.
 - **A claim list built from `prd.md`, not an inventory, and from live rows only** — a requirement
   marked `Superseded by` or `Withdrawn` grounds nothing. Every `[AC#n]` row under
   `## Acceptance Criteria`, every `[FR#n]` row under `## Functional requirements` (present only on a
@@ -404,7 +414,7 @@ Under the resolved folder — the `PRD-<SLICE-KEY>-<slug>/` slice folder inside 
   grounding did not run, **plus a `## Frame sets covered` section listing every subdirectory of the
   folder's design/ with its disposition** — `ground`, `skipped: --no-design`, `skipped: no index`, `skipped: stale index` or `refused: name`, the last for a set named outside the folder-name class, which its row names by its position rather than by its name.
   That census is written on every run, including one that ground no designs at all, and it is what
-  `/brd-split`'s design gate reads on the BRD route. On this route the frame sets it names are the
+  `/brd-split`'s design gate reads on the BRD route. On the idea route the frame sets it names include the
   idea's own source images, vendored under `design/idea-sources/` by [`/idea`](idea.md) Phase 4.5. **Under
   `--no-code` this is the only grounding file the run writes**: `code-grounding.md` and
   `baselines.md` are held read-only and stand exactly as the run that wrote them left them. The
@@ -450,7 +460,7 @@ failure: the run rewords it out before writing and the final report lists it.
 **The three grounding files are written for a reader with no plugin, and name nothing of your
 machine.** On the BRD route they go to the customer in the review bundle as written, and
 [`/brd-package`](brd-package.md) stops on any command, agent or skill name, section-sign reference,
-decision-row id or model id it finds in them, save a model id in the naming a finding quotes (below),
+decision-row id or model id it finds in them, save a model id in the naming a finding quotes (below), and a model's name in words,
 which it puts to you to rule on. So every note, heading and lead-in the run writes says
 what happened in plain words; nothing it writes names the model or the tier the corpus was ground at
 — that goes on its own line of the final report — or a directory of your machine: a command run
@@ -490,9 +500,9 @@ rule on as the customer's own. This covers what the run writes: the notes, openi
 Behind Phase 9's consent choice, these are committed, pushed, and a pull request opened against the
 specs repo's default branch — under the shared `brd/<KEY>-<slug>` branch prefix on the BRD route
 (shared by every `/brd-*` command), or `prd/<KEY>-<slug>` on the idea route (shared with
-`/create-prd`, `/update-prd` and [`/prd-proposal`](prd-proposal.md)). A collision between the two is unreachable in the
-sanctioned flow: an idea-route run has already gated `prd.md` with `require-on-main`, so it only
-ever proceeds once `/create-prd`'s own `prd/<KEY>-<slug>` branch has merged.
+`/create-prd`, `/update-prd`, [`/prd-proposal`](prd-proposal.md) and `/docs-workflows:release-notes`). Where such a branch is
+still open and unmerged — an `/update-prd` or a `/prd-proposal` one, say — the run commits onto it
+and the findings join its pull request.
 
 ## Gates
 
@@ -576,15 +586,15 @@ ever proceeds once `/create-prd`'s own `prd/<KEY>-<slug>` branch has merged.
 - **Phase 7 — `grounding-verifier` over every finding, frontmatter-pinned to Opus (no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one).** Every finding the run holds
   is verified, except any already reading `SUPERSEDED`: its own, and every `[CG#n]` already on file
   pinned to a repository whose `HEAD` still matches its recorded pin (none under `--no-code`), but
-  never a `[DG#n]` already on file, nor an earlier baseline finding (the run supersedes a
+  never one on a reworded requirement (above), a `[DG#n]` already on file, or an earlier baseline finding (the run supersedes a
   repository's for the fresh one it records, and any other repository's is not this run's to
-  re-check). A retired finding keeps the outcome it had, and re-deriving it could only bring it back to life beside its successor. It runs in batches of up to 25 findings per repository or frame set, each in two dispatches: a blind re-derivation that is handed each finding's requirement and source and never its verdict, evidence, control or citation — and refuses a dispatch that carries one — then a comparison that runs the original's control and settles the outcome without changing the blind result. A finding whose result comes back incomplete is re-dispatched once in each verification pass and in each second opinion (below) — the first pass, and the class-4 sweep's re-check of a design finding whose cited code finding this run rewrote. Where a re-dispatch's blind verdict differs from a usable one it replaced — one lacking only the positive control its own absence claim owed, or one whose every evidence entry the comparison listed as false where no second opinion weighs it (below) — the outcome is decided on the re-dispatch alone, and the finding's notes name both verdicts and why the first was made again, while the final report lists the finding by id beside the phrase that finds that note. A `contradict` on a differing blind verdict that the comparison disputed and the control did not force, its blind verdict lacking only that control, is not replaced: its re-dispatch is its second opinion (below), weighed against it. The comparison is handed the blind result verbatim, copies it into its return and checks the copy against it before it returns, and its copy counts as changed only where a structured value changed — the re-derived verdict, an evidence entry's path or lines, or a control's result — never where a free-text note was reworded. The comparison also checks every entry of the blind result's evidence that names a file, whatever the outcome, and lists those whose lines do not show what the entry says, each by its position, path and lines and whether the verdict rests on it — a line past the end of its file, or a route the entry calls unmounted that another router mounts. Listing one changes nothing in the blind result: the run never writes a listed entry into a finding, the finding's notes say which entry was left out and why, and the final report lists each finding that left one out, by id, beside the phrase that finds those lines; an evidence list whose every entry is listed disputes the blind result (below), and no `contradict` is ever written with an empty evidence list. A finding without a
+  re-check). A retired finding keeps the outcome it had, and re-deriving it could only bring it back to life beside its successor. It runs in batches of up to 25 findings per repository or frame set, each in two dispatches: a blind re-derivation that is handed each finding's requirement and source and never its verdict, evidence, control or citation — and refuses a dispatch that carries one, which stops the run with `PRD_GROUND_VERIFY_UNBLIND` — then a comparison that runs the original's control and settles the outcome without changing the blind result. A finding whose result comes back incomplete is re-dispatched once in each verification pass and in each second opinion (below) — the first pass, and the class-4 sweep's re-check of a design finding whose cited code finding this run rewrote. Where a re-dispatch's blind verdict differs from a usable one it replaced — one lacking only the positive control its own absence claim owed, or one whose every evidence entry the comparison listed as false where no second opinion weighs it (below) — the outcome is decided on the re-dispatch alone, and the finding's notes name both verdicts and why the first was made again, while the final report lists the finding by id beside the phrase that finds that note. A `contradict` on a differing blind verdict that the comparison disputed and the control did not force, its blind verdict lacking only that control, is not replaced: its re-dispatch is its second opinion (below), weighed against it. The comparison is handed the blind result verbatim, copies it into its return and checks the copy against it before it returns, and its copy counts as changed only where a structured value changed — the re-derived verdict, an evidence entry's path or lines, or a control's result — never where a free-text note was reworded. The comparison also checks every entry of the blind result's evidence that names a file, whatever the outcome, and lists those whose lines do not show what the entry says, each by its position, path and lines and whether the verdict rests on it — a line past the end of its file, or a route the entry calls unmounted that another router mounts. Listing one changes nothing in the blind result: the run never writes a listed entry into a finding, the finding's notes say which entry was left out and why, and the final report lists each finding that left one out, by id, beside the phrase that finds those lines; an evidence list whose every entry is listed disputes the blind result (below), and no `contradict` is ever written with an empty evidence list. A finding without a
   verifier outcome is never treated as evidence. **The outcome is first reconciled against the verdict
-  the verifier re-derived**, which it returns on every outcome: `agree` means *the same verdict* and
-  `extend` means *the claim holds*, so either arriving with a differing verdict is a return that
-  contradicts itself, and the outcome is normalised to `contradict` and reported. `unprovable` is
-  never normalised **on that ground** — its verdict differs by definition, and the outcome means only
-  that the verifier's own search settled nothing.
+  the verifier re-derived**, which it returns on every outcome, since the two verdicts decide it: the
+  same verdict is `agree`, or `extend` where evidence is added; a re-derivation that could not settle
+  what the finding settled (`NOT-PROVABLE` over another verdict) is `unprovable`, so the finding
+  stands, marked inconclusive, and the report lists it by id; any other difference is `contradict`. A
+  return labelled otherwise is normalised and reported.
 
   **A second, independent route to `contradict` runs off the finding's positive control.** The
   verifier decides first whether the finding owed one at all — a baseline finding owes none, and
@@ -596,7 +606,7 @@ ever proceeds once `/create-prd`'s own `prd/<KEY>-<slug>` branch has merged.
   normalises to `contradict` even where the verifier's own search or reading also found nothing: two
   searches or readings sharing one blind spot is the state a control exists to expose. The one
   exception is a finding already reading `NOT-PROVABLE` with its own failed control recorded — that is what the format tells
-  a writer to do, and reproducing its result is agreement. The final report counts every outcome any of four routes forced — a differing verdict, a control, a dispute settled `unprovable` (below), or a re-verification settled `unprovable` because every place it cited is missing (see *Every place a finding cites is checked before it is written*) — the first three read from the verifier's own fields, those of a comparison that raised a dispute included — a `contradict` the verifier returned itself on a missing control counts as one the run normalised — and the fourth from the citation check's result, and names each by finding id. It also groups the contradicts by cause, each group with its count and findings: forced by a control, a verdict split for each pair of verdicts (`NOT-PROVABLE → AMENDED`, say), and any other — so a cause that dominates a run reads as one line. The run does not pause on a dominant cause. Every list of findings in the final report is printed the same way, and drops nothing: the findings alike in every value the list gives share one line, with their ids; where the list also gives text, a path or another finding's id, that line names the file and the phrase that finds the detail in each finding's block, wherever the block holds it, and a finding whose detail no block holds is printed in full — as are every rewrite, unresolved reference, unchecked citation, retry that came out the same, extension with nothing new to add, code grounder's note and deferred design gap. A report longer than one part is printed in parts, each a message of its own headed `Final report, part <i> of <n>`: the lists in the earlier parts, printed just before the resume pointer is written, and in the last — the one a headless run returns — the verification block, the counts and tally, the untrusted-content notices (or, where there are more than 20, where to find them) and the closing lines, ending on the BRD route with the ledger line. **A `contradict` the comparison disputes
+  a writer to do, and reproducing its result is agreement. The final report counts every outcome any of four routes forced — the two verdicts, where the return was labelled otherwise, a control, a dispute settled `unprovable` (below), or a re-verification settled `unprovable` because every place it cited is missing (see *Every place a finding cites is checked before it is written*) — the first three read from the verifier's own fields, those of a comparison that raised a dispute included — a `contradict` the verifier returned itself on a missing control counts as one the run normalised — and the fourth from the citation check's result, and names each by finding id. It also groups the contradicts by cause, each group with its count and findings: forced by a control, a verdict split for each pair of verdicts (`NOT-PROVABLE → AMENDED`, say), and any other — so a cause that dominates a run reads as one line. The run does not pause on a dominant cause. Every list of findings in the final report is printed the same way, and drops nothing: the findings alike in every value the list gives share one line, with their ids; where the list also gives text, a path or another finding's id, that line names the file and the phrase that finds the detail in each finding's block, wherever the block holds it, and a finding whose detail no block holds is printed in full — as are every rewrite, unresolved reference, unchecked citation, retry that came out the same, extension with nothing new to add, code grounder's note and deferred design gap. A report longer than one part is printed in parts, each a message of its own headed `Final report, part <i> of <n>`: the lists in the earlier parts, printed just before the resume pointer is written, and in the last — the one a headless run returns — the verification block, the counts and tally, the untrusted-content notices (or, where there are more than 20, where to find them) and the closing lines, ending on the BRD route with the ledger line. **A `contradict` the comparison disputes
   gets a second blind opinion.** The comparison never changes the blind result, but it flags one whose
   own evidence does not establish its own verdict — a listed entry the verdict cannot stand without, and an evidence list whose every entry it listed, among them — never one merely because the original's verdict
   differs. A `contradict` resting on a flagged blind verdict is re-derived blind once more — by its re-dispatch, where that blind verdict also lacked the control it owed — unless
@@ -745,7 +755,7 @@ A session can end in the middle of a run — a crash, a container restart, usage
 
 **Blind verification.** Each blind `mode: derive` result is saved apart from every grounder's result, and in that mode the verifier reads nothing else in the folder but the claim-list files its dispatch attaches, which hold the requirements' ids and text and no finding's answer. A resumed run reuses this run's own verification and never an earlier run's: *Start over* deletes the folder, and a run that finishes removes it.
 
-**When it stops, and when it finishes.** A stop the run takes once its folder is open keeps the folder and prints, after its own message, `Run folder kept: <folder> — run /product-workflows:prd-ground <KEY> again to resume.` — save `PRD_GROUND_RUN_TAKEN_OVER`, and Phase 0's held ledger stop (an uncommitted change to `coverage-ledger.md` on your default branch) on a run that has only just made its folder, which removes the folder, since it holds nothing yet. After `PRD_GROUND_WRITE_RECORD_LOST`, which resuming would only meet again, the line says so and names *Start over* instead. A stop earlier in Phase 0 prints no such line: the run has not opened its folder yet, and one an earlier session kept stays as it was. A run that finishes removes its folder just before its terminal commit, or says in a `NOTE:` why it could not, in which case a later run removes it with the other old folders below; where another session took the run over at that point, it prints a `NOTE:` and ends there, with no terminal commit and no last part of the final report. A folder no session has written for 30 days is removed by the next run of any command that keeps one.
+**When it stops, and when it finishes.** A stop the run takes once its folder is open keeps the folder and prints, after its own message, `Run folder kept: <folder> — run /product-workflows:prd-ground <the arguments> again to resume.`, with the arguments you typed, less `--from-split`, and with any change the stop asks for — save `PRD_GROUND_RUN_TAKEN_OVER`, and Phase 0's held ledger stop (an uncommitted change to `coverage-ledger.md` on your default branch) on a run that has only just made its folder, which removes the folder, since it holds nothing yet. After `PRD_GROUND_WRITE_RECORD_LOST`, which resuming would only meet again, the line says so and names *Start over* instead. A stop earlier in Phase 0 prints no such line: the run has not opened its folder yet, and one an earlier session kept stays as it was. A run that finishes removes its folder just before its terminal commit, or says in a `NOTE:` why it could not, in which case a later run removes it with the other old folders below; where another session took the run over at that point, it prints a `NOTE:` and ends there, with no terminal commit and no last part of the final report. A folder no session has written for 30 days is removed by the next run of any command that keeps one.
 
 ## See also
 

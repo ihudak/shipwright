@@ -281,7 +281,7 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
    a clean tree — so record nothing and say so. Where the choice was § *Dirty working tree*'s, present that choice again rather than re-dispatching: what stash cannot take (changed content inside a submodule) keeps the tree dirty, and a re-dispatch would only return `DIRTY_TREE` again. Anywhere else, go on as the choice says. **Where the push exits
    non-zero** (`You do not have the initial commit yet` on a repository with no commit), report
    git's message and present the choice that led here again.
-2. **Record it at once**: its commit — the entry `git -C "<repo>" stash list --format='%H %gs'`
+2. **Record it at once**: its commit — the entry `git -C "<repo>" stash list --no-show-signature --format='%H %gs'`
    lists with this run's message, which no other run shares, where `stash@{0}` may already be
    another session's — and where HEAD stood when the run reached the choice — `git -C "<repo>" branch --show-current`, or, where that prints nothing (a detached HEAD) or a name outside `read-only-repos.md` §3's *Branch names* class, which counts as detached, `git -C "<repo>" rev-parse HEAD`. A caller that has already moved HEAD records
    where it stood before the move, and passes that.
@@ -293,7 +293,7 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
    commands that restore it: `git -C "<repo>" switch <branch>` (`switch --detach <commit>` where HEAD was detached), then
    `git -C "<repo>" stash apply <stash commit>`, and once the result is checked,
    `git -C "<repo>" stash drop <ref>`, `<ref>` being the `stash@{<n>}` that
-   `git -C "<repo>" stash list --format='%gd %H'` pairs with that commit. **By commit, never by
+   `git -C "<repo>" stash list --no-show-signature --format='%gd %H'` pairs with that commit. **By commit, never by
    index**: the stash stack is shared by every worktree and session, and each later stash shifts
    every index under it.
 
@@ -301,8 +301,8 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
 
 `choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]`
 
-The question's own text names the repository and each dirty path, one `git -C <repo> status --short`
-line each, read by the run itself since `DIRTY_TREE` carries no paths: every choice turns on them
+The question's own text names the repository and each dirty path, one line each of
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes` (`workflows-core:read-only-repos` §9), read by the run itself since `DIRTY_TREE` carries no paths, with, beside a path whose line ends `(in doubt: …)`, that a filter such as git-lfs covers it and it may hold nothing new, which one `git status` there settles; where that read exits other than 0, the text says that git could not read which paths they are: every choice turns on them
 (`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*).
 
 Used in `/document` Phase 5 when a diff-summarizer returns `DIRTY_TREE`. `/create-ard`, `/design`,

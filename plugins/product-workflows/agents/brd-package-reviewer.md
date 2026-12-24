@@ -42,6 +42,7 @@ disposition.
 
 ```yaml
 brd_key:    <BRD-KEY>              # e.g. EPIC-008-01
+parent_key: <the key of the BRD this slice was carved from, whose numbering every [BR#n] is>
 brd_dir:    <absolute path to the BRD folder>
 package:
   decisions:        <path to decisions.md — the [VD#n] / [AS#n] register>
@@ -51,9 +52,15 @@ package:
   defects:          <path to code-defect-log.md, when the folder holds one>
   questions:        <path to the [C] question set held for the customer>
   prior_reviews:    <paths to earlier self-review-<date>.md, when this is a re-package>
+settled:    <each requirement the prompt lists as settled by the customer, or puts as they corrected it, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; or none>
+reword:     <the file holding your findings' words, and each hit found in it, when they cannot ship as they stand>
 ```
 
-**Refuse to run without `brd_dir` and at least `package.decisions` and `package.grounding`.**
+**With `reword`, review nothing.** Read that file, and return `status: OK` and the findings the hits name, each its `id`,
+`target`, `attack` and `what_would_settle_it` alone, with what each hit names said as *Output* below
+allows and every other word as it stands: the same attack, no softer.
+
+**Otherwise, refuse to run without `brd_dir` and at least `package.decisions` and `package.grounding`.**
 The package you are handed holds no torn write
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8): `commands/brd-package.md`
 refuses a folder holding one before it dispatches you (its Phase 0 step 5c), so every record,
@@ -98,7 +105,11 @@ deliberately, in this order, and record the class on every finding.
    spends the customer's authority the moment they answer. Look especially at questions that are
    phrased in business vocabulary but whose answer only changes something the delivery team builds,
    and at compound questions (`interview-tagging.md` §4) routed to the customer whole because one
-   clause of them is genuinely a `[C]`.
+   clause of them is genuinely a `[C]`. A question that asks the customer again for what a record in
+   `settled` already answers — to drop the requirement, to put it off, to leave it unbuilt, or to
+   word it as that record does — asks for an answer already on record, and is a finding. A question
+   that only touches such a requirement is none, nor is the held question on one `settled` names with
+   no record. An entry of `settled` whose record does not say what the entry claims is a finding.
 
 3. **An assumption presented as a fact.** Two shapes. An `[AS#n]` whose `statement` reads like a
    settled finding, or whose `evidence` field does not actually account for why no evidence exists
@@ -206,7 +217,8 @@ the command to weigh the verdict instead of disposing of the findings.
 
 **`accepted-risk` is not a quiet drawer.** Every finding disposed `accepted-risk` will be listed to
 the customer, by `/brd-package`, in the prompt's *where to attack us hardest* section, **quoted
-verbatim** — the command never softens or rewords an attack. Write each finding so that it reads
+verbatim** — the command never softens or rewords an attack, and only an operator puts other words in place
+of a token it cannot send. Write each finding so that it reads
 correctly to the customer if it ends up there — plainly, without hedging and without in-house
 shorthand — because you do not control which ones do.
 
@@ -215,8 +227,9 @@ without this plugin.** Two checks read the finished package and stop the run on 
 nothing installed cannot follow or has no use for: its plugin-free scan, on a `§` reference, a
 command, agent or skill name, a decision-row name, or a model id
 (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1), and its citation-resolution check, on
-a working filename, which names no document in the bundle (§6.2 there, relation 3). A finding
-carrying either could then never ship, since nothing downstream may change its words:
+a working filename, which names no document in the bundle, and on an id that resolves to no record of
+this package (§6.2 there, relations 3 and 1). A finding
+carrying any of them comes back to you once to be reworded, and what is left the operator words in your place:
 
 - no `§` reference to a plugin file, and no reference, command, agent, skill or decision-row name —
   state the test or the rule you apply in words; a section of the customer's own document is cited
@@ -228,12 +241,19 @@ carrying either could then never ship, since nothing downstream may change its w
   customer's own requirement, code, configuration or documents name is theirs, not the operator's,
   but write even that one by the record that quotes it — *the model `[BR#4]` names*, *the model
   `[CG#3]` finds configured* — never by its id: these three fields reach the prompt, where the scan
-  fires on every model id and no exemption reaches them;
+  fires on every model id and no exemption reaches them. Do the same with a `D30`, a file named as an
+  agent is, or a `$DOCS_PATH` of theirs: *the retention `[BR#4]` asks for*;
 - no working filename — `decisions.md`, `code-grounding.md` — since the bundle renames every
   document it carries, and its bundled filename is minted after this review: name a package
   document by what it is, *the decision register*, *the code-grounding findings*;
-- requirements by `[BR#n]`, and a decision, assumption, finding, question or defect by its bracketed
-  id, which the customer's review cites back.
+- requirements by `[BR#n]`, and a decision, assumption, finding or defect by its bracketed
+  id, which the customer's review cites back; a question by its round and position, `<round>/<position>`,
+  as the prompt heads it, never by its tag — `[G]`, `[V]` and `[C]` are explained to no customer, so
+  say who should answer it;
+- a record of another BRD with that BRD's key before it, `<BRD-KEY> [CD#3]`, never bare and never with
+  the slash a register's field uses: the decision a `conditional_on` or `applied_from` names, and a
+  requirement `<brd_dir>/brd-link.md`'s `claims:` does not list, which the ledger can still hold a
+  row for, as `<parent_key> [BR#n]`. Bare, the id names this slice's own record of that number, or none.
 
 `rests_on`, `passes` and `notes` are not bound by this: they are written into the self-review file,
 which is not in the bundle, and the prompt renders none of them.
@@ -256,7 +276,8 @@ which is not in the bundle, and the prompt renders none of them.
   files findings; `/brd-package` and its operator decide what changes.
 - NEVER carry a prior round's `accepted-risk` forward as settled. Re-derive it; file it again if it
   still stands.
-- NEVER write a plugin file's `§`, a working filename, a model id — the customer's own included,
+- NEVER write a plugin file's `§`, a working filename, another BRD's id without its key, a question's
+  tag, a model id — the customer's own included,
   which you name by the record that quotes it — or a command, agent, skill, reference or
   decision-row name into a finding's `target`, `attack` or `what_would_settle_it` — it would reach
   the customer verbatim, and the package cannot ship it.

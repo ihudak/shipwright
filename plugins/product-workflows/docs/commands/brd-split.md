@@ -6,17 +6,17 @@ nests a `PRD-` folder per confirmed slice with its own `brd-link.md`, an invento
 inherits, and an unallocated coverage ledger of its own. On a **slice** it instead gates on every
 grounding finding carrying a verifier verdict. Both runs then walk every unallocated coverage-ledger
 row one at a time through four resolutions until none remain `unallocated`, and write `slices.md`
-with the rationale for each slice and each deferral. Where every answer is settled by construction
-**and two or more rows are still `unallocated` and offerable** — exactly one slice standing on a
-parent; two or more standing where every offerable row is in a confirmed group the run keyed into a
-slice; or any run on a slice — the walk first offers to write those dispositions across every remaining row
-in one confirmation, stating each row it would write, and where it would write it, and letting any of them be held back to the
-one-at-a-time walk. Run on a **slice** it allocates but does not slice: the proposal and
+with the rationale for each slice and each deferral. Where **two or more** rows have an answer that is
+already settled — on a parent, the rows of the slices you confirmed; on a slice, any row still
+`unallocated` — the walk first offers to write them all in one confirmation, stating each row it would
+write, and where it would write it, and letting any of them be held back. It then asks one at a time
+about the rest only. Run on a **slice** it allocates but does not slice: the proposal and
 child-creation phases are skipped and the walk offers its own four resolutions — the same count as
 `full` mode, a different set. Run again on a **fully allocated root with an instruction**, and
-finding at least one row it can move, it performs the **sibling re-cut**: a row this BRD delegated
-to a child whose own ledger now records `deferred-to` against it is re-pointed onto a sibling that
-has not been interviewed — the one case in which this command re-allocates a row that already
+finding at least one row it can move, it performs the **re-cut**: a row this BRD put off itself is
+carved into a new slice, or given to one that stands, and a row it delegated
+to a child whose own ledger now records `deferred-to` against it is re-pointed onto a sibling, in
+either case only a slice that has not been interviewed — the one case in which this command re-allocates a row that already
 carries a fate, apart from the key repair a removal performs (Phase 4.5), taken against the owner's
 own written refusal and needing no flag.
 
@@ -28,9 +28,9 @@ is the only command of the route that runs at both levels: once on the root, rig
 [`/brd-intake`](brd-intake.md), to carve slices from a slicing instruction; and once more on each
 slice it carved, after [`/prd-ground`](prd-ground.md) has grounded that slice, to walk its ledger to
 a recorded fate and hand on to [`/brd-interview`](brd-interview.md). There is a **third** occasion,
-and it is a re-run on the **parent**: once a grounded slice's own walk has recorded `deferred-to`
-against a row that parent delegated to it, an instruction typed against the parent's now
-fully-allocated ledger re-points that row onto a sibling — the **sibling re-cut**. It takes no flag
+and it is a re-run on the **parent**, for what was put off: an instruction typed against the parent's now
+fully-allocated ledger carves the next slice from the rows the parent deferred itself, and re-points
+a row a grounded slice's own walk recorded `deferred-to` against onto a sibling — the **re-cut**. It takes no flag
 and adds no command; it is this same command, on the same parent key, given the argument the route
 already made mandatory for carving a root.
 
@@ -53,7 +53,7 @@ already made mandatory for carving a root.
   that proposes nothing needs none and does not stop: on a fully allocated ledger there is nothing
   to group, whether the run is a no-op or is there to resolve a standing empty child or reconcile a child out of step. **That is the
   one run on which the argument is otherwise free, and it is given a meaning there rather than a
-  flag being added for it** — on a fully allocated root it selects the sibling re-cut (below). On a slice it stays optional and seeds only the
+  flag being added for it** — on a fully allocated root it selects the re-cut (below). On a slice it stays optional and seeds only the
   walk's per-row recommendation; omitted there, the walk offers each row with no instruction-seeded
   recommendation. It is prose and is never validated against anything — what it means is settled
   against this BRD's own rows in Phase 1.5. The three run flags below are stripped only where they
@@ -67,7 +67,16 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 **It seeds two things on an ordinary run, and it decides nothing.** In `full` mode it seeds the Phase 2 grouping and the
 Phase 4 walk's per-row recommendation; in `allocate-only`, where Phase 2 never runs, it seeds the
-walk alone — which is what makes it a real argument on a slice rather than an ignored one.
+walk alone — which is what makes it a real argument on a slice rather than an ignored one. It can also
+settle rows without a slice: *orders, then reports, defer the rest* proposes two slices and
+recommends deferring every other row when the walk asks about it.
+
+**Phase 2 shows the slices and then every row no slice carries**, so nothing is left out unseen; *Edit*
+moves a row into a slice. **Where slices already stand**, each proposed group names the slice its rows
+go to: the one that already claims them, or a new one, whether that slice has been interviewed or has a
+PRD, and which rows another slice would lose. So a
+run after a cancelled walk, or after a revised document, gives each slice its own rows back rather
+than keying new slices beside them.
 
 **Phase 1.5 reads it in two steps.** *Step A* places every row the instruction plainly determines,
 asking nothing: a set operation over the ledger (*everything no child covers*) resolves entirely
@@ -95,18 +104,19 @@ picker a run with no instruction shows. `slices.md` records the instruction verb
 alongside how it was read.
 
 **On a `full` run whose ledger is already fully allocated, and which finds at least one row it can move, it
-seeds a third thing — and that thing is the run: the sibling re-cut.** There the argument is otherwise free — Phase 1.5 places `unallocated` rows and
+seeds a third thing — and that thing is the run: the re-cut.** There the argument is otherwise free — Phase 1.5 places `unallocated` rows and
 there are none — so the command gives it a meaning there instead of taking a flag for it. Phase 0 step 9a
-builds a **re-cut candidate set** out of the rows two ledgers already agree nobody is building: this BRD's
-row for a `[BR#n]` reads `covered-by: <A>`, and A's own row for that same `[BR#n]` reads `deferred-to: <A>`.
-Both halves are read from the `disposition` column at both levels — never from a `claims:` list, which a
+builds a **re-cut candidate set** out of the rows whose owner has written down that nobody is building them: a
+row this BRD deferred itself, `deferred-to: <this BRD>`, as a requirement you put off to a later iteration is; and a
+row this BRD's ledger reads `covered-by: <A>` for while A's own row for that same `[BR#n]` reads `deferred-to: <A>`.
+Every one is read from the `disposition` column — never from a `claims:` list, which a
 child still carries for a row it has deferred, and never from an inventory, which a source-owning BRD holds
 every row in whatever its fate. The same instruction is then read over that set exactly as it is read over
 an unallocated one: Phase 1.5 places it, Phase 2 groups it and **fixes a receiver per group**, Phase 3 keys
 whatever new slice was confirmed, and Phase 4's Step 2R offers each move one row at a time, receiver
 already settled. Step 9a runs in `full` mode only, so the re-cut is unreachable on a slice.
 
-**The precondition is the whole of it.** `deferred-to: <A>` is A stating in its own ledger that it is not
+**The precondition is the whole of it.** A row this BRD deferred itself is its own to give. `deferred-to: <A>` is A stating in its own ledger that it is not
 building this, so the parent re-points against a refusal the row's owner wrote down and never over a live
 commitment: a row A still intends to build reads `covered-here` and cannot be moved, and a row A never took
 does not read `covered-by: <A>` here to begin with. That is what makes this the one case in which
@@ -135,14 +145,18 @@ holds exactly one orphan row for it and stays standing on its other claims, whic
 you would name. Where the requirement is genuinely that child's to build, the two routes that work are
 Phase 4.5's removal repair, which returns the requirement to the parent's own live obligations, and a
 **new sibling**, which holds no row for anything and is eligible for every candidate by construction.
+**A run cut off part way is the exception**: a slice it seeded still claims the rows it had not moved yet,
+each `unallocated` in its own ledger, so the same instruction, typed again, goes on into that slice. A bare
+run there asks before it takes those rows off the slice for good.
 
 Phase 0 step 9a reports both sets before
 anything else runs, names the children it excluded and why — including, per candidate row, which of the two
-per-row clauses excluded which child — and, where the candidate set is empty while
-children exist, says which of the two reasons emptied it, so "nothing to re-cut" is never
+per-row clauses excluded which child — and, where the candidate set is empty, says so of this BRD's own rows and, while
+children exist, which of the two reasons left them giving none, so "nothing to re-cut" is never
 indistinguishable from an instruction the command failed to parse.
 
-**Nothing travels with the row.** The donor ground it before deferring it, so a `[CG#n]` or `[DG#n]` in the
+**Nothing travels with the row.** A row this BRD deferred itself was never ground, so its new slice grounds it for the
+first time. A slice that donates a row ground it before deferring it, so a `[CG#n]` or `[DG#n]` in the
 donor's grounding files may cite a `[BR#n]` it no longer owns: those findings cannot move, because an id is
 assigned once and never renumbered, and they cannot be inherited either, because a finding carried in from
 an earlier run is unverified by definition. The receiver re-derives
@@ -157,7 +171,7 @@ working tree holds differently or alone. Nothing here edits a decision, a regist
 file.
 
 **On the re-cut path an unplaced candidate is not walked at all**, and that is a resolution of a
-different kind: the row already carries a fate on both ledgers, so there is no picker that could leave it
+different kind: the row already carries a fate, so there is no picker that could leave it
 where it is more cheaply than not showing it. It stays with its donor, Step 2R passes over it, the final
 report names it, and `slices.md` records it. `slices.md` records the instruction verbatim alongside how it
 was read on this path too — one instruction, read once, and only the set it was read against differs.
@@ -177,7 +191,7 @@ naming convention rather than a depth declaration.
 | Phase 2 — propose slices | runs | skipped |
 | Phase 3 — key and nest children | runs | skipped — this is the child creation the one-level cap forbids |
 | Phase 4 — walk the ledger | runs, **four** resolutions — no `covered-here` | runs, **four** — this walk offers no `covered-by` |
-| Phase 4 Step 1 — the bulk offer | on an ordinary run, fires on ≥2 offerable rows where **one** slice stands, or where **several** do and every offered row is in a confirmed group this run keyed (below) | fires where ≥2 rows are still `unallocated` and not placed on another disposition by the instruction; writes `covered-here`, and carries the marker the per-row picker already carries |
+| Phase 4 Step 1 — the bulk offer | on an ordinary run, fires where the slices you confirmed carry ≥2 offerable rows, and covers those rows alone (below) | fires where ≥2 rows are still `unallocated` and not placed on another disposition by the instruction; writes `covered-here`, and carries the marker the per-row picker already carries |
 | Phase 4 Step 2R — the re-cut walk | runs **in place of** the walk above on a fully allocated ledger an instruction found a re-cuttable row on | never — the candidate set is built in `full` mode only |
 | Phase 4.5 — resolve standing empty children | runs | skipped — a slice has no children |
 | `rejected: [DEF#n]` resolves in | this BRD's own defect log | the **parent's** log, one hop |
@@ -223,7 +237,8 @@ flowchart TD
 candidate set, and the first that matches is the run's own.** The order is stated because a fully
 allocated ledger satisfies the front of two of them and only one is the run the operator asked for:
 
-- **The re-cut** — no row `unallocated`, and an instruction that found a re-cuttable row. Phase 1.5
+- **The re-cut** — no row `unallocated`, and an instruction that found a re-cuttable row, one this BRD
+  deferred itself among them. Phase 1.5
   places the candidate set, Phase 2 proposes from that placement and fixes a receiver per group,
   Phase 3 keys whatever was confirmed, Phase 4 runs **Step 2R in place of Step 2**, and Phases 4.5,
   5, 6 and 7 run as usual — so a parent holding both a re-cuttable row and a standing empty child
@@ -233,7 +248,8 @@ allocated ledger satisfies the front of two of them and only one is the run the 
   reports nothing to commit — unless its branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which
   it pushes then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when Phase 6 opens one. A child is **in step** where its `brd-link.md` `claims:`, the rows of
   its `brd/brd-inventory.md`, and the parent's rows reading `covered-by: <that child>` name the same
-  `[BR#n]` ids — the same test [`/prd-ground`](prd-ground.md) applies before grounding a slice. A
+  `[BR#n]` ids — the same test [`/prd-ground`](prd-ground.md) applies before grounding a slice — and its
+  inventory gives each of them as the parent's does and names the same document. A
   child missing its inventory or ledger, or holding a ledger, an inventory or a `claims:` list the
   bundled row script refuses — the extent the coverage-ledger-format reference defines as
   unreconcilable — is not out of step: it is reported, never reconciled, since re-seeding a lost ledger would overwrite
@@ -249,7 +265,10 @@ allocated ledger satisfies the front of two of them and only one is the run the 
   empty-child resolution runs. Step 3 goes first because it can change which children are empty: a
   carve cancelled after it re-pointed a row onto an empty child, and before it reconciled that child,
   leaves the parent naming a child that claims nothing, and reconciling it gives the child its claim
-  back rather than offering it for removal. This path keeps a child kept empty by an earlier run
+  back rather than offering it for removal. A slice holding a requirement in words a revised document
+  has since changed takes the new wording here, in its inventory and its ledger row, and the document's
+  new name where it has one; its disposition,
+  its findings and its decisions stand, and the report names each such row. This path keeps a child kept empty by an earlier run
   reachable by the one command that can remove it, and a child an interrupted carve left out of
   step reachable by the one command that writes a slice's claims.
 - **The ordinary run** — anything else: Phases 2–6 as written, in whichever mode Phase 0 resolved.
@@ -271,7 +290,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   findings to cluster candidate slices from; an absent instruction on a `split_mode: full` run whose
   ledger still holds an `unallocated` row stops with `BRD_SPLIT_NEEDS_INSTRUCTION`, naming the same
   run again with one. Where nothing is `unallocated` the run groups nothing, so it needs no
-  instruction and does not stop — and one supplied there is not discarded either: it is the sibling
+  instruction and does not stop — and one supplied there is not discarded either: it is the
   re-cut's invocation, and this stop is unreachable on that path, which only exists where an
   instruction was given. A slice needs no instruction at
   all — its walk takes recommendations from one but does not require it.
@@ -392,7 +411,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   land it, since a declined handoff, a repository that cannot be written to or a hand edit leaves no
   handoff to name. The ledger, which this run writes, is read where it stands. On a specs tree that
   is no git repository the folder's own inventory is read.
-- **On a root: the inventory is non-empty.** A root is never ground, so there is no grounding gate
+- **On a root: the inventory is non-empty, and the intake that read it has finished.** A root is never ground, so there is no grounding gate
   here at all — `/brd-intake`'s inventory is what this mode reads. Zero `[BR#n]` rows stops with
   `BRD_SPLIT_EMPTY_INVENTORY (split_mode: full)`, naming a corrected `/brd-intake` re-run over the
   same folder rather than `/prd-ground`, which refuses a root outright (`PRD_GROUND_ROOT_LEVEL`).
@@ -404,14 +423,24 @@ reads was already independently verified by `/prd-ground`'s own agents.
   [`/create-prd`](create-prd.md) on the same key, which accepts the folder and writes the `prd.md`
   that turns a re-run into the idea-route refusal above. Where that folder holds its PRD under its
   file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD.
+  An intake you stopped while it asked about defects has written the inventory and not the ledger; a
+  re-intake stopped there leaves the old ledger with no row for a new requirement. Either stops the
+  run with `BRD_SPLIT_INTAKE_UNFINISHED`, naming the requirements that have no row, or the ones the
+  ledger still words as the earlier document did while the new inventory is in no commit, and the
+  `/brd-intake` run to resume. Where the ledger is not in the folder, the run first looks for it
+  on every branch, `origin`'s included: one that holds it stops the run with `BRD_SPLIT_LEDGER_LOST`,
+  which says where it is and how to bring it back, since a new intake would set every requirement back
+  to `unallocated`. An inventory that is not in the folder is looked for the same way and stops the run
+  with `BRD_SPLIT_INVENTORY_LOST`, on a slice too: a new intake would number the requirements afresh,
+  while the slices, their findings and their decisions cite the old numbers.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
-- **`python3`** — for two bundled scripts, standard library only. `scripts/split-rows.py` makes
+- **`python3`** — for three bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
   every table row and `claims:` entry the run writes and, after its opening checks, every read of a
   ledger or inventory row it shows you or works from — those checks' reads of dispositions, claims
   and ids are the run's own: a new slice's three files, each ledger `disposition` it sets — refusing a
   row that does not read what the run expected, and `unallocated` always — a child's reconcile, the
-  bulk offer's cut first lines and ranges, and a closing check of this BRD's ledger against every
-  child. It splits each row by the one rule `scripts/ledger-evidence.py` splits a ledger by, so an
+  bulk offer's cut first lines and ranges, the list of what an emptied slice's folder holds, and an
+  opening and a closing check of this BRD's ledger against its inventory and every child. It splits each row by the one rule `scripts/ledger-evidence.py` splits a ledger by, so an
   empty cell keeps its column, and writes each file whole through a temporary file, so a failed write
   leaves the file as it was. `scripts/bounded.py` caps the specs-repo fetch *Ground now* makes. The
   run holds each existing child's ledger, inventory and `claims:` list to the first while it
@@ -438,11 +467,12 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   either ledger, and no ledger row is ever deleted.
 - `slices.md` — written in a fixed layout: frontmatter
   `kind: slices` and `key:`, then one heading per block type in a fixed order — structural only:
-  no script parses it, [`/brd-package`](brd-package.md) reads the slice keys under `## Slices`, and
-  every other reader reads the blocks as prose. A file with no such frontmatter is left in its own layout by every in-place edit
+  no script parses it, and every reader reads the blocks as prose. A file with no such frontmatter is left in its own layout by every in-place edit
   and only rewritten in this layout by
-  a full run. One block per confirmed slice (its key, its folder,
-  and the rationale that grouped its rows: what in the instruction placed it); one block per row deferred this run; one block for the
+  a full run. One block per slice that stands (its key, its folder,
+  and the rationale that grouped its rows: what in the instruction placed it), and one block per row
+  this BRD still defers, with its reason: a later full run carries both kinds over from the runs
+  before it. Then, for this run alone, one block for the
   Phase 4 Step 1 bulk offer where it fired, naming what it wrote and what was held back; and, when the run
   was given an instruction, one block for the instruction itself — **verbatim**, with how it was
   read: which rows Phase 1.5's Step A placed directly, which the Step B grill settled and by what
@@ -508,7 +538,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   `unallocated` row stops it. The stop fires **late in Phase 0**, after the ledger has been read,
   the existing children enumerated and the re-cut candidate set built, because only then is it known
   whether this run proposes anything at all: where nothing is `unallocated` the run groups nothing
-  and needs no instruction, and one supplied there is the sibling re-cut's invocation rather than a
+  and needs no instruction, and one supplied there is the re-cut's invocation rather than a
   missing input (see [What it needs](#what-it-needs)). A slice needs none either: its walk's per-row
   recommendation is the only thing an instruction seeds there.
 - **Phase 0 — grounding merged to main, on a slice only.** `split_mode: allocate-only` only — a root
@@ -523,7 +553,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
 - **Phase 4 — the allocation walk.** The command cannot complete while any coverage-ledger row is
   `unallocated`. Every remaining row is presented one at a time via `AskUserQuestion`, through
   exactly four resolutions in `split_mode: full` — assign to a named
-  slice (`covered-by`), defer to this BRD (`deferred-to`), reject citing a `[DEF#n]`, or mark
+  slice (`covered-by`), defer to this BRD (`deferred-to`), from which a later run can carve a slice, reject citing a `[DEF#n]`, or mark
   superseded by another `[BR#n]`. *Assign to a named slice* then asks for the slice's key as a
   question of its own, never folded into the row's picker: a picker of the children this run keyed
   or found nested, less any barred for the row, with the child the row's confirmed group was keyed into
@@ -543,14 +573,13 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   least one.
 - **Phase 4 Step 1 — the bulk offer, and it is an offer.** Slicing is mandatory, so a whole BRD
   becoming one slice is the ordinary shape of this route: every row on the parent takes
-  `covered-by: <the one slice>`, and every row on that slice then takes `covered-here`. Where that
-  answer is fixed by construction — **exactly one** slice standing on a parent, any run on a slice —
-  and two or more rows are still `unallocated` and offerable to it, the walk asks **once** instead of
-  once per row. With **two or more** slices standing it fires only where every offerable row's slice
-  is already fixed — each row in a group Phase 2 confirmed and this run keyed, whether the instruction
-  placed it there or you moved it there — and then it is one confirmation listing each row with its
-  own `covered-by: <SLICE-KEY>`; one offerable row in no such group, and it does not fire, since that
-  row has no slice to list. A
+  `covered-by: <the one slice>`, and every row on that slice then takes `covered-here`. An answer you
+  have already given is asked for **once** instead of once per row: on a parent, for every row of the
+  slices you confirmed, one or several, whether the instruction placed the row there or you moved it
+  there, each listed with its own `covered-by: <SLICE-KEY>` where they go to several; on a slice, for
+  every row still `unallocated` that the instruction did not place elsewhere. Every other row is named
+  in the offer, and the walk asks about those alone: a row no confirmed slice carries, one the
+  instruction settles another way, and one its slice may not take. A
   forty-row BRD resolved to a single slice costs 40 + 40 = **80** prompts without it and **2** with
   it, across the same two runs and the same two pull requests. **On a re-cut run it fires on a third
   condition, over a different uniformity**: two or more placed candidates carrying **one** confirmed
@@ -583,13 +612,10 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   the three would either skip a prompt that carries content or copy one row's reason onto rows that do
   not share it. The re-point needs none of those — the donor came from the candidate set and the
   receiver from Phase 2's confirmation, and neither is a sentence you have to type.
-  It does not fire where two or more slices stand and an offerable row is in no confirmed group
-  keyed into a slice — which slice owns that row is the per-row judgement the walk exists to take, and nobody has
-  made it yet — nor where the placed candidates carry two or more distinct receivers,
+  On a re-cut run it does not fire where the placed candidates carry two or more distinct receivers,
   where one `<B-KEY>` in the list would stand for two destinations and the rows going to each would be
-  invisible in it; nor on a single remaining row, where it would spend a prompt to save
-  one. A row the run's `<instruction>` placed on a different disposition is excluded from the set
-  and named in the offer, never absorbed by it; on a re-cut run the exclusion is instead every
+  invisible in it; nor, on any run, on a single row, where it would spend a prompt to save
+  one. On a re-cut run the rows it leaves out are every
   candidate the placement left unplaced, named with the donor it stays with. Neither `full` offer, nor
   the re-cut one, recommends an option, and for the same reason each time: the run knows which
   slice a delegated row would go to, not whether this row is one to delegate — and which sibling a re-pointed row would go
@@ -600,10 +626,11 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   the ordinary walk's opening set is empty. Each candidate is presented one at a time, quoting the
   row's `id` and `text` from **this BRD's own** inventory, the donor's key, **both** dispositions
   quoted from the two ledgers rather than asserted, the receiver Phase 2 fixed, and every decision in
-  the donor's register whose `evidence` touches the row. The picker is two options — re-point, or
+  the donor's register whose `evidence` touches the row. Where this BRD deferred the row itself, it is
+  the donor: there is one disposition to quote, and no decision, since a root is never interviewed. The picker is two options — re-point, or
   leave it with the donor — and an answer the step cannot use falls to the second, the answer that
   writes least and changes nothing. The allocation gate does **not** bear on any of this: a candidate
-  already carries a terminal disposition on both ledgers, so a run that ends with every candidate left
+  already carries a terminal disposition, so a run that ends with every candidate left
   where it was is a complete run rather than a stalled one. **There is no no-receiver stop, and adding
   one would be wrong.** A candidate set with no eligible child standing is not a failure — Phase 3 can
   always key a new slice — and a proposal you read and declined is an answer, not an error: Step 2R
@@ -617,9 +644,18 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   from what Phase 0 marked: on a re-cut run, and on the reconcile path, that marking goes stale inside the same run in both
   directions, since a child it marked may have just been given a row and a child it did not mark may
   have just lost its last one. A child with no
-  recorded reason is offered removal (recommended); one already carrying a reason is offered keeping
+  recorded reason, whose folder holds nothing but the slice's own three files and session files, is
+  offered removal (recommended); one already carrying a reason is offered keeping
   it (recommended), removing it now, or updating the reason — so a deliberate decision is not
-  re-litigated, and removal stays reachable. A reason recorded before that child was given a row and
+  re-litigated, and removal stays reachable. **Where the folder holds anything else** — grounding,
+  decisions, a round, a package, a PRD, design screens — the run names each before it asks, with every
+  file no commit holds as it stands and every document elsewhere that cites the slice, and recommends
+  keeping it. What a colleague has merged into the folder counts too, as this clone last fetched the
+  default branch: where your branch has not taken those files yet, or that branch cannot be read, the
+  slice stays, no question is put, and the report says why. A removal takes the whole folder, session
+  files and their cost entries included, which the question counts, and the pull request carries the
+  deletion of every file git held. One an earlier run was cut off from handing over is named in the
+  report, with how to commit it or undo it. A reason recorded before that child was given a row and
   emptied again is printed with a note saying so, because it was answered about a different
   situation. Such a child's ledger is not necessarily empty — it
   keeps one terminal orphan row per withdrawn claim — but its `claims:` list is, which is what every
@@ -643,7 +679,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   already has a disposition changes nothing **unless** a child is standing empty, in which case
   Phase 4.5 still runs, **or** a child is out of step with this ledger, in which case Step 3
   reconciles it (the reconcile path), **or** the run was given an instruction that found a re-cuttable
-  row, in which case it is the sibling re-cut. A **bare** re-run builds no candidate set at all,
+  row, in which case it is the re-cut. A **bare** re-run builds no candidate set at all,
   so with no child standing empty or out of step it reports the ledger line and stops.
 
 A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
@@ -663,15 +699,16 @@ place, an invocation without one stops with `BRD_SPLIT_NEEDS_INSTRUCTION`.
 Step A places the rows whose text names an order or a measurement; Step B asks at most five
 questions, and only where one answer moves several rows — *the BRD writes "form" for an order record
 and for a compliance artifact; which is meant in these six?* Phase 2 then proposes
-`orders-and-measurements` as a slice. Phase 4 walks each row with
-`(Recommended — your instruction grouped this as an order)` on `covered-by`. A second run,
-`/product-workflows:brd-split ACME-001 slice everything no child covers`, resolves entirely in Step A and
-asks nothing.
+`orders-and-measurements` as a slice, and names the rows it leaves out. Confirmed and keyed as
+`ACME-001-01`, its rows are written `covered-by: ACME-001-01` behind one confirmation, and Phase 4 asks
+about each row left out: here you defer them, with a reason each. Once that run's pull request has
+merged, a second one, `/product-workflows:brd-split ACME-001 slice everything no child covers`, takes
+those deferred rows up: it proposes a slice for them, keys it, and offers to move them to it.
 
 Later, `ACME-001-01` is ground, its own `allocate-only` walk records `deferred-to: ACME-001-01`
 against the measurement rows, and a third run on the **parent** —
-`/product-workflows:brd-split ACME-001 peel the measurement rows off the first slice` — is the sibling
-re-cut. `ACME-001`'s ledger has no `unallocated` row, so the instruction is read over the re-cut
+`/product-workflows:brd-split ACME-001 peel the measurement rows off the first slice` — is a
+re-cut too. `ACME-001`'s ledger has no `unallocated` row, so the instruction is read over the re-cut
 candidate set instead: the measurement rows, which read `covered-by: ACME-001-01` here and
 `deferred-to: ACME-001-01` there. Phase 2 proposes a `measurements` slice as their receiver, naming
 `ACME-001-01` as each row's donor; Step 2R offers each move one row at a time, showing what
@@ -709,7 +746,9 @@ split then finishes — its cost entry, its session commit, its report — and w
 **you merge its pull request**, the plugin never does, and tell it so; it checks the merge, squash
 and rebase included, and asks again if it finds none. Then it runs
 [`/prd-ground`](prd-ground.md) once per chosen child, one after another, each a complete run with
-its own pull request in that child's folder and its own cost entry under that child's key. Each grounding run asks its own questions — the repository it cannot find, its handoff, its next step — and a *Stop here* or *Cancel* there, its handoff's *Cancel* included, ends the children not yet ground, while *Just write the files* at its handoff lets the next child run; the split tells you so before the first run. *Ground
+its own pull request in that child's folder and its own cost entry under that child's key. Each grounding run asks its own questions — the repository it cannot find, its handoff, its next step — and a *Stop here* or *Cancel* there, its handoff's *Cancel* included, ends the children not yet ground, while *Just write the files* at its handoff lets the next child run; the split tells you so before the first run. **Design screens are read only from a slice's own `design/` folder**, which does not exist before this run
+creates the slice: to have them checked in that first pass, choose *Ground each child later*, export
+them into each slice's `design/`, run `/workflows-core:frames` on the slice, and then ground it. *Ground
 each child later* names the command and runs nothing; on an outcome that
 is neither an open pull request nor nothing to commit with the children's files already on the default branch — a declined handoff, a failed gate, a refused switch, a failed commit, no remote, an origin that could not be reached, a push that failed or was refused, a pull request not opened, or nothing to commit while those files are not on the default branch yet — *Ground now* is not offered,
 and the run says what has to happen first.

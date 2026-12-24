@@ -207,8 +207,7 @@ array carries every option.
   the key it hands over is always the slice `/product-workflows:brd-reconcile` was given.
   **The three are offered only on a run that left nothing to re-enter for.** Advance and re-entry are
   separate arrays, not one: where that run reopened a
-  decision, left a `[C]` held for the customer, left a finding for a `--rebaseline` pass, could
-  only record a dependent's sweep, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
+  decision, left a `[C]` held for the customer, left a finding for a `--rebaseline` pass, could only record a dependent's sweep, left a round open on a question `/product-workflows:brd-package`'s rounds gate refuses, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
   be consumed downstream (`product-workflows:decision-register-format` §3) and all three consume the
   register, a dependent recorded-not-written still reads a position the customer has since
   settled, and an answer recorded from the operator's reading of a contract document reaches the customer only in the register a package ships (`product-workflows:decision-register-format` §10). On an advancing slice run, each of the three carries two further conditions:
@@ -224,7 +223,7 @@ array carries every option.
     branch holds the files*): one the offering run's own handoff carries — the one its
     `<merge-clause>` resolves from — as that run left it, since it reaches the default branch with
     that handoff, which the three already wait for, and every other as `<default-ref>` holds it, with
-    `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, never from the working tree. Where the slice's
+    `git -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`, never from the working tree. Where the slice's
     folder holds such another that `<default-ref>` does not, no test is read and all three are
     dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
     `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree

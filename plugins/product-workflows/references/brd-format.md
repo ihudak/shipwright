@@ -67,7 +67,7 @@ stays beside it (§1). So the log's counts describe the run that wrote them rath
 directory's contents.
 
 **Every link in a captured file whose target the copy did not capture is named in
-`brd/brd-link-log.md`**, never dropped in silence: a URL, a file that could not be read, a wikilink
+`brd/brd-link-log.md`**, never dropped in silence: a URL, a file that could not be read or copied, a wikilink
 matching more than one file in the vault — and, where the operator chose to capture only the
 document's own folder, a link to a file outside it (the walk record's `inside: false`,
 `references/linked-sources.md` §5), with the reason `commands/brd-intake.md` Phase 2's table gives
@@ -85,8 +85,9 @@ own**: a row names the captured file a link sits in by its path relative to `brd
 (`references/linked-sources.md` §3) — never by an absolute path, which would write the operator's
 directory layout, home directory included, into the specs repository, the reason
 `brd/source-external/` below keeps basenames only. A target is quoted as written — the text between
-the link's own delimiters, less whatever follows a wikilink's `|`, as `references/linked-sources.md`
-§5 defines it — because that is the customer's own text. **The three counts do not add up, and that
+the link's own delimiters, less whatever follows a wikilink's `|`, a `data:` target in its short
+form, as `references/linked-sources.md` §5 defines it — because that is the customer's own text, or, where the
+operator went on past `commands/brd-intake.md` Phase 1's question, a folder their conversion left in it. **The three counts do not add up, and that
 is arithmetic rather than a slip**: two documents linking the same file are two links found and one
 file copied, so the first count is of links and the second of files. **`files copied` leaves the
 document itself out**, as `commands/brd-intake.md` Phase 1's `<n>` does: it counts the files this
@@ -274,7 +275,7 @@ none
   captured* marker below — and splits them three ways: `read`, the images this run dispatched to
   `figure-reader` and got a transcription back for; `reused from an earlier run`, the sections whose
   transcription it kept by content hash (below) without dispatching the image; and `not read`, the
-  images it dispatched that came back `read: false`. So the three add up to `captured`. **A re-used
+  images it dispatched that came back `read: false`, or for which no entry came back. So the three add up to `captured`. **A re-used
   section counts under `reused` whatever its *Read* line says** — that line still records whether a
   transcription exists — so `read 0 · reused 3` beside three `Read: yes` sections is a run that read
   nothing again, not a contradiction.
@@ -311,11 +312,13 @@ none
   this list, whose order is `figure-reader`'s rather than the diagram's, recovering nothing the
   notation did not keep.
 - **Read** is `yes`, or `no — <reason>` with `figure-reader`'s reason (`missing`, `not_an_image`,
-  `unreadable`); an image not read carries no transcription sections, only its header lines.
+  `unreadable`), or `no — unreadable, reading it failed` where no entry came back for the image
+  (`commands/brd-intake.md` Phase 2.5); an image not read carries no transcription sections, only its
+  header lines.
 - **Content hash** is the SHA-256 of the image's bytes. A later intake run keeps the section's
   **transcription** — Read, Content hash, Appearance, Depicts, and the Text/Annotations/Flow/Illegible
   subsections — verbatim wherever the hash still matches the file, and does not read that image
-  again; a hash that no longer matches is re-read and its transcription replaced. *Linked from* is
+  again, save one whose reading failed; a hash that no longer matches is re-read and its transcription replaced. *Linked from* is
   recomputed by the run every time, including for an image the current run did not capture
   (below), and so is *Rows*, save after an `EMPTY` read over an earlier intake's inventory, which
   keeps it (the *Rows* bullet).
@@ -328,9 +331,10 @@ none
   obligation beyond binding the ones the image draws — either half left out where its list is empty
   — `yields [BR#3]`, `illustrates [BR#6]` — or `accounted for — <the operator's answer>` where it
   does neither, the answer's substance and never an option's label: `accounted for — they hold no
-  obligation` where the operator picked that option at `/brd-intake` Phase 3, or their own words
+  obligation` where the operator picked that option at `/brd-intake` Phase 3, their own words
   where they typed an answer to the same effect in the harness's free-text option
-  (`workflows-core:escalation-rules` §0). **The account is kept in the inventory's `accounts:` map
+  (`workflows-core:escalation-rules` §0), or `accounted for — not checked` for an image that was not
+  read and that nobody has checked. **The account is kept in the inventory's `accounts:` map
   (§2), and this line only shows it**: Phase 5 writes it from that map's entry for the image, and
   nothing reads an account back off this line — so an account survives a re-run only where §2's
   carry rule keeps the entry — and, where `brd-reader` returned `EMPTY`, nothing is put to the
@@ -444,28 +448,42 @@ copied from its parent's rows and never reconciled against a source (§2.1).
 
 **`accounts:` records the operator's answer for each top-level section that holds no row and each
 image that neither yields nor illustrates one** (§2.2 relations 2 and 3), so a re-run over an
-unchanged file does not ask about the same item again. One entry per item the operator accounted
+unchanged file does not ask about the same item again, save a picture nobody checked. One entry per item the operator accounted
 for. **A section is keyed** as relation 2 names it — its heading path in the one form §2.2 fixes,
 prefixed for a linked markdown file by the file's path relative to `brd/` and ` › `, exactly as an
 anchor into that file is written, and, for a file with no heading at all, which is one section, by
 that file's path relative to `brd/` alone. **An image is keyed** by its path relative to `brd/`, as
 its section in `brd/brd-figures.md` is headed. The value is the account's substance, never an
 option's label: `they hold no obligation`, or the operator's own words where they typed an answer to
-that effect. **Key and value are double-quoted YAML strings**, so a `"` inside either is written
+that effect; or, for an image that was not read and that nobody has checked, `not checked`, with
+` — ` and the operator's words after it where they typed any. **Key and value are double-quoted YAML strings**, so a `"` inside either is written
 `\"` and a `\` is written `\\` — the example above carries one — and nothing else in them is
 escaped. `/brd-intake` Phase 3 writes the map with the rows, in the same act as `captured:`, and
-nothing else writes it: an entry for every item that run accounted for, asked or carried, and every
+nothing else writes it. It holds an entry for every item that run accounted for, asked or carried, and every
 entry already on file for an item in a file that run did not capture, kept as it stands; an item
-that now holds or illustrates a row has no entry. **A later run carries an item's account, and does
+that now holds or illustrates a row has none. Phase 2.5 alone takes one out: that of an image an
+earlier run could not read and this one has read. **A later run carries an item's account, and does
 not ask again, only where its Phase 2 recorded the item's file unchanged** — the file a section sits
-in, or the image itself — and the item still holds or illustrates no row; a section of the document
+in, or the image itself — and the item still holds or illustrates no row, and the account does not
+open `not checked`, which is asked about again; a section of the document
 is judged by the document's own state, against `document:` as above. **Every write of the map drops
 the entry of every item in a file Phase 2 recorded replaced**, save one that run asked afresh — the
 write after the coverage step, and the one relation 1's stop makes before anything is asked
 (`commands/brd-intake.md` Phase 3) — so an account the operator gave about a file's earlier bytes
-never stands beside a `captured:` entry recording its new ones. An image's *Rows* line shows its
+never stands beside a `captured:` entry recording its new ones. **An account given for a picture
+nobody had read goes before its transcription is written** (`commands/brd-intake.md` Phase 2.5), so
+the two never stand together, whatever ends the run after that. An image's *Rows* line shows its
 account (§1.2) and is never where one is read from. A slice's inventory carries no `accounts:`
 either, for the reason above.
+
+**`not checked` says that what the picture states is in no row, never that it states nothing**, and
+each later reader takes it so. A later intake asks about the picture again, since somebody may have
+looked by then, and its Final report names each one still so. There being no row, `/brd-split` has nothing of it to allocate,
+and `/prd-ground` and `/brd-interview`, which work from rows, neither ground nor ask anything about
+it. `/brd-package` puts it to the one party who can still say: each slice's prompt
+names the picture as one not checked on the delivery side, beside each picture `brd/brd-link-log.md`
+names that no file here holds (`commands/brd-package.md`, *Part 11*). A copy of the picture that can be read, and a `/brd-intake` run over it, give what it
+holds its rows.
 
 **`quoted:` records which rows came from a span the operator quoted**, so a later run can tell a row
 the coverage step created from one the reader extracted and later stopped returning. **It records a
@@ -596,7 +614,7 @@ artifact.** It is made visible at intake instead, and nothing is stored to find 
 are checked from `source_anchor`, the document and its linked markdown, and the images from
 `brd/brd-figures.md` and the `illustrates` list `brd-reader` returns beside its rows. The one thing
 kept is the operator's answer about each section or image the check names, in §2's `accounts:`, so
-an unchanged file is not asked about twice. A first design had the reader account for every heading
+an unchanged file is not asked about twice, save a picture nobody checked. A first design had the reader account for every heading
 it passed; measured against real intakes that is fifty-odd
 accounts of "this section holds context", which buries the one case worth seeing. **`brd-reader`
 does give a one-line reason for each top-level section it took no row from** (its
@@ -793,7 +811,9 @@ it came from (§2), and the note's `<item>` — the customer's lead-in or an anc
 cell — would stand in the bundle where the plugin-free scan reads the plugin's own writing, so a
 `§` in it would stop the package (`references/bundle-packaging.md` §6.3). A write that adds a row
 to a slice's inventory or withdraws one copies its notes again by the same test, so a note never
-outlives a row it names there.
+outlives a row it names there. Where a `/brd-intake` re-run over a revised document changes a row the
+slice claims, `/brd-split`'s reconcile step copies it again, and writes `source:` again where the
+document came under another name (`commands/brd-split.md` Phase 4 Step 3).
 **"Its parent" is literal and unambiguous**: nesting is capped at one level
 (`workflows-core:addressing` §6), so a slice's parent is always the BRD that owns the source
 document — there is no chain to walk and no case in which the named parent holds neither.
@@ -867,7 +887,7 @@ as a flow sequence holding the string `BR#1`, so a reader comparing the entry wi
 this spelling — bare `BR#1`, or `[BR#1]` unquoted — is read id by id, each `BR#<n>` in it naming
 `[BR#<n>]`, and `/brd-split` writes it in this spelling the next time it writes the list. Other
 fields sit beside these four where a command writes one — `depends-on:`, which
-`commands/prd-ground.md` and `commands/brd-package.md` merge in, and `reason:`, which
+`commands/prd-ground.md` and `commands/brd-package.md` merge in, and `reason:`, a double-quoted string, which
 `commands/brd-split.md` Phase 4.5 writes.
 
 ### 2.3 The table files, and the one cell encoding they share

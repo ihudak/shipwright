@@ -78,22 +78,25 @@ the first hit; do not merge two overlays.
 
 Where the caller supplied `repo_root`, that is `<repo-root>`, and nothing is derived: a
 caller that checks a copy of a file kept outside its repository — `/release-notes` checks
-its draft in a scratch file — names the repository the file belongs to, whose rules apply.
-Otherwise derive `<repo-root>` for order 2 as follows, taking the first that works:
+its draft in a scratch file, `/prose-review-pr` a pull request's files — names the repository
+the file belongs to, whose rules apply.
+Otherwise derive `<repo-root>` for order 2 as follows, taking the first that works, the file's path in
+single quotes and a `'` in it written `'\''`, since a name can hold `$(…)`:
 
 ```bash
 # a. the repository containing the files being checked
-git -C "$(dirname "<first file in files>")" rev-parse --show-toplevel 2>/dev/null
+git -C "$(dirname '<first file in files>')" rev-parse --show-toplevel 2>/dev/null
 # b. the repository containing the current working directory
 git rev-parse --show-toplevel 2>/dev/null
 # c. no repository — use the deepest common parent directory of `files`
 ```
 
+**`README.md` is never a rule source**, and does not count as that one `.md` file.
 If a candidate directory does not exist, is unreadable, or holds no `.md` file, move to
 the next order silently. A missing overlay is the normal case, not a problem.
 
 **Step 1c — merge.** Only `.md` files in the overlay directory are rule sources; any
-other file (a `source.yml` manifest, a README, an editor artifact) is ignored. The
+other file (a `source.yml` manifest, an editor artifact) is ignored, and so is `README.md`. The
 overlay **augments and overrides** the baseline, per file name:
 
 - An overlay file whose name matches a baseline file (`word-list.md`,
@@ -153,7 +156,7 @@ for this step would undo that.
   an overlay makes.
 - **Dashes.** Count the em and en dashes used as a break in a sentence, spaced
   (`word — word`, `word – word`) and closed (`word—word`). The majority is the files'
-  style — `spaced` or `closed` — and the dash rule flags the minority.
+  style — `spaced` or `closed` — and `Prose.Formatting.Dash` flags the minority.
 
 **Fewer than three counted occurrences in all for a rule, or a tie, is `undetermined`**, and
 that rule raises nothing: a short draft or a one-paragraph change carries too little
@@ -201,6 +204,11 @@ whatever the active rule set says, an overlay's severity included. The prose und
 heading is checked as usual, and a heading the list does not name is checked like any
 other.
 
+**A word that two files list is reported once**: a verb that `ui-interactions.md`, or `word-list.md`'s
+*UI and interaction verbs* table, lists ("click", "log in", "enable", "type") under its `Prose.UI` rule,
+`that` and `which` under `Prose.Grammar.ThatWhich`, and any other word ("simply", "blacklist", "crazy")
+under its `Prose.WordList` rule.
+
 ### 4. Attribute each violation
 
 Every violation must trace to a rule that exists in the merged rule set. When a rule
@@ -217,6 +225,7 @@ Applies to baseline rules and to overlay rules that declare no severity of their
 | **Trademarks**: missing symbol on first mention, possessive or plural with a symbol | MAJOR | NIT for epic/prd/ard (symbols rarely matter in internal planning docs); never fires when the active rule set declares no marks |
 | **Excluded words**: blacklist, whitelist, master (tech), slave, grandfathered, native (of people) | MAJOR | — |
 | **Ableist language**: crazy, insane, sanity check, blind to, cripple, dummy | MAJOR | — |
+| **Gendered language**: he or she for an unspecified person, manpower, chairman, guys | MAJOR | — |
 | **Prose accessibility**: non-descriptive link text, missing or non-informative alt text, sensory-only or color-only instruction | MAJOR | MINOR for epic/prd/ard (no rendered page) |
 | **Passive voice** (where naming the actor would be clearer) | MINOR | NIT for epic |
 | **Hedge words**: we believe, arguably, it seems | MINOR | — |
@@ -228,6 +237,8 @@ Applies to baseline rules and to overlay rules that declare no severity of their
 | **Word choice**: confusables, "e.g.", "once" for "after" | NIT | — |
 | **Spelling variant**: wrong side of the configured or inferred variant (step 1e) | NIT | — |
 | **Numbers**: spelled-out number ≥10, numeral <10 in prose | NIT | — |
+
+A rule with no row is MINOR, and NIT for epic, prd and ard.
 
 ### 6. Output
 
@@ -291,7 +302,7 @@ consumer never has to special-case the source.
 | `Prose.WordList` | General word usage | `Prose.WordList.ExcludedWord`, `Prose.WordList.Patronizing`, `Prose.WordList.Vague`, `Prose.WordList.SpellingVariant`, `Prose.WordList.WrongCompound`, `Prose.WordList.Confusable` |
 | `Prose.VoiceTone` | Voice and tone | `Prose.VoiceTone.PassiveVoice`, `Prose.VoiceTone.HedgeWord`, `Prose.VoiceTone.Wordy`, `Prose.VoiceTone.Patronizing` |
 | `Prose.Grammar` | Grammar | `Prose.Grammar.AwkwardContraction`, `Prose.Grammar.PluralAdjective`, `Prose.Grammar.TransitiveVerb`, `Prose.Grammar.Agreement`, `Prose.Grammar.DanglingModifier`, `Prose.Grammar.ThatWhich` |
-| `Prose.Formatting` | Numbers, headings, punctuation, lists, dates | `Prose.Formatting.HeadingCase`, `Prose.Formatting.GerundHeading`, `Prose.Formatting.SerialComma`, `Prose.Formatting.NumberSpelling`, `Prose.Formatting.DateFormat`, `Prose.Formatting.Acronym`, `Prose.Formatting.Emoji` |
+| `Prose.Formatting` | Numbers, headings, punctuation, lists, dates | `Prose.Formatting.HeadingCase`, `Prose.Formatting.GerundHeading`, `Prose.Formatting.SerialComma`, `Prose.Formatting.Dash`, `Prose.Formatting.NumberSpelling`, `Prose.Formatting.DateFormat`, `Prose.Formatting.Acronym`, `Prose.Formatting.Emoji` |
 | `Prose.UI` | UI interaction terms | `Prose.UI.ClickInsteadOfSelect`, `Prose.UI.NavigateInsteadOfGoTo`, `Prose.UI.LogInInsteadOfSignIn`, `Prose.UI.EnableInsteadOfTurnOn`, `Prose.UI.ControlType` |
 | `Prose.Accessibility` | Inclusive language and prose accessibility | `Prose.Accessibility.AbleistTerm`, `Prose.Accessibility.ExcludedTerm`, `Prose.Accessibility.GenderedLanguage`, `Prose.Accessibility.LinkText`, `Prose.Accessibility.AltText`, `Prose.Accessibility.SensoryInstruction`, `Prose.Accessibility.HeadingStructure` |
 
@@ -312,8 +323,8 @@ consumer never has to special-case the source.
 - **Report line numbers accurately.** If you cannot determine the exact line, use
   the closest line and mark it approximate in the message.
 - **Context matters.** Don't flag terms inside code blocks, inline code, URLs, file
-  paths, YAML frontmatter, or third-party names. "master" in `git checkout master` is a
-  valid finding; "master" in "MasterCard" is not.
+  paths, YAML frontmatter, or third-party names. "master" in "the git master branch" is a
+  valid finding; in `git checkout master` or "MasterCard" it is not.
 - **Limit output to the top 50 violations** per file, prioritizing higher severity.
   If more than 50 exist, note the truncation in the output.
 

@@ -236,11 +236,12 @@ and is carried:
   records a day alone, and is dated by its heading's own day first: one whose day is earlier than
   the waiting datetime's day, in UTC, is never later, and one whose day is later always is, whatever commit carried it; only a block of that
   same day is dated by the commit that added its heading line — the commit
-  `git -C "$SPECS_PATH" blame -L <n>,<n> --porcelain -- <file>` names for heading line `<n>`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" blame -L <n>,<n> --porcelain -- '<file>' 2>/dev/null`
+  (`workflows-core:read-only-repos` §9) names for heading line `<n>`
   (`<file>` its path from the specs repository's root), at that commit's `author-time`, which a
   rebase keeps where it moves the committer time, never the file's last commit, which a later block
   of another repository, mode or role moves too — and a same-day block whose heading line blame
-  names no commit for, or the all-zero commit, dates nothing: one in a file the branch the checkout
+  names no commit for, or the all-zero commit, or that git could not read, dates nothing: one in a file the branch the checkout
   stands on does not track, one not yet committed, or, in `specs-repo-git` §8's session-branch mode,
   one committed on the session branch and not yet on the branch the checkout stands on. A
   `_conformance.md` with no instant is dated as a block of an append-only record is, its `Run:` line standing for
@@ -261,8 +262,9 @@ and is carried:
   repository the item names with it — once that path is absent from, or present at, that
   repository's default ref: in the specs repository the `<default-ref>` this run's preflight
   resolved (`specs-repo-git.md` §3.2), in a code repository its default branch's tip in the refs
-  the run holds — `git -c safe.bareRepository=explicit -C '<repository>' cat-file -e '<ref>:<path>'`
-  fails, or succeeds, each value single-quoted, each `'` it holds written `'\''`, where `<ref>` resolves, on a
+  the run holds — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repository>' ls-tree --name-only '<ref>' -- './<path>' 2>/dev/null`
+  exits 0 and prints nothing, or prints the path, each value single-quoted, each `'` it holds written `'\''`, where
+  `<ref>` resolves (any other exit is no answer, and the item carries), on a
   repository path that has passed
   `workflows-core:read-only-repos` §0's clone test first, since the pointer is a committed file; an
   item whose repository fails it carries. A path an item names for any other reason — a command's argument (the `<repo-path>` of

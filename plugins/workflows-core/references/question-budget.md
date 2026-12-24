@@ -53,9 +53,10 @@ A question is put to a person only where all three hold:
 3. no other open question in the registry asks the same substance — otherwise it is merged (§5).
 
 A question that fails the first is **dropped**, with its reason, which the end-of-sitting list
-(§10) and the run's final report both show, and which can be undone there; never silently. A fact
-the run can read is read, never asked (`workflows-core:grilling-technique`, *Fact-vs-decision
-split*).
+(§10) and the run's final report both show, and which can be undone there; never silently. A held
+`[C]` a requirement defect or a rejected row raised never fails it: only the customer can answer it.
+A fact the run can read is read, never asked (`workflows-core:grilling-technique`,
+*Fact-vs-decision split*).
 
 **The budget is never a reason.** A question that passes the test is not dropped, applied, tabled
 or answered to fit a sitting: one over the budget waits in the registry for a later sitting (§3).
@@ -121,7 +122,7 @@ And for every question:
 
 After a round's questions are generated and tagged, and before the first is asked, questions that
 ask the same substance are merged into one, which cites every `[BR#n]` and every finding the merged
-ones cited. Identical text is the easy case; the same substance in other words is the one that
+ones cited, and, on a `[C]`, asks about every requirement defect and rejected row they asked about. Identical text is the easy case; the same substance in other words is the one that
 matters. The planner proposes each merge with its reason, the caller records it (`merge`, §12), and
 the end-of-sitting list shows it, where it can be undone (§10). A merged question takes the answer
 of the question it was merged into.
@@ -131,7 +132,8 @@ of the question it was merged into.
 - **Never a carried question**, on either side of a merge, and never into a question that is not
   open (§8, *Reach*). A question whose substance a carried question already asks is dropped
   instead, its reason `already asked as <round>/<position> in a sent package`, so it never reaches
-  the customer twice; the customer's answer to the carried question is applied to the rest like any
+  the customer twice, and each requirement defect and rejected row it asked about is added to the
+  carried question's entry; the customer's answer to the carried question is applied to the rest like any
   other answer (§8).
 
 ## 6. Ranking
@@ -295,9 +297,11 @@ run shows what the sitting closed without asking it singly (`sitting-list`, §12
 - the rows confirmed in a table.
 
 It asks **once**: all correct, or name the ones — or a whole group — to reopen. A reopened question
-is open in the registry again, and so is every answer applied from its decision, in turn; an undone
-merge or drop reopens the question it closed. **A question the person names to reopen here, or as
-an exception to a table (§9), is put singly in its turn**: for the rest of the run no later plan
+is open in the registry again, and so is every answer applied from its decision, in turn; a question
+its answer narrowed or re-tagged goes back to how it stood — save a re-tagged one the person has
+answered since, whose answer stands — and one closed since in the narrowed words is reopened too; an
+undone merge or drop reopens the question it closed. **A question the person names to reopen here,
+one closed in narrowed words that is reopened with it, or an exception named to a table (§9), is put singly in its turn**: for the rest of the run no later plan
 records it applied or puts it in a table, no strategic answer closes it through its coverage
 (§8 step 1), and the applier is never given it after a later answer (§8 step 2), so what the person
 asked to answer is never closed again without being asked.
@@ -356,7 +360,7 @@ on it, and every merge, drop, reopen or rank that names it.
 
 **Its exits.** 0: it ran. 3: it refused the caller's input — rebuild the input and send it once
 more; a second refusal is reported as a defect of the run, the question left as it was. 2: the
-registry is absent, unreadable or invalid — the run asks nothing more, writes every answer already
+registry is absent, unreadable or invalid, or cannot be locked or written — the run asks nothing more, writes every answer already
 given, and names the registry as the cause in its final report. 4, from `account` only: the account
 does not close (§11).
 
@@ -388,5 +392,5 @@ as rendered output is (`workflows-core:prose-formatting`).
 4. **Apply each answer forward.** After each answer to a question the package numbers `<round>/<position>`, look through every question still to be asked for those the answer decides, worded the same or not, and do not ask them. Treat a question as decided only where the answer decides it plainly, in one line of reasoning; otherwise ask it, saying what the earlier answer already decided. Record each question decided this way as its own row of the decision log (section 7): the answer, the one-line reason, and `applied from <round>/<position>`, the round and position of the question whose answer it follows. An answer to anything else the package asks — an assumption, or a finding it puts to the reviewer — decides no question this way: ask the questions it bears on, saying what that answer already decided.
 5. **Show the applied answers at the end of each sitting**, grouped by the answer they follow, so that one misread answer shows as one group. Ask once: are they all correct, or which ones — or which whole group — should be asked after all. Ask those as ordinary questions, and replace their rows with the answers given.
 6. **Put proposals as tables.** Where the package proposes an answer to a question that is not strategic, for the reviewer to confirm or correct, put those questions together as one table — the question, the proposed answer, its reason — and ask once: confirm all, or name the ones to correct. Each row confirmed is the reviewer's answer to that question, recorded in the decision log like any other; ask each one named as an ordinary question.
-7. **Requirement traceability (section 4).** For each requirement in scope, compare the package's reading with the customer's own source text. Where they match, propose `confirmed`, and put those rows to the reviewer as one table to accept, or to name the ones to look at; ask about each row where you see a mismatch on its own.
+7. **Requirement traceability (section 4).** For each requirement the package puts for review — never one it lists as already settled, or names as waiting for the delivery team's answer — compare the package's reading with the customer's own source text, or, where the package says the customer corrected it in an earlier review, with that correction. Where they match, propose `confirmed`, and put those rows to the reviewer as one table to accept, or to name the ones to look at; ask about each row where you see a mismatch on its own. Never propose a requirement the package says will not be built: ask about it on its own, and say that the package will not build it. Where the package names beside such a requirement the question that asks about it, section 4 asks nothing: its row holds `see <round>/<position>`, that question's address, in place of a value, and the answer to that question counts for the requirement.
 <!-- question-budget:customer:end -->

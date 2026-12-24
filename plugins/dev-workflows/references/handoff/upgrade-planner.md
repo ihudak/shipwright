@@ -8,7 +8,7 @@
 ## Upgrade Plan Request
 repo: /absolute/path/to/repo
 component: spring-boot
-target: latest             # exact version | minor | latest | lts | (bare = latest compatible)
+target: latest             # the version itself, for an exact one | minor | latest | lts | bare (latest compatible)
 other_upgrades:            # other components being upgraded in the SAME command
   - name: java
     target: 21
@@ -28,10 +28,13 @@ model_routing:             # optional; echoed back in output. See `workflows-cor
 status: READY              # READY | CONFLICT | NOT_FOUND
 component: spring-boot
 ecosystem: Maven
-from: "3.1.4"
+from: "3.1.4"              # the installed version; "per file" for a path such as .github/workflows
 to: "3.3.11"
-files:
+migration: null            # or the heading in compatibility.md of a known major migration the upgrade crosses
+files:                     # one entry per pin
   - path: pom.xml
+    old: "<version>3.1.4</version>"    # as the file has it; null where the change adds
+    new: "<version>3.3.11</version>"
     change: "bump spring-boot-starter-parent from 3.1.4 to 3.3.11"
 related:
   - component: hibernate

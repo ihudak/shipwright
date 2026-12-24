@@ -453,8 +453,9 @@ the artifact's own format keeps its open questions:
   concerns, at the depth `product-workflows:specification-format` fixes for that stage, with the
   header's `- **Open questions**: N` count updated;
 - `ard.md` — an entry under `## Open questions`;
-- `prd.md` — an entry under `## Assumptions & open questions`, adding that adapt-in section where a
-  hybrid or full PRD does not carry it yet, since the finding now warrants it. A PRD on the lean
+- `prd.md` — a `- [ ]` line (`references/prd-format.md` § Adapt-in menu) under
+  `## Assumptions & open questions`, adding that adapt-in section where a hybrid or full PRD does
+  not carry it yet, since the finding now warrants it. A PRD on the lean
   profile — `/create-prd`'s kept `--lean`, or the profile `/update-prd` infers from the sections
   present — has no such cluster, so there the PRD gets no entry and the final report carries it,
   as `/create-prd` already records a kept contradiction. On the BRD route, `/create-prd` also puts
@@ -551,7 +552,7 @@ in `/document`.
 `choices: ["Provide manual fix notes (you'll be prompted)", "Defer to a follow-up issue (record in the final report)", "Override and accept the finding (you'll be prompted for the rationale)", "Cancel the whole run"]`
 
 Used by the commands that fix their own reviewer's findings inline, with no delegated writer — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — when the one re-review returns `BLOCK`, whether it followed a `BLOCK`'s fix cycle or was the unspent re-review offered after a verdict that was not (*Edits after a verdict that is not BLOCK — the unspent re-review*); for `/prd-proposal` and `/brd-proposal`, which triage their re-review, when the review stayed blocked (`workflows-core:finding-triage` § On re-review). The other six do not triage their re-review, so their re-review's `BLOCK` verdict itself is what takes this rule.
-Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report; `/specify`, and `/update-spec`, which acts as it does, also append it to a `## Refinement notes` section of `specification.md`, as one plain `- ` bullet per finding. Never a `- [ ]` item there: `pre-lint` counts every `- [ ]` in the file against the header's `Open questions` count, while `specification-format.md` counts only those under its Open questions sub-headings, so a checkbox in the notes would put the two at odds. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
+Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report; `/specify`, and `/update-spec`, which acts as it does, also append it to a `## Refinement notes` section of `specification.md`, as one plain `- ` bullet per finding. Never a `- [ ]` item there: the header's `Open questions` count takes in every `- [ ]` of the file, and a deferral is no question. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
 
 ### Manual fix notes — the run drafts them
 

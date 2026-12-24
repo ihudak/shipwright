@@ -106,7 +106,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    This command creates no folder in the specs tree.
 
 3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`
-   and execute its `specs-preflight` entry point (§3) inline, before step 4's container refusal, step 4a's Epic refusal and step 5's gate — `require-on-main` performs no fetch of its own
+   and execute its `specs-preflight` entry point (§3) inline, before step 4's container refusal, step 4a's Epic refusal and step 5's gate — `require-on-main` fetches nothing for a path the default branch holds
    (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5
    notice; if it returns `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the
    terminal `commit-artifacts` step skips on it.
@@ -199,7 +199,18 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: prd`; a stop it makes ends the run here.
 
-5. **Gate `prd.md` on main.** Execute `require-on-main`
+5. **Gate `prd.md` on main.** **First, a draft PRD**: on a specs tree that is a git repository, where
+   the resolved folder's `prd.md` carries no `upstreams:` in its frontmatter, read it by
+   `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`).
+   Where it is a draft, do not execute the gate, whose stops name the commands that land the file, and
+   stop with neither `PRD_PROPOSAL_PRD_NOT_HANDED_OFF` form below but this one:
+
+   ```
+   PRD_PROPOSAL_PRD_NOT_HANDED_OFF: <path>/prd.md carries no lineage record: a /create-prd run stopped before it finished the file, or a person or a release before 3.72.0 wrote it. This run read none of it and priced nothing.
+     Do not land what a stopped run left: start it again with '/product-workflows:create-prd <KEY>', which goes on from the ids of a PRD the default branch holds, and merge its handoff, then re-run this command. Only a PRD you know to be finished is committed and merged as it stands. Ignored, every /prd-proposal run on this folder stops here until a finished prd.md is on <default>.
+   ```
+
+   Otherwise execute `require-on-main`
    (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against the
    PRD file in the resolved folder, `prd.md`. **There is no filename fallback**: `workflows-core:addressing`
    §5's legacy fallback covers the folder name and nothing inside it, so a folder written before the

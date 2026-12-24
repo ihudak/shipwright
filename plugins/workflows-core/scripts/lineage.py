@@ -1675,6 +1675,20 @@ def test_prd_items():
     _check("test_prd_items", r["changed"] == ["[AC#4]"], str(r))
 
 
+def test_prd_traces_line_is_no_text():
+    """A story's 'Traces to:' line is no part of a requirement's text (prd-format, § Changing a requirement):
+    adding, changing or indenting one moves nothing, and a change of the story beside it still does."""
+    traced = PRD.replace("### [US#1]: Pay by card\n", "### [US#1]: Pay by card\n\nTraces to: [BR#4]; [CD#9], [VD#2]\n")
+    traced = traced.replace("within one minute.\n", "within one minute.\n  Traces to: [BR#5]\n")
+    none = {"added": [], "changed": [], "withdrawn": []}
+    r = compare("prd", PRD, traced)
+    _check("traces line added", r == none, str(r))
+    r = compare("prd", traced, traced.replace("[BR#4]; [CD#9]", "[BR#6]"))
+    _check("traces line changed", r == none, str(r))
+    r = compare("prd", traced, traced.replace("so that I can finish", "so that I can leave"))
+    _check("the story beside it still counts", r["changed"] == ["[US#1]"], str(r))
+
+
 def test_no_id_kind():
     old = "---\nkind: epic\n---\n# Epic\n\n## Goal\n\nShip it.\n"
     new = old.replace("Ship it.", "Ship it soon.")
@@ -1988,7 +2002,7 @@ def _partial(r, tmp, name, flt, *flags):
     """A clone of r's repository that fetches what flt leaves out only when a plain read asks for it."""
     for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
         r.run("config", key, "true")
-    r.run("clone", "-q", f"--filter={flt}", *flags, "file://" + r.root, os.path.join(tmp, name))
+    r.run("clone", "-q", "-c", "maintenance.auto=false", f"--filter={flt}", *flags, "file://" + r.root, os.path.join(tmp, name))
     return os.path.join(tmp, name)
 
 
@@ -2521,6 +2535,20 @@ def test_engineering_review_notes_all_kinds():
         new = old + "\n## Engineering review\n\n- [ ] A conformance gap.\n"
         r = compare(kind, old, new)
         _check(f"test_engineering_review_notes_all_kinds {kind}", r == {"added": [], "changed": [], "withdrawn": []}, str(r))
+
+
+def test_refinement_notes_not_a_change():
+    """A finding the user deferred, and its tick once an update settles it, change no requirement, in a specification or an
+    Epic; the section after the notes still counts."""
+    none = {"added": [], "changed": [], "withdrawn": []}
+    for kind, old in (("specification", SPEC), ("epic", "---\nkind: epic\n---\n# T\n\n## Goal\n\nShip it.\n")):
+        noted = old + "\n## Refinement notes\n\n- [U01] The receipt is not said to be kept.\n"
+        ticked = old + "\n## Refinement notes\n\n- [x] [U01] The receipt is not said to be kept. — adopted in Version 2\n"
+        for name, a, b in (("added", old, noted), ("ticked", noted, ticked), ("taken out", ticked, old)):
+            r = compare(kind, a, b)
+            _check(f"test_refinement_notes_not_a_change {kind} {name}", r == none, str(r))
+        r = compare(kind, noted + "\n## Risks\n\nOne.\n", ticked + "\n## Risks\n\nTwo.\n")
+        _check(f"test_refinement_notes_not_a_change {kind} the section after", r == {"added": [], "changed": ["§Risks"], "withdrawn": []}, str(r))
 
 
 def test_missing_only_has_no_stale_highest():
@@ -3749,6 +3777,31 @@ def test_a_document_that_lands_above_the_epic():
         r.commit()
         got = moved(r.root, "main", cap, os.path.join(r.root, brd, "PRD-2-01-pay/specification.md"))["landed"]
         _check("none of the BRD above a slice", got == [], str(got))
+    _with_repo(body)
+
+
+def test_a_specification_that_lands_above_the_epic():
+    """An Epic's specification is built on the PRD-level one: the one that lands while the Epic's run works is named, and no
+    specification of the run's own folder or of a sibling Epic; a PRD-level run and a design are named none."""
+    def body(r):
+        r.write(r.prd, PRD)
+        mine, other = f"{r.dir}/EPIC-PRD-1-01-cards", f"{r.dir}/EPIC-PRD-1-02-refunds"
+        for folder in (mine, other):
+            _write_bytes(r, f"{folder}/epic.md", _epic2("- [US#1]").encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [r.prd, f"{mine}/epic.md"])
+        for folder in (r.dir, mine, other):
+            _write_bytes(r, f"{folder}/specification.md", SPEC.encode())
+        r.commit()
+
+        def landed(captured, doc):
+            return moved(r.root, "main", captured, os.path.join(r.root, doc))["landed"]
+        got = landed(cap, f"{mine}/specification.md")
+        _check("the PRD-level specification, for an Epic's", got == [f"{r.dir}/specification.md"], str(got))
+        got = landed([e for e in cap if e["path"] == r.prd], f"{r.dir}/specification.md")
+        _check("none, for the PRD-level one", got == [], str(got))
+        got = landed(cap, f"{mine}/design.md")
+        _check("none, for a design", got == [], str(got))
     _with_repo(body)
 
 

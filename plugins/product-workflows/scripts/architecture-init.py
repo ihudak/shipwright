@@ -1058,6 +1058,7 @@ def selftest():
         def remote(name, branch="main", push=True, files=None):
             """A clone <name> of a bare <name>.git, whose default branch is <branch>."""
             subprocess.run(["git", "init", "-q", "--bare", "-b", branch, os.path.join(tmp, name + ".git")], check=True)
+            git(os.path.join(tmp, name + ".git"), "config", "maintenance.auto", "false")  # a push starts git's own clean-up there
             r = os.path.join(tmp, name)
             init(r, branch)
             commit(r, files or {"README.md": "x\n", "LICENSE": "MIT\n"})
@@ -1516,7 +1517,7 @@ def selftest():
         check(code == 0 and list(said(out)) == ["old"], "inv_reads_the_default_branch_of_a_clone_with_no_origin: %s %r" % (err, list(said(out))))
         o = r + "-o"
         subprocess.run(["git", "clone", "-q", "--branch", "main", r, o], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"), ("maintenance.auto", "false")):
             git(o, "config", k, v)
         git(o, "remote", "set-head", "origin", "main")
         commit(o, {"package.json": '{"dependencies": {"ahead": "1"}}'})

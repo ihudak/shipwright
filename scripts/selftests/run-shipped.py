@@ -2,6 +2,7 @@
 """Run the self-test of every script a plugin ships, side by side, and fail where any fails.
 
   run-shipped.py [--only NAME[,NAME…] | --except NAME[,NAME…]] [--jobs N] [--timeout SECONDS] [--list]
+  run-shipped.py --check
   run-shipped.py --selftest
 
 .github/workflows/macos.yml runs it on macOS; .github/workflows/validate-catalog.yml keeps its own step per script on
@@ -10,16 +11,25 @@ Linux and does not use it. The scripts are found, never listed: each plugins/*/s
 a new script's self-test runs on macOS with no edit here. A name is a file's base name; one matching no script is a
 usage error, as is a selection that leaves none, so a renamed script cannot drop out of a selection unseen.
 
+--check runs no test. It fails where a self-test, a shipped script's or one beside this file, makes a commit and nowhere
+switches git's automatic maintenance off. A recent git (2.56.1 was measured) leaves it running after the commit, the
+merge, the fetch or the push that started it, and for some milliseconds it holds objects/maintenance.lock: a test that
+deletes, copies or lists the repository then fails now and again, over a file that was there a moment ago (review-diff.py
+on macOS, 2026-12-24; lineage.py before it). maintenance.auto=false, given with -c or in the repository's configuration,
+keeps it from starting; a push starts it in the repository it reaches, which needs the setting too. The check finds the
+words, not each repository.
+
 Each test's output is printed whole once it ends, under a line naming it, its time and its exit code. A test that passes
 its time limit is killed with everything it started, and one that exits 0 and prints nothing has tested nothing: both
 fail. Exit 0 where all passed, 1 where any failed, 2 on a usage error. --selftest runs this script on tests of its own
-making and none of the shipped ones; validate-catalog.yml runs it.
+making and none of the shipped ones; validate-catalog.yml runs it, and --check.
 """
 import argparse
 import concurrent.futures
 import glob
 import hashlib
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -46,6 +56,33 @@ def shipped():
     for name in SHELL:
         found[name] = ["bash", os.path.join(ROOT, "scripts", "selftests", name)]
     return found
+
+
+COMMITS = re.compile(rb"""["']commit["'],\s*["']-|\bcommit -[a-z]""")  # in a program's list of arguments, or in a shell
+OFF = re.compile(rb"""maintenance\.auto(=|["'], ?["'])false|\[maintenance\]\\n\\tauto = false""")
+
+
+def leaves_it_on(paths):
+    """Those of <paths> that make a commit and never switch git's automatic maintenance off."""
+    out = []
+    for path in paths:
+        with open(path, "rb") as fh:
+            data = fh.read()
+        # A script whose self-test is a file beside this one commits for its user alone, and that file is read by itself.
+        if COMMITS.search(data) and not OFF.search(data) and b'"scripts", "selftests", ' not in data:
+            out.append(path)
+    return out
+
+
+def check():
+    """--check, over the scripts shipped() finds and every self-test beside this file."""
+    paths = sorted({c[1] for c in shipped().values()} | set(glob.glob(os.path.join(ROOT, "scripts", "selftests", "*selftest.*"))))
+    found = leaves_it_on(paths)
+    for path in found:
+        print("run-shipped: %s makes a commit and leaves git's automatic maintenance on (maintenance.auto=false switches it off)" % os.path.relpath(path, ROOT))
+    if not found:
+        print("run-shipped: %d self-tests read, none leaves git's automatic maintenance on" % len(paths))
+    return 1 if found else 0
 
 
 def run(name, command, limit):
@@ -85,6 +122,15 @@ def selftest():
             failures.append(what)
 
     with tempfile.TemporaryDirectory() as tmp:
+        texts = {"on.py": 'g("commit", "-q")', "on.sh": "git commit -q -m x", "wrapped.py": "g('commit',\n  '-m', 'x')",
+                 "off.py": 'g("commit", "-q")  # -c maintenance.auto=false', "set.py": 'g("commit", "-q")\ng("config", "maintenance.auto", "false")',
+                 "file.py": 'g("commit", "-q")\nfh.write("[maintenance]\\n\\tauto = false\\n")', "true.py": 'g("commit", "-q")  # maintenance.auto=true',
+                 "none.py": 'd["commit"] = 1  # the commit -- in words', "moved.py": 'g("commit", "-q")\nT = os.path.join(HERE, "scripts", "selftests", "t.py")'}
+        for name, text in texts.items():
+            with open(os.path.join(tmp, name), "w") as fh:
+                fh.write(text)
+        got = [os.path.basename(p) for p in leaves_it_on(sorted(os.path.join(tmp, name) for name in texts))]
+        check(got == ["on.py", "on.sh", "true.py", "wrapped.py"], "which of them leave the maintenance on: %r" % got)
         beat = os.path.join(tmp, "beat")
         child = "import time\nwhile True:\n    open(%r, 'a').write('x'); time.sleep(0.05)" % beat
         slow = "import subprocess, sys, time\nprint('begun', flush=True)\nsubprocess.Popen([sys.executable, '-c', %r])\ntime.sleep(60)" % child
@@ -124,6 +170,8 @@ def selftest():
 def main():
     if sys.argv[1:] == ["--selftest"]:
         return selftest()
+    if sys.argv[1:] == ["--check"]:
+        return check()
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     g = p.add_mutually_exclusive_group()
     g.add_argument("--only", default="")

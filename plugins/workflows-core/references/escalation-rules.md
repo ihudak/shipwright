@@ -106,8 +106,8 @@ above … There is no fourth disposition and no 'skip on my own judgement' path 
 
 | Array | Its closed vocabulary | Owner |
 |---|---|---|
-| the candidate-confirmation picker, with its two-option form for an answer matching no question the package put, and its group form for an answer and the answers applied from it | `confirm` / `correct` / `reject` / `ask-the-customer`; on that form, `record-for-a-human` / `reject`, or a re-point onto a question the package put, which re-asks the candidate on the four-option form — never a freeze; on the group form — two fixed arrays, one recommending confirmation and one, where the group's root or any member carries the line saying the basis of a proposal the package showed has moved, or that no prompt says what was proposed, recommending nothing — confirm every member, or name the ones to correct, the second option marked `(you'll be prompted)` since it asks for their addresses, each named re-asked on the four-option form — never a freeze of a member not confirmed | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
-| the missing-reason picker | ask the customer, or freeze `status: open` | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
+| the candidate-confirmation picker, with its two-option form for an answer matching no question the package put, and its group form for an answer and the answers applied from it | `confirm` / `correct` / `reject` / `ask-the-customer`; on that form, `record-for-a-human` / `reject`, or a re-point onto a question the package put, which re-asks the candidate on the four-option form — never a freeze; on the group form — two fixed arrays, one recommending confirmation and one, where the group's root or any member carries the line saying the basis of a proposal the package showed has moved, or that no prompt says what was proposed, recommending nothing — confirm every member, or name the ones to correct, the second option marked `(you'll be prompted)` since it asks for their addresses, each named re-asked on the four-option form — never a freeze of a member not confirmed; on every form a typed `cancel`, which aborts the walk with nothing frozen, as each question's text says | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
+| the missing-reason picker | ask the customer, or freeze `status: open`; its own *Cancel* returns to the candidate | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
 | the propagation-sweep picker | `inherited-unchanged` / `reverted` / `reopened` / `withdrawn`; presented without `reopened` on an `[AS#n]` item or on any decision not `decided`, without `reverted` on an item whose prior position the record does not preserve or whose restored evidence the will-change rule fires on unresolved, and not presented at all on an item whose record is `superseded` or `withdrawn` | `/product-workflows:brd-reconcile`, *The propagation sweep* |
 | the will-change resolution picker | the exactly three resolutions of `product-workflows:decision-register-format` §6 | `/product-workflows:brd-interview` |
 | the `[SR#n]` disposition picker | `fixed` / `accepted-risk` / `escalated-to-customer` / `rejected-with-reason`; where the finding's named artifact is one this command may not change, presented with *Agreed — repaired outside this package* (`accepted-risk` with its `fixed-by:` marker) in place of `fixed`; and without `escalated-to-customer` where `product-workflows:interview-tagging` §2's test does not hold | `/product-workflows:brd-package` |
@@ -399,7 +399,7 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
    a clean tree — so record nothing and say so. Where the choice was § *Dirty working tree*'s, present that choice again rather than re-dispatching: what stash cannot take (changed content inside a submodule) keeps the tree dirty, and a re-dispatch would only return `DIRTY_TREE` again. Anywhere else, go on as the choice says. **Where the push exits
    non-zero** (`You do not have the initial commit yet` on a repository with no commit), report
    git's message and present the choice that led here again.
-2. **Record it at once**: its commit — the entry `git -C "<repo>" stash list --format='%H %gs'`
+2. **Record it at once**: its commit — the entry `git -C "<repo>" stash list --no-show-signature --format='%H %gs'`
    lists with this run's message, which no other run shares, where `stash@{0}` may already be
    another session's — and where HEAD stood when the run reached the choice — `git -C "<repo>" branch --show-current`, or, where that prints nothing (a detached HEAD) or a name outside `read-only-repos.md` §3's *Branch names* class, which counts as detached, `git -C "<repo>" rev-parse HEAD`. A caller that has already moved HEAD records
    where it stood before the move, and passes that.
@@ -411,7 +411,7 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
    commands that restore it: `git -C "<repo>" switch <branch>` (`switch --detach <commit>` where HEAD was detached), then
    `git -C "<repo>" stash apply <stash commit>`, and once the result is checked,
    `git -C "<repo>" stash drop <ref>`, `<ref>` being the `stash@{<n>}` that
-   `git -C "<repo>" stash list --format='%gd %H'` pairs with that commit. **By commit, never by
+   `git -C "<repo>" stash list --no-show-signature --format='%gd %H'` pairs with that commit. **By commit, never by
    index**: the stash stack is shared by every worktree and session, and each later stash shifts
    every index under it.
 
@@ -419,8 +419,8 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
 
 `choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]`
 
-The question's own text names the repository and each dirty path, one `git -C <repo> status --short`
-line each, read by the run itself since `DIRTY_TREE` carries no paths: every choice turns on them
+The question's own text names the repository and each dirty path, one line each of
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes` (`workflows-core:read-only-repos` §9), read by the run itself since `DIRTY_TREE` carries no paths, with, beside a path whose line ends `(in doubt: …)`, that a filter such as git-lfs covers it and it may hold nothing new, which one `git status` there settles; where that read exits other than 0, the text says that git could not read which paths they are: every choice turns on them
 (`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*).
 
 Used in `/document` Phase 5 when a diff-summarizer returns `DIRTY_TREE`. `/create-ard`, `/design`,
@@ -759,8 +759,9 @@ the artifact's own format keeps its open questions:
   concerns, at the depth `product-workflows:specification-format` fixes for that stage, with the
   header's `- **Open questions**: N` count updated;
 - `ard.md` — an entry under `## Open questions`;
-- `prd.md` — an entry under `## Assumptions & open questions`, adding that adapt-in section where a
-  hybrid or full PRD does not carry it yet, since the finding now warrants it. A PRD on the lean
+- `prd.md` — a `- [ ]` line (`references/prd-format.md` § Adapt-in menu) under
+  `## Assumptions & open questions`, adding that adapt-in section where a hybrid or full PRD does
+  not carry it yet, since the finding now warrants it. A PRD on the lean
   profile — `/create-prd`'s kept `--lean`, or the profile `/update-prd` infers from the sections
   present — has no such cluster, so there the PRD gets no entry and the final report carries it,
   as `/create-prd` already records a kept contradiction. On the BRD route, `/create-prd` also puts
@@ -857,7 +858,7 @@ in `/document`.
 `choices: ["Provide manual fix notes (you'll be prompted)", "Defer to a follow-up issue (record in the final report)", "Override and accept the finding (you'll be prompted for the rationale)", "Cancel the whole run"]`
 
 Used by the commands that fix their own reviewer's findings inline, with no delegated writer — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — when the one re-review returns `BLOCK`, whether it followed a `BLOCK`'s fix cycle or was the unspent re-review offered after a verdict that was not (*Edits after a verdict that is not BLOCK — the unspent re-review*); for `/prd-proposal` and `/brd-proposal`, which triage their re-review, when the review stayed blocked (`workflows-core:finding-triage` § On re-review). The other six do not triage their re-review, so their re-review's `BLOCK` verdict itself is what takes this rule.
-Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report; `/specify`, and `/update-spec`, which acts as it does, also append it to a `## Refinement notes` section of `specification.md`, as one plain `- ` bullet per finding. Never a `- [ ]` item there: `pre-lint` counts every `- [ ]` in the file against the header's `Open questions` count, while `specification-format.md` counts only those under its Open questions sub-headings, so a checkbox in the notes would put the two at odds. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
+Escalate per unresolved BLOCKER individually. "Manual fix notes" → get the BLOCKER's notes as *Manual fix notes — the run drafts them* says, then apply them inline in one bounded pass, with no further re-review, reading them first per `An inline fix is read against what it overlaps` and, in a command that dispatches `overlap-reader`, once more as *The read after the last review* says. "Defer" → record the finding as deferred in the run's final report; `/specify`, and `/update-spec`, which acts as it does, also append it to a `## Refinement notes` section of `specification.md`, as one plain `- ` bullet per finding. Never a `- [ ]` item there: the header's `Open questions` count takes in every `- [ ]` of the file, and a deferral is no question. "Override" → ask for the user's rationale in plain text and record the finding, with it, in the run's final report. "Cancel" aborts the run.
 
 ### Manual fix notes — the run drafts them
 

@@ -78,7 +78,7 @@ Listable collections **should** support pagination even if the expected list siz
 - Alternatively, _List_ **may** provide a non-negative query parameter `page` defining the page number to fetch, based on the page size. This allows any page to be selected directly. Default is page 1.
 - _List_ **may** provide a query parameter `page-size` defining the requested number of entries for the next page. If it is missing, a default size **must** be applied, and that default **must** be documented.
 - _List_ **should** specify and document a maximum supported page size.
-- _List_ **must** provide a field `nextPageKey` in the response body containing the cursor to the next page, when one exists. The value **must** be usable directly as the `page-key` query parameter without further processing.
+- With [cursor-based pagination](#cursor-based-pagination), _List_ **must** provide a field `nextPageKey` in the response body containing the cursor to the next page, when one exists. The value **must** be usable directly as the `page-key` query parameter without further processing.
 - `nextPageKey` **must not** be present once the last page has been reached.
 - A subsequent request using `page-key` **must not** require any additional parameter to fulfil the paged request. All necessary parameters **must** be encoded in `page-key`.
 
@@ -189,7 +189,7 @@ In general, any operation may be bulked, although bulking only makes sense in so
 
 ## Bulk operation request
 
-Bulk operations **must** be expressed as [custom POST methods](../rest-api-guidelines/Custom%20Methods.md) on the resource the operation acts upon. Input parameters **must** be transferred in the request body (no query parameters) so that large input lists are possible. The request body **must** carry the target resources as a list of resource ids:
+Bulk operations **must** be expressed as [custom POST methods](../rest-api-guidelines/Custom%20Methods.md) on the resource the operation acts upon. Input parameters **must** be transferred in the request body (no query parameters but [`filter`](#response-filtering)) so that large input lists are possible. The request body **must** carry the target resources as a list of resource ids:
 
 ```
 POST /<resource>:<bulk operation>
@@ -235,7 +235,7 @@ POST /documents:update
 
 Bulk operations **must** return a response body containing the individual result per operation. The name of the results field can be chosen freely.
 
-A successful individual result **must** carry the same HTTP status code the non-bulked operation would return. So if an individual DELETE returns 200, the per-item result in a bulked DELETE **must** be 200 as well.
+A successful individual result **must** carry the same HTTP status code the non-bulked operation would return. So if an individual DELETE returns 204, the per-item result in a bulked DELETE **must** be 204 as well.
 
 A failed individual result **must** likewise carry the status code the non-bulked operation would return, together with the same error body.
 
@@ -257,7 +257,7 @@ Content-Type: application/json
     "results": [
         {
             "id": "abc",
-            "code": 200
+            "code": 204
         },
         {
             "id": "def",
@@ -280,14 +280,14 @@ Bulk operations **may** support a `filter` query parameter that reduces the size
 
 Valid filter values:
 
-- "all" (default if not set) - response contains successful and failed results.
-- "failed-only" - only failed results; an empty result list means every operation in the bulk succeeded.
-- "success-only" - only successful results.
-- "none" - skip all results.
+- "ALL" (default if not set) - response contains successful and failed results.
+- "FAILED_ONLY" - only failed results; an empty result list means every operation in the bulk succeeded.
+- "SUCCESS_ONLY" - only successful results.
+- "NONE" - skip all results.
 
 #### Example
 ```
-POST /documents:delete?filter=success-only
+POST /documents:delete?filter=SUCCESS_ONLY
 {
     "ids" : [
         "abc",
@@ -301,7 +301,7 @@ Content-Type: application/json
     "results": [
         {
             "id": "abc",
-            "code": 200
+            "code": 204
         }
     ]
 }

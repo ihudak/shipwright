@@ -5,6 +5,118 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.138.0] — 2026-12-24
+
+Update `security-workflows` to 0.14.0 with this release, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: the text of a pull request in the specs repository is written to its file with the Write tool**, for every command that opens one. It quotes documents other people wrote, and a line of it could end the shell text that wrote the file, so that the lines after it ran as commands (HEREDOC).
+
+### Changed
+
+- **The security register's format says when a person's decision still stands**: only where git shows the very code that was judged, what guards it and, for a false positive, the line named as evidence. It says how the other places Claude Security lists under a finding, one ID at two places and both names of a whole-repository scan are read, and when a closure is only proposed. A decision's record gains `upheld`, a false positive in `register.json` gains `evidence_commit` (S1-1, S1-3, CE1-1, review of S1).
+- The register's format says that a weakness number of another form than `CWE-<digits>` is shown as unknown, and which file names a verifying scan leaves to a scan of the whole repository (final review).
+
+## [1.137.0] — 2026-12-24
+
+With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+
+### Changed
+
+- **Before a run says that something is not there, it asks `origin` which branches it has.** A run fetched the default branch alone, so a folder or a document on a branch a teammate had just pushed was reported as never written, and the stop named the command that writes it a second time. Now a stop on a folder it did not find, and a gate on a document that is not on the default branch, ask `origin`, fetch the branches your clone lacks and name the one that holds it. This costs one connection where your clone is up to date, 1.8 to 1.95 seconds over ssh to GitHub when measured, and a second one where it lacks a branch; a gate asks once a run for the documents no branch holds, again for one it stops on, and not at all where the document is on the default branch. The rule stands in one place, `addressing` §3, *When a run may say that something is not there*.
+- **A gate can stop where it went on before**: an optional document, an `ard.md` say, that stands on a branch pushed from another clone was read as never written, and is now named as a document waiting for its merge, as it always was where that branch had been fetched.
+- `specs-git.py locate` takes `--path=<path>`, which looks for a file rather than a key's folder, and `--create`, for a run that creates what it does not find. `docs-workflows`' two commands that stop on a folder with no `prd.md` do not use it yet.
+- A placement stop, on a folder from before the kind prefixes, looks on the other branches for its `prd.md` before it names `/create-prd`.
+- **The environment page says what a fetch or a write still runs.** The family's reads run no program a repository's own configuration names; a fetch, pull, push, commit or switch is ordinary git and does. The page says what to look at in a repository that came with its `.git` folder, and how to write an encryption filter so that its failure shows.
+
+### Fixed
+
+- **A branch deleted on `origin` without a merge is no longer named for merging.** Your clone keeps its ref of such a branch, so a stop asked for a pull request that could not be opened. It now says that `origin` has the branch no longer, and gives both ways on: the push that brings back the newest copy your clone holds, and the commands that delete it here, which are left out where your local branch holds commits `origin` never had. Nothing is pruned or deleted by a run.
+- **A branch that merely still holds a folder the default branch has removed is not named as holding it.** Any branch cut before the removal does, and merging one brings nothing back. The same goes for a branch that was squash-merged before the removal. In a shallow clone git often cannot tell, and the line says so.
+- A document that only a branch with an unusual name holds, one this plugin writes into no command, is no longer taken for missing: the gate names it by its commit.
+
+### Left
+
+- With no network, on a read-only specs mount and under a misplaced `$SPECS_PATH`, `origin` is not asked; the run says so and goes by what your clone holds.
+- `branch-check`'s question about an open branch of the same document still reads your clone's refs alone.
+
+## [1.136.0] — 2026-12-24
+
+Update `dev-workflows`, `product-workflows` and `security-workflows` with this release: they save texts through the script it changes. Nothing stops where one side lags. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: no document can end the shell text in which a run saves an answer or an agent's result.** The end mark was a fixed word, so a line of a customer's requirement, a file an agent reads or a scanned source could end the text, and the shell ran the lines after it. `run-folder.py` now draws a random mark for each session. A run you stopped before the update resumes as before (HEREDOC).
+- **SECURITY: a date or a time in a `/conformance` or an implementation record is checked before a command uses it.** One that held `$(…)` ran. A conformance record whose date is not in the form `YYYY-MM-DD` is named as malformed (D4-5).
+- **SECURITY: the text of the pull request that `/init-architecture`, `/promote-decisions` or `/apply-decisions` opens is written with the Write tool**, never in a shell text that one of its lines could end (HEREDOC).
+- **SECURITY: the shared rules for recording what a scan read check the branch or commit the agent names, and quote it** (final review).
+
+### Changed
+
+- **The Epic list tells a finished document from a draft and from one that was never handed off**, and leaves out the Epics the run has finished. `/design` and `/specify` use it to offer you the handoff that is left (D3-1, P9-3, P9-4).
+- **A PRD-level specification counts as an input of its Epics' specifications.** One that reaches the default branch while `/specify` or `/update-spec` works on an Epic is named (P9-1).
+- After `/idea` over a folder that holds a PRD, the next step named is `/update-prd`; after `/update-spec` on a PRD, `/update-spec` for each Epic's specification the change reaches (P7-7, P9-1).
+- `question-planner` counts the findings of merged questions, and keeps a question that only the customer can answer (P4-1, P4-5).
+
+### Fixed
+
+- **The line that says how to resume a stopped run keeps the options you typed** (P3-8, D3-13).
+- **A review finding you deferred, or ticked off later, no longer makes the documents built on that specification or Epic ask about a change** (review of P9).
+- A third branch of one name gets a number. The commands that follow this rule used to fail there (D1-10).
+- A branch deleted on origin is recognised in every language of git (D4-11).
+- The rule by which `/prd-ground`, its verifier and the customer prove a clone unchanged compares with the commit, so a staged change shows, and works where the repository holds a file named `HEAD` (P3-5).
+- The description of a picture that was replaced since is replaced with it (review of P7).
+- A drafted ADR has its title and its rejected alternatives filled in, keeps no placeholder of the template, and no longer says that its pull request changes the glossary (P11-8, P11-9).
+- An ADR without an `id:` has one name everywhere: the `ADR-0004` that opens its file's name, else the whole name (P11-10).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+
+## [1.135.2] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `git-read.py` and `specs-git.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test copied the repository, or between the two listings that show that a call wrote nothing. The self-tests' git no longer starts that clean-up; nor does the self-test of `forge.py`, `lineage.py`, `run-folder.py`, `session-branch.py`, `sibling-epics.py`, `tree-snapshot.py` or `weakness-classes.py`.
+
+## [1.135.1] — 2026-12-24
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `code-scanner` no longer shows the address of a remote when it looks whether a clone is a partial one.** A fetch with `--filter` from a URL leaves a remote named by that URL, and the test printed its name, credential included. So did the same test in `read-only-repos` §4, which a caller makes by hand.
+
+## [1.135.0] — 2026-12-24
+
+GIT-READ-CONFIG batch P-core, with `dev-workflows` 4.77.2, `product-workflows` 3.108.1, `docs-workflows` 1.60.1 and `security-workflows` 0.13.32, each for its copy of `git-read.py`. Nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and no `--filter`, what changes is where a message says something new.
+
+### Changed
+
+- **SECURITY: the reads this plugin's agents, references and `/frames` make in a repository run no program its configuration names.** `code-scanner`, `docs-grounder`, `architecture-grounder`, `chapter-planner`, `chapter-reviewer` and `promotion-scout`, the shared references a command follows, and every read a run makes by hand in place of `specs-git.py` go through `scripts/git-read.py`. A plain `git status`, `diff`, `log` or `blame` runs a file-system monitor, a filter, a text converter or gpg where that repository's `.git/config` says so, as one that came in an archive can.
+- **A read git could not make is no longer an answer.** It never counts as a clean tree, an unchanged copy, no commit or a file that is not there: the run says in its own words what git could not read. A theme `code-scanner` could not search is an error, never `absent`.
+- **In a clone made with `--filter`, these reads fetch nothing.** A scan by ref, which had git fetch each file as it went, now says that the clone lacks files, and names `git fetch --refetch --no-filter origin`, which brings them. A gate followed by hand stops, as the scripted one does, with the command that fetches.
+- **A session file git-lfs or another filter covers no longer keeps your specs checkout behind `origin`** in session-branch mode: it is put back through its filter after each move of the checkout, as git itself writes it. Where the filter fails, takes more than 30 seconds, or gives back only what git stores, as git-lfs does where it is told to download nothing and a decrypting filter without its key, the copy that stood there stays, every other file is put back, and the run names the file and the reason. By the maintainer's decision.
+- **On a read-only specs mount, a stop whose way out is a pull request to merge also names the switch and the pull that bring the repository the mount shows up to date**, and so does the line that finds a folder on another branch. A run on the mount fetches nothing, so after the merge alone the same stop came back.
+- **No switch replaces a file your clone ignores any more**, in the specs repository or where `code-scanner` switches to the default branch and brings it up to date: git refuses, and the message names the file. A pull of the specs repository still does, save where a gate looked first. `code-scanner` names a worktree in the way too, and its pull waits for no password.
+- Where a unit's folder cannot be written, as on a specs mount whose files are read-only, no run offers to write its follow-ups there: they stay in the report, which says so.
+
+### Fixed
+
+- **SECURITY: a switch, a pull or a read that fails no longer shows an address with a credential in it.** In a clone made with `--filter` a `git switch` and a `git show` fetch what the clone lacks, and git's message about a failed fetch can quote `origin`'s URL. `code-scanner` returned that line, and a promotion's switch back to the default branch left it on the screen. Only the lines that name a file or a worktree are shown now.
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
+- **SECURITY: a filter's command line that ends in the path of a git hook is no longer printed** where the filter's program is missing under an older git.
+- **A switch or a pull of the specs checkout that stops part-way no longer leaves files missing or changed.** In a `--filter` clone with `origin` out of reach git removes the files the other branch lacks before it fetches that branch's own, and in any clone a required filter that fails, as git-lfs's does where its server does not answer, stops it after it wrote others. The checkout stayed on its branch with files gone, and the next run could commit and push a missing cost entry as removed. What git alone can have left so is put back now, and any other file changed since is left alone and named: one a filter covers, or one another session wrote or staged meanwhile. `code-scanner` names such files, with the command that restores them.
+- **A switch whose `post-checkout` hook failed after the branch changed is no longer reported as refused**, with the run going on as if it stood on the old branch.
+- **A session file that holds git-lfs's pointer with an entry after it is no longer stored.** Where a checkout had left the pointer in place of the file, a run that appended to it replaced the entries the pointer stands for. The run stops, naming the file and `git lfs pull`, wherever that file would be committed.
+- **A misplaced `$SPECS_PATH` is named on a read-only mount too**: a folder of a larger repository, or one inside the specs tree. Until now nothing was said there, and a stop could name a switch and a pull of the whole repository.
+
+### Left
+
+- Where git's own checkout, not this plugin, left the stored text of a file in place, because a filter failed without a word, a run still appends to that text and commits it, as before. Only git-lfs's pointer is told by its form.
+- A read of the specs repository's commits by name (`git show <branch>:<file>`) that a shared reference writes for a command stays plain git, its message discarded: it runs nothing in a full clone, and in a `--filter` clone it fetches, as the run's own start has.
+
 ## [1.134.3] — 2026-12-24
 
 Known defects, batch K1, on its own; nothing breaks where one side lags.
