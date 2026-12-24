@@ -242,7 +242,7 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice, all s
 
 | Artifact | What it is | In the bundle? |
 |---|---|---|
-| `self-review-<date>.md` | The adversarial pass: every `[SR#n]` with its class, target, attack and disposition, plus the per-pass account and each answer of yours to a requirement they want after all | **no** — see below |
+| `self-review-<date>.md` | The adversarial pass: every `[SR#n]` with its class, target, attack and disposition, plus the per-pass account | **no** — see below |
 | `customer-review-prompt-<date>.md` | The self-contained prompt the customer pastes, in the fixed eleven-part order, with the review schema inlined | yes |
 | `bundle-<date>/` | Plain markdown and images, de-Obsidianised save the customer's own files, which go in byte for byte, plus a manifest and each prerequisite's own files | it *is* the bundle |
 | `customer-delivery-note-<date>.md` | The covering letter, under a 200-word ceiling | **no** — it is the email, not a package document |
@@ -322,11 +322,10 @@ listed with the date and their own words, or with the contract document that did
 them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
 where there is one, and in section 4 where there is none. One they corrected is put as corrected, and their agent compares
 it with the correction. One they want after all is named as waiting for your team's answer, and nothing
-is asked about it. Before the review the run asks you once whether your team has answered any of these:
-where you still will not build one, you give the reason your customer reads, and the review asks them
-about it once. Where you will build one, set its row in the slice's `coverage-ledger.md` to
-`covered-here` by hand and land it: the next package says that it is in scope as they asked. The run
-keeps each answer in its self-review, so no later package asks you again. Where their words name a file or an id the package does not hold, and so could
+is asked about it. Where you will build one, set its row in the slice's
+`coverage-ledger.md` to `covered-here` by hand and land it, and the next package puts it in scope, as
+they asked. Where you will not, tell them: no file records that yet, so each package names it as waiting
+until they agree. Where their words name a file or an id the package does not hold, and so could
 stop it, the line leaves the words out and the final report names it.
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
@@ -628,7 +627,7 @@ mark on it.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
-  BRD's, as settled by the customer, as corrected, or as waiting for your answer or answered, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
+  BRD's, as settled by the customer, as corrected, or as waiting for your answer, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
   range rather than naming each; a manifest writes filenames with or without the extension and names
   images only sometimes; and a delivery note abbreviates its commits, against a baselines document
   that records one entry per repository *per run* and so may hold the same commit twice; and a commit

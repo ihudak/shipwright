@@ -1011,37 +1011,8 @@ mechanically by the field rather than by reading — which is the whole point of
 
 **Work out what the customer has settled first**, by *Part 6 — Review scope*'s rules (*Render the
 customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled or
-put as corrected, which the dispatch passes as `settled`, and each their latest word asks us to build.
-Part 6 renders this result and works out no second one.
-
-**Then find what we have answered them since.** For each requirement that a `decided` `[CD#n]`, their
-latest word on whether it is built, asks us to build:
-
-- **Its row reads `covered-here`: we build it.** A person set the row so, or
-  `/product-workflows:brd-reconcile` put it back. Where the record undid a rejection, a drop or a
-  deferral — it answered the question about the row's rejection, its `chosen` is `as the package states`,
-  or an earlier package's self-review names it `waiting` — this package says so, once: where a
-  `- **Asked for:**` line of an earlier package's self-review names the record `built`, the requirement is
-  put as any in scope.
-- **Its row reads anything else, and the latest such line naming that record reads `not built`**: we
-  have answered, and the line holds our reason. Each package puts it so until they agree or ask again;
-  a record in which they ask again is named by no line.
-- **Otherwise only the operator can say.** Ask once, over all of them, each shown by its id, its text,
-  the date and their words, the question saying that one we are to build is answered in
-  `coverage-ledger.md`: set its row to `covered-here` by hand, land it, and run this command again.
-
-  ```
-  choices: ["Still to be answered — name them as waiting for our answer (Recommended)", "We will still not build some of them (you'll be prompted for which, and for the reason the customer reads)"]
-  ```
-
-  A reason is held to the check *The disposition gate* holds an operator's words to. A free-text answer
-  naming a requirement and a reason is the second option's; any other is asked again. One not named
-  waits.
-
-An earlier package's self-review is one whose date has a `bundle-<YYYYMMDD>/` in the folder: a run that
-stopped before its bundle told nobody. Write what this package says of each into this run's self-review
-(below), above its findings, one line each, `- **Asked for:** [BR#6] — [CD#17] — waiting`, `— built` or
-`— not built: <our reason>`; one put as any in scope takes none.
+put as corrected, which the dispatch passes as `settled`, and each that waits for our answer. Part 6
+renders this result and works out no second one.
 
 Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus chain
 (`review_model`, frontmatter-pinned, no override unless §10 enforces a model):
@@ -1112,7 +1083,7 @@ stops.
 
 Write `<BRD-dir>/self-review-<YYYYMMDD>.md` now, before any disposition is taken, holding the
 agent's findings verbatim with their classes, targets, attacks, `rests_on` lists and
-`what_would_settle_it` statements, plus each `- **Asked for:**` line above them, the per-pass account, the model the pass actually ran on,
+`what_would_settle_it` statements, plus the per-pass account, the model the pass actually ran on,
 and — when this is a re-package — which prior `[SR#n]` each finding restates.
 
 **The dated review owns the numbering, not the dispatch.** `[SR#n]` is scoped to one BRD *per dated
@@ -1585,27 +1556,30 @@ built after all, it is not listed: it waits for our answer (next). Where records
 are on file and none reads `decided`, it is put as any requirement in scope.
 
 **A requirement they want and we do not build waits for our answer, and is not asked about.** Its row
-reads `rejected`, `superseded-by` or `deferred-to`, that latest word asks for it to be built, as the
-inventory words it or as they correct it, and *The adversarial self-review* found no answer of ours
-since. It stands under a sub-heading of its own, `### 6.<n> Requirements waiting for our answer`, left
-out where there is none: `[BR#6] — you asked for this on 12 October 2026: "<their words>"`. The list
-closes on one fixed line: *you asked for these, and we have still to answer you, so they need no row in
-your section 4; where you want to say more of one of them, give it a row marked* `corrected` *that says
-so.* Once we have answered, the scope statement says it, and the review asks about it as about any
-requirement there: `[BR#6] — in scope now, as you asked on 12 October 2026`, or
-`[BR#6] — you asked for this on 12 October 2026; we will still not build it: <our reason>`.
+reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the
+inventory words it or as they correct it. It stands under a sub-heading of its own,
+`### 6.<n> Requirements waiting for our answer`, left out where there is none:
+`[BR#6] — you asked for this on 12 October 2026: "<their words>"`. The list closes on one fixed line:
+*You asked for these, and we have still to answer you, so they need no row in your section 4; where you
+want to say more of one of them, give it a row marked* `corrected` *that says so.*
+
+**This command asks nobody for that answer.** Which row is built is a person's call, and
+`/product-workflows:brd-reconcile` names it as one (*what still needs a human*). Once the row reads
+`covered-here`, by hand or put back, the requirement is in scope, and where their word undid a
+rejection, a drop or a deferral, its line says so in each package:
+`[BR#6] — in scope, as you asked on 12 October 2026: <its text>`.
 
 **A requirement they corrected stays in scope and is put as corrected**: a row that is none of the
 above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
 `not as the package states`, or names a `decided` record that `amends` a `[DEF#n]` raised on it. It is
-stated in that record's `statement`, each of them where there are several, with "as you corrected it on
-<date>" and, for the first kind, their words.
+stated in that record's `statement`, the id written once where the `statement` opens with it, each of
+them where there are several, with "as you corrected it on <date>" and, for the first kind, their words.
 
 **Where each stands.** The two sub-headings come after `Code defects we will repair`, the one on what
 the customer has settled last, and each holds its list and one fixed line, nothing else. The settled
-list's is: *your earlier answers settle these, so they need no row in your section 4; where you want one
+list's is: *Your earlier answers settle these, so they need no row in your section 4; where you want one
 of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as
-corrected and one we have answered stand in the scope statement, before the sub-headings, each on a line
+corrected and one in scope as they asked stand in the scope statement, before the sub-headings, each on a line
 of its own that opens with its id.
 
 **The record, its date and its words.** The record is the first that reads `decided` of the one the row
@@ -3073,8 +3047,9 @@ withdrawn, by its question's `<round>/<position>`, with the decision it follows 
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
 question, that its planned answer stood in — plugin-internal; every requirement part 6 names as waiting
-for our answer, with the record that asks for it and that its ledger row, set to `covered-here` by hand,
-or the next run's question answers it, and every one this package answers — plugin-internal; every requirement part 6 rendered
+for our answer, with the record that asks for it: to build it, a person sets its row in
+`coverage-ledger.md` to `covered-here` and lands it; where the team will not, they tell the customer,
+whose agreement in the next review settles it — plugin-internal; every requirement part 6 rendered
 without the customer's quotation, by its `[BR#n]`, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
 was taken, `Flagged code defects shipped: [CDF#n] (<record> › <what was found>), …`, naming every
