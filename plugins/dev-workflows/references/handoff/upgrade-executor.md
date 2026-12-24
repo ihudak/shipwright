@@ -53,6 +53,12 @@ baseline:                    # The orchestrator (commands/upgrade.md Phase 2 pre
                              # single-suite repositories included.
     - "[Maven] com.example.OrderTest#testCreate"
     - "[Maven] com.example.UserTest#testLogin"
+risk_plan_file: /abs/path/risk-plan.md   # SIGNIFICANT / HIGH-RISK, on every phase — the risk plan the user approved:
+                             # steps, order and files, the upgrade plan alone saying the versions. A context
+                             # input: unreadable counts as absent, and notes says so
+known_failing:               # optional; full and verify-resume — tests an earlier component of this batch broke
+                             # and the user kept: no regression of this component's
+  - "[Maven] com.example.OrderTest#testTotal — java"
 allow_install_scripts: [fast-hash]   # optional — the names the user gave the command's --allow-install-scripts
                                     # (install-time-code.md): run, after the install, for each one it skipped
 model_routing:               # optional; set by orchestrator for SIGNIFICANT / HIGH-RISK
@@ -66,8 +72,11 @@ component: spring-boot
 ecosystem: Maven
 from: "3.1.4"
 to: "3.3.11"
-files:
+migration: null            # or the heading in compatibility.md of a known major migration to make too
+files:                     # one entry per pin
   - path: pom.xml
+    old: "<version>3.1.4</version>"    # what step 1 finds in the file, or BLOCKED
+    new: "<version>3.3.11</version>"
     change: "bump spring-boot-starter-parent from 3.1.4 to 3.3.11"
 related:
   - component: hibernate
@@ -98,12 +107,15 @@ related_applied:
 tests_before: 142
 tests_after: 142
 regressions: 0
+files_changed:          # every phase: full return — each file the upgrade edited, the lockfile included
+  - pom.xml
 skipped_install_scripts: []   # every return — packages this install placed on disk whose install-time code it
                               # skipped, each with the command that would run (install-time-code.md),
                               # e.g. - "sharp@0.34.1 (npm: install: node install/check.js)"
                               #      - "vcsdep (pip: source build, git+https://example.com/vcsdep.git@v2)"
+                              #      - "gitdep (npm: git dependency, git+https://example.com/gitdep.git)"
                               #      - "project:packages/web:prepare (npm: prepare: lerna bootstrap)"
-                              #      - "sharp@0.33.5 (npm: install: node install/check.js) — restored unbuilt: npm rebuild sharp"
+                              #      - "sharp@0.33.5 (npm: install: node install/check.js) — restored unbuilt: npm rebuild 'sharp'"
 reverted:               # BUILD_FAILED and TEST_REGRESSION_REVERTED only — every path the §6.2
   - pom.xml             # revert removed or restored (references/code-handoff.md)
 reverted_from: 7a1f0e2b5c9d4e8f6a3b2c1d0e9f8a7b6c5d4e3f   # the same two statuses only — the tree
@@ -123,14 +135,18 @@ notes: "Updated 2 test files: renamed @RunWith to @ExtendWith"   # it also carri
                          # uncovered-suite names and a regression diagnosis, and a bare list of
                          # test identifiers in it is indistinguishable from the failing list a
                          # TEST_REGRESSION also writes. /upgrade step 7.5 tests for this prefix
-                         # to set clean_finish, so an unmarked entry is one no caller can act on
+                         # to set clean_finish, so an unmarked entry is one no caller can act on.
+                         # And one `KNOWN-FAILING: ` line for each failing test `known_failing:`
+                         # lists, and a `GIT-UNCHECKED: ` line where npm is too old to refuse git
+                         # dependencies (install-time-code.md); /upgrade step 7 carries both
 model_routing:           # echoed back when present in input
   classification: SIGNIFICANT
   gate_tests_on_review: true
 ```
 
 **status values:**
-- `OK` — all changes applied, all previously-green tests still green. A `PARTIAL`
+- `OK` — all changes applied, all previously-green tests still green, those `known_failing:`
+  lists aside. A `PARTIAL`
   verify is still `OK`: every suite the baseline covered is green, and `notes`
   names the ones it does not cover. Where the agent auto-fixed a regression ("Test
   regression" step 2), it is the verify run after that fix that found all green, and
@@ -149,7 +165,8 @@ model_routing:           # echoed back when present in input
 - `TEST_REGRESSION_REVERTED` — the `regression-resume` call's `regression_decision` was `revert`; the
   tree is back at `pre_edit_tree` (§6.2), every path named in `reverted:`
 - `TESTS_NOT_RUN` — `test-baseliner` verify returned `RUN_FAILED` or
-  `COMMAND_NOT_FOUND`: no comparison was possible, so nothing is known about
+  `COMMAND_NOT_FOUND`, or the Python environment the tests run in still holds the old
+  version (the agent's step 3): no comparison was possible, so nothing is known about
   this component's tests either way. The changes are applied and **not**
   reverted — reverting needs evidence the upgrade is bad, and a suite that
   could not be run is evidence about the environment. `notes` carries the
@@ -162,8 +179,8 @@ model_routing:           # echoed back when present in input
   agent with `phase: verify-resume` to continue from the Verify step.
 - `BLOCKED` — this call could not use an input, and names it: the upgrade plan could not be read
   at the path the orchestrator supplied, the request lacked `pre_edit_tree:` (`phase: full` and
-  `phase: regression-resume`), or a file in the plan's `files` does not pin the plan's `from`, or a
-  `related` entry's (`phase: full`, the agent's step 1 — named with both versions). This call changed nothing; on a resume, the changes an earlier call
+  `phase: regression-resume`), or a file in the plan's `files` does not hold its entry's `old:`
+  text (`phase: full`, the agent's step 1 — named with what it holds). This call changed nothing; on a resume, the changes an earlier call
   applied are still in the tree. Per the read-failure contract
   (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`), the orchestrator must not
   re-run upgrade-planner to reconstruct the plan — surface what the agent names to the user
@@ -187,6 +204,7 @@ build: OK
 files_changed:                # full list — needed by the orchestrator's Opus review
   - pom.xml
   - subproject/build.gradle
+skipped_install_scripts: []   # as on every return (above) — what this call's install skipped
 notes: null                   # or any in-place adjustments made during apply
 model_routing:
   classification: SIGNIFICANT
@@ -210,6 +228,9 @@ failing_tests:                # full list — the orchestrator shows these to th
                               # prefixed as the verify report's own lists are
   - "[Maven] com.example.OrderTest#testCreate"
 diagnosis: <one-line: likely cause, e.g. "Hibernate 6.4 changed default fetch type">
+files_changed:                # as on every phase: full return (above)
+  - pom.xml
+skipped_install_scripts: []   # as on every return (above) — what this call's install skipped
 notes: null
 model_routing:
   classification: SIGNIFICANT

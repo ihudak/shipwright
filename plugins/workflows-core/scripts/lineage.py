@@ -1753,6 +1753,20 @@ def test_a_code_block_that_holds_items_is_read_as_it_was():
     _check(name, "decision: one" in got["[VD#1]"] and "decision: two" in got["[VD#2]"] and "# a log" in got["§Sources"], str(got))
 
 
+def test_prd_traces_line_is_no_text():
+    """A story's 'Traces to:' line is no part of a requirement's text (prd-format, § Changing a requirement):
+    adding, changing or indenting one moves nothing, and a change of the story beside it still does."""
+    traced = PRD.replace("### [US#1]: Pay by card\n", "### [US#1]: Pay by card\n\nTraces to: [BR#4]; [CD#9], [VD#2]\n")
+    traced = traced.replace("within one minute.\n", "within one minute.\n  Traces to: [BR#5]\n")
+    none = {"added": [], "changed": [], "withdrawn": []}
+    r = compare("prd", PRD, traced)
+    _check("traces line added", r == none, str(r))
+    r = compare("prd", traced, traced.replace("[BR#4]; [CD#9]", "[BR#6]"))
+    _check("traces line changed", r == none, str(r))
+    r = compare("prd", traced, traced.replace("so that I can finish", "so that I can leave"))
+    _check("the story beside it still counts", r["changed"] == ["[US#1]"], str(r))
+
+
 def test_no_id_kind():
     old = "---\nkind: epic\n---\n# Epic\n\n## Goal\n\nShip it.\n"
     new = old.replace("Ship it.", "Ship it soon.")

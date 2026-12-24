@@ -75,12 +75,15 @@ address: ACME-77-01
 description: "Apache ActiveMQ RCE via ClassInfo deserialization"
 library: activemq-broker
 ecosystem: Maven
-vulnerable_range: "<5.15.16"
+vulnerable_range: ">=5.0.0 <5.15.16 || >=5.16.0 <5.16.7"
+installed_versions: ["5.15.5"]
 current_version: "5.15.5"
 safe_version: "5.15.16"
 introduced_by: null       # a transitive library: the direct dependency that brings it in (vuln-research)
 files:
   - path: pom.xml
+    old: "<activemq-broker.version>5.15.5</activemq-broker.version>"   # what step 2 finds in the file, or BLOCKED
+    new: "<activemq-broker.version>5.15.16</activemq-broker.version>"
     change: "bump activemq-broker.version from 5.15.5 to 5.15.16"
 ```
 
@@ -109,12 +112,17 @@ branch: fix/ACME-77-01-CVE-2023-46604
 tests_before: 47
 tests_after: 47
 regressions: 0
+files_changed:          # every phase: full return — each file the fix edited, the lockfile included
+  - pom.xml
+still_vulnerable: []    # every phase: full return — each installed version still inside a range after the
+                        # fix (the agent's step 4), e.g. - "vlib@1.0.0 — brought in by wrap@1.0.0"
 skipped_install_scripts: []   # every return — packages this install placed on disk whose install-time code it
                               # skipped, each with the command that would run (install-time-code.md),
                               # e.g. - "sharp@0.34.1 (npm: install: node install/check.js)"
                               #      - "vcsdep (pip: source build, git+https://example.com/vcsdep.git@v2)"
+                              #      - "gitdep (npm: git dependency, git+https://example.com/gitdep.git)"
                               #      - "project:packages/web:prepare (npm: prepare: lerna bootstrap)"
-                              #      - "sharp@0.33.5 (npm: install: node install/check.js) — restored unbuilt: npm rebuild sharp"
+                              #      - "sharp@0.33.5 (npm: install: node install/check.js) — restored unbuilt: npm rebuild 'sharp'"
 reverted:               # BUILD_FAILED and REVERTED only — every path the §6.2 revert removed or
   - pom.xml             # restored (references/code-handoff.md), so the orchestrator can name them
 reverted_from: 7a1f0e2b5c9d4e8f6a3b2c1d0e9f8a7b6c5d4e3f   # BUILD_FAILED and REVERTED only — the
@@ -134,7 +142,9 @@ notes: null             # or description of any auto-fixed test changes. It also
                         # auto-fix prose, uncovered-suite names and a regression diagnosis, and a
                         # bare list of test identifiers in it is indistinguishable from the failing
                         # list a TEST_REGRESSION also writes. /vuln Step 3.9 tests for this prefix
-                        # to set clean_finish, so an unmarked entry is one no caller can act on
+                        # to set clean_finish, so an unmarked entry is one no caller can act on.
+                        # And a `GIT-UNCHECKED: ` line, where npm is too old to refuse git
+                        # dependencies (install-time-code.md), which /vuln Step 4 prints
 model_routing:           # echoed back when present in input
   classification: SIGNIFICANT
   gate_tests_on_review: true
@@ -160,7 +170,8 @@ model_routing:           # echoed back when present in input
   the fix stays on the branch with the failing tests named in `notes`, and the orchestrator
   hands it off with `clean_finish: false`
 - `TESTS_NOT_RUN` — `test-baseliner` verify returned `RUN_FAILED` or
-  `COMMAND_NOT_FOUND`: no comparison was possible, so nothing is known about
+  `COMMAND_NOT_FOUND`, or the Python environment the tests run in still holds the old
+  version (the agent's step 5): no comparison was possible, so nothing is known about
   this CVE's tests either way. The fix is applied and built on the fix branch,
   uncommitted, and is **not** reverted — reverting needs evidence the fix is
   bad, and a suite that could not be run is evidence about the environment.
@@ -177,8 +188,8 @@ model_routing:           # echoed back when present in input
   suite; a `PARTIAL` capture was never this and still is not
 - `REVERTED` — the `regression-resume` call's `regression_decision` was `revert`; the tree is back at
   `pre_edit_tree` (§6.2), every path named in `reverted:`
-- `SKIPPED_BY_USER` — user chose to skip (set by the orchestrator; this agent
-  is not re-invoked in that case)
+- `SKIPPED_BY_USER` — the user left this CVE out at `/vuln` Step 2's branch-name question (set by the
+  orchestrator; this agent is not invoked)
 - `AWAITING_REVIEW` — `gate_tests_on_review: true` was set; the branch exists and
   carries the applied fix, the build succeeded, but tests have **not** been run.
   The orchestrator must perform
@@ -189,8 +200,9 @@ model_routing:           # echoed back when present in input
 - `BLOCKED` — this call could not use an input, and names it: the research report could not be
   read at the path the orchestrator supplied, the request lacked `branch:` (`phase: full`) or
   `pre_edit_tree:` (`phase: full` and `phase: regression-resume`), or a file in the report's `files`
-  does not pin the report's `current_version` (`phase: full`, the agent's step 2 — named with both
-  versions). This call changed nothing; on a
+  does not hold its entry's `old:` text (`phase: full`, the agent's step 2 — named with what it holds).
+  **Or the CVE's branch stands already**, an earlier run's, or git refused the switch to it (`phase:
+  full`, step 2): an ordinary state, not a fault, returned with what the user can do. This call changed nothing; on a
   resume, the fix an earlier call applied is still on the branch. Per the read-failure contract
   (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`), the orchestrator must not
   re-run vuln-research to reconstruct the report — surface what the agent names to the user
@@ -210,6 +222,8 @@ branch: fix/ACME-77-01-CVE-2023-46604
 build: OK
 files_changed:                # full list — needed by the orchestrator's Opus review
   - pom.xml
+still_vulnerable: []          # as on every phase: full return (above)
+skipped_install_scripts: []   # as on every return (above) — what this call's install skipped
 notes: null                   # or any in-place adjustments made during apply
 model_routing:
   classification: SIGNIFICANT
@@ -232,6 +246,10 @@ failing_tests:                # full list — the orchestrator shows these to th
   - "[Maven] com.example.FooTest#testCreate"
   - "[Maven] com.example.BarTest#testLogin"
 diagnosis: <one-line: likely cause, e.g. "API signature changed in v5.15.16">
+files_changed:                # as on every phase: full return (above), and the next two likewise
+  - pom.xml
+still_vulnerable: []
+skipped_install_scripts: []   # as on every return (above) — what this call's install skipped
 notes: null
 model_routing:
   classification: SIGNIFICANT

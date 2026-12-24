@@ -67,7 +67,7 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   commit on any ref holds the record as it stands, detects no finding change at all), a requirement defect that became this BRD's to ask, or a re-grounding that moved a decision's
   evidence — for a decision the will-change rule held, every finding it rests on superseded and the
   successors no longer `will-change`; for any other, any finding it rests on superseded and that
-  finding's successors not confirming it (Phase 3 and Phase 8,
+  finding's successors not confirming it, save one a decision waits for (Phase 3 and Phase 8,
   below), a decision reopened elsewhere — by [`/brd-reconcile`](brd-reconcile.md), on a customer
   answer that constrains it or moves the decision it was applied from, or by its propagation sweep
   from a BRD it depends on, a sibling slice whose decision it was applied from included, or by an
@@ -75,7 +75,7 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   puts again under the decision's own tag (Phase 3, below), or a re-decision an interrupted run left standing at that round, which the round records
   as a `[V]` already disposed *decided* and puts to nobody (*What it produces*, below) — and opens that round only where some question source puts a question, so a
   `--rebaseline` pass that confirms every decision it bears on, or leaves it waiting on its
-  prerequisite, is reported as re-grounded with nothing moved and opens nothing — **or, on a BRD with no round record at all, generates round 1's questions and branches on
+  prerequisite or on a repository, is reported as re-grounded with nothing moved and opens nothing — **or, on a BRD with no round record at all, generates round 1's questions and branches on
   what it finds.** At least one question opens the round; none at all writes
   `interview/round-1.md` recording the walk and what it found nothing of, and the run completes
   there. That record is not an empty round: it names each question source and what this BRD held
@@ -90,7 +90,8 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   customer's own words. At most one slice owns a defect — the one holding the lowest-numbered of the
   rows the defect joins (the row it was raised on and every row it names) that is still built or
   deferred there; where none is, the one holding the lowest-numbered of those rows it rejected citing
-  that defect, which asks it on that row's question; where there is neither, no slice owns it and
+  that defect, which asks it on that row's question, unless the customer has already said whether they
+  accept that rejection; where there is neither, no slice owns it and
   this route never puts it to the customer — a slice whose round covers one of its rows says so in
   its round record, naming the rows and their fates, and a defect whose every row the root itself
   settled is named by no slice at all: a slice that once claimed such a row holds it only as an
@@ -100,12 +101,12 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   raises it again. The one later question that carries it is the re-put of a customer answer the
   will-change rule held `open` (Phase 8, below), which carries the defect that answer could not settle. A row the question names that the asking slice does not claim — another slice's, or
   one the root settled — is written with the parent's key in front, `<PARENT-KEY> [BR#n]`, because
-  the package carries only the slice's own inventory and [`/brd-package`](brd-package.md) would
-  otherwise stop on the bare id as a citation that resolves to nothing. Everything written from the
+  the package carries only the slice's own inventory and ledger, and [`/brd-package`](brd-package.md)
+  stops on an id neither holds, as a citation that resolves to nothing. Everything written from the
   question keeps that form — the held entry, the decision it becomes, and the `[CD#n]`
   [`/brd-reconcile`](brd-reconcile.md) freezes from the customer's answer, save the customer's own
   quoted words. Where a defect's owner cannot be told yet — a row it joins still unallocated, or a
-  sibling's ledger or question set unreadable — the run withholds the defect and says why. **Round
+  sibling's ledger or question set, or a reconciliation record of this slice, unreadable — the run withholds the defect and says why. **Round
   1's record decides which round a defect goes into.** Where round 1's record has no requirement-defect
   line, its defects belong in round 1: an
   open round 1 takes them on the next run that works it — which a bare run always is, round 1 being
@@ -127,12 +128,16 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   lowest-numbered one rejected citing it — so the customer's answer settles it; where that row's
   question was already put and is still held for the customer, the defect is added to that question
   as one more line rather than asked beside it. Where no held question can be told to be the row's —
-  none names it, more than one could be it, or it was already answered — the defect is asked as a
+  none names it, more than one could be it, or it was answered without saying whether they accept the
+  rejection — the defect is asked as a
   question of its own, which names any answer already given as context; the held questions it could
   not choose between are named in the run's final report, not to the customer. A rejected row raises
   nothing where the customer withdrew it themselves, where the defect it cites is already answered or
   already asked, where any slice — this one included — owns that defect through a live row, whose
-  question names this row as context, or where another slice carries it. A deferred row raises a
+  question names this row as context, or where another slice carries it. **Nor does one the customer has
+  already answered for**, in a review or to an earlier question: a requirement they agreed not to have
+  built is never put to them again, and one they asked for after all waits for you to settle its row in
+  the ledger. The round record names the defect such a row cites as withheld, `answered`. A deferred row raises a
   question only where no rationale for the deferral was ever recorded.
 - **`--budget <N>`** (optional) — the run's question budget, the most questions one sitting puts
   to you (a table counts as one), a whole number from 5 to 50; anything
@@ -191,8 +196,8 @@ repositories it was grounded against.** A row raises a question for an unsettled
 A finding reading `SUPERSEDED` takes no part, raising and settling nothing: the finding that
 replaced it is read instead. A finding reading `NOT-PROVABLE` — that repository could not settle
 it — settles nothing, and neither does a finding whose verifier outcome is `unprovable`, whatever
-verdict it keeps other than `SUPERSEDED`: where `/prd-ground`'s verifier re-derived the finding
-twice, blind, and the two disagreed, the finding keeps its verdict beside that outcome, and the run
+verdict it keeps other than `SUPERSEDED`: where `/prd-ground`'s blind second check could not settle
+it, the finding keeps its verdict beside that outcome, and the run
 reads the outcome as well as the verdict, so a requirement nobody could settle is never treated as
 grounded. A repository that lacks a feature its sibling has therefore raises no such question of
 its own where the sibling settles the row, and a row no repository settles raises one question,
@@ -210,7 +215,8 @@ nor one that settles nothing — that sibling has the surface. So whichever verd
 the absence — `NOT-PROVABLE`, or an absence finding's `AMENDED` or `REWRITTEN` — the lacking
 repository raises no question of either kind for a row a sibling with the surface settles. Where every finding
 that settles the row is an absence finding, the row raises one premise-moved question carrying them
-all, never one per repository. A finding showing the surface present and behaving otherwise than the requirement
+all, never one per repository. No finding raises a question on a requirement the ledger rejects or
+replaces. A finding showing the surface present and behaving otherwise than the requirement
 says is a genuine amendment and is asked as before.
 
 All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phase 12's session-cost entry, still advancing the checkpoint and dropping any deferred cost record a [ceded](../reference/session-cost.md#ceded-runs) `/prompt-brainstorm` or `/prompt-grill-me` run left pending in this session — see [Session cost](../reference/session-cost.md). `--skip-feedback` (or `WORKFLOWS_SKIP_FEEDBACK`) narrows Phase 12's maintenance step to bugs-only, dispatching `defect-reporter` in place of `impl-maintenance` — see [Session feedback](../reference/session-feedback.md). `--enforce-model=<model>` (or `WORKFLOWS_ENFORCE_MODEL`) pins every agent this run dispatches — `workflows-core:question-planner` and `workflows-core:answer-applier`, and `workflows-core:impl-maintenance` or, under `--skip-feedback`, `defect-reporter` — to one model; the round's reading, tagging and interactive walk still run on the session's own model, since enforcement pins subagent dispatches and never the orchestrator's own inline work — see [Model routing](../reference/model-routing.md).
@@ -374,9 +380,10 @@ parent's defect log where Phase 10 wrote a resolution into it.
   [`/brd-split`](brd-split.md) run on the slice itself moves nothing, since it walks only
   `unallocated` rows and this ledger has none, while one on the parent resolves every child left
   claiming nothing — it offers to remove this slice or keep it against a recorded reason — and, with
-  an instruction and no parent row left unallocated, can re-cut onto this slice a row a sibling has
-  recorded `deferred-to` against in its own ledger, which is that sibling writing down that it will
-  not build it, as long as this slice has never been interviewed. A row its holder is still
+  an instruction and no parent row left unallocated, can re-cut onto this slice a row the parent
+  deferred itself, or one a sibling has recorded `deferred-to` against in its own ledger, which is
+  its holder writing down that it will not build it, as long as this slice has never been
+  interviewed. A row its holder is still
   committed to is re-pointed onto another slice by no command; un-delegating that one is a decision taken with the
   customer.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
@@ -589,7 +596,8 @@ option is picked.
   routinely reports a non-zero term for work that belongs to another BRD's walk.
 - **Phase 3 — a decision a re-grounding moved is put again.** Where a re-grounding — a
   [`/prd-ground --rebaseline`](prd-ground.md) pass, or any `/prd-ground` run whose verifier
-  contradicts an on-file finding, or whose horizon pass moves one's horizon — has superseded any
+  contradicts an on-file finding, whose horizon pass moves one's horizon, or that meets a requirement a
+  revised document reworded — has superseded any
   finding a `decided` decision the will-change rule did not hold rests on, the successor findings —
   the same requirement's — or, for a design finding tied to no requirement, one citing the same
   frames — grounded against the same repository or frame set and minted later, a frame set being
@@ -597,8 +605,17 @@ option is picked.
   stopping the run with `BRD_INTERVIEW_DESIGN_UNREADABLE` —
   either confirm its premise — each superseded finding with a successor, and each successor carrying
   the verdict its superseded finding carried, which that finding keeps as `prior_verdict`, and the
-  horizon that finding carried — or the decision is reopened, naming the successors as the cause,
-  and its question put again in the round this run opens. The test is the same for a
+  horizon that finding carried, and not marked inconclusive where that finding was not — or the decision is reopened, naming the successors as the cause,
+  and its question put again in the round this run opens. **Where the requirement was reworded, only
+  `CONFIRMED` before and after confirms**: a finding that corrects the new words goes to a person even
+  where it reads the same verdict as the one that corrected the old. **A decision is not reopened for a
+  finding still owed**: where all that is missing is successors on reworded requirements, in
+  repositories the re-grounding left out, the decision stands and waits, and the report names it
+  with the `/prd-ground <KEY> --repos <repository>[,<repository>…]` run that brings them. **A customer's
+  word that corrects, drops or puts off a requirement their document has since reworded** rests on no finding and is
+  not reopened: the report names the two, and where the document came later, their written reply saying so,
+  taken in by [`/brd-reconcile`](brd-reconcile.md), takes the earlier word back. The test
+  is the same for a
   `[VD#n]` and a `[CD#n]`, a finding the re-grounding did not supersede stands as cited, and a
   decision that confirms raises nothing. A superseded finding that
   carries no `prior_verdict` cannot confirm the premise, so a decision resting on one is reopened. A `[V]` is
@@ -613,14 +630,16 @@ option is picked.
   for its reason, are never taken, and nor is a decision whose question is already put and still
   unanswered.
 - **Phase 3 — a decision reopened elsewhere is put again.** A decision can read `reopened` with no
-  question putting it: [`/brd-reconcile`](brd-reconcile.md) reopens one when a customer answer
-  contradicts or constrains it without replacing it, or moves the decision it was applied from, its
+  question putting it: [`/brd-reconcile`](brd-reconcile.md) reopens one when what the customer
+  decided rejects, contradicts or constrains it without replacing it, or moves the decision it was applied from, its
   propagation sweep reopens one in a BRD that depends on the BRD it reconciled — in a sibling slice
   too, where the decision there was applied from that BRD's — and an interrupted run of this command can leave a reopen
   whose question it never recorded. Every such decision whose question no round still holds
   unanswered — no question naming it on a `- **Re-puts:**` line still *deferred* or *held for the
   customer* — has its question put again in the round this run opens, under its own tag, against
-  the current findings, quoting each `Reopened` paragraph as context. The answer re-decides it in
+  the current findings, quoting each `Reopened` paragraph as context. Where the customer rejected a
+  decision of yours, the question shows their words, and their next package shows them your answer and its
+  reason. The answer re-decides it in
   place: here for a `[V]`, by `/brd-reconcile` from the customer's answer for a `[C]`. One reopened
   while a round is still open waits for the next round, and the run says so. A decision moved to
   `superseded` or `withdrawn` raises nothing of its own — but every decision applied from it, which
@@ -636,7 +655,8 @@ option is picked.
 - **Phase 4 — merging before the first question.** Once tagging is final, questions asking the
   same substance are merged into one, which cites every row and finding of the ones merged into it;
   a question no answer would change is dropped with its reason; and a `[V]` a decision on file
-  already determines is recorded as applied. Never across a tag, never a question a package has
+  already determines is recorded as applied. A decision of yours the customer rejected, and
+  their rejection of it, settle no question until they have answered what you decided since. Never across a tag, never a question a package has
   already carried to the customer, never a question that puts a decision on file again, and never a
   held `[C]` whose entry is already written, which the next package would carry whatever was
   recorded here. A question merged into another leaves it every requirement defect and rejected row
@@ -685,7 +705,8 @@ option is picked.
   for the customer, save one you asked to answer yourself (below), are read against it, and a `[V]`
   it settles in a line is recorded as an applied
   decision, never asked — save a strategic question, which stays to be put, since its own answer
-  closes what it covers; nothing is closed on a guess. The end-of-sitting list shows every question closed without being asked singly, each
+  closes what it covers; nothing is closed on a guess, and nothing from an answer that decides again what
+  the customer rejected, which goes back to them first. The end-of-sitting list shows every question closed without being asked singly, each
   applied one grouped by the decision it follows, and the operator confirms it all or names what
   to reopen — a reopened applied answer or table row takes every answer applied from it back to
   the queue with it, a question it had narrowed or re-tagged goes back to how it stood, one answered, applied or
@@ -717,7 +738,7 @@ option is picked.
   the code-defect log to the operator where it is still `open`, `conditional` on something the
   round has settled, or **flagged**: a [`/brd-reconcile`](brd-reconcile.md) run of any slice under
   the same parent, or of a slice under another parent that this slice's `depends-on:` names, found
-  it stale and sent it to a human, naming its log and its `[CDF#n]` on a `- **Hit:**` line of that
+  it stale, or this slice's own run found the customer's review disputing it, and sent it to a human, naming its log and its `[CDF#n]` on a `- **Hit:**` line of that
   slice's reconciliation record — any of its records, not only the newest, since a later
   reconciliation looks for what its own review changed and need not repeat an earlier hit. The disposition is the operator's
   to keep or move, and either answer is recorded on the round record's `code defects:` line as
@@ -754,7 +775,8 @@ option is picked.
   by that field when the prerequisite's decision moves and may revert or reopen it in place; that
   sweep's citation pass also reaches a held record of either kind that names an id its
   reconciliation changed. The
-  round comes once the prerequisite has shipped, which the route observes as a successor finding
+  round comes once the prerequisite has shipped, or its customer has dropped or put off what it would have
+  built, which the route observes as a successor finding
   no longer `will-change`: a [`/prd-ground --rebaseline`](prd-ground.md) pass supersedes every
   finding it re-grounds, shipped or not, and keeps `will-change` on a successor until the naming
   decision ships. So once every `will-change` finding a held decision rests on — `open`, or
@@ -866,7 +888,7 @@ read becoming readable; and a reconciliation can reopen one of its decisions); n
 step nor another round of this command is offered, because both would stop or report a no-op —
 save where the run names a reopened decision that waited on the round it worked, when it says the
 BRD is not decided and offers, in a list of its own, the round that puts that decision's question.
-A decided slice needs no reconciliation before authoring, so it is also offered the authoring ladder, on the conditions [`/brd-reconcile`](brd-reconcile.md) applies: [`/create-prd`](create-prd.md), [`/create-ard`](create-ard.md) and [`/specify`](specify.md) only where the slice is PRD-eligible — some row it claims is `covered-here`, which is what the slice's ledger tests come to here, since this command has already refused a row still `unallocated` — because each of the three refuses a slice that is not; and only where the slice's `prd.md`, where one is written, is on the specs repo's default branch, wherever the specs tree is a git repository, since `/create-ard` and `/specify` each stop on one written and never handed off, and `/create-prd` would open on its existing-PRD question beside a landing that says to land the file first. `/create-prd` is offered only where the slice holds no `prd.md` at all: beside a landed one it would open on that question too, so the run names [`/update-prd`](update-prd.md) in its place. Both tests read the slice's coverage ledger and `brd-link.md` as the default branch holds them, the copies the three commands read: where the folder holds either and the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of either differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names.
+A decided slice needs no reconciliation before authoring, so it is also offered the authoring ladder, on the two conditions of [`/brd-reconcile`](brd-reconcile.md)'s advancing list, and not where the customer's latest decision asks for a requirement your ledger does not build — what else that command holds an offer for stands in its records, which this one does not read, and it says so: [`/create-prd`](create-prd.md), [`/create-ard`](create-ard.md) and [`/specify`](specify.md) only where the slice is PRD-eligible — some row it claims is `covered-here`, which is what the slice's ledger tests come to here, since this command has already refused a row still `unallocated` — because each of the three refuses a slice that is not; and only where the slice's `prd.md`, where one is written, is on the specs repo's default branch, wherever the specs tree is a git repository, since `/create-ard` and `/specify` each stop on one written and never handed off, and `/create-prd` would open on its existing-PRD question (on a draft a stopped run left, it starts again) beside a landing that says to land the file first. For such a draft no landing is printed, and `/create-prd` alone is named. `/create-prd` is offered only where the slice holds no `prd.md` at all: beside a landed one it would open on that question too, so the run names [`/update-prd`](update-prd.md) in its place. Both tests read the slice's coverage ledger and `brd-link.md` as the default branch holds them, the copies the three commands read: where the folder holds either and the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of either differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names.
 Re-opening a closed round later, with its cause recorded:
 
 ```
@@ -880,10 +902,10 @@ Phase 11 offers what the state this run leaves allows, and runs nothing itself. 
 - **Ready to package** → `/brd-package <BRD-KEY>`, after the merge; where a question is held for the customer, [`/brd-reconcile <BRD-KEY> --contract`](brd-reconcile.md#an-answer-already-given-in-a-contract-document), after the merge, to record first any answer the customer already gave in a contract document, so the package leaves that question out; or another round of this command, only if something changed (findings, a requirement defect, a re-grounding, a flagged code defect, or a decision reopened elsewhere — the last two only once every round is closed); or interview another BRD or slice — listed in prose only where the contract route is offered, since the question has room for four; type it to take it.
 - **A question still in a state packaging refuses** (deferred — save one deferred only on questions held for the customer — needs grounding, untagged) → another round of this command, or [`/prd-ground <BRD-KEY>`](prd-ground.md) for a question no finding bears on yet; `/brd-package` is left out.
 - **Requirement defects that belong to a closed round 1 and nobody has asked yet** → `/brd-interview <BRD-KEY> --round 1` (recommended), which re-opens round 1 to ask them; `/brd-package` is left out.
-- **Nothing left for the customer** → the slice is decided and needs no reconciliation: where it is PRD-eligible and its `prd.md`, if one is written, is on the default branch, wherever the specs tree is a git repository, [`/create-prd <BRD-KEY>`](create-prd.md) (PM), [`/create-ard <BRD-KEY>`](create-ard.md) (PA, optional) and [`/specify <BRD-KEY>`](specify.md) (PE) — each after the merge, `/create-prd` only where no `prd.md` is written: beside one already on the default branch, or in the folder of a specs tree that is no git repository, the run names [`/update-prd <BRD-KEY>`](update-prd.md) in prose in its place, and the question then has room for the `--rebaseline` pass; where a `prd.md` is written and not on the default branch of a specs tree that is a git repository, none of the three, the run printing that file's landing in their place and saying why. Then `/prd-ground <BRD-KEY> --rebaseline`, the one thing this run can offer that could make a new round askable, and interviewing another BRD or slice. Where the slice is not PRD-eligible none of the three is offered, and the run says why — where it claims rows, what each resolved to and that no command makes it eligible. The question has room for only some of these: interviewing another BRD or slice is listed in prose only, and so is the `--rebaseline` pass where all three authoring commands are offered; type either to take it. Where the slice's `coverage-ledger.md` is missing or unreadable while it claims rows, the run offers neither the three nor the `--rebaseline` pass, reports the ledger's path and names [`/prd-ground <BRD-KEY>`](prd-ground.md) in prose — a run that stops on that slice by design and names the repair — and puts no question. Where the slice claims no row, it offers neither either, since `/prd-ground` stops on a slice that claims nothing: it names [`/brd-split <PARENT-KEY>`](brd-split.md), the run that keeps or removes the slice, in the form the parent's ledger decides — or, where that ledger cannot be read, neither form, reporting that file by path — and puts no question. Neither packaging nor another round is offered.
+- **Nothing left for the customer** → the slice is decided and needs no reconciliation: where it is PRD-eligible and its `prd.md`, if one is written, is on the default branch, wherever the specs tree is a git repository, [`/create-prd <BRD-KEY>`](create-prd.md) (PM), [`/create-ard <BRD-KEY>`](create-ard.md) (PA, optional) and [`/specify <BRD-KEY>`](specify.md) (PE) — each after the merge, `/create-prd` only where no `prd.md` is written: beside one already on the default branch, or in the folder of a specs tree that is no git repository, the run names [`/update-prd <BRD-KEY>`](update-prd.md) in prose in its place, saying that it checks neither the slice's requirement rows nor the customer's decisions against the PRD yet, and the question then has room for the `--rebaseline` pass; where a `prd.md` is written and not on the default branch of a specs tree that is a git repository, none of the three, the run printing that file's landing in their place and saying why. Then `/prd-ground <BRD-KEY> --rebaseline`, the one thing this run can offer that could make a new round askable, and interviewing another BRD or slice. Where the slice is not PRD-eligible none of the three is offered, and the run says why — where it claims rows, what each resolved to and that no command makes it eligible. The question has room for only some of these: interviewing another BRD or slice is listed in prose only, and so is the `--rebaseline` pass where all three authoring commands are offered; type either to take it. Where the slice's `coverage-ledger.md` is missing or unreadable while it claims rows, the run offers neither the three nor the `--rebaseline` pass, reports the ledger's path and names [`/prd-ground <BRD-KEY>`](prd-ground.md) in prose — a run that stops on that slice by design and names the repair — and puts no question. Where the slice claims no row, it offers neither either, since `/prd-ground` stops on a slice that claims nothing: it names [`/brd-split <PARENT-KEY>`](brd-split.md), the run that keeps or removes the slice, in the form the parent's ledger decides — or, where that ledger cannot be read, neither form, reporting that file by path — and puts no question. Neither packaging nor another round is offered.
 - **Nothing left for the customer, but a decision reopened elsewhere waits on this round** → another round of this command, which puts its question; the BRD is not decided.
 
-Beside every list the run names each requirement defect left waiting on an open round, and each reopened decision waiting on this round. It also names each requirement defect it withheld as undecidable, with what decides it: where a row the defect joins is still `unallocated`, that row and the BRD whose [`/brd-split`](brd-split.md) run allocates it; otherwise the sibling whose ledger or question set could not be read. [`/brd-reconcile`](brd-reconcile.md) is never offered here to reconcile a review — no review has been asked for yet — only in its contract mode, which reads none; and the run says, wherever a question is held for the customer, that a contract document the customer issued or signed may already answer it, which `--contract` records with no package.
+Beside every list the run names each requirement defect left waiting on an open round, and each reopened decision waiting on this round. It also names each requirement defect it withheld as undecidable, with what decides it: where a row the defect joins is still `unallocated`, that row and the BRD whose [`/brd-split`](brd-split.md) run allocates it; otherwise the file that could not be read, a sibling's ledger or question set or this slice's reconciliation record. [`/brd-reconcile`](brd-reconcile.md) is never offered here to reconcile a review — no review has been asked for yet — only in its contract mode, which reads none; and the run says, wherever a question is held for the customer, that a contract document the customer issued or signed may already answer it, which `--contract` records with no package.
 
 ## See also
 

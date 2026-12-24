@@ -13,7 +13,7 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 **Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- "./<path>"`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- "./<path>"`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- "./<path>"` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
 
 `/prd-ground` is the **BRD-to-PRD route's grounding step** (a PM phase — a PA or PE runs it where the PM cannot clone the code repositories), run once per slice
-`/brd-split` carves — and **again on an already-ground slice a later re-cut gave a new row**, the third of the three cases `commands/brd-split.md` Phase 7 distinguishes when it offers this command, because no `[CG#n]` on file was derived against a row that arrived after them — it takes the `[BR#n]` inventory that slice's own `brd/brd-inventory.md`
+`/brd-split` carves — and **again on an already-ground slice a later re-cut gave a new row, or a revised document a row's new wording**, the third of the three cases `commands/brd-split.md` Phase 7 distinguishes when it offers this command, because no `[CG#n]` on file was derived against what arrived after them — it takes the `[BR#n]` inventory that slice's own `brd/brd-inventory.md`
 holds and checks its premises against real code and real design assets, at pinned commits, rather
 than letting a plausible-sounding claim stand unverified. Every
 finding is independently re-derived by a different agent before it counts as evidence
@@ -350,7 +350,7 @@ behaviour, not the behaviour.
        | This slice's `claims:` names no `[BR#n]` | It claims nothing — the standing-empty-child state step 8's `PRD_GROUND_EMPTY_INVENTORY` reports — so give that stop's remedy as step 8 words it for a slice with no inventory, which names the `/brd-split` form by the parent's ledger and promises this slice neither `covered-by` nor a re-cut |
        | It claims rows, and its folder holds no `coverage-ledger.md` — reached only through `require-on-main`'s row B above — the ledger on the default branch since before this run's branch was cut, unchanged there since, and missing from this working tree — since the gate order sends every other no-ledger state to the ledger's own row F or stops it at row B′ | `This slice's coverage-ledger.md is on the specs repo's default branch but missing from this working tree, and its brd/brd-inventory.md is missing too. Restore coverage-ledger.md from the default branch. No command re-creates the inventory — /product-workflows:brd-split's reconcile step writes nothing into a slice with a file missing — so restore it from the ref that carried it, or report it; then re-run '/product-workflows:prd-ground <BRD-KEY>'.` |
        | It claims rows, and `<PARENT-KEY>`'s ledger still holds an `unallocated` row | `A parent re-run will not repair this file. '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' still has rows to walk, but its reconcile step writes nothing into a slice with a file missing, and never re-creates one. The file was lost after it was written, and no command re-creates the rows it held — restore it from the ref that carried it, or report it.` |
-       | It claims rows, and `<PARENT-KEY>`'s ledger holds no `unallocated` row | `A parent re-run carves nothing here: the bare '/product-workflows:brd-split <PARENT-KEY>' writes nothing into this slice — its reconcile step leaves a slice with a file missing untouched — and an instructed one's reconcile step leaves it untouched too, whatever that run re-cuts. The file was lost after it was written, and no command re-creates the rows it held — restore it from the ref that carried it, or report it.` |
+       | It claims rows, and `<PARENT-KEY>`'s ledger holds no `unallocated` row | `No parent re-run repairs this file, whatever an instruction has it re-cut: its reconcile step leaves a slice with a file missing untouched. The file was lost after it was written, and no command re-creates the rows it held — restore it from the ref that carried it, or report it.` |
        | `<PARENT-KEY>`'s ledger cannot be read | Report it by path and name no `/brd-split` form: which one runs is that ledger's to say |
    - **The inventory is in the folder and on no branch this plugin hands off, and so is a `coverage-ledger.md`** — produced, never handed off. (Where the folder holds no `coverage-ledger.md`, do not print this stop: the gate order this step opens with has already resolved the ledger's own `require-on-main` return — its row F takes branch (a) below, whose never-written row disposes of this inventory.) Land what is
      already on disk, and **name no `/brd-intake` run**: that command refuses a slice
@@ -435,12 +435,12 @@ behaviour, not the behaviour.
      | It claims rows, none of them reads `covered-by: <this slice's key>` on `<PARENT-KEY>`'s ledger, and at least one still reads `unallocated` there | `Nothing was lost: the /brd-split run on <PARENT-KEY> that carved this slice stopped after writing its brd-link.md and before writing its ledger, so the files it had not reached were never written — and that run reached neither its handoff nor its terminal commit, and neither brd-link.md nor brd/brd-inventory.md is a path the specs repo's bookkeeping commit stages, so no command has committed this slice's folder either. A parent re-run will not finish it: its reconcile step writes nothing into a slice with a file missing, and its walk never offers such a slice a row, so the files that run never reached stay unwritten. Remove this slice's folder — delete it where git reports it untracked, and where it was committed by hand, remove it in a commit on every branch that carries it, the default branch included — then re-run '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"', which places every row still unallocated on <PARENT-KEY>'s ledger, the ones this slice claimed included, as though this slice had never been carved. Removing the folder discards any brd/brd-inventory.md that run had already written into it as well, which loses nothing: it holds only rows copied from <PARENT-KEY>'s own inventory, which still carries every one of them.` |
      | It claims rows, and none of them reads `covered-by: <this slice's key>` or `unallocated` on `<PARENT-KEY>`'s ledger | `Nothing was lost: the /brd-split run on <PARENT-KEY> that carved this slice stopped after writing its brd-link.md, so the files it had not reached were never written, and every row it claims has since been settled elsewhere on <PARENT-KEY>'s ledger, so none is owed here. Its claims: list is left over from that run: empty it by hand in brd-link.md, then re-run /product-workflows:brd-split on <PARENT-KEY>, which offers to remove this slice or keep it against a recorded reason. Which form to type depends on that parent's own ledger: where it still holds an unallocated row, a run with rows still to place needs a slicing instruction, so type '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'; where none is left, type the bare '/product-workflows:brd-split <PARENT-KEY>'.` |
      | It claims rows, and `<PARENT-KEY>`'s ledger still holds an `unallocated` row | `A parent re-run will not repair this slice's files. '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' still has rows to walk, but its reconcile step writes nothing into a slice with a file missing, and never re-creates one. The ledger was lost after it was written, with the inventory too where that is missing as well, and no command re-creates the rows they held — restore what is missing from the ref that carried it, or report it.` |
-     | It claims rows, and `<PARENT-KEY>`'s ledger holds no `unallocated` row | `A parent re-run carves nothing here — with no row left unallocated there is nothing for an instruction to group — and where that parent holds no re-cuttable row it writes nothing into this slice, whose reconcile step leaves a slice with a file missing untouched: the slice's ledger was lost after it was written, with its inventory too where that is missing as well, and no command re-creates the rows they held — restore what is missing from the ref that carried it, or report it.` |
+     | It claims rows, and `<PARENT-KEY>`'s ledger holds no `unallocated` row | `No parent re-run repairs this slice's files, whatever an instruction has it re-cut: its reconcile step leaves a slice with a file missing untouched. The slice's ledger was lost after it was written, with its inventory too where that is missing as well, and no command re-creates the rows they held — restore what is missing from the ref that carried it, or report it.` |
      | `<PARENT-KEY>`'s ledger cannot be read | Report it by path and name no `/brd-split` form: which one runs is that ledger's to say |
 
      **The two rows that say the ledger was lost are reached only where some row this slice claims reads `covered-by: <this slice's key>`** — the three rows above them take every other state — and no `/brd-split` walk writes that onto a child missing its inventory or its ledger: its Phase 0 step 9 marks such a child unreconcilable, and every target list of its walk leaves it out. So this slice held its ledger when that row was written, and *lost after it was written* is what the parent's ledger shows rather than a guess.
 
-     **The condition qualifies the remedy, and every row must carry it.** The table once had two branches, both on a slice claiming rows, and so said nothing to a slice claiming nothing under a fully-allocated parent — a standing empty child, the one state here in which a parent re-run acts on this slice whatever the parent's ledger holds. The sibling rule under (b) below — *`/brd-split` is not a way out here, so do not name it* — already says not to name `/brd-split` for a fully-allocated parent, because re-running it **bare** there stages nothing for this slice: its reconcile step leaves a child with a file missing untouched (`commands/brd-split.md` Phase 4 Step 3). Naming it unconditionally here sent the operator to a command that would report success and change nothing, leaving the slice ungroundable with no other route offered — and `coverage-ledger-format.md` §5.2 sends a consumer that meets this same shape, a slice claiming rows whose ledger is missing, to this command for the rows above rather than to a parent re-run, a remedy that cannot work.
+     **The condition qualifies the remedy, and every row must carry it.** A standing empty child is the one state here in which a parent re-run acts on this slice whatever the parent's ledger holds. For a slice that claims rows, a `/brd-split` named unconditionally would report success and change nothing, since its reconcile step leaves a child with a file missing untouched (`commands/brd-split.md` Phase 4 Step 3), so `coverage-ledger-format.md` §5.2 sends a consumer that meets such a slice to this command for the rows above, never to a parent re-run.
 
    **(b) `coverage-ledger.md` is in the folder, and on no branch this plugin hands off — it was produced, and either the carve
    that wrote it has not finished or it was never handed off.** The file alone cannot tell those
@@ -524,13 +524,13 @@ behaviour, not the behaviour.
      step 6 already opened for its `parent:` and branch on it, because the two states take different
      clauses and asserting the first over the second would tell an operator a live run does nothing:
      - **This slice claims at least one `[BR#n]`** — the ordinary case, and the bare parent re-run
-       writes nothing into this slice: `Re-running the bare /product-workflows:brd-split <PARENT-KEY> will not land them — with this slice claiming rows, in step with the parent's ledger, and that ledger fully allocated, that run writes nothing into this slice and declares none of its files. An instruction typed after the key can still make it a live run, where the parent holds a row a child has recorded it will not build; that run stages what its own walk moved, never these files as they stand.`
+       writes nothing into this slice: `Re-running the bare /product-workflows:brd-split <PARENT-KEY> will not land them — with this slice claiming rows, in step with the parent's ledger, and that ledger fully allocated, that run writes nothing into this slice and declares none of its files. An instruction typed after the key can still make it a live run, where the parent holds a row it deferred itself or a child has recorded it will not build; that run stages what its own walk moved, never these files as they stand.`
      - **This slice claims nothing** — it is a standing empty child, so the parent re-run is not a
        no-op, but a bare one still will not land *these* files: it declares that child's `brd-link.md`, not
        its inventory and ledger. An **instructed** run that re-cuts a row onto this slice is the one form that
        does declare all three, and it lands them as its own walk leaves them rather than as they stand here.
        Say all of it, so the operator is neither sent to a no-op, nor told a
-       live run is one, nor left believing no form of that run reaches these files: `Re-running /product-workflows:brd-split <PARENT-KEY> is not a no-op — this slice claims nothing, so that run resolves it. Every row of the parent's ledger is allocated, so the bare form is the run, and it offers to remove it or to keep it against a recorded reason, and it will not land these files: it stages that decision, not this slice's inventory and ledger. Adding an instruction, '/product-workflows:brd-split <PARENT-KEY> "<what to peel off>"', can additionally re-cut onto this slice a row a sibling has recorded it will not build — where such a row exists and this slice has never been interviewed — and that run does stage this slice's inventory and ledger, with the re-cut row added to them. Committing what is already on disk remains the direct route to landing them as they stand.`
+       live run is one, nor left believing no form of that run reaches these files: `Re-running /product-workflows:brd-split <PARENT-KEY> is not a no-op — this slice claims nothing, so that run resolves it. Every row of the parent's ledger is allocated, so the bare form is the run, and it offers to remove it or to keep it against a recorded reason, and it will not land these files: it stages that decision, not this slice's inventory and ledger. Adding an instruction, '/product-workflows:brd-split <PARENT-KEY> "<what to peel off>"', can additionally re-cut onto this slice a row the parent deferred itself or a sibling has recorded it will not build — where such a row exists and this slice has never been interviewed — and that run does stage this slice's inventory and ledger, with the re-cut row added to them. Committing what is already on disk remains the direct route to landing them as they stand.`
 
    This is the same split `/product-workflows:brd-reconcile` makes on its own row F
    (`BRD_RECONCILE_NEEDS_PACKAGE` versus `BRD_RECONCILE_PACKAGE_NOT_HANDED_OFF`), for the same
@@ -594,8 +594,11 @@ behaviour, not the behaviour.
     cannot see every such child, since a missing inventory empties set (b) while a missing ledger
     empties none of the three — which is why step 6's inventory gate and ledger gate report it
     wherever the file is not on the default branch, and this step's worktree check above reports it
-    wherever the file is, before any set is read. So where they
-    are equal, proceed. **This step never runs on `route: idea`**: that route has no `brd-link.md`,
+    wherever the file is, before any set is read. So where they are equal, compare the wording: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" check --brd "<the parent's folder>" --key <PARENT-KEY>`,
+    which writes nothing, and proceed unless this slice's entry of its `children` has a `reworded` row
+    whose `cells` names `text` — a requirement the parent's inventory words otherwise. An exit other
+    than 0, or an entry whose `unreconcilable` is not `null`, compared no wording: proceed, and the
+    Final report prints that line. **This step never runs on `route: idea`**: that route has no `brd-link.md`,
     no inventory and no parent, and step 6i is its whole gate.
 
     Where `<PARENT-KEY>`'s ledger cannot be read, stop reporting it by path and naming no
@@ -603,29 +606,28 @@ behaviour, not the behaviour.
     ledger's path:
     `PRD_GROUND_SLICE_UNRECONCILED: <BRD-KEY> cannot be tested against its parent: the parent's ledger at <path> cannot be read, and which /product-workflows:brd-split form reconciles this slice is that ledger's to say — report it; no form is named here.`
 
-    Otherwise, where the three sets are not all equal, stop, naming each id by the set that lacks
-    it — print only the clauses whose list is non-empty:
-    `PRD_GROUND_SLICE_UNRECONCILED: <BRD-KEY> is out of step with its parent <PARENT-KEY>'s coverage-ledger.md, so its files are not the allocation that ledger records and nothing here is ground. <Its brd-link.md claims: lacks [ids].> <Its brd/brd-inventory.md lacks [ids].> <<PARENT-KEY>'s ledger does not read covered-by: <BRD-KEY> on [ids].> <remedy>`
+    Otherwise, where the three sets are not all equal, or a row is so reworded, stop, naming each id
+    by the set that lacks it, or as reworded — print only the clauses whose list is non-empty:
+    `PRD_GROUND_SLICE_UNRECONCILED: <BRD-KEY> is out of step with its parent <PARENT-KEY>, so nothing here is ground. <Its brd-link.md claims: lacks [ids].> <Its brd/brd-inventory.md lacks [ids].> <<PARENT-KEY>'s ledger does not read covered-by: <BRD-KEY> on [ids].> <Its brd/brd-inventory.md words [ids] otherwise than <PARENT-KEY>'s.> <remedy>`
 
     `<remedy>` turns on the parent's ledger, because the bare form stops with
     `BRD_SPLIT_NEEDS_INSTRUCTION` while any row there is `unallocated`:
     - **Any row reads `unallocated`** — `The parent's ledger still holds <N> unallocated row(s), so its carve is not finished: run '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' to completion — it walks those rows, then reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against the parent's ledger — merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
-    - **None does** — `Every row of the parent's ledger is allocated, so run the bare '/product-workflows:brd-split <PARENT-KEY>': it reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against that ledger and writes nothing for a child already in step. Merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
+    - **None does** — `Every row of the parent's ledger is allocated, so run the bare '/product-workflows:brd-split <PARENT-KEY>': it reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against that ledger, asking first where a carve of this slice was cut off, and writes nothing for a child already in step. Merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
 6i. **On `route: idea`, gate `prd.md` on main instead — there is neither a ledger nor an inventory
-    on this route.** Execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+    on this route.** **First, a draft PRD**: on a specs tree that is a git repository whose
+    `<default-ref>` exists, where `<PRD-dir>/prd.md` carries no `upstreams:` in its frontmatter, read it by
+    `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`).
+    Where it is a draft, do not execute the gate, whose stops name the commands that land the file,
+    and stop with neither form of `PRD_GROUND_PRD_NOT_HANDED_OFF` below but this one, `<path>` the
+    prd.md's path:
+    `PRD_GROUND_PRD_NOT_HANDED_OFF: <KEY>'s prd.md at <path> carries no lineage record: a /create-prd run stopped before it finished the file, or a person or a product-workflows release before 3.72.0 wrote it. This run read none of it and grounded nothing. Do not land what a stopped run left: start it again with '/product-workflows:create-prd <KEY>', which goes on from the ids of a PRD the default branch holds, and merge its handoff, then re-run '/product-workflows:prd-ground <KEY>'. Only a PRD you know to be finished is committed and merged as it stands, or taken through '/product-workflows:update-prd <KEY>', which asks and then hands it off; to keep the PRD <default> holds instead, where it holds one, move this copy out of the folder and restore that one. Ignored, every /prd-ground run on this folder stops here while this copy stands.`
+
+    Otherwise execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
     against `<PRD-dir>/prd.md`. Map its §3.7 return by `stopped` first, exactly as step 6 does for
     the BRD route: any stopping row → stop, naming the concrete branch/PR state it reports;
     `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message; `unmanaged` →
     proceed as before this feature.
-
-    **The gate is here, not skipped, for the reason step 6 already gates the ledger: a claim list
-    read off an unmerged artifact produces a finding set nothing downstream can reproduce.**
-    `/product-workflows:create-ard`, `/product-workflows:specify` and `/product-workflows:epics` each
-    gate `prd.md` with their own `require-on-main` before reading it as the PRD — one on a branch
-    stops them, and so does one in the folder and on no branch this plugin hands off, with their `*_PRD_NOT_HANDED_OFF`, on
-    either route — so a finding this run derived from a `prd.md` written only to a working tree
-    would ground a document those three commands do not yet take as the PRD — a `[CG#n]` or `[DG#n]` whose premise agrees with
-    nobody's committed copy of the requirement but this run's own.
 
     **Row F splits the same way the BRD route's row F does, and for the same reason: *never
     produced* and *produced, never handed off* name different fixes.** Test whether `prd.md` is in
@@ -694,8 +696,8 @@ behaviour, not the behaviour.
     returned `unmanaged` — nothing is checked, and the Final report says
     `Lineage: not checked — no specs repository`.
     **On `route: brd` nothing is checked**: the inventory is a top of the walk (`document-lineage`
-    §4), and a re-intake that moves it resets every allocation, which is its own signal. Its error
-    tokens are `PRD_GROUND_LINEAGE_FAILED` and `PRD_GROUND_UPSTREAM_STALE`.
+    §4), and Phase 3 meets a requirement a re-intake reworded, claim by claim (*A reworded claim*). The
+    error tokens are `PRD_GROUND_LINEAGE_FAILED` and `PRD_GROUND_UPSTREAM_STALE`.
 8. **On `route: brd`, read the claim list, and stop if there is none.** (The idea route's own claim
    list is step 8i, immediately below — this whole step is the `route: brd` branch, unchanged.)
    From the gated
@@ -730,14 +732,8 @@ behaviour, not the behaviour.
    this sentence. Every remedy table in step 6 that hands this stop's remedy on inherits both cases
    with it, so a first row matching a claimless slice never names a form its own last row would
    withhold, nor promises it a row it cannot be given:
-     `PRD_GROUND_EMPTY_INVENTORY: <BRD-KEY> is a slice of <PARENT-KEY> and its inventory holds no [BR#n] row — it claims nothing, so there is nothing to ground. Do not run /product-workflows:brd-intake on a slice; it has no source document of its own. Re-run /product-workflows:brd-split on <PARENT-KEY>: either way it resolves every standing empty child, so it will offer to remove this slice or to keep it against its recorded reason. Which form to type depends on that parent's own ledger. Where it still holds an unallocated row, the run walks it too and will offer covered-by against this slice — and a run with rows still to place needs a slicing instruction to group them, so type '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'. Where no row is left unallocated, the bare '/product-workflows:brd-split <PARENT-KEY>' is the run, and removing this slice or keeping it against a recorded reason is the whole of what it offers here. Adding an instruction to that same run, '/product-workflows:brd-split <PARENT-KEY> "<what to peel off>"', can additionally re-cut onto this slice a row the parent delegated to a sibling that has since recorded it will not build it — the one case, apart from the key repair a removal performs, in which /brd-split re-allocates a row already carrying a fate, and the only third thing that can change this slice's state. That third one is not guaranteed to be on offer: it needs such a row to exist, and it needs this slice never to have been interviewed, so a slice emptied after its own interview can only be removed or kept.`
+     `PRD_GROUND_EMPTY_INVENTORY: <BRD-KEY> is a slice of <PARENT-KEY> and its inventory holds no [BR#n] row — it claims nothing, so there is nothing to ground. Do not run /product-workflows:brd-intake on a slice; it has no source document of its own. Re-run /product-workflows:brd-split on <PARENT-KEY>: either way it resolves every standing empty child, so it will offer to remove this slice or to keep it against its recorded reason. Which form to type depends on that parent's own ledger. Where it still holds an unallocated row, the run walks it too and will offer covered-by against this slice — and a run with rows still to place needs a slicing instruction to group them, so type '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'. Where no row is left unallocated, the bare '/product-workflows:brd-split <PARENT-KEY>' is the run, and removing this slice or keeping it against a recorded reason is the whole of what it offers here. Adding an instruction to that same run, '/product-workflows:brd-split <PARENT-KEY> "<what to peel off>"', can additionally re-cut onto this slice a row the parent deferred itself, or delegated to a sibling that has since recorded it will not build it — the one case, apart from the key repair a removal performs, in which /brd-split re-allocates a row already carrying a fate, and the only third thing that can change this slice's state. That third one is not guaranteed to be on offer: it needs such a row to exist, and it needs this slice never to have been interviewed, so a slice emptied after its own interview can only be removed or kept.`
 
-   **Why a stop rather than an empty handoff.** Writing an empty `grounding/code-grounding.md` and
-   handing it off would let both downstream gates pass, but it would assert that grounding ran over
-   this BRD when nothing was ever checked, and it would carry `/brd-interview` into generating a
-   round's questions for a BRD with no requirement — leaving an empty round record permanently on
-   file, which no later run may delete or renumber. A stop that names the upstream fix leaves the
-   tree honest and the operator able to act.
 8i. **On `route: idea`, read the claim list from `prd.md` instead, and report what is excluded from
     it.** From the gated `<PRD-dir>/prd.md` (step 6i), build the claim list — the one Phase 5
     writes into the claim-list files every `code-grounder` and `design-grounder` dispatch and every
@@ -773,8 +769,7 @@ behaviour, not the behaviour.
     marked row was left out — so a later reader of either the transcript or the write-up
     cannot conclude from a clean run that the PRD was fully ground.
 
-    **Zero resulting claims is a stop, not a quiet completion, for the same reason step 8 already
-    gives on the BRD route: writing an empty `grounding/code-grounding.md` would assert that
+    **Zero resulting claims is a stop, not a quiet completion, as on the BRD route: writing an empty `grounding/code-grounding.md` would assert that
     grounding ran when nothing was ever checked**, and it would hand `/product-workflows:create-ard`
     and `/product-workflows:specify` a folder whose grounding file exists and reads as *checked,
     nothing found* rather than *never run*. **The condition is narrower than it reads**: the
@@ -971,7 +966,7 @@ behaviour, not the behaviour.
 
 ## Phase 1 — Resolve repositories
 
-**State the cost first — the first output of this phase**, on every run that grounds code (never under `--no-code`, which produces no `[CG#n]` and verifies none, so the K×N arithmetic does not apply), **whether or not step 1 then prompts for repositories**. A run handed its repositories up front — by `--repos`, which `/brd-split`'s *Ground now* passes and a headless run or an operator may type — never reaches the prompt, and a statement tied to the prompt went unprinted on exactly those runs. N is the claim count — Phase 0 step 8's on `route: brd`, step 8i's (after its exclusions) on `route: idea`. M is the number of claim findings already on file: every `[CG#n]` in `grounding/code-grounding.md` that does not read `SUPERSEDED` and that no `grounding/baselines.md` entry records — 0 on a first run. A baseline finding is never among them, since a run that mints a fresh baseline supersedes the earlier ones rather than re-verifying them (Phase 8, *Supersede the earlier baselines*). M is an upper bound because Phase 1 runs before Phase 3: Phase 3 then excludes the findings of any repository that has moved, and Phase 7 re-verifies only those at an unmoved pin. MODEL is the review model, which Phase 2 resolves after this phase, so print `Opus` for it, or the enforced id where `run_flags.enforced_model` is set (Phase 0 step 1 resolved it), and never a chain row or a degradation, which Phase 2 reports when it finds one. Print, with N, M, MODEL, F and d replaced by their values:
+**State the cost first — the first output of this phase**, on every run that grounds code (never under `--no-code`, which produces no `[CG#n]` and verifies none, so the K×N arithmetic does not apply), **whether or not step 1 then prompts for repositories**. A run handed its repositories up front — by `--repos`, which `/brd-split`'s *Ground now* passes and a headless run or an operator may type — never reaches the prompt, and a statement tied to the prompt went unprinted on exactly those runs. N is the claim count — Phase 0 step 8's on `route: brd`, step 8i's (after its exclusions) on `route: idea`. M is the number of claim findings already on file: every `[CG#n]` in `grounding/code-grounding.md` that does not read `SUPERSEDED` and that no `grounding/baselines.md` entry records — 0 on a first run. A baseline finding is never among them, since a run that mints a fresh baseline supersedes the earlier ones rather than re-verifying them (Phase 8, *Supersede the earlier baselines*). M is an upper bound because Phase 1 runs before Phase 3: Phase 3 then excludes the findings of any repository that has moved and of any reworded claim, and Phase 7 re-verifies only those at an unmoved pin. MODEL is the review model, which Phase 2 resolves after this phase, so print `Opus` for it, or the enforced id where `run_flags.enforced_model` is set (Phase 0 step 1 resolved it), and never a chain row or a degradation, which Phase 2 reports when it finds one. Print, with N, M, MODEL, F and d replaced by their values:
 
 > This requirement set has N claims. Each repository you name is ground against all N, and every finding is verified on MODEL in two steps, in batches of up to 25: K repositories → K×N claim findings plus K baseline findings, in K×⌈(N+1)/25⌉ batches and K×⌈(N+1)/25⌉×2 verification dispatches, plus ⌈D/25⌉×2 dispatches for each frame set whose design passes return D findings. A re-run re-verifies every claim finding already on file for a repository that has not moved (up to M today). Dispatches, in both fan-outs: up to G grounding — C = K×⌈N/30⌉ code, ⌈N/30⌉ to a repository, of at most 30 claims each, and F×d design, d to a frame set — plus one more for each claim finding sent back for citing a documentation file, then V = K×⌈(N+1)/25⌉×2 verifying, plus the design findings'. An estimate from two assumptions, neither a measurement nor a bound: at an assumed 1 to 3 million tokens a dispatch, whatever its claim count, (G+V)×1 to (G+V)×3 million tokens, T1 to T3 million; and, four dispatches at a time and an assumed 30 seconds a claim or a finding, ⌈C/4⌉×⌈s/2⌉ minutes of grounding, s = ⌈N/⌈N/30⌉⌉ claims to the largest code dispatch, plus ⌈V/4⌉×13 minutes of verifying, 25 findings a dispatch — about H hours before the design pass, the findings sent back and any pause. A run of this size can span days.
 
@@ -1179,25 +1174,6 @@ multi-repository run carries more cross-cutting risk; it does not change which m
 on. If no Opus resolves, degrade to best-available and record it in `notes` and the final report —
 never hard-block. Under `run_flags.enforced_model` (`workflows-core:model-routing/classification` §10) the enforced model is used instead and no degradation is recorded, and `ground_tier` records that enforced id.
 
-**Why the grounders are pinned and `docs-grounder` is not, since this is the family's most
-token-expensive phase and the pin is not free.** Grounding **adjudicates**: it decides whether a
-claim is true of a commit, and a wrong verdict is written into a corpus the estimate, the
-architecture and the customer package are all built on. `docs-grounder` **retrieves** — it returns
-leads for a human to rank, and a missed lead costs a lead. The split is measured, not assumed. On one
-live engagement, blind re-derivation of a Sonnet-ground corpus found **18 of 18 code-citing findings
-defective** — nine `contradict`, seven `extend`, and no `agree` at all — with a second slice at
-roughly 50% verdict error; an Opus-ground corpus of 314 findings still moved 85%, but it moved mostly
-by *omission* rather than by error. So the tier is a real and separable cause and it is not the whole
-cause, which is why the pin ships beside `control` (`workflows-core:grounding-format` §2.2) rather
-than instead of it.
-
-**Cheap grounding is the expensive option**, which is the answer to the standing cost objection: a
-corpus in which every code-citing finding is defective has negative value, and the cost is not
-avoided but deferred and multiplied through verification, reconciliation and the human reading the
-result. Where the spend is genuinely unacceptable on a given run, **make the pin conditional on
-classification rather than reverting it**, and record `ground_tier` either way, so the operator
-always knows which tier the corpus this run wrote was ground at.
-
 **`ground_tier` is recorded in two places, both the operator's: the `model_routing` block above
 and its own line of the Final report.** No file this run writes records it — the cost entry Phase
 11 files lists what the run spent by model, never which tier any agent ran at — and no grounding
@@ -1248,12 +1224,6 @@ written since git last looked at it, and then ends its line `(in doubt: …)`.
 
    **Under `--no-code`, drop the final sentence of the first form and name the re-run without the flag instead** — `--rebaseline` is refused in that mode (Phase 0 step 2), so a message ending in it sends the operator into a second stop: `… commit them first and re-run '/product-workflows:prd-ground <KEY> --rebaseline' without --no-code, so the new commit becomes the recorded pin.`
 
-   **Every other stop on this route names a command or an action, and this one must too.** The
-   remedy is the operator's, not the plugin's — `/prd-ground` mounts code repositories read-only and
-   commits to none of them — but "settle the tree, three ways, then re-run this command" is still an
-   action a reader can take, and naming which repository and which commit is what makes it one. Both
-   named re-runs resolve in the state being reported: the BRD folder and its ledger are already
-   gated on main by Phase 0, so nothing about this stop invalidates the command it offers.
 3. For every entry `changes` lists, compare its working-tree line count against what
    `( set -o pipefail; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' show '<sha>:<path>' | wc -l )`
    prints, when the path exists at the pinned commit — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' ls-tree <sha> -- '<path>'`
@@ -1311,12 +1281,39 @@ asked again. Ask nothing where no candidate qualifies. The question goes through
 gate `p3-rename-<the basename's id form>` (Phase 0 step 10), its shown text the array as asked,
 then the clone's path and one line per candidate, `<candidate> <its latest recorded commit>`.
 
+**A reworded claim** — `route: brd`, where `grounding/code-grounding.md` is on file.
+`/product-workflows:brd-split` copies a revised document's wording into this slice's inventory. So
+compare today's inventory with the one that file was last ground from: the `blob` of the `upstreams:` entry
+in its frontmatter whose `path` ends in `/brd/brd-inventory.md`, held to
+`workflows-core:document-lineage` §1's class of a recorded blob before the call is built:
+
+```bash
+w=$(command mktemp -t prd-ground-was-XXXXXX) && {
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<blob>' 2>/dev/null > "$w" &&
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reworded --was "$w" --now "<BRD-dir>/brd/brd-inventory.md" &&
+  command grep -o -E '^\| *\[BR#[0-9]+\]' "$w" | command tr -d '| \n'
+  r=$?; command rm -f -- "$w"; (exit "$r")
+}
+```
+
+It prints `{"reworded": [{"id": …, "cells": […]}, …]}`, then the ids the recorded copy held. Each row
+whose `cells` names `text` is a **reworded claim**. For a row that copy lacks, and for every row where
+the file records no such blob or the call exits other than 0 — this clone holds no such copy, say —
+compare the words instead: a row some live `[CG#n]` on file names, and none gives in today's words
+after the id in its `claim`, spacing aside, is a reworded claim. No finding on file answers one
+(Phase 5), and Phase 8 supersedes each that did; under `--no-code`, which does neither, the Final
+report names it for a run without that mode. On any other run that has such a claim, where
+`grounding/baselines.md` records a repository this run does not ground, name it now with these
+claims: its findings on them are
+retired, and a later run owes new ones. Where the run folder is open,
+`fact <folder> reworded --set '<the ids, a JSON list>'`, which the later phases read.
+
 **`--rebaseline`, and a plain re-run against moved code.** If `<BRD-dir>/grounding/baselines.md`
 already records a pin for a repository:
 - **Its `HEAD` still matches the recorded pin** → nothing moved; this is a harmless re-run. Skip
   re-grounding every claim this repository already answered — one a `[CG#n]` on file answers at
   this pin, by the test Phase 5 states — and ground against the pin, exactly as a first run would,
-  every claim it has not — a row a later re-cut gave this slice, say, which is the re-run this
+  every claim it has not — a reworded claim, or a row a later re-cut gave this slice, the re-runs this
   command's opening names. So a plain re-run re-grounds this repository **for those claims and for no
   other**, and for none at all where it has none. A newly declared `--depends-on` changes none of
   this: Phase 6 reassesses the on-file findings' horizons against it by superseding them, so no
@@ -2198,7 +2195,8 @@ the whole claim list** (Phase 0 step 8). **Against one whose
 there** — a `[CG#n]` answers a claim at a repository where its `verdict` is not `SUPERSEDED`, its
 `claim` names that claim's requirement id (read for the id it names, as Phase 8 reads it), and its
 `commit` equals that repository's recorded pin (Phase 3's first bullet) — a pin no other
-repository holds (Phase 3, *No two repositories share a pin*). A repository left with no
+repository holds (Phase 3, *No two repositories share a pin*) — and the claim is no reworded one
+(Phase 3). A repository left with no
 claim to answer is not dispatched. Within that set nothing is pre-filtered: a BRD carries no per-repo claim tagging, and each repository's finding says what that repository holds of a claim that belongs to another system — `NOT-PROVABLE` where this repository holds the surface the claim is about while the behaviour it describes is decided by code it does not contain, and, where that surface is absent here, the verdict `workflows-core:grounding-format` §3, *A rule about a surface the commit does not have*, gives it, whatever another repository holds. **The repositories this run dispatches here are the ones it
 re-grounds, and the claims its dispatches against a repository carry, every chunk's, are the
 claims it re-grounds there** — the known set Phase 8's frame-set rule reads; Phase 3's baseline
@@ -2581,7 +2579,12 @@ judgement*):
 
 For each finding, and for each declared prerequisite whose decisions Phase 4 found **frozen**:
 read the frozen decision text and judge whether it directly determines this finding's claim once
-built — not merely mentions the same area. Where it does, set `horizon: will-change` and record
+built — not merely mentions the same area. **What a customer's decision drops or puts off determines
+nothing**, since nothing is built from it; what the same decision keeps or chooses in its place is judged
+as any other. **Nor does another decision taken only on what they dropped or put off**: one taken on at least
+one requirement, by the headings, in that prerequisite's round records, of the question it answers and of
+each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
+`[CD#n]` of that register drops or puts off by its `statement` — save a `[CD#n]` that still reads `decided` beside a drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and save a `[VD#n]` decided again since, a `Reopened` paragraph of it naming that `[CD#n]`. Each of those is judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is
@@ -2661,9 +2664,12 @@ a prerequisite is typically declared while it is in flight, which is exactly whe
 frozen yet, or one this run had nothing to declare against — because "every finding stayed
 `current`" reads identically in both and means different things.
 
-A finding already carrying `horizon: will-change` from a previous `--rebaseline` pass keeps it
-unless the naming decision itself has since shipped (superseded by a later finding, per §3) —
-`will-change` findings are never silently reverted to `current`.
+A finding already carrying `horizon: will-change` from an earlier run keeps it
+unless the naming decision itself has since shipped (superseded by a later finding, per §3), or was
+taken, whatever its `status` reads now, only on what the prerequisite's customer has since dropped or
+put off (above): nothing will be built from it, so the finding is judged again against the other frozen
+decisions, and moves to `current` where none of them determines it.
+`will-change` findings are never silently reverted to `current`: the Final report names each one moved.
 
 **This phase never moves an on-file finding's `horizon` or `prerequisite` in place**
 (`workflows-core:grounding-format` §5). A finding this invocation produced takes the horizon this
@@ -2671,8 +2677,8 @@ phase settles directly, since nothing outside this run cites it. An on-file find
 written under `<BRD-dir>/grounding/` before this invocation, as Phase 7 defines it — may already be
 cited by a decision taken on the horizon it carries, so where this phase would move either field —
 and never on a block already reading `SUPERSEDED`, which no longer stands and is not reassessed, nor
-on one a `--rebaseline` pass replaces this run, which Phase 8 supersedes and whose re-derived
-successor takes this phase's horizon directly, nor on one Phase 8's frame-set rule supersedes this
+on one a `--rebaseline` pass replaces this run, or one of a reworded claim (Phase 3), which Phase 8
+supersedes and whose re-derived successor, where it has one, takes this phase's horizon directly, nor on one Phase 8's frame-set rule supersedes this
 run (*A set this run re-ground supersedes its own prior findings* — a prior finding of a set this
 run's design pass reconciled, whether or not it returned a finding there, and a class-4 one only on
 the terms that rule gives), whose re-derived successor
@@ -2718,7 +2724,7 @@ be decided (`/product-workflows:brd-interview`, *A decision the re-grounding mov
 **First, check every reference** (Phase 5, *Every reference resolves*) over the blocks this run
 holds now, Phase 6's successors among them, before any dispatch below.
 
-**The set.** Phase 7 verifies **every** finding this run holds — Phase 3's baseline `[CG#n]` findings, freshly-merged Phase 5 claim findings, the successors Phase 6 appended for a moved horizon, and **the on-file findings this run re-checks, which are exactly these**: every `[CG#n]` already on file that does not read `SUPERSEDED` and whose `commit` equals the recorded pin of a repository whose `HEAD` still matched it in Phase 3, **and that no `grounding/baselines.md` entry records** (a claim finding, never an earlier baseline) — on a plain re-run and a `--rebaseline` pass alike, `provenance: inherited` (below), and none under `--no-code` (below) — **and never an on-file `[DG#n]`**, which no run of this command re-checks. A moved repository's on-file findings are not among them: a `--rebaseline` pass supersedes them in Phase 8. Nor is any earlier baseline finding — each `[CG#n]` an earlier `grounding/baselines.md` entry records, never one matched out of a `claim`. An unmoved repository's is one Phase 8 supersedes (*Supersede the earlier baselines*) for the fresh one Phase 3 minted it, as it does for every repository it pins on any run but `--no-code`, so re-deriving it would spend an Opus pass on a block retired in the same run; and any other repository's is pinned where no repository this run found unmoved stands (Phase 3, *No two repositories share a pin*), so it was never this run's to re-check. The set is built one group at a time — a repository's
+**The set.** Phase 7 verifies **every** finding this run holds — Phase 3's baseline `[CG#n]` findings, freshly-merged Phase 5 claim findings, the successors Phase 6 appended for a moved horizon, and **the on-file findings this run re-checks, which are exactly these**: every `[CG#n]` already on file that does not read `SUPERSEDED` and whose `commit` equals the recorded pin of a repository whose `HEAD` still matched it in Phase 3, **and that no `grounding/baselines.md` entry records** (a claim finding, never an earlier baseline), **and whose `claim` names no reworded claim** (Phase 3) — on a plain re-run and a `--rebaseline` pass alike, `provenance: inherited` (below), and none under `--no-code` (below) — **and never an on-file `[DG#n]`**, which no run of this command re-checks. A moved repository's on-file findings are not among them: Phase 8 supersedes them. Nor is any earlier baseline finding — each `[CG#n]` an earlier `grounding/baselines.md` entry records, never one matched out of a `claim`. An unmoved repository's is one Phase 8 supersedes (*Supersede the earlier baselines*) for the fresh one Phase 3 minted it, as it does for every repository it pins on any run but `--no-code`, so re-deriving it would spend an Opus pass on a block retired in the same run; and any other repository's is pinned where no repository this run found unmoved stands (Phase 3, *No two repositories share a pin*), so it was never this run's to re-check. The set is built one group at a time — a repository's
 `[CG#n]`, a frame set's `[DG#n]` (*Batches*, below) — from files, never held whole (*Bounded parts*,
 Phase 5, *Phase 7's set and batches*).
 
@@ -2726,7 +2732,7 @@ Phase 5, *Phase 7's set and batches*).
 
 - A `[CG#n]` batches with the other `[CG#n]` of the same repository. A finding this run produced belongs to the repository it was produced for — a claim finding to the one its Phase 5 dispatch was made against, whichever of that repository's chunks it carried, a baseline to the repository Phase 3 pinned it for. `grounding/code-grounding.md` records no repository for a claim finding — `workflows-core:grounding-format` §2 gives the record no such field, and Phase 8 writes no section per repository — so an on-file `[CG#n]`, or a Phase 6 successor of one, belongs to the repository Phase 3 found unmoved whose recorded pin equals its `commit`, of which there is exactly one (Phase 3, *No two repositories share a pin*); a class-4 `[DG#n]`'s repository pair is read the same way, from the `[CG#n]` it cites.
 - A `[DG#n]` batches with the other `[DG#n]` of the same frame set — the one Phase 5 recorded for it, or for a Phase 6 successor the frame set Phase 8's placement puts its superseded block in. A class-4 `[DG#n]` carries, beside its frame set, the repository and commit of the `[CG#n]` it cites, so one frame-set batch may hold several repository pairs.
-- Within a group, put a repository's baseline `[CG#n]` first, then order the `[CG#n]` by the requirement id each one's `claim` names, in the order the claim list (Phase 0 step 8, or 8i) gives those ids — those naming an id the list does not hold after the rest, by stable number (Phase 5), and two naming one id by stable number too — and the `[DG#n]` by finding id. Cut each group into batches of at most **25** findings, the baseline counting toward its batch. **The cap is defined here, and five other sites quote it and must change with it**: Phase 1's cost statement, with the paragraph under it; this command's documentation page, `docs/commands/prd-ground.md`, twice — its agent list under *How it runs* and its Phase 7 gate; and, in the source repository, `.claude/rules/brd-route.md`'s `/prd-ground` map line and `docs/maintainers/rationale.md`'s *verifier-blind-batched* section, whose dispatch arithmetic moves with it. A `CHANGELOG.md` entry that quotes it is history and stays as written.
+- Within a group, put a repository's baseline `[CG#n]` first, then order the `[CG#n]` by the requirement id each one's `claim` names, in the order the claim list (Phase 0 step 8, or 8i) gives those ids — those naming an id the list does not hold after the rest, by stable number (Phase 5), and two naming one id by stable number too — and the `[DG#n]` by finding id. Cut each group into batches of at most **25** findings, the baseline counting toward its batch.
 - **Nothing about a finding's answer decides its batch** — not its `verdict`, `evidence`, `control` or `cites`. A batch made of "the `NOT-PROVABLE` ones" would tell the blind step what the original concluded.
 
 **Two dispatches per batch, in this order: `mode: derive`, then `mode: compare`** (`workflows-core:grounding-format` §8). At most four dispatches per Agent message — wait for a message's dispatches before sending the next — and a batch's compare dispatch may go in any message after its derive dispatch has returned, save a retry's and a second opinion's, which wait as *Retry once* and *The second opinion* (below) say. Both are pinned to the Opus chain (`review_model`, frontmatter-pinned, no override unless §10 enforces a model). Each is a saved dispatch (Phase 5, *Saved dispatches*) given `result_path`, the derive dispatch in the `blind` area, and names every finding by its stable number (Phase 5, *Stable numbers*), as do the retries, second opinions and sweep below:
@@ -2747,7 +2753,7 @@ Phase 5, *Phase 7's set and batches*).
   >   [… every finding of this batch, in the order *Batches* (above) gives them within their group]
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
-**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. This replaces a contract that handed the verifier the whole record and relied on it not to read the answer until it had derived its own; four of eight dispatches in one live run reported, unprompted, that they could not honour that, since nothing in an agent's context can be un-read. The agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
+**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. Nothing in an agent's context can be un-read, so the agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
 
 → Agent (subagent_type: "product-workflows:grounding-verifier", model: `<review_model — as the derive dispatch>`):
   > "mode: compare
@@ -2780,7 +2786,7 @@ batch holding it either names more than one commit, which the agent refuses as b
 `INPUT_MISSING`, or, alone in its batch, fails `baseline-integrity` as `COMMIT_MISMATCH` — a stop
 either way, and the `--rebaseline` re-run a `COMMIT_MISMATCH` stop names would dispatch the same
 finding again and stop the same way; and any other re-derivation returns a live verdict, which the
-reconciliation below normalises to `contradict` against `SUPERSEDED` and the `contradict` branch
+reconciliation below can normalise to `contradict` against `SUPERSEDED` and the `contradict` branch
 would write — a retired finding brought back to life beside its successor, its `prior_verdict` left
 on a block whose verdict is no longer `SUPERSEDED`, where §2.1 forbids it. The class-4 sweep below
 excludes, for the same reason, any finding this phase has itself marked `SUPERSEDED`.
@@ -2851,10 +2857,7 @@ re-grounding every claim that repository had already answered and the pre-existi
 from an earlier invocation stand as they were, now being re-checked rather than regenerated.
 **That bullet fires on a plain re-run and on a `--rebaseline` pass alike** — it is keyed on the pin still
 matching, not on the flag — so a plain re-run against an unmoved repository inherits exactly as a
-`--rebaseline` pass over one does. Illustrating only the flagged case would read as though the flag
-were what made a finding `inherited`; the rule is the origin, and the flag never enters it. Phrasing
-the rule by origin rather than by phase number is deliberate: it is immune to a future renumbering
-the way a phase-keyed rule is not. `workflows-core:grounding-format` §8 defines an inherited finding
+`--rebaseline` pass over one does. `workflows-core:grounding-format` §8 defines an inherited finding
 as one from "another team's report, or from an earlier run of this workflow", and a finding
 surviving from before this invocation, unreproduced, is the second of those, regardless of how
 confident its write-up reads. **`provenance` is this phase's own bookkeeping, and it is never sent
@@ -2919,15 +2922,17 @@ gate depends on — it counts findings carrying no outcome and refuses to split 
 a run that wrote one would deadlock the route rather than merely leave a gap.
 
 **Reconcile `outcome` against `own_verdict` before acting on either.** The agent returns its
-re-derived verdict on **every** outcome, and `workflows-core:grounding-format` §8 defines `agree` as
-reaching *the same* verdict and `extend` as the claim *holding* — so either arriving with an
-`own_verdict` that differs from the finding's `verdict` is a return whose two halves contradict each
-other, and the label is the half to disbelieve. **Normalise the outcome to `contradict`** and act on
-that branch below, the one that believes the re-derivation. **Never normalise `unprovable`**: its
-`own_verdict` is `NOT-PROVABLE`, so it differs from the finding's by definition, while the outcome
-means only that the verifier's own search settled nothing — normalising it would rewrite every
-inconclusive finding into a contradiction nobody reached. `contradict` already disagrees and is left
-alone.
+re-derived verdict on **every** outcome, and the two verdicts decide the outcome
+(`workflows-core:grounding-format` §8): where the label says otherwise, it is the half to disbelieve.
+**Normalise the outcome by the first of these that fits**, and act on that branch below:
+
+- `unprovable` returned on two equal verdicts → `agree`, `NOT-PROVABLE` on both sides included.
+- `own_verdict` is `NOT-PROVABLE` and the finding's `verdict` another → `unprovable`, a returned
+  `contradict` included: the verifier's own search settled nothing, which is not the finding being
+  wrong, so the finding stands.
+- The two differ in any other way → `contradict`.
+
+A `contradict` returned on two equal verdicts is left alone.
 
 **A `control_outcome` of `missing` — or of `failed` on a finding whose verdict rests on the absence —
 is a second, independent route to `contradict`.** The verifier decides first whether the finding
@@ -2949,7 +2954,7 @@ one of them.
   on the page that told the truth about its own search.
 
 Where the control route forces `contradict` it is recorded and counted as the `own_verdict` route below is, whether this phase normalised the outcome or the verifier returned `contradict` on that ground itself (*Record every route that forced an outcome*, below),
-and it is the only route that can also apply to a returned `unprovable` — the control establishes that
+and it overrides the reconciliation above, an `unprovable` included — the control establishes that
 the **original** search was incapable, which is a different and stronger fact than the verifier's own
 search having settled nothing.
 
@@ -2963,8 +2968,7 @@ instead:
 
 - **Which entries are disputable.** A compare entry that disputes its blind result — `blind_disputed: true`, a `blind_false_evidence` entry reading `rests_on: true`, or a list flagging every entry of its `own_evidence` — whose outcome,
   after the two normalisations above, is `contradict` because its `own_verdict` differs from the
-  finding's `verdict` — returned as `contradict`, or an `agree` or `extend` the `own_verdict`
-  reconciliation normalised. **A `contradict` the control normalisation forces is never
+  finding's `verdict` — returned so, or made so by the `own_verdict` reconciliation. **A `contradict` the control normalisation forces is never
   disputable, even where its `own_verdict` also differs** — a `control_outcome` of `missing`, or of
   `failed` on a verdict other than `NOT-PROVABLE`. The control route takes precedence: it rests on
   the original's own search, which no second blind derivation repairs, and it is deterministic, the
@@ -3000,7 +3004,7 @@ instead:
 **Record every route that forced an outcome — read off the return's own fields whichever side normalised it, the evidence-check route alone off the check's result — and report the count.** Read each route but the evidence-check route from every compare entry this phase acted on or settled — the one whose outcome it acted on, and, where a dispute went to *Settling*, the first pass's or the class-4 sweep's entry that raised it as well as the second opinion's — never from whether this phase changed its label: the verifier itself returns `contradict` on a `missing` control, and on a `failed` one beside a verdict other than `NOT-PROVABLE` (`agents/grounding-verifier.md`, step 5a), so counting this phase's changes reads a run whose every forced outcome came back `contradict` as one where the verifier and the findings agreed; and where a dispute goes to *Settling*, an `own_verdict`-route normalisation of the entry that raised it lies on an entry whose outcome this phase never acts on, so reading only the entries acted on would drop it. An entry a retry replaced is none of these; one whose retry serves as its second opinion was weighed, never replaced (*Retry once*, above), and is the entry that raised its dispute. Each route counts a finding once in each verification pass in which it fired on any of those entries.
 
 - **The control route** fires on every such entry, save a second opinion's (on which the control normalisation forces nothing, *The second opinion*, above), whose `control_outcome` reads `missing`, or `failed` on a finding whose `verdict` is not `NOT-PROVABLE` — returned `contradict` or normalised to it here alike.
-- **The `own_verdict` route** fires on every such entry returned `agree` or `extend` whose `own_verdict` differs from the finding's `verdict`. A `contradict` returned with a differing `own_verdict` is not a normalisation: it is a verdict split, which the Final report counts with the contradicts by cause.
+- **The `own_verdict` route** fires on every such entry returned with another outcome than *Reconcile `outcome` against `own_verdict`* gives it, save a `contradict` the control route fires on too. A `contradict` that stands on a differing `own_verdict` is not a normalisation: it is a verdict split, which the Final report counts with the contradicts by cause.
 - **The dispute route** fires on every dispute settled `unprovable`: every disputed `contradict` *Settling* normalised to `unprovable`, and every all-flagged result no second opinion weighs that *Retry once* settled `unprovable` after its retry.
 - **The evidence-check route** fires on every `contradict` and `extend` Phase 8 settles `unprovable` because not one place its block cites is there (Phase 8, point 5) — an own-run `contradict` the control route forced, which Phase 8 writes `NOT-PROVABLE`, among them, and never an on-file one it leaves not verified by this run — the one route read off that check's result rather than off a return's fields, which carry nothing of it — and counts in the pass whose outcome it settles.
 
@@ -3040,9 +3044,8 @@ Act on `outcome`:
   added here, already covers. Where nothing is left to add, the
   finding keeps its `evidence` as it stands and the Final report records *extend, nothing new to add* for it — save one whose block Phase 8 settles `unprovable` because not one place it cites is there, which is reported under that flag alone (Phase 8, point 5);
   record the outcome.
-- **`unprovable`** — keep the finding's verdict unchanged (the verifier's own search settling
-  nothing either way is not the same as it being wrong); record the outcome and flag the finding
-  in the report as verification-inconclusive — on one a dispute settled `unprovable`, under the flag the rule that settled it gives: *Settling*'s (above) **two
+- **`unprovable`** — keep the finding as written; record the outcome and flag the finding
+  in the report as verification-inconclusive, with the verdict it keeps — on one a dispute settled `unprovable`, under the flag the rule that settled it gives: *Settling*'s (above) **two
   blind re-derivations disagreed**, naming both blind verdicts, or **every entry of the second blind re-derivation's evidence was found false**, naming the verdict both reached; and *Retry once*'s (above) **every entry of the blind re-derivation's evidence was found false**, naming the retry's blind verdict; and on a `contradict` or an `extend` Phase 8 settles `unprovable`, under its flag, **every place the blind re-derivation cited is missing at the commit**, worded for a design finding as it says, naming the blind verdict (Phase 8, point 5). An own-run `contradict` the control route forced whose block Phase 8 finds so is not this branch's: Phase 8 writes it `NOT-PROVABLE`, under the flag it gives (Phase 8, point 5).
 - **`contradict`** — **what it writes turns on whether the finding is already on file, never on
   which phase produced it.** An **own-run finding** is one this invocation produced
@@ -3236,8 +3239,7 @@ report — and *The record*'s report parts, from which the Final report prints, 
 writing it** (`workflows-core:grounding-format` §2.3). On `route: brd` every grounding file this
 phase writes — `grounding/code-grounding.md`, `grounding/design-grounding.md`,
 `grounding/baselines.md` — goes to the customer in the review bundle as written, and
-`/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save
-a model id in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, and a route or a path through a `references/`
+`/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save a model id, a bare `D<n>`, an agent's filename or a path variable in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, a home folder's path the customer's code names, and a route or a path through a `references/`
 directory that its scanner cannot tell from the plugin's own, which it puts to the operator to rule
 on (`bundle-packaging.md` §6.3) — days after this run, where the only repair is a hand edit. So, on both routes — the idea route bundles nothing,
 but the same agents write both:
@@ -3312,16 +3314,17 @@ but the same agents write both:
    `control`'s trailing `path:line`), a command run against the repository, a documentation page's
    path, a class-1 finding's field label, and the `claim`, which quotes the requirement as the
    inventory gives it: a `references/` directory of theirs, a `§ 4.3` in their requirement, a model
-   id their requirement or configuration names. The
-   sentence around such naming is still reworded where it carries a token of the plugin's own; the
+   id, a `D30`, a file or a `$DOCS_PATH` their requirement or a file of theirs names. The sentence
+   around such naming is still reworded where it carries a token of the plugin's own; the
    naming itself would break the record if reworded, so leave it as written and name it in the Final
    report — on `route: brd` as one `/product-workflows:brd-package` will stop on or put to the
-   operator to rule on, as `bundle-packaging.md` §6.3 decides: a model id in a block's `claim` or in
-   what a block quotes beside where it comes from, a model's name and version in words,
-   `Claude Opus 4.6`, and a route or a path through a `references/`
+   operator to rule on, as `bundle-packaging.md` §6.3 decides: a model id, a bare `D<n>` or an
+   agent's filename in a block's `claim`, an evidence entry's `path` or what a block quotes beside
+   where it comes from, a path variable in that `claim`, in a value quoted from a file of theirs or
+   as the pattern a command searched for, a model's name and version in words, `Claude Opus 4.6`, a
+   home folder's path the customer's code names, and a route or a path through a `references/`
    directory that the package's scanner cannot tell from the plugin's own, go to that ruling, and any
-   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that
-   route bundling nothing. A model id the customer's material names that stands loose in a sentence
+   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file or a `$DOCS_PATH` that the customer's material names and that stands loose in a sentence
    of this run's own is rewritten to quote it beside the requirement id or the path it comes from,
    as point 1 says, never removed; one that records what a run of the operator's ran on is reworded
    out. Record every rewrite for the Final report, by finding id, or
@@ -3382,12 +3385,19 @@ a file whose readers report findings as missing that are on the page. Each block
 `consumed_by` — `none` on a block this run appends, while a block already on file keeps the value it holds, since `/create-prd`, `/create-ard` and `/specify` write it later and nothing here may erase a stamp — plus `prior_verdict` on every finding reading `SUPERSEDED`, `prerequisite` on every finding reading `horizon: will-change`, `control` on every finding that owes one by `workflows-core:grounding-format` §2.2's closed-set rule, `class`/`cites` on a
 `[DG#n]` and `commit` on everything **except** a
 `[DG#n]` of class 1, 2 or 3 — those are settled from the frame set alone and are pinned to no commit,
-per §2's applicability note) plus this run's verifier `outcome` — on every finding Phase 7 verified, and on each successor a Phase 7 `contradict` appended, but three kinds, each of which keeps the `outcome` it holds: an on-file one Phase 7 superseded, its `contradict` written on its successor, or, where there is none, recorded in the Final report only, or, where point 5 (above) appended no successor for a `contradict` the control route forced, written nowhere and reported not verified by this run — save one whose successor point 5 settled `unprovable`, which is superseded by nothing and takes that outcome; and an on-file one whose `contradict` was an incomplete return, owing a control and returning no `own_control`, whose block this run does not touch and whose `contradict` the Final report records as not verified by this run (Phase 7, *On-file*); and an on-file one Phase 7 left **not verified by this run** after its retry, writing nothing and keeping every field (Phase 7, *Retry once*) — never one *Retry once* settled `unprovable`, whose outcome this run writes — **and the `notes` of the `mode: compare` return that settled that outcome**, where it carried any: compare's alone, since they hold the comparison, and derive's already reached compare inside `derived` — **and nothing else.** **On an outcome a dispute settled `unprovable`, no compare return settled it**, so the record's `notes` are the ones Phase 7 writes in their place: where *Settling* settled it, both blind verdicts and the first compare's reason for disputing — and, where the two agreed, that no entry of the second's evidence held (Phase 7, *Settling*); where *Retry once* settled an all-flagged result, the retry's blind verdict and that no entry of its evidence held (Phase 7, *Retry once*). **On an outcome point 5 (above) settled `unprovable`, and on a block it wrote `NOT-PROVABLE`**, the record's `notes` are the ones point 5 gives: the blind verdict, and that every place the blind re-derivation cited is missing, each with why, with whatever else point 5 lets that block's `notes` hold. **Where a retry's fresh derive replaced a usable blind result whose verdict differs** (Phase 7, *Retry once*), the record's `notes` open with one line stating both and why the first was made again, in words a reader with no plugin follows — *a first independent re-derivation reached CONFIRMED and was made again because <reason>; the second reached AMENDED, and this outcome was decided on it*, the reason worded for each gap the replaced result had: *it did not show its search could find what it said was absent* where it lacked the control its own verdict owed, and *none of the places it cited showed what it said* where its compare entry flagged every entry of its evidence, the two joined by *and* where it had both — before the rest of the `notes`, whether the compare return's or the disagreement Phase 7 writes in their place. **Where Phase 7 left out of what a `contradict` or an `extend` wrote an entry its compare entry flagged** (Phase 7, *Blind evidence the comparison found false*), the record's `notes` carry one line naming each such entry by its path and lines, in words a reader with no plugin follows — *the independent re-derivation also cited src/routes/index.ts lines 40 to 44, which the comparison found do not show what it said; that entry is left out of this evidence* — after the retry line, where there is one, and before the compare return's `notes`, which say what those lines show instead. **Where point 5 (above) left out an entry this phase was to write, or some of an entry's lines, because the place it cites is not there**, the record's `notes` carry the line point 5 gives for each, after those lines and before the compare return's `notes`. A block Phase 7 did not verify keeps the `outcome` it holds, among them every on-file block another of this run's supersessions retires — Phase 6's for a moved horizon, a `--rebaseline` pass's, an earlier baseline's (*Supersede the earlier baselines*), the class-4 cascade's and a re-ground frame set's (below) — none of which Phase 7 dispatches. §2.1 makes the field set closed: `own_verdict`, `own_evidence`, `own_control`, `control_outcome`, `blind_disputed`, `blind_false_evidence` and the verifier's re-derivation `commit` are return fields Phase 7 has already acted on — where a `contradict` rewrote an own-run finding or appended an on-file finding's successor, their values are already in that block under the record's own names (`verdict`, `evidence`, `control`) and the return names never appear — and a block carrying `own_verdict` beside `verdict` states two verdicts at once, leaving every downstream reader free to quote whichever half suits. That is the state `/brd-split` step 7 and `/brd-interview` step 7 now refuse, so writing it here deadlocks the route rather than merely muddying the record. Compare's contract calls its `notes` *"anything the caller should know before recording this outcome"*, so they are read before the outcome is written, not after — a verdict recorded without them is recorded against a caveat the verifier raised and nothing carried.
+per §2's applicability note) plus this run's verifier `outcome` — on every finding Phase 7 verified, and on each successor a Phase 7 `contradict` appended, but three kinds, each of which keeps the `outcome` it holds: an on-file one Phase 7 superseded, its `contradict` written on its successor, or, where there is none, recorded in the Final report only, or, where point 5 (above) appended no successor for a `contradict` the control route forced, written nowhere and reported not verified by this run — save one whose successor point 5 settled `unprovable`, which is superseded by nothing and takes that outcome; and an on-file one whose `contradict` was an incomplete return, owing a control and returning no `own_control`, whose block this run does not touch and whose `contradict` the Final report records as not verified by this run (Phase 7, *On-file*); and an on-file one Phase 7 left **not verified by this run** after its retry, writing nothing and keeping every field (Phase 7, *Retry once*) — never one *Retry once* settled `unprovable`, whose outcome this run writes — **and the `notes` of the `mode: compare` return that settled that outcome**, where it carried any: compare's alone, since they hold the comparison, and derive's already reached compare inside `derived` — **and nothing else.** **On an outcome a dispute settled `unprovable`, no compare return settled it**, so the record's `notes` are the ones Phase 7 writes in their place: where *Settling* settled it, both blind verdicts and the first compare's reason for disputing — and, where the two agreed, that no entry of the second's evidence held (Phase 7, *Settling*); where *Retry once* settled an all-flagged result, the retry's blind verdict and that no entry of its evidence held (Phase 7, *Retry once*). **On an outcome point 5 (above) settled `unprovable`, and on a block it wrote `NOT-PROVABLE`**, the record's `notes` are the ones point 5 gives: the blind verdict, and that every place the blind re-derivation cited is missing, each with why, with whatever else point 5 lets that block's `notes` hold. **Where a retry's fresh derive replaced a usable blind result whose verdict differs** (Phase 7, *Retry once*), the record's `notes` open with one line stating both and why the first was made again, in words a reader with no plugin follows — *a first independent re-derivation reached CONFIRMED and was made again because <reason>; the second reached AMENDED, and this outcome was decided on it*, the reason worded for each gap the replaced result had: *it did not show its search could find what it said was absent* where it lacked the control its own verdict owed, and *none of the places it cited showed what it said* where its compare entry flagged every entry of its evidence, the two joined by *and* where it had both — before the rest of the `notes`, whether the compare return's or the disagreement Phase 7 writes in their place. **Where Phase 7 left out of what a `contradict` or an `extend` wrote an entry its compare entry flagged** (Phase 7, *Blind evidence the comparison found false*), the record's `notes` carry one line naming each such entry by its path and lines, in words a reader with no plugin follows — *the independent re-derivation also cited src/routes/index.ts lines 40 to 44, which the comparison found do not show what it said; that entry is left out of this evidence* — after the retry line, where there is one, and before the compare return's `notes`, which say what those lines show instead. **Where point 5 (above) left out an entry this phase was to write, or some of an entry's lines, because the place it cites is not there**, the record's `notes` carry the line point 5 gives for each, after those lines and before the compare return's `notes`. A block Phase 7 did not verify keeps the `outcome` it holds, among them every on-file block another of this run's supersessions retires — Phase 6's for a moved horizon, a `--rebaseline` pass's, a reworded claim's, an earlier baseline's (*Supersede the earlier baselines*), the class-4 cascade's and a re-ground frame set's (below) — none of which Phase 7 dispatches. §2.1 makes the field set closed: `own_verdict`, `own_evidence`, `own_control`, `control_outcome`, `blind_disputed`, `blind_false_evidence` and the verifier's re-derivation `commit` are return fields Phase 7 has already acted on — where a `contradict` rewrote an own-run finding or appended an on-file finding's successor, their values are already in that block under the record's own names (`verdict`, `evidence`, `control`) and the return names never appear — and a block carrying `own_verdict` beside `verdict` states two verdicts at once, leaving every downstream reader free to quote whichever half suits. That is the state `/brd-split` step 7 and `/brd-interview` step 7 now refuse, so writing it here deadlocks the route rather than merely muddying the record. Compare's contract calls its `notes` *"anything the caller should know before recording this outcome"*, so they are read before the outcome is written, not after — a verdict recorded without them is recorded against a caveat the verifier raised and nothing carried.
 A `--rebaseline` run appends its new findings after the existing ones and marks any finding it
 superseded — never one already reading `SUPERSEDED`, whichever run retired it — with `verdict:
 SUPERSEDED`, id retained, rather than deleting or renumbering it — and writes the verdict that
 finding carried until then as its `prior_verdict`, in the same block
-(`workflows-core:grounding-format` §2). **Phase 6's horizon supersession and Phase 7's `contradict`
+(`workflows-core:grounding-format` §2). **Each on-file finding of a reworded claim (Phase 3) is
+superseded the same way**, whichever repository it was ground against and never under `--no-code`:
+every `[CG#n]` whose `claim` names that requirement, one a `--rebaseline` pass supersedes among them,
+and once. Its note says `the requirement was reworded` on a line of its own, and names this run's
+finding on it against that repository or, where there is none, says that a later grounding of that
+repository owes one. **On the same runs each live `[DG#n]` on file whose `claim` names that requirement takes that line
+too**, whichever rule below retires it, and where none does: it is how `/product-workflows:brd-interview`
+tells a finding made again on new words from one made again on the same. **Phase 6's horizon supersession and Phase 7's `contradict`
 on an on-file finding are written the same way**, on any run: the block superseded keeps its id and
 takes `SUPERSEDED` and its `prior_verdict`, and its successor is appended after the existing
 findings. **Every write of `verdict: SUPERSEDED` in this phase carries one**, the class-4 and
@@ -3414,8 +3424,9 @@ unmoved repository's and no block is superseded twice. An earlier entry that rec
 no block carries, supersedes nothing; the Final report names it.
 
 **Superseding a `[CG#n]` supersedes every class-4 `[DG#n]` citing it, on file or held, in the same
-pass — whichever route superseded it.** Three routes supersede a claim finding: a `--rebaseline`
-pass, which replaces a `[CG#n]` against a moved commit; Phase 7's `contradict` on an on-file
+pass — whichever route superseded it.** Four routes supersede a claim finding: a `--rebaseline`
+pass, which replaces a `[CG#n]` against a moved commit; a reworded claim (above), which leaves it
+answering words no longer on file; Phase 7's `contradict` on an on-file
 `[CG#n]`, which replaces its verdict at the same commit; and Phase 6's horizon supersession, which
 replaces its horizon at the same commit. In each case the `[DG#n]` asserted the pinned code could
 not perform a capture on the authority of a finding this run has just replaced; leaving it means a
@@ -3433,13 +3444,13 @@ place.
   reconciled, and that set's new findings are this run's re-derivation against the new pin.
 - **Otherwise it is marked `SUPERSEDED`**, on any route — on every `--no-design` run, for a set
   recorded `skipped: no index` or `skipped: stale index`, for a finding no frame set places — one only a set recorded `refused: name` names among them — for a class-4 finding this run
-  holds, and on the other two routes wherever the frame-set rule does not take it. **That rule takes
+  holds, and on the other three routes wherever the frame-set rule does not take it. **That rule takes
   a prior class-4 finding only where Phase 5 re-ground its claim against the repository its cited
   `[CG#n]` is pinned to**, and Phase 5 re-grounds no claim a `[CG#n]` on file answers at that
   repository's recorded pin — which every `[CG#n]` Phase 7 contradicts on file does, being one of
   the findings Phase 7's opening set re-checks — so on the `contradict` route this bullet always
   writes it, and on the horizon route it writes it wherever the superseded `[CG#n]` answered its
-  claim at the pin. On those two routes no `[DG#n]` this run wrote cites the successor:
+  claim at the pin. On the `contradict` and horizon routes no `[DG#n]` this run wrote cites the successor:
   Phase 5's design pass ran before Phase 6 or Phase 7 appended any successor, and it is handed only
   this run's own merged `[CG#n]` set, never an on-file one — under `--no-code`, where it is handed
   the on-file set, no `[CG#n]` is superseded at all.
@@ -3483,7 +3494,7 @@ report, beside the Phase 7 sweep's own states and never folded into them.
 
 **Every edit to a finding already on file is written in place — same id, never a second block
 appended for it** — among them every supersession: Phase 6's for a moved horizon, Phase 7's on a
-`contradict`, a `--rebaseline` pass's, an earlier baseline's, the cascade's above, and a re-ground
+`contradict`, a `--rebaseline` pass's, a reworded claim's, an earlier baseline's, the cascade's above, and a re-ground
 frame set's (below). A successor is a new block with a new id, appended; it is never written over
 the block it succeeds. Each such edit is made with one Edit for each run of contiguous lines it
 changes in its one block — a supersession's `verdict` and `prior_verdict` one, its note another —
@@ -3492,9 +3503,7 @@ make it unique (*Bounded parts*, Phase 5, *Phase 8's writes, one part or one blo
 The Phase 7 sweep edits none of them: every finding it re-derives is one this run holds, written
 like any other of this run's. **This applies on a `--no-design` run too**, which writes no
 `[DG#n]` of Phase 5's: on such a run an on-file design finding changes by Phase 6's horizon
-supersession, or by the cascade above through any of its routes — a `--rebaseline` supersession on
-a `--rebaseline --no-design` run, and a `contradict` or a horizon supersession of an on-file
-`[CG#n]` on that run or on a plain `--no-design` one — and a run that superseded a finding and did
+supersession, by the cascade above through any of its routes, or by a reworded claim's line — and a run that superseded a finding and did
 not write it would leave a record on disk still asserting a capture its own foundation no longer
 supports. Opening `design-grounding.md` to edit those blocks is not the same as writing design
 findings, and this mode's rule below is unchanged: Phase 6 and the cascade edit only blocks they
@@ -3589,8 +3598,8 @@ existed. There no one repository is the one its cited `[CG#n]` is pinned to, so 
 take the finding, and the class-4 cascade above marks it with the cascade's own note, which
 `/product-workflows:brd-interview` reads as it reads any finding the cascade retired: one a later
 run re-derives. **A plain re-run against an unmoved repository re-grounds
-only the claims no `[CG#n]` on file answered at its pin** — a row a later re-cut gave this slice —
-so it takes a prior class-4 finding on such a claim and on no other. **Or under `--no-code`**, where
+only the claims no `[CG#n]` on file answered at its pin** — a reworded claim, or a row a later re-cut
+gave this slice — so it takes a prior class-4 finding on such a claim and on no other. **Or under `--no-code`**, where
 the `cg_findings` parts hold the whole unsuperseded `[CG#n]` set on file. Otherwise it stands: a design pass
 handed no `[CG#n]` for a claim emits no class-4 finding for that claim, so superseding it would
 retire a finding nothing replaces, and the class-4 cascade above retires it once its cited `[CG#n]`
@@ -3894,7 +3903,7 @@ partly true, `REWRITTEN` materially wrong, `FALSE-FRIEND` a decoy, `NOT-PROVABLE
 the repository, `SUPERSEDED` a finding a later one replaced — and the verdicts §3 gives an absent mechanism, `NOT-PROVABLE`, `REWRITTEN`, and `AMENDED` for a rule that only restricts or conditions a surface the commit lacks, are what this route's greenfield case lands on, the case
 the `## Final report` section below already has its own `route: idea` headline for, rather than a
 reason to revise anything. **`<N>` counts distinct requirement claims, not findings.** Read the
-requirement id off each `CONFIRMED` finding's own `claim` field — the field
+requirement id off the `claim` field of each `CONFIRMED` finding whose `outcome` is not `unprovable` — the field
 `workflows-core:grounding-format` §2 defines, which both grounders' own output contracts fill with
 the requirement id as given, ahead of the text — and count the **distinct ids**, so one claim confirmed
 in two repositories, or by a `[CG#n]` and a `[DG#n]` both, counts once. **A `CONFIRMED` finding whose
@@ -3939,18 +3948,24 @@ choices: ["Revise the PRD first — /product-workflows:update-prd <KEY> (PM) (Re
 
 **On `route: brd`, this run always stands on a slice** — step 5a refused a root, and *The
 no-`parent:` stop* every `route: brd` folder whose `brd-link.md` names no `parent:`, whatever step
-6's gates returned — so there is no level branch to take here. **Which of the eight arrays below is presented** is settled by the two
+6's gates returned — so there is no level branch to take here. **Which of the ten arrays below is presented** is settled by the three
 tests that follow.
 
-**That offer carries two qualifying tests, and this run holds the answer to both.** **The
-frame-set test picks the next step.** `/brd-split`'s
+**That offer carries three qualifying tests, and this run holds the answer to each.** **The allocation
+test picks which command comes next.** Read the `disposition` of every row of `coverage-ledger.md` as
+Phase 8 left it, the copy this run's handoff lands. Where one reads `unallocated`, it is `/brd-split`.
+Where none does — a `--rebaseline`, or a re-run a disputed finding asked for, on a slice allocated
+before — `/brd-split` has nothing to walk here and is a no-op (its Phase 0 step 10), so it is
+`/brd-interview`: present the ninth or tenth array in place of the first or second. **The
+frame-set test comes before it.** `/brd-split`'s
 Phase 0 step 7, test b stops on any `design/` subdirectory this run recorded `skipped: no index`,
 `skipped: stale index` or `refused: name`, on any it could not cover, and on a `design/` it cannot
 list. So where Phase 8's `## Frame sets covered` section carries such a row, or says that `design/`
-could not be listed, present one of the **last six** arrays below in place of the first
-two: `/brd-split` would refuse the key just ground, so an array recommending it is not the array to
-show. They offer the repair that stop itself names, and name `/brd-split` nowhere in their options,
-since no half of that repair has run yet; the prose above the arrays still says where it sits in
+could not be listed, present one of the **third to eighth** arrays below, whatever the allocation test
+says: `/brd-split` would refuse the key just ground, and `/brd-interview`, which would take it, asks
+nothing about a set that has no `[DG#n]`, so an array recommending either is not the array to
+show. They offer the repair that stop itself names, and name neither command in their options for this slice,
+since no half of that repair has run yet; the prose above the arrays still says where the next one sits in
 the route, which is what the *universal minimum* of `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane, asks of a route the array
 does not carry. **Which repair turns on the row.** A set recorded `skipped: no index`, or on disk
 and missing from the census, takes the third or fourth array: `/workflows-core:frames <BRD-KEY>`
@@ -3992,15 +4007,17 @@ authority, and this phase's `route: idea` branch above already selects between t
 way. **No array's marker names a precondition of `/brd-split`'s own gate.** That command applies
 four tests at step 7, and a marker naming one of them — an earlier wording of this offer read
 "once every finding carries a verifier outcome" — promises a pass the offer cannot deliver; each
-marker below states what the run it recommends will *do* instead.
+marker below states what the run it recommends will *do* instead, or, in the ninth and tenth arrays, the
+fact that picked them.
 
 `/product-workflows:brd-split <BRD-KEY>` allocates this slice's own ledger, and it is the last step
 that has to run before this BRD's requirements all carry a recorded fate — **it is not the end
 of the route**. `/product-workflows:brd-interview <BRD-KEY>` follows it, and `/brd-split`'s own Phase 7
-is what offers it, so it is not offered here on this slice: putting it in this list would name a step out of
-order, since it refuses a ledger that still holds an unallocated row. The one `/brd-interview` these
-arrays name is a prerequisite's, on another slice (the prerequisite test above). `/brd-split` will not start
-until this phase's findings are on the specs repo's default branch — its own Phase 0 gates
+is what offers it, so it is not offered here while a row is unallocated: putting it in this list would name a step out of
+order, since it refuses a ledger that still holds one. Once every row is allocated it is this slice's next
+step, and the ninth and tenth arrays offer it. The one `/brd-interview` the other
+arrays name is a prerequisite's, on another slice (the prerequisite test above). Neither command will start
+until this phase's findings are on the specs repo's default branch — each one's own Phase 0 gates
 `grounding/code-grounding.md` on `origin/<default>`; **which words state that wait, in each array that
 offers it, are `<merge-clause>`'s**, resolved from this run's own `Phase handoff:` outcome line per
 `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane, since a declined handoff opened no pull
@@ -4009,7 +4026,7 @@ cost-attribution row (`docs/roles-and-phases.md`). Guidance only, per
 `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane — names only that `/brd-split` exists and
 where it sits in the route, never its behaviour, which `commands/brd-split.md` owns.
 
-**Each array that offers it says which of `/brd-split`'s two modes will run**, so nobody
+**Each array that offers `/brd-split` says which of its two modes will run**, so nobody
 expects a fan-out that cannot happen: on a slice it runs `allocate-only`
 (`commands/brd-split.md` Phase 0 step 5) — it creates no child, because nesting is
 capped at one level (`workflows-core:addressing` §6), and walks this
@@ -4019,12 +4036,12 @@ makes this slice PRD-eligible
 (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5), so it is a real next step, not a
 formality.
 
-No frame set left unreconciled — every one on disk recorded `ground` or `skipped: --no-design`, or `design/` holds none, and the census does not say `design/` could not be listed — and no undecided prerequisite (Phase 4):
+A row `unallocated`, no frame set left unreconciled — every one on disk recorded `ground` or `skipped: --no-design`, or `design/` holds none, and the census does not say `design/` could not be listed — and no undecided prerequisite (Phase 4):
 ```
 choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Stop here"]
 ```
 
-No frame set left unreconciled, and at least one undecided prerequisite:
+A row `unallocated`, no frame set left unreconciled, and at least one undecided prerequisite:
 ```
 choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
@@ -4059,6 +4076,16 @@ At least one frame set recorded `refused: name`, or a census saying `design/` co
 choices: ["Repair the frame sets nothing can read — prints each, with its repair (Recommended — /workflows-core:frames and this command read no set named outside the folder-name class, nor any set in a design/ that cannot be listed; once each is repaired, index it and re-ground it here with --no-code)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
+No row `unallocated`, no frame set left unreconciled, and no undecided prerequisite:
+```
+choices: ["Decide this slice's open questions — /product-workflows:brd-interview <BRD-KEY> (Recommended — every row is allocated) <merge-clause>", "Stop here"]
+```
+
+No row `unallocated`, no frame set left unreconciled, and at least one undecided prerequisite:
+```
+choices: ["Decide this slice's open questions — /product-workflows:brd-interview <BRD-KEY> (Recommended — every row is allocated) <merge-clause>", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
+```
+
 **On *Repair the frame sets nothing can read* the run prints, and runs nothing**: one line per set
 recorded `refused: name`, by its position, with `workflows-core:addressing` §2's remedy — or, for a
 `design/` that could not be listed, `<BRD-dir>/design/ could not be listed — make it readable` —
@@ -4071,8 +4098,8 @@ run. Neither command runs here, as *Decide a prerequisite first* runs none.
 The resume pointer is written in the terminal cost phase (Phase 11), per
 `workflows-core:session-hygiene` §1. Per the role-aware suggestion of
 `workflows-core:session-hygiene` §2: grounding another repository in the same BRD?
-→ run **`/compact`**. Continuing as PM into `/brd-split` on this slice? → run **`/compact`**
-(`route: brd`) — the same role, and its walk allocates against the findings this run just wrote;
+→ run **`/compact`**. Continuing as PM into `/brd-split`, or `/brd-interview`, on this slice? → run **`/compact`**
+(`route: brd`) — the same role, and either works from the findings this run just wrote;
 handing it to the PM you ran this for, as a PA or PE? → run **`/clear`**: they pick it up in their own
 session. Grounding another repository for the same PRD? → run
 **`/compact`**. Handing off to `/create-ard` or `/specify`, even yourself? → run **`/clear`**
@@ -4228,6 +4255,7 @@ nothing new to add; every `notes` entry of a `code-grounder` return; and every c
 | A group of | The value to search for in the finding's block, and what it finds |
 |---|---|
 | on-file findings superseded with a successor — Phase 6's for a moved horizon, and a Phase 7 `contradict`'s | `supersedes <the superseded id>`: the successor, with its id, verdict, horizon and prerequisite |
+| on-file findings of a reworded claim | `the requirement was reworded`: its note, naming the finding that answers it now, or that none does yet |
 | on-file `[DG#n]` Phase 6 superseded with no successor | `could not be placed in exactly one frame set`: its note, naming the horizon it would have written |
 | own-run findings a `contradict` rewrote in place | `outcome: contradict`: the block, its earlier verdict in a one-line note |
 | retries whose fresh derive reached another verdict than the usable one it replaced | `was made again because`: the line opening its notes, naming both verdicts and why |
@@ -4296,7 +4324,11 @@ interchangeable evidence; the prerequisite-readiness block from Phase 4, verbati
 in the two-column form Phase 4 step 3 fixes (on `route: idea` this is always `prerequisites: none
 declared`, per step 2's refusal); every on-file finding Phase 6 superseded for a moved horizon,
 with its successor's id and both horizons — or, for a design finding no frame set places, with no
-successor and the horizon it would have written — and every `--no-code` horizon it did not move;
+successor and the horizon it would have written — and every `--no-code` horizon it did not move; every reworded claim (Phase 3), with each finding Phase 8
+superseded for it and the one that answers it now, or, where this run made none, the repository that
+owes one, that a decision resting on it waits, and the run that brings it, `/product-workflows:prd-ground
+<KEY> --repos <that repository>` — and, where any claim was reworded, that `/product-workflows:brd-interview <KEY>`
+decides whether a decision resting on it is put again;
 every earlier baseline finding Phase 8 superseded, with the fresh one that replaced it, and any
 earlier `baselines.md` entry that named no id, or an id no block carries;
 finding counts by verdict for `[CG#n]` and `[DG#n]`
@@ -4330,17 +4362,17 @@ after its retry (Phase 7, *Retry once*) — which wrote nothing and leaves that 
 verified by this run** — say so of it by id, beside the `outcome` an earlier run left on it (on an
 own-run finding the same return stops the run instead, with `PRD_GROUND_VERIFY_INCOMPLETE`); and a `contradict` Phase 8 did not write because not one place its block cites is there (Phase 8, point 5) — an own-run finding restored to what it held, or written `NOT-PROVABLE` where the control route forced it, and an on-file finding superseded by nothing, or, where the control route forced it, left with every field it held and **not verified by this run** — by id, under the flag point 5 gives it;
 then every `contradict` the tally counts **by cause**, each group with its count and finding ids and the groups summing to the tally's `contradict` figure, each `contradict` in the first group whose test it meets, in this order: **control-forced** — the control route forced it, read as Phase 7's *Record every route that forced an outcome* reads it — split into missing and failed; **verdict split** — the blind verdict Phase 7 acted on differs from the finding's verdict — one group for each pair, written `<the finding's verdict> → <the blind verdict>` (`NOT-PROVABLE → AMENDED`), a disputed `contradict` its second opinion upheld among them; and **other** — every `contradict` left: no control forced it, and the blind verdict Phase 7 acted on is the finding's own — or an explicit "none" where the tally counts no `contradict`; so a cause that dominates reads as one line, not as a total to take apart batch by batch;
-every `agree`/`extend`/`unprovable` that proceeded after its retry with the blind verdict's own
+every other finding Phase 7 settled `unprovable`, by id, as **verification inconclusive**, with the verdict it keeps; every `agree`/`extend`/`unprovable` that proceeded after its retry with the blind verdict's own
 control still missing, by id; every blind evidence entry Phase 7 left out of what a `contradict` or an `extend` wrote because its comparison found it false (Phase 7, *Blind evidence the comparison found false*), by finding id and by path and lines, or an explicit "none";
 **and, separately, every outcome a route forced, read off the return's own fields whichever side normalised it, the evidence-check route's off the check's result** (Phase 7, *Record every route that forced an outcome*) — a `contradict` the verifier returned on a missing or failed control counting as one Phase 7 normalised — first the count on each route, then each entry a route fired on, grouped as every per-finding list is (above) — naming the finding by id and the entry as the first pass's, the class-4 sweep's or a second opinion's, the dispute route's line naming the entry that raised the dispute, or, for an all-flagged result *Retry once* settled, its retry's, and the evidence-check route's the entry whose outcome Phase 8 settled — with that entry's outcome
-as returned, the finding's verdict and that entry's blind verdict, and which route or routes of the four forced it (a differing `own_verdict` on a returned `agree` or `extend`; a
+as returned, the finding's verdict and that entry's blind verdict, and which route or routes of the four forced it (a returned outcome other than its two verdicts give; a
 `control_outcome` of `missing`, or of `failed` on a finding whose verdict rests on the absence; a
 dispute settled `unprovable` — a disputed `contradict` *Settling* normalised, or an all-flagged result *Retry once* settled after its retry; or a `contradict` or an `extend` Phase 8 settled `unprovable`, or wrote `NOT-PROVABLE`, because not one place its block cites is there, read off that check's result), or an explicit "none" where no route forced any outcome, so a clean run reads as checked rather than as unchecked; the class-4 sweep's result in every state it reached — every `[DG#n]` re-derived, every one
 re-checked and left standing, and, where it did nothing, which of the three reasons applied: an
 empty set; a non-empty one over which this phase rewrote no `[CG#n]` at all; or a non-empty one
 where `[CG#n]` **were** rewritten and no finding in the set cites one of them; every class-4
 `[DG#n]` Phase 8's cascade marked `SUPERSEDED`, each with the `[CG#n]` that took it there, the route
-that superseded that `[CG#n]` and the command that replaces it — `/product-workflows:prd-ground <KEY> --no-code` where that `[CG#n]` has a successor, a plain `/product-workflows:prd-ground <KEY>` where it has none — which its note describes in words (Phase 8); every sentence Phase 8 rewrote before writing it, by finding id or by file and section, and every hit it left standing — on `route: brd` each one `/product-workflows:brd-package` will stop on, or, a model id, put to the operator to rule on — by finding id and field, or an explicit "none" for each; every reference *Every reference resolves* (Phase 5) found unresolved and kept out of what this run wrote, by the id of the finding that carried it — or, in a dispatch's `notes`, by the repository or frame set that dispatch grounded — and the reference as written, or an explicit "none"; where there is one, every finding a `code-grounder` or `design-grounder` return numbered past its count — its chunk's claims, or the entries of a design pass's findings list — or with a number an earlier finding of the same return carried, and every `code-grounder` return that left one of its chunk's numbers on no finding, as *A chunk's return numbers no further than its claims* and the `[DG#n]` renumbering (Phase 5) report each, as Phase 8's lists hold it; every evidence entry Phase 8 left out because the place it cites is not there (Phase 8, point 5), by finding id, path and lines, and why — a `not-a-path` entry by finding id and position and the reason, never its value, a `bad-lines` one by finding id, path and position, and an entry written with the lines its file has by the lines left out — every `contradict` and `extend` it settled `unprovable`, and every own-run `contradict` it wrote `NOT-PROVABLE`, under the flag point 5 gives, every on-file `contradict` it left not verified by this run, with each class-4 `[DG#n]` the class-4 sweep re-verified on such a rewrite's account, every other block it left with no entry that cites a place, every finding whose check did not match back, and every entry it could not check, by finding id and path, or position where the script printed no path, with why — or `Evidence citations: <checked> checked, none missing`, its figures summed over the parts, each block counted as Phase 8 wrote it — and, for each part the script did not check, its `Evidence citations not checked: …` line; the `docs grounding:` line from Phase 1 step 0 verbatim, any repository a Phase 4.5 lead added,
+that superseded that `[CG#n]` and the command that replaces it — `/product-workflows:prd-ground <KEY> --no-code` where that `[CG#n]` has a successor, a plain `/product-workflows:prd-ground <KEY>` where it has none — which its note describes in words (Phase 8); every sentence Phase 8 rewrote before writing it, by finding id or by file and section, and every hit it left standing — on `route: brd` each one `/product-workflows:brd-package` will stop on or put to the operator to rule on — by finding id and field, or an explicit "none" for each; every reference *Every reference resolves* (Phase 5) found unresolved and kept out of what this run wrote, by the id of the finding that carried it — or, in a dispatch's `notes`, by the repository or frame set that dispatch grounded — and the reference as written, or an explicit "none"; where there is one, every finding a `code-grounder` or `design-grounder` return numbered past its count — its chunk's claims, or the entries of a design pass's findings list — or with a number an earlier finding of the same return carried, and every `code-grounder` return that left one of its chunk's numbers on no finding, as *A chunk's return numbers no further than its claims* and the `[DG#n]` renumbering (Phase 5) report each, as Phase 8's lists hold it; every evidence entry Phase 8 left out because the place it cites is not there (Phase 8, point 5), by finding id, path and lines, and why — a `not-a-path` entry by finding id and position and the reason, never its value, a `bad-lines` one by finding id, path and position, and an entry written with the lines its file has by the lines left out — every `contradict` and `extend` it settled `unprovable`, and every own-run `contradict` it wrote `NOT-PROVABLE`, under the flag point 5 gives, every on-file `contradict` it left not verified by this run, with each class-4 `[DG#n]` the class-4 sweep re-verified on such a rewrite's account, every other block it left with no entry that cites a place, every finding whose check did not match back, and every entry it could not check, by finding id and path, or position where the script printed no path, with why — or `Evidence citations: <checked> checked, none missing`, its figures summed over the parts, each block counted as Phase 8 wrote it — and, for each part the script did not check, its `Evidence citations not checked: …` line; the `docs grounding:` line from Phase 1 step 0 verbatim, any repository a Phase 4.5 lead added,
 and the count of documentation divergences recorded (each named by the `[CG#n]` it diverges from —
 never by an identifier of its own, because it has none); whether the derivation matrix ran and why; any `design-grounder` class-4 gap deferred for want
 of a settling `[CG#n]`; every `notes` entry a `code-grounder` return carried — a claim that touched a

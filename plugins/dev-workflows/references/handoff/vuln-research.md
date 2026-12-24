@@ -30,19 +30,22 @@ model_routing:            # optional; if present, echo back in output.
 ## Vuln Research Report
 
 ### CVE-2023-46604
-status: READY             # READY | NEEDS_TREE | NOT_IN_REPO | LOOKUP_FAILED | SKIP_NON_CVE
+status: READY             # READY | NOT_AFFECTED | NO_FIX | NEEDS_TREE | NOT_IN_REPO | LOOKUP_FAILED | SKIP_NON_CVE
 address: ACME-77-01
 description: "Apache ActiveMQ RCE via ClassInfo deserialization"
 library: activemq-broker
 ecosystem: Maven
-vulnerable_range: "<5.15.16"
-current_version: "5.15.5"
-safe_version: "5.15.16"
+vulnerable_range: ">=5.0.0 <5.15.16 || >=5.16.0 <5.16.7"   # every range the record gives
+installed_versions: ["5.15.5"]   # every version installed, from the lockfile, the tree or the pin
+current_version: "5.15.5"        # the installed version the change moves, never a manifest's range
+safe_version: "5.15.16"          # never below current_version
 introduced_by: null       # for a transitive library: the direct dependency that brings it in, from the tree
 files:
   - path: pom.xml
+    old: "<activemq-broker.version>5.15.5</activemq-broker.version>"   # as the file has it; null where the change adds
+    new: "<activemq-broker.version>5.15.16</activemq-broker.version>"
     change: "bump activemq-broker.version from 5.15.5 to 5.15.16"
-error: null               # error message if status != READY
+error: null               # why, if status != READY
 
 ### CVE-2024-99999
 status: NOT_IN_REPO
@@ -52,10 +55,14 @@ error: "Library 'some-other-lib' not detected in repo"
 
 **status values:**
 - `READY` — research complete, safe to hand off to vuln-fixer
+- `NOT_AFFECTED` — the library is used, and every installed version lies outside every range; `error:`
+  names both. Nothing to fix
+- `NO_FIX` — the library is used and vulnerable, and no released version lies outside the ranges; `error:`
+  says so. Nothing can be applied, and it stays vulnerable
 - `NEEDS_TREE` — no manifest or lockfile names the library, and the ecosystem pulls dependencies in
   transitively with no lockfile that would list it (`build-systems.md` *Resolving the dependency tree*):
   whether the repo uses it is not yet known. The orchestrator resolves the tree and dispatches again with
-  `dependency_tree_files:`, which settles it as `READY` or `NOT_IN_REPO`; never terminal
+  `dependency_tree_files:`, which settles it as any other status here; never terminal
 - `NOT_IN_REPO` — library not used in this repo; skip fix
 - `LOOKUP_FAILED` — NVD API unavailable or CVE not found
 - `SKIP_NON_CVE` — ID was CWE or OWASP, not a CVE
