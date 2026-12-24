@@ -5,9 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.5] — 2026-12-24
+
+No command changes (`workflows-core` 1.151.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+
 ## [0.15.4] — 2026-12-24
 
-No command changes (`workflows-core` 1.149.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+Known defects. It needs nothing from the other plugins' releases. No scan has been run with it yet.
+
+### Security
+
+- **SECURITY: the commands `/scan` prints for committing a maintenance edit write the file's path so that nothing in its name runs.** Every release since 0.9.0 wrote the path between double quotes, where a `$(…)` runs. It took a file of such a name in your specs repository, an edit to it that you agreed to, and the command pasted. Updating is all there is to do. The other commands it prints with a path are written the same way now.
+
+### Fixed
+
+- **`/scan` reads `origin`'s branch where a tag or a local branch is itself named `origin/<name>`.** It scanned the wrong changes there, or could not switch.
+- Steps no longer fail in a shell set to protect files (`noclobber`).
 
 ## [0.15.3] — 2026-12-24
 

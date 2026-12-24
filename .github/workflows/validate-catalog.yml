@@ -63,11 +63,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read   # actions/checkout; no step writes to the repository
+
 jobs:
   validate:
     runs-on: ubuntu-24.04  # fixed, so that a result means the same next month; linux.yml looks at the other systems
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -472,6 +477,13 @@ jobs:
         # longer takes. A fake acli on PATH and the fixtures are built at run time: no network, no
         # real acli.
         run: python3 scripts/check-acli-drift.py --selftest
+
+      - name: Self-test the check of Claude Security's report format
+        # scan-format.yml runs scripts/check-scan-format.py weekly against the latest Claude Security, to
+        # catch a report register.py no longer reads as it should: before security-workflows 0.14.0 no
+        # scan of a new release closed a fix, and nothing said so. A stand-in for that plugin's two
+        # scripts is made at run time, and writes the known form and eleven that differ: no network.
+        run: python3 scripts/check-scan-format.py --selftest
 
       - name: Every plugin's copied scripts are the same
         # A command, agent, reference or skill calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the

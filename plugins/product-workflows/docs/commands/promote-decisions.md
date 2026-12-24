@@ -96,7 +96,7 @@ After you merge either pull request, `/workflows-core:after-merge`, which the ru
 ## See also
 
 - [`/harvest-decisions`](harvest-decisions.md) — builds the records this command promotes.
-- [`/create-ard`](create-ard.md), [`/specify`](specify.md) and `/dev-workflows:design` — ground on the records, and skip one once its ADR is accepted.
+- [`/create-ard`](create-ard.md), [`/specify`](specify.md), [`/update-spec`](update-spec.md) and `/dev-workflows:design` — ground on the records, and skip one once its ADR is accepted.
 - [Architecture knowledge base](../workflow.md#architecture-knowledge-base) — the whole loop, from merged ARDs to organisation ADRs and back into grounding.
 - The `architecture-promotion` reference (shipped in `workflows-core`, listed on its References page) — the procedure.
 - The `architecture-kb` reference (shipped in `workflows-core`, listed on its References page) — the record format.

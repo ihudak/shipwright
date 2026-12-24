@@ -97,7 +97,8 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
 - **No second folder for one BRD.** Where the key resolves to no folder in your checkout, the run asks `origin` which branches it has now and reads the default branch and every other branch, those a teammate pushed among them, before it creates anything. Where one holds a folder for the key, or part of your clone cannot be read to tell, it stops with `BRD_INTAKE_FOLDER_ELSEWHERE`, whose line says which branch, whether its pull request is open, and what brings the folder in — or, for a branch `origin` no longer has, how to push it again or drop it. Without a network it goes on, saying that `origin` did not answer, so you can still work offline.
 - **`@<brd-file>`** — mandatory; absent, or naming no file the run can read, it stops the run with
   `BRD_INTAKE_NEEDS_SOURCE`.
-- **On a re-run, your consent to it.** Where the folder already holds an inventory with a row in it,
+- **On a re-run, your consent to it.** Where the folder already holds an inventory with a row in it —
+  or, with `--sort-existing`, one of the three seed files, whatever the inventory holds —
   the run lists what it keeps and what it may change, and asks *Re-run over this folder* or *Cancel*
   before it copies anything, recommending neither. Going on sets every row of the coverage ledger
   back to `unallocated`, so each fate [`/brd-split`](brd-split.md) recorded there — `covered-by`,

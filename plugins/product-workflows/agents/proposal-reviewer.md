@@ -47,14 +47,24 @@ Proposal path: <absolute path to proposal.md>
 Brief path: <absolute path to proposal-brief.md, or 'none — <the reason Phase 8 recorded>'>
 Profile path: <absolute path to proposal-profile.yml>
 Readiness tier: <tier>, capped by <what capped it>
-Anchor revision: <absolute path to the archived prior revision, or 'none — first revision', or
-                  'discarded by --redo'>
+Anchor revision: <absolute path to the archived prior revision, with ' — --redo' after it where that
+                  flag was given, or 'none — first revision'>
 Sources: <absolute path of the directory holding the copies of the inputs the run priced>
+```
+
+On an umbrella `commands/brd-proposal.md` Phase 10 sends two more, the first read by checks 2 and 9, the
+second by check 2:
+
+```
+Coverage: <absolute path of the JSON file the script wrote> — settled by hand: <each requirement the run
+          counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none'>
+Included stale: <each included slice with inputs that have moved since it was priced, by key, those
+                inputs beside it, or 'none'>
 ```
 
 **Resolve the reviewed folder as the proposal path's own parent directory** — no path names it
 separately, because none is handed. Use it for one thing: its **name**, which the folder-kind test
-of checks 2, 6, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
+of checks 1, 2, 3, 6, 7, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
 from the reviewed folder** — the run priced the copies the specs repository's default branch holds,
 which it wrote there at their paths relative to the reviewed folder (on a specs tree that is no git
 repository it names the reviewed folder itself), so a working copy beside the proposal may hold what
@@ -62,7 +72,11 @@ the run never priced. A relative link the proposal carries, such as section 21's
 `Sources:` exactly as it would beside the proposal. From `Sources:`, `Glob` for what the checks below
 need: `grounding/code-grounding.md`, `grounding/design-grounding.md`, `decisions.md`,
 `code-defect-log.md` (optional — a package whose decisions turn on no code defect legitimately has
-none), `prd.md`, and `coverage-ledger.md` at its root, which check 9 reads. **An input absent from
+none), `prd.md`, `ard.md`, `specification.md`, each
+`EPIC-*/epic.md` and `EPIC-*/specification.md`, `interview/round-<N>.md`,
+`interview/customer-questions.md`, each `self-review-<YYYYMMDD>.md`, and, on an umbrella,
+`coverage-ledger.md` at its root and each slice's `coverage-ledger.md`, `proposal.md` and `prd.md`,
+which checks 1, 2, 6 and 9 read. **An input absent from
 `Sources:` is one the run did not price** — read it as missing, never look for it beside the
 proposal. **The ledger's presence is not
 what tells check 9 it applies** — a `PRD-` slice carries one of its own, written by `/brd-split` — so
@@ -76,12 +90,19 @@ check 3 respectively, never refused.
 
 ## 1. Evidence
 
-Every `[ED#n]` row in §4 section 4 cites at least one identifier from §8's closed three-class set —
+**On an umbrella** (check 9's test) there is no `[ED#n]` to resolve: a `<SLICE-KEY>/[ED#n]` stands
+in that slice's `proposal.md` under `Sources:` with the hours the line gives and the words the sentence
+under the table gives it (§14 rule 3), and an `[ED#n]`
+without a slice key, outside the changelog and section 21's key, is a **BLOCKER** (§14).
+
+Every `[ED#n]` row in §4 section 4, save one marked `Withdrawn` (§4.1), cites at least one identifier
+from §8's closed three-class set —
 a verified grounding finding (`[CG#n]`/`[DG#n]`), a frozen decision (`[VD#n]`/`[CD#n]`), or a
 confirmed code defect (`[CDF#n]`, or a §7-confirmed finding from either other source). **Resolve
 every citation against the record that owns its class rather than trusting that it exists**: open
-the grounding file the id names and confirm it carries a verifier `outcome`
-(`workflows-core:grounding-format` §8 — a finding without one is not evidence). **Not its `verdict`:**
+the grounding file the id names and confirm it carries a verifier `outcome` other than
+`unprovable` (`workflows-core:grounding-format` §8 — a finding without one is not evidence, and
+`unprovable` marks one the second check could not settle). **Not its `verdict`:**
 that is a §2 field the grounder writes on every finding, so a check reading it passes an unverified
 finding as class-1 evidence, which is exactly what `workflows-core:grounding-format` §8 forbids;
 open `decisions.md`
@@ -106,48 +127,60 @@ something they did not, or that the vendor decided what they did.
 
 ## 2. Arithmetic
 
-**Check 2 is the reason this agent exists, and it is the one check that cannot be delegated to
-judgement.** Re-add every column. Re-add every row. Where a section argues in a different unit —
-developer-days against an hours row, weeks against an FTE — multiply it out and compare. A figure
-that only *looks* consistent has not been checked.
+**Check 2 is the reason this agent exists.** The run adds up §4.1's tables with a script before you
+see them. The script reads nothing else: every figure in a sentence, in another table or in the
+brief is yours, and so is whether a figure is the right one. Re-add what you read; a figure that
+only *looks* consistent has not been checked. A second table of the same figures under another
+header, in a quotation or in a list is read by no script: two that differ are a **BLOCKER**.
 
-Re-derive, against §4 section 6's `[WP#n]` × role grid:
-
-- Every package-by-role cell sums to that package's own row total; every role column sums to **that
-  role's own total**, and the role totals then sum to the grand total. **Not every role column to
-  the grand total** — on any grid with more than one non-zero role that relation is false of a
-  correct table, and asserting it would file a BLOCKER against every such proposal. Re-derive all
-  three for the **Expected** column first, then, independently, for **Low** and for **High**. **The
-  Low and High columns each sum to the stated total range separately from the Expected column** — a
-  relation a reader is least likely to re-add, and exactly where a silent error survives.
-- Every package's Low–High range brackets its own Expected figure.
-- Every band in §4 section 7 matches its confidence grade's default (§6) within the tolerance §6
-  fixes — one percentage point, or the rounding the rendered figure carries where that is larger. A deviation with no stated reason is a
-  **RECOMMENDATION**; a band narrower than the default of the grade one step above is a **BLOCKER**
-  (§6) — both under that same tolerance.
-- Every FTE figure in §4 sections 10–11 reconciles to hours ÷ weeks ÷ hours-per-week, the last two
-  taken from the profile's `calendar.hours_per_week` and the schedule's own week count.
-- **Any section arguing in a different unit reconciles to the row it feeds** — a section 22
-  reconciliation argued in developer-days against §4 section 6's hours row, a schedule argued in
-  weeks against an FTE figure — is exactly where an unchecked figure hides; multiply it out rather
-  than reading it as consistent because it sits nearby.
-- *(Umbrella runs only — the same folder-kind test as check 9.)* **The umbrella's own totals
-  reconcile to its included slice rows plus its own named adjustments** (§14) — never a bare sum of
-  the slice rows. The umbrella carries one row per included slice (hours, range, tier, confidence) plus
-  whatever it names as an adjustment on top of them; a total that merely sums the slice rows has
-  silently dropped an adjustment.
+- The hours table, sampled: two rows and two columns of your choice add up as printed, and so do the
+  totals of Expected, Low and High. There are no role cells for Low and High: add the package
+  figures and compare them with the total. One that does not add up means the script was not run
+  after the last edit: a **BLOCKER**, saying so.
+- Every band off its grade's default has its reason in section 7 (§6): a missing one is a
+  **RECOMMENDATION**. A band narrower on either side than §6 allows is a **BLOCKER**; the reason of a
+  High one says that the package is time-boxed.
+- **The bridge** (§8): baseline, drivers, the rest and any line the operator set add up to the
+  Expected total, the rest says what it is, and a middle package whose hours exceed its share of the
+  baseline and its drivers says why.
+- **The weeks** (§8): no week asks more of a role than the profile gives, each package's weeks
+  follow from its slowest role, and peak concurrency is the largest number of people in any one
+  week. A figure called an average is the hours ÷ the weeks ÷ `calendar.hours_per_week`; test it to
+  the rounding shown, and test as an average only what the text calls one.
+- Every figure in prose is the table's: section 10's hours, section 18's levers with their ranges, a
+  share given in per cent, a sum in developer-days.
+- **Any section arguing in another unit** — section 22 in developer-days against an hours row — is
+  multiplied out against the row it feeds.
+- *(Umbrella runs only — the same folder-kind test as check 9.)* Each line of the slices' table is the
+  total row of that slice's landed proposal, figure for figure, with its hours by grade and its tier; no
+  line gives a slice one grade as a whole. The programme's own packages price no work a slice's line
+  holds: a discovery, test or release package that says it stands for the slices' own is a **BLOCKER**.
+  Each deduction names its slice and package, and the deductions from one package together are no more
+  than its hours, nor those from one driver's part of it more than that part. The deductions and the
+  list of shared work answer each other: each ruling that takes hours off has one line for each package
+  it names, with its hours, and each line is one ruling's; else a **BLOCKER**. Under each slice's
+  line stands a note for each entry of that slice's `notes` in the file `Coverage:` names (check 9),
+  saying that its hours are still in the line, and no such note that the file does not hold; where the
+  slice's `untold` is not null, a note says that this could not be told. The line of each slice
+  `Included stale:` names carries a note of the inputs that have moved since, in the customer's words;
+  that file holds none of these. Every group of
+  shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14). An
+  umbrella has no bridge: its table *Programme* stands in that place.
 
 A mismatch in any of the above is a **BLOCKER** unless this check itself names it a
 **RECOMMENDATION** (the no-reason band deviation).
 
 ## 3. Stability
 
-No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision without a cause named in
-§4 section 23's changelog (§8's stability rule, §12's re-estimate/correction classification). Where
-an anchor revision was supplied and `--redo` was not given, diff every package's Expected hours and
-confidence grade against it; a moved figure with no changelog row naming it is a **BLOCKER**. Where
-`--redo` discarded the anchor, or none exists (a first revision), this check has nothing to compare
-against and is `N/A`, said as such rather than silently omitted.
+No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision without a cause named in §4
+section 23's changelog (§8's stability rule, §12's classification), and no `[WP#n]` or `[ED#n]` of the
+anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1), or, a driver
+at tier 1, named as withdrawn in section 4's sentence. Diff every package's Expected hours and grade
+against the anchor; a moved figure with no changelog row, or an id lost or given to something else, is a
+**BLOCKER**. Where the line reads `--redo`, *worked out again by <the vendor>, which held the earlier
+figure to be wrong* is cause enough. An umbrella has no `[ED#n]` of its own (§14): those of one an
+earlier release wrote are gone with one row of the changelog, and are no lost id. On a first revision
+this check is `N/A`, said as such.
 
 ## 4. Policy
 
@@ -169,7 +202,8 @@ tier or flag that excuses it.
 The tier printed in §4 section 1's header block is the tier §5's ladder actually supports over the
 inputs the run priced — re-grade the copies under `Sources:` against §5's own conditions (for tier 2, verified grounding **plus a
 `decisions.md` that is present, an `interview/` holding at least one `round-<N>.md` record, and
-every round settled**; `ard.md` for tier 3; `specification.md` for tier 4) rather than trusting the
+every round settled**; `ard.md` for tier 3; for tier 4 a `specification.md`, or one in every `EPIC-`
+folder that holds an `epic.md`) rather than trusting the
 printed grade. **Re-grade the presence of the register and of a round, not only the settledness of
 the rounds:** a folder holding no register has no round, and neither has one whose register
 `/create-prd` created holding only an open `[AS#n]` before any interview, so the settled half alone
@@ -183,8 +217,9 @@ at tier ≥ 2 for a reason other than the operator's own `--no-brief`, is a **BL
 
 **On an umbrella the ladder is not re-graded at all** (§5 grades no `BRD-` container off it) —
 decided by the same folder-kind test as check 9, the directory prefix. Read instead the tier in
-each included slice's own `proposal.md` header, under `Sources:` — the included slices being those the umbrella's row
-set names, each an immediate subdirectory of `Sources:` whose `brd-link.md` names this BRD
+each included slice's own `proposal.md` header, under `Sources:` — the included slices being those
+the umbrella's table of slices names, each an immediate subdirectory of `Sources:` whose
+`brd-link.md` names this BRD
 as `parent:` (the positive test `commands/brd-proposal.md` Phase 2 enumerates by — never a name
 match), matched to its row by the `key:` that `brd-link.md` records — and confirm the umbrella's
 printed tier is their minimum and that it prints the mix behind it (§14); then apply the brief rule
@@ -196,21 +231,26 @@ guessed at.
 
 ## 7. Brief agreement, in both directions
 
-Check both directions independently. **Every figure `proposal-brief.md` repeats matches
-`proposal.md` exactly** — the naive baseline, the largest driver's stated share, any hours figure; a
-repeated figure that disagrees is a **BLOCKER**. **And every item §10's rows 2–6 require reaches the
-brief**: every §12 correction row, every re-estimate gate's deliberately-unpriced item (§8), every
-dependency §4 section 13 records for week 1, and any requirement the register and the grounding
-findings still contradict. An item the proposal carries and the brief omits is the **spine-only
-brief** §10 calls a defect outright, filed as a **BLOCKER** rather than a lesser severity. Where no
-brief renders at all (tier < 2, or `--no-brief` at tier ≥ 2), this check is `N/A`.
+Check both directions independently. **Every figure `proposal-brief.md` repeats matches `proposal.md`
+exactly** — the naive baseline, the largest driver's stated share or, on an umbrella, the slices' lines
+of section 4 and the four rows of its table *Programme*, any hours figure; a repeated figure that
+disagrees is a **BLOCKER**. **And every item §10's rows require reaches the brief**: every line of the
+bridge, or on an umbrella the slices' lines and the four rows of *Programme*, and the total with its Low
+and High (row 1), every §12 correction row, every requirement section 20 names as not priced (on an
+umbrella, each that §10 row 4 names) and every gate's unpriced item (§8), every dependency §4 section 13
+records for week 1, and any requirement the register and the grounding findings still contradict. An
+item the proposal carries and the brief omits is the **spine-only brief** §10 calls a defect outright,
+filed as a **BLOCKER** rather than a lesser severity. Where no brief renders at all (tier < 2, or
+`--no-brief` at tier ≥ 2), this check is `N/A`.
 
 ## 8. Completeness of obligations
 
-Every open `[AS#n]` assumption record, every `[C]` interview question the register still holds
-unanswered, and every code defect §7's sweep confirmed as blocking, reaches §4 section 13
-(Dependencies) — §8's open-items sweep is derived from the register rather than authored, so nothing
-open may be missing from it. An open item on record but absent from section 13 is a **BLOCKER**.
+Every open `[AS#n]` assumption record, every entry of `interview/customer-questions.md` whose question's
+last `- **State:**` line in its round record reads *held for the customer*, and every `conditional`
+`[CDF#n]` with its `blocked_on`, reaches §4 section 13 (Dependencies) — §8's open-items sweep is derived
+from those records rather than authored, so nothing open may be missing from it. An open item on record
+but absent from section 13 is a **BLOCKER**. So is the work section 20 gives to somebody else, where a
+package waits for it and section 13 does not name it.
 
 ## 9. Coverage
 
@@ -221,14 +261,41 @@ carries a ledger of its own and a slice's `brd-link.md` asserts `kind: brd`, so 
 this check on every BRD-route slice proposal and file BLOCKERs against a coverage statement a slice
 proposal never carries. Where the folder resolved without a prefix, answer it by the positive-evidence
 test in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.1. On a `PRD-` slice this check
-is `N/A`, and so it is where `Sources:` holds no root ledger at all. Read the root ledger under `Sources:` and
-independently classify every row into the four classes
-`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 fixes, over the six dispositions
-`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3 defines: `covered-by` an included
-slice, `covered-by` an excluded slice, still `unallocated`, or terminal. Reconcile the umbrella's own
-coverage statement against that independent classification, and confirm every excluded slice's
-requirements are enumerated by identifier rather than by slice name alone. A coverage statement the
-ledger does not support, or an excluded slice's requirements left unenumerated, is a **BLOCKER**.
+is `N/A`, and so it is where `Sources:` holds no root ledger at all.
+
+**The script has counted; hold the document to it.** Read the file `Coverage:` names: by
+`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, over the copies under `Sources:`, it
+gives `n`, `replaced`, the seven `counts` and, for each requirement under `rows`, its `count`, its
+`reason`, its `parts` and its `questions`. The slices it gives as `included` are those of the table of
+slices; else a **BLOCKER**. In the document N, the number replaced by another, each of those with the
+requirement its `disposition` names, each of the seven counts, each requirement under its count with its
+words and its reason, each part named as left out and each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
+was settled by hand. A requirement the file does not count as priced, and the document calls priced, is
+the one this check exists for. Do not count the other rows again.
+
+**Work out for yourself what no script tells**, from the ledgers and the included slices' `prd.md` and
+`proposal.md` under `Sources:`, each a **BLOCKER** where the document has it otherwise:
+
+- each id under `undecided`, and each other row the dispatch says was settled by hand: its count, by §14
+  rule 2;
+- each entry of `parts` that names a `story` and whose `whole` is false, a line that does not open with
+  the story's id and title: read the line in section 20 of that slice's proposal. Where it names no
+  part of the story, it leaves the story out whole, and the row is priced only where another story
+  under its `stories` has a package;
+- each entry of `loose`: whether it asks about the requirement. One that does stands under the row, and
+  is the reason where no story carries it, the row then being *not priced*;
+- the words: each reason, part and question says in the document what the file's line says, and credits
+  no decision to the other side;
+- what the file does not hold: the sentence on a requirement added in a review; of each included slice
+  whose `traced` is false, that *priced* means *taken on by it*; and each slice left out, named with what
+  it needs.
+
+Where its `ledger` is `unread`, count every row yourself by §14 rule 2. **Where the dispatch names no
+`Coverage:` file, or you cannot read it, do the same and say so in `notes`; it is no `INPUT_MISSING`.**
+Check 2 then asks for a note wherever a story that section 21 of a slice's proposal maps to a package
+carries, in the slice's `prd.md`, a requirement rule 2 does not count as priced there, or is marked
+`Withdrawn` or `Superseded by`; a note whose story you cannot find is no finding, since the run read the
+PRD as it was priced.
 
 ## 10. Identifier form
 
@@ -238,13 +305,34 @@ artifact carries it (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §11)
 against an identifier for looking unlike the plugin's own.
 
 For every requirement identifier cited in either artifact — most densely in §4 section 21's
-traceability table — trace it back to the source artifact it names (`prd.md`, `ard.md` or
-`specification.md` under `Sources:`, or the customer's own document) and confirm the form matches what that source
-carries it in, and that a requirement id cited from `prd.md` is live there — one marked `Superseded by`
-or `Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
+traceability table — trace it back to the source artifact it names (`prd.md`, `ard.md`,
+`specification.md` or `coverage-ledger.md` under `Sources:`, or the customer's own document) and
+confirm the form matches what that source
+carries it in, and that a requirement id cited from `prd.md` is live there, save in a line that names it
+as withdrawn or replaced: section 23, the brief's corrections, a `Withdrawn` row and, on an umbrella,
+section 21's statement and a note under the slices' table. Anywhere else one marked `Superseded by` or
+`Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
 plugin's own bracketed form is a **BLOCKER**. `[WP#n]` and `[ED#n]` are the plugin's own minted
 namespaces (§3) and this direction test does not apply to them: either one rendered in any form but
 the bracketed one is a **BLOCKER** on its own, regardless of what any source artifact does.
+
+**The customer can read it** (§11): a command, a plugin's name, an environment variable, a `§`, a
+reference file's name or the file name of a self-review in either artifact, outside the
+`priced-against` comment, is a **BLOCKER**; one of the words §11's table replaces, an id cited
+without its words where it first stands, save one in a reason §14 rule 2 fixes, a key that leaves out a kind of id, or an umbrella or its
+brief whose header does not say what *slice* and *PRD* mean, is a **RECOMMENDATION**.
+
+**Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one of
+`prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20 does not
+name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced. One that
+either section names in another form than §4.1's is a **RECOMMENDATION**. For a live requirement section
+20's reason names something not yet decided or not yet described that settles whether or how the
+requirement is built, or who other than the vendor does the work and where the PRD or a decision says
+so. Any other reason for it, such as small, unclear in size or new to the team, is a **BLOCKER**, and so
+is a thing the records under `Sources:` settle already, or work they give to nobody else. A requirement
+a line of the bridge prices (§8) stands in section 21 under that line's package and not in section 20,
+and the package is graded Low with a gate naming what is still open; else a **BLOCKER**. So is one that
+such a line and the baseline or a driver both price.
 
 **Every live success measure is traced** (§4 section 21): on a `PRD-` slice's proposal, every
 `[SM#n]` and `[SMC#n]` in `prd.md` not marked `Superseded by` or `Withdrawn` appears in section 21
@@ -352,15 +440,18 @@ notes: |
 - NEVER skip a check silently. Report all eleven passes, including an `N/A` with its reason (check 3
   with no anchor, check 7 or check 9 where the artifact each gates does not exist in this run).
 - NEVER let check 9 leak into any other check. Every other check is worked the same way on a `BRD-`
-  umbrella's proposal as on a `PRD-` slice's — apart from check 9, three places in this file read a
-  check differently on an umbrella, and each says so where it stands: check 2's final bullet, check
-  6's umbrella paragraph (§5 grades no umbrella off its ladder, so check 6 reads the included
-  slices' tiers instead), and check 10's success-measure paragraph.
+  umbrella's proposal as on a `PRD-` slice's — apart from check 9, these places read a check
+  differently on an umbrella, and each says so where it stands: check 1's opening, check 2's final
+  bullet, check 3's sentence on drivers, check 6's umbrella paragraph (§5 grades no umbrella off its
+  ladder, so check 6 reads the included slices' tiers instead), check 7's clause on section 4, and
+  check 10's clauses on a requirement that is not live and on the words *slice* and *PRD*, and its two
+  paragraphs on a slice's live requirements and success measures.
 - NEVER return an empty findings list without the per-check account Process step 6 requires.
 - NEVER raise a finding against the `<!-- priced-against … -->` comment that ends a proposal, nor
   count it against §4's or §10's section set. It is machine data the producing command writes and
   checks through its bundled script (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15),
-  not a section and not prose.
+  not a section and not prose. Nor against `draft: true` in either frontmatter: the run takes that line
+  out once this review has ended (§4 there).
 
 **Vendor neutrality binds this file as it binds every other:** any example inside it is invented,
 and no figure, identifier, organisation, product or repository name from a real proposal appears.

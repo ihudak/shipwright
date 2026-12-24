@@ -94,7 +94,7 @@ They steer every later session in that repository, so you see them before they a
 **`documentation_paths`** names documentation the other fields do not locate: navigation data, data files a site generator renders, code samples. Nothing the scan detects says where those are, so it never writes the field, and a refresh keeps yours as written.
 
 - The commit scan of `/document` and [`/release-notes`](release-notes.md) takes a commit that touches only those paths as documentation, never as built work.
-- [`/docs-write`](docs-write.md) tries the files it names when it places a new page in the navigation, and keeps every file under it out of what it takes for the product's code.
+- [`/docs-write`](docs-write.md) tries the files it names when it places a new page in the navigation, and keeps every file under it out of what it takes for the product's code, as [`/docs-verify`](docs-verify.md), [`/docs-capture`](docs-capture.md) and [`/docs-audit`](docs-audit.md) do.
 - It never decides where a page is written. Where [`/document`](document.md)'s own commit touches a path outside the documentation the scan knows, that run names the path and this field.
 
 `builds[]`, `generator`, a server's `visibility` and its `public_base_url` are yours too: no scan looks for them.

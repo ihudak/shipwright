@@ -5,13 +5,42 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.64.0] — 2026-12-24
+## [1.65.0] — 2026-12-24
 
-Install with `workflows-core` 1.149.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.151.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
+
+## [1.64.0] — 2026-12-24
+
+Known defects. It needs nothing from the other plugins' releases. Update every machine that works on one documentation repository before the next `/docs-audit --refresh` on any of them. None of it has been run live.
+
+### Security
+
+- **SECURITY: a code repository in a folder whose name holds `$(…)`, a backtick or a `"` no longer has part of that name run as a command** when `/document` or `/release-notes` summarises its changes. Every earlier release of this plugin could run it, and so could `dev-workflows` while the two commands lived there, from June 2026 on. It takes a folder of that name among your own clones; a clone from GitHub does not get one by itself. Updating is all there is to do, unless you have such a folder and ran one of the two commands on it: then what stands in its name has run with your rights, so read it.
+
+### Changed
+
+- **`/docs-audit` no longer takes a documentation page for evidence of the product** where both lie in one repository. The report lists what it left out. Without a docs profile it cannot tell a page from code, and says so. **The first `--refresh` can mark units whose surface only pages showed as `[surface-removed]`**; clear that mark once code shows the surface.
+- **The report names a linter of your repository that did not run, also where another one checked the page**, in `/document`, `/docs-write` and `/docs-verify`.
+- `/document` names the pull-request draft it replaces in the PRD's folder, and how to read it again.
+- `/document` says when your default branch holds a docs profile your checkout lacks. It used the built-in profile without a word.
+- `/document` and `/docs-write` say why they find no place for a page in an Antora site: they write Markdown alone. Its backlog from `/docs-audit` is a list to work from by hand.
+- `/release-notes` writes each link with its address beside it, so two notes it writes for a version no longer share one address. Do the same in a draft you edit by hand.
+- `/docs-audit` says how to end its question about a clone that is not where the profile records it.
+
+### Fixed
+
+- `/document` and `/release-notes` summarise an older change in a clone made with `--filter=tree:0` too. It was listed as not read.
+- `--next` passes over a unit somebody moved on a branch such as `docs/#12-orders`. Such a branch was counted and not read.
+- A new walkthrough, record or screenshot can be written on a file system without hard links, such as exFAT; it failed there every time.
+- A `mkdocs.<name>.yaml` or a `_category_.yaml` counts as documentation, as the `.yml` file does, and `/docs-brand` finds a `mkdocs.yaml`.
+- The task to publish a release note is written for each version. The second version's could be skipped as already there.
+- Where a run tells you to merge, to switch to or to pull the default branch, it says so if it could not look for ignored files in the way.
+- `/docs-audit --refresh` stops, and leaves the backlog as it was, where an agent says twice that it could not read what the backlog holds. It would have given each surface or unit a new id.
+- Steps no longer fail in a shell set to protect files (`noclobber`).
 
 ## [1.63.4] — 2026-12-24
 

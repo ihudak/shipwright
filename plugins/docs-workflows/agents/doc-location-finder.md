@@ -25,6 +25,8 @@ Refuse to run without `repo_root` and a non-empty `feature_summary`.
 
 1. **Detect the docs tree root(s).** Likely subdirectories include `docs/`, `content/`, `site/`, `website/`, `handbook/`, `guide/` — whichever contain the majority of `.md` files with YAML frontmatter. Product docs repos often use product-flavoured names (e.g. a top-level directory per product variant); discover these by content-weight (file count × frontmatter presence) rather than by relying on a fixed list. If multiple plausible roots exist, score them all and rank candidates across roots. When a `profile` is supplied, reconcile the detected set with its `spaces[].content_root` (and `snippet_root`, when present): keep the declared roots and drop a detected root the profile does not declare — a repo that publishes its content roots has already answered this question. Every declared root stays in scope; a repo may declare one or several.
 
+   **A site whose pages are not Markdown**, as an Antora site's are, `.adoc` files under `modules/*/pages/`, has no page your caller writes, since each caller writes Markdown alone. Where no root in scope holds a Markdown page and one holds pages of another form, propose nothing: return `status: EMPTY`, its `confidence_notes` opening `the pages here are <AsciiDoc, or the form they have>, and this plugin writes Markdown alone`.
+
 2. **Build a lightweight topical index.** For each markdown page within the detected root(s), read:
    - YAML frontmatter: `title`, `description`, `tags` if present
    - The first 50 lines of the body (captures H1 + early H2s and intro paragraph)

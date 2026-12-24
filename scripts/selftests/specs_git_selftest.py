@@ -32550,7 +32550,7 @@ exit 3
 
         # k_gate_nonstop_print (R-AP, R-AQ, NB5): at a site that reads a stopping row without stopping, a stop the run
         # goes on past prints none of its own lines -- require-on-main's frame, which says the run stopped before
-        # reading its input (phase-handoff §3.7's six), and branch-check's stop line, which names a move of the run's
+        # reading its input (phase-handoff §3.7's eight), and branch-check's stop line, which names a move of the run's
         # own checkout (§6.3's two) -- and every other line of the call's print; by hand, a repair that moved HEAD
         # still says so; a return such a site goes on past and stops on later in the same phase prints its frame then
         # (/brd-reconcile's Phase 0 gate on its most recent prompt), never once a repair taken since may have moved the
@@ -32565,7 +32565,7 @@ exit 3
         # paths or that the clone cannot tell -- never by its finding, and Phases 12 and 14 name what clears such a
         # dependent, the branch a re-run starts on holding what the default branch changed there. PH words each rule
         # first; the skill's *What a call returns* and its branch-check JSON note, and /brd-reconcile's sites keep them
-        NONSTOP_PH = "**None of the six prints the frame of a return it goes on past.**"
+        NONSTOP_PH = "**None of the eight prints the frame of a return it goes on past.**"
         NONSTOP_PH_RULE = "it prints every other line of the call's `print`"
         BYHAND_PH = ("where its repair's switch moved HEAD off another branch it prints the line §4.4 gives a `--repair` "
                      "call for that")
@@ -32587,7 +32587,7 @@ exit 3
                      "call's `state`")
         STATE_PH = "state: <the finding of each stop §6.1 made, alone, or null>"
         NONSTOP_SKILL = ("save a stop your command's text goes on past, at a site that reads a stop without stopping: a "
-                         "`require-on-main` stop at one of `workflows-core:phase-handoff` §3.7's six, or a `branch-check` "
+                         "`require-on-main` stop at one of `workflows-core:phase-handoff` §3.7's eight, or a `branch-check` "
                          "stop at one of its §6.3's two; and a `require-on-main` stop your command's text makes in its "
                          "own words, after writing a file of its own in the run (§4.4 there). There print every entry of "
                          "`print` but that stop's own")
@@ -32630,9 +32630,9 @@ exit 3
         def nonstop_problems(skill_text, ph_text, cmd_text):
             problems = []
             s37 = ph_text[ph_text.find("### 3.7 "):ph_text.find("\n## 4.")]
-            six = s37.find("**Six callers read a stopping row without stopping, by design.**")
+            eight = s37.find("**Eight callers read a stopping row without stopping, by design.**")
             rule = s37.find(NONSTOP_PH)
-            if not (0 <= six < rule and NONSTOP_PH_RULE in s37[rule:]):
+            if not (0 <= eight < rule and NONSTOP_PH_RULE in s37[rule:]):
                 problems.append("phase-handoff §3.7 does not keep a stopping row's other lines and withhold its frame")
             if BYHAND_PH not in s37[max(rule, 0):]:
                 problems.append("phase-handoff §3.7's by-hand path says nothing of HEAD after a switching repair")
@@ -32727,7 +32727,7 @@ exit 3
                 ("the skill's forms", skill.replace(FORMS_SKILL, "in most of its forms, names a merge or a switch of "
                                                                   "your run's own checkout"), ph, reconcile,
                  "which forms of a branch-check stop"),
-                ("PH words no rule", skill, ph.replace(NONSTOP_PH, "**Each of the six prints its frame.**"), reconcile,
+                ("PH words no rule", skill, ph.replace(NONSTOP_PH, "**Each of the eight prints its frame.**"), reconcile,
                  "withhold its frame"),
                 ("the rule outside 3.7", skill, ph.replace(NONSTOP_PH, "").replace("### 4.4 ", NONSTOP_PH + "\n\n### 4.4 "),
                  reconcile, "withhold its frame"),
@@ -35723,11 +35723,12 @@ exit 3
                 sb._inert(r.path)
                 r.git("config", "filter.up.process", "no-such -k hunter2")
                 r.write(fu, "two\n")
-                try:
-                    said = repr(read())
+                try:  # git gives up on the read, or, where its shell is dash, goes on without the filter: what a run shows of either
+                    got = read()
+                    said, met = sb.said(got) if isinstance(got, subprocess.CompletedProcess) else repr(got), True
                 except NotRun as e:
-                    said = str(e)
-                check("git status" in said and "hunter2" not in said, "leak_read: %r" % said)
+                    said, met = str(e), "git status" in str(e)
+                check(met and "hunter2" not in said, "leak_read: %r" % said)
                 r.git("config", "--unset", "filter.up.process")
                 r.git("reset", "-q", "--hard")
             os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"  # git's own switch: a repository of another user's
@@ -35914,6 +35915,8 @@ exit 3
             no_login, plain_ssh = [("credential.helper", "")], [("core.sshCommand", "ssh")]
             lint = "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n"
             commit_gpg = commit + ("-S",)
+            # one failure, two reports: git ends where the shell is bash, and goes on without the filter where it is dash (Debian, Ubuntu)
+            no_start = ("fatal: the remote end hung up unexpectedly", "error: could not read greeting from subprocess")
             SEEN = [  # (what fails, what is made ready, settings, the call, the words)
                 ("a hook that refuses", lambda: hook(r, lint), [], commit, ("lint: 3 errors", "12: a: b", "no-such-lint")),
                 ("a hook that says error:", lambda: hook(r, "echo 'error: 3 problems'\nexit 1\n"), [], commit, ("error: 3 problems",)),
@@ -35957,9 +35960,9 @@ exit 3
                 ("https, a helper that is not there", nothing, [("credential.helper", "!no-such-helper -k hunter2")], ("ls-remote", http_ + "x.git"),
                  ("credential helper", "not found", "no-such-helper", "fatal: could not read Username for")),
                 ("a filter that is not there", changed, [("filter.up.process", "git-lfs-x filter-process")], ("add", "--", "a.md"),
-                 ("filter", "not found", "git-lfs-x", "fatal: the remote end hung up unexpectedly")),
+                 ("filter", "not found", "git-lfs-x", no_start)),
                 ("a filter that cannot be run", changed, [("filter.up.process", os.path.join(bin_, "noexec") + " -k hunter2")], ("add", "--", "a.md"),
-                 ("filter", "could not be run", os.path.join(bin_, "noexec"), "fatal: the remote end hung up unexpectedly")),
+                 ("filter", "could not be run", os.path.join(bin_, "noexec"), no_start)),
                 ("a required filter", changed, [("filter.up.clean", "no-such-filter"), ("filter.up.required", "true")], ("add", "--", "a.md"),
                  ("no-such-filter", "fatal: a.md: clean filter 'up' failed")),
                 ("an ssh that is not there", nothing, [("core.sshCommand", "no-such-ssh -i \"$KEY\"")], ("ls-remote", ssh_),
@@ -35992,7 +35995,7 @@ exit 3
                         os.unlink(os.path.join(r.path, ".git", *left))
                 r.git("reset", "-q", "--hard")
                 got = sb.said(done)
-                missing = [x for x in words if x not in got]
+                missing = [x for x in words if not any(y in got for y in ((x,) if isinstance(x, str) else x))]
                 check(not missing and "hunter2" not in shown(done) and getattr(done, "ran", None) is not None, "leak_seen: %s: %r not shown in %r, of %r" % (what, missing, got, done.stderr))
             by_hand()
             calls(world("leak calls")[0])

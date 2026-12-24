@@ -540,11 +540,11 @@ mark on it.
   tell it from yours by the token, so where a grounding finding quotes it — in its claim, or beside
   the requirement or the path it comes from — it is put to you to rule on with the customer's other
   content below, and anywhere else the stop asks you to quote it beside that record, or to name the
-  model by it. The same goes for three more names your customer's material can hold: one made of a D and a number,
+  model by it. The same goes for four more things your customer's material can hold: a section sign, as in a requirement that cites a law by its section; a name made of a D and a number,
   as in *D30 retention*; <!-- docs-vocab-ok: a retention period as a customer writes it, no decision id --> a file named as one of this family's agents is, `docs/code-review.md`; and
   `$DOCS_PATH`, `$REPOS_PATH` or `$SPECS_PATH` in their own scripts. A finding's evidence path counts as quoting
-  the first two; a variable there is this family's own, and stops the run, as does one the finding does not
-  show to be quoted from a file of theirs or searched for in their code. Two exceptions. A
+  the D name and the file name. A variable or a section sign there is this family's own, and stops the run, as does one the finding does not
+  show to be quoted from a requirement or a file of theirs or searched for in their code; so does a section sign in a sentence of the finding's own. Two exceptions. A
   model id inside a prerequisite's package copied in is not a stop: that package is never
   rewritten, so its text reaches your customer as written whether or not it already has, and the
   run names each such hit in its final report — the bundled filename and line, *… which is never
@@ -553,7 +553,7 @@ mark on it.
   other class stops there as anywhere. And a hit inside the customer's own verbatim
   content (their captured files, and the parts of the transcription, the inventory, the coverage
   ledger and the register that quote them) or a locator naming their own files, headings and links,
-  in the positions where the bundle-packaging rules recognise one — and one of those four names in what a
+  in the positions where the bundle-packaging rules recognise one — and one of those five in what a
   grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6` or `Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner
   cannot tell from this family's own: one after a folder of yours, such as

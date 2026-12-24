@@ -63,9 +63,11 @@ flowchart TD
     createprd -->|prd.md| specify
     createard -->|"ard.md — PRD-level, or an Epic's"| specify
     prdproposal -->|"BRD route — each included slice's proposal.md, rolled up for the BRD"| brdproposal
+    prdproposal -.->|"tier 1 on a slice — ground it, then re-price"| ground
+    prdproposal -.->|"tier 1 on a slice — settle the register, then re-price"| interview
     prdproposal -.->|"tier 2 — raise the tier, then re-price"| createard
     prdproposal -.->|"tier 3 — raise the tier, then re-price"| specify
-    brdproposal -.->|"a slice stale or excluded — re-price it"| prdproposal
+    brdproposal -.->|"a slice stale, unreadable or left out — price it"| prdproposal
     createard -.->|"a prd.md — price against the ARD"| prdproposal
     specify -.->|"a prd.md — price against the specification"| prdproposal
     reconcile -.->|"a [CD#n] frozen — price the slice once its prd.md is on the default branch"| prdproposal
@@ -107,9 +109,10 @@ the split carved, once its `prd.md` is on the default branch, at whatever readin
 beyond that; it stops on a slice with no PRD — and `/brd-proposal` rolls the included
 slices' proposals up into one for the BRD. Both are optional, and neither gates a step of the
 route. Below tier 4, `/prd-proposal` also offers the command that would raise the slice's tier —
-`/create-ard` at tier 2, `/specify` at tier 3 — saying that a re-run afterwards narrows the range;
-and `/brd-proposal` sends each slice it found stale or excluded back to `/prd-proposal` for
-re-pricing, then offers itself once those land.
+`/prd-ground` or `/brd-interview` at tier 1, `/create-ard` at tier 2, `/specify` at tier 3 — saying that
+a re-run afterwards narrows the range; and `/brd-proposal` sends each slice it found
+stale, unreadable or left out back to `/prd-proposal`, one without a PRD being told what it needs first,
+then offers itself once those land.
 
 **The `Off-platform` box is the route's defining feature, not a decoration.** Everything else in
 the diagram is a command this plugin runs; that box is a wait, and nothing in the plugin can
@@ -251,7 +254,7 @@ hold it `open`, and close its question, so its round can close: what waits is th
 is a later round — and, for one written `conditional_on`, also `/brd-reconcile`'s propagation sweep,
 which reaches it by that field when the prerequisite's decision moves; that sweep's citation pass
 also reaches a held record of either kind that names an id its reconciliation changed. The round comes once the
-prerequisite has shipped, or its customer has dropped or put off what it would have built, which the
+prerequisite has shipped, or its customer or your own team has dropped or put off what it would have built, which the
 route sees as a `/prd-ground` pass whose successor
 findings no longer carry `will-change`: every such pass supersedes the findings it re-grounds, but
 keeps `will-change` on a successor until the prerequisite ships. Then a new `/brd-interview` round is

@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.149.0] — 2026-12-24
+## [1.151.0] — 2026-12-24
 
-With `dev-workflows` 4.81.0, `docs-workflows` 1.64.0, `product-workflows` 3.112.4 and `security-workflows` 0.15.4. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.82.0, `docs-workflows` 1.65.0, `product-workflows` 3.114.1 and `security-workflows` 0.15.5. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -34,6 +34,31 @@ With `dev-workflows` 4.81.0, `docs-workflows` 1.64.0, `product-workflows` 3.112.
 - **SECURITY: where a push to a GitLab fails, the reason holds neither a command of your configuration nor what a hook of yours printed.** It could quote a credential helper's whole command, with a password on it. It is in git's own words now, the server's, or a usual message of ssh's or the forge's. What a hook words as git words a refused ref (`! [rejected] …`), as a server words its answer (`remote: …`), or as one of the usual messages, and what a git that the hook itself starts says, is taken for git's all the same, also in the note on a push that went through. Where git keeps no record of the call, as before 2.22, so is each line that opens with `error:`, `fatal:` or `warning:`. `/workflows-core:after-merge` gives the reason of every git call so.
 - **A pull, a merge or a switch that breaks off half way no longer costs you a file you saved meanwhile.** Every command puts back then what git left undone. Where git had taken a folder away and you had made a file of its name, bringing the folder's files back removed yours. The same happened where a push of session files was refused and moving your branch onto `origin`'s broke off: a file you saved meanwhile got its old text back, or was removed. A version you had staged meanwhile could be unstaged, and an executable bit you had set taken off. A path is written or removed now only while what git left still stands there; anything else stays as it is, and the run names the first such path and counts the rest (`/workflows-core:after-merge` names more of them).
 - **Where a pull or a switch breaks off after git wrote many files, a run takes them back in seconds.** It asked git about each file on its own, so with some 300 files its minute was over first, and all of them were left as they were.
+
+## [1.150.0] — 2026-12-24
+
+Install with `product-workflows` 3.114.0: beside an older `workflows-core`, a note that its `/brd-split` renews makes `/brd-interview` and `/brd-reconcile` recommend a new grounding run that changes nothing. None of it has been run live.
+
+### Fixed
+
+- **Where you give a folder as `@<path>`, the commands a run prints for it carry that path.** The key would stop the next run where two folders share it.
+- A renewed note on a repeated requirement puts no slice's grounding out of date.
+
+## [1.149.0] — 2026-12-24
+
+With `product-workflows` 3.113.0 and `dev-workflows` 4.81.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **In `/epics` and `/implement`, too, a departure from an architecture Rule is recorded only on your answer.** The question is the one `/design`, `/specify` and `/update-spec` ask since 1.145.0. While `/implement` writes code, it asks as it asks any other decision (review of D3-2).
+- **`/prd-proposal` and `/brd-proposal` may go on where the handoff gate stops others**: to read a proposal profile, or to learn that a slice's proposal waits on a branch (P10-8, P10-17).
+- The next steps after a proposal name the command that raises the tier at tier 1 too, never a pricing run for a slice whose proposal only waits to be merged, on whatever branch, and none for a slice that has no merged PRD (P10-20, P10-26, review of P10).
+
+### Fixed
+
+- The rule on the temporary file a cut-off write can leave names the proposal script's too. Such a file is not committed, and was not before (P10-28).
 
 ## [1.148.1] — 2026-12-24
 

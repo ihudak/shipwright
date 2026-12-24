@@ -5,13 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.81.0] — 2026-12-24
+## [4.82.0] — 2026-12-24
 
-Install with `workflows-core` 1.149.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.151.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
+
+## [4.81.0] — 2026-12-24
+
+Install with `workflows-core` 1.149.0 and `product-workflows` 3.113.0. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **`/implement` asks you about a plan that departs from an architecture Rule** before it asks you to approve the plan, at every class of change. The question quotes the Rule and says what keeping it would change. *Keep the Rule* revises the plan; *Depart from it* records your reason in the plan, the final report and the pull request. A plan that keeps every Rule asks nothing. The departure stands in no document of the specs repository, so `/conformance` asks you about the same Rule again (review of D3-2).
 
 ## [4.80.3] — 2026-12-24
 
