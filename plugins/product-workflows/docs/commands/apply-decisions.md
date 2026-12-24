@@ -71,7 +71,9 @@ Each of these stops the run before anything is written:
 - `APPLY_RUN_PENDING` — an earlier run's branch, here or on origin, is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;
 - a session not on Opus, Fable or Mythos, unless you override.
 
-A failing repository test stops it before the commit, on the run's branch: fix it, commit everything there with `applied.yaml` and merge the branch, or discard it and run again. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
+**A test of the repository that fails already**, on the default branch, is named before you approve anything, and the run asks whether to go on. Stopping is recommended: such a test cannot check what the run writes. Where you go on, the report and the pull request name it.
+
+A test that fails only once the edits are in stops the run before the commit, on its branch: fix it, commit everything there with `applied.yaml` and merge the branch, or discard it and run again. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
 
 ## Example
 
