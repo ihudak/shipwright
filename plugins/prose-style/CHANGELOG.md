@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.9 — 2026-12-24
+
+### Fixed
+
+- On a Mac, `/prose-review-pr` makes its temporary folder in the session's scratchpad, as on Linux.
+
 ## 0.8.8 — 2026-12-23
 
 ### Fixed
