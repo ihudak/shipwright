@@ -34,7 +34,7 @@ All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips the 
 |---|---|---|---|
 | Change scan | a key | Claude Security's *Scan changes* on the Epic's branch, over its base, in the repository this session is open in; `high` effort | `dev` |
 | Codebase scan | a repository path | *Scan codebase* of the whole repository as it stands, unless Claude Security's own scope question narrows it; `medium` | `sec` |
-| Verify fixes | `--verify-fixes`, with a key or a path | *Scan codebase* at the default branch's head, scoped to the changed files of the findings being fixed, a renamed one under its new name, with any other file their flagged line now stands in, in a temporary worktree; `medium` | `sec` |
+| Verify fixes | `--verify-fixes`, with a key or a path | *Scan codebase* at the default branch's head, in a temporary worktree, over the changed files of the findings being fixed and any file their flagged line now stands in; `medium` | `sec` |
 | Triage | `--triage`, with a key or a path | No scan: the open findings, those to fix whose follow-up is unwritten, the accepted risks past their review-by date, and the decisions awaiting security review | `sec` |
 | Import | `--import <dir>`, with a key or a path | No scan: records a report Claude Security already wrote, for instance from its own tip after a push | `dev` with a key, `sec` with a path |
 
