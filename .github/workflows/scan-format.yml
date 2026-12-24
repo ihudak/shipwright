@@ -1,0 +1,138 @@
+name: Claude Security report format
+
+# /security-workflows:scan records what Claude Security reports, and register.py reads that report by
+# its form. Claude Security is another marketplace's plugin, updated on its own, and nobody here
+# follows its releases: 0.13 renamed the mode of a scan and wrote file names another way, and no fix
+# was closed by a scan of it until security-workflows 0.14.0.
+#
+# Weekly, this downloads the latest release and runs scripts/check-scan-format.py against it: the
+# release's own scripts write the report of a finding made for the check, with no model and no scan,
+# and register.py reads it. Any failure -- a report read otherwise than it should be, a check that
+# cannot run, or a download whose layout changed -- opens an issue titled ISSUE_TITLE, or comments on
+# the one already open, with the version and the check's output. validate-catalog.yml runs the
+# script's --selftest on every push.
+#
+# The scripts are a third party's, downloaded unpinned (pinning them would defeat the check) and run
+# here, so, as in acli-drift.yml and for the reasons given there, they run in a job that can only read
+# the repository, and the issue is written by the `report` job, which never runs them, never checks the
+# code out, and reads the other job's two output files as data.
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"   # Mondays, 05:41 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scan-format
+  cancel-in-progress: false
+
+env:
+  ISSUE_TITLE: "scan format: register.py no longer reads the latest Claude Security's report as it should"
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read   # actions/checkout
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download the latest Claude Security
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          # That marketplace is large: this fetches the one plugin's folder of its newest commit.
+          git clone --quiet --depth 1 --filter=blob:none --sparse \
+            https://github.com/anthropics/claude-plugins-official.git "$RUNNER_TEMP/market"
+          git -C "$RUNNER_TEMP/market" sparse-checkout set plugins/claude-security
+          python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("version", "unknown"))' \
+            "$RUNNER_TEMP/market/plugins/claude-security/.claude-plugin/plugin.json" \
+            | tee "$RUNNER_TEMP/out/version.txt"
+
+      - name: Read a report it writes
+        run: |
+          set -o pipefail
+          python3 scripts/check-scan-format.py --plugin "$RUNNER_TEMP/market/plugins/claude-security" \
+            2>&1 | tee "$RUNNER_TEMP/out/scan-format.txt"
+
+      - name: Keep the output for the report job
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-format
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: format
+    if: always() && needs.format.result == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write    # open or comment on the issue
+    steps:
+      - name: Fetch the format job's output
+        # Absent when the format job failed before writing anything; the issue says so.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: scan-format
+          path: ${{ runner.temp }}/out
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          # Both files hold a third party's text, and the issue renders markdown: neither may
+          # close the code that holds it, or an @-mention or a link in it would render and notify. The
+          # version line loses every backtick and control character, so its code span cannot close
+          # early; the output's fence is one backtick longer than the longest backtick run in it, and
+          # at least four, so no line of it can close the fence. The excerpt loses its NUL bytes and is
+          # counted byte by byte (LC_ALL=C, -a): grep reads a file holding NUL or bytes invalid in the
+          # locale as binary and prints no match, which would leave the fence at four.
+          version="the download did not get as far as reading the version; see the run"
+          if [ -s "$out/version.txt" ]; then
+            version=$(head -n 1 "$out/version.txt" | tr -d '`[:cntrl:]' | cut -c 1-200)
+          fi
+          excerpt="$RUNNER_TEMP/scan-format-excerpt.txt"
+          if [ -s "$out/scan-format.txt" ]; then
+            head -c 60000 "$out/scan-format.txt" | tr -d '\000' > "$excerpt"
+          else
+            echo "(the check did not run: the download or unpack step failed)" > "$excerpt"
+          fi
+          longest=$({ LC_ALL=C grep -a -o '`\+' "$excerpt" || true; } | LC_ALL=C awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')
+          fence=$(printf '%*s' $(( longest < 4 ? 4 : longest + 1 )) '' | tr ' ' '`')
+          body="$RUNNER_TEMP/issue-body.md"
+          {
+            echo "The weekly check of Claude Security's report format failed: $RUN_URL"
+            echo
+            echo "- Claude Security: \`$version\`"
+            echo "- check: \`scripts/check-scan-format.py\` (exit 1: register.py reads the report otherwise than it should; exit 2: the check could not run)"
+            echo
+            echo "${fence}text"
+            cat "$excerpt"
+            echo
+            echo "$fence"
+            echo
+            echo "Teach \`plugins/security-workflows/scripts/register.py\` the new form beside the old one, or bring the check's own records up to date, release the plugin, and close this issue; the next failing run opens a new one."
+          } > "$body"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+            | jq -r --arg t "$ISSUE_TITLE" '[.[] | select(.title == $t)][0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body-file "$body"
+          fi

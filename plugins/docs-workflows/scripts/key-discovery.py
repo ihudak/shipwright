@@ -160,6 +160,7 @@ FAMILY_DOC_PATHS = (
     ("glob", "**/mkdocs.yml"),
     ("glob", "**/mkdocs.yaml"),
     ("glob", "**/mkdocs.*.yml"),
+    ("glob", "**/mkdocs.*.yaml"),
     ("glob", "**/docusaurus.config.[jt]s"),
     ("glob", "**/docusaurus.config.[cm]js"),
     ("glob", "**/docusaurus.config.[cm]ts"),
@@ -169,6 +170,7 @@ FAMILY_DOC_PATHS = (
     ("glob", "**/.vitepress/config.*"),
     ("glob", "**/_category_.json"),
     ("glob", "**/_category_.yml"),
+    ("glob", "**/_category_.yaml"),
     ("glob", "**/antora.yml"),
     ("glob", "**/nav.adoc"),
     ("glob", "**/.pages"),
@@ -1541,6 +1543,18 @@ def case_docs_code_forms(tmp):
     assert docs["rule"] == "paths" and docs["content_paths"] == ["website/docs"], docs
     assert [d["sha"] for d in docs["docs_only"]] == [vitepress, config, sidebar], docs["docs_only"]
     assert [c["sha"] for c in out["commits"]] == [astro], out["commits"]
+
+
+def case_docs_yaml_forms(tmp):
+    """A generator's file that ends in .yaml is documentation as its .yml twin is: a commit naming the key that touches
+    website/mkdocs.internal.yaml, and one touching the _category_.yaml of a folder the profile does not record."""
+    r = _repo(tmp, "mono")
+    _commit(r, "base", ("src/app.py", "website/docs/a.md"))
+    config = _commit(r, "ACME-7 internal build", "website/mkdocs.internal.yaml")
+    category = _commit(r, "ACME-7 sidebar label", "website/guides/_category_.yaml")
+    out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=["website/docs"])
+    assert [d["sha"] for d in out["docs"]["docs_only"]] == [category, config], out["docs"]
+    assert out["commits"] == [], out["commits"]
 
 
 def case_docs_named_repository_is_read_whole(tmp):

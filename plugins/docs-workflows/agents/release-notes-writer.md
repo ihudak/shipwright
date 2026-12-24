@@ -128,7 +128,7 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
      deprecation was detected (Process step 3), append the deprecation note (what is
      deprecated + end-of-life date, optional end-of-support date, or the `<!-- TODO:
      end-of-life date -->` placeholder). Name a release version only as step 5 allows (§6).
-     Apply §6's general rules to every titled body — link text that names its target, no
+     Apply §6's general rules to every titled body — a link's address beside its text, link text that names its target, no
      internal names, no superlatives, and a state the release starts from said in the first
      paragraph, or, where the body takes the list shape below, in a paragraph of its own straight
      after the list, which is not the second paragraph. Choose the New-technology-support shape from the content:
