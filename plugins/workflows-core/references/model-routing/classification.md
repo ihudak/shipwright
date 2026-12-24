@@ -187,9 +187,8 @@ The orchestrator MUST execute these steps in order:
    `review-fixer` dispatches run on §4's `implementation_model` (its
    `fixes_model` equals it).
 7. **Re-run tests** if any review fixes were applied.
-8. **Final summary** — include the classification, the Opus models used at each
-   step (or the Sonnet fallback notice), and a one-line outcome per checklist
-   item from §6.
+8. **Final summary** — include the classification and the models used at each
+   step (or the Sonnet fallback notice), as §7 says.
 
 > **Do not use Opus for routine implementation steps unless the user explicitly
 > requested it, or the step is one of `/implement`'s or `/fix`'s `code-writer` and `review-fixer`
@@ -376,10 +375,11 @@ MUST explicitly comment on each of:
 8. **Rollback considerations** — how is this change reverted? Are migrations
    reversible? Is there a feature flag? What is the worst-case incident playbook?
 
-The review output MUST include a verdict per item: `OK` / `CONCERN` / `BLOCKER`,
-plus a free-text comment for any non-`OK` finding. Before proceeding to tests the
+The review returns one verdict for the change — `PASS`, `PASS WITH RECOMMENDATIONS`
+or `BLOCK` — and, under each item, its findings, each with its severity, or
+`no findings`, or `N/A` with the reason. Before proceeding to tests the
 orchestrator MUST **dispose of** every `BLOCKER` — and document the disposition of
-each `CONCERN` — where a disposition is a fix, a dismissal recorded with a reason
+every other finding — where a disposition is a fix, a dismissal recorded with a reason
 that disposes of that finding's own claim, or — for a finding triage could not
 settle — an unverified record with what would settle it, per
 `${CLAUDE_PLUGIN_ROOT}/references/finding-triage.md` § The step. Only survivors are handed to
@@ -389,7 +389,9 @@ the fixer; no `BLOCKER` may be left undisposed, and none may be dropped silently
 
 ## 7. Reporting
 
-The orchestrator's final report MUST include a `### Model Routing` section:
+The orchestrator's final report MUST say how the task was classified and why, and which
+models planned, implemented and reviewed it. A report that has a `### Model Routing`
+section says so there:
 
 ```
 ### Model Routing
@@ -397,21 +399,13 @@ The orchestrator's final report MUST include a `### Model Routing` section:
 - Reason: <trigger>
 - Planning model: <model>
 - Implementation model: <model>
-- Review model: <model>  (or "n/a — SIMPLE/MODERATE"; on /implement, "n/a — SIMPLE"; on /fix, never n/a)
-- Opus checklist verdicts:
-  - Correctness: OK | CONCERN | BLOCKER
-  - Security: ...
-  - Architecture: ...
-  - Edge cases: ...
-  - Migration: ...
-  - Dependencies: ...
-  - Tests: ...
-  - Rollback: ...
+- Review model: <model>  (or "n/a — not reviewed")
 - Notes: <degradation, fallbacks, deferred items>
 ```
 
-For SIMPLE/MODERATE tasks the verdict list MAY be omitted — save on `/implement`'s and `/fix`'s
-MODERATE runs, which §3.1 reviews; the classification and reason are still required.
+Any other report says so where its command's own text puts it. A review's outcome is reported
+as its verdict and, where its findings are triaged, the triage line
+(`${CLAUDE_PLUGIN_ROOT}/references/finding-triage.md` § Reporting).
 
 ---
 
@@ -627,5 +621,5 @@ Scanning is routed by **step nature**, not by pipeline or session: `code-scanner
 - **Steps unchanged.** Classification (§1) still runs and still selects the §3 sequence for the task's class — a SIGNIFICANT/HIGH-RISK task still gets its plan and review gates, a SIMPLE/MODERATE task still skips them, save the review gate §3.1 gives `/implement`'s and `/fix`'s MODERATE work. Enforcement changes which model each selected step runs on, never whether the step runs.
 - **The orchestrator.** The orchestrator itself stays on the session model; it cannot be switched from inside a running command, exactly as §2's "currently selected model" already says. `workflows-core:run-flags` §3 step 7 prints the one relaunch advisory when the enforced id differs from `current_model`; its wording is that step's, not restated here.
 - **Opus-session gates do not fire.** Every gate or degrade path that tests `current_model` for an Opus session does not fire under enforcement — not a named list, but the whole class of them, since each exists to require or prefer an Opus-tier session and the user has already chosen the model. Examples that exist today: §9.1's HARD gates in `/design` and `/create-ard`, `/implement`'s and `/fix`'s session-model gates, `/prd-proposal`'s and `/brd-proposal`'s stops, and `/create-prd`'s degrade path (a maintainer finds the candidates with `grep -n "current_model" plugins/*/commands/*.md`, which lists every mention of the field — routing records and reports as well as gates — so each hit is read to tell a gate of this class from the rest). Testing the enforced id in a gate's place would let a Sonnet session pass an Opus gate, since the inline grill, authoring or orchestration these gates protect still runs on the session model, not the enforced one. The `run-flags` §3 step 7 advisory is the only notice of a session/enforced mismatch; §9.1's own relaunch advisory is not issued alongside it.
-- **Degradation notices are suppressed.** §2's "no Opus available" notice and §9.3's no-Opus degradation notice are not emitted under enforcement — there is no fallback to announce, since every resolution already returns the enforced id. §7's report carries `Model routing: bypassed — enforced <id> (flag|env)` in its `Notes:` field, in place of the degradation or fallback that field would otherwise record; `<id>` there is rendered as `workflows-core:run-flags` §6 defines it — what the dispatches were actually passed, plus the requested value where the two differ (`enforced opus (from opus5.6; the harness picks the version) (flag)`).
+- **Degradation notices are suppressed.** §2's "no Opus available" notice and §9.3's no-Opus degradation notice are not emitted under enforcement — there is no fallback to announce, since every resolution already returns the enforced id. §7's report carries `Model routing: bypassed — enforced <id> (flag|env)` in its `Notes:` field, or where its command's own text puts it, in place of the degradation or fallback that place would otherwise record; `<id>` there is rendered as `workflows-core:run-flags` §6 defines it — what the dispatches were actually passed, plus the requested value where the two differ (`enforced opus (from opus5.6; the harness picks the version) (flag)`).
 - **Unpriced ids.** A reachable enforced id absent from `cost-prices.yaml` does not stop the run: `workflows-core:run-flags` §2 prints the Phase 0 unpriced-model warning, and `workflows-core:cost-emission` §6.1's dominance warning covers it in the final report.
