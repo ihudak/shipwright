@@ -25,7 +25,7 @@ A page records its sources in its frontmatter. There are three kinds:
 |---|---|---|
 | `code` | The repository, the file path, and the commit | Read that path, then read it again at today's commit |
 | `walkthrough` | The walkthrough's id | Walk it again |
-| `artifact` | The path of a committed document, and `ref` — the commit it was read at | Read it again at that `ref` and see whether the wording moved |
+| `artifact` | The path of a committed document, and `ref` — the commit it was read at | Read it at that `ref` and at today's commit, and see whether the wording moved |
 
 ```yaml
 evidence:
