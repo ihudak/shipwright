@@ -41,14 +41,15 @@ every line a whole item, no value continuing past the line it opens on, so that 
 unit entry. This script is that shape's one implementer. A change to the paragraph is a change here and to --selftest,
 in the same commit, and --selftest holds the two together: it reads the paragraph's reasons and the section's schema
 from the reference itself, and fails where either disagrees with this script. The file is decoded as UTF-8, strictly,
-and split on \n alone; a CR ends a line only before its \n. A unit entry spans from its `- id:` line to the line
-before the next line at its indent opening `- `, or the next column-0 line that is neither blank nor a comment. A
-walkthrough it reads the same way, in the shape docs-workflows' evidence-contract reference states in section 4, under
-"The shape a walkthrough is read in.": those line rules, at most 1 MiB, and a walkthrough's own structure in place of
-the backlog's units. It is that shape's one implementer too, and --selftest holds the two together as it holds the
-backlog's, reading that paragraph's reasons, section 4's example and its stamp from the reference itself. A record it
-reads in a walkthrough's shape less three keys, then holds to the form section 4's paragraph "The record." states, whose
-reasons and example --selftest reads from the reference too.
+and split on \n alone; a CR ends a line only before its \n; and a byte order mark before line 1 is in no line, and is
+kept by each verb that writes. A unit entry spans from its `- id:` line to the line before the next line at its indent
+opening `- `, or the next column-0 line that is neither blank nor a comment. A walkthrough it reads the same way, in
+the shape docs-workflows' evidence-contract reference states in section 4, under "The shape a walkthrough is read in.":
+those line rules, at most 1 MiB, and a walkthrough's own structure in place of the backlog's units. It is that shape's
+one implementer too, and --selftest holds the two together as it holds the backlog's, reading that paragraph's reasons,
+section 4's example and its stamp from the reference itself. A record it reads in a walkthrough's shape less three
+keys, then holds to the form section 4's paragraph "The record." states, whose reasons and example --selftest reads
+from the reference too.
 
 check tests the shape. It prints {"shape": "ok", "schema_version": "<digits>"|null, "units": <n>, "duplicates":
 [<id>...], "duplicates_outside_class": <n>, "ids_outside_class": <n>, "unprotected": [<key>...]}: schema_version the
@@ -865,13 +866,13 @@ scope comment or a marker of the outline, and a fence, indented code or a raw HT
 CommonMark ends it, at the latest with its container. The model counts its steps -- one a line; one a container a line
 that is not blank tries to continue, the first it fails included; one more on a blank line or on such a blank rest; one
 a pass of the block-start loop; one a character each cursor scan reads, the one it stops at included; and one a
-character a line's text is copied out -- which the self-test holds to 32 a byte on its five texts. Line 1, where it
-opens `# Release notes — `, is the file's title, set aside. A heading's text is its content as CommonMark 0.31.2 reads
-an ATX
-heading's: the rest of its line after its #s and the space or tab after them, its leading and trailing spaces and tabs
-stripped, and then a closing run of #s, where a space or a tab precedes it or it is the whole text, stripped with the
-spaces and tabs before it -- so # 2.0, a 2.0 heading indented up to three spaces, one with a tab after its # and # 2.0 #
-all have the text 2.0, and #2.0 is no heading. Each level-1 heading but the file's title opens a part of the file,
+character a line's text is copied out -- which the self-test holds to 32 a byte on its five texts. Line 1, less a byte
+order mark, where it opens `# Release notes — `, is the file's title, set aside. A heading's text is its content as
+CommonMark 0.31.2 reads an ATX heading's: the rest of its line after its #s and the space or tab after them, its
+leading and trailing spaces and tabs stripped, and then a closing run of #s, where a space or a tab precedes it or it
+is the whole text, stripped with the spaces and tabs before it -- so # 2.0, a 2.0 heading indented up to three spaces,
+one with a tab after its # and # 2.0 # all have the text 2.0, and #2.0 is no heading. Each level-1 heading but the
+file's title opens a part of the file,
 which runs to the next: a version heading's where its text is in the version class, ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$
 -- save where that text is Unreleased, in any ASCII case, whose part is set aside, counted nowhere --; and otherwise a
 heading outside the class, counted in outside_class and never printed, a `# Release notes — ` line past line 1 among
@@ -881,13 +882,16 @@ reason: before-version, a line other than a blank one, which holds spaces and ta
 section, a level-2 heading whose text is not one of the three;
 version-text, a line other than a blank one in a part before its first section; level, a heading of level 4 to 6 in a
 section; fence, a fenced block left open at the file's end, at its opening line; comment, a scope comment or a marker
-whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or an HTML comment of
-another kind whose first line holds no -->, at that line, at any depth, since a # line inside it would be read as a
-heading, and inside a list item or a block quote its container ends it before its -->; html, a raw HTML block of another
-kind, at its first line, at any depth, that holds a line which, past at most three columns of its container's content,
-is a heading or a scope comment's or a marker's first line, which CommonMark reads as the block's text, or, of type 1 or
-3 to 5, ends before its end condition -- at the file's end, or where the list item or block quote holding it ends --
-since its element would stay open on the page after it; and nested, a scope comment's or a marker's first line where
+whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or with anything but
+spaces and tabs after its -->, at that line, since that text would be on no page, or an HTML comment of another kind
+whose first line holds no -->, at that line, at any depth, since a # line inside it would be read as a heading, and
+inside a list item or a block quote its container ends it before its -->; conflict, a line outside a fence that opens
+with seven < or seven > and then a space or its end, as git leaves at either end of a conflict, in place of any other
+reason for that line; html, a raw HTML block of another kind, at its first line, at any depth, that holds a line which,
+past at most three columns of its container's content, is a heading or a scope comment's or a marker's first line,
+which CommonMark reads as the block's text, or, of type 1 or 3 to 5, ends before its end condition -- at the file's
+end, or where the list item or block quote holding it ends -- since its element would stay open on the page after it;
+and nested, a scope comment's or a marker's first line where
 CommonMark opens a comment block with it inside a list item or a block quote, at that line, since /release-notes writes
 each outside every container. Every part is held to the outline, Unreleased's and one outside the class too. A version's
 drafts are, under each of its version headings, each section's lines less those that are no draft's (F6-D3): each scope
@@ -1433,6 +1437,7 @@ RN_SUPERSEDED = "<!-- superseded by"  # what a superseded note's marker line ope
 RN_SCOPE_RE = re.compile(" {0,3}" + re.escape(RN_SCOPE))  # a scope comment's first line, past at most three spaces
 RN_SUPERSEDED_RE = re.compile(" {0,3}" + re.escape(RN_SUPERSEDED))  # a marker line, past at most three spaces
 RN_COMMENT_RE = re.compile(" {0,3}<!--")  # any HTML comment's first line, past at most three spaces
+RN_CONFLICT_RE = re.compile(r"(?:<{7}|>{7})(?: |$)")  # a line git leaves at either end of a conflict
 # CommonMark 0.31.2's raw HTML blocks (spec section 4.6, "HTML blocks") but its type 2, a comment, which the three
 # above read. RN_HTML_NAMES is the spec's list of type 6's block tag names, copied from it. RN_HTML_STARTS holds types
 # 1 and 3 to 6, in the spec's order: each one's start condition, matched from a line's start past at most three spaces,
@@ -1484,7 +1489,8 @@ RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing 
 MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading digits after one optional v (R11)
 # Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file). Each but
 # not-regular is a reason --find doubts a file for too; not-read, link and heading are that list's own.
-OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested")
+OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested",
+                   "conflict")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
 # release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
 # directory, in the listing's order, and of each its lines and bytes up to its frontmatter's close -- and the body.
@@ -2163,15 +2169,21 @@ def _under_ignore(texts, n):
     return n > 1 and texts[n - 2].rstrip("\r") == IGNORE_LINE
 
 
+def _mark(data):
+    """The byte order mark `data` opens with, as an editor on Windows writes one: a reader passes it over, and a writer
+    puts it back. Empty where there is none."""
+    return codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
+
+
 def _read_lines(data, cap, reader):
     """The line rules every shape this script reads shares, the backlog's and a walkthrough's: Out(0, too-large)
-    above `cap` bytes; each line decoded as UTF-8, strictly, split on \\n alone, a CR ending a line only before its
+    above `cap` bytes; a byte order mark before line 1 passed over, and in no line's text; each line decoded as UTF-8, strictly, split on \\n alone, a CR ending a line only before its
     \\n, and held to _chars; `---` as line 1 only; indentation ASCII spaces only; a line opening `- ` at column 0 out
     of shape. Each line that is neither blank nor a comment goes to reader.line(n, line, indent, seq). Returns the
     lines' texts, each with its CR, and the number of the last line."""
     if len(data) > cap:
         raise Out(0, "too-large")
-    segs = data.split(b"\n")
+    segs = data[len(_mark(data)):].split(b"\n")
     texts = []
     for k, raw in enumerate(segs):
         n = k + 1
@@ -3533,7 +3545,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
     bare = _unprotected(shape)
     result["protected"] = [key for _, key in bare]
     comment, at = IGNORE_LINE + _eol(_lines_of(texts))[:-1], {n for n, _ in bare}
-    new_data = "\n".join(comment + "\n" + line if n in at else line for n, line in enumerate(texts, 1)).encode("utf-8")
+    new_data = _mark(data) + "\n".join(comment + "\n" + line if n in at else line
+                                       for n, line in enumerate(texts, 1)).encode("utf-8")
 
     def now(n):
         return n + sum(1 for m, _ in bare if m <= n)
@@ -3575,9 +3588,10 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
     try:
         r = _git(top, "diff", "--text", "-U0", "--no-color", "--", BACKLOG_PATH)  # whatever its attributes hide
         lines = _diff_lines(r[1]) if r is not None and r[0] == 0 else None
+        told = set(changed) | ({1} & at if _mark(data) else set())  # a comment above line 1 takes the mark off that line
         if lines is None:
             why = "diff-failed"
-        elif lines != (set(changed), {now(k) for k in changed} | {n + k for k, (n, _) in enumerate(bare)}):
+        elif lines != (told, {now(k) for k in told} | {n + k for k, (n, _) in enumerate(bare)}):
             # under a filter the lines above are not the ones a commit would store: git could not show those
             why = "diff-failed" if GR.filtered(_read(top), [BACKLOG_PATH], _slice(4)) else "hunk-outside"
     except Exception:  # whatever went wrong after the write, the write is undone
@@ -5951,7 +5965,7 @@ def _walk_write(top, wid, data, mode, lines, edits, check, place=WALK_PLACE, bef
             edited = new
             new, gone, added = _protected(edited, place.read("".join(edited).encode("utf-8")))
             kept = kept and _kept(edited, new, gone, added)
-        new_data = "".join(new).encode("utf-8")
+        new_data = _mark(data) + "".join(new).encode("utf-8")
         if len(new_data) > WALK_CAP:
             return _refuse("too-large")
         after = place.read(new_data)
@@ -6738,7 +6752,7 @@ def _joined_lines(data):
     UTF-8, where the lines it reads again as items grow count more than MEND_WORK characters, so that a hostile file
     ends, or where more would be dropped than spaces, line ends and commas before a closing bracket."""
     try:
-        lines = _lines_of(data.decode("utf-8").split("\n"))
+        lines = _lines_of(data[len(_mark(data)):].decode("utf-8").split("\n"))
     except UnicodeDecodeError:
         return None
     out, k, eol, work = [], 0, _eol(lines), 0
@@ -6837,7 +6851,7 @@ def _mended(data, place):
             w = place.read("".join(lines).encode("utf-8"))
             if _record_form(w) is not None or _words(w.texts) != _words(held):
                 return None
-        new = "".join(_protected(lines, w)[0]).encode("utf-8")
+        new = _mark(data) + "".join(_protected(lines, w)[0]).encode("utf-8")
         place.read(new)
     except Out:
         return None
@@ -8123,9 +8137,12 @@ def _rd_tag(n, text, blocks):
     nested, at a scope comment's or a marker's first line where CommonMark opens a comment block with it inside a
     list item or a block quote; and comment, at a line opening another HTML comment whose first line holds no -->,
     a line inside another raw HTML block that opens so past at most three columns of its container's content
-    among them -- batch 3's accepted over-refusal, at every depth --, and at a scope comment's or a marker's first
-    line where a heading falls inside it, before its -->."""
+    among them -- batch 3's accepted over-refusal, at every depth --, at a scope comment's or a marker's first line
+    where a heading falls inside it, before its -->, and at its last where text follows its --> there, which would be on
+    no page; and conflict, at a line git leaves at either end of a conflict (RN_CONFLICT_RE), outside a fence."""
     r = blocks.step(n, text)
+    if RN_CONFLICT_RE.match(text) and r["kind"] != "fence-in":
+        raise _Outline(n, "conflict")
     if blocks.dropped is not None:  # its element would stay open on the page after it
         raise _Outline(blocks.dropped, "html")
     kind, depth = r["kind"], r["depth"]
@@ -8136,6 +8153,8 @@ def _rd_tag(n, text, blocks):
         if r["type"] == 2 and (RN_SCOPE_RE.match(body) or RN_SUPERSEDED_RE.match(body)):
             if depth:  # /release-notes writes each outside every container
                 raise _Outline(n, "nested")
+            if r["closed"] and not _rd_blank(body.split("-->", 1)[1]):  # text that would be on no page
+                raise _Outline(n, "comment")
             return "scope" if RN_SCOPE_RE.match(body) else "superseded"
         if r["type"] == 2 and not r["closed"]:  # a # line inside it would be read as a heading, or its container
             raise _Outline(n, "comment")  # would end it before its -->
@@ -8145,6 +8164,8 @@ def _rd_tag(n, text, blocks):
         if r["type"] == 2:  # a scope comment's or a marker's line after its first, at the top level alone
             if RN_HEADING_RE.match(line):  # a heading inside it: it is not closed before it
                 raise _Outline(r["first"], "comment")
+            if r["closed"] and not _rd_blank(r["rest"].split("-->", 1)[1]):
+                raise _Outline(n, "comment")
             return "comment"
         if RN_HEADING_RE.match(line) or RN_SCOPE_RE.match(line) or RN_SUPERSEDED_RE.match(line):
             raise _Outline(r["first"], "html")  # CommonMark reads it as the block's text
@@ -8570,9 +8591,10 @@ def _rd_outline(data, heads=None):
     none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. Every
     line of a section passes through _rd_tag, a fresh _RdBlocks at each ## heading, so only a heading it reads at the
     section's top level is one of the outline's. `heads`, a list where it is given, takes the text of each heading
-    counted in outside_class. _Outline at the first line out of the outline."""
+    counted in outside_class. A byte order mark is no part of line 1. _Outline at the first line out of the outline."""
     parts, version, sec, outside, blocks, in_part = {}, None, None, 0, None, False
     for n, (start, stop, text) in enumerate(_rd_lines(data), 1):
+        text = text.removeprefix(NAV_BOM) if n == 1 else text
         if sec is not None and _rd_tag(n, text, blocks) != "heading":
             continue  # draft text, a scope comment's or a marker's line, or a line inside a container or a block
         heading = RN_HEADING_RE.match(text)
@@ -8611,7 +8633,8 @@ def _rd_outline(data, heads=None):
             continue  # a draft's ### title: text of its section
         if sec is None:
             if not _rd_blank(text):
-                raise _Outline(n, "before-version" if not in_part else "version-text")
+                raise _Outline(n, "conflict" if RN_CONFLICT_RE.match(text) else
+                               "before-version" if not in_part else "version-text")
             continue
     if sec is not None:
         leaf = blocks.leaf
@@ -10031,6 +10054,40 @@ def case_bf_sample_in_shape(tmp):
 
 def case_crlf_ok(tmp):
     _eq(_shape(tmp, _bf_sample().replace("\n", "\r\n")), _ok(units=1, schema="1", unprotected=()))
+
+
+def case_byte_order_mark(tmp):
+    """E9-8: a byte order mark, which an editor on Windows writes, puts no backlog, walkthrough or record out of its
+    shape, and each verb that writes one keeps it, first in the file, a comment above line 1's key after it. One
+    anywhere else is no mark."""
+    mark = codecs.BOM_UTF8
+    for eol in ("\n", "\r\n"):
+        name = "crlf" if eol == "\r\n" else "lf"
+        data = mark + MINI.replace("schema_version: 1\n", "").replace("\n", eol).encode("utf-8")
+        top = _repo(tmp, data, name)
+        _eq(_check(top), _ok(schema=None), name)
+        _eq(_moved_ok(top, "U-001"), _moved_json({}), name + ": moved")
+        code, out, err = _edit(top, "U-001", "drafted")
+        _eq((code, err, _obj(out)), (0, "", _edited(2, 7, [5])), name + ": edit")
+        _eq(_get(top), mark + _bprot(DRAFTED.replace("schema_version: 1\n", "").replace("\n", eol)).encode("utf-8"),
+            name + ": the mark first, then the comment")
+        _eq(_check(top), _ok(schema=None, unprotected=()), name + ": read back")
+        _wput(top, mark + _ec_example().replace("\n", eol).encode("utf-8"))
+        _eq(_wcheck(top), _wok([1, 2], slots=EC_SLOTS, ret=[1, 2]), name + ": a walkthrough")
+        code, out, err = _record(top, 1, {"outcome": "confirmed"}, tmp)
+        _eq((code, err), (0, ""), name + ": walk-record")
+        _true(_wget(top).startswith(mark + b"walkthrough:"), name + ": its mark kept")
+        _eq(_stamp(top)[0], 0, name + ": walk-stamp")
+        _true(_wget(top).startswith(mark + IGNORE_LINE.encode("ascii")), name + ": the mark before the comment")
+        spread = _bare(_ec_files()[1])
+        _wput(top, mark + _spread_in(spread, "  - { slot", SPREAD_CAPTURE).replace("\n", eol).encode("utf-8"))
+        _eq(_wcheck(top)["mendable"], True, name + ": spread, mendable")
+        _eq(_obj(_mend(top)[1]), {"changed": True}, name + ": mended")
+        _eq(_wget(top), mark + _ec_files()[1].replace("\n", eol).encode("utf-8"), name + ": mended, its mark kept")
+        _rput(top, mark + _ec_record().replace("\n", eol).encode("utf-8"))
+        _eq(_rcheck(top)["form"], WRITTEN, name + ": a record, in form")
+    _out(tmp, MINI.replace("units:", "\ufeffunits:"), 2, "key", "second-line")
+    _out(tmp, "\ufeff\ufeff" + MINI, 1, "key", "twice")
 
 
 def case_unprotected_named(tmp):
@@ -22713,7 +22770,8 @@ def case_release_drafts_outline_refused(tmp):
     version or under Unreleased (section); text, a ## heading or a fence before the first version heading
     (before-version); a heading below ### in a section, indented too (level); text or a ### heading under a version
     outside a section (version-text); a fence left open (fence); a scope comment or a marker not closed before the
-    next heading or the file's end (comment); a heading inside a raw HTML block (html); a scope comment's or a
+    next heading or the file's end, or either with text after its --> (comment); a line a merge left, <<<<<<< or
+    >>>>>>> (conflict); a heading inside a raw HTML block (html); a scope comment's or a
     marker's first line inside a list item or a block quote, in either form, at that line (nested). The first file in
     --path's order so refused is named. And docs-write.md's program reading this print, unit test 9's, admits each
     reason of OUTLINE_REASONS and FILE_REASONS and no other, so no refusal reaches it as a print it cannot read."""
@@ -22742,7 +22800,19 @@ def case_release_drafts_outline_refused(tmp):
              "comment"),
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- superseded by the note under\n\n## Feature updates\n", 7,
              "comment"),
-            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<pre>\n# 2.0\n</pre>\n", 7, "html")] + NESTED):
+            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<pre>\n# 2.0\n</pre>\n", 7, "html"),
+            # E9-5: a merge's markers, in a section, about a heading and before any section
+            (H + S("PRD-1") + "Text one.\n<<<<<<< HEAD\nTwo.\n=======\nThree.\n>>>>>>> docs/x\n", 9, "conflict"),
+            (H + S("PRD-1") + "Text one.\n>>>>>>> docs/x\n", 9, "conflict"),
+            (H + "- a\n\n  ```\n<<<<<<<\n", 10, "conflict"),  # the fence ends with its list item
+            (RD_TITLE + "\n# 1.0\n\n<<<<<<< HEAD\n## Fixes\n", 5, "conflict"),
+            ("<<<<<<< HEAD\n# 1.0\n", 1, "conflict"),
+            # E9-7: text after the --> of a scope comment, in either form, or of a marker, which would leave the live note
+            # after it off the page too
+            (H + SUP.rstrip("\n") + " Old text.\n\n" + S("PRD-1") + "Fixed a.\n", 7, "comment"),
+            (H + "<!-- release-note scope: PRD-1 2026-12-01 --> Fixed a.\n\nMore.\n", 7, "comment"),
+            (H + "<!-- release-note scope: PRD-1 2026-12-01\nstage: dev -->\tFixed a.\n", 8, "comment"),
+            (H + "   " + S("PRD-1").rstrip("\n") + "<!-- x -->\n", 7, "comment")] + NESTED):
         specs, oid = _drafts_repo(tmp, {RD_A: data}, name="specs%d" % i)
         _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": line, "reason": reason})
         seen.add(reason)
@@ -22758,6 +22828,21 @@ def case_release_drafts_outline_refused(tmp):
         held = re.findall(r'r == "(outline|file)" and .*?d\.get\("reason"\) in \(([^)]*)\)', fh.read())
     _eq(sorted((k, tuple(re.findall(r'"([^"]*)"', v))) for k, v in held),
         [("file", FILE_REASONS), ("outline", OUTLINE_REASONS)], "docs-write.md's program admits every reason, alone")
+
+
+def case_release_drafts_left_alone(tmp):
+    """E9-5, E9-7, E9-8: a merge's marker inside a fence, a run of six or eight, one indented, one directly before other
+    text, and a line of = under a paragraph are draft text; spaces and tabs after a scope comment's --> are taken; and a
+    byte order mark before the file's title, or before a version heading, is no part of the line."""
+    F, H, S, SUP, V1, V2, R = _drafts_names()
+    kept = ("```\n<<<<<<< HEAD\n=======\n>>>>>>> x\n```\n\n<<<<<< six\n<<<<<<<< eight\n <<<<<<< indented\n<<<<<<<a\n\n"
+            "A title\n=======\n")
+    data = (H + S("PRD-1").rstrip("\n") + "  \t\n" + kept + "\n" + SUP.rstrip("\n") + "\t\n" + S("PRD-2")
+            + "Old.\n\n" + S("PRD-3") + "Fixed b.\n")
+    specs, oid, paths = _drafts_files(tmp, "specs-kept", [data, "\ufeff" + data, "\ufeff# 1.0\n\n## Fixes\n\nFixed c.\n"])
+    for path in paths[:2]:
+        _drafts_body_is(tmp, specs, oid, [path], "## Fixes\n\n" + kept + "\nFixed b.\n", {"Fixes": 2}, path)
+    _drafts_body_is(tmp, specs, oid, [paths[2]], "## Fixes\n\nFixed c.\n", {"Fixes": 1}, "a version heading on line 1")
 
 
 def case_release_drafts_html_comment(tmp):
@@ -24164,7 +24249,7 @@ def case_utf8_restart(tmp):
                 _true(not right, "under %s, given -X utf8=0, docs/café is not read as UTF-8" % loc)
 
 
-CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_formatter_form_told,
+CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unprotected_named, case_formatter_form_told,
          case_formatter_stops_pinned, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
@@ -24286,7 +24371,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
-         case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,
+         case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_left_alone, case_release_drafts_html_comment,
          case_release_drafts_html_block, case_release_drafts_containers,
          case_release_drafts_separator, case_release_drafts_file_refused, case_release_drafts_absent,
          case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
