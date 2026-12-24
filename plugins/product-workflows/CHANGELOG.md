@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.112.2] — 2026-12-24
+
+Install with `workflows-core` 1.147.0, which holds the call the first two entries make. None of it has been run live.
+
+### Fixed
+
+- **`/update-spec` sees a change to the specification that a teammate has pushed.** It stops where such a change waits on a `spec/`, `design/` or `conformance/` branch, but looked only at the branches your clone had fetched, and could revise beside a pull request it did not know of. It asks `origin` first now. That costs one connection a run, about 2 seconds.
+- **So do `/harvest-decisions` and `/promote-decisions`**, before they look for a harvest or promotion that is not merged yet, so a second one no longer proposes what a teammate's carries.
+- **A branch deleted on `origin` no longer stops these three**, though your clone still holds its reference: its pull request was merged or closed. Your own branch of that name still counts where it holds commits that never reached `origin` and, for `/update-spec`, where your checkout stands on it. So does, for the other two, a branch whose name holds a character no command of the plugin takes. Where `origin` does not answer, the run says so and goes on by what your clone holds.
+- `/epics` names a submodule that changed further while its agents ran, where it had uncommitted changes before.
+
 ## [3.112.1] — 2026-12-24
 
 Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.

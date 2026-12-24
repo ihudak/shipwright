@@ -86,8 +86,8 @@ The snapshot is read through git-read.py's inert read (workflows-core:read-only-
 script), which runs no program the tree's configuration names and leaves its index as it is; where that read cannot be
 made, the call exits 2 and records nothing. The other git calls, `rev-parse` for a repository's root and
 `config --get remote.origin.url`, are plain: neither runs a program. In the snapshot a submodule changed inside is
-"dir", which says nothing of a further change inside it; and a file a filter driver applies to, as git-lfs's does, is
-compared without the filter, so one written since git last looked at it is listed even where its content is what it was.
+"dir" and an id of what its own status lists, so that a further change inside it shows; and a file a filter driver
+applies to, as git-lfs's does, is compared without the filter, so one written since git last looked at it is listed even where its content is what it was.
 Standard library only.
 """
 
@@ -876,13 +876,14 @@ def tree_root(tree):
 
 
 def hash_path(top, rel):
-    """SHA-256 of a file's bytes, of a symlink's text, "dir" for a directory, "-" where absent."""
+    """SHA-256 of a file's bytes, of a symlink's text, "dir" for a directory, with git-read.py's inside() id after it for
+    a submodule, "-" where absent."""
     full = os.path.join(top, rel)
     try:
         if os.path.islink(full):
             return sha256_bytes(os.readlink(full).encode("utf-8", "surrogateescape"))
         if os.path.isdir(full):
-            return "dir"
+            return "dir" + (submodule_id(top, rel) if os.path.lexists(os.path.join(full, ".git")) else "")
         h = hashlib.sha256()
         with open(full, "rb") as fh:
             for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -917,6 +918,17 @@ def load_git_read():
     return module
 
 
+def submodule_id(top, rel):
+    """A space and the id of what the submodule at <rel> holds uncommitted, a "?" at its end where a file in it is in
+    doubt, or "" for a repository that is none."""
+    gr, cap = load_git_read(), GIT_TIMEOUT * 6
+    try:
+        found = gr.inside(gr.inert(top, timeout=cap), [rel], "all", timeout=cap)
+    except gr.NotRun as e:
+        raise CannotRun("cannot read %s: %s" % (top, e))
+    return "".join(" " + v for v in found.values())
+
+
 def snapshot_scope(top, scope):
     """({path: hash}, {path: note}) of the paths git lists under scope (the whole tree for none), a submodule changed
     inside among them; a path not listed is clean. Both paths of a rename or copy count. A note says why its path can be
@@ -927,7 +939,8 @@ def snapshot_scope(top, scope):
     except gr.NotRun as e:
         raise CannotRun("cannot read %s: %s" % (top, e))
     paths = sorted({p for _, listed in records for p in listed})
-    return {p: hash_path(top, p) for p in paths}, {p: gr.FILTERED for p in sorted(doubt)}
+    held = {p: hash_path(top, p) for p in paths}
+    return held, {p: gr.FILTERED for p in paths if p in doubt or held[p].endswith("?")}
 
 
 def writer_states(run, tree_key):
@@ -2608,7 +2621,7 @@ def selftest():
 
         @case("writer-submodule")
         def _():
-            # A writer's edit inside a submodule is one it left, and one it wrote.
+            # A writer's edit inside a submodule is one it left, and one it wrote; so is a further one in it.
             home, tree = newdir("home"), gitrepo()
             sub = os.path.join(tree, "sub")
             os.makedirs(sub)
@@ -2622,11 +2635,32 @@ def selftest():
             wr(home, f, "w1", tree, af, inp)
             edit(sub, "s", "two\n")
             rc, o, err = wr(home, f, "w1", tree, af, inp)
-            expect(rc == 0 and o["left"] == [{"path": "sub", "before": "clean", "now": "dir"}], (rc, o, err))
+            now = o["left"][0].pop("now") if rc == 0 and o["left"] else ""
+            expect(o.get("left") == [{"path": "sub", "before": "clean"}] and re.fullmatch("dir [0-9a-f]{64}", now), (rc, o, now, err))
             rc, o, err = wr(home, f, "w2", tree, af, mkfile("brief two"), scope=("f",))
             expect(rc == 0 and run_json(f)["writers"]["w2"]["before"] == {}, (rc, o, err))
             rc, d, err = cli(["done", f, "w1", "--from", "-"], home, stdin=b"r")
-            expect(rc == 0 and run_json(f)["writers"]["w1"]["wrote"] == {"sub": "dir"}, (rc, d, err))
+            expect(rc == 0 and run_json(f)["writers"]["w1"]["wrote"] == {"sub": now}, (rc, d, err))
+            rc, o, err = wr(home, f, "w1", tree, af, inp)
+            expect(o["action"] == "intact", (rc, o, err))
+            wr(home, f, "w3", tree, af, mkfile("brief three"))
+            edit(sub, "s", "three\n")
+            rc, o, err = wr(home, f, "w1", tree, af, inp)
+            expect(o["action"] == "changed" and [c["path"] for c in o["changed"]] == ["sub"], (rc, o, err))
+            rc, o, err = wr(home, f, "w3", tree, af, mkfile("brief three"))
+            expect(o["action"] == "interrupted" and [(c["path"], c["before"]) for c in o["left"]] == [("sub", now)], (rc, o, err))
+            rc, d, err = cli(["done", f, "w3", "--from", "-"], home, stdin=b"r")
+            expect(rc == 0 and list(run_json(f)["writers"]["w3"]["wrote"]) == ["sub"], (rc, d, err))
+            # One with a file a filter covers, written again with what it held, says why it can read as changed.
+            edit(sub, ".gitattributes", "*.bin filter=up\n")
+            git(sub, "config", "filter.up.clean", "tr a-z A-Z")
+            edit(sub, "x.bin", "x\n")
+            git(sub, "add", ".gitattributes", "x.bin")
+            git(sub, "commit", "-q", "-m", "x")
+            wr(home, f, "w4", tree, af, mkfile("brief four"))
+            os.utime(os.path.join(sub, "x.bin"), (2, 2))
+            rc, o, err = wr(home, f, "w4", tree, af, mkfile("brief four"))
+            expect([(c["path"], "note" in c) for c in o.get("left", [])] == [("sub", True)], (rc, o, err))
 
         @case("writer-filtered-note")
         def _():
