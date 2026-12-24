@@ -446,7 +446,9 @@ them.
 repository pulls the bundle directly and needs nothing else. Everyone else gets **one archive**, a
 `.zip` the customer can open without installing anything. `scripts/bundle-scan.py pack` writes it from
 the set §7's check passed, never from the folder, where a file viewer or an editor can have left
-something since; no step commits it.
+something since. It stands in `bundle-<YYYYMMDD>-archive/` beside the bundle, a folder whose own `.gitignore`
+hides all it holds: no step commits it, and no later run finds it as a file that somebody has still to
+commit (`commands/brd-package.md`, *Assemble the bundle*).
 **It is produced only where the archive is the route actually being used**, which the calling
 command settles once, at the delivery note. The repository route is true only once the bundle is on
 the specs repository's default branch — the handoff's pull request merged; a bundle on no ref, on a

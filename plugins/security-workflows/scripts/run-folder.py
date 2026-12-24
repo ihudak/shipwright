@@ -110,6 +110,15 @@ import tempfile
 import time
 import uuid
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 STALE_DAYS = 30
 NAME_RE = re.compile(r"^[A-Za-z0-9._-]+\Z")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*\Z")

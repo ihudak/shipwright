@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.111.3] — 2026-12-24
+## [3.112.2] — 2026-12-24
 
-Install with `workflows-core` 1.145.0, which holds the call the first two entries make. None of it has been run live.
+Install with `workflows-core` 1.147.0, which holds the call the first two entries make. None of it has been run live.
 
 ### Fixed
 
@@ -15,6 +15,37 @@ Install with `workflows-core` 1.145.0, which holds the call the first two entrie
 - **So do `/harvest-decisions` and `/promote-decisions`**, before they look for a harvest or promotion that is not merged yet, so a second one no longer proposes what a teammate's carries.
 - **A branch deleted on `origin` no longer stops these three**, though your clone still holds its reference: its pull request was merged or closed. Your own branch of that name still counts where it holds commits that never reached `origin` and, for `/update-spec`, where your checkout stands on it. So does, for the other two, a branch whose name holds a character no command of the plugin takes. Where `origin` does not answer, the run says so and goes on by what your clone holds.
 - `/epics` names a submodule that changed further while its agents ran, where it had uncommitted changes before.
+
+## [3.112.1] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/idea`, `/create-ard`, `/specify`, `/epics` and `/prd-ground` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over.
+
+### Fixed
+
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: the look at a package, a split, a proposal or a promotion then ended with an error on such a name. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+
+## [3.112.0] — 2026-12-24
+
+Install with `dev-workflows` 4.80.0 and `workflows-core` 1.145.0, on every machine that harvests one specs repository. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading, and the scripts and command lines were run on scratch repositories.
+
+### Changed
+
+- **`/specify` and `/update-spec` ask you before they depart from an architecture Rule.** The question quotes the Rule, says what departs from it and why, and what keeping it would change. The specification records your choice as one line for the architect, not as an open question, and the final report and the pull request carry it (D3-2, question 14).
+- **`/harvest-decisions` finds the departures that older specifications hold as checkbox items.** One ticked as closed is a departure that ended: it no longer counts as an application of the decision either. The first harvest after the update can therefore change records. Update every machine that harvests the repository first, since an older one writes the old answer back (review of D3-2).
+- **`/brd-package` puts the archive for a customer without access to your repository into a folder of its own**, `bundle-<date>-archive/`, which git ignores. It stood beside the bundle as a file nobody had committed, so every later run printed a notice and stayed on the old branch, and the next command could stop. Delete the folder once the archive is sent. **Move an archive that an earlier release left beside a bundle out of the specs repository** (review of the demo route).
+
+### Fixed
+
+- **`/brd-reconcile` prints the command that puts a requirement you rejected back into the slice**, filled in, for you to paste. 3.111.0 promised it, but the run told you to edit the ledger by hand. Pasted a second time, or after the row has changed, it writes nothing (review of the demo route).
+- **A run on your customer's reply no longer stops for want of a package** where you reconciled the review with `--sent`. `/brd-reconcile` now prints that run with the copy of the sent material the slice's folder holds (review of the demo route).
+- The runs `/brd-reconcile` names over the same review carry the `--free-text` you gave it. They no longer carry the `--sent` paths, which such a run has not needed since 3.96.0: a path that was gone by then stopped it (final review).
+- A long run of dashes in a recorded departure no longer stalls `/harvest-decisions` (review of D3-2).
 
 ## [3.111.1] — 2026-12-24
 

@@ -418,12 +418,21 @@ jobs:
         # scripts/check-inline-python.py reads each plugin's text for a Python program started by -c or
         # from stdin without `python3 -I -X utf8`. Its failure mode is silent: a form its pattern does
         # not know passes. Each row is a form and the answer it must get, alone and inside a sentence.
+        # Then the block that has a shipped script start again in UTF-8 mode is run, under each codec
+        # this machine has a locale for.
         run: python3 scripts/check-inline-python.py --selftest
 
-      - name: No inline Python program a plugin's text runs can import from the working folder
+      - name: No inline Python program a plugin's text runs can import from the working folder, and each shipped script reads its arguments as UTF-8
         # The step above that runs every hook sees the hooks alone; this reads every place a program can
-        # stand: commands, agents, references, skills and docs, and the hooks' text again.
+        # stand: commands, agents, references, skills and docs, and the hooks' text again. And it fails a
+        # script that lacks the block, which decodes an argument by the locale's codec.
         run: python3 scripts/check-inline-python.py --root .
+
+      - name: Self-test the commands that read origin's URL
+        # Each pipes the URL into a program that prints a part of it, since it can hold a token. This
+        # takes every one out of the plugins' texts and runs it on URLs with a token in each place, and
+        # holds the ones that print a repository's slug to workflows-core:components' one form.
+        run: python3 scripts/selftests/origin_url_selftest.py
 
       - name: Self-test the runner of the macOS job
         # run-shipped.py runs every script's self-test on macOS. Its failure modes would pass for a green

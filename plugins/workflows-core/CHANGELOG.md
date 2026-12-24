@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.145.0] — 2026-12-24
+## [1.147.0] — 2026-12-24
 
-Known defects, batch K8. Install with `product-workflows` 3.111.3, whose two commands ask for the new call; `dev-workflows` 4.79.3, `docs-workflows` 1.63.3 and `security-workflows` 0.15.2 stand alone. None of it has been run live.
+Known defects, batch K8. Install with `product-workflows` 3.112.2, whose two commands ask for the new call; `dev-workflows` 4.80.2, `docs-workflows` 1.63.3 and `security-workflows` 0.15.2 stand alone. None of it has been run live.
 
 ### Added
 
@@ -19,6 +19,36 @@ Known defects, batch K8. Install with `product-workflows` 3.111.3, whose two com
 - **A pull a run makes brings no submodule along any more**, though you set `submodule.recurse`. The call that did it, since 1.141.0, writes over an ignored file inside the submodule, and git gives it no option that keeps one. Each submodule the pull leaves behind, or that is new, is named in one line, with the command that brings it up and what to save first. A gate's repair and the branch check print the same line, and so does each later start, for one you have checked out, until you run that command. A run's fetches leave submodules alone too, so one whose remote cannot be reached no longer fails a pull or makes the start count as offline.
 - **The notice on uncommitted files no longer tells you to stage a submodule.** Where a pull had left one behind, staging it took it back to the commit before. For a submodule the notice names `git status`, and the line above names the right command after it.
 - **A further change inside a submodule that already had one is seen**: by the comparison of the tree before and after a check run (`tree-snapshot.py`), and by a run folder's record of what a writer left or wrote (`run-folder.py`). A run stopped before this update names such a submodule once more than it has to when it resumes.
+
+## [1.146.0] — 2026-12-24
+
+Known defects, batch K5. With `dev-workflows` 4.80.1, `product-workflows` 3.112.1, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` the command every plugin finds a clone's name by printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `code-scanner`, the architecture links and the look at a GitLab `origin` had the same fault. **If a clone of yours has such an `origin`, look for the token** in what the runs committed to your specs and architecture repositories (`implementation.md`'s `repo:`, a follow-up's `repository`, an ADR's `Origin` line, the name of a security register's folder), and rotate it.
+
+### Fixed
+
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a lineage check, a list of changed files or a merge request then showed the name wrong, or the script ended with an error. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+- **A scan no longer asks about a clone where the only uncommitted change is a walkthrough or a capture record**, and *Stash changes* leaves such a file where it stands. In a repository that holds the code and its documentation, these files are what a person answered in `/docs-verify` or `/docs-capture`; the stash took them out of sight, and the next run asked for all of it again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, a run reads `origin`'s branch** where it looks for the branch of a unit and brings it up to date. git takes the short name for the tag there.
+
+## [1.145.0] — 2026-12-24
+
+With `dev-workflows` 4.80.0 and `product-workflows` 3.112.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **A departure from an architecture Rule has one recorded form in every document**: a plain line, a decision and no open question. The checkbox form of older specifications is still read. In `/design`, `/specify` and `/update-spec` it is written only on your answer to one question, whose words stand in the same place (D3-2, question 14).
+- **The routing policy asks a report for the class, the reason and the models**, no longer for a verdict on each item of the review checklist. No reviewer ever returned those (D1-6, question 19).
+
+### Fixed
+
+- The read of a design against its Rules counts a departure the specification records, so `/design` does not ask you about it again (review of D3-2).
+- The rules for questions say that `/fix` asks about a finding its fixer sets aside at once (D2-8).
 
 ## [1.144.0] — 2026-12-24
 
