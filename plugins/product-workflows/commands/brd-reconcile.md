@@ -173,7 +173,7 @@ leaves ungated — and re-gating each write would re-ask a question already answ
 
 ## The passes a re-run adopts — found, and what they wrote read, before any gate
 
-**A run that stops after its freeze, or loses its session there, leaves its pass open and its writes in the working tree, uncommitted** (*Confirm every candidate*, *A pass an interrupted run left is adopted, never re-run*), and the run that finishes it is a re-run over the same file — the same review, or, in contract mode, the same contract-answer record — which adopts that pass. In either mode this section's finding is made before the re-run's first gate — review mode makes it at the opening of Phase 0 step 6, contract mode in its gate (*Contract mode*) — and its test before each gate it names, never inside one, because row C's repair offer runs inside the gate.
+**A run that stops after its freeze and before *Write the reconciliation record* finishes its pass, or loses its session there, leaves its pass open and its writes in the working tree, uncommitted** (*Confirm every candidate*, *A pass an interrupted run left is adopted, never re-run*), and the run that finishes it is a re-run over the same file — the same review, or, in contract mode, the same contract-answer record — which adopts that pass. In either mode this section's finding is made before the re-run's first gate — review mode makes it at the opening of Phase 0 step 6, contract mode in its gate (*Contract mode*) — and its test before each gate it names, never inside one, because row C's repair offer runs inside the gate.
 
 **An unfinished pass is found before the first gate.** *Confirm every candidate*'s *A pass an interrupted run left is adopted, never re-run* says which passes are unfinished and what an adopted one counts for, and applies as written — in contract mode, the contract-answer record standing for the review — but its finding and its stop are made here, reading every `reconciliation-<YYYYMMDD>.md` on file, a record no command gates, so that a run a stop or a lost session interrupted after its freeze is met by the stop that names its re-run, or adopted by that re-run, and never stopped by a gate on the writes it left. Which passes a run adopts turns on the file it is given:
 
@@ -183,6 +183,8 @@ leaves ungated — and re-gating each write would re-ask a question already answ
 **A review answered from sent material stays a `--sent` review.** Where a pass over the review a review-mode run's `@<review-file>` names — over it by the test the bullet above gives, finished or not — carries a `- **Sent:** customer-sent-<YYYYMMDD>/` line (*Freeze the customer decisions*), the run is a `--sent` run whose sent material is the folder the latest such line names, whether or not `--sent` was given, and whatever this command says of a run given `--sent` holds of it: Phase 0 step 6 runs its `--sent` checks in place of the ordinary gate, save the redundancy check, which it skips — that pass already admitted this material for this review, and a package landed since is not what the review answered — step 8 reads that folder, and *Canonicalise the returned review* step 4 copies nothing and asks no date. **Where `--sent` is given as well**, compare its material with that folder before anything else is read or asked: it is the same where every path names, at its basename beneath the folder, the same bytes — a file where `cmp -s -- '<path>' '<BRD-dir>/<folder>/<basename>'` exits 0, a directory where `diff -rq -- '<path>' '<BRD-dir>/<folder>/<basename>'` exits 0 — and the folder holds no entry those basenames do not name, each path single-quoted with every `'` in it written `'\''`. The same material goes on, the run saying it reads the recorded folder and copies nothing. Other material stops the run, with nothing written: `BRD_RECONCILE_SENT_CONFLICT: --sent names material other than <BRD-dir>/<folder>, which <reconciliation record> › <pass heading> recorded as what the customer was sent for this review — <the first path that differs, and how>. Nothing was written. Re-run without --sent: this review is reconciled against the material its first reconciliation admitted, and no run reconciles the same review against other material.` There is no other way past it: a copy of the review under another name, byte for byte the same, is the same review by the test above, and a review whose bytes were changed to escape that test would not be the customer's. So a re-run over such a review names no `--sent`, and the re-runs this command's stops and next steps name need none. A pass opened before 3.96.0 records no such line, and a re-run over its review still needs `--sent`, as before.
 
 *Confirm every candidate* adopts the passes found here, and no other.
+
+**A finished pass is adopted by no run, so one that never landed is landed by hand.** A session lost at the *Handoff* question, or a handoff declined there, leaves a pass that reads `complete` and its writes uncommitted, and the next run's gates stop on them one file at a time. So where a gate of this run stops on a file, or puts a question on it, and a `reconciliation-<YYYYMMDD>.md` of this folder holding a finished pass has a working copy that differs from HEAD's (by the two reads the paragraph below makes of a file), the stop or the question says after its message, `<record>` that record and `<file>` what its last finished pass is over: `<record> holds a finished reconciliation of <file> that was never committed, and this file may be one it wrote. Its files belong together: commit <record> and every file of it that this run's start listed, with the commit command printed there, then land that commit. Stash or discard none of them: no re-run writes them again.`
 
 **What the passes this run adopts wrote is theirs, and is tested before each gate.** A pass lists what its run wrote — the records on its `- **Frozen:**` line and the moves on its `- **Effects:**` line, each with the `[CD#n]` that causes it (*Freeze the customer decisions*), the banners on its `- **Banner:**` lines (*Banner the superseded dated snapshots*) and the defect-log cells on its `- **Resolved:**` lines (*Resolve the defects the review settled*), the `open` a put-back writes among them — and a run that stopped after its freeze leaves those writes in the working tree, uncommitted, whether its first handoff — the review's, or the contract-answer record's — was declined or accepted, and whatever became of that pull request since. So before gating a file such writes can sit in — in review mode, each `customer-review-prompt-<YYYYMMDD>.md` Phase 0 step 6's ordinary gate tests, and the one *Ingest the review* gates where the package it resolves is another, never at step 6's `--sent` redundancy check, whose stopping rows proceed; in contract mode, each file *Contract mode*'s gate names; and in either, the parent's `brd/brd-defect-log.md`, before step 6c's gate and before each check-again there — a run that adopts a pass tests the file for them, where `<default-ref>` resolves and HEAD is on a branch. `<path>` is the file's path relative to `$SPECS_PATH`, written `./<path>` as row B′ writes its pathspec (`workflows-core:phase-handoff` §3.3): an absolute path through a `$SPECS_PATH` that is a symbolic link lies outside the repository to git, which then exits 128. Where the file's working copy differs from HEAD's — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>" 2>/dev/null` exits 1, or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null` prints it — HEAD's copy is `<default-ref>`'s — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --name-only --no-renames "<default-ref>" HEAD -- "./<path>" 2>/dev/null` prints nothing, as it does where neither holds the file — and every line that difference adds or removes is one an adopted pass records writing, by the tests below, the file is the default branch's with only that run's writes on it: it is not gated — a prompt it takes counts as one its gate passed — and the run goes on, printing `<path>: uncommitted writes of the run whose pass over <file> this run adopts — they land with this run's handoff`, `<file>` being the review or the record that pass is over. Where git did not make one of the reads this test names, here or below, the file is not taken: it is gated as any other. The lines a pass records writing are:
 
@@ -1535,8 +1537,9 @@ customer authority that is exactly the box into which something which is neither
 decision nor a refusal of it could be typed and then frozen as theirs — the route D14 closes. So a
 free-text answer here is **normalised into one of the four dispositions, or the candidate is
 re-asked**; it is never written through as a fifth value, and it never becomes a `[CD#n]` on its own
-authority. If the operator's words do not land on one of the four, that is itself the signal to
-choose *Ask the customer*.
+authority. If the operator's words about the answer do not land on one of the four, that is itself
+the signal to choose *Ask the customer*. Words that ask to stop are no disposition: a typed `cancel`
+aborts the walk (below), and any others have the question put again with `cancel` named.
 
 **That requirement is enforceable only because the shared reference names this array.**
 `workflows-core:escalation-rules` §0 makes the free-text option unconditional —
@@ -1550,16 +1553,22 @@ would have **authorised** an agent to open the exact hole D14 closes, on the aut
 this command is bound by. A rule contradicted by its own authority is not a rule, so it is stated in
 both places or in neither.
 
-**Aborting the walk stops the run with nothing frozen, and that is the honest description.** The
-array lists the four dispositions and no `Cancel`: the harness always supplies a free-text option, so
-an abort is reachable without spending one of the four slots
-(`workflows-core:escalation-rules` §0), and this paragraph is where its
-consequence is stated instead. No `[CD#n]`
+**Aborting the walk stops the run with nothing frozen, and that is the honest description.** `cancel`,
+typed in answer to any question of the walk, aborts it and is never normalised into an option — save
+at the missing-reason picker (below), whose own *Cancel* leads back to the candidate's four options.
+Every other question of the walk says so in its own text, since no array lists it: the harness always
+supplies a free-text option, so an abort is reachable without spending one of the four slots
+(`workflows-core:escalation-rules` §0). No `[CD#n]`
 exists until the *Freeze the customer decisions* phase runs, so an aborted walk has written nothing
 to the register and the confirmations taken in it are lost with the session. What survives is what
 was on disk before: the canonicalised review, committed if its handoff was accepted. A re-run reads
 it again and re-offers every candidate — which is exactly why the resume rule below keys on the
-`[CD#n]` records **on file** rather than on anything this phase held in memory.
+`[CD#n]` records **on file** rather than on anything this phase held in memory:
+`BRD_RECONCILE_WALK_ABORTED: the walk was cancelled — nothing was frozen, and the answers confirmed in it are not kept. The returned review stays at <canonical copy>. Re-run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' to walk it again.`
+`<canonical copy>` is the path of the copy the *Canonicalise the returned review* phase wrote, never
+the path the review arrived on: that phase may have moved the customer's committed file, which a run
+naming no file would look for. The command ends with the `--sent` paths and the `--free-text` this
+run was given.
 
 **Both modes go through this phase, and they are not the same act.** In schema mode the rows come
 back `parsed` — provenance, not promotion — and what the operator is confirming is that the register
@@ -1637,7 +1646,7 @@ choices: ["Ask the customer for the reason — nothing is frozen; a held [C] sta
 *Cancel — return to this candidate's four options* is not a third resolution and not an abort: it
 discards this candidate's *Confirm* or *Correct it* and puts the candidate back on the four-option
 array with nothing recorded for it, so an operator who sees the reason was in the quotation after all can take
-*Correct it* there. The walk goes on from that candidate; an abort stays the free-text option's, as
+*Correct it* there. The walk goes on from that candidate; an abort is typed on that array, as
 *Aborting the walk* says.
 
 *Ask the customer for the reason* keeps a held question held save one whose question stops applying
@@ -4350,12 +4359,14 @@ changed, why, which ids, and what still needs a human:
   one after all among them, with the row and the customer's words, naming no command, because no
   run the record could name allocates it (*Update the coverage ledger*).
 
-**Every pass sits under a heading naming the canonical review file it reconciled** — or, in contract mode, the contract-answer record — suffix
-included — the heading every same-review rule keys on, the *Confirm every candidate* and *Apply
-the required corrections* phases' among them. **A record written before every pass carried one** gave a
+**Every pass sits under a heading of its own, `## Pass <n> — <file>`**: `<n>` its place among the
+file's passes, from 1, and `<file>` the name of the canonical review it reconciled — or, in contract mode, of the contract-answer record — suffix
+included. `<file>` is what every same-review rule keys on, the *Confirm every candidate* and *Apply
+the required corrections* phases' among them, and is read off a heading an earlier release worded otherwise too. **A record written before every pass carried one** gave a
 heading only to a pass appended on the same day, so where the file opens with text above its first
-pass heading, that text — the whole file, where it has no pass heading at all — is one pass of its
-own, identified by its *The review* line; every same-review rule reads it so. **A second reconciliation on the same day appends, and never
+pass heading that holds a *The review* line, that text — the whole file, where it has no pass heading at all — is one pass of its
+own, identified by that line; every same-review rule reads it so. A title or a banner above the first
+heading is no pass. **A second reconciliation on the same day appends, and never
 overwrites.** The *Freeze the customer decisions* phase does that when it opens this run's pass:
 it appends the pass's heading, naming the review file that caused it, beneath whatever
 `reconciliation-<YYYYMMDD>.md` already held, and this phase writes beneath that heading and adds no
