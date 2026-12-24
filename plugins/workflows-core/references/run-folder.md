@@ -248,7 +248,7 @@ An exit 9 from step 1 makes this the taken-over stop: print that instead, and no
 
 ### Entry point: `close-run`
 
-On a run that finished, and never on a stop: once every other step that reads the folder has read it — the `kept` read its final report needs among them — and just before its terminal specs-repository commit, which stays the run's last action:
+On a run that finished, and never on a stop: once every other step that reads the folder has read it — the `kept` read its final report needs among them — and just before its terminal specs-repository commit, which stays the run's last action. A command whose later phases read nothing of the folder may close it earlier, at a step it names, and then carries `run_folder: unavailable`; an exit 9 there is the taken-over stop (§2), since the run still has writes to make:
 
 1. `close <folder>`: the folder is removed. Everything the run produced is in the specs repository or on a branch by now.
 2. Exit 9 — another session took the run over at its end: print `NOTE: another session took this run over; its run folder is left to it.`, and make no terminal specs-repository commit: nothing more is written once another session owns the run (§2). Exit 2 — print `NOTE: run folder not removed (<the script's stderr line>); a later run of any command removes it 30 days after its last write.`, and go on to the terminal commit.

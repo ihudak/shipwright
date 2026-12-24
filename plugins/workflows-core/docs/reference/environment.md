@@ -145,7 +145,7 @@ A stopped run you resume on a session on Fable or Mythos, or under `--enforce-mo
 
 **When it points somewhere unwritable.** The run goes on exactly as it would without a run folder, after one line, `NOTE: no run folder (<reason>); continuing without one`, and cannot then be resumed. A command never fails because of its run folder, and the same holds for a folder that stops being writable mid-run.
 
-**Where to point it.** At a directory that survives what you want a run to survive: on a host, the default survives a reboot; in a container, the default survives a restart only where the container keeps `~/.local/state`, so point this variable at a directory it keeps, or keep that one. A run folder may hold what the run handed its agents — code and diffs among them. One that finishes is removed at its end; one that stops is kept, so that running the same command again can resume it, and is removed by a later run of any command that keeps one once no session has written it for 30 days.
+**Where to point it.** At a directory that survives what you want a run to survive: on a host, the default survives a reboot; in a container, the default survives a restart only where the container keeps `~/.local/state`, so point this variable at a directory it keeps, or keep that one. A run folder may hold what the run handed its agents and what it showed you — code, diffs and a customer's words among them. One that finishes is removed at its end; one that stops is kept, so that running the same command again can resume it, and is removed by a later run of any command that keeps one once no session has written it for 30 days.
 
 ## Run flags
 
