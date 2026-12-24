@@ -15,9 +15,11 @@ Consumed by `/docs-brand`, both standalone and as `/docs-init`'s branding phase.
 | Body text against its background | **4.5:1** | SC 1.4.3 Contrast (Minimum) |
 | Large text — 18pt / 24px, or 14pt / 18.66px bold — against its background | **3:1** | SC 1.4.3 |
 | UI component boundaries, and graphical objects that carry meaning | **3:1** | SC 1.4.11 Non-text Contrast |
-| A visible focus indicator | **3:1** | SC 2.4.7, SC 2.4.11, SC 2.4.13 |
+| A visible focus indicator | **3:1** | SC 1.4.11 |
 
-`/docs-brand` checks every derived colour — the confirmed primary, its derived light and dark variants, and the confirmed accent — against the **first row alone** (body text, 4.5:1). It derives a colour pair and cannot know which UI components a theme will draw with it, so rather than guess whether a given colour ends up governing body text, large text, or a component boundary, it applies the strictest of the rows a text-role colour could plausibly be held to: a pass on the first row implies a pass on the second and third for the same pair, since all three are the same computed ratio measured against three different bars. The second and third rows are named here as the thresholds a docs-scaffold theme *is* held to even though `/docs-brand` never computes them separately. The fourth (focus indicator) is named for a different reason: a theme that overrides focus styling can fail it, but `/docs-brand` neither derives nor touches focus styling, so it is entirely outside this command's reach — named here so a future focus-styling check has a threshold to cite rather than a fourth reason to invent one.
+`/docs-brand` checks every derived colour — the confirmed primary, its derived light and dark variants, and the confirmed accent — against the **first row alone** (body text, 4.5:1). The primary and the accent are read as text, in links and header titles; the two shades carry none in Material for MkDocs, which draws the light one nowhere and the dark one once, as a background, so their ratio says how a stylesheet of the site's own would read that used one. The command cannot know which other UI components a theme will draw with the pair, so rather than guess whether a given colour ends up governing body text, large text, or a component boundary, it applies the strictest of the rows a text-role colour could plausibly be held to: a pass on the first row implies a pass on the second and third for the same pair, since all three are the same computed ratio measured against three different bars. The second and third rows are named here as the thresholds a docs-scaffold theme *is* held to even though `/docs-brand` never computes them separately. The fourth (focus indicator) is named for a different reason: a theme that overrides focus styling can fail it, but `/docs-brand` neither derives nor touches focus styling, so it is entirely outside this command's reach — named here so a future focus-styling check has a threshold to cite rather than a fourth reason to invent one.
+
+The background is white, that of Material's light scheme. A site that also has the dark scheme, `slate`, shows the pair on `#1e2129`; those two ratios are reported and never asked about.
 
 ## 2. The formula
 
@@ -58,6 +60,7 @@ Report the ratio to two decimal places. Never report a pass or fail without the 
 
 - A derived colour that **fails** is reported as a finding naming the measured ratio, the pair it was measured against, and the criterion — never silently accepted and never silently corrected.
 - **It is still applied if the operator confirms.** It is their brand; the command's job is that the choice is informed, not that it is overridden. The finding is carried into the PR message so the decision is visible to a reviewer.
+- A ratio against the dark scheme's background (§1) produces **no prompt** either way: it is reported.
 - A **passing** colour produces **no prompt** — it is applied without asking — but its ratio is still **reported**, beside every failing one, in the report and in the PR message. Silence at the prompt is the pass signal; silence in the report is not, because the number is the interface (§2) and a pass stated without its ratio is a pass nobody can check.
 
 ## Further reading
