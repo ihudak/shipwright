@@ -284,8 +284,14 @@ without its words where it first stands, or a key that leaves out a kind of id, 
 
 **Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one
 of `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20
-does not name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not
-priced.
+does not name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced.
+Section 20's reason names something not yet decided or not yet described that settles whether or how the
+requirement is built, or who other than the vendor does the work and where the PRD or a decision says
+so. Any other reason, such as small, unclear in size or new to the team, is a **BLOCKER**, and so is a
+thing the records under `Sources:` settle already, or work they give to nobody else. A requirement a
+line of the bridge prices (§8) stands in section 21 under that line's package and not in section 20, and
+the package is graded Low with a gate naming what is still open; else a **BLOCKER**. So is one that such
+a line and the baseline or a driver both price.
 
 **Every live success measure is traced** (§4 section 21): on a `PRD-` slice's proposal, every
 `[SM#n]` and `[SMC#n]` in `prd.md` not marked `Superseded by` or `Withdrawn` appears in section 21

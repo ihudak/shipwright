@@ -129,7 +129,7 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 10 | Team composition | roles and counts, from the profile |
 | 11 | Indicative schedule | with peak concurrency, never a sum of FTEs; its table as §4.1 fixes it, its weeks as §8 reaches them |
 | 12 | Assumptions | |
-| 13 | Dependencies | including everything §8's open-items sweep produced |
+| 13 | Dependencies | including everything §8's open-items sweep produced, and the work of others a package waits for (§8) |
 | 14 | Risks | |
 | 15 | What the range does **not** cover | §9 — a different list from section 20 |
 | 16 | Engagement governance | shaped by `engagement_model` — cadence, reporting, who accepts on each side, and what each model makes of all three |
@@ -394,6 +394,14 @@ makes the real number legible — without it the driver table has no subject. A 
 proposal does not price has no row there, never one of 0 hours: section 20 names it with the reason, and
 section 8 the gate that will price it, where one will.
 
+**Two grounds alone leave a live requirement unpriced.** Something not yet decided, or not yet
+described, settles whether or how it is built — an open question, a missing description, the interface
+of a third party; **or the work is not the vendor's**, since by the PRD's own words or a decision on
+record the customer or a third party does it. Section 20 names that thing, or who does the work and
+where that is recorded; section 13 names the work too where a package waits for it. That a requirement
+is small, unclear in size or new to the team is no ground: it has a package of its own, graded Low, or a
+place in another, which is then graded Low as a whole.
+
 **Every driver cites evidence from a closed set of three classes**, each resolving to something an
 independent reader can open on the specs repository's default branch (§15.1):
 
@@ -430,14 +438,23 @@ drivers**: the baseline, the drivers' total, the rest with what it is, and the E
 add up to it.
 
 **The operator may correct a package's hours where they are shown, once in a run and before either
-document is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here
-that is not the run's own, so the bridge names it on a line of its own, added to the three:
+document is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is not the run's own, so
+the bridge names it on a line of its own, added to the three:
 `Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`, the role named after the hours,
 `+6 (<the role's title>)`, where they were put on one. The package's Low and High follow from its band.
 **What carries forward is the difference that line states**: a re-run, under `--redo` too, adds it to the
 run's own hours of the package, whether those moved or not, until the operator takes it back. It goes
 with a package that is withdrawn. One that stands only in a copy that is not the anchor is never
 added unasked: the run puts it to the operator.
+
+**The operator may have a requirement left out on the first ground priced all the same**, at the same
+question. Its hours are a figure the vendor set, so a line of the bridge carries them whole:
+`Set by <the vendor>: [WP#n] +<hours> for <the requirement's id and words> — <the reason>`. It has no
+row in the baseline. It leaves section 20, section 21 maps it to that `[WP#n]`, the package is graded
+Low, and the package's gate names what is still open. The line is carried while that is open. **Once it
+is settled the run prices the requirement itself and the line goes**, never one on top of the other, and
+the changelog names what was settled as the cause. Taken back, the requirement stands in section 20
+again; withdrawn, it takes its line with it.
 
 **QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
 the document says which of the two it used** — a ratio silently replaced by a count is a change of basis

@@ -673,7 +673,7 @@ its drivers; a band they no longer allow, with its range; and a driver whose fin
 which is marked `Withdrawn`, its hours staying in its packages as part of the rest (§8).
 
 Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §7. Give each package its `[WP#n]` (§3) from the
-resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement) — and record for each package the delivery seam §7 clusters on —
+resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement), less each that §8's two grounds leave unpriced — and record for each package the delivery seam §7 clusters on —
 what can be built, tested and accepted independently.
 
 1. **The two fixed packages** — a discovery-and-design package first and a test/UAT/release package
@@ -786,7 +786,9 @@ customer and not yet answered cannot vanish between the review package and the p
    `choices: ["Add it (you'll be prompted for the package)", "Leave it out"]`
    Added, it takes the place of any other for that package. Where the sum falls below what the drivers
    put into the package, or below 0, its hours are asked for anew **before `figures` is run**, the
-   drivers staying as they are.
+   drivers staying as they are. A line that prices a requirement is matched by the requirement's id.
+   Where what was open is settled, the run's own hours stand in its place, and the question's own text
+   gives both figures.
 
    **Then add the hours up.** Write the baseline, the drivers, the hours and the grades in §4.1's form,
    under a frontmatter that holds `readiness_tier`, to `<the landed copies' directory>/.hours.md` — on a
@@ -796,13 +798,14 @@ customer and not yet answered cannot vanish between the review package and the p
 
    **Then ask.** Print the hours table, each package's grade with its reason, and the bridge, as they
    will stand in the document, and each live requirement these hours leave out, with its reason (§8):
-   `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)"]`
+   `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)", "Price a requirement left out (you'll be prompted for the requirement, its hours, its package and the reason)"]`
+   The third stands only where these hours leave one out for something still open.
    *Use these hours* carries a `description` naming each package with its Expected hours, and the total
    with its Low and High, and each requirement left out, so that they are in the dialog whether or not
-   they were printed (`workflows-core:epic-picker` *The cap*). The question's own text names each package
-   that carries a correction, with the run's own hours, the difference and its reason, so that it can be
-   kept, changed or taken back, which needs no reason. A typed answer is one of the two, or the question
-   is put again.
+   they were printed (`workflows-core:epic-picker` *The cap*). The question's own text names each
+   package that carries a correction, and each requirement priced so, with the run's own hours, the
+   difference and its reason, so that it can be kept, changed or taken back, which needs no reason. A
+   typed answer is one of these, or the question is put again.
 
    **A correction** names a live `[WP#n]`, its Expected hours as §4.1 writes a figure, and why, in plain
    text. Before it asks, the run says that the document prints the reason, in those words, to the
@@ -812,9 +815,20 @@ customer and not yet answered cannot vanish between the review package and the p
    what the rounding leaves, unless the operator says which role takes them, which is asked where the
    package has no hours now; a difference the line puts on one role (§8) is carried and taken back on
    that role. Low and High follow from the package's band. The bridge holds one line for each corrected
-   package, its hours counted from the run's own, and none once they are the run's own again. Show the
+   package, its hours counted from what the package has without the correction, and none once they are
+   that again, and one for each requirement priced so. Show the
    rows that changed, and the bridge's line as the customer will read it, and ask again, until the hours
    are used.
+
+   **Price a requirement left out** names one of those the hours leave out for something still open, its
+   hours as §4.1 writes a figure and above 0, why, and where it goes: a package of its own, or a live
+   `[WP#n]`. Before it asks, the run says that a package it joins is graded Low as a whole, with the
+   range that gives, and that one of its own leaves the others as they are. The reason is held to what a
+   correction's is. A package of its own takes the next `[WP#n]`, stands before the release package, and
+   its roles are asked for; in another the hours split as a correction's do. Its gate names what is
+   still open, and step 5's question is asked of it. §8 says what follows in the bridge and in sections
+   20 and 21. Then show the rows that changed and the bridge's line, and ask again. Such a requirement's
+   hours are changed, or it is taken back, under *Correct a package*, by its id.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -1269,7 +1283,7 @@ every package whose hours the operator set, in this run or an earlier one, from 
 that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
 earlier one; every defect candidate
 confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
-what it came to; every live requirement section 20 names as not priced, with its reason; **whether a rationale brief was rendered and, when it was not, which of the two
+what it came to; every live requirement section 20 names as not priced, with its reason, and each the operator had priced, with its hours and package; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was
 a revision, the archived paths, which copy was the anchor and whether the operator named it,
