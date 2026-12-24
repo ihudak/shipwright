@@ -7,7 +7,8 @@ show and what a caller does where it fails is stated in ../references/context-ma
 
 Run it from anywhere in the repository: it covers the whole of it, and a pathspec counts from the folder it is run in,
 as git's own does (`:(top,literal)<path>` counts from the top level). It takes the arguments above and no others, since
-some of `git diff`'s run a program, write a file or leave out what is not staged.
+some of `git diff`'s run a program, write a file or leave out what is not staged; nor pathspecs that only exclude,
+which git's own reads take from different folders.
 
 Standard output is the diff, whole. Ahead of its first `diff --git` stands one line for each thing the diff does not
 show, or may show where nothing changed:
@@ -16,7 +17,8 @@ show, or may show where nothing changed:
 With --name-only -z or --numstat -z it is git's NUL-separated list, a submodule changed inside added to it, and those
 lines go to standard error.
 
-Exit 0 alone is a capture: with any other, nothing is on standard output. git's own code where a git call failed, its
+Exit 0 alone is a capture. With any other nothing is on standard output, or part of a diff where writing it is what
+failed or a signal came then. git's own code where a git call failed, its
 message on standard error; 1 where no such read can be made, with a line `git-read: not run (<reason>)`, and where
 standard output cannot be written; 2 for an argument it does not take; 128 + N where signal N ended it.
 
@@ -32,6 +34,7 @@ directory and compares the capture with plain git's in them.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -78,6 +81,8 @@ def form(args):
     kinds = [kind for kind in ("--name-only", "--numstat") if kind in options]
     if len(kinds) > 1 or bool(kinds) != ("-z" in options):
         raise Usage("-z goes with one of --name-only and --numstat, and each of them with -z")
+    if paths and all(re.match(r":(/*[!^]|\((?:[^)]*,)?exclude[,)])", path) for path in paths):
+        raise Usage("a pathspec that excludes stands beside one that does not")
     return (kinds[0] if kinds else None), paths
 
 
@@ -120,28 +125,43 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     except GR.NotRun as e:
         unread.append(e)
     read.env["GIT_INDEX_FILE"] = copy
-    tracked = {name: head.startswith("160000 ") for head, _, name in (
-        entry.partition("\t") for entry in items("ls-files", "-s", "-z", "--full-name", "--", ":/"))}
-    subs = [name for name, sub in tracked.items() if sub]
-    # The add would look into each submodule it is given by git's own status there, under that repository's configuration.
-    git("add", "-N", "--ignore-removal", "--", ":/", *(":(top,exclude,literal)" + name for name in subs if here(name)))
+    def modes(*pathspecs):
+        """{path: mode} of what the index holds."""
+        return {name: head[:6] for head, _, name in (
+            entry.partition("\t") for entry in items("ls-files", "-s", "-z", "--full-name", "--", *pathspecs))}
+
+    tracked = modes(":/")
+    subs = [name for name, mode in tracked.items() if mode == "160000"]
+    # The add would look into each submodule it is given by git's own status there, under that repository's configuration;
+    # and a temporary directory in the work tree is no work of the run's.
+    left_out = [name for name in subs if here(name)]
+    own_folder = os.path.relpath(os.path.realpath(folder), os.path.realpath(top))
+    left_out += [] if own_folder.split(os.sep)[0] == os.pardir else [own_folder]
+    git("add", "-N", "--ignore-removal", "--", ":/", *(":(top,exclude,literal)" + name for name in left_out))
     base = line("rev-parse", "-q", "--verify", "HEAD", none=(1,)) or line("hash-object", "-t", "tree", "--stdin")
     asked = ("diff", "--no-relative", "--name-only", "--no-renames", "-z", base, "--", *paths)
-    names, notes, covered = items(*asked), [], set()
+    names, notes, covered, ignore = items(*asked), [], set(), {}
+
+    def runs(name):
+        """Whether the file on disk has the mode the index holds for it."""
+        return tracked[name] == ("100755" if os.lstat(under(name)).st_mode & 0o100 else "100644")
+
     try:
         whole = GR.Inert(top, read.env, read.drivers)
         covered = set(GR.filtered(whole, [name for name in names
                                              if os.path.isfile(under(name)) and not os.path.islink(under(name))]))
         # A file written in the second the index was is one whose content git compares, and without its filter that reads
-        # as changed. Where nothing has written it since, by its times and size, git is told so, on the copy.
+        # as changed. Where nothing has written it since, by its times, size and mode, git is told so, on the copy.
         written = {entry[0] for xy, entry in seen if xy[1] != " "}
-        still = [] if unread else [name for name in names if name in covered and name in tracked and name not in written]
+        still = [] if unread else [name for name in names if name in covered and name in tracked and name not in written
+                                   and runs(name)]
         if still:
             r = GR.run(whole, "update-index", "--assume-unchanged", "-z", "--stdin",
                        input=b"".join(os.fsencode(name) + b"\0" for name in still), stderr=stderr)
             if r.returncode:
                 raise Failed(r.returncode)
             names, covered = items(*asked), covered - set(still)
+        ignore = GR._ignore_settings(whole, None)[0]
     except GR.NotRun as e:
         unread.append(e)
     diff = git("diff", "--no-relative", "--no-color", base, *args)
@@ -151,16 +171,20 @@ def capture(args, folder, repo=".", env=None, stderr=None):
 
     listed = set(names)
     inside = [entry[0] for xy, entry in seen
-              if xy[1] == "M" and entry[0] not in listed and tracked.get(entry[0]) and os.path.isdir(under(entry[0]))]
+              if xy[1] == "M" and entry[0] not in listed and os.path.isdir(under(entry[0]))]
     notes += [hidden(name, name in inner) for name in inside]
     notes += [(name, ON_DISK) for name in names if name in covered]
     own = {**{key: value for key, value in env.items() if key not in local}, "GIT_DIR": ".git"}
-    # A submodule at another commit, or a new one, can hold uncommitted changes as well; where the read above failed, as at
-    # one submodule git cannot read, each of the others is still asked.
-    for name in names + ([name for name in subs if name not in listed] if unread else []):
+    # A submodule at another commit, or a new one, can hold uncommitted changes as well. The others are asked where the read
+    # above could not say: at one submodule git cannot read it ends, and it leaves out the untracked files that
+    # diff.ignoreSubmodules=none has git count.
+    rest = [name for name in (modes(*paths) if paths else subs) if tracked.get(name) == "160000" and name not in listed
+            and name not in inside and (unread or ignore.get(name, ignore.get(None)) == "none")]
+    for name in names + rest:
         if os.path.lexists(under(name + "/.git")) and here(name) and not os.path.islink(under(name)):
+            untracked = "normal" if ignore.get(name, ignore.get(None)) == "none" else "no"
             try:
-                edits, unsure = GR.changes(GR.inert(under(name), own), untracked="no")
+                edits, unsure = GR.changes(GR.inert(under(name), own), untracked=untracked)
             except GR.NotRun as e:
                 unread.append("%s: %s" % (json.dumps(name), e))
                 continue
@@ -497,6 +521,42 @@ def case_submodules(t):
     yield "one git cannot read, beside one it can", (0, True, True), (
         code, out.startswith(note % b"well" + b'# "": which other files'), b"b/f1.txt" in out)
     yield "and the list", (0, b"f1.txt\0sub dir/a.md\0well\0"), t.mine(repo, *LISTS[0])[:2]
+    yield "and a list of others", (0, b"f1.txt\0"), t.mine(repo, *LISTS[0], "--", "lib mod", "f1.txt")[:2]
+    t.git(repo, "config", "filter.x.clean", "cat")
+    t.put(repo, ".gitattributes", data=b"f1.txt filter=x\n")
+    code, out, said = t.mine(repo)
+    yield "a file a filter covers beside it", (0, True, True), (
+        code, b'# "f1.txt": ' + ON_DISK.encode() + b"\n" in out, b"b/f1.txt" in out)
+
+
+def case_submodule_settings(t):
+    """Where the configuration has git count a submodule's untracked files, it is named for them; one asked of from a caller
+    that names a repository of its own is still read as itself; and a filter in one is said to leave it in doubt."""
+    note = b"# \"lib mod\": " + INSIDE.encode()
+    for setting in ("submodule.lib mod.ignore=none", "diff.ignoreSubmodules=none"):
+        for moved in (False, True):
+            repo = t.make()
+            lib = t.library(repo)
+            if moved:
+                t.git(lib, "commit", "-q", "--allow-empty", "-m", "on")
+            t.put(lib, "u.txt")
+            key, value = setting.split("=")
+            t.git(repo, "config", key, value)
+            yield "%s, moved: %s" % (setting, moved), (True, note + b"\n", b"lib mod\0"), (
+                t.plain(repo)[1].count(b"-dirty\n") == 1, t.mine(repo)[1][:len(note) + 1], t.mine(repo, *LISTS[0])[1])
+    repo = t.make()
+    lib = t.library(repo)
+    t.git(lib, "config", "filter.x.clean", "tr l L")
+    t.put(repo, ".git", "modules", "lib mod", "info", "attributes", data=b"* filter=x\n")
+    t.put(lib, "l.txt", data=b"l l\n")
+    t.commit(lib)
+    os.utime(os.path.join(lib, "l.txt"), (5, 5))
+    env = {**t.env, "GIT_DIR": os.path.join(repo, ".git"), "GIT_WORK_TREE": repo}
+    yield "in doubt, with a repository the caller names", (0, True), (
+        t.mine(repo, env=env)[0], t.mine(repo, env=env)[1].startswith(note + b"; " + GR.FILTERED.encode() + b"\ndiff "))
+    t.git(repo, "add", "lib mod")
+    t.git(repo, "commit", "-q", "-m", "on")
+    yield "in doubt, at its commit", (0, note + b"; " + GR.FILTERED.encode() + b"\n", b""), t.mine(repo)
 
 
 def case_filter(t):
@@ -524,6 +584,29 @@ def case_filter(t):
     yield "each is named", (0, True), (code, out.startswith(line % b"edited" + line % b"new" + line % b"touched" + b"diff --git"))
     yield "the list", t.plain(repo, *LISTS[0])[1].split(b"\0"), [name for name in names.split(b"\0") if name != b"touched.big"]
     yield "each edit is shown", True, b"\n+more\n" in out and b"\n+new\n" in out
+    # What git lists by more than a changed content: a mode the index alone was given, a conflict, a link or a folder in a
+    # file's place, and a new file the index knows by name alone. Each is in the list, as plain git has it.
+    repo = t.make()
+    t.git(repo, "config", "filter.big.clean", "cat")
+    t.put(repo, ".gitattributes", data=b"*.big filter=big\n")
+    for name in ("mode", "both", "linked", "folder"):
+        t.put(repo, name + ".big", data=name.encode() + b"\n")
+    os.chmod(os.path.join(repo, "mode.big"), 0o755)
+    t.commit(repo)
+    t.git(repo, "add", "--chmod=-x", "mode.big")
+    t.git(repo, "commit", "-q", "-m", "mode")
+    blob = t.git(repo, "rev-parse", "HEAD:both.big").stdout.decode().strip().encode()
+    t.git(repo, "update-index", "-z", "--index-info", input=b"0 %s\tboth.big\0" % (b"0" * len(blob)) + b"".join(
+        b"100644 %s %d\tboth.big\0" % (blob, stage) for stage in (1, 2, 3)))
+    for name in ("linked.big", "folder.big"):
+        os.remove(os.path.join(repo, name))
+    os.symlink("f1.txt", os.path.join(repo, "linked.big"))
+    t.put(repo, "folder.big", "in.txt")
+    t.put(repo, "named.big")
+    t.git(repo, "add", "-N", "named.big")
+    for args in LISTS:
+        yield "by more than content %s" % (args,), t.plain(repo, *args), t.mine(repo, *args)[:2]
+    yield "the mode is shown", True, b"old mode 100644\nnew mode 100755\n" in t.mine(repo)[1]
     # Written in the second the index was, as a checkout can leave them: git compares what the filter makes of each and
     # lists none that is the same. The capture has no such output, and lists none that nothing has written since.
     for new in (False, True):
@@ -550,6 +633,16 @@ def case_filter(t):
             os.utime(os.path.join(repo, ".git", "index"), ns=(when, when))
             got = t.mine(repo, *args)
             yield "in the index's second%s %s" % (", with a new file" if new else "", args), (*t.plain(repo, *args), b""), got
+
+
+def case_folder_inside(t):
+    """A temporary directory in the work tree: the index copy in it is no part of the capture."""
+    repo = t.make()
+    _edited(t, repo)
+    inside = os.path.join(repo, "tmp dir")
+    os.mkdir(inside)
+    r = t.script(repo, *LISTS[0], env={**t.env, "TMPDIR": inside})
+    yield "not listed", (0, t.plain(repo, *LISTS[0])[1], b""), (r.returncode, r.stdout, r.stderr)
 
 
 def case_same_second(t):
@@ -587,7 +680,8 @@ def case_fails(t):
     _edited(t, repo)
     r = t.script(outside, env={**t.env, "GIT_CEILING_DIRECTORIES": t.tmp})
     yield "no repository", (128, b"", True), (r.returncode, r.stdout, b"not a git repository" in r.stderr)
-    for args in (("--cached",), ("--output=x",), ("--ext-diff",), ("--name-only",), ("-z",), ("HEAD",), ("--name-only", "--numstat", "-z")):
+    for args in (("--cached",), ("--output=x",), ("--ext-diff",), ("--name-only",), ("-z",), ("HEAD",), ("--name-only", "--numstat", "-z"),
+                 ("--", ":!f1.txt"), ("--", ":/!f1.txt", ":(top,exclude)x")):
         r = t.script(repo, *args)
         yield "%s" % (args,), (2, b"", True), (r.returncode, r.stdout, r.stderr.startswith(b"review-diff: usage: "))
     unread = t.put(repo, "unread")
@@ -598,6 +692,12 @@ def case_fails(t):
         r = t.script(repo)
         yield "a file git cannot read", (128, b"", True), (r.returncode, r.stdout, b"unread" in r.stderr)
     os.remove(unread)
+    index = os.path.join(repo, ".git", "index")
+    os.chmod(index, 0)
+    if not os.access(index, os.R_OK):
+        r = t.script(repo)
+        yield "an index it cannot read", (1, b"", True), (r.returncode, r.stdout, r.stderr.startswith(b"review-diff: "))
+    os.chmod(index, 0o644)
     with open(os.path.join(repo, ".git", "config"), "ab") as fh:
         fh.write(b"[broken\n")
     r = t.script(repo)
@@ -607,7 +707,7 @@ def case_fails(t):
 def case_signalled(t):
     """A signal while git runs: the folder with the index copy goes, and the code says which signal."""
     repo, real = t.make(), shutil.which("git", path=t.env.get("PATH", os.defpath))
-    for signum in SIGNALS:
+    for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         left, stub = t.folder(), t.folder()
         ready = os.path.join(stub, "ready")
         os.chmod(t.put(stub, "git", data=b"#!/bin/sh\ncase \" $* \" in *' add '*) echo x > '%s'; exec sleep 30;; esac\n"
@@ -654,7 +754,8 @@ def case_runs_no_program(t):
     yield "a folder laid out as a git directory", (True, b"", []), (r.returncode != 0, r.stdout, lab.marks())
 
 
-CASES = (case_as_plain_git, case_settings, case_command, case_submodules, case_filter, case_same_second,
+CASES = (case_as_plain_git, case_settings, case_command, case_submodules, case_submodule_settings, case_filter,
+         case_folder_inside, case_same_second,
          case_partial_clone, case_fails, case_signalled, case_runs_no_program)
 
 
