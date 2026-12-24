@@ -5664,12 +5664,12 @@ def selftest(groups=None):
         rj.git("branch", "a" + bad)
         rj.git("switch", "-q", "--detach")
         block = _g0_block(lines, rj.path, resolve_default(rj.path, False)["default"])
-        check("switch zz-safe" in block and "$(" not in block and "`" not in block,
+        check("switch --no-overwrite-ignore zz-safe" in block and "$(" not in block and "`" not in block,
               "e_unsafe_names: G0's rejoin branch skips a local branch outside the class (%r)" % block)
         # ... named as the branch it is where a tag shares its name, which a short refname prints as heads/<name>
         rj.git("tag", "zz-safe")
         block = _g0_block(lines, rj.path, resolve_default(rj.path, False)["default"])
-        check("switch zz-safe" in block and "heads/" not in block,
+        check("switch --no-overwrite-ignore zz-safe" in block and "heads/" not in block,
               "e_unsafe_names: G0's rejoin branch is named as the branch, a tag sharing its name (%r)" % block)
         rj.git("tag", "-d", "zz-safe")
         # ... and where no branch is there to rejoin, If ignored names none, in either form
@@ -16943,7 +16943,7 @@ def selftest(groups=None):
             line = (got.get("print") or [""])[0]
             check(is_row(got, "A", False, "pass") and line == untracked_line(r, H, 0)
                   and commands(line) == [["rm", "--", r.path + "/" + H],
-                                         ["git", "-C", r.path, "add", "--", ":(literal)" + H],
+                                         ["git", "-C", r.path, "add", "-f", "--", ":(literal)" + H],
                                          ["git", "-C", r.path, "commit", "-m", "Add " + H, "--", ":(literal)" + H]],
                   "rom_hostile_paths: row A's line single-quotes the path in each command, one word each (%r)" % got)
             os.remove(os.path.join(r.path, H))
@@ -19132,9 +19132,12 @@ def selftest(groups=None):
                     out[n] = fh.read()
             return out
 
-        def passed(got):
+        def passed(got, behind=False):
+            """Row A's return, silent -- or, <behind>, with the one line that says main could not be fast-forwarded."""
+            told = got.get("print") or []
             return (got.get("_rc") == 0 and got.get("row") == "A" and got.get("stopped") is False
-                    and got.get("on_main") == "pass" and got.get("print") == [] and got.get("ask") is None
+                    and (len(told) == 1 and told[0].startswith("Specs preflight: could not fast-forward main (") if behind else told == [])
+                    and got.get("on_main") == "pass" and got.get("ask") is None
                     and {k for k in got if not k.startswith("_")} == FIELDS_OUT)
 
         def question(got):
@@ -19357,8 +19360,8 @@ def selftest(groups=None):
             unreachable(r)
             got = shell(on(q, "1"), env)
             say("rr_pull_fails_level: the pull fails reaching origin, main holding a commit origin's lacks that leaves "
-                "the PRD at origin's copy: re-tested, row A, repair made",
-                (question(q) and passed(got) and got.get("repair") == "made"
+                "the PRD at origin's copy: re-tested, row A, repair made, and the line that main is behind",
+                (question(q) and passed(got, behind=True) and got.get("repair") == "made"
                  and r.git("symbolic-ref", "--short", "HEAD") == "main", repr((q.get("row"), got))))
 
         case("rr_pull_fails_level", pull_fails_level)
