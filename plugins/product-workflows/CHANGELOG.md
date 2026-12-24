@@ -12,6 +12,7 @@ Self-tests alone; no command changes. Needs nothing from the other plugins' rele
 ### Fixed
 
 - **The self-tests of `proposal-record.py` and `git-read.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test deleted or copied the repository. The self-tests' git no longer starts that clean-up; nor does the self-test of `architecture-harvest.py`, `architecture-init.py`, `evidence-check.py`, `promotion-signals.py`, `run-folder.py` or `tree-snapshot.py`.
+- **`architecture-harvest.py`'s self-test passes with Apple's git**, which calls a new repository's first branch `main`; the test then made a second `main` and stopped.
 
 ## [3.108.0] — 2026-12-24
 

@@ -1322,7 +1322,7 @@ def selftest():
         os.makedirs(repo2)
         init(repo2)
         commit(repo2, {KB + "/a.md": "a\n", "only-there.md": "x\n"}, "a")
-        git(repo2, "branch", "kb/a")
+        git(repo2, "branch", "-m", "kb/a")  # no branch is left of the name git gave the first: main, by Apple's git
         git(repo2, "checkout", "-q", "--orphan", "main")
         git(repo2, "rm", "-q", "-f", "only-there.md")
         commit(repo2, {}, "squash of a")
