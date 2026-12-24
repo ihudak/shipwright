@@ -190,7 +190,7 @@ own, and touches neither the working tree nor the index:
 
 ```bash
 (
-t=$(command mktemp -d) && command mkdir "$t/files" || exit 1
+t=$(command mktemp -d) && command mkdir "$t/files" && : > "$t/read" || exit 1
 printf 'FOLDER %s\n' "$t"
 set -- '*.md' \
   ':(exclude,glob)**/CHANGELOG.md' ':(exclude,glob)**/README.md' \

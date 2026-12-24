@@ -27,6 +27,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `A reported code defect's fix is routed` → `dev`
 - `` `/epics` precondition `` → `epics-precondition`
 - `overflow rule` → `overflow`
+- `After the merge` → `after-merge`
 - `Not pipeline nodes` → `not-pipeline`
 - `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
 - `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
@@ -50,6 +51,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `dev` — needs `contract`, `routing-graph`, `epics-precondition`, `remaining-epics`
 - `epics-precondition` — needs `routing-graph`
 - `overflow` — needs `rule-3`, `surface`
+- `after-merge`
 - `not-pipeline` — needs `rule-1`, `rule-3`, `rule-6`, `surface`
 
 Helper parts, each with no file of its own and never requested, come only with a part that brings them: `rule-1`, `rule-3`, `rule-6`, `surface`, `routing-graph` and `remaining-epics`.

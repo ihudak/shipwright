@@ -27,7 +27,7 @@ ends in one of six outcomes, and every non-run path terminates in a **named miss
 |---|---|---|
 | `RAN` | The gate's primary mechanism executed. | evidence only |
 | `DEGRADED` | Only a fallback executed. Records what did not run, why, and what CI will still check, or that nothing will. | evidence only |
-| `FAILED` | Ran and found blocking problems. Feeds the caller's existing fix loops. | evidence only |
+| `FAILED` | Ran and found blocking problems. Feeds the caller's existing fix loops. A `build_check` or `render_smoke_check` row left so at the end of a `/document` run makes its pull request a draft (`finish-and-handoff.md` §3.3). | evidence only |
 | `UNAVAILABLE` | Neither the primary nor a fallback ran, with the precondition met. **Not a resting state** — see §5. | the orchestrator, but never as a final answer |
 | `SKIPPED_BY_USER` | The user chose to skip. Carries their decision quoted verbatim. | the user only |
 | `NOT_APPLICABLE` | A named precondition is unmet. | evidence only |

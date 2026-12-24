@@ -42,13 +42,16 @@ flowchart TD
     verify -->|"fixed, on evidence"| register
     register -.->|"awaiting security review"| triage
     triage -->|"confirmed or overruled"| register
+    implement -.->|"the Epic's pull request, once you merge it"| aftermerge["/workflows-core:after-merge — after you merge"]:::core
+    aftermerge -.->|"action: where no scan ran on the merged work"| repo
     classDef dev fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef sec fill:#ccfbf1,stroke:#0f766e,color:#134e4a
     classDef ext fill:#f3f4f6,stroke:#6b7280,color:#1f2937,stroke-dasharray:5 5
     classDef store fill:#f3f4f6,stroke:#6b7280,color:#1f2937
+    classDef core fill:#ede9fe,stroke:#6d28d9,color:#4c1d95
 ```
 
-**Five nodes are not this plugin's.** `/dev-workflows:implement`, `/dev-workflows:fix`, where each fix goes, and `/dev-workflows:conformance` — drawn twice, once on the Epic before its merge and once as the PE's check of the whole PRD after it — ship in the companion `dev-workflows` plugin and are documented there. The dashed box is Claude Security's own three jobs, from Anthropic's `claude-security` plugin: this command runs its *Scan changes* job for a key, its *Scan codebase* job for a path or `--verify-fixes`, and its *Suggest patches* job for the findings marked fix, and skips each job's closing offer, since this command triages, routes and never applies a patch.
+**Six nodes are not this plugin's.** `/dev-workflows:implement`, `/dev-workflows:fix`, where each fix goes, and `/dev-workflows:conformance` — drawn twice, once on the Epic before its merge and once as the PE's check of the whole PRD after it — ship in the companion `dev-workflows` plugin and are documented there. `/workflows-core:after-merge` ships in `workflows-core`: you type it once the Epic's pull request is merged, and it brings your checkout back to the default branch and names the checks that did not run on the merged work. A scan by the Epic's key works only before the merge, so it names the Security Engineer's scan of the repository instead. The dashed box is Claude Security's own three jobs, from Anthropic's `claude-security` plugin: this command runs its *Scan changes* job for a key, its *Scan codebase* job for a path or `--verify-fixes`, and its *Suggest patches* job for the findings marked fix, and skips each job's closing offer, since this command triages, routes and never applies a patch.
 
 **The command is drawn once per role**, the way the family map draws `/dev-workflows:conformance`: on a key, the Dev's change scan of their own Epic; on a repository path, the Security Engineer's whole-repository scan. `--verify-fixes` and `--triage` are the Security Engineer's whichever address they take. [Roles and phases](roles-and-phases.md) says what each role decides.
 

@@ -5,6 +5,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.152.0] — 2026-12-24
+
+With `dev-workflows` 4.83.0, `docs-workflows` 1.66.0, `product-workflows` 3.115.1 and `security-workflows` 0.15.5. Update the five together, then restart Claude Code; there is nothing else to do.
+
+### Added
+
+- **`/workflows-core:after-merge` tidies up once you have merged the pull requests a workflow command opened.** Type it with no key for everything recorded on this machine for the specs repository in use, or with a unit's key, such as `PRD-12-3`, for that unit and those under it. It checks that each pull request really merged. In each repository it then moves your default branch forward to origin's, switches the checkout to it where that stood on a merged branch, and deletes the merged branches on your machine. The report names the command to run next, the checks that have not run (`/dev-workflows:conformance`, `/security-workflows:scan`) and the open resume pointers. A pull request that is still open holds up none of the others, and you can run the command as often as you like.
+- **It deletes no work that is not merged.** A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch. A checkout stays where it stands while a tracked file has uncommitted changes, or may have: the run runs no filter such as git-lfs, so it names the `git status` that tells. It writes into no submodule, and stops where your default branch now has something else in a submodule's place, for which git could remove what is yours there. The report prints no command that deletes, moves or overwrites anything of your work. It says what stands where, and to run this command again where the run can do the rest. There are two exceptions, and each says what it takes: `git submodule deinit`, for a submodule in the way, and `git worktree remove`, for a worktree that is no longer there.
+- **It never merges a pull request, never rebases, resets, stashes or force-pushes, and deletes no branch on the hosting service.** The one thing it can put there is the clean-up pull request below, once you agree to it.
+- **What it asks**: before it cleans up merged branches it has no record of, before it cleans up where it could not look at a unit's checks or resume pointers, and before it opens that pull request. Most runs ask nothing.
+- **Superseded resume pointers can be removed.** Nothing removed them until now. Where a folder of the work you merged holds 20 or more, the command offers one pull request that deletes those and changes nothing else. A pointer that is still open always stays.
+- **Every command that pushes a branch for you to merge prints `After you merge, run /workflows-core:after-merge.`** near its end, and records the branch in a small file on your machine, under `~/.claude/dev-workflows/opened-prs/`. The file never holds origin's own address, and none goes into a repository. Where it cannot be written, the command says so in one line and goes on.
+- **A branch pushed before this release, or from another machine, has no record.** Where the run finds no record it can check, it looks for merged branches in the specs repository, in the repository you stand in and in your documentation and architecture checkouts, and asks before it touches any. One recorded pull request is enough to keep it from looking: run it again once those are done, for a code branch from that code repository.
+
+### What it can tell, and where
+
+- **GitHub**: `gh`, logged in to the host, says what became of each pull request. Where it does not answer, git's own tests decide, and the report says so.
+- **GitLab**: git alone, also where you have `glab`. It shows whether the work reached the default branch, and cannot tell an open merge request from a closed one. Run the command within two weeks of the merge: GitLab drops a merge request's last commit after 14 days, and one that was changed in review and then squashed can read as not merged from then on.
+- **Any other host**: git alone too, and no clean-up of resume pointers is offered.
+- **In a partial clone** (`git clone --filter=…`) the run fetches no file the clone lacks. Squashed or rebased work can read as not merged where git alone has to tell, and a merged branch with later commits can stay on any host. The report gives the command that fetches what git needs.
+- **With git older than 2.41**, squashed or rebased work is not recognised where the host cannot say that it merged: the branch stays.
+- The command's page, `docs/commands/after-merge.md`, has the other limits, each with the way out.
+
+### Changed
+
+- **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
+- **SECURITY: where a push to a GitLab fails, the reason holds neither a command of your configuration nor what a hook of yours printed.** It could quote a credential helper's whole command, with a password on it. It is in git's own words now, the server's, or a usual message of ssh's or the forge's. What a hook words as git words a refused ref (`! [rejected] …`), as a server words its answer (`remote: …`), or as one of the usual messages, and what a git that the hook itself starts says, is taken for git's all the same, also in the note on a push that went through. Where git keeps no record of the call, as before 2.22, so is each line that opens with `error:`, `fatal:` or `warning:`. `/workflows-core:after-merge` gives the reason of every git call so.
+- **A pull, a merge or a switch that breaks off half way no longer costs you a file you saved meanwhile.** Every command puts back then what git left undone. Where git had taken a folder away and you had made a file of its name, bringing the folder's files back removed yours. The same happened where a push of session files was refused and moving your branch onto `origin`'s broke off: a file you saved meanwhile got its old text back, or was removed. A version you had staged meanwhile could be unstaged, and an executable bit you had set taken off. A path is written or removed now only while what git left still stands there; anything else stays as it is, and the run names the first such path and counts the rest (`/workflows-core:after-merge` names more of them).
+- **Where a pull or a switch breaks off after git wrote many files, a run takes them back in seconds.** It asked git about each file on its own, so with some 300 files its minute was over first, and all of them were left as they were.
+
+## [1.151.0] — 2026-12-24
+
+Install with `product-workflows` 3.115.0. None of it has been run live.
+
+### Changed
+
+- **The lineage record of a BRD slice's PRD names the slice's requirement inventory beside its decision register**, so a requirement given later makes the PRD read as out of date. A PRD stamped before that is not reported as missing it; its next update adds it.
+- `document-lineage`'s `built-inputs` serves `/update-prd` on a BRD slice too: it names the requirements and the decisions that moved since the PRD was written.
+- Where a slice already has a PRD, the offer after a review names `/update-prd` with what has to be merged first; and after an update of a PRD that has no Epics yet, the next step is `/epics`.
+
+## [1.150.1] — 2026-12-24
+
+With `dev-workflows` 4.82.0, `product-workflows` 3.114.1 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`).** Claude Code carries that setting of your profile into each command it runs, and a file that `mktemp` has just made counts as one that stands. `run-flags` §7 now has every command that loads it write onto such a file with `>|`, save where a recipe refuses to overwrite on purpose (NOCLOBBER-PLAIN).
+
 ## [1.150.0] — 2026-12-24
 
 Install with `product-workflows` 3.114.0: beside an older `workflows-core`, a note that its `/brd-split` renews makes `/brd-interview` and `/brd-reconcile` recommend a new grounding run that changes nothing. None of it has been run live.

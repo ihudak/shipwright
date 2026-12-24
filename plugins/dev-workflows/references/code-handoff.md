@@ -131,7 +131,7 @@ Asked **after** the first successful commit, and presented verbatim — order, w
 
     choices: ["Push the branch and open a pull request (Recommended)", "Push the branch only — no pull request", "Neither — the commit stays on this machine"]
 
-**On a branch that stood before the run**, the unit's own, which `/implement`'s Phase 1.4 or `/fix`'s Phase 2 continued on, say beside the choice, which stays verbatim, that either push option updates `<branch>`'s pull request where one is open.
+**On a branch that stood before the run**, the unit's own, which `/implement`'s Phase 1.4 or `/fix`'s Phase 2 continued on, say beside the choice, which stays verbatim, that either push option updates `<branch>`'s pull request where one is open. **Where `clean_finish` is false on such a branch, say this beside it too**: `On GitHub, either push option also turns that pull request back into a draft, and a comment on it says why, in your name.` §2.5's *Push only* and §2.6 do both. Say it nowhere else: on a branch this run cut, or a run that ended clean, no comment is posted.
 
 There is deliberately no `Cancel`: the commit has already happened, so there is nothing left to cancel, and the third option *is* the decline.
 
@@ -147,22 +147,26 @@ On a GitLab origin, §2.6.1 comes first.
 
 `{ git -C "<repo>" push -u origin refs/heads/<branch> 2>&1; printf 'push exit %s\n' "$?"; } | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.py" redact-text || printf 'push output not shown: the redaction helper could not run\n'`. **Git's output is read only as `run-state.py redact-text` prints it** — `redact_text`, which the script holds byte for byte as `workflows-core`'s `scripts/specs-git.py` holds it, this plugin being unable to reach that script — since an older git or a transport helper can print origin's URL whole, credential and all; never run the push bare, nor quote its output any other way. The push's exit status is the number on the output's last line, `push exit <n>`, never the call's exit status. Where the call prints `push output not shown` instead, or its last line is `[the rest of this output, past 65536 characters, is not shown]` — the redaction reads at most that much, so the line after it never shows — read how the push ended from `git -C "<repo>" rev-parse --verify --quiet refs/remotes/origin/<branch>`: the commit the push carried there is a push that landed, anything else one that failed. Never force. **A failed push's `<reason>` in §3.1's *Push failed* row is `git exited <n>`, `<n>` that exit status, or `git's output not shown` where no `push exit` line shows — never a line of git's output**; the push's own output, redacted, above the line, says the rest. Where git cannot write the repository's `.git/config` — a container that mounts it read-only — `-u` cannot record the upstream: git exits 0, prints `could not write config file` or `could not lock config file` (and may still announce that the branch is "set up to track"), and records no upstream. That is not a failed push and needs no investigation: the exit status and the `-> <branch>` line are the outcome §3.1 reports, and nothing in this reference reads the upstream.
 
+**Every push that lands ends at §3.1's *The record and the line that follow a push***, whichever of §2.4's two push answers sent it and whether or not §2.6 runs after it.
+
 - **No `origin` remote** → nothing to push; the call ends and §3.1's `no origin remote` row is the line (§2.1 already established this is not a failure).
 - **Non-fast-forward rejection** → reported, never resolved by rebasing, resetting, or forcing. The branch is the run's own, so this means somebody else pushed to it; that is a human's call. Server-side rejections (protected-branch pattern, `pre-receive` hook, size or LFS limits) report the same way, through §3.1's `push FAILED (<reason>)` row.
 - **A failed push never undoes the commit and never starts a retry loop.** The commit is the durable half and it survives every push failure — which is the whole reason §1 rule 5 puts it first.
-- **Push only, on a blocked run.** Where §2.4's answer was *Push the branch only* and `clean_finish` is false, the push may just have put blocked work on a pull request already open for `<branch>`, and §2.6, which that answer skips, is where one is found. So once the push has landed, derive `<owner_repo>`, run the `gh auth status` check and test the slug, all as §2.6 does, then run its probe. Where it finds one open, write the body file as §2.7 does, §2.9's banner its first line — that answer skipped §2.6, so nothing has written it yet — then turn the pull request back into a draft and post that file on it, exactly as §2.6's blocked-run paragraph says, and report through that paragraph's *run blocked* existing-PR row. Where it finds none, nothing more is done — no pull request is opened — and the line is §3.1's *Pushed, no PR requested* row. Where the probe cannot run — `gh` absent or unauthenticated, the slug test failing, or the probe failing — say so: that row carries the *Open pull request not checked* append.
+- **Push only, on a blocked run.** Where §2.4's answer was *Push the branch only* and `clean_finish` is false, the push may just have put blocked work on a pull request already open for `<branch>`, and §2.6, which that answer skips, is where one is found. So once the push has landed, derive `<owner_repo>`, run the `gh auth status` check and test the slug, all as §2.6 does, then run its probe. Where it finds one open, write the body file as §2.7 does, §2.9's banner its first line — that answer skipped §2.6, so nothing has written it yet — then turn the pull request back into a draft and post that file on it, exactly as §2.6's blocked-run paragraph says, and report through that paragraph's *run blocked* existing-PR row. Where it finds none, no pull request is opened, and the line is §3.1's *Pushed, no PR requested* row. Where the probe cannot run — `gh` absent or unauthenticated, the slug test failing, or the probe failing — say so: that row carries the *Open pull request not checked* append.
 
 ### 2.6 Open the pull request
 
 **First, probe for an existing pull request** — a re-run against a branch that already has one is ordinary, not exceptional:
 
-    gh pr list -R "<owner_repo>" --head <branch> --state open --json number,url,isDraft
+    gh pr list -R "<owner_repo>" --head <branch> --state open --limit 100 --json number,url,isDraft,isCrossRepository
+
+**Take only an entry whose `isCrossRepository` is `false`**, here and wherever else this reference or `/implement` runs this probe. `--head` matches the branch's name alone, so in a public repository the list also holds a stranger's pull request from a fork whose branch bears that name; taken for this run's, it would be reported as its own, turned into a draft and commented on. A list that holds only such entries is *no open pull request* — save one of 100 entries, where this repository's own may be among those left out: the lookup then counts as not made, as after a `gh` that failed, never as *no open pull request*, so where §2.4's answer opens a pull request none is created, and §3.1's *Pushed, PR not opened* row and §3.2 follow, the reason `gh listed 100 pull requests from branches of that name, none of them this repository's`.
 
 One already open ⇒ the push in §2.5 has already updated it. Report it through §3.1's *pushed to existing PR* row — not the rows for a pull request this run opened, which would assert something that did not happen (§2.10) and would leave that row reachable by nothing — and do **not** call `gh pr create`, which would fail on the duplicate and send the run down §3.2 telling the user to open a pull request that exists. This is `workflows-core:phase-handoff` §3.5's primitive, applied here.
 
 **Where `clean_finish` is false (§2.9), that push has just put blocked work on a pull request somebody may merge**, so mark it as §2.9 marks one this run opens. Run `gh pr ready <num> --undo -R "<owner_repo>"`, which turns it back into a draft, or leaves it one where it is a draft already. Then run `gh pr comment <num> -R "<owner_repo>" --body-file "<body-path>"`, posting the body file §2.7 writes, whose first line is §2.9's banner — whether or not the first command succeeded, since the banner is what a reader sees where the draft flag could not be set. Neither is retried, and a failure of either undoes nothing. §3.1's *run blocked* existing-PR row reports it, in place of the plain *pushed to existing PR* row, with an append for each command's outcome.
 
-**Where `clean_finish` is true and the pull request the probe finds is a draft** (`isDraft`), perhaps from an earlier blocked run, report it on the plain *pushed to existing PR* row with the *Still a draft* append, and do nothing more. **Never mark it ready here**: a draft may carry an earlier run's DO-NOT-MERGE banner, and whether its blocking facts are resolved is a person's call.
+**Where `clean_finish` is true and the pull request the probe finds is a draft** (`isDraft`), perhaps from an earlier blocked run, report it on the plain *pushed to existing PR* row with the *Still a draft* append, and change nothing on it. **Never mark it ready here**: a draft may carry an earlier run's DO-NOT-MERGE banner, and whether its blocking facts are resolved is a person's call.
 
 A `gh pr create` that exits 0 but prints nothing parseable as a number or URL is **not** treated as a failure — the pull request very likely exists, and falling back to §3.2 would tell the user to open a second one. Report it with the dedicated §3.1 row instead.
 
@@ -247,7 +251,7 @@ In order, stopping at the first that succeeds — never assume `main`:
 
 **The `main`/`master`/`develop` probes are existence tests, not name sources.** `rev-parse` prints a 40-character SHA, so a caller that uses its stdout gets a SHA: `git switch <sha>` detaches HEAD — the state §2.1 treats as blocking — and `gh pr create --base <sha>` is rejected outright. Redirect the output and use the literal name you probed.
 
-An exhausted ladder (or no `origin`) means no pull request can be opened: report it through §3.1 and skip §2.6.
+An exhausted ladder (or no `origin`) means no pull request can be opened: skip §2.6, and report it through §3.1, whose *The record and the line that follow a push* still records a branch §2.5 pushed.
 
 ### 2.8.1 Moving onto the base before a branch is cut
 
@@ -355,7 +359,7 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 | A unit commit rejected (§2.12) | append `; <unit> NOT committed — rejected by <who> (<reason>); its changes are <where>.` |
 | Pre-existing dirty paths skipped | append `; <n> pre-existing dirty path(s) were left uncommitted.`, `<n>` counting no path whose entry carries a `reason` |
 | Paths a check run changed skipped | append `; <n> path(s) a check run changed were left uncommitted, with whatever else they held (<path>, …).` — each path left out of the commit whose `pre_existing_dirty` entry carries `"reason": "changed by a check run"` |
-| Pre-existing dirty paths committed (§2.2) | append `; <n> path(s) dirty before this run whose content changed during it were committed whole, their earlier changes included, each with the other half of its rename where it has one (<path>, …).`, a path whose entry carries a `reason` written `<path> (<reason>)` |
+| Pre-existing dirty paths committed (§2.2) | append `; <n> path(s) dirty before this run whose content changed during it were committed whole, their earlier changes included, which this run's review may not have read, each with the other half of its rename where it has one (<path>, …).`, a path whose entry carries a `reason` written `<path> (<reason>)` |
 | A staged deletion kept (§2.2) | append `; <path>, … changed during this run but stay uncommitted, since committing them would undo a deletion you had staged.` |
 | Removals left staged (§2.3) | append `; <path>, … left the index and stay on disk, and that removal is staged but NOT committed, since the index holds a change of yours too — commit both with git commit.` |
 | A stash is outstanding | append `; a stash from this run's branch step is still on the stack (<stash_ref>).` |
@@ -367,6 +371,11 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 A *run blocked* existing-PR line carries one draft append and one banner append, each the one that says what §2.6's command did, after either push answer (§2.5).
 
 The `push FAILED` line states the surviving commit explicitly. A user reading "FAILED" needs to know in the same sentence that their work is not gone.
+
+**The record and the line that follow a push.** Every full call whose push landed (§2.5) ends here, on every row that says the branch was pushed: with a pull request opened, found open, not opened or not requested. Two things follow, in this order:
+
+1. **Record `<branch>`**, once, as the call's last act, before it returns to its caller and not where a report prints its line later, for `/workflows-core:after-merge`, the command the user types once the pull request is merged: `Skill(skill: "workflows-core:opened-pr", args: "--repo '<repo>' --branch '<branch>' --kind code --command '<command>' --pr <num> --url '<url>' --key '<key>'")`, each `'` in `<repo>` written `'\''`, `<command>` the running command with its plugin, as in `/dev-workflows:implement`, and `<key>` §2.11's. `--pr` and `--url` are left out where this call opened no pull request and found none open, or `gh` gave no usable number or URL; on a GitLab origin (§2.6.1) they are the `number` and `url` of the call's `request`, or of what its `find` named, one whose state nothing tells included, and left out where it was merged or closed; `--key` where `key` is `null`. The skill prints nothing, or one line opening `⚠ the pull request was not recorded`, which the run prints as it stands: a record that could not be made never stops, repeats or changes anything of this call. `/vuln` records one branch per CVE; a §2.12 unit-level call pushes nothing and records nothing.
+2. **Print `After you merge, run /workflows-core:after-merge.`** on a line of its own, wherever the run prints the call's §3.1 line, after it and any §3.2 text. A run that finishes several branches, `/vuln`'s one per CVE or a branch in the specs repository beside this one, prints it once, after the last of their outcome lines. It is no `Code repo:` line, so the count above is unchanged.
 
 **The `--no-commit` row is the caller's own.** It is emitted without calling §2, so no append reaches it unless the caller adds it, and the caller adds *A stash is outstanding* wherever it recorded a `stash_ref`: under `--no-commit` that line is the run's last word on the repository, and a stash pushed at branch time is still the user's work.
 
@@ -414,6 +423,8 @@ Six obligations. Omitting any one is a defect, not a style choice.
 `vuln-fixer` and `upgrade-executor` undo their own work on two returns: a build they could not fix (`BUILD_FAILED`), and a regression the user chose to revert (`REVERTED`, `TEST_REGRESSION_REVERTED`). The tree they undo it in may hold the user's own uncommitted work — `/vuln` never stashes, and both of `/upgrade`'s continuing answers leave paths dirty — so a revert that restores a file from `HEAD` discards that work along with the fix. The revert restores the tree as it stood before the unit's first edit instead, and touches nothing that has not changed since. A **unit** is one CVE in `/vuln` and one component in `/upgrade`: everything from its first dispatch to its last return, `review-fixer`'s edits included. §1's rules 1, 3 and 4 bind this section as they bind §2. It needs git 2.26 or later.
 
 `/fix`'s orchestrator undoes its own run the same way, on one answer: the revert both of its *When a fix is not small* stops offer where something the run wrote stands — where no item it set out to fix remains, and where items remain but the back-out of the one handed over fails twice — after which the run commits nothing. Its run's edits count as one unit throughout this section — from its first edit, its first write of a file in the repository (its Phase 4, *Snapshot the tree before the first edit*), to the last edit before either stop, every agent's included — so it takes §6.1's snapshot once, before that first edit, in its Phase 4, its baseline already taken, passes it to no agent, and runs §6.2's script itself (§6.2, *Where `/fix`'s orchestrator runs it*).
+
+`/implement` takes §6.1's snapshot too, on a tree that was not clean, and undoes nothing by it: it is the base of its review diffs (its Pre-Phase 3.5, *Then record the tree*), as `/vuln`'s, `/upgrade`'s and `/fix`'s snapshots are of theirs (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where git cannot write it, that phase says how the run goes on.
 
 ### 6.1 The snapshot — the caller's, before the unit's first dispatch
 
@@ -539,11 +550,11 @@ A **unit** is §6's — one CVE in `/vuln`, one component in `/upgrade` — and 
    ```
    ( t=$(command mktemp -t dw-revert-XXXXXX) && o=$(command mktemp -t dw-revert-XXXXXX) || exit 5
      trap 'command rm -f -- "$t" "$o"' EXIT
-     bash > "$o" <<'REVERT_EOF'
+     bash >| "$o" <<'REVERT_EOF'
    <§6.2's script, its two values replaced as §6.2 says>
    REVERT_EOF
      command cat -- "$o"
-     { command cat -- '<folder>/scratch/<unit>-a<m>/revert.md' 2>/dev/null; command cat -- "$o"; } > "$t" || exit 5
+     { command cat -- '<folder>/scratch/<unit>-a<m>/revert.md' 2>/dev/null; command cat -- "$o"; } >| "$t" || exit 5
      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<unit>-a<m>/revert.md' --from "$t" )
    ```
 
@@ -598,6 +609,7 @@ The caller guards each call of §2 it makes — §2.12's unit-level call and the
 - §2.4's choice is asked only as §2.4 asks it, from the answer the fact below holds.
 - §2.5's push of a branch already pushed moves nothing, and is never forced.
 - §2.6's probe finds the pull request an earlier attempt opened, and the call reports it as §2.6 reports one already open; only a blocked run's DO-NOT-MERGE comment may be posted on it a second time. On a GitLab origin (§2.6.1) a push that moves nothing asks for nothing and says nothing: the call's `request` then names the one the earlier attempt opened with `open` null, and the line gives its `url`.
+- §3.1's record of the branch replaces the one an earlier attempt made.
 
 **§2.4's answer is a fact.** It is recorded as soon as it is given, with the `clean_finish` it was given under, `fact <folder> handoff-choice --set '<true or false> <the answer>'`, and a resumed run takes `code_handoff_choice` and its flag from that fact where it holds none of its own — so the choice stays asked once per run and re-asked only on §2.4's triggers, save where a session ended between the answer and the fact, which asks it once more. §2.2's secret-scan question is acted on at once, by the commit it decides, so it is not recorded: a commit that did not land asks it again.
 
@@ -605,7 +617,7 @@ The caller guards each call of §2 it makes — §2.12's unit-level call and the
 
 The files this machinery hands on lie in the run folder (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, **Hand off by file, not paste**), each kept as `workflows-core:run-folder` §5 says. **A capture a resumed run reads back** — a review's diff and its tree id (§7.8), the tree read of `pre_existing_dirty` — is made and kept in one shell command, which exits `5` where the capture fails, before anything is kept:
 
-    ( t=$(command mktemp -t dw-capture-XXXXXX) || exit 5; trap 'command rm -f -- "$t"' EXIT; <the capture> > "$t" || exit 5; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<path>' --from "$t" )
+    ( t=$(command mktemp -t dw-capture-XXXXXX) || exit 5; trap 'command rm -f -- "$t"' EXIT; <the capture> >| "$t" || exit 5; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<path>' --from "$t" )
 
 `run-folder.py` never exits `5`, so the two failures stay apart. Exit `5` is the capture's, met as the caller meets that capture failing — a tree read that read nothing as the caller's own text says, taken once more and then a stop; a diff that could not be captured as the caller meets an unreadable `review_diff_file`, stopping that unit — and nothing was kept, so no half-written or failed capture is ever found and read. Any other exit but `0` is the `put`'s, met as `workflows-core:run-folder` §2 says.
 

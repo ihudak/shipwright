@@ -4,7 +4,7 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 387 fixed, 1 fixed in part, 2 left as their lines say (P6-8, S1-11), 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 388 fixed, 1 fixed in part (P6-4), 2 left as their lines say (P6-8, S1-11), 1 in `docs/superpowers/to-fix.md` (P3-6). By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
@@ -12,7 +12,7 @@ When a finding that waits is fixed, change its line here in the same commit.
 
 ## What the questions and the designs decide
 
-Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, and batches 3 and 4 are BRD-CARRY-LATER in `to-fix.md`. **Design B** says how a proposal's totals are made (`docs/superpowers/specs/2026-12-24-proposal-totals-design.md`), and is in `product-workflows` 3.113.0.
+Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, batch 3 is in 3.115.0, and batch 4 is BRD-CARRY-LATER in `to-fix.md`. **Design B** says how a proposal's totals are made (`docs/superpowers/specs/2026-12-24-proposal-totals-design.md`), and is in `product-workflows` 3.113.0.
 
 1. Whether `/brd-intake` may recommend a stop where the document refers to pictures it cannot read.
 2. "not checked" as a recorded answer for a picture nobody could read.
@@ -190,7 +190,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P7-7** MINOR — `/idea` recommends `/create-prd` for a folder that already holds a PRD. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P7-8** MINOR — The test that tells a file from a prompt misreads both. *Fixed: `product-workflows` 3.109.0.*
 - **P7-9** MINOR — Implementation detail the grill surfaces is lost on the BRD route, and the report says the register carries it. *Fixed: `product-workflows` 3.111.0.*
-- **P7-10** MINOR — `/update-prd` takes product decisions into the PRD and leaves each one marked as used by nobody. *In `to-fix.md`: BRD-CARRY-LATER.*
+- **P7-10** MINOR — `/update-prd` takes product decisions into the PRD and leaves each one marked as used by nobody. *Fixed: `product-workflows` 3.115.0.*
 - **P7-11** MINOR — `/update-prd` never asks what should change, and drops the text a user types to say it; `/create-prd` drops a stray token too. *Fixed: `product-workflows` 3.109.0 and 3.111.0.*
 - **P7-12** MINOR — `UPDATE_PRD_NO_PRD` sends a folder holding its PRD under the old file name to `/create-prd`, which writes a second PRD. *Fixed: `product-workflows` 3.109.0.*
 - **P7-13** MINOR — `derived_from` is to be read from a field that `idea.md` does not have. *Fixed: `product-workflows` 3.109.0 and 3.111.0, `workflows-core` 1.136.0.*

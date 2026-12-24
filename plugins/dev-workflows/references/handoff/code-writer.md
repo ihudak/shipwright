@@ -33,8 +33,9 @@ repo_root: /abs/path/to/repo
                            # EVIDENCE, inline. The top level of the repository the run branched
                            # (`git rev-parse --show-toplevel`): the one repository code-writer writes in.
 diff_so_far: /tmp/dw-impl-partial-AbC123
-                           # CONTEXT. The working tree against HEAD, captured before this dispatch — what
-                           # the run's earlier dispatches and applied patches changed. A path it shows
+                           # CONTEXT. The working tree against the tree the run recorded before its first
+                           # edit, or against HEAD where it recorded none, captured before this dispatch —
+                           # what the run's earlier dispatches and applied patches changed. A path it shows
                            # that pre_existing_dirty does not name is this run's own, a failed attempt's
                            # edit no report names included; one pre_existing_dirty names can also hold
                            # the user's own uncommitted work. none before the run's first edit.

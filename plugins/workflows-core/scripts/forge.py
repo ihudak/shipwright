@@ -115,6 +115,21 @@ def _core():
     return mod
 
 
+# Of git's own words those that say why it failed: its messages, a ref it could not push, and, under one of them, a file's
+# name on a tab and the sentence that ends a refusal. A hint, and a command to type, which git names behind a tab, are advice.
+_WHY = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t(?!git )|Please |and the repository exists")
+
+
+def git_said(core, r):
+    """Why the git call <r> failed, on one line: from the first fatal:, error:, refused ref or usual message of ssh's, a forge's
+    or gpg's on (session-branch.py's _FIXED), "" where there is none. Only these and git's own words, no hook's either, since a
+    hook prints what it likes, under set -x a password (its streams); a credential is stripped, and only then are they cut."""
+    usual = core.sb._FIXED.fullmatch
+    lines = [x for x in core.sb.streams(r, hooks=False)[0].splitlines() if _WHY.match(x) or usual(x)]
+    first = next((n for n, x in enumerate(lines) if x.lstrip().startswith(("fatal:", "error:", "! [")) or usual(x)), len(lines))
+    return " ".join(" ".join(core.redact_text("\n".join(lines[first:])).split())[:500].split())
+
+
 def _line(raw, *starts):
     """The first line of what git or a server printed that opens with one of <starts>, else its first line, else None: as
     data, no credential in it, on one line."""
@@ -389,7 +404,7 @@ def push_request(root, branch, target, title, body_file, draft=False):
     out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab"}
 
     def go(options):
-        """(git's exit status, or None where the call was ended; what it said, to be read; the same as it may be printed)"""
+        """(git's exit status, or None where the call was ended; what it said, to be read; the call)"""
         try:
             r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", "refs/heads/" + branch, *[x for o in options for x in ("-o", o)])
         except core.NotRun as e:
@@ -398,10 +413,10 @@ def push_request(root, branch, target, title, body_file, draft=False):
             return None, "git push ended by signal %d" % -r.returncode, None
         if r.returncode == 124:
             return None, "git push did not finish within %d s" % PUSH_CAP, None
-        return r.returncode, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace"), core.sb.said(r)
-    code, said, shown = go(p["options"])
+        return r.returncode, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace"), r
+    code, said, r = go(p["options"])
     if code and NO_OPTIONS in said:
-        code, said, shown = go(())
+        code, said, r = go(())
         if code == 0:
             got = answer(root, dict(p, draft=False), said, at)  # nothing asked for a draft, so nothing marked one
             note = got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"
@@ -417,9 +432,9 @@ def push_request(root, branch, target, title, body_file, draft=False):
         left = _request(root, at, branch, seen[1], p["known"])
         return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if left else _new(at, branch, target, p["title"]), request=left)
     if code:
-        lines = shown.splitlines()
+        lines = core.sb.said(r, hooks=False).splitlines()
         return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
-                    or _line(shown, "!", "error:", "fatal:") or "git exited %d" % code)
+                    or git_said(core, r)[:SHORT] or "git exited %d" % code)
     return dict(out, pushed=True, **{k: v for k, v in answer(root, p, said, at).items()})
 
 
@@ -459,6 +474,13 @@ for line in sys.stdin:
     else:
         say("To create a merge request for %s, visit:" % b, "  " + base + "new?merge_request%5Bsource_branch%5D=" + b.replace("/", "%2F"))
 """
+
+
+def forget(bare, number):
+    """The stand-in's side of time: 14 days after a merge request merged or closed a GitLab drops its ref, as read off a real
+    one on 2026-12-23. Its page stands."""
+    subprocess.run(["git", "-C", bare, "update-ref", "-d", "refs/merge-requests/%d/head" % number], check=True)
+
 
 SSH = """#!/bin/sh
 echo "$*" >> "$SSH_LOG"
@@ -689,6 +711,12 @@ def selftest():
         push0(), sh(n0bare, "config", "receive.advertisePushOptions", "false", env=env), commit(n0, "x/one")
         got = push0("--draft")
         check(got.get("request", {}).get("existed") is True and got["draft"] is False and "not marked a draft" in (got.get("note") or ""), "an open request a push without options cannot mark a draft: %r" % got)
+        # one whose ref the server has dropped is not found by its commit
+        head = sh(bare, "rev-parse", "refs/merge-requests/1/head", env=env)
+        forget(bare, 1)
+        check(run("find", "--repo", w, "--branch", "design/ACME-1-x") == {"number": None, "url": None, "state": None, "draft": None},
+              "no ref, no number")
+        sh(bare, "update-ref", "refs/merge-requests/1/head", head, env=env)
         # one that was closed stays closed, and the next push opens another
         with open(os.path.join(bare, "requests", "1"), "r+", encoding="utf-8") as fh:
             old = fh.read()
