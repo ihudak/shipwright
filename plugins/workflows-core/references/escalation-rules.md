@@ -789,8 +789,8 @@ the artifact's own format keeps its open questions:
   as `/create-prd` already records a kept contradiction. On the BRD route, `/create-prd` also puts
   each such finding through its Phase 3 triage of a gap the grill cannot close, on any profile, so
   one only the customer can settle becomes an `[AS#n]` in `decisions.md` and reaches the customer
-  through `/brd-package`, rather than stopping at a paragraph. `/update-prd` writes no decision
-  register on either route, so it records the PRD entry alone;
+  through `/brd-package`, rather than stopping at a paragraph. `/update-prd` records no decision
+  and no assumption, so it writes the PRD entry alone;
 - `epic.md` — an inline `[NEEDS CLARIFICATION: <question>]` marker at the point in the Epic it concerns, which is the form an Epic keeps its open questions in (`product-workflows:epic-writer`, *Uncertainty markers*), within that section's cap of three per Epic, counting the markers the Epic already carries, the open slots going to the Epic's open findings that need a decision, ranked highest severity first, then in the order the review listed them: a finding past the cap stays in the final report, which names the Epic as under-specified, as the writer's notes would.
 
 **The question names the requirement it puts in doubt, where it puts one in doubt**, so the next

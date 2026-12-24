@@ -31,8 +31,9 @@ to the customer each `[VD#n]` they rejected that was decided again since; and by
 enforces §6 on them as it freezes them, freezes an answer the reviewer's agent applied from another as one taken `applied` (§1), freezes an answer the customer already gave in a contract document as one taken `contract`, with no package (§10), supersedes the `[AS#n]` each one settles, reopens what an incoming customer decision overturns under
 §4, and what is applied from a record it moves, re-decides in place a `[CD#n]` whose reopened question the customer has answered, and runs the propagation sweep §5 exists to serve, which follows `applied_from` into a sibling's or a dependent's register too (§4). **It has more readers than those**: the three
 commands §1's `altitude` row names each read the register filtered on their own value and stamp
-`consumed_by` on what they drew on, and `commands/prd-ground.md`, `commands/brd-split.md`'s re-cut
-report, `commands/prd-proposal.md`'s tier grading, `agents/proposal-reviewer.md` and
+`consumed_by` on what they drew on, `commands/update-prd.md` reads its `product` records and stamps
+them too, and `commands/prd-ground.md`, `commands/brd-split.md`'s re-cut report,
+`commands/prd-proposal.md`'s tier grading, `agents/proposal-reviewer.md` and
 `agents/customer-review-reader.md` read it too. `grep -l 'decisions\.md' commands/*.md agents/*.md`
 lists every command and agent that names the register. It is not a list of readers in either
 direction: a file may name it only to compare it with what a proposal priced or to describe another

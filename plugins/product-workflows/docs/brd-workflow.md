@@ -343,8 +343,7 @@ question (on a draft a stopped run left, it starts again), whose recommended ans
 landing in place of all three — on a specs tree that is no git repository there is no branch to
 land it on, and the condition holds. For such a draft no landing is printed, and `/create-prd` alone is named. Where the slice's `prd.md` is landed — or in its folder on such
 a tree — `/create-prd` would open on that same question, so it alone is dropped and the offering run
-names `/update-prd <SLICE-KEY>` in its place, beside `/create-ard` and `/specify`, and says that it
-checks neither the slice's requirement rows nor the customer's decisions against the PRD yet. A slice that passes the tests and holds no `prd.md` is the ordinary state for
+names `/update-prd <SLICE-KEY>` in its place, beside `/create-ard` and `/specify`. A slice that passes the tests and holds no `prd.md` is the ordinary state for
 `/create-ard` and `/specify`: the PRD gate both run reports it rather than stopping on it. Where
 either condition does not hold, all three are dropped and the run says why, naming what the slice
 needs first — `/brd-split` on the slice for a row still `unallocated`, `/brd-split` on its parent
