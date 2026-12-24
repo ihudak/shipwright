@@ -100,7 +100,8 @@ settle which it is, by what `check` without `--working-copy` says of the folder'
 
 On a specs tree that is no git repository the folder's `proposal.md` is the anchor, and nothing is
 asked. The question's own text gives, for each copy, its `date` and the expected hours it states, so
-that they can be told apart, and says that this run overwrites the file in the checkout, which is
+that they can be told apart, and, where both are the same, the first sections in which the two differ,
+with what each says there, and says that this run overwrites the file in the checkout, which is
 archived only where the answer names it; of a slice's proposal it says, too, that a version counts
 as sent where a programme's proposal that was sent rolled it up. A typed answer is one of these, or
 the question is put again.
