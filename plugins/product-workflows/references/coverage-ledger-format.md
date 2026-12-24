@@ -228,7 +228,7 @@ customer.** §3 says the named BRD *owns* it; ownership is the whole content of 
 a BRD that owns nothing about a requirement has nothing to ask about it. Every consumer that puts a
 requirement to a customer or into an interview round therefore reads it over the rows this BRD is
 answerable for — `covered-here`, `deferred-to`, `rejected` and `superseded-by` — and **never over a
-`covered-by` row.** (`/brd-split`'s sibling re-cut does put a parent's `covered-by` row in front of
+`covered-by` row.** (`/brd-split`'s re-cut does put a parent's `covered-by` row in front of
 the operator, §3.2 — as an allocation to make, never as a question about the requirement.)
 
 **Which consumers, and why each needs saying.** `commands/brd-interview.md` generates its round from

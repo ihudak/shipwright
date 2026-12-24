@@ -129,7 +129,7 @@ slice re-enters at `/prd-ground`, and the second `/brd-split` run — on that sa
 offering a different four: `covered-here` in place of `covered-by`, since nothing can exist below a
 slice but its Epics. That second run is what hands on to `/brd-interview`; the root's own key takes
 no further step **forward**. It still takes other runs — `/brd-split` again (to carve a further
-slice from requirements the first run deferred, to resolve a child left standing empty, or for the sibling re-cut below), [`/brd-intake`](commands/brd-intake.md) again
+slice from requirements the first run deferred, to resolve a child left standing empty, or for the re-cut of what a slice put off, below), [`/brd-intake`](commands/brd-intake.md) again
 on a revised document, `/frames` over its `design/`, and
 [`/brd-proposal`](commands/brd-proposal.md), which rolls its slices' proposals up and gates nothing downstream —
 while every one of `/prd-ground`, `/brd-interview`, `/brd-package` and `/brd-reconcile` refuses a

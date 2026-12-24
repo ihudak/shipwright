@@ -1612,7 +1612,8 @@ cites, those the `by` of this slice's latest `- **Withdrawal:**` or `- **Superse
 requirement names, and the `[CD#n]` whose `settles` names that `[DEF#n]`; for any other line, it is
 the record that puts it off, accepts it, asks for it or corrects it. Where that record only carries
 the drop on (`/product-workflows:brd-reconcile`'s *Freeze the customer decisions*, step 3), the line
-gives the date and the words its `statement` gives for it, and neither rule that follows. The date
+gives the date and the words its `statement` gives for it, and the next two rules do not apply. The
+date
 is the review's, off the
 heading of the latest pass whose `- **Frozen:**` line lists the record, since an answer may complete one
 or re-decide it in place, or, for a pass with no heading or no `- **Frozen:**` line, off the review its

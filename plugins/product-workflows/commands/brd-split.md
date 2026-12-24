@@ -1775,7 +1775,7 @@ offers to ground a child still claiming nothing.
 Write `<BRD-dir>/slices.md` in the layout `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §7 fixes — its frontmatter (`kind: slices`, `key:` this BRD's key), then one `##` heading per block type below, in this list's order, each block under its own heading. The layout is structural only: no script parses the file, and every reader reads the blocks as prose. **A `slices.md` without `kind: slices` frontmatter is a legacy file** (§7 there): the reconcile path below edits it in place without converting it — deleting a removed slice's block wherever it stands and appending each new block as prose at the end — and only a full write of this phase writes the layout.
 
 **A full write keeps what earlier runs recorded of the slices and the deferrals that still stand**,
-since readers take a slice's key and a deferral's reason from here. Read the file on disk first, and
+since the reason for a slice and for a deferral is read from here. Read the file on disk first, and
 carry over, word for word and each under its heading, every slice's block whose folder still stands
 and every deferral's block whose row still reads `deferred-to: <this BRD>`, off a legacy file wherever
 one names its slice or its row. This run's own block for a slice or a row takes the place of an earlier
