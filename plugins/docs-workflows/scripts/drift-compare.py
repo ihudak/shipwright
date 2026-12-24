@@ -2789,7 +2789,14 @@ SHALLOW = ", which is shallow: {command}, then run again"
 
 # ==== selftest ====
 
-_Fail, _eq, _true = BL._Fail, BL._eq, BL._true
+def _take_helpers():
+    """Load the helpers of backlog-lines.py's self-test, which stands in a file of its own and which the cases below take
+    names of: no run of the program reads it."""
+    global _Fail, _eq, _true
+    BL._load_selftest()
+    _Fail, _eq, _true = BL._Fail, BL._eq, BL._true
+
+
 OID_A, OID_B = "a" * 40, "b" * 40
 
 
@@ -7257,12 +7264,17 @@ def case_agent_contract(tmp):
 
 def case_names_taken(tmp):
     """Each name this program takes from backlog-lines.py and from git-read.py is there, the private ones too: some
-    stand on a path that no other case takes."""
+    stand on a path that no other case takes. The program takes none that backlog-lines.py's self-test alone holds, which
+    no run of it reads."""
     with open(os.path.join(HERE, "drift-compare.py"), encoding="utf-8") as fh:
-        taken = {(node.value.id, node.attr) for node in ast.walk(ast.parse(fh.read())) if isinstance(
+        parts = fh.read().split("\n# ==== selftest ====\n")
+    _eq(len(parts), 2, "one self-test")
+    for part, bl in zip(parts, (_load("backlog-lines.py"), BL)):
+        taken = {(node.value.id, node.attr) for node in ast.walk(ast.parse(part)) if isinstance(
             node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("BL", "GR")}
-    _eq(sorted(".".join(one) for one in taken if not hasattr({"BL": BL, "GR": GR}[one[0]], one[1])), [], "names that are not there")
-    _true({("BL", "_drop_stdout"), ("GR", "changes")} <= taken, "names it takes")
+        _eq(sorted(".".join(one) for one in taken if not hasattr({"BL": bl, "GR": GR}[one[0]], one[1])), [],
+            "names that are not there")
+        _true({("BL", "NotRun"), ("GR", "changes")} <= taken or bl is BL, "names it takes")
 
 
 def case_compare_writes_nothing(tmp):
@@ -7730,6 +7742,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
 
 
 def selftest():
+    _take_helpers()
     failed = []
     for fn in CASES:  # each in a directory of its own, and an environment
         name = fn.__name__[len("case_"):]
