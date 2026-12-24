@@ -18615,6 +18615,7 @@ def case_page_marker_removed(tmp):
             ("below other text", MK_TEXT + "\n" + two + "\n", "public"),
             ("another word", two.replace("drafted", "written") + "\n\n" + MK_TEXT, "public"),
             ("internal, read as public", vis + "\n\n" + two + "\n\n" + MK_TEXT, "public"),
+            ("internal, other text first", MK_TEXT + "\n" + two + "\n\n" + MK_TEXT, "internal"),
             ("a claim's marker below", two + "\n\n> It runs [NEEDS >\n> CLARIFICATION: when].\n", "public")]
     rows += [(name, MK_FRONT + text, v, None) for name, text, v in kept]
     top = os.path.join(tmp, "docs")
