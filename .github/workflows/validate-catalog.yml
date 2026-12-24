@@ -399,12 +399,25 @@ jobs:
         # as a clean tree. The hostile case first sees plain git and plain python3 run each program.
         run: bash scripts/selftests/preload_context_selftest.sh
 
-      - name: Self-test that no hook runs a module from the working folder
+      - name: Self-test that no hook runs a module or a program of the working folder's
         # Python started as `python3 -c` imports from the working folder first, so a json.py at the top
         # of a cloned repository ran at every prompt and after every Bash call. This runs each hook every
         # hooks.json declares in a folder that holds a module of each standard name, so a hook added
-        # later without -I fails here.
+        # later without -I fails here. That folder's repository names a program of each kind in its
+        # configuration, so one that asks git anything a plain status asks fails too. And it holds
+        # docs-workflows' changelog reminder to what a plain git status says of a page in each state.
         run: python3 scripts/selftests/hook_isolation_selftest.py
+
+      - name: Self-test the inline-Python gate
+        # scripts/check-inline-python.py reads each plugin's text for a Python program started by -c or
+        # from stdin without `python3 -I -X utf8`. Its failure mode is silent: a form its pattern does
+        # not know passes. Each row is a form and the answer it must get, alone and inside a sentence.
+        run: python3 scripts/check-inline-python.py --selftest
+
+      - name: No inline Python program a plugin's text runs can import from the working folder
+        # The step above that runs every hook sees the hooks alone; this reads every place a program can
+        # stand: commands, agents, references, skills and docs, and the hooks' text again.
+        run: python3 scripts/check-inline-python.py --root .
 
       - name: Self-test the runner of the macOS job
         # run-shipped.py runs every script's self-test on macOS. Its failure modes would pass for a green

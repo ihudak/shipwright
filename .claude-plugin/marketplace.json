@@ -22,7 +22,7 @@
     },
     {
       "name": "prose-style",
-      "version": "0.8.8",
+      "version": "0.8.9",
       "description": "Pluggable prose style checker and writing aid for documentation, planning documents, and release notes. Ships a vendor-neutral baseline — terminology, word list, voice and tone, grammar, formatting, UI interactions, inclusive language, and prose accessibility — distilled from the Microsoft, Google, and Apple style guides, Chicago, the Conscious Style Guide, and WCAG. Point it at your own organization's style guide and the overlay augments or overrides that baseline; every resolution miss falls back silently. Provides /prose-review-pr, /prose-review-docs (with --fix), /prose-style-refresh, a prose-style-checker agent, a prose-fixer agent, and a prose-style-rules skill.",
       "author": {
         "name": "Ivan Gudak",
@@ -46,7 +46,7 @@
     },
     {
       "name": "guideline-reviewers",
-      "version": "1.2.15",
+      "version": "1.2.16",
       "description": "Reviews an OpenAPI specification against bundled REST API and IAM permission-naming guidance, and reviews application code or UI against bundled public design-system and accessibility standards. Ships the guidance it reviews against — Google AIP, Zalando, Microsoft REST, OpenAPI 3.1 and ~20 RFCs for APIs; Apple HIG, Material Design 3, Microsoft Fluent 2, W3C WCAG 2.2, ARIA APG and NN/g for interfaces — plus a Spectral ruleset that runs against a spec directly. Standalone: it consumes no workflow artefact and produces none.",
       "author": {
         "name": "Ivan Gudak",
@@ -58,7 +58,7 @@
     },
     {
       "name": "workflows-core",
-      "version": "1.133.0",
+      "version": "1.135.0",
       "description": "Shared foundation for the workflow plugin family: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, documentation and architecture grounding, cost/feedback/follow-up emission, and the reference loader skill that lets a dependent plugin read them. Also carries the family-meta utility commands — /feedback, /prompt, /prompt-brainstorm, /prompt-grill-me, /statusline — /frames for indexing design frame sets, /diagnose-session for reading a session's transcripts to report, with evidence, why a run went wrong, and /after-merge for checking that the pull requests a run opened have merged, cleaning up their branches on your machine and naming the next command.",
       "author": {
         "name": "Ivan Gudak",
@@ -82,7 +82,7 @@
     },
     {
       "name": "product-workflows",
-      "version": "3.106.3",
+      "version": "3.107.2",
       "description": "Nineteen slash commands for defining a product's requirements, architecture and specification: a six-command BRD-to-PRD route (/brd-intake → /brd-split → /prd-ground → /brd-split → /brd-interview → /brd-package → /brd-reconcile) that grounds a customer's requirements, settles them and seeds the PRD, ARD and specification; the idea→PRD→ARD→specification ladder (/idea → /create-prd → /update-prd → /create-ard → /specify), and /update-spec revising a merged spec; /epics, deriving Epics; /init-architecture, setting up an architecture repository, and /harvest-decisions, /promote-decisions and /apply-decisions, keeping ARD decisions as team records, ADRs and its chapters; and /prd-proposal and /brd-proposal, pricing graded requirements in human hours, never money. Fifteen agents carry the grounding, review, threat modelling and Epic writing; thirteen reference files hold formats.",
       "author": {
         "name": "Ivan Gudak",
@@ -94,7 +94,7 @@
     },
     {
       "name": "security-workflows",
-      "version": "0.13.28",
+      "version": "0.13.30",
       "description": "A security audit role for the plugin family. /security-workflows:scan runs Anthropic's Claude Security plugin on the branch a PRD or Epic was implemented on, before it merges, or on a whole repository, and records what it finds in the specs repository: a findings register per code repository, matched across scans by Claude Security's own finding ID, with every finding triaged in one batch — fix, decide later, false positive with its evidence, or an accepted risk with an owner and a review-by date. A Dev's decisions take effect at once and a Security Engineer reviews them afterwards. A fix goes to /dev-workflows:fix as a follow-up carrying Claude Security's verified patch, and is closed only once a later covering scan no longer reports it. Installs workflows-core and Claude Security with it.",
       "author": {
         "name": "Ivan Gudak",

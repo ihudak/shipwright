@@ -66,7 +66,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 
 | Rules file | `paths:` | Holds |
 |---|---|---|
-| `gates.md`, `gates-*.md` | `scripts/**`, `.github/**` (repo root) | the gates: each `check-docs.sh` check, and the ID-grammar, `validate-catalog.py`, mermaid and reference-parts gates; `gates.md` names each file |
+| `gates.md`, `gates-*.md` | `scripts/**`, `.github/**` (repo root) | the gates: each `check-docs.sh` check, and the ID-grammar, `validate-catalog.py`, mermaid, inline-Python and reference-parts gates; `gates.md` names each file |
 | `specs-git-selftest.md` | `scripts/selftests/**` (repo root); `workflows-core/scripts/`: `specs-git.py`, `specs_git_*.py`, `session-branch.py` | where `specs-git.py`'s selftest lives, how it runs, group runs, the mutants |
 | `dev-workflows.md`, `-authorities.md` | `dev-workflows/**` | invariants, map, callers; three authorities |
 | `dev-workflows-implement.md`, `-fix.md` | `dev-workflows/**` | `/implement` invariants; `/fix`'s map line and invariants |

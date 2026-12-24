@@ -9,8 +9,9 @@ an entry repeated exactly is recorded once, and one path at two blobs is refused
 
 Every git call is git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this script), the
 capture's `add` into a scratch index included: none runs a program the repository's configuration names, save the
-remote's transport under the fetch subcommand, the only one that fetches. So a document git runs a filter driver for, as
-git-lfs's does, is not captured from disk: the blob a commit would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose
+remote's transport under the fetch subcommand, the only one that fetches. So of a document git runs a filter driver for, as
+git-lfs's, only a copy nothing wrote since git last looked at it is captured from disk, at the blob the index holds: the blob
+a commit would store for any other is what the driver makes of it. And in a partial clone, a document at a ref whose
 content or folder was never fetched is an error naming the command that fetches it, never a document that is absent,
 empty or without a record, and never a recorded copy the clone "does not hold".
 """
@@ -317,8 +318,13 @@ def _unfetched(specs, path):
     if not _partial_clone(specs):
         return f"{path}: this repository has lost an object it is read from; git fsck names what is missing"
     folder = path.split("/")[0] if path.startswith("specifications/") else posixpath.dirname(path) or "."
-    command = shlex.join(["python3", os.path.abspath(__file__), "fetch", "--specs", os.path.abspath(specs), "--folder", folder])
-    return f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: {command}"
+    command = shlex.join(["python3", os.path.abspath(__file__), "fetch", "--folder", folder, "--specs"])
+    rc, objects = _git(specs, "rev-parse", "--git-path", "objects")
+    if rc == 0 and not os.access(os.path.join(specs, os.fsdecode(objects.rstrip(b"\n"))), os.W_OK):  # a read-only mount
+        return (f"{path}: this clone has not fetched it, and nothing can be stored here; run this where the clone can be written, "
+                f'which fetches every version of the documents, and start again: {command} "<writable path>"')
+    return (f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: "
+            f"{command} {shlex.quote(os.path.abspath(specs))}")
 
 
 def fetch(specs, folder):
@@ -418,9 +424,10 @@ class _Adder:
     blob(path, data) is then the blob a commit of the working-tree file, which holds data, would store, by git's own
     rules: the path's line-ending conversion, the check that leaves a CRLF copy as it is where the index's blob already
     holds a CR, and a symlink stored as its link text. None where git cannot add the path -- no repository, or a
-    path outside its work tree or beyond a symbolic link. LineageError where a filter driver applies to the path, since
-    the blob is then what the driver makes of the file and no driver is run; where git cannot say whether one does; and
-    where that check needs the index's blob and the clone has not fetched it."""
+    path outside its work tree or beyond a symbolic link. Where a filter driver applies to the path the blob is what the
+    driver makes of the file, and no driver is run: it is then the one the index holds, where nothing wrote the file since
+    git last looked at it (_unwritten), and a LineageError otherwise. A LineageError too where git cannot say whether a
+    driver applies, and where that check needs the index's blob and the clone has not fetched it."""
 
     def __init__(self, specs):
         self.specs = specs
@@ -467,6 +474,29 @@ class _Adder:
         staged = [e[1].decode() for e in entries if len(e) == 3 and e[2] == b"0"]
         return staged[0] if r.returncode == 0 and len(staged) == 1 else None
 
+    def _unwritten(self, path):
+        """The blob the repository's own index holds at path, where the working-tree file is the one git last looked at:
+        what it was then stored as, with no filter to ask. None where it was written since, is not tracked, or is one git
+        does not look at (assume-unchanged, skip-worktree) or holds in conflict."""
+        gr, read = _inert(self.specs)
+        spec = "./" + path
+        said = [_git(self.specs, *args) for args in (("rev-parse", "--show-prefix"), ("rev-parse", "--show-toplevel"),
+                                                     ("ls-files", "-s", "-v", "-z", "--full-name", "--", spec), ("diff-files", "--no-relative", "--name-only", "-z", "--", spec))]
+        if any(rc for rc, _ in said):
+            return None
+        prefix, top, out, written = (answer for _, answer in said)
+        name = posixpath.normpath(os.fsdecode(prefix.removesuffix(b"\n")) + path)
+        # By the times and the size the index holds, never by the content, which was stored before a filter covered it where
+        # it is the blob's own. diff-files looks inside a file written in the second the index was, which those times tell too.
+        if name in os.fsdecode(written).split("\0") and name not in gr._unwritten(read, os.fsdecode(top.removesuffix(b"\n")), [spec], None):
+            return None
+        for record in out.split(b"\0"):
+            head, _, held = record.partition(b"\t")
+            fields = head.decode("ascii", "replace").split()
+            if os.fsdecode(held) == name and len(fields) == 4 and fields[0] == "H" and fields[1] != "160000" and fields[3] == "0":
+                return fields[2]
+        return None
+
     def blob(self, path, data):
         if self.env is None and not self._setup():
             return None
@@ -478,7 +508,10 @@ class _Adder:
                 return None  # outside the work tree, where no commit could store it
             raise LineageError(f"{path}: cannot tell whether a filter driver applies to it: {exc}")
         if covered:
-            raise LineageError(f"{path}: a filter driver applies to it, and the blob a commit would store for it cannot be told without running that driver")
+            blob = self._unwritten(path)
+            if blob is None:
+                raise LineageError(f"{path}: a filter driver applies to it, and it was written since git last looked at it, or is not tracked, so the blob a commit would store for it cannot be told without running that driver; commit it, and start again")
+            return blob
         held = self._staged(path) if b"\r" in data else None
         if held and _cat_blob(self.specs, held) is None:
             raise LineageError(_unfetched(self.specs, path))
@@ -1893,6 +1926,61 @@ def test_a_driver_elsewhere_changes_no_capture():
                 _INERT.clear()
         blob = r.run("rev-parse", f"main:{r.prd}")
         _check("a driver elsewhere: every blob", [e["blob"] for e in got] == [blob] * 3, str(got))
+    _with_repo(body)
+
+
+def test_a_filtered_document_nothing_wrote_is_captured():
+    """A document a filter changes, as git-lfs and an encrypting filter do: a copy nothing wrote since git last looked is
+    captured at the blob git holds for it, at the repository's top level and below it, with no filter run. One written
+    since, edited or only touched, one git does not track and one it is told not to look at are refused, and committing
+    is the way out the line names."""
+    def body(r):
+        marks = os.path.join(r.root, ".git", "marks")
+        r.write(".git/info/attributes", "*.md filter=up\n")
+        r.run("config", "filter.up.clean", f"echo ran >> '{marks}'; tr a-z A-Z")
+        r.write(r.prd, PRD)
+        r.write(r.spec, SPEC)
+        r.commit()
+
+        def capture_of(path, root=r.root, said=()):
+            _INERT.clear()
+            open(marks, "w").close()
+            name = f"filtered: {path}"
+            if said:
+                _refused(name, lambda: capture(root, "main", [], [path]), path, "a filter driver applies to it", *said)
+                got = None
+            else:
+                got = capture(root, "main", [], [path])[0]
+            _check(name + ": no filter ran", open(marks).read() == "", open(marks).read())
+            return got
+        written = "written since git last looked at it, or is not tracked", "commit it, and start again"
+        stored = r.run("rev-parse", f"main:{r.prd}")
+        got = capture_of(r.prd)
+        _check("filtered: the blob git stores", got["blob"] == got["at_ref"] == stored != r.run("hash-object", "--no-filters", r.prd), str(got))
+        below = capture_of("prd.md", os.path.join(r.root, r.dir))
+        _check("filtered: from below the top level", below["blob"] == stored, str(below))
+        full = os.path.join(r.root, r.prd)
+        os.utime(full, (1, 1))
+        capture_of(r.prd, said=written)
+        r.run("update-index", "-q", "--refresh")  # plain git looks, and runs the filter
+        _check("filtered: looked at again", capture_of(r.prd)["blob"] == stored)
+        r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
+        capture_of(r.prd, said=written)
+        r.run("add", "--", r.prd)
+        got = capture_of(r.prd)
+        _check("filtered: edited and staged", (got["blob"], got["at_ref"]) == (r.run("rev-parse", f":{r.prd}"), stored) and got["blob"] != stored, str(got))
+        r.commit()
+        _check("filtered: and committed", capture_of(r.prd)["blob"] == r.run("rev-parse", f"main:{r.prd}"))
+        r.write(r.design, "# Design\n")
+        capture_of(r.design, said=written)
+        r.write(".git/info/attributes", "")
+        r.commit()
+        r.write(".git/info/attributes", "*.md filter=up\n")
+        _check("filtered: stored before the filter covered it", capture_of(r.design)["blob"] == r.run("rev-parse", f"main:{r.design}"))
+        os.utime(os.path.join(r.root, r.design), (1, 1))  # the blob's own bytes, which the filter would change
+        capture_of(r.design, said=written)
+        r.run("update-index", "--assume-unchanged", r.spec)
+        capture_of(r.spec, said=written)
     _with_repo(body)
 
 
@@ -4023,6 +4111,15 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
             _check("capture", _cli("capture", *base, "--from-disk", r.prd, "--out", a).returncode == 0)
             p = _cli("resume", *base, "--built", os.path.join(specs, ard), "--capture", a, "--out", b)
             _check("the older copy was never fetched", p.returncode == 1 and "this clone has not fetched it; run this" in p.stderr and not os.path.exists(b), p.stderr)
+            if os.geteuid() != 0:  # root writes a 0555 folder: no mount can be shown read-only here
+                objects = [d for d, _, _ in os.walk(os.path.join(specs, ".git", "objects"))]
+                for d in objects:
+                    os.chmod(d, 0o555)
+                p = _cli("resume", *base, "--built", os.path.join(specs, ard), "--capture", a, "--out", b)
+                for d in objects:
+                    os.chmod(d, 0o755)
+                _check("on a read-only mount, a command to run elsewhere", p.returncode == 1 and "nothing can be stored here; run this where the clone can be written" in p.stderr
+                       and p.stderr.rstrip().endswith('--specs "<writable path>"'), p.stderr)
     _with_repo(partial)
 
     def no_git(tmp):

@@ -342,7 +342,7 @@ basename and the source root (*The source root*, below), each as one single-quot
 `'` they hold written `'\''`:
 
 ```
-python3 -I -c 'import os, stat, sys, unicodedata as u
+python3 -I -X utf8 -c 'import os, stat, sys, unicodedata as u
 src, dest, base, top = (os.fsencode(a) for a in sys.argv[1:5])
 def shown(n):
     try:
@@ -422,7 +422,7 @@ file and the source root (*The source root*, above), each as one single-quoted a
 they hold written `'\''`:
 
 ```
-python3 -I -c 'import hashlib, os, stat, sys, tempfile, unicodedata as u
+python3 -I -X utf8 -c 'import hashlib, os, stat, sys, tempfile, unicodedata as u
 src, dest, how, specs, listed, top = (os.fsencode(a) for a in sys.argv[1:7])
 BIDI = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029"
 def printable(n):

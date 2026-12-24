@@ -129,15 +129,20 @@ Four report lines, each printed only where the step that produces it fires:
 
 ## 7. Temporary files
 
-**Where the session names a scratchpad directory that exists, every `mktemp` this run executes runs
-with `TMPDIR` set to it** — `TMPDIR="<scratchpad>" command mktemp -t <template>`, and the same for
-`mktemp -d` — in the command's own text and in every reference it loads, wherever the call stands:
-a recipe that shows `mktemp` without the assignment is run with it all the same. The template, the
+**Where the session names a scratchpad directory that exists, every `mktemp` this run executes makes
+its file there, named by its full path** — a recipe's `command mktemp -t <template>` is run as
+`command mktemp "<scratchpad>/<template>"`, its `command mktemp -d -t <template>` as
+`command mktemp -d "<scratchpad>/<template>"`, and one with no template takes `dw-XXXXXX` — in the
+command's own text and in every reference it loads, wherever the call stands. The template, the
 variable that carries the path it prints and the removal that ends it are unchanged: each removes
-the path `mktemp` printed, wherever that is. `mktemp` honours `TMPDIR`, and the harness leaves it
-unset, so a call run as written lands in the system's temporary directory while the session's own
-system prompt names a scratchpad for exactly these files. Where the session names none, or names
-one that does not exist, `mktemp` runs as written.
+the path `mktemp` printed, wherever that is. A call run as written lands in the system's temporary
+directory, while the session's own system prompt names a scratchpad for exactly these files. Never
+set `TMPDIR` for it instead: macOS's `mktemp -t` makes its file in the user's own temporary directory
+whatever `TMPDIR` says (measured on 2026-12-24). Where the session names no scratchpad, or names one
+that does not exist, `mktemp` runs as written.
+
+**A template ends in its `XXXXXX`**: macOS's `mktemp` replaces no `X` that something follows, such as
+`.json`, so every call would ask for one same name.
 
 **A file that a process outliving the session goes on writing is not this run's temporary file**,
 and keeps the system's temporary directory: the scratchpad is the session's own, and the file must

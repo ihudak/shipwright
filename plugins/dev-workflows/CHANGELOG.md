@@ -7,11 +7,28 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.77.0] — 2026-12-24
 
-Install with `workflows-core` 1.133.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.135.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
+
+## [4.76.5] — 2026-12-24
+
+With `workflows-core` 1.134.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a small Python program in `/conformance`, `/design`, `/implement`, `/ready` and the notes `/upgrade` reads no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
+
+### Changed
+
+- `git-read.py`, the shared script the prompt hook and the secret scan read git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+## [4.76.4] — 2026-12-24
+
+### Fixed
+
+- **On a Mac, the temporary files of `/implement`, `/fix`, `/design` and `/ready` land in the session's scratchpad**, as on Linux. macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place.
 
 ## [4.76.3] — 2026-12-23
 

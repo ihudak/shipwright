@@ -560,7 +560,7 @@ def selftest_reads(failures):
             (".env", "DB_PASSWORD=", ""), (".env", "export DB_PASSWORD=", ""), (".npmrc", "//registry.example/:_auth" + "Token=", ""))]
         # What must not be reported: a longer word, and what is dismissed, by the name it is counted under.
         never = [(".txt", shape % token, None) for name, token in tokens[1:-1] if name != "slack-webhook" for shape in ("x%s", "\u524d x%s")]
-        never += [(".py", 'password_hint = "MyHint123"', None), (".txt", "AKIAIOSFODNN7" + "EXAMPLE", "aws-access-key-id"),
+        never += [(".py", 'password_hint = "My' + 'Hint123"', None), (".txt", "AKIAIOSFODNN7" + "EXAMPLE", "aws-access-key-id"),
                   (".txt", "https://user:password" + "@host/x", "url-credentials"), (".py", 'password = "<your-secret>"', rule),
                   (".yaml", "password: ${DB_PASSWORD}", rule), (".yaml", "password: changeme-please  # later", rule),
                   (".env", "DB_PASSWORD=$DB_PASSWORD", rule), (".env", "DB_PASSWORD=************", rule),
@@ -751,7 +751,7 @@ def selftest():
         "typed.go": "var apiKey string = %sZx9QwErTy123AbCd%s\n" % (q, q),
         ".npmrc": npm_auth + "\n",
         "hijack.yaml": "++ /dev/null\npassword: Zx9Qw!Er7Ty\n",
-        "more_ok.py": ("AWS_DOC = %sAKIAIOSFODNN7" + "EXAMPLE%s\npassword_hint = %sMyHint123%s\n"
+        "more_ok.py": ("AWS_DOC = %sAKIAIOSFODNN7" + "EXAMPLE%s\npassword_hint = %sMy" + "Hint123%s\n"
                        "secret = %sQ9z!xV2#mL7pZ%s  # gitleaks:allow\n") % (q, q, q, q, q, q),
         "dollar.py": "admin_password = %s$uperS3cret!%s\n" % (q, q),
         # Review round 2: a dismissed match beside a real password, a union type, a Rust

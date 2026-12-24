@@ -61,7 +61,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    *The source root*), and a document read through one would be whatever file it points at. Test the
    resolved source — its path made absolute as text, no link resolved — with a program handed it as
    one single-quoted argument, each `'` it holds written `'\''`,
-   `python3 -I -c 'import os, stat, sys; sys.exit(0 if stat.S_ISREG(os.lstat(sys.argv[1]).st_mode) else 1)' '<the resolved source>'`,
+   `python3 -I -X utf8 -c 'import os, stat, sys; sys.exit(0 if stat.S_ISREG(os.lstat(sys.argv[1]).st_mode) else 1)' '<the resolved source>'`,
    which exits 0 where it is a regular file and no link; on any other exit, **stop**:
    `BRD_INTAKE_SOURCE_NOT_A_FILE: the source is a symbolic link, or no regular file — this command captures a customer's document only as the file it is. Where it is a link, check that the file it points to is the customer's document, and re-run '/product-workflows:brd-intake <BRD-KEY> @<that file>'.`
 4. **Optional flags.** `--sort-existing <dir>` — if present, validate `<dir>` exists and carry it
@@ -511,7 +511,7 @@ Where `$SPECS_PATH` is no git repository it reads no git at all, as `workflows-c
 first intake neither folder exists yet, and it finds nothing.
 
 ```bash
-python3 -I - "$SPECS_PATH" "<BRD-dir>" "<the file mktemp printed>" <<'EOF'
+python3 -I -X utf8 - "$SPECS_PATH" "<BRD-dir>" "<the file mktemp printed>" <<'EOF'
 import json, os, stat, subprocess, sys, unicodedata
 specs, brd, out = (os.fsencode(a) for a in sys.argv[1:4])
 BIDI = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029")  # addressing section 3's printable value: no Cc, no U+2028 or U+2029, no bidirectional control

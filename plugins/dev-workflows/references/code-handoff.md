@@ -429,7 +429,7 @@ Wherever the agent's own text says to revert, run this script once, with `bash`,
 
 **Where `/fix`'s orchestrator runs it**, for its run's one unit (§6): once, on the revert answer of either of its *When a fix is not small* stops, `<repo>` replaced with the top level of the repository it fixed and `<pre_edit_tree>` with the `pre_edit_tree` it recorded before its first edit. It reads the script's output as *What the agent returns* below says an agent does, and names it in its report, not in a return: the `reverted_from:` line, every reverted path, and every `REVERT-FAILED: ` line verbatim. It commits nothing on either stop, so a `REVERT-FAILED: ` line means that part of its change is still uncommitted in the tree, and the report says so, naming each such path.
 
-Where your session names a scratchpad directory that exists, also write the script's `i=$(command mktemp -t dw-index-XXXXXX)` as `i=$(TMPDIR='<that directory>' command mktemp -t dw-index-XXXXXX)`, so its index copy lands there — the assignment goes before `command`, never between `command` and `mktemp`, where the shell reads it as a program name and the revert fails.
+Where your session names a scratchpad directory that exists, also write the script's `i=$(command mktemp -t dw-index-XXXXXX)` as `i=$(command mktemp '<that directory>/dw-index-XXXXXX')`, so its index copy lands there.
 
     repo='<repo>' pre='<pre_edit_tree>'
     fail() { printf 'REVERT-FAILED: %s\n' "$*"; }

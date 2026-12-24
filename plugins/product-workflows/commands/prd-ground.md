@@ -850,7 +850,7 @@ behaviour, not the behaviour.
     share an id form, each of them takes, after its id form, `_` and the first six hex digits of
     the SHA-256 of the name as it stands — a frame set's being a name *The frame sets on disk*
     (Phase 5) has passed, since no id names a refused set:
-    `python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:6])' '<the name>'`.
+    `python3 -I -X utf8 -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:6])' '<the name>'`.
     So the two never share a dispatch id, a result file or a frame set's listing, whichever comes
     first and in every session; a name with no twin keeps its id form as it is. The count above and
     every id below use the id form so settled. Two names typed for repositories with one id form
@@ -917,7 +917,7 @@ behaviour, not the behaviour.
       time. Read the record fact `phase8` names — a path relative to the run folder,
       `<folder>/scratch/phase8.json` (Phase 8, *The record*), its index — then test each part the
       index names, one at a time, reading none of it into the conversation: `test -f "<folder>/<its path>"`,
-      `missing` where it fails, then `python3 -c 'import json, sys; sys.exit(0 if isinstance(json.load(open(sys.argv[1], encoding="utf-8")), dict) else 1)' "<folder>/<its path>"`,
+      `missing` where it fails, then `python3 -I -X utf8 -c 'import json, sys; sys.exit(0 if isinstance(json.load(open(sys.argv[1], encoding="utf-8")), dict) else 1)' "<folder>/<its path>"`,
       which tests no field's value, only that the file is one JSON object, any exit but 0 saying it
       is `not one JSON object`. Hold the index alone, and go on at Phase 9 — or
       at Phase 10 where `effect <folder> p9-handoff state` reads `done`, Phase 9's `Phase handoff:`
@@ -1691,7 +1691,7 @@ saved result, a part or a state file whose file it can no longer read, as the se
 it. A shell tool that reads a
 saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
 line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
-`python3 -c` testing a verdict, an outcome or a claim id. The one other use is Phase 0 step 10's test
+inline Python testing a verdict, an outcome or a claim id. The one other use is Phase 0 step 10's test
 that each part of Phase 8's record is one JSON object, a parse that tests no field's value and
 decides nothing a field says. Every decision is the orchestrator's own reading. The steps:
 
@@ -2240,7 +2240,7 @@ wherever Phase 6, 7 or 8 applies it, and Phase 8's census and held-image test; s
 subdirectories and tests each name itself, so no command is built from a name it has not passed:
 
 ```bash
-python3 -I - "<BRD-dir>" sets <<'EOF'
+python3 -I -X utf8 - "<BRD-dir>" sets <<'EOF'
 import hashlib, os, stat, sys, unicodedata
 FRAME = (b".png", b".jpg", b".jpeg", b".gif", b".svg", b".webp")  # workflows-core:grounding-format §6.2 step 1's frame extensions
 def ok(name):  # workflows-core:addressing §2's class, on a name's bytes read as UTF-8
