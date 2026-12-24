@@ -20,9 +20,9 @@ the branch recorded in the run's record; then §2.3's stage (an ignored declared
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
 next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
 line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, open-runs, ignored, locate and handoff,
-and where a start that is not its run's first reaches one of its moves (_before_move), as specs_git_tail.py is loaded
-only by tail and end --profile, so a copy of that script without this module still runs its primitives and every first
-start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
+and where a start that is not its run's first, or a start's replay of HEAD's branch, reaches a move
+(_moving_question), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without
+this module still runs its primitives and every first start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
 specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard library only.
 """
 

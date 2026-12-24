@@ -2096,12 +2096,12 @@
     "fails": "ask_end_after_reads: a read failing after the question's test ends no run's protection"
   },
   {
-    "id": "ask_midrun_ending_kept",
+    "id": "ask_continued_second",
     "group": "ask",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]",
-    "new": "                         if (full not in mine or _keys_differ(o, keys))]",
-    "fails": "ask_continued: logging-late: the answer call"
+    "old": "            elif command in ASK_EXEMPT and not ended:",
+    "new": "            elif command in ASK_EXEMPT:",
+    "fails": "ask_continued_second:"
   },
   {
     "id": "ask_continued_answer_kept",
@@ -2123,7 +2123,7 @@
     "id": "ask_continued_open_runs_files",
     "group": "ask",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if dirty and run.get(\"goes_on\") and _beside(run, head, rec[\"top\"], time.time()):",
+    "old": "    if dirty and _under(run, head):  # they may be that run's work in progress, as under a run typed mid-run (above)",
     "new": "    if False:",
     "fails": "ask_continued: stale: the call that goes on"
   },
@@ -2134,6 +2134,22 @@
     "old": "    if stage == \"flush\" and not timed_out:  # the one replay that moves the checkout, in a call of its own",
     "new": "    if False:",
     "fails": "ask_replay_call: a replay handed over"
+  },
+  {
+    "id": "ask_continued_flush_again",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                run[\"rec\"][\"stage\"] = \"flush\"",
+    "new": "                pass",
+    "fails": "ask_continued: stale: the answer call"
+  },
+  {
+    "id": "ask_continued_g1",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                            rec[\"stay\"] if _stayed_on(rec, head) else None, _under(run, head),",
+    "new": "                            rec[\"stay\"] if _stayed_on(rec, head) else None, rec.get(\"midrun\"),",
+    "fails": "ask_continued_g1:"
   },
   {
     "id": "ask_continued_first",
@@ -2147,8 +2163,8 @@
     "id": "ask_continued_stale_typed_midrun",
     "group": "ask",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            elif command in ASK_EXEMPT:",
-    "new": "            else:",
+    "old": "            elif command in ASK_EXEMPT and not ended:",
+    "new": "            elif not ended:",
     "fails": "ask_continued: stale: the call that goes on"
   },
   {

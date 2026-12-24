@@ -16084,8 +16084,8 @@ def selftest(groups=None):
         # and is still never typed mid-run under a run opened since; late and logging-late: the same two, answered 20
         # minutes after the question, so the answer call's preflight runs afresh and stops at its budget before the move,
         # the answer kept past that stop; remade and logging-remade: the skill's remake of a first start the harness
-        # stopped, which names no --started, nor do its answer call and the call made again. /feedback's own file,
-        # uncommitted, is in no commit before the answer
+        # stopped, which names no --started: made again as it was, it finds its record, and its answer call names it.
+        # /feedback's own file, uncommitted, is in no commit before the answer, and on the branch it was written on after
         def saved_long_ago(env, command):
             """The record of <command>'s run, as it stands, saved 20 minutes ago: past resumable's 15."""
             with in_env(env):
@@ -16144,11 +16144,14 @@ def selftest(groups=None):
                                            "<the move>": lines.fill("ask.rerun.b4", {"<target>": SPEC})})
             ask = asked.get("ask") or {}
             answer = ((ask.get("on") or {}).get("1") or {}).get("run") or "false"
+            words = shlex.split(going_on)
+            if kind.endswith("remade"):
+                words[words.index("--resume"):words.index("--resume")] = ["--started", asked.get("started") or ""]
             check(stopped and asked.get("_rc") == 0 and asked.get("error") is None and asked.get("next") is None
                   and ask.get("kind") == "moving" and [x.get("started") for x in ask.get("runs") or []] == [fb]
                   and ask.get("choices") == MOVING_CHOICES
                   and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
-                  and shlex.split(answer) == shlex.split(going_on) + ["--ended", fb]
+                  and shlex.split(answer) == words + ["--ended", fb]
                   and again.get("ask") == ask and standing(r) == before and r.git("ls-files", "--others", "--", MINE) == MINE
                   and (record(env, "/feedback") or {}).get("protects") is True,
                   "ask_continued: %s: the call that goes on with a start asks before the move left, and again while that "
@@ -16160,6 +16163,7 @@ def selftest(groups=None):
             fb_rec = record(env, "/feedback") or {}
             check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
                   and answered.get("next") is None and on_branch(r) == "main"
+                  and r.git("ls-tree", "--name-only", SPEC, "--", MINE) == MINE and not r.git("status", "--porcelain")
                   and answered.get("b4_left") == SPEC and answered.get("stay") is None and answered.get("midrun") is None
                   and fb_rec.get("protects") is False
                   and (fb_rec.get("ask_ended_by") or {}).get("command") == command,
@@ -16169,6 +16173,42 @@ def selftest(groups=None):
         for cont_kind in ("rerun", "first", "replay", "logging", "stale", "late", "logging-late", "remade",
                           "logging-remade"):
             case("ask_continued_" + cont_kind, lambda k=cont_kind: continued(k))
+
+        # ask_continued_second: a logging command's question answered 20 minutes later, a second run opened since: the
+        # answer call asks about that one, never typed mid-run under the run just called finished; and G1, on a
+        # continuation made that late, takes its mid-run form, naming no command
+        def second_since():
+            r, env = aworld("ask-cont-second")
+            spec_branch(r)
+            age(r)
+            going_on = (start_(env, "/prompt", "--budget", "0").get("next") or {}).get("run") or "false"
+            start_(env, "/feedback")
+            fb = backdate(env, "/feedback", 60)
+            ask = shell(going_on, env).get("ask") or {}
+            second = start_(env, "/diagnose-session").get("started")
+            saved_long_ago(env, "/prompt")
+            before = standing(r)
+            got = shell(((ask.get("on") or {}).get("1") or {}).get("run") or "false", env)
+            ask = got.get("ask") or {}
+            answer = shlex.split(((ask.get("on") or {}).get("1") or {}).get("run") or "false")
+            check([x.get("command") for x in ask.get("runs") or []] == ["/diagnose-session"]
+                  and answer[-4:] == ["--ended", fb, "--ended", second] and got.get("midrun") is None
+                  and standing(r) == before,
+                  "ask_continued_second: a late answer asks about the run opened since, and stays under none (%r)" % got)
+            r, env = aworld("ask-cont-g1")
+            spec_branch(r)
+            age(r)
+            going_on = (start_(env, "/specify", "--key", "ACME-2", "--budget", "0").get("next") or {}).get("run")
+            start_(env, "/feedback")
+            saved_long_ago(env, "/specify")
+            r.write("README.md", "the user's own\n")
+            printed = shell(going_on or "false", env).get("print") or []
+            block = next((p for p in printed if "README.md" in p), "")
+            midrun = lines.fill("g1.midrun.if_ignored", {"<command>": "/feedback", "<branch>": SPEC, "<keys>": None})
+            check(midrun in block and "git -C" not in block,
+                  "ask_continued_g1: beside an open run G1 takes its mid-run form, naming no command (%r)" % printed)
+
+        case("ask_continued_second", second_since)
 
         # ask_replay_call: the replay of HEAD's branch is a call of its own, so a run typed since the call that handed
         # it over is asked about by the replay itself; the answer goes back through the start, which hands it over again
