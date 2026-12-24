@@ -1,6 +1,6 @@
 # /prose-style-refresh
 
-Regenerates your organization's overlay from the style-guide source you configure — a set of web pages, a git repository, or a local directory — distilled into the same eight files the baseline has. It never writes into the shipped baseline, and it knows no style guide of its own.
+Regenerates your organization's overlay from the style-guide source you configure — a set of web pages, a git repository, or a local directory — distilled into the same eight files the baseline has. It never drops a rule of your overlay without asking, never writes into the shipped baseline, and knows no style guide of its own.
 
 ## Who runs it
 
@@ -18,7 +18,7 @@ You do, by typing it, whenever your style guide changes; it is typed-only. The t
 | `--source <url>` | A web page to read this time, in place of `source.yml`; may be repeated |
 | `--from <path>` | A local directory or file to read this time, in place of `source.yml` |
 | `--rules <path>` | The overlay directory to write, in place of the discovered one |
-| `--dry-run` | Print what would change, and write nothing: it neither creates the overlay directory nor offers to save `source.yml` |
+| `--dry-run` | Print what would change and which rules it would ask about, and write nothing: it neither creates the overlay directory nor offers to save `source.yml` |
 
 ## What it needs
 
@@ -45,11 +45,23 @@ targets: [terminology, word-list]  # optional; all eight when omitted
 mode: layer                        # optional; `replace` marks every file written to replace its baseline file
 ```
 
-Several sources are read in order and merged, a later one winning on a conflict. The page keys are the eight baseline file names, listed in [References](../reference/references.md). Under `replace`, no file is written for a subject your sources do not cover, so the baseline's rules for it stay in force.
+Several sources are read in order and merged, a later one winning on a conflict. The page keys are the eight baseline file names, listed in [References](../reference/references.md). A page is a source of the file it is listed under, and any other source, `--source` and `--from` included, is a source of every file. **A file is written only where every source of it was read and at least one of them states a rule for it.** Any other file of yours stays as it is, and under `replace` the baseline's rules for a subject without a file stay in force.
+
+## The rules your sources do not state
+
+A rule you wrote by hand, or one your style guide no longer states, is in your overlay and not in what the run read. Where a file it writes would lose any — a rule, a term, an entry under `## Allowed` that a source contradicts, or a `replace` marker while `source.yml` sets no `mode` — it lists them by file and asks once, before it writes anything:
+
+| Answer | What happens |
+|---|---|
+| *Keep them* (recommended) | They stay in the refreshed files |
+| *Remove them* | They are dropped from the refreshed files |
+| *Write nothing* | Every rule file stays as it was |
+
+You can also type which to keep and which to remove; one you do not name is kept. A rule your sources state differently is no loss: it is changed, and the report lists it.
 
 ## What it produces
 
-The overlay files, written into the overlay directory — a file that would come out identical is left untouched — and a report, per file, of the rules and terms added, changed and removed and of any source that failed and was skipped — under `replace`, also of the baseline rules each file switches off — closing with the resolved source, overlay and baseline paths. **The shipped baseline is never a write target**: a `--rules` path inside the installed plugin is refused, since anything written there is lost on the next update.
+The overlay files, written into the overlay directory — a file that would come out identical is left untouched — and a report, per file, of the rules and terms added, changed, removed and kept though no source states them, of each file left as it was and why, and of any source that failed — under `replace`, also of the baseline rules each file switches off — closing with the resolved source, overlay and baseline paths. **The shipped baseline is never a write target**: a `--rules` path inside the installed plugin is refused, since anything written there is lost on the next update.
 
 ## See also
 

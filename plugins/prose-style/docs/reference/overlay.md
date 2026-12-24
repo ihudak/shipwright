@@ -115,4 +115,4 @@ Note what the `replace` marker cost: the baseline's heading, number, date, acron
 
 ## Sharing and refreshing an overlay
 
-Put the rules directory somewhere central and point [`$PROSE_STYLE_PATH`](environment.md) at it; a repository's own `.prose-style/rules/` still wins, so a team can keep a house style everywhere and let one repository diverge. [`/prose-style-refresh`](../commands/prose-style-refresh.md) regenerates the overlay from your style guide's own source.
+Put the rules directory somewhere central and point [`$PROSE_STYLE_PATH`](environment.md) at it; a repository's own `.prose-style/rules/` still wins, so a team can keep a house style everywhere and let one repository diverge. [`/prose-style-refresh`](../commands/prose-style-refresh.md) regenerates the overlay from your style guide's own source, and asks before it drops a rule of yours that the source does not state.
