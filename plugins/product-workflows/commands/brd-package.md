@@ -588,8 +588,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    names work that is still ours, and packaging around one asks the customer to approve a position
    the delivery team has not finished taking.
 
-7a. **Ask before shipping a code-defect log a reconciliation flagged.** Only where the folder holds
-   `code-defect-log.md`. A reconciliation of any slice under the parent, or of a slice under another
+7a. **Ask before shipping what the team has still to answer.** A flagged code defect, only where the folder holds `code-defect-log.md`; and two things this slice's own records and register say, whether it does or not: a finding the customer's review disputes and nothing has answered (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7), and a requirement they want and we do not build whose latest word no counted round record (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8) answers (*Part 6 — Review scope*), its row read off the ledger's landed copy, as step 8a settles it: `<default-ref>`'s, by that step's `show`, or the folder's own on a specs tree that is no git repository. **On the first**, a reconciliation of any slice under the parent, or of a slice under another
    parent that this slice's `depends-on:` names, can find one of this log's
    entries stale, and this slice's own can find the customer's review disputing one. Either sends the
    entry to a human — a reconciliation may write no field of one — and that flag reaches
@@ -630,13 +629,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
    folders, and run no `require-on-main` on them**, as `/brd-interview` reads them: in the flow the
    route runs, each was merged before this command runs and the two reads agree, and where they do
    not — a `/brd-reconcile` handoff declined — the record in the folder is the one that carries the
-   flag. **Every `<record>` this step prints**, and the Final report's *Flagged code defects shipped*
-   line, names a record as §7 spells one: by its path relative to the parent's folder where it lies
+   flag. **Every `<record>` this step prints**, and the Final report's *Shipped unanswered* line, names a record as §7 spells one: by its path relative to the parent's folder where it lies
    under this slice's parent, and relative to `$SPECS_PATH/specifications/` where it lies under
    another.
    - **A record that exists and cannot be read** → stop, since the flags it would carry are
      undecidable:
-     `BRD_PACKAGE_RECONCILIATION_UNREADABLE: <BRD-KEY>'s code-defect flags cannot be decided — <path> exists and cannot be read. Repair or restore it, then re-run.`
+     `BRD_PACKAGE_RECONCILIATION_UNREADABLE: what a reconciliation left for the team on <BRD-KEY> cannot be decided — <path> exists and cannot be read. Repair or restore it, then re-run.`
    - **A `depends-on:` key that resolves `absent` or `invalid`** adds no record (§7): print it as
      `depends-on key adds no record: <KEY> (<status>)` and go on — the *Resolve prerequisites and
      their packages* phase meets the same key again. **One that resolves `ambiguous`** stops the run
@@ -644,27 +642,22 @@ cannot review, and they will not tell you that — they will review it anyway, b
      resolves `misnamed` with its stop on a folder's name, naming none.
    - **A hit on this log whose `<entry>` names no id the log holds** flags nothing (§7): print it as
      `hit names no entry of this log: <record> › <the hit's line>` and go on.
-   - **No unanswered flag** → print nothing more for this step, and go on.
-   - **Otherwise** print each unanswered flag, one line each,
-     `[CDF#n] — <record> › <what was found>`, the record named as above and the hit's
-     `<what was found>` slot, and then ask, once for the whole set:
+   - **Nothing unanswered** → print nothing more for this step, and go on.
+   - **Otherwise** print each, one line each — `[CDF#n] — <record> › <what was found>`, the record named as above and the hit's
+     `<what was found>` slot; `[CG#n] — <record> › <their words>`, or a `[DG#n]` so; and `[BR#n] — <their words>` — and then ask, once for the whole set:
 
      ```
-     choices: ["Stop — re-disposition them first with /product-workflows:brd-interview <BRD-KEY> (Recommended)", "Ship anyway — name them in the Final report"]
+     choices: ["Stop — answer them first with /product-workflows:brd-interview <BRD-KEY> (Recommended)", "Ship anyway — name them in the Final report"]
      ```
 
      **Stop** → stop; nothing has been written, so there is nothing to hand off:
-     `BRD_PACKAGE_FLAGGED_DEFECTS: <BRD-KEY>'s code-defect log holds <n> flag(s) a reconciliation raised that no interview round has answered — run '/product-workflows:brd-interview <BRD-KEY>', which opens a round for them where every round is closed, merge its handoff, then re-run this command.`
-     **Ship anyway** → carry the flags to the Final report's *Flagged code defects shipped* line and
-     go on. The answer is not recorded anywhere: the next run of this command reads the records
-     again and asks again while a flag stays unanswered, since this command writes neither the log
+     `BRD_PACKAGE_FLAGGED_DEFECTS: <BRD-KEY> holds <n> point(s) that a reconciliation left for the team and no interview round has answered — run '/product-workflows:brd-interview <BRD-KEY>', which opens a round for them where every round is closed, merge its handoff, then re-run this command.`
+     **Ship anyway** → carry them to the Final report's *Shipped unanswered* line and go on. The answer is not recorded anywhere: the next run of this command reads the records again and asks again while one stays unanswered, since this command writes neither the log
      nor a round record. **Nothing about a flag reaches the customer** — not the prompt, the delivery
-     note or the bundle (*How nothing plugin-internal reaches the customer*); the log ships as it
-     stands.
+     note or the bundle (*How nothing plugin-internal reaches the customer*); the log ships as it stands, and a requirement unanswered is listed as waiting for our answer (*Part 6 — Review scope*).
 
    **Unlike step 6, this step sends the operator to `/brd-interview`**, and its reason does not
-   apply here: an unanswered flag is itself what makes that command's *Resolve the round* phase open
-   a round, so the run it names puts the flag rather than taking the no-new-round path.
+   apply here: what is unanswered here is itself what makes that command's *Resolve the round* phase open a round, so the run it names puts it rather than taking the no-new-round path.
 
 8. **Gate on there being something to review — and report it as a finished state, not a missing
    step.** A package with **no** `[C]` question, **no** open `[AS#n]`, and **no** `[VD#n]` in the
@@ -729,8 +722,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    from here on — step 9's and step 10's, the self-review's (Phase 3 passes it these copies' paths),
    the tier's (Phase 5), the prompt's (Phase 6), Phase 8's rendered copy and the final report's — is
    of the file's landed copy, which this step settles, never of the working copy**, and one with no
-   landed copy is read nowhere and shipped nowhere. The reads before this step are of the folder's
-   own files, by design: step 5b's test of which of them the folder holds, which says what kind of
+   landed copy is read nowhere and shipped nowhere. The reads before this step are of the folder's own files, by design, save step 7a's of the ledger, which is of this copy: step 5b's test of which of them the folder holds, which says what kind of
    folder this is, and step 5c's orphan-row test, which refuses a torn write in the working tree
    before any gate's remedy can land it.
    **On a specs tree that is no git repository** there is no other copy: each of the five the folder
@@ -1036,7 +1028,7 @@ mechanically by the field rather than by reading — which is the whole point of
 
 **Work out what the customer has settled first**, by *Part 6 — Review scope*'s rules (*Render the
 customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled or
-put as corrected, which the dispatch passes as `settled`, and each that waits for our answer. Part 6
+put as corrected, which the dispatch passes as `settled`, and each that waits for our answer or that we will still not build, which is no entry of it. Part 6
 renders this result and works out no second one.
 
 Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus chain
@@ -1446,8 +1438,8 @@ so does each part's own text below.
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document `bundle-packaging.md` §1.1 admits **except the rendered prompt itself** — §1.1's first row, which is the document the reviewer is reading and not one it sends them to — each by the bundled filename *Assemble the bundle* rule 1 gives it. The manifest still lists the prompt, because it maps what the bundle carries, and does not list itself; the two therefore differ by exactly those two entries, by design. **No check reaches that difference** — `bundle-packaging.md` §7's relation 1 is scoped to parts restated from identified records and relation 2 compares the manifest with the bundle, so neither compares this part with the manifest — which is why the rule is written here rather than left for a gate to catch |
 | 4 | Code baselines and the verification procedure | `grounding/baselines.md`, with the three commands written out |
 | 5 | The single most important claim to verify first | the register, the findings and the held `[C]` entries, by the rule below |
-| 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, every `in-scope` `[CDF#n]`, and, for what the customer has settled, this slice's reconciliation records with `decisions.md`, the question set and the parent's defect log |
-| 7 | The decisions the customer must make | `workflows-core:question-budget` §13's customer block, `interview/customer-questions.md` with each held `[C]`'s proposal from its round record, every open `[AS#n]`, every `escalated-to-customer` `[SR#n]`, and, from this slice's reconciliation records with `decisions.md`, each decision of ours they rejected that we have decided again since |
+| 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, every `in-scope` `[CDF#n]`, and, for what the customer has settled, this slice's reconciliation records with `decisions.md`, the question set and the parent's defect log, and, for our answers to what they asked, its round records |
+| 7 | The decisions the customer must make | `workflows-core:question-budget` §13's customer block, `interview/customer-questions.md` with each held `[C]`'s proposal from its round record, every open `[AS#n]`, every `escalated-to-customer` `[SR#n]`, and, from this slice's reconciliation records with `decisions.md`, each decision of ours they rejected that we have decided again since, and, with the round records, each finding they disputed that we have answered |
 | 8 | What could still move | the prerequisites resolved above, every live `conditional_on` position, a `[VD#n]` or a `[CD#n]`, and open `conditional_on` assumption (D20), every live position applied from another BRD's decision (`applied_from`), and every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its name, and the inlined schema | the D13 rule, the `Package reviewed` line, and `render-schema` below |
@@ -1490,17 +1482,12 @@ as an empty part does. **Whatever a part carries after one of these lists goes u
 sub-heading of its own** — part 9's accepted-risk findings among them — because a list runs to the
 next heading of its level or higher, and a record rendered as a `####` heading must not end it.
 
-**Seven more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements waiting
-for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question
-sub-headings and its `Decisions of ours you did not accept, and what we have decided since`, which come before
-its `Open assumptions` list (*Part 7 — the decisions the customer must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
+**Eight more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements waiting
+for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question sub-headings, its `Decisions of ours you did not accept, and what we have decided since` and its `Findings you disputed, and our answer`, which come before its `Open assumptions` list (*Part 7 — the decisions the customer must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
 its `Positions and assumptions that could still move` list (*Part 8 — what could still move*). A
-question carries no minted identifier, so there is no record set to compare its list with, and part 6's
-two lists, the rejected decisions' and the applied positions' are outside the closed scope relation 1 opens
+question carries no minted identifier, so there is no record set to compare its list with, and part 6's two lists, the rejected decisions', the disputed findings' and the applied positions' are outside the closed scope relation 1 opens
 with (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §7.2). Each keeps its sub-heading where it
-has nothing to list, and says `None` and why, as the six above do, save part 6's two and the rejected
-decisions', which are left out: before a first review the customer has settled and rejected nothing, and
-nothing waits.
+has nothing to list, and says `None` and why, as the six above do, save part 6's two, the rejected decisions' and the disputed findings', which are left out: before a first review the customer has settled, rejected and disputed nothing, and nothing waits.
 
 **Part 1 — Setup.** States, in this order: the one-line capability set the prompt assumes — *this
 prompt assumes an agent that can read files in a folder and search for a file by name; the pin check
@@ -1577,23 +1564,21 @@ claims, never an orphan row:
 
 **Each is listed only while it is their latest word on whether the requirement is built**: the latest, by
 pass, of the `decided` records that say so, named against it on a `- **Frozen:**` line or given to a
-question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be
-built after all, it is not listed: it waits for our answer (next). Where records of a drop or a deferral
+question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be built after all, it is not listed: it waits for our answer, or stands with it (next). Where records of a drop or a deferral
 are on file and none reads `decided`, it is put as any requirement in scope.
 
 **A requirement they want and we do not build waits for our answer, and is not asked about.** Its row
-reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the
-inventory words it or as they correct it. It stands under a sub-heading of its own,
+reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the inventory words it or as they correct it, and no counted round record answers it. It stands under a sub-heading of its own,
 `### 6.<n> Requirements waiting for our answer`, left out where there is none:
 `[BR#6] — you asked for this on 12 October 2026: "<their words>"`. The list closes on one fixed line:
 *You asked for these, and we have still to answer you, so they need no row in your section 4; where you
 want to say more of one of them, give it a row marked* `corrected` *that says so.*
 
-**This command asks nobody for that answer.** Which row is built is a person's call, and
-`/product-workflows:brd-reconcile` names it as one (*what still needs a human*). Once the row reads
-`covered-here`, set by a person or put back, the requirement is in scope, and where their word undid a
+**`/product-workflows:brd-interview` puts it to the team.** Once the row reads `covered-here` the requirement is in scope, and where their word undid a
 rejection, a drop or a deferral, its line says so in each package:
 `[BR#6] — in scope, as you asked on 12 October 2026: <its text>`.
+
+**Once we have answered `still not built`, it is put to them with our reason, and they are asked for their word**, in the scope statement, each on a line of its own, as one this package will not build: `[BR#6] — you asked for this on 12 October 2026: "<their words>". We will still not build it: <our reason>`, and beneath it one fixed line: *This is what we have decided, and the requirements document (PRD) for this part waits for your word on it. In your section 4, write* `confirmed` *if you agree that it is not built, or* `corrected` *if you still want it, and why.* The answer is the `[VD#n]` of the last counted round-record question whose `- **Answers the customer:**` line names their latest word, and our reason is what its `argumentation` says. No question stands beside it. Each package says so until they have answered: their silence is no agreement. One answered `build it` whose row does not read `covered-here` yet still waits, and the Final report names the row.
 
 **A requirement they corrected stays in scope and is put as corrected**: a row that is none of the
 above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
@@ -1604,8 +1589,7 @@ them where there are several, with "as you corrected it on <date>" and, for the 
 **Where each stands.** The two sub-headings come after `Code defects we will repair`, the one on what
 the customer has settled last, and each holds its list and one fixed line, nothing else. The settled
 list's is: *Your earlier answers settle these, so they need no row in your section 4; where you want one
-of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as
-corrected and one in scope as they asked stand in the scope statement, before the sub-headings, each on a line
+of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, one in scope as they asked and one we will still not build stand in the scope statement, before the sub-headings, each on a line
 of its own that opens with its id.
 
 **The record, its date and its words.** The record is the first that reads `decided` of the one the row
@@ -1631,9 +1615,7 @@ date is off the heading of the latest pass that names it, it quotes nothing, and
 about it is still held, its line reads
 `[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.
 
-**Check their words before they are rendered.** Write what this part, and part 7's list of the decisions
-they rejected, quote of theirs, their words and a contract document's title and version, each under a
-`## BR#<n>` or `## VD#<n>` heading, to a file in a directory of its
+**Check their words before they are rendered.** Write what this part, and part 7's lists of the decisions they rejected and the findings they disputed, quote of theirs, their words and a contract document's title and version, each under a `## BR#<n>`, `## VD#<n>`, `## CG#<n>` or `## DG#<n>` heading, to a file in a directory of its
 own (`command mktemp -d -t brd-package-words-XXXXXX`), run *The adversarial self-review*'s
 `bundle-scan.py findings` call over it with the same arguments, and remove the directory. Where a hit is
 one the citation check would report, its `why` being no class of
@@ -1682,7 +1664,7 @@ freshest attention on the claim carrying the most weight, and a list spends it o
 **Part 7's four sources, and why the last two are admissible.** The design fixes that every item here is
 traceable to a `[C]` question or an open `[AS#n]`. An `escalated-to-customer` `[SR#n]` is traceable in
 the same way — to a recorded, identified finding in this run's own self-review, which the customer
-can cite back — and so is a decision of ours they rejected, to their own confirmed word; and part 7 is the only part that asks the customer to decide anything, so a
+can cite back — and so is a decision of ours they rejected, to their own confirmed word; what part 7 tells them of a finding they disputed asks nothing (below); and part 7 is the only part that asks the customer to decide anything, so a
 disposition whose whole meaning is *ask them* has nowhere else to go. **This command mints no `[C]`
 identifier and writes nothing into the interview's question set**: tagging a question is
 `/brd-interview`'s discipline, and a package that raised `[C]` questions of its own would put a
@@ -1734,8 +1716,7 @@ part governs: a proposed answer the file shows and this part does not put is wit
 question is put as it stands here.*
 
 **Then the held `[C]`s, under three sub-headings in this order**, each question under them in round
-order, then position order, and after them, numbered on, the decisions of ours they rejected (below),
-where there are any, the `Open assumptions` list, then the escalated findings under a sub-heading of
+order, then position order, and after them, numbered on, the decisions of ours they rejected and the findings they disputed (both below), where there are any, the `Open assumptions` list, then the escalated findings under a sub-heading of
 their own:
 
 - **`### 7.1 Strategic questions`** — every held entry carrying a `- **Covers:**` line, the strategic
@@ -1796,6 +1777,8 @@ review answers, one whose prompt lists it there with its `statement` as it now r
 `It does not give you:`. Any other is put in each package until they answer it. This part alone judges what
 gives all they asked: `/product-workflows:brd-reconcile`'s hold and `/product-workflows:brd-interview` read
 the line, or its absence, in the prompt.
+
+**A finding they disputed, and we have answered, is told to them once**, under `### 7.<n> Findings you disputed, and our answer`, directly after those decisions and left out where there is none: each `[CG#n]` or `[DG#n]` an `- **Answers the customer:**` line of a counted round record names, by the last question that names it, whose `[VD#n]` reads `decided`, which they have not accepted and which is not among those decisions, and that no pass of this slice's reconciliation records is over a review of a package whose prompt lists it there with that answer. One item each, opening with the finding's id: `[CG#4] — you disputed this on 12 October 2026: "<their words>". We hold to it: <our reason>`, or `… You are right: <what holds instead>.`, either followed by `What rested on it is decided again.` where the answer reopened a record, whose `Reopened` paragraph names that `[VD#n]`. Their words are off the hit line that flagged the finding, without its opening `the customer: `, the date and the check by *Part 6 — Review scope*'s rules; our reason is what the `[VD#n]`'s `argumentation` says, and what holds instead what its `statement` says. The list closes on one fixed line: *Nothing is asked of you here. Where you still disagree, say so by its id, in your section 5, or 6 for a design finding.*
 
 **A held `[C]`'s proposal is read from its round record, never from its entry**: the last of its
 `- **Proposed answer:**` and `- **Proposal withdrawn:**` lines at the question's address in
@@ -3137,19 +3120,15 @@ disposition, with the `accepted-risk` ones listed in
 full because those are the ones the customer will read; whether a second reviewer pass ran after a
 `fixed` correction and what it added; the counts the prompt carries — `[C]` questions, and of them
 the strategic ones and those put with a proposal, open
-`[AS#n]`, `escalated-to-customer` findings, decisions of ours the customer rejected that part 7 puts back, by id, as kept or changed, positions that follow another BRD's decision, and the `[CDF#n]` counts parts 6, 8 and 11 each carry,
+`[AS#n]`, `escalated-to-customer` findings, decisions of ours the customer rejected that part 7 puts back, by id, as kept or changed, findings they disputed that part 7 answers, by id, positions that follow another BRD's decision, and the `[CDF#n]` counts parts 6, 8 and 11 each carry,
 `in-scope`, `conditional` and `out-of-scope` respectively; every proposal part 7 left out or found
 withdrawn, by its question's `<round>/<position>`, with the decision it follows and why — the
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
 question, that its planned answer stood in — plugin-internal; every requirement part 6 names as waiting
-for our answer, with the record that asks for it: to build it, a person sets its row in
-`coverage-ledger.md` to `covered-here` and lands it; where the team will not, they tell the customer,
-whose agreement in the next review settles it — plugin-internal; every requirement part 6, and every decision part 7, rendered
-without the customer's quotation, by its id, with the token that kept it out — plugin-internal
+for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
-was taken, `Flagged code defects shipped: [CDF#n] (<record> › <what was found>), …`, naming every
-flag it shipped — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
+was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
 as deferred only on questions held for the customer, by its round and position, with each question
 it waits on, as a delivery decision waiting on the customer's answers to them — plugin-internal too;
 **every prerequisite named under *what

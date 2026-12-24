@@ -1265,13 +1265,15 @@ because that is a read failure wearing the shape of a discrepancy.
   the closed list §7.1 opens with and does not name it, so a row left off that list, or named there
   that the ledger does not put out of scope, is review's to catch — as is a wrong id there, since
   §6's relation 1 discharges a qualified one rather than resolving it.
-- **The review scope part's lists of requirements the customer has settled and of those waiting for our
-  answer, and the ones it puts as corrected.** Each names a requirement this slice claims, from the
+- **The review scope part's lists of requirements the customer has settled and of those waiting for our answer, and the ones it puts as corrected or as still not built.** Each names a requirement this slice claims, from the
   ledger and from reconciliation records the bundle does not carry, so one left off, or listed against
   a record that does not say so, is review's to catch.
 - **The decisions part's list of our decisions the customer rejected and we have decided again since.** Each
   names a register record, by what reconciliation records the bundle does not carry say of it, so one left
   off, or listed as kept where it changed, is review's to catch.
+- **The decisions part's list of findings the customer disputed, with our answer.** Each names a finding of the
+  corpus, by what round and reconciliation records the bundle does not carry say of it, so one left off, or
+  told against another answer, is review's to catch.
 - **The what-could-still-move part's list of positions that follow another BRD's decision**
   (`commands/brd-package.md`'s part 8). It names records from the register the bundle carries, by
   their `applied_from`, but relation 1's closed scope does not name it, so a position left off it,
