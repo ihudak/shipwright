@@ -629,8 +629,8 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     """git <args> at <root> as _command builds it, git's own options <settings> ahead of the subcommand; its
     CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`. On macOS git
     composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
-    such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. A switch that
-    fails leaves the checkout as it was (_move_ended)."""
+    such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. What a
+    switch that failed left is put back (_move_ended)."""
     before = _move_from(root, args)
     twice = args[:1] in (("ls-tree",), ("cat-file",)) and not all(a.isascii() for a in args)
     try:
@@ -2904,7 +2904,7 @@ def fetch(root, seconds, *args, refs):
 
 
 def git_bounded(root, seconds, *args, bring=False, settings=()):
-    """_git_bounded's call; a pull that ends other than 0, at the cap or by a signal too, leaves the checkout as it was
+    """_git_bounded's call; what a pull that ended other than 0 left, at the cap or by a signal too, is put back
     (_move_ended)."""
     before = _move_from(root, args)
     try:
