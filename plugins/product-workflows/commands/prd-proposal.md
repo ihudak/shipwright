@@ -74,7 +74,7 @@ feature is described and not at all on what it costs to build. The inputs to an 
 specs tree and the profile. There is no flag to turn off, no `resolve-docs-grounding` call, and no
 `docs grounding:` line in this command's report.
 
-**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, and `PRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails in Phases 0 to 9), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the one the *Git reads* paragraph above words, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. One end keeps the route its own text names — the whole emitter tail, as a completed run takes it: Phase 0's **Stop — the proposal is current**. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop from Phase 7 on leaves what that phase and Phase 8 have written by then — `proposal.md` and the brief, each marked `draft: true` (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §4), an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 0) on a git tree; on one that is no git repository it takes them for the last version. Every end the run takes before its handoff — a stop, or the one end above — removes, before it reports, what Phase 0 made: the landed copies' directory (step 6), so no copy outlives the run, and the profile step 7 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 2 made and the hours file of Phase 6, where it still stands. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, a profile that was only brought in aside, and the run goes on through Phases 11 and 12.
+**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, and `PRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails in Phases 0 to 9), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the one the *Git reads* paragraph above words, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. One end keeps the route its own text names — the whole emitter tail, as a completed run takes it: Phase 0's **Stop — the proposal is current**. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop from Phase 7 on leaves what that phase and Phase 8 have written by then — `proposal.md` and the brief, each marked `draft: true` (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §4), an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 0). Every end the run takes before its handoff — a stop, or the one end above — removes, before it reports, what Phase 0 made: the landed copies' directory (step 6), so no copy outlives the run, and the profile step 7 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 2 made and the hours file of Phase 6, where it still stands. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, a profile that was only brought in aside, and the run goes on through Phases 11 and 12.
 
 ---
 
@@ -715,8 +715,9 @@ and §4's section 4 says so outright.
 
 ## Phase 4 — Derive the work packages
 
-**Open the anchor first**, where Phase 0 settled one: from the folder, or, where it is the default
-branch's and the file on disk is another, or gone, with
+**Open the anchor first**, where Phase 0 settled one: from the folder, or from its `revisions/` where it
+is a copy an earlier run archived, or, where it is the default branch's and the file on disk is another,
+or gone, with
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null`,
 `<path>` the folder's path relative to `$SPECS_PATH`. **Keep its ids** (§3): a package or a driver that
 is still there keeps its own, a new one takes the next number after the highest the anchor holds, one
@@ -724,9 +725,10 @@ marked `Withdrawn`, or named so in section 4's sentence at tier 1, counted, and 
 its tables as `Withdrawn` with the cause (§4.1).
 
 **Then see what moved since it was priced.** Phase 0's `check` lists each input under `changed`, `added`
-or `removed`, for the copy the default branch holds; where the anchor is the file on disk and not that
-copy, run it again with `--working-copy`, and on a specs tree that is no git repository with neither
-`--ref` nor that option. A profile this run corrected (Phase 2) is a change too. For a changed input,
+or `removed`, for the copy the default branch holds; where the anchor is a file on disk and not that
+copy, run it again with `--working-copy`, `--proposal` naming that file, in `revisions/` where it stands
+there, and on a specs tree that is no git repository with neither `--ref` nor that option. A profile
+this run corrected (Phase 2) is a change too. For a changed input,
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`
 prints it as it was priced, `<id>` standing beside its path in the anchor's record: set it beside the
 landed copy. A figure moves only where one of these changes feeds it, and that change is its cause in the
@@ -846,14 +848,16 @@ customer and not yet answered cannot vanish between the review package and the p
    **First, the corrections of an earlier version**, under `--redo` too. On a revision, the difference
    the anchor states is added to the run's own hours again (§8), which for a package nothing moved are
    the anchor's less that difference. **Where Phase 0 found a copy that is not the anchor**, on
-   *Neither* and on *None* every copy, each correction that copy states and the anchor does not is in no
-   version the customer holds now. Match it to a package by what that package holds, its requirements
+   *Neither* and on *None* every copy, an archived one that was offered (§2) among them, each correction
+   that copy states and the anchor does not is in no version the customer holds now. Match it to a
+   package by what that package holds, its requirements
    and its drivers, never by its id or its title alone, since both may be new. It is never applied
    unasked. Ask once for each package, giving its title then and now, and each difference with its
    reason and the date of its copy:
    `choices: ["Add it to these hours", "Leave it out"]`
    Where two copies state different ones for it:
-   `choices: ["Add <the difference> of <date>", "Add <the difference> of <the other date>", "Leave both out"]`
+   `choices: ["Add <the difference> of <date>", "Add <the difference> of <the other date>", "Leave both out"]`,
+   with one more such option before the last where a third copy states a third.
    Where no package fits, or more than one:
    `choices: ["Add it (you'll be prompted for the package)", "Leave it out"]`
    Added, it takes the place of any other correction of that package, never of a line that prices a
@@ -930,8 +934,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the 
 ```
 
 The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
-opened and stop with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where there is no anchor, nothing is
-archived.
+opened and stop with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2). Whichever copy was archived, see then
+whether `revisions/` held its bytes already, as §2 says. Where there is no anchor, or it is a copy an
+earlier run archived, nothing is archived.
 
 **Render §4's twenty-three-row section set, in its order.** Two sections are conditional — section 22
 renders only under `--baseline`, section 23 only on a revision (§12) — and **every other section
@@ -1006,13 +1011,14 @@ re-authored from it**, rendering §10's six-row section set. **A spine-only brie
 shorter brief** (§10): every item in its rows that the proposal carries reaches the brief, and every
 figure the brief repeats matches the proposal.
 
-**Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md` moves
+**Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md` is copied
 to `<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md` under §2's first-free rule.
 Archiving is tied to overwriting, so a run that renders no brief archives none. **It comes from where the
 anchor came from** (Phase 0): where that is the default branch's copy, the brief archived is the one that
 branch holds, written by Phase 7's command over `./<path>/proposal-brief.md`, and none where
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<the commit Phase 0 step 6's land printed>" -- "./<path>/proposal-brief.md" 2>/dev/null`
-prints nothing; and where an answer there left no anchor, the brief on disk was never sent either, and is
+prints nothing; where that is a copy an earlier run archived, §2 says which brief is its (*A brief goes
+with its proposal*); and where an answer there left no anchor, the brief on disk was never sent either, and is
 overwritten and archived nowhere. Where a prior brief is left standing beside a newly written proposal,
 **say so plainly in the final report**: that file describes an earlier proposal and not this one.
 
@@ -1175,8 +1181,9 @@ cross-reference sweep, which reads it as prose, stops nothing and never edits it
 slice's run of this command, which reads only its `priced-against` record at its next-step offer
 and stops nothing.)
 `proposal-brief.md` and the archived revisions are themselves classed **unread** in §4.0's own table
-— no later run reads either (`proposal-reviewer` reads the brief inside this run, which is no
-handoff read) — but they travel in the same `deliverable_paths` set, and §4.0's strongest-class rule
+— no later run reads either once it is handed off, an archive only where the default branch holds none
+of it (§2), and `proposal-reviewer` reads the brief inside this run, which is no handoff read — but
+they travel in the same `deliverable_paths` set, and §4.0's strongest-class rule
 gives one handoff one array carrying the strongest class in the set. That set holds a gated path, so
 the **gated — stopping** array above is the one presented — named by its half rather than as "the
 gated array", which since §4.1's split identifies two (§5 rule 4).
@@ -1186,10 +1193,10 @@ On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:re
 `feature_folder` as resolved in Phase 0, `deliverable_paths` = `proposal.md`, `proposal-brief.md` where
 this run rendered one, `.dev-workflows/proposal-profile.yml` (Phase 2 — repo-relative, outside the
 folder, and declared on every run, since §2.3 stages it only where it is not already on the branch
-unchanged), and, on a revision, the archived prior under `revisions/` at the name §2's
-first-free rule actually wrote — `<KEY>_proposal_<YYYYMMDD>.md`, or the first free `-2`, `-3` form
-where that was taken — and the brief archived beside it, where one was, at the name the same rule
-wrote for it — and, on any run, a revision or not, a brief Phase 8 archived that stood without a
+unchanged), and, on a revision, the archived prior under `revisions/` at the name `revision_of:` gives,
+whichever run wrote it (§2) — `<KEY>_proposal_<YYYYMMDD>.md`, or the first free `-2`, `-3` form
+where that was taken — and the brief archived beside it, where one was, at its own name there — and, on
+any run, a revision or not, a brief Phase 8 archived that stood without a
 `proposal.md` (Phase 0), at the name that rule wrote for it — `title: <KEY> Effort proposal <YYYYMMDD>`, `inputs_read` = the files Phase 0 step 3's *Record what the run reads* noted, and `body_facts` = the readiness tier and what
 capped it; the `[WP#n]` count and the total expected hours with its range; the count of packages graded
 Low and how many carry a declared re-estimate gate; the `proposal-reviewer` verdict with its version line and every finding left open (`workflows-core:escalation-rules`, *A recorded verdict names the version it was taken against*); and whether a rationale brief was rendered. Emit its §4.1 outcome line in the final report.
@@ -1404,7 +1411,8 @@ confirmed and every one rejected, by source; whether a naive baseline was comput
 what it came to; every live requirement section 20 names as not priced, with its reason, and each the operator had priced, with its hours and package; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was
-a revision, the archived paths, which copy was the anchor and whether the operator named it,
+a revision, the archived paths, which copy was the anchor and whether the operator named it, each file
+earlier runs left in `revisions/` that no run hands off (§2),
 and whether `--redo` was given; **the `priced-against` record** — stamped, and every input Phase 7's `check` found moved during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the `--baseline` path where
 one was given, cited as the operator gave it; the profile's `engagement_model` and whether the profile
 was read back, corrected, re-grilled, or grilled because there was none, and where Phase 0 step 7 brought

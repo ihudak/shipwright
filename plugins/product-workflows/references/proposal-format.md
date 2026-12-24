@@ -13,7 +13,8 @@ rules a reviewer checks, in §14 what an umbrella run adds over a slice's own pr
 proposal is `commands/brd-proposal.md`, which rolls each slice's into the umbrella; no command of
 the build ladder opens one at all. The other targeted readers open only their own folder's:
 `commands/prd-proposal.md` and `commands/brd-proposal.md` each open the canonical `proposal.md` a
-prior run of theirs left there — §8's stability anchor, read in Phase 4 by `/prd-proposal` and in Phase 6 by
+prior run of theirs left there, or the copy before it that such a run archived and never handed off
+(§2) — §8's stability anchor, read in Phase 4 by `/prd-proposal` and in Phase 6 by
 `/brd-proposal`, and archived only in the `proposal.md`-authoring phase, **Phase 7 in `/prd-proposal`
 and Phase 8 in `/brd-proposal`** (the two do not share the number: `/prd-proposal`'s Phase 8 authors the
 *brief*), which is what lets §12's changelog name the cause of every figure that moved, and each first
@@ -75,16 +76,26 @@ beside the date.** A reader is
 never handed a number without being told what grade of evidence stands behind it.
 
 **A revision archives its predecessor before overwriting it**, following the canonical-plus-archived
-convention `commands/update-prd.md` Phase 3 already establishes: the prior `proposal.md` moves to
+convention `commands/update-prd.md` Phase 3 already establishes: the prior `proposal.md` is copied to
 `<folder>/revisions/<KEY>_proposal_<YYYYMMDD>.md` and the prior `proposal-brief.md` to
-`<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md`. **Where that name is already taken by any
-file in `revisions/`**, whoever wrote it, the archive takes the first name not taken of
-`<KEY>_proposal_<YYYYMMDD>-2.md`, `-3`, and so on (the brief likewise), the suffix going before
-`.md`. The new canonical records `revision_of:` naming the archived snapshot as actually written,
-suffix included.
+`<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md`, and each stays where it is until the new one is
+written over it. **Where that name is already taken by any file in `revisions/`**, whoever wrote it, the
+archive takes the first name not taken of `<KEY>_proposal_<YYYYMMDD>-2.md`, `-3`, and so on (the brief
+likewise), the suffix going before `.md`. The new canonical records `revision_of: revisions/<name>`, the
+archived snapshot as actually written, suffix included.
+
+**Where `revisions/` holds those very bytes already**, as after a run that was cut off, that file is the
+archive, and no second one stands beside it. Once an archive is written, ask which files there hold the
+same bytes, itself among them:
+
+```bash
+find "<folder>/revisions" -type f -name '*.md' -exec cmp -s "<the archive just written>" {} \; -print
+```
+
+Where that prints another, remove the one just written, and `revision_of:` names the other.
 
 **The predecessor is the copy the customer has**, and only that one is owed a changelog (§12): the
-file on disk may be that copy, the draft of a run that was cut off, or a hand edit. Both commands
+file on disk may be that copy, the draft of a run that was cut off (§4), or a hand edit. Both commands
 settle which it is, by what `check` without `--working-copy` says of the folder's `proposal.md`
 (§15.3), and ask only where it cannot be told:
 
@@ -98,20 +109,62 @@ settle which it is, by what `check` without `--working-copy` says of the folder'
   `choices: ["The one in this checkout", "None — it was never sent"]`
 - **Neither holds one**: a first revision, and nothing is asked.
 
-On a specs tree that is no git repository the folder's `proposal.md` is the anchor, and nothing is
-asked. The question's own text gives, for each copy, its `date` and the expected hours it states, so
-that they can be told apart, and, where both are the same, the first sections in which the two differ,
-with what each says there, and says that this run overwrites the file in the checkout, which is
-archived only where the answer names it; of a slice's proposal it says, too, that a version counts
-as sent where a programme's proposal that was sent rolled it up. A typed answer is one of these, or
-the question is put again.
+**The customer may have the copy an earlier run archived**, where that run was cut off or its proposal was
+never sent. So where one of these two questions is put, and the folder's `proposal.md` names as
+`revision_of:` a file in `revisions/` that the default branch does not hold, the question offers that
+file too:
+`choices: ["The one on the default branch", "The one in this checkout", "The one an earlier run archived — revisions/<name>", "Neither — none of them was sent"]`,
+or, the default branch holding no proposal,
+`choices: ["The one in this checkout", "The one an earlier run archived — revisions/<name>", "None — none of them was sent"]`.
+The one `revision_of:` names is the only archive ever offered, never an older one beside it, so four
+options are the most there are and none has to give way. `<name>` is the last part of that line, and
+counts only where it has the form above and the file is there. The default branch holds the file where
+the second of these prints, on any of its lines, the id the first prints; where that is the line of
+`proposal.md`, the first option already stands for it:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "./<path>/revisions/<name>" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree "<commit>" -- "./<path>/proposal.md" "./<path>/revisions/" 2>/dev/null
+```
+
+`<path>` is the folder's, relative to `$SPECS_PATH`, and `<commit>` what `check` was given as `--ref`.
+Where git could not make one of the two reads, the file is offered.
+
+**On a specs tree that is no git repository** nothing says which copy was handed off. Where the folder's
+`proposal.md` names as `revision_of:` a file `revisions/` holds, ask:
+`choices: ["The one in this folder", "The one an earlier run archived — revisions/<name>", "None — none of them was sent"]`.
+Else, where it is a draft:
+`choices: ["The one in this folder", "None — it was never sent"]`.
+Any other is the anchor, and nothing is asked.
+
+The question's own text gives, for each copy, its `date`, the expected hours it states and, of a draft,
+that its run ended before its review did, so that they can be told apart, and, where date and hours are
+the same, the first sections in which the two differ, with what each says there. It says that this run
+overwrites the file in the checkout, which is archived only where the answer names it; of a slice's
+proposal it says, too, that a version counts as sent where a programme's proposal that was sent rolled
+it up. A typed answer is one of these, or the question is put again.
 
 **The copy the answer names is the anchor** (§8): its ids go on (§3), it is archived, and section 23
-renders (§12). On *Neither* and on *None* there is no anchor: the run writes a first revision,
-archives no `proposal.md` and overwrites the file. **What a person settled in a copy that is not the
-anchor is not lost with it, and never taken over unasked**: a correction or a price in a slice's
-proposal (§8), a ruling on shared work in an umbrella's (§14 rule 4). `--redo` changes none of this:
-it frees the figures (§8).
+renders (§12). **One an earlier run archived is the anchor where it stands**: it is not archived again,
+`revision_of:` names it, the handoff takes it along, and the file in the checkout is overwritten. On
+*Neither* and on *None* there is no anchor: the run writes a first revision, archives no `proposal.md`
+and overwrites the file. **What a person settled in a copy that is not the anchor is not lost with it,
+and never taken over unasked**: a correction or a price in a slice's proposal (§8), a ruling on shared
+work in an umbrella's (§14 rule 4). `--redo` changes none of this: it frees the figures (§8).
+
+**What earlier runs left in `revisions/` and this one does not hand off** the final report names, on a
+git tree: each file this prints that is not among this run's archives. No later run hands it off either,
+and a person may delete it.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>/revisions/" 2>/dev/null
+```
+
+**A brief goes with the proposal that has its `date` and its `revision_of:`.** So where the anchor is a
+copy an earlier run archived, see whose the brief in the folder is. Where it is the later
+`proposal.md`'s, it is overwritten, and the anchor's own, where it had one, stands in `revisions/`
+already and is handed off as it stands. Else that run never came to the brief, and the one in the folder
+is archived as any prior brief is.
 
 **An archived revision keeps the `priced-against` record it ended with** (§15): archiving keeps the
 bytes and re-renders nothing, so each revision still says which inputs it priced.
@@ -1016,7 +1069,7 @@ itself**, and no run enumerates the copies it reads.
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, at least one slice included, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
-| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; that umbrella once more without it, there and in Phase 6; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
+| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk; a proposal archived in `revisions/` is held to the inputs of the folder above it | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; that umbrella once more without it, there and in Phase 6; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
 | `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 0, 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
 | `coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]` | counts each requirement of the container's ledger by §14 rule 2, over the copies `land` wrote under `<dir>`, every slice there that `--excluded` does not name being included, and finds rule 1's notes, by the `prd.md` each slice's record names; prints `ledger`, `n`, `replaced`, the seven `counts`; `rows`, each with its count and reason, the stories that carry it and the packages that price them, its parts left out and its open questions; `slices`, each with its title, how many requirements count as priced in it and its `notes`; and under `undecided` each requirement a file in another form leaves open, with `why` | `/brd-proposal` Phase 6 step 1, and again where a slice is left out after it |
 

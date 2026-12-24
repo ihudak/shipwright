@@ -37,6 +37,7 @@ false while any included slice is stale -- or {"basis": "none", "reason": "no-re
 "unreadable", "detail"}. One whose frontmatter reads `draft: true`, which the run that wrote it takes out once its
 review has ended, is never current: "draft": true is then in the result, with a record or without one, and such an
 included slice stands in "stale_slices", "draft" its first reason.
+A proposal that stands in a folder named revisions, an archived one, is held to the inputs of the folder above it.
 With --ref the record read is the one the commit holds at <proposal.md>'s
 path -- "no-record" where it holds none -- and with --working-copy too the working copy's: the proposal
 a run wrote and has not handed off. With --ref and no --working-copy, where the commit holds the
@@ -1414,6 +1415,26 @@ def case_a_draft_is_never_current(tmp):
     head = _commit(specs)
     got = check(specs, umbrella, "BRD-1", ref=head, working_copy=True)
     assert (got["stale_slices"], got["unrecorded_slices"]) == ({"PRD-1-01": ["draft"]}, ["PRD-1-02"]), got
+
+
+def case_an_archived_revision_is_held_to_its_folders_inputs(tmp):
+    # proposal-format section 2: the copy the customer has can stand in revisions/ alone, and a run asks what moved since it was priced
+    for git in (True, False):
+        specs, folder = _slice(os.path.join(tmp, str(git)), git)
+        os.remove(os.path.join(folder, "grounding", "link.md"))
+        head = _commit(specs) if git else None
+        prop, _ = _stamped(tmp, specs, folder)
+        kept = os.path.join(folder, "revisions", "1-01_proposal_20261214.md")
+        shutil.copy(prop, kept)
+        _put(prop, "# A draft\n")
+        want = {"basis": "content", "current": True, "changed": [], "added": [], "removed": []}
+        assert check(specs, kept, None, ref=head, working_copy=git) == want, git
+        _put(os.path.join(folder, "prd.md"), "# PRD, changed\n")
+        head = _commit(specs) if git else None
+        assert check(specs, kept, None, ref=head, working_copy=git)["changed"] == ["prd.md"], git
+        if git:
+            got = check(specs, kept, None, ref=head)  # as the commit holds it, which since the last commit it does
+            assert got["changed"] == ["prd.md"] and got["working_copy"] == "same", got
 
 
 def case_a_slice_name_at_the_ref_is_held_to_the_class(tmp):
@@ -4520,6 +4541,12 @@ def _is_draft(text):
     return any(DRAFT_RE.fullmatch(line) for line in lines[1:end])
 
 
+def _priced_folder(proposal):
+    """The folder whose inputs a proposal priced: its own, or, of a revision archived there, the one above revisions/."""
+    folder = os.path.dirname(proposal)
+    return os.path.dirname(folder) if os.path.basename(folder) == "revisions" else folder
+
+
 def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
     """The proposal's working copy against the commit's, by phase-handoff section 3.2's worktree test:
     "same" where it is the commit's; "current" where it differs and its own record reads current at the
@@ -4533,7 +4560,7 @@ def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
     if _plain_file(proposal):
         try:
             mine = _read(proposal)
-            own = _check_text(specs, os.path.dirname(proposal), mine, brd_key, commit)
+            own = _check_text(specs, _priced_folder(proposal), mine, brd_key, commit)
         except UnicodeError:
             return rest
         landed = parse(text, brd_key is not None)
@@ -4548,7 +4575,7 @@ def check(specs, proposal, brd_key, ref=None, working_copy=False):
     input is -- a proposal no merge carried has none there -- unless working_copy names the proposal a
     run wrote and has not handed off, whose record is its working copy's."""
     specs, proposal = os.path.realpath(specs), os.path.realpath(proposal)
-    folder = os.path.dirname(proposal)
+    folder = _priced_folder(proposal)
     commit = _commit_at(specs, ref)
     if not commit or working_copy:
         return _check_text(specs, folder, _read(proposal), brd_key, commit)
