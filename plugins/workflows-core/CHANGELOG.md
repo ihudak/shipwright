@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.147.0] — 2026-12-24
+
+Needs nothing from the other plugins' releases. The new message was seen in a live session, on Claude Code 2.1.358.
+
+### Added
+
+- **You are told when Claude Code leaves skill descriptions out.** It gives the list of your skills a limited room; past it, it cuts descriptions or drops them, and only its debug log says so. Claude then misses the skill that fits. A new hook, `skill-listing`, reads the list your session got and, where descriptions are missing, shows one message under Claude's answer: how many, and what to set on your machine. It says the same numbers once a day, and nothing where the list is whole, in `claude -p`, or in a session you resume on another day. It notes the day's numbers in `~/.claude/dev-workflows/skill-listing-told`.
+
+### Changed
+
+- **Getting started opens with that setting**, in a box, where it was the last item of a long list. **The value is `0.1` now, no longer `0.025`**, which gave too little room on a 200K window: Claude Code counts less room per token than it did in October. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing. If you set `0.025`, raise it.
+
 ## [1.146.0] — 2026-12-24
 
 Known defects, batch K5. With `dev-workflows` 4.80.1, `product-workflows` 3.112.1, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
