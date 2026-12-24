@@ -5201,6 +5201,8 @@ def group_settle_unread(tmp):
 
     repo, head = _filtered(tmp, "again")
     _write(os.path.join(repo, "big.bin"), "abc\n")
+    # Not in the second in which git wrote it: git status compares whole seconds, and would leave its own time of it recorded.
+    os.utime(os.path.join(repo, "big.bin"), ns=(10 ** 18 + 1, 10 ** 18 + 1))
     s, now, runs = settle(repo, head)
     _same((now, runs, s["stayed"], s["way"]), (held, 0, told[0], told[1] % "again"), "one written again with what it held stops "
           "the clean-up, which says that it was not told, and runs no filter to tell")
