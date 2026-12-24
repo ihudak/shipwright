@@ -72,7 +72,6 @@ a verb. Anything else goes to the unfixable list.
 | `Prose.VoiceTone.PassiveVoice` | Rewriting passive → active changes sentence structure; needs human judgment |
 | `Prose.VoiceTone.HedgeWord` | Removing a hedge may change the intended claim |
 | `Prose.VoiceTone.Wordy` | Condensing a phrase is a rewrite, not a swap |
-| `Prose.VoiceTone.Patronizing` | Context-dependent — "just" and "simply" have valid uses |
 | `Prose.Formatting.HeadingCase` | Heading rewrites change link anchors and cross-references |
 | `Prose.Formatting.GerundHeading` | Same — heading text changes affect navigation and linking |
 | `Prose.Formatting.SerialComma` | Inserting commas in complex lists can introduce ambiguity |

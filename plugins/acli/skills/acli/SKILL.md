@@ -79,7 +79,7 @@ mutating command driven by `--jql` or `--filter`, count the blast radius first a
 the number:
 
 ```bash
-acli jira workitem search --jql "<the same jql>" --count
+acli jira workitem search --jql '<the same jql>' --count
 ```
 
 Run the mutation only after the user has approved that exact set of items, adding `--yes` where the

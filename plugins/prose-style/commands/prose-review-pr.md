@@ -22,7 +22,7 @@ The command receives its input via `$ARGUMENTS`. Accepted formats:
 
 | Format | Example | Behaviour |
 |---|---|---|
-| PR number | `9089` | Finds the commit that merged that PR, or its head on the git host |
+| PR number | `9089` | Finds that PR's head on the git host, or the commit that merged it |
 | Branch name | `feat/improve-install-guide` | Diffs the branch against the default branch (`main` unless the repository's is another) |
 | `--repo <path>` | `--repo /workspace/product-docs` | Override the repo path (default: current working directory) |
 | `--doc-type <type>` | `--doc-type product-docs` | Passed to prose-style-checker for severity calibration (default: `product-docs`) |
@@ -96,8 +96,9 @@ whose branch is gone included. Take the line whose ref is exactly one of the thr
 and `git -C '<top>' fetch --no-tags origin '<ref>' 2>/dev/null` brings the commit. Where no line is
 printed, or that fetch fails, there is no `<head>`.
 
-Then look for the commit that merged it, with `--not <head>` added at the end where there is a
-`<head>`, which leaves the pull request's own commits out:
+Then look for the commit that merged it. Where there is a `<head>`, write `--remotes=origin` in place of
+`--all` and add `--not <head>` at the end: the host merged it on a branch of `origin`, and a commit of
+the pull request's own, or an old version of one on a local branch, can carry the number too.
 
 ```bash
 git -C '<top>' log --no-show-signature --all --format='%H %s' -E --grep='^(Merge pull request #<NUMBER> |Pull request #<NUMBER>:)' --grep='\(#<NUMBER>\)$'
@@ -110,16 +111,22 @@ a subject that ends in `(#<NUMBER>)` a squash merge's. Keep none where the ref a
 
 Take the first of these that applies:
 
-1. **One commit is left**, `<SHA>`: the range is `<SHA>^..<SHA>`.
-2. **There is a `<head>`.** `git -C '<top>' merge-base --is-ancestor <head> origin/main` answers with its
-   exit status:
-   - `1`, not merged as it stands — open, squashed or rebased: the range is `origin/main...<head>`.
-   - `0`, merged: `<M>` is the last line `git -C '<top>' rev-list --first-parent --ancestry-path <head>..origin/main`
-     prints, and the range is `<M>^1...<head>`. Where it prints nothing, or `<M>^1` is `<head>` itself,
-     the branch was fast-forwarded and no commit marks where the pull request began: stop, say so, and
-     suggest `/prose-review-docs` on its files.
-3. **Several commits are left**: ask the user which one merged the pull request, giving each one's id
-   and subject. The range is as in 1.
+1. **There is a `<head>`**: its text is the one reviewed, and a commit that is left only helps to find
+   where the pull request began. `git -C '<top>' merge-base --is-ancestor <head> origin/main` answers
+   with its exit status:
+   - `1`, not merged as it stands — open, squashed or rebased: the range is `<base>..<head>`, `<base>`
+     being what `git -C '<top>' merge-base <head> origin/main '<SHA>^'` prints, with one `'<SHA>^'` for
+     each commit left whose parent does not hold `<head>` (`merge-base --is-ancestor <head> '<SHA>^'`
+     exits `1`), and none where there is no such commit. It prints the nearest start, so a pull request
+     squashed into a release branch is not compared with `main`.
+   - `0`, merged: `<M>` is the commit left whose second parent, `<SHA>^2`, is `<head>`; where there is
+     none, it is the last line `git -C '<top>' rev-list --first-parent --ancestry-path <head>..origin/main`
+     prints. The range is `<M>^1...<head>`. Where there is no `<M>`, or `<M>^1` is `<head>` itself, the
+     branch was fast-forwarded, or reached the default branch through another one, and no commit on it
+     marks where the pull request began: stop, say so, and suggest `/prose-review-docs` on its files.
+2. **One commit is left**, `<SHA>`, and there is no `<head>`: the range is `<SHA>^..<SHA>`.
+3. **Several commits are left**, and there is no `<head>`: ask the user which one merged the pull
+   request, giving each one's id and subject. The range is as in 2.
 4. **Nothing was found.** Search the remote branches for the PR number:
    ```bash
    git -C '<top>' branch -r | grep -i "<NUMBER>" | head -5
@@ -141,6 +148,9 @@ git -C '<top>' fetch origin 2>/dev/null || echo 'FETCH FAILED'
 git -C '<top>' fetch origin '+refs/heads/<branch>:refs/remotes/origin/<branch>' 2>/dev/null || echo 'FETCH FAILED'
 git -C '<top>' -c core.fsmonitor=false diff 'origin/main...origin/<branch>' --name-only -- '*.md'
 ```
+
+The second line prints `FETCH FAILED` for a branch `origin` does not hold as well: where the first
+printed nothing and the range is not `origin/<branch>`'s, no fetch failed, and nothing is said.
 
 If the diff is empty, also try `main...<branch>` (local branch) and
 `main...remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
@@ -171,7 +181,7 @@ set -- '*.md' \
   ':(exclude,glob)**/build/**' ':(exclude,glob)**/dist/**'
 git -C '<top>' -c core.fsmonitor=false diff --name-only -z --diff-filter=d '<range>' -- "$@" > "$t/names" || echo 'NOT READ'
 git -C '<top>' -c core.fsmonitor=false -c core.quotePath=false diff --name-only --diff-filter=D '<range>' -- "$@" > "$t/deleted" || echo 'NOT READ'
-git -C '<top>' -c core.fsmonitor=false -c core.quotePath=false diff --no-ext-diff --no-textconv --submodule=short '<range>' -- "$@" > "$t/changes.diff" || echo 'NOT READ'
+git -C '<top>' -c core.fsmonitor=false -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --submodule=short '<range>' -- "$@" > "$t/changes.diff" || echo 'NOT READ'
 command sed 's/^/DELETED /' "$t/deleted"
 while IFS= read -r -d '' f; do
   case "/$f/" in */../*|*/.git/*|*[[:cntrl:]]*) printf 'REFUSED %q\n' "$f"; continue ;; esac
@@ -189,8 +199,8 @@ stands under `node_modules/`, `vendor/`, `build/` or `dist/`. No file name is ty
 
 ### 4. Read what the call printed
 
-- **`FOLDER`** — `<t>`, the scratch folder. A run that stops after this removes it first, with
-  `command rm -r -- '<t>'`; any other removes it in step 9.
+- **`FOLDER`**, the first line printed and never a later one — `<t>`, the scratch folder. A run that
+  stops after this removes it first, with `command rm -r -- '<t>'`; any other removes it in step 9.
 - **`FILE <path>`** — `<t>/files/<path>` is the file as the pull request has it: review it.
 - **`DELETED <path>`** — the pull request deletes it: skip it, and list it in the report.
 - **`REFUSED <path>`** (a `..`, a `.git` or a control character in the path) and **`UNREAD <path>`** (git
@@ -198,7 +208,7 @@ stands under `node_modules/`, `vendor/`, `build/` or `dist/`. No file name is ty
 - **`NOT READ`**, or no `FOLDER` line — stop, as step 2 says of a read that was not made.
 
 With no line but `FOLDER`, report "No documentation markdown files were changed in this PR." and stop.
-With no `FILE` line, skip steps 5 to 7.
+With no `FILE` line, skip steps 5 to 7, and leave the `Rules:` and count lines out of the report.
 
 ### 5. Run prose-style-checker
 
@@ -321,7 +331,7 @@ Output a structured report:
 ## PR review: #<NUMBER> (or branch: <name>)
 
 ### Summary
-- Reviewed: `<head>`, shortened — <the merge commit, the pull request's head on the host, or branch <name>>; <"a fetch failed, so it may be out of date", where one did>
+- Reviewed: `<head>`, shortened — <the pull request's head on the host; branch <name>; or "the commit whose subject names the pull request; the host gave no head for it, so where it is still open this may be only one of its commits">, compared with <the default branch, as `origin/main`; or, where a commit left in 2a gave the start of the range, the id of that start, shortened>; <"a fetch failed, so it may be out of date", where one did>
 - Files changed: X documentation files (Y deleted, skipped)
 - Rules: <rules_source — "baseline" or "overlay: <path>">; dialect: <spelling> spelling, <dashes> dashes, each with where it came from — "(overlay)", "(inferred)">
 - Style violations: X (MAJOR: N, MINOR: N, NIT: N)

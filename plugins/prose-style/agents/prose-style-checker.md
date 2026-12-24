@@ -204,8 +204,10 @@ whatever the active rule set says, an overlay's severity included. The prose und
 heading is checked as usual, and a heading the list does not name is checked like any
 other.
 
-**A word that two files list is reported once**, under its `Prose.WordList` rule: "simply",
-"blacklist", "crazy".
+**A word that two files list is reported once**: a verb that `ui-interactions.md`, or `word-list.md`'s
+*UI and interaction verbs* table, lists ("click", "log in", "enable", "type") under its `Prose.UI` rule,
+`that` and `which` under `Prose.Grammar.ThatWhich`, and any other word ("simply", "blacklist", "crazy")
+under its `Prose.WordList` rule.
 
 ### 4. Attribute each violation
 
