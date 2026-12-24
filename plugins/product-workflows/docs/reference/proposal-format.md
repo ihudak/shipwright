@@ -89,7 +89,7 @@ A re-run archives the previous documents under `revisions/` and treats the prior
 The changelog classifies each row, and the classification is the point:
 
 - a change that **withdraws or contradicts something the previous revision told the customer** is a **correction**;
-- a figure that simply moved is a **re-estimate**.
+- a figure that simply moved is a **re-estimate**, and so is a change the customer decided, such as a requirement they withdrew.
 
 Corrections come first, in the customer's own terms, and are never netted off against a re-estimate. A revision that quietly cancels a withdrawn claim against a new number is exactly the document this rule exists to prevent.
 

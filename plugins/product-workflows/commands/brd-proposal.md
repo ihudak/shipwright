@@ -437,10 +437,8 @@ BRD_PROPOSAL_NO_SLICES: <BRD-KEY> at <path> has no slices — nothing has been c
   Carve them first: /product-workflows:brd-split <BRD-KEY> "<how to cut it>"
 ```
 
-**Then say whether the umbrella is current** (§15.5) — the copy on disk, or, where the folder holds none,
-the one `<default-ref>` holds, `--working-copy` then left out. Where the folder holds none, and that call
-prints `no-record` with no `working_copy` or the specs tree is no git repository, there is no umbrella to
-ask about, and the run goes on into the walk:
+**Then say whether the umbrella is current** (§15.5). Where the folder holds a `proposal.md`, that copy
+first, `--ref` left out on a specs tree that is no git repository:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<default-ref>" --working-copy
@@ -450,9 +448,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS
 wrote, the one this check is about — while every input it compares, each included slice's own record
 among them, is read as `<default-ref>` holds it.
 
-**On a git tree whose folder holds the file, make the same call once more without `--working-copy`.** It
-judges the copy `<default-ref>` holds, and its `working_copy` says how the two stand to each other
-(§15.3). Print that beside the verdict:
+**Then, on a git tree, the copy `<default-ref>` holds**, whether or not the folder holds one:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<default-ref>"
+```
+
+Where the folder holds none, and that call prints `no-record` with no `working_copy`, there is no umbrella
+to ask about, and the run goes on into the walk; so it does on a specs tree that is no git repository
+whose folder holds none, where neither call is made. Where the folder holds one, the second call's
+`working_copy` says how the two stand to each other (§15.3). Print that beside the verdict:
 
 | `working_copy` | Printed |
 |---|---|
@@ -478,8 +483,7 @@ default branch holds since, a path under an excluded unpriced slice
 (the record watches its own inputs, §15.1) is a slice excluded as not yet estimable whose inputs have
 moved, so the walk may now recommend pricing it, and the profile, the root ledger or the container's
 own defect sources changed is named as itself — every slice under `stale_slices` with its reasons,
-`draft` for one that is a draft,
-and every slice under `unrecorded_slices` the time rule finds not current, with its basis. A failure
+`draft` for one that is a draft, and every slice under `unrecorded_slices` the time rule finds not current, with its basis. A failure
 — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED`, as above.
 
 **Where a copy is current, see that its tables add up**, since a hand edit can have left a figure wrong
@@ -590,8 +594,8 @@ that slice's landed copies — the same grading `/prd-proposal` Phase 3 performs
 applied here only to decide which of the second and third rows a slice is in; a slice with a
 `proposal.md` is placed by
 the basis Phase 2 recorded, and the walk's picture names that basis beside it — `by content` with
-every input that moved, or `by commit`, `by file time` or `undecidable` with its reason and the note
-that re-pricing the slice once moves it to basis `content` — and its tier is the one its proposal
+every input that moved, and that it is a draft where it is one, or `by commit`, `by file time` or
+`undecidable` with its reason and the note that re-pricing the slice once moves it to basis `content` — and its tier is the one its proposal
 already carries.
 
 **Make the landed copies before the first grade.** A slice holding no `proposal.md` is graded as
@@ -872,7 +876,8 @@ branch's copy — the default branch's copy is read and rolled up; merge the wor
 tree holds <path>, whose name no proposal can record on every system (proposal format §15.1) — never
 rolled up; rename it for this umbrella to carry it`. **A draft is not to be merged**: where the path is a
 slice's `proposal.md` and the working copy's frontmatter reads `draft: true` (§4), the first and the third
-of these lines end, in place of their advice to merge, `it is a draft, whose run ended before its review did: price that slice again for this umbrella to carry it`.
+of these lines end, in place of their advice to merge,
+`it is a draft, whose run ended before its review did: price that slice again for this umbrella to carry it`.
 **A cause beginning `slices not checked out:` is Phase 2's stop**, reached here only where the default
 branch moved after Phase 2 settled the walk's slices: remove the directory, then stop with
 `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT`, worded as Phase 2 words it, the cause printed whole after the
@@ -1074,8 +1079,9 @@ with neither `--ref` nor that option.
    **A prior umbrella of an earlier release** (§4.1) holds drivers of its own, a check of finding
    ids and a coverage proportion. Its `[WP#n]` go on. Its `[ED#n]` are gone, with one row of the
    changelog that says the slices' largest drivers stand in their place. Where it called a
-   requirement priced that this run counts otherwise, or priced one release campaign over the
-   slices' own, that is a statement withdrawn: a **correction** (§12), in the customer's words.
+   requirement priced that this run counts otherwise, the customer having decided nothing on it since,
+   or priced one release campaign over the slices' own, that is a statement withdrawn: a **correction**
+   (§12), in the customer's words.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -1224,9 +1230,9 @@ re-authored from it**, rendering §10's six-row section set. Its header carries 
 *slice* and *PRD*, since this document is read first. Its first section gives the four rows of the
 table *Programme* — the slices, the programme's own packages, what comes off and the total, that total
 with its Low and High, called a credible range and no ceiling — and then argues from section 4's lines:
-what the slices take at face value, what their drivers add, and each slice's largest. Row 3 does not
-render here (no `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it
-included. **A spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
+what the slices take at face value, what their drivers add, and what each slice's largest is, in words.
+Row 3 does not render here (no `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the
+slices it included. **A spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
 carries reaches the brief, and every figure the brief repeats matches the umbrella.
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md`

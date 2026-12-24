@@ -64,7 +64,7 @@ Included stale: <each included slice with inputs that have moved since it was pr
 
 **Resolve the reviewed folder as the proposal path's own parent directory** — no path names it
 separately, because none is handed. Use it for one thing: its **name**, which the folder-kind test
-of checks 2, 6, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
+of checks 1, 2, 3, 6, 7, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
 from the reviewed folder** — the run priced the copies the specs repository's default branch holds,
 which it wrote there at their paths relative to the reviewed folder (on a specs tree that is no git
 repository it names the reviewed folder itself), so a working copy beside the proposal may hold what
@@ -91,7 +91,8 @@ check 3 respectively, never refused.
 ## 1. Evidence
 
 **On an umbrella** (check 9's test) there is no `[ED#n]` to resolve: a `<SLICE-KEY>/[ED#n]` stands
-in that slice's `proposal.md` under `Sources:` with the hours the line gives, and an `[ED#n]`
+in that slice's `proposal.md` under `Sources:` with the hours the line gives and the words the sentence
+under the table gives it (§14 rule 3), and an `[ED#n]`
 without a slice key, outside the changelog and section 21's key, is a **BLOCKER** (§14).
 
 Every `[ED#n]` row in §4 section 4, save one marked `Withdrawn` (§4.1), cites at least one identifier
@@ -307,8 +308,10 @@ For every requirement identifier cited in either artifact — most densely in §
 traceability table — trace it back to the source artifact it names (`prd.md`, `ard.md`,
 `specification.md` or `coverage-ledger.md` under `Sources:`, or the customer's own document) and
 confirm the form matches what that source
-carries it in, and that a requirement id cited from `prd.md` is live there — one marked `Superseded by`
-or `Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
+carries it in, and that a requirement id cited from `prd.md` is live there, save in a line that names it
+as withdrawn or replaced: section 23, the brief's corrections, a `Withdrawn` row and, on an umbrella,
+section 21's statement and a note under the slices' table. Anywhere else one marked `Superseded by` or
+`Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
 plugin's own bracketed form is a **BLOCKER**. `[WP#n]` and `[ED#n]` are the plugin's own minted
 namespaces (§3) and this direction test does not apply to them: either one rendered in any form but
 the bracketed one is a **BLOCKER** on its own, regardless of what any source artifact does.
@@ -316,7 +319,7 @@ the bracketed one is a **BLOCKER** on its own, regardless of what any source art
 **The customer can read it** (§11): a command, a plugin's name, an environment variable, a `§`, a
 reference file's name or the file name of a self-review in either artifact, outside the
 `priced-against` comment, is a **BLOCKER**; one of the words §11's table replaces, an id cited
-without its words where it first stands, a key that leaves out a kind of id, or an umbrella or its
+without its words where it first stands, save one in a reason §14 rule 2 fixes, a key that leaves out a kind of id, or an umbrella or its
 brief whose header does not say what *slice* and *PRD* mean, is a **RECOMMENDATION**.
 
 **Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one of
@@ -441,8 +444,8 @@ notes: |
   differently on an umbrella, and each says so where it stands: check 1's opening, check 2's final
   bullet, check 3's sentence on drivers, check 6's umbrella paragraph (§5 grades no umbrella off its
   ladder, so check 6 reads the included slices' tiers instead), check 7's clause on section 4, and
-  check 10's clause on the words *slice* and *PRD* and its two paragraphs on a slice's live requirements
-  and success measures.
+  check 10's clauses on a requirement that is not live and on the words *slice* and *PRD*, and its two
+  paragraphs on a slice's live requirements and success measures.
 - NEVER return an empty findings list without the per-check account Process step 6 requires.
 - NEVER raise a finding against the `<!-- priced-against … -->` comment that ends a proposal, nor
   count it against §4's or §10's section set. It is machine data the producing command writes and

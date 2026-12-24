@@ -475,12 +475,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<
   a new revision, in which each figure nothing feeds a change into stays (§8). **`--redo`, `--profile`
   and `--baseline` skip the question** — each already asks for a re-price — and the run prints the
   verdict and goes on.
-- **No copy current, or its figures do not pass that test** — print why, and go on without a question: each path
-  the call lists `changed`, `added` or `removed`, an `EPIC-…/specification.md` `added` where the
-  frontmatter holds no `readiness_tier` named as an input that the earlier release that wrote the proposal
-  did not record; where it prints `draft: true`, *a draft: the run that
-  wrote it ended before its review did* (§4); *no priced-against record — re-price once to enable
-  this check*, with the script's `detail` where the reason is `unreadable`; or each entry of `unread`,
+- **No copy current, or its figures do not pass that test** — print why, and go on without a question:
+  each path the call lists `changed`, `added` or `removed`, an `EPIC-…/specification.md` `added` where the
+  frontmatter holds no `readiness_tier` named as an input the earlier release that wrote the proposal did
+  not record; where it prints `draft: true`, *a draft: the run that wrote it ended before its review did*
+  (§4); *no priced-against record — re-price once to enable this check*, with the script's `detail` where the reason is `unreadable`; or each entry of `unread`,
   `mismatches` and those `deviations`.
 - **Neither the folder nor the default branch holds one** — a first proposal, with nothing to say here.
 
@@ -852,14 +851,13 @@ customer and not yet answered cannot vanish between the review package and the p
    the anchor's less that difference. **Where Phase 0 found a copy that is not the anchor**, on
    *Neither* and on *None* every copy, an archived one that was offered (§2) among them, each correction
    that copy states and the anchor does not is in no version the customer holds now. Match it to a
-   package by what that package holds, its requirements
-   and its drivers, never by its id or its title alone, since both may be new. It is never applied
-   unasked. Ask once for each package, giving its title then and now, and each difference with its
-   reason and the date of its copy:
+   package by what that package holds, its requirements and its drivers, never by its id or its title
+   alone, since both may be new. It is never applied unasked. Ask once for each package, giving its title
+   then and now, and each difference with its reason and the date of its copy:
    `choices: ["Add it to these hours", "Leave it out"]`
    Where two copies state different ones for it:
    `choices: ["Add <the difference> of <date>", "Add <the difference> of <the other date>", "Leave both out"]`,
-   with one more such option before the last where a third copy states a third.
+   with one more such option where a third copy states a third, the last then reading `Leave all out`.
    Where no package fits, or more than one:
    `choices: ["Add it (you'll be prompted for the package)", "Leave it out"]`
    Added, it takes the place of any other correction of that package, never of a line that prices a
@@ -882,7 +880,7 @@ customer and not yet answered cannot vanish between the review package and the p
    `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)", "Price a requirement left out (you'll be prompted for the requirement, its hours, its package and the reason)"]`
    The third stands only where these hours leave one out for something still open. It carries a
    `description` that names each such requirement and what is open, and says that the hours are the
-   person's own, graded Low, and printed to the customer as set by <the vendor>. Where these hours hold
+   person's own, graded Low, and printed to the customer as adjusted by <the vendor>. Where these hours hold
    a requirement priced so, *Correct a package* carries one that says that it is changed or taken back
    there, by its id. *Use these hours* carries a `description` naming each package with its Expected
    hours, and the total with its Low and High, and each requirement left out, so that they are in the
