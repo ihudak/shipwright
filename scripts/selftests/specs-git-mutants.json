@@ -1011,8 +1011,8 @@
     "id": "end_refused_elsewhere_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"remedy.refused.elsewhere\": \"{ test \\\"$(git -C <path> symbolic-ref -q --short HEAD)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
-    "new": "    \"remedy.refused.elsewhere\": \"git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
+    "old": "    \"remedy.refused.elsewhere\": \"{ test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
+    "new": "    \"remedy.refused.elsewhere\": \"git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
     "fails": "e_refused_elsewhere_moved: the worktree it names on another branch now"
   },
   {
@@ -1915,8 +1915,8 @@
     "id": "rom_repair_rr_ignored",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if _hidden(ctx) is not None:  # D15: the switch and the pull would overwrite it without a word",
-    "new": "    if False:  # D15: the switch and the pull would overwrite it without a word",
+    "old": "    if _hidden(ctx) is not None:  # D15: git refuses the switch and the pull over it",
+    "new": "    if False:  # D15: git refuses the switch and the pull over it",
     "fails": "rr_ignored:"
   },
   {
@@ -3355,7 +3355,7 @@
     "id": "hact_push_fetch_dropped",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                sb.git_bounded(ctx.root, FETCH_CAP, \"fetch\", \"origin\", ctx.default)",
+    "old": "                sb.git_bounded(ctx.root, FETCH_CAP, \"fetch\", \"--no-tags\", \"origin\", \"+refs/heads/%s:refs/remotes/origin/%s\" % ((ctx.default,) * 2))",
     "new": "                pass",
     "fails": "hact_push_fetches_first:"
   },
@@ -5278,5 +5278,45 @@
     "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
     "new": "        if not (alone or posixpath.basename(m[1]) in _HOOKS):",
     "fails": "i_filter_killed_words:"
+  },
+  {
+    "id": "t_catch_up_ignored_plain",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            r = _git_bounded(root, max(0.0, until - time.monotonic()), \"merge\", \"--ff-only\", \"--no-overwrite-ignore\",",
+    "new": "            r = _git_bounded(root, max(0.0, until - time.monotonic()), \"merge\", \"--ff-only\",",
+    "fails": "t_catch_up_ignored: a start's pull"
+  },
+  {
+    "id": "t_catch_up_ignored_unnamed",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    why = lines.T[\"text.pull-capped\"] if p.returncode == 124 else _switch_refused(root, p)",
+    "new": "    why = lines.T[\"text.pull-capped\"] if p.returncode == 124 else _first_line(p, error=True)",
+    "fails": "t_catch_up_ignored: a start's pull"
+  },
+  {
+    "id": "rr_ignored_elsewhere",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            r = _git_bounded(root, max(0.0, until - time.monotonic()), \"merge\", \"--ff-only\", \"--no-overwrite-ignore\",",
+    "new": "            r = _git_bounded(root, max(0.0, until - time.monotonic()), \"merge\", \"--ff-only\",",
+    "fails": "rr_ignored_elsewhere:"
+  },
+  {
+    "id": "hprep_fetch_narrowed",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if sb.fetch(root, FETCH_CAP, \"--no-tags\", \"origin\", \"+refs/heads/%s:%s\" % (default, theirs), refs=(\"HEAD\", theirs)).returncode == 0:",
+    "new": "    if sb.fetch(root, FETCH_CAP, \"--no-tags\", \"origin\", default, refs=(\"HEAD\", theirs)).returncode == 0:",
+    "fails": "hprep_fetch_narrowed:"
+  },
+  {
+    "id": "hact_push_tagged",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            full = \"refs/heads/\" + branch  # git refuses the plain name beside a tag of it",
+    "new": "            full = branch  # git refuses the plain name beside a tag of it",
+    "fails": "hact_push_tagged:"
   }
 ]

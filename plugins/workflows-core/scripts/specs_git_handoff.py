@@ -859,7 +859,7 @@ def _repair(ctx):
     ask = None if held else others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]
     if ask is not None:
         return done("C", finding, [ctx.path], shown=[], ask=ask)
-    if _hidden(ctx) is not None:  # D15: the switch and the pull would overwrite it without a word
+    if _hidden(ctx) is not None:  # D15: git refuses the switch and the pull over it
         return done("C", finding, [ctx.path], form=lambda: _form_c(ctx), repair="failed")
     _mark(ctx, gate_repaired=ctx.path)
     why = _moves(ctx)
@@ -2678,7 +2678,8 @@ def _hp_probe(host, root, rec, default, flagged):
         return "none", None
     if flagged or not (rec or {}).get("offline") or not default:
         return "origin", None
-    if sb.fetch(root, FETCH_CAP, "origin", default, refs=("HEAD", "refs/remotes/origin/" + default)).returncode == 0:
+    theirs = "refs/remotes/origin/" + default  # the fetch names the ref it writes, as the start's does (host.resolve_default)
+    if sb.fetch(root, FETCH_CAP, "--no-tags", "origin", "+refs/heads/%s:%s" % (default, theirs), refs=("HEAD", theirs)).returncode == 0:
         return "origin", None
     ls = sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--heads", "origin", "refs/heads/" + default)
     if ls.returncode != 0:
@@ -3188,7 +3189,7 @@ def _ha_hidden(ctx):
 def _ha_push(ctx, branch, options=(), none_taken=None):
     """§2.5's push as the script runs it: a fetch of <default>, capped at FETCH_CAP, its exit and output never read --
     origin's <default> may have moved since the run's last fetch, and git, holding none of the commits origin names, would
-    then send the whole history -- and push -u origin <branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
+    then send the whole history -- and push -u origin refs/heads/<branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
     found it, its output read only through redact_text and its exit status the outcome -- (pushed, None) on 0;
     (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
@@ -3206,10 +3207,11 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     with _as_called(ctx):
         try:
             if ctx.default:
-                sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "origin", ctx.default)
-            p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch, *options)
+                sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "--no-tags", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % ((ctx.default,) * 2))
+            full = "refs/heads/" + branch  # git refuses the plain name beside a tag of it
+            p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", full, *options)
             if options and p.returncode not in (0, 124) and none_taken.encode() in (p.stderr or b""):
-                p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
+                p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", full)
         except host.not_run as e:
             with _no_lazy_fetch():
                 landed = sb.rev(ctx.root, "refs/remotes/origin/" + branch)

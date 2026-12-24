@@ -1635,8 +1635,9 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 
 def _pull_line(root, default):
-    """`pull --ff-only --no-rebase origin refs/heads/<default>`, capped at 60 s, standing on <default>: None where it
-    succeeded, else its pre.pull-failed line -- git's first error line in its parenthesis, or the capped pull's words.
+    """`pull --ff-only --no-rebase origin refs/heads/<default>`, made by its two halves (sb._pulled), capped at 60 s,
+    standing on <default>: None where it succeeded, else its pre.pull-failed line -- in its parenthesis git's first error
+    line, with the files in its way (_switch_refused), an ignored one included, or the capped pull's words.
     The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
     where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
     known = sb.rev(root, "refs/remotes/origin/" + default)
@@ -1644,12 +1645,12 @@ def _pull_line(root, default):
     if p.returncode == 0:
         return None
     lines = _load_module("specs_git_lines")
-    why = lines.T["text.pull-capped"] if p.returncode == 124 else _first_line(p, error=True)
+    why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
 def _switch_refused(root, r):
-    """git's first error line of the refused switch <r> (_first_line), and, where it opens a list of files, those of them
+    """git's first error line of the refused switch or pull <r> (_first_line), and, where it opens a list of files, those of them
     that are changed or untracked here, an ignored one included, which no git status lists: none is taken out of git's
     words alone."""
     line = _first_line(r, error=True)
