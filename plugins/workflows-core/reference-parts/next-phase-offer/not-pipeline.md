@@ -31,6 +31,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `A reported code defect's fix is routed` → `dev`
 - `` `/epics` precondition `` → `epics-precondition`
 - `overflow rule` → `overflow`
+- `After the merge` → `after-merge`
 - `Not pipeline nodes` → `not-pipeline`
 - `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
 - `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
@@ -70,8 +71,9 @@ not required.
 
 ## Not pipeline nodes
 
-`/dev-workflows:vuln`, `/dev-workflows:upgrade`, `/workflows-core:feedback`, `/workflows-core:prompt*`, `/docs-workflows:docs-profile`, `/workflows-core:statusline`, `/workflows-core:frames`, and the reviewer
-commands are NOT part of the linear PRD→docs pipeline and carry no next-phase offer. `/workflows-core:frames`
+`/dev-workflows:vuln`, `/dev-workflows:upgrade`, `/workflows-core:feedback`, `/workflows-core:prompt*`, `/docs-workflows:docs-profile`, `/workflows-core:statusline`, `/workflows-core:frames`, `/workflows-core:after-merge`, and the reviewer
+commands are NOT part of the linear PRD→docs pipeline and carry no next-phase offer of their own — `/workflows-core:after-merge` prints the one
+that follows the work it found merged, by *After the merge*. `/workflows-core:frames`
 repairs a folder's frame-set indexes and advances no phase; it makes the `phase-handoff.md` §4.3 handoff offer its
 deliverables require and no next-phase offer at all, so no `<merge-clause>` arises — nothing runs
 `require-on-main` on a frame-set index.

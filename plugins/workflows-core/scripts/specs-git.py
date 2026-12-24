@@ -202,9 +202,8 @@ asked origin; handoff prepare and handoff answer write the run's
 record; handoff act writes the run's record,
 ends the protections its moving question's answer names, makes §2.2's switch or cut of the specs checkout, then
 §2.3's stage, §2.4's commit, §2.5's push of the branch to origin, and, where nothing is to commit on a branch it cut,
-the switch back and branch -d (§2.3). Output
-is one JSON object
-on stdout. Exit 0: it ran, whatever it found.
+the switch back and branch -d (§2.3); and handoff pr opens §2.6's pull request and writes, outside every repository, the
+record of its branch (opened_prs.py). Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
 and the run continues. start exits 2 only before its first write: the first of the writes start's docstring
@@ -1560,17 +1559,19 @@ class _Session:
     sha> where a commit made here created the session branch -- a creation by any call but §3.4's flush, which reports
     its own (§8.2). <message> is §4 step 4's. commits: every sb.commit result this object made, in order.
     before_commit: called, where set, just before each sb.commit -- end's, which saves the pending end_commit;
-    committed: called, where set, with the result of each that made a commit -- a gate's, which records it."""
+    committed: called, where set, with the result of each that made a commit -- a gate's, which records it. raised: the
+    exception behind the line <report> was last given, for a caller that says it in its own words, as after-merge.py."""
 
     def __init__(self, lines, specs, branch, default, default_ref, message, report, created):
         self.lines, self.specs, self.branch, self.default, self.default_ref = lines, specs, branch, default, default_ref
         self.message, self.report, self.created, self.commits = message, report, created, []
-        self.before_commit = self.committed = None
+        self.before_commit = self.committed = self.raised = None
 
     def call(self, fn, *args):
         try:
             return fn(*args), None
         except Exception as e:  # session-branch.py's main() prints any exception as its one not-run line
+            self.raised = e
             return None, _sb_stderr(e)
 
     def base(self):
@@ -6448,6 +6449,42 @@ def _tail_host():
                                  session_cost=lambda: _load_module("session-cost"))
 
 
+def _record_opened(repo, origin, command, run, label=None, keep=False, **fields):
+    """The record of a branch the handoff of /<name> <command> left to merge or to open (opened_prs.py, which says where
+    and in what shape), for /workflows-core:after-merge: <repo>'s top level, <origin> as owner_repo_of gives it, the
+    command as command-namespaces.json qualifies it, <origin>'s name as the specs repository the key is of, <fields> --
+    branch, pr, url and head, the commit that was pushed, null where that is no commit's full id -- and the key
+    the branch is named for: of <label>, which is an Epic's key where a run
+    hands off one Epic after another, and the keys of <run>, the run's record; else that record's commit key; else null,
+    a value there that is no key being passed over. With <keep>, a null pr takes the pr and url of the record already
+    held for that branch where it names the same head: another commit's number can be a merged one's. None, or, whatever
+    stopped it, the reason on one line: a handoff never fails on its record."""
+    def is_key(value):
+        return isinstance(value, str) and KEY_RE.fullmatch(value) is not None
+
+    try:
+        opened, state = _load_module("opened_prs"), _load_module("specs_git_state")
+        with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
+            plugin = next((p for p, names in json.load(fh).items() if command[1:] in names), None)
+        if not origin.get("slug"):
+            raise ValueError("origin names no repository")
+        keys, last = run.get("keys"), run.get("commit_key")
+        named = [k for k in [label] + (keys if isinstance(keys, list) else []) if is_key(k)]
+        fields.update(head=fields["head"] if opened.is_commit(fields["head"]) else None)
+        old = opened.held(origin["host"], origin["slug"], fields["branch"]) if keep and fields["pr"] is None else None
+        if old and old["head"] and old["head"] == fields["head"]:
+            fields.update(pr=old["pr"], url=old["url"])
+        opened.write(dict(fields, key=branch_key(fields["branch"], named)["key"] or (last if is_key(last) else None),
+                          repo_path=sb.text(sb.git(repo, "rev-parse", "--show-toplevel")), kind="specs",
+                          host=origin["host"], slug=origin["slug"], specs=opened.specs_name(origin),
+                          url=redact_url(fields["url"]) if fields["url"] else None,
+                          command="/%s:%s" % (plugin, command[1:]) if plugin else command,
+                          at=time.strftime(state.STAMP, time.gmtime())))
+    except Exception as e:
+        return " ".join(redact_text(str(e)).split()) or type(e).__name__
+    return None
+
+
 def _handoff_host():
     """What specs_git_handoff.py's functions take as host, as _tail_host() is the tail's, so that the module imports
     nothing from this script and a test can pass a fake: the state and lines modules; prefixes, specs-repo-git §2.2's eleven, and safe_branch, its §3.2's test of a name; open_runs_of, end_protection and
@@ -6462,7 +6499,8 @@ def _handoff_host():
     (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
     which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
     subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
-    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; handoff_diff, phase-handoff §2.2's
+    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; record_opened (_record_opened), the
+    record of a branch left to merge, which phase-handoff §2.6 writes; handoff_diff, phase-handoff §2.2's
     three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
     handoff_commit, §2.3's stage and §2.4's commit, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
     is one no command may name; forge, the module that tells a GitLab origin and opens its merge request by the push
@@ -6478,9 +6516,9 @@ def _handoff_host():
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
-                                 key_re=KEY_RE, handoff_diff=handoff_diff, handoff_stage=handoff_stage,
-                                 handoff_commit=handoff_commit, forge=lambda: _load_module("forge"),
-                                 submodules_line=submodules_line,
+                                 key_re=KEY_RE, record_opened=_record_opened, handoff_diff=handoff_diff,
+                                 handoff_stage=handoff_stage, handoff_commit=handoff_commit,
+                                 forge=lambda: _load_module("forge"), submodules_line=submodules_line,
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 

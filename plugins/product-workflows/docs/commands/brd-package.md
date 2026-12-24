@@ -281,7 +281,10 @@ On a specs tree that is no git repository there is no default branch, and the fo
 are read and shipped, with no line and no stop.
 
 Behind a consent choice, these are committed, pushed, and a pull request opened against the specs
-repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix. The committed bundle
+repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix.
+After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
+pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
+branch and names the next command. The committed bundle
 serves both delivery routes, and the run settles which one at the delivery note — which is why the
 consent is asked there rather than at the handoff phase that acts on it: the note is one of the
 files the handoff commits, so its route cannot wait on the handoff's outcome. Where the specs repo

@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.5] — 2026-12-24
+
+No command changes (`workflows-core` 1.152.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+
 ## [0.15.4] — 2026-12-24
 
 Known defects. It needs nothing from the other plugins' releases. No scan has been run with it yet.

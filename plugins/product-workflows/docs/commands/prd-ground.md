@@ -509,6 +509,9 @@ specs repo's default branch — under the shared `brd/<KEY>-<slug>` branch prefi
 `/create-prd`, `/update-prd`, [`/prd-proposal`](prd-proposal.md) and `/docs-workflows:release-notes`). Where such a branch is
 still open and unmerged — an `/update-prd` or a `/prd-proposal` one, say — the run commits onto it
 and the findings join its pull request.
+After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
+pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
+branch and names the next command.
 
 ## Gates
 
