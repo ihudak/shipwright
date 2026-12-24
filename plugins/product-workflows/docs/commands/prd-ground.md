@@ -1,7 +1,7 @@
 # /prd-ground
 
 Grounding workflow serving both routes into a PRD, its route detected from the resolved folder and
-never declared. Pins every mounted repository to a verified commit, grounds every claim in the
+never declared. Pins every repository you name to a verified commit, grounds every claim in the
 resolved folder's own claim list against code (`code-grounder`, Opus) and an exported design frame set
 (`design-grounder`, Opus), independently re-derives every live finding — blind, then compared, in batches (`grounding-verifier`, Opus) — each frontmatter-pinned, no override unless `--enforce-model` enforces one — and, on
 the BRD route, assigns each finding a `current` / `will-change` horizon against declared
@@ -78,9 +78,11 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `PRD_GROUND_TWO_ADDRESSES`.
 - **`--repos <name>[,<name>…]`** (optional) — the repositories to ground against, as one
   comma-separated token — a slug, or an absolute path to a clone — so the run asks nothing about
-  them; without it the run lists the clones under `$REPOS_PATH` as candidates and asks — all but
+  them, a repository named twice being ground once, at the first clone given; without it the run lists the clones under `$REPOS_PATH` as candidates and asks — all but
   the specs repository and the documentation root, which are no code, though either may still be
-  named. It asks on every run not given this flag, a re-run included — save a run that resumes,
+  named. The list holds one clone to a repository: where you have a second clone of one, or a
+  worktree, it names the clone the run would ground and, beside it, the others as not ground unless
+  you type their path instead. It asks on every run not given this flag, a re-run included — save a run that resumes,
   which takes the answer it recorded itself while the question it would ask, with its list of
   clones, is unchanged ([Stopping and resuming](#stopping-and-resuming)); where the folder's
   `grounding/baselines.md` records some of the clones listed, but not all, it offers those first, as

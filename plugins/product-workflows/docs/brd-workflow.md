@@ -207,7 +207,7 @@ itself**, so this run always confirms at least one slice; where nothing clusters
 becomes one. A slice is not a new route: it nests inside its BRD's folder as the `PRD-` folder its
 PRD will be authored in.
 
-`/prd-ground` then pins every mounted repository to a verified commit and grounds every `[BR#n]`
+`/prd-ground` then pins every repository you name to a verified commit and grounds every `[BR#n]`
 this slice claims against code and an exported design frame set, with every finding independently
 re-derived before it counts as evidence — the pass a root never gets, since a root is never ground.
 `/brd-split` then runs a second time, on that same slice, in **allocate-only** mode: it offers a

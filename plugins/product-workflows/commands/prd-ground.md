@@ -985,8 +985,7 @@ the manual path:
    `grounding/code-grounding.md` and this mode holds that file read-only. Say it as an override —
    `docs grounding: OFF (--no-code: divergences are written into code-grounding.md, which this run
    does not write)` — and not as something `resolve-docs-grounding` decided. That procedure's
-   *Flags first* rung knows `--no-docs` and `--docs` only, is shared by nine commands of which one
-   has `--no-code`, and executed as written on this run it returns `ON`. Teaching it a flag that
+   *Flags first* rung knows `--no-docs` and `--docs` only, and executed as written on this run it returns `ON`. Teaching it a flag that
    exists in a single caller would put that caller's vocabulary in everybody's procedure. It runs **exactly once per run**, here; Phase 4.5
    consumes the cached result and never re-resolves. Resolving at the phase that prompts is what
    puts the only consent-bearing step (an index build, or a refresh that breached its cap) in front
@@ -997,9 +996,13 @@ the manual path:
    before anything else happens at all, and an index build is a durable, run-independent artifact
    that a later stop does not waste.
 1. **Name the repositories in scope.** **Where `--repos` named them, take those names and skip the prompt.**
-   Otherwise build step 2's map first and put the prompt with its candidates beside it: every clone
-   the map holds, one line each — its slug and its path — so an operator who does not know the code
-   layout confirms a list rather than recalling names. **Leave two of them off the list, and say so
+   Otherwise build step 2's map first and put the prompt with its candidates beside it: one
+   line for each slug the map holds — the slug and its clone's path — so an operator who does not know the code
+   layout confirms a list rather than recalling names. **Several clones of one slug** — a second
+   clone of a repository, or a worktree of it — **are one repository and one line**: its clone is the
+   one step 3's preference picks among those not left off below, and each other is named after it, by
+   path, as not ground unless its absolute path is typed in its place, there and in each option's
+   `description` that names the clone. **Leave two clones off the list, and say so
    beside it**: the specs repository (`git -C "$SPECS_PATH" rev-parse --show-toplevel`) and the
    documentation root (`--docs <path>`, else `${DOCS_PATH:-/workspace/docs}`, under `--no-docs`
    too). Match each by `realpath`, never by the path as written: a clone is left off where its
@@ -1048,7 +1051,7 @@ the manual path:
    listed clone, `<slug> <path>`, in the list's order, followed by ` recorded` on each clone the
    first array's recommended option names. Where the list holds no clone, skip the
    question: step 4's escalation is the answer.
-2. **Build a slug→clone map**, exactly as `/epics` Phase 4 does: for each top-level directory
+2. **Build a slug→clone map**, as `/epics` Phase 4 does, over `$REPOS_PATH` alone: for each top-level directory
    under each entry of `$REPOS_PATH` where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0) — run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`),
    one command, so origin's URL never reaches the run's output: it prints that clone's slug, `workflows-core:components` §1's — the URL's last path segment, what follows its last `/`, `:` or `@` once a trailing `/` and then `.git` are stripped. Skip directories with no `.git` or where it prints nothing — no `origin`, a call that fails or times out, or a URL holding a line break. **Never
    assume a `<base>/<slug>` directory name** — resolution is always by remote slug.
@@ -1071,6 +1074,8 @@ the manual path:
    `grounding/baselines.md` (`workflows-core:grounding-format` §4 step 1) — save where Phase 3's
    rename test (*A clone with no readable `origin`, renamed*) finds the file recording the clone
    under an earlier name and the operator confirms it, when that earlier name is the slug.
+   **One slug is one repository of the run, ground once**: where a name or a path resolves to a slug
+   the run's set holds already, the clone the set holds stands, and one line names the path not ground.
 4. Empty final list (every repo skipped or missing) → escalate per the `No repos derivable — /epics`
    rule in `workflows-core:escalation-rules`, whose `/prd-ground` variant
    this is:
