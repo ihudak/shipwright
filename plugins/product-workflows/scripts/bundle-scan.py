@@ -3302,7 +3302,7 @@ def landed_selftest(check):
         env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", HOME=t, GIT_CEILING_DIRECTORIES=t)
 
         def git(*a):
-            return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *a], env=env, check=True,
+            return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "maintenance.auto=false", *a], env=env, check=True,
                                   capture_output=True)
 
         def put(path, data):
