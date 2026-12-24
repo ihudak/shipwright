@@ -351,13 +351,14 @@ boot.
 
 **A profile that records no build command at all** — no `builds[]`, no
 `commands.per_space.<space>.build`, no `commands.build` — gives `build_check` no primary, so no
-tool's `required_by` names it. The gate still applies: its precondition is a buildable write context
-(`gate-ledger.md` §4), not a build command, and the Step 2 boot is then its only proof
+tool's `required_by` names it. Where it records a dev server for a space the run writes into, the
+gate still applies, and the Step 2 boot is its only proof
 (`docs-profiles/render-verification.md` §1), so it records `UNAVAILABLE` wherever that boot cannot
 run. On such a profile `build_check` is therefore affected wherever a missing tool's `fallback_for`
 names it, and is decided as one build that will not run, whose own servers are every server the
 profile records: `UNAVAILABLE` where `bash` or `curl` — or, off Linux, `ps` — is missing or every
-server's tool is, `DEGRADED` otherwise.
+server's tool is, `DEGRADED` otherwise. Where it records no such server either, the gate is
+`NOT_APPLICABLE` and nothing is predicted for it.
 
 **What the `build_check` prediction assumes.** The preflight runs before any page is written, so it
 cannot know which servers Step 2 will boot. It assumes that, for every build that will not run,

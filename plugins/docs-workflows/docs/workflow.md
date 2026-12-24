@@ -119,7 +119,7 @@ A change that touches both code and docs is `/dev-workflows:implement`'s, not ei
 
 | Command | Writes | Commits | Pushes |
 |---|---|---|---|
-| `/docs-init` | the page skeleton, the build configs, `.vale.ini` and its vocabulary, the CI workflow, the profile | once, on a branch of its own | asks — not in a repository that had no commit |
+| `/docs-init` | the page skeleton, the build configs, `.vale.ini` and its vocabulary, the CI workflow, the profile | once, on a branch of its own; in a repository that had no commit, an empty first one on `main` before it | asks; that `main` goes first |
 | `/docs-brand` | theme colours, CSS variables, the logo and favicon | once, on a branch of its own; under `--inline`, in `/docs-init`'s commit | asks |
 | `/docs-profile` | `.dev-workflows/docs-profile.yml` and, where you agree, lines in `CLAUDE.md` | once, on a branch of its own; inline, on `/document`'s | asks; inline, `/document` does |
 | `/docs-serve` | its record of running servers, and where nothing ignores that yet, a line in `.git/info/exclude` | never | never |

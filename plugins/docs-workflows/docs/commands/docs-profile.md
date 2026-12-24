@@ -121,7 +121,7 @@ There is no reviewer agent, and nothing reviews the profile once it is written: 
 
 - **At the question on uncommitted changes**, nothing more is written and nothing is committed. Where the run had taken a credential out of the profile, that rewrite stays in your checkout for you to commit.
 - **After a pull that failed**, the repository stands on its default branch. The run names the branch you were on and the command that goes back; where the name of that branch holds characters the plugin will not write into a command, it gives the commit instead.
-- **A stash you chose** is never applied. It is named with the commands that restore it.
+- **A stash you chose** is never applied. It is named with the commands that restore it. It never takes a walkthrough or a capture's record that is not committed yet: those stay where they are, and the report names them.
 
 Run inline, all of this goes back to `/document`, which stops with `PROFILE_REQUIRED` and says it there.
 

@@ -53,8 +53,12 @@ A rung that finds a directory but no signal is not an error — it is a rung tha
 The **inverted** form, used by `/docs-init` alone. It answers *"where do I create a docs repository?"* — so the acceptance test on the same expression is reversed.
 
 1. **The first positional token**, if the invocation carries one.
-2. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it is absent, or exists and carries no signal from §3*.
-3. **Else the current working directory.**
+2. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it is absent, or exists and carries no signal from §3* — the default, where `$DOCS_PATH` is unset or empty, only where `/workspace` exists: elsewhere it names a folder few users may create.
+3. **Else the current working directory**, as it stands where it is empty or holds nothing but a `.git`. Otherwise ask, the question's own text naming that directory, saying that it already holds files, and naming the documentation repository rung 2 found, where it found one, with `/docs-profile` as the command for that one:
+   ```
+   choices: ["Scaffold into <the working directory>", "Enter another directory (you'll be prompted)", "Cancel"]
+   ```
+   No row is marked `(Recommended)`: only the operator knows whether the files there are the notes this portal starts from or a product's source. *Enter another directory* asks in plain text for a path, taken as rung 1 takes a positional token. *Cancel*, or a blank answer, resolves nothing, and the calling command ends the run as its text says.
 
 Resolve to absolute and print which rung answered, exactly as §1 does.
 
@@ -111,7 +115,7 @@ Keeping resolution free of policy is what lets every command named at the head o
 - NEVER take a rung's directory without the signal test the rung states — rungs 2 and 3 of §1, and rung 2 of §2, are conditional rungs, not defaults.
 - NEVER resolve silently. Print the rung that answered, every run.
 - NEVER infer a docs repository from its name or its path. §3 is the whole test.
-- NEVER let `resolve-scaffold-target` fall through a signal-carrying `$DOCS_PATH` without reporting it and naming `/docs-profile`.
+- NEVER let `resolve-scaffold-target` fall through a signal-carrying `$DOCS_PATH` without reporting it and naming `/docs-profile`, nor take a working directory that holds files without asking (§2 rung 3).
 - NEVER hand `${REPOS_PATH:-/workspace}` to a command or a test as one path. It can be a list: take its folders by §7.
 
 ---
