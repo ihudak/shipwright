@@ -1320,7 +1320,8 @@ def _by_hand(sg, root, other, default, merged):
         first.append("unlock %s (%sunlock %s)" % (here, at, words.word(root)))
     if first:
         return {"way": "; ".join(first)}
-    forced = os.path.isdir(os.path.join(git_dir, "modules"))  # by force git asks nothing, so all is asked above
+    # git refuses without force where one is checked out, or was; by force it asks nothing, so all is asked above.
+    forced = os.path.isdir(os.path.join(git_dir, "modules")) or bool(_submodules(sg, root))
     return {"submodules": forced, "way": None, "finish": [
         at + "remove " + "--force " * forced + words.word(root)] + [
         "git -C %s branch -D %s" % (words.word(other), item["branch"])
@@ -5634,6 +5635,19 @@ sb.git = git
         _same((s["finish"], s["way"]), ([], way.replace("%s", here)), mine.__name__ + ": and not with it, since no git status "
               "names it")
 
+    # A submodule cloned in place, whose repository stands in its folder and not in the worktree's own.
+    repo, head = world(S, F, "p", nothing, main="z")
+    _git(tmp, repo, "checkout", "-q", "main")
+    tree = repo + "-3"
+    _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+    _git(tmp, tree, "clone", "-q", lib, os.path.join(tree, "p"))
+    _git(tmp, os.path.join(tree, "p"), "checkout", "-q", "--detach", _out(tmp, tree, "rev-parse", "HEAD:p"))
+    s, said = settle(tree, head, slug="acme/" + os.path.basename(repo))
+    for command in s["finish"]:
+        subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
+    _same((os.path.exists(tree), _out(tmp, repo, "branch", "--list", FEAT), any("left to push" in x for x in said)), (
+        False, "", True), "the removal of a worktree with one cloned in place works as printed, and says what goes")
+
     # The move of a submodule that the user's submodule.recurse asks for: git's command for it overwrites what git ignores.
     start = _out(tmp, lib, "rev-parse", "HEAD")
     _write(os.path.join(lib, "keep.ign"), "the library's\n")
@@ -5937,10 +5951,14 @@ def group_settle_random(tmp):
             ran = commands(entry, said)
             for command, over in ran:
                 goes = passed_over(at, was) | marked(at, entry, was) if over else set()
-                shell = lambda: subprocess.run(["sh", "-ec", command], capture_output=True, env=_env(tmp), cwd=tmp).returncode
+                local = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "protocol.file.allow", "GIT_CONFIG_VALUE_0": "always"}
+                shell = lambda: subprocess.run(["sh", "-ec", command], capture_output=True, env=dict(_env(tmp), **local),
+                                               cwd=tmp).returncode
                 refused = shell()
                 kind = next(x for x in ("worktree", "deinit", "submodule update", "switch", "branch", "") if x in command)
                 tally["%s: %s" % (kind or "other", "refused" if refused else "done")] += 1
+                if refused and kind == "worktree":
+                    return ["git refused a removal that was printed", command] + said
                 now = mine(roots)
                 gone = [x for x in was if now.get(x) != was[x]]
                 if set(gone) - goes:
