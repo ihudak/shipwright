@@ -70,8 +70,10 @@ moved it after HEAD's branch left it: where the unit's status in the base's back
 kept ref's is below, but to the working backlog's 8 MiB in place of 1 MiB, differs from its working status and from its
 status at every merge base of HEAD with the base (`git merge-base --all`), read the same way -- no backlog or no entry
 there being a status that differs. A limit: a unit the base took out of a status and put back at it since, stale to
-verified and to stale again, stands there as at the merge base, and is named nowhere; backlog-format section 3's
-stale_reason is what makes git stop at that merge. No merge base is read where no unit's status in the base's backlog
+verified and to stale again, stands there as at the merge base, and is named nowhere. What makes git stop at that merge is
+the second mark's own stale_reason, or the trace edit left (below), where the second mark kept it (backlog-format
+section 3); a mark with neither, as where the unit was moved by hand and no trace written, or where the comment was
+removed with the mark, is lost there. No merge base is read where no unit's status in the base's backlog
 differs from its working status, and the base moves nothing where a merge base's backlog is the base's own blob. An
 absent backlog on the base, or an entry absent there, moves nothing. Where no merge base can be read -- none (an orphan
 branch, a shallow clone), or a merge base's backlog unreadable -- the lifecycle order tells: missing, captured, drafted,
@@ -254,7 +256,10 @@ the walkthrough value where --walkthrough is given and walkthrough is unset -- o
 walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is -- and the
 blocked_by value, by [<token>], where --block is given, and the stale_reason value, whatever one-line value it is, by
 null, where --clear-stale-reason is given, an unset one left as it is and an entry with no such line taking none --
-keeping each line's indent, key, trailing comment and line ending and every other byte; writes the comment
+keeping each line's indent, key, trailing comment and line ending and every other byte; where it takes the unit out of
+stale, leaves its trace, ` # out of stale <YYYY-MM-DDTHH:MM:SSZ>`, the time in UTC, at the end of the stale_reason: line,
+after a comment that stands there, or of the status: line in an entry with no such key, in place of an earlier trace on
+either line, so that git stops at a merge with a branch that moved the unit too; writes the comment
 `# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
 run by a hook of the commit that takes the edit, leaves the file in shape; checks that the result reads back as that
 edit, in shape, each of those keys holding what was asked; and writes it atomically, a new file beside the backlog
@@ -728,7 +733,10 @@ block-scalar, unclosed-quote, unclosed-flow and continuation -- holds anywhere, 
 reading cannot bound, since a key past it may replace the run's list unseen: a document marker, --- or ... at column 0,
 but a lone --- as its first line, spaces and a comment after it or none; a flow collection left open, a value the read
 refuses, a ? key, a tag or an anchor before a key, a multi-line quoted key, a tab in an indent, a line not strict UTF-8,
-or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028 or U+2029; changed, under every row,
+or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028 or U+2029 -- a flow collection spread
+over lines, as Prettier leaves a long one, or standing on the line below its key, being read as if it stood on one line,
+each of its lines a construct's, save one that holds a comment, or whose lines but its closing bracket's stand no deeper
+than its key, which is left open --; changed, under every row,
 where a mapping of the copy holds a key twice, since YAML keeps the last of two equal keys and drops what the first
 holds -- two key lines at one column under one parent, a key after a line's "- " opening a new item's mapping and a
 shallower line closing each deeper one, a quoted key compared as the scalar it reads as, and any two plain keys of a
@@ -995,7 +1003,8 @@ meta: and `  content-type: release-notes`, where it found meta; order: <n>, unde
 the version's minor and less its patch -- the leading ASCII digits of its second and third dot-separated parts, 0
 where a part is absent or opens with no digit, each capped at 999 --; ---; a blank line; on an internal unit's page
 <!-- docs-visibility: internal --> and a blank line; the page-level marker; and, where the body holds any byte, a
-blank line and the body's bytes. title's and description's values are double-quoted, and each other value is written
+blank line, <!-- prettier-ignore-start -->, a blank line, the body's bytes, a blank line and <!-- prettier-ignore-end -->,
+between which two Prettier changes nothing, so that a page it formatted still reads as unedited. title's and description's values are double-quoted, and each other value is written
 as unit-brief.md section 3.3 step 2 says, plain where a plain scalar holds it and otherwise double-quoted, \ and "
 escaped: one holding ": " or " #", opening with a YAML indicator, or holding [, ], {, } or , inside evidence:'s flow
 mappings, and one a plain scalar would not hold as its text -- empty, opening or ending with a space, ending with a
@@ -1493,6 +1502,10 @@ EC_MARKER_PHRASE = "this page-level marker, character for character: "
 # An internal page's first line after its frontmatter, which release-page writes and backlog-run.md's section 10.2
 # program, and docs-verify.md's marker program and frontmatter program, match as page text.
 VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
+# The lines round the drafts of a What's new page, between which Prettier leaves every byte as it stands, whatever its
+# settings: release-page and drift-compare.py's reassemble write them, and that script's _below reads past them. Such a
+# page is always a .md file, by the page-path class; in an .mdx one these would be a syntax error.
+DRAFTS_KEPT = (b"<!-- prettier-ignore-start -->", b"<!-- prettier-ignore-end -->")
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
 # a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2), which also
 # takes the working branch's own discard of a capture the base holds, captured there and missing here, for the base's
@@ -1557,6 +1570,8 @@ LS_TREE_MODES = (b"100644", b"100755", b"120000", b"040000", b"160000")  # a fil
 LS_TREE_TYPES = (b"blob", b"tree", b"commit")
 BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", re.ASCII)  # read-only-repos section 3's class
 STAMP_AT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", re.ASCII)  # STAMP_AT: --at
+TRACE = " # out of stale "  # what the trace of an edit out of stale opens with, its time after it (_leave_trace)
+TRACE_RE = re.compile(r" +# out of stale [0-9][0-9TZ:. +-]*(?= #|\Z)")  # one in a comment, its time in any such form
 STEP_N_RE = re.compile(r"[1-9][0-9]{0,8}", re.ASCII)  # a step number: a walkthrough's `- n:`, --n and --after
 JSON_KEY_RE = re.compile(r"[a-z_][a-z0-9_]{0,31}", re.ASCII)  # a key of a target or an expect walk-new writes
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}", re.ASCII)  # a not-done step's target in a record: _digest's
@@ -3400,6 +3415,28 @@ def _clear_reason(entry, texts):
     return None
 
 
+def _utc_now():
+    """The time now, in UTC and to the second, as a stamp gives one: a trace's, which --selftest replaces."""
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _leave_trace(entry, held, texts, at):
+    """Write TRACE and `at` at the end of the entry's stale_reason: line in `texts`, `held` as this edit changed it, or
+    of its status: line where it has no such key: what makes git stop where another branch moved the unit too, since the
+    lines two branches change then meet (backlog-format section 3). An earlier trace in the comment of either line is
+    taken off, a person's own words kept, and so are the other line's bytes where it holds none."""
+    status, home = entry.keys["status"], entry.keys.get("stale_reason", entry.keys["status"])
+    for item in {status.line: status, home.line: home}.values():
+        k = item.line - 1
+        end = len(texts[k]) - len(held[k]) + item.value.end  # where the value ends, as this edit wrote it
+        line, cr = texts[k], "\r" * texts[k].endswith("\r")
+        tail = line[end:len(line) - len(cr)]
+        left = TRACE_RE.sub("", tail)
+        if item is home:
+            left = left.rstrip(" ") + TRACE + at
+        texts[k] = line[:end] + left + cr
+
+
 def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, block=None, clear_reason=False):
     _require_top(top)
     data, mode = _read_backlog(top)
@@ -3438,6 +3475,9 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         refused = _clear_reason(entry, texts)
         if refused is not None:
             return refused
+    out_of_stale = _utc_now() if st.value.text == "stale" != status else None
+    if out_of_stale is not None:
+        _leave_trace(entry, shape.texts, texts, out_of_stale)
     changed = [k + 1 for k, (a, b) in enumerate(zip(shape.texts, texts)) if a != b]
     result = {"first": entry.first, "last": entry.last, "changed": changed, "protected": []}
     if not changed:  # the unit already holds these values: nothing is written, and the file keeps its bytes and mtime
@@ -3468,6 +3508,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
             or (clear_reason and "stale_reason" in keys and not _is_unset(keys["stale_reason"]))
+            or (out_of_stale is not None and not after.texts[keys.get("stale_reason", keys["status"]).line - 1].rstrip(
+                "\r").endswith(TRACE + out_of_stale))
             or not all(entry.first <= k <= entry.last for k in changed) or _unprotected(after)):
         raise NotRun(WHY_INTERNAL)
     try:
@@ -7192,28 +7234,24 @@ def _nav_scan(s):
     return bad, n
 
 
-def _nav_line_state(n, t, ind):
-    """The state a structural line of a YAML copy leaves (C1), its value read by this script's own value read, _value
-    -- block-scalar, unclosed-quote, unclosed-flow and continuation, the backlog's line reasons. It is ("block", c)
-    for a block scalar, ("quote", q, c) for a quoted scalar left open, ("plain", c) for any other value on the line, or
-    a tag or an alias, which a line indented deeper than c continues, c the column of the key the value is under, or
-    of the dash; ("empty", c) for a key, or an entry, whose value is on the lines below, c the key's column or the
-    dash's; or "open" for anything else the value read refuses, a flow collection left open among it, which leaves
-    every line after it inside."""
+def _nav_node_at(t, ind):
+    """(state, c, v, j) of a structural line of a YAML copy: c the column of the key its value is under, or of the dash;
+    v where _value reads that value from, and j where its node begins, past spaces, a tag and an anchor -- or, where the
+    line leaves no value to read there, state, _nav_line_state's answer for it, None otherwise, and j None."""
     pos, col = ind, ind
     while t[pos:pos + 2] == "- " or t[pos:] == "-":
         col = pos
         if t[pos:] == "-":
-            return "empty", col
+            return ("empty", col), col, len(t), None
         pos += 2
         while t[pos:pos + 1] == " ":
             pos += 1
     if pos == len(t) or t[pos] == "#":
-        return "empty", col
+        return ("empty", col), col, pos, None
     v = pos
     key = _nav_key_at(t, pos)
     if key is False:
-        return "quote", t[pos], col
+        return ("quote", t[pos], col), col, None, None
     if key is not None:
         col, v = pos, key
     while True:  # a tag or an anchor before the node; v stays before the spaces, as _value reads a comment
@@ -7224,10 +7262,22 @@ def _nav_line_state(n, t, ind):
             break
         sp = t.find(" ", j)
         if sp < 0:
-            return "plain", col
+            return ("plain", col), col, None, None
         v = sp
-    if t[j:j + 1] == "*":
-        return "plain", col
+    return (("plain", col), col, None, None) if t[j:j + 1] == "*" else (None, col, v, j)
+
+
+def _nav_line_state(n, t, ind):
+    """The state a structural line of a YAML copy leaves (C1), its value read by this script's own value read, _value
+    -- block-scalar, unclosed-quote, unclosed-flow and continuation, the backlog's line reasons. It is ("block", c)
+    for a block scalar, ("quote", q, c) for a quoted scalar left open, ("plain", c) for any other value on the line, or
+    a tag or an alias, which a line indented deeper than c continues, c the column of the key the value is under, or
+    of the dash; ("empty", c) for a key, or an entry, whose value is on the lines below, c the key's column or the
+    dash's; or "open" for anything else the value read refuses, a flow collection left open among it, which leaves
+    every line after it inside."""
+    state, col, v, j = _nav_node_at(t, ind)
+    if state is not None:
+        return state
     try:
         val = _value(n, t, v)
     except Out as e:
@@ -7261,8 +7311,49 @@ def _nav_opens_node(t, ind):
     return t[ind:ind + 2] == "- " or t[ind:] == "-" or bool(_nav_key_at(t, ind))
 
 
+def _nav_flow(lines, k, text, c, work):
+    """(a flow collection on one line, the index of the first line past it): `text`, from its bracket on, and those of a
+    YAML copy's `lines` from k on that it is spread over, as Prettier leaves one that is long. walk-mend's _continued
+    joins them, behind a key of this function's own, since it reads the backlog's keys alone. A line belongs to it that is
+    indented deeper than c, the column of the key or the dash it is under, or that opens with its closing bracket at c, as
+    a hand writes one; a blank line in it is passed over, but not in a quoted scalar. None where it does not close, a
+    comment inside it among the causes, or more than a comment follows it, or where `work`, a list of the one count the
+    copy's collections share, passes MEND_WORK characters read."""
+    text = "k: " + text
+    while k < len(lines):
+        t = _nav_text_of(lines[k])
+        if t is None or NAV_BREAK_RE.search(t) is not None:
+            break
+        work[0] += len(text)
+        if work[0] > MEND_WORK:
+            return None
+        body = t.strip(" ")
+        if not body:
+            try:
+                _value(0, text, 2)
+                break
+            except Out as o:
+                if o.reason != "unclosed-flow":
+                    break
+            k += 1
+            continue
+        ind = len(t) - len(t.lstrip(" "))
+        if body[0] == "\t" or not (ind > c or (ind == c and body[0] in "]}")):
+            break
+        more = _continued(text, 0, " " + body)
+        if more is None:
+            break
+        text, k = more, k + 1
+    try:
+        _value(0, text, 2)
+    except Out:
+        return None
+    return text[3:], k
+
+
 class _NavLex:
-    """A YAML copy, lexed a line at a time (C1): texts, each line's text or None; struct, whether it is structural --
+    """A YAML copy, lexed a line at a time (C1): texts, each line's text or None, that of a line whose value is a flow
+    collection spread over lines, or on the line below, with that collection on it; struct, whether it is structural --
     it begins outside every multi-line construct and is neither blank nor a comment; inside, whether it lies inside
     one; indent; after, the state after it, _nav_line_state's, carried over the lines the construct holds; top, for
     each k, the last structural line before line k (0-based) at column 0 that opens no sequence entry, or None; stop,
@@ -7323,7 +7414,9 @@ def _nav_lex(lines):
     _nav_line_state calls open. After a key, or an entry, whose value is on the lines below, the next line that is
     neither blank nor a comment, where it lies deeper than the key's column and opens no entry and no key, opens that
     value, a scalar, and it and every later line deeper than the key's column are inside (M1), "open" where the line
-    reads as no value. A block scalar holds each line after its header that is blank or indented deeper than its
+    reads as no value. A flow collection that a value opens, on its line or on the next, and does not close there, is
+    joined with the lines after it (_nav_flow) and read as if it stood on the first line, the others inside; one that
+    cannot be joined is open. A block scalar holds each line after its header that is blank or indented deeper than its
     column; a plain value each later line indented deeper than its column, blank lines and comments kept within; a
     quoted scalar each line up to the one its quote closes on, after which nothing may stand but a comment. Each
     structural line's key (_nav_key_read) joins a mapping on a stack of the mappings open: a structural line first pops
@@ -7335,13 +7428,17 @@ def _nav_lex(lines):
     n = len(lines)
     lx.texts, lx.struct, lx.inside, lx.indent, lx.after = [None] * n, [False] * n, [False] * n, [0] * n, [None] * n
     lx.top, lx.dup, lx.odd = [None] * (n + 1), None, None
-    state, top, maps = None, None, []
+    state, top, maps, work = None, None, [], [0]
+    opener, past = None, 0  # the line whose value is on the lines below, and where it reads from; the joined lines' end
     for i, raw in enumerate(lines):
         lx.top[i] = top
         t = _nav_text_of(raw)
         if i == 0 and t is not None and t.startswith(NAV_BOM):
             t = t[1:]
         lx.texts[i] = t
+        if i < past:  # joined to a line above it
+            lx.inside[i], lx.after[i] = True, state
+            continue
         if state != "open" and (t is None or NAV_BREAK_RE.search(t) is not None):
             state = "open"
         if state == "open":
@@ -7365,6 +7462,13 @@ def _nav_lex(lines):
         if state is not None and state[0] == "empty":  # the line after a key whose value is on the lines below
             if blank or body.startswith("#"):
                 lx.after[i] = state
+                continue
+            flow = _nav_flow(lines, i + 1, body, state[1], work) if ind > state[1] and body[0] in "[{" else None
+            if flow is not None:
+                k, v = opener
+                lx.texts[k] = lx.texts[k][:v].rstrip(" ") + " " + flow[0]
+                state, past = ("plain", state[1]), flow[1]
+                lx.inside[i], lx.after[i] = True, state
                 continue
             if ind > state[1] and body[0] != "\t" and not _nav_opens_node(t, ind):  # the value opens: a scalar (M1)
                 got = _nav_line_state(i + 1, t, ind)
@@ -7394,6 +7498,12 @@ def _nav_lex(lines):
             lx.after[i] = state
             continue
         lx.struct[i] = True
+        _, c, v, j = _nav_node_at(t, ind)
+        flow = _nav_flow(lines, i + 1, t[j:], c, work) if j is not None and t[j:j + 1] in ("[", "{") else None
+        if flow is not None and flow[1] > i + 1:
+            t, past = t[:j] + flow[0], flow[1]
+            lx.texts[i] = t
+        opener = i, v
         if ind == 0 and not (t.startswith("- ") or t == "-"):
             top = i
         while maps and maps[-1][0] > ind:
@@ -9145,13 +9255,22 @@ def _yaml_scalar(text, flow=False):
     return text if plain else _yaml_dq(text)
 
 
+def _rp_drafts(body):
+    """What a What's new page holds below its page-level marker's line for `body`, the bytes of its drafts: a blank line,
+    the first of DRAFTS_KEPT, a blank line, the body, a blank line and the second; and nothing where it holds none."""
+    if not body:
+        return b""
+    return b"\n%s\n\n%s\n%s\n" % (DRAFTS_KEPT[0], body if body.endswith(b"\n") else body + b"\n", DRAFTS_KEPT[1])
+
+
 def _rp_bytes(version, kind, audience, visibility, commit, paths, review_by, today, published, meta, order, marker,
               body):
     """The page (F6-D5 step 5): its frontmatter, Exact copy F6's keys in their order -- title and description, each
     double-quoted; type, audience and visibility; evidence:, one flow mapping per path; review_by; published and meta
     only by the convention read; order only under --order -- each other value as _yaml_scalar writes it, the dates
     and the order plain; then a blank line; <!-- docs-visibility: internal --> and a blank line on an internal page;
-    the page-level marker and a line feed; then, where the body holds any byte, a blank line and the body's bytes."""
+    the page-level marker and a line feed; then, where the body holds any byte, the body's bytes between the two lines
+    that keep Prettier off them (_rp_drafts)."""
     lines = ["---", "title: " + _yaml_dq(version), "description: " + _yaml_dq("What changed in %s." % version),
              "type: " + _yaml_scalar(kind), "audience: " + _yaml_scalar(audience),
              "visibility: " + _yaml_scalar(visibility), "evidence:"]
@@ -9162,7 +9281,7 @@ def _rp_bytes(version, kind, audience, visibility, commit, paths, review_by, tod
     lines += ["meta:", "  content-type: release-notes"] if meta else []
     lines += ["order: %d" % order] if order is not None else []
     head = "\n".join(lines) + "\n---\n\n" + (VISIBILITY_MARKER + "\n\n" if visibility == "internal" else "") + marker
-    return (head + "\n").encode("utf-8") + (b"\n" + body if body else b"")
+    return (head + "\n").encode("utf-8") + _rp_drafts(body)
 
 
 def cmd_release_page(top, uid, root, page, version, commit, paths, review_by, today, body_path, sha, major):
@@ -9844,6 +9963,9 @@ def _moved_ok(top, *ids, base="main", own_moves=False, bases=None):
     return obj
 
 
+EDIT_AT = "2026-12-24T09:30:00Z"  # the time _edit's clock gives
+
+
 def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=None, clear=False):
     argv = ["edit", "--repo", top, "--id", uid, "--status", status]
     for flag, value in (("--page-path", page_path), ("--from", frm), ("--walkthrough", walkthrough),
@@ -9852,7 +9974,7 @@ def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=No
             argv += [flag, value]
     if clear:
         argv.append("--clear-stale-reason")
-    return _call(argv)
+    return _with("_utc_now", lambda: EDIT_AT, lambda: _call(argv))
 
 
 # ---- the shape ----
@@ -9943,7 +10065,7 @@ def case_formatter_stops_pinned(tmp):
     with open(DA_PATH, encoding="utf-8") as fh:
         phase = fh.read().split("\n## Phase 5 ", 1)[1].split("\n## Phase 5.5 ", 1)[0]
     _eq(phase.count("backlog-lines.py\" check --repo '<top>'"), 1, "/docs-audit's Phase 5 runs check, once")
-    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE, "each comment a person wrote",
+    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE, "carry each comment Phase 0 held",
                  "where `units` is another number"):
         _true(word in phase, "/docs-audit's Phase 5 names " + word)
 
@@ -11951,8 +12073,10 @@ def case_edit_clear_stale_reason(tmp):
     that name nested in this one, stand. An unset one, or a unit without the key, is no refusal: the status alone
     changes. A block under the key is refused, stale-reason-block, its line, and a unit another writer moved,
     status-differs, before it, nothing written. Without the flag the reason stands as it was. A clear written wrong is
-    caught before the write, exit 2; and an edit that would change nothing writes nothing."""
-    stale = MINI.replace("status: missing", "status: stale")
+    caught before the write, exit 2; and an edit that would change nothing writes nothing. Each edit that takes the unit
+    out of stale leaves its trace, TRACE and the time, at the end of the stale_reason: line, unset or not, or, in an entry
+    without that key, of the status: line."""
+    stale, trace = MINI.replace("status: missing", "status: stale"), TRACE + EDIT_AT
     for name, value, tail in (
             ("plain", "a screen changed", ""), ("single", "'it''s old'", ""),
             ("double", '"published; a.md 1..2; x"', ""),
@@ -11962,7 +12086,8 @@ def case_edit_clear_stale_reason(tmp):
         for eol in ("\n", "\r\n"):
             line = STATUS6.replace("missing  ", "stale  ") + "    stale_reason: %s" + tail + "\n"
             data = MINI.replace(STATUS6, line % value).replace("\n", eol)
-            want = MINI.replace(STATUS6, line.replace("status: stale", "status: verified") % "null").replace("\n", eol)
+            want = MINI.replace(STATUS6, (line.replace("status: stale", "status: verified") % "null")[:-1] + trace + "\n"
+                                ).replace("\n", eol)
             label = name + ("-crlf" if eol == "\r\n" else "")
             top = _repo(tmp, data, label)
             code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
@@ -11972,22 +12097,25 @@ def case_edit_clear_stale_reason(tmp):
     kept = stale.replace("    page_path: null\n", '    stale_reason: "old"\n    page_path: null\n')
     top = _repo(tmp, kept, "kept")
     code, out, err = _edit(top, "U-001", "verified", frm="stale")
-    _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6])), "without the flag")
-    _eq(_get(top), _bprot(kept.replace("status: stale", "status: verified")).encode("utf-8"), "without the flag")
+    _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6, 7])), "without the flag")
+    _eq(_get(top), _bprot(kept.replace("status: stale", "status: verified").replace('"old"', '"old"' + trace)).encode(
+        "utf-8"), "without the flag")
     near = kept.replace("    blocked_by: []\n", '    notes:\n      stale_reason: "mine"\n    blocked_by: []\n'
                         '  - id: U-002\n    status: stale\n    stale_reason: "theirs"\n')
     top = _repo(tmp, near, "near")
     code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
     _eq((code, err, _obj(out)), (0, "", _edited(3, 11, [6, 7])), "its own alone")
-    _eq(_get(top), _bprot(near.replace("status: stale", "status: verified", 1).replace('"old"', "null")).encode("utf-8"),
-        "its own alone")
+    _eq(_get(top), _bprot(near.replace("status: stale", "status: verified", 1).replace('"old"', "null" + trace)).encode(
+        "utf-8"), "its own alone")
     for name, line in (("absent", ""), ("null", "    stale_reason: null\n"), ("tilde", "    stale_reason: ~ # none\n"),
                        ("unset", "    stale_reason:\n")):
         data = stale.replace("    page_path: null\n", line + "    page_path: null\n")
         top = _repo(tmp, data, "unset-" + name)
         code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
-        _eq((code, err, _obj(out)), (0, "", _edited(3, 9 if line else 8, [6])), "unset " + name)
-        _eq(_get(top), _bprot(data.replace("status: stale", "status: verified")).encode("utf-8"), "unset " + name)
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 9 if line else 8, [6, 7] if line else [6])), "unset " + name)
+        home = line[:-1] or "# missing|drafted"
+        _eq(_get(top), _bprot(data.replace("status: stale", "status: verified").replace(home, home + trace, 1)).encode(
+            "utf-8"), "unset " + name)
         before = _stat(top)
         code, out, err = _edit(top, "U-001", "verified", clear=True)
         _eq((code, err, _obj(out)["changed"], _IO["writes"], _stat(top)), (0, "", [], 0, before), "again " + name)
@@ -12009,6 +12137,128 @@ def case_edit_clear_stale_reason(tmp):
         code, out, err = _call(["edit", "--repo", top, "--id", "U-001", "--status", "verified"] + extra)
         _refused(code, out, err, WHY_USAGE)
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (extra,))
+
+
+def case_edit_stale_trace(tmp):
+    """The trace an edit out of stale leaves (backlog-format section 3): exactly ` # out of stale <time>`, one space
+    before its #, the time _utc_now's, UTC to the second. It takes an earlier one's place, wherever that stands in the
+    comment of either line, a time a person wrote another way among them, so that a unit holds one; a person's own words
+    stay, theirs before it. An edit that leaves no stale -- another status, or stale to stale -- writes none and leaves
+    one that stands there; a trace written wrong is caught before the write."""
+    old, new = TRACE + "2026-12-01T10:00:00Z", TRACE + EDIT_AT
+    keyless = MINI.replace(STATUS6, "    status: stale%s\n")
+    keyed = MINI.replace(STATUS6, "    status: stale%s\n    stale_reason: %s\n")
+    for name, data, want in (
+            ("an earlier one", keyed % ("", "null" + old), ("", "null" + new)),
+            ("a person's words before it", keyed % ("", '"x" # ask Ann' + old), ("", "null # ask Ann" + new)),
+            ("a person's words after it", keyed % ("", '"x"' + old + "  # ask Ann  "), ("", "null # ask Ann" + new)),
+            ("a time by hand", keyed % ("", "null   # out of stale 2026-12-24 14:05"), ("", "null" + new)),
+            ("words like it", keyed % ("", "null # out of stale since May"), ("", "null # out of stale since May" + new)),
+            ("a reason that holds it", keyed % ("", '"x # out of stale 2026-12-01"'), ("", "null" + new)),
+            ("one on the status line", keyed % (old, '"x"'), ("", "null" + new)),
+            ("the status line's words", keyed % ("  # ours  " + old + " # and mine ", '"x"'),
+             ("  # ours # and mine ", "null" + new)),
+            ("the status line untouched", keyed % ("  # ours  ", '"x"'), ("  # ours  ", "null" + new)),
+            ("no key", keyless % "", (new,)), ("no key, an earlier one", keyless % old, (new,)),
+            ("no key, words", keyless % (" # by Ann " + old), (" # by Ann" + new,))):
+        for eol in ("\n", "\r\n"):
+            top = _repo(tmp, data.replace("\n", eol), (name + repr(eol)).replace("\\", ""))
+            code, out, err = _edit(top, "U-001", "drafted", frm="stale", clear=True)
+            form = (keyed if len(want) == 2 else keyless).replace("status: stale", "status: drafted")
+            _eq((code, err, _get(top).decode("utf-8")), (0, "", _bprot((form % want).replace("\n", eol))), name)
+            _eq(_obj(out)["changed"], [6, 7][:len(want)], name)
+    for name, frm, to in (("marked again", "verified", "stale"), ("no stale in it", "verified", "published")):
+        top = _repo(tmp, keyed.replace("stale%", frm + "%") % (" # ours", "null" + old), name)
+        code, out, err = _edit(top, "U-001", to, frm=frm)
+        _eq((code, err, _get(top).decode("utf-8")), (0, "", _bprot(keyed.replace("stale%", to + "%") % (
+            " # ours", "null" + old))), name)
+    for form, had in ((keyed, ("", '"x"')), (keyless, "")):  # stale to stale, as a walk that settles nothing writes it
+        top = _repo(tmp, form % had, "blocked %d" % len(had))
+        code, out, err = _edit(top, "U-001", "stale", frm="stale", block="claims-unresolved")
+        _eq((code, err, _get(top).decode("utf-8")), (0, "", _bprot((form % had).replace("[]", "[claims-unresolved]"))),
+            "still stale")
+    top = _repo(tmp, keyless % "", "clock")
+    before = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    code, out, err = _call(["edit", "--repo", top, "--id", "U-001", "--status", "verified"])
+    got = re.search("    status: verified" + TRACE + "(.*)\n", _get(top).decode("utf-8")).group(1)
+    _true(STAMP_AT_RE.fullmatch(got) is not None, "the clock's form")
+    _true(before <= datetime.datetime.strptime(got, "%Y-%m-%dT%H:%M:%S%z") <= datetime.datetime.now(
+        datetime.timezone.utc), "the clock's time")
+    top = _repo(tmp, keyed % ("", '"x"'), "wrong")
+    got = _with("_leave_trace", lambda entry, held, texts, at: None, lambda: _edit(top, "U-001", "verified", clear=True))
+    _eq(got, (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL), "no trace written")
+    _eq(_IO["writes"], 0, "no trace written: nothing is")
+
+
+def case_edit_trace_stops_merge(tmp):
+    """Where two branches move one unit, the trace makes git stop (backlog-format section 3), whichever side merges the
+    other, with a stale_reason: key and without one. A What's new page put together again on one branch and verified by
+    hand on the other: without the trace the first branch's backlog ends as it began and the merge is clean, the unit
+    verified. And a unit verified on a branch while the default branch took it out of stale and marked it again, with no
+    reason of its own: git stops while the second mark keeps the comment. Where the comment went with the mark the merge
+    is clean, and the mark is lost: the limit that section states."""
+    def entry(status, reason=None):
+        return MINI.replace(STATUS6, "    status: %s\n" % status + (
+            "" if reason is None else "    stale_reason: %s\n" % reason))
+
+    def mark(top, status, reason=None):
+        """The unit's status: set by hand to `status`, its comment kept, and, where `reason` is one, its stale_reason:
+        line written anew."""
+        text = _get(top).decode("utf-8")
+        text = re.sub("(?m)^    status: [a-z]+", "    status: " + status, text)
+        if reason is not None:
+            text = re.sub("(?m)^    stale_reason: .*$", "    stale_reason: " + reason, text)
+        _put(top, text)
+        _fx(top, "commit", "-qam", status)
+
+    def edit(top, status, at):
+        code, _, err = _with("_utc_now", lambda: at, lambda: _call([
+            "edit", "--repo", top, "--id", "U-001", "--status", status, "--from", "stale", "--clear-stale-reason"]))
+        _eq((code, err), (0, ""), "the edit")
+        _fx(top, "commit", "-qam", status)
+
+    def merged(top, into, other):
+        """(git's exit code, the unit's status where it is 0) of merging `other` into `into`, taken back after it."""
+        _fx(top, "switch", "-q", "--detach", into)
+        try:
+            _fx(top, "merge", "-q", "--no-ff", "-m", "merge", other)
+            code, status = 0, re.search("(?m)^    status: ([a-z]+)", _get(top).decode("utf-8")).group(1)
+        except subprocess.CalledProcessError as e:
+            code, status = e.returncode, None
+            _eq(_fx(top, "ls-files", "-u").count(BACKLOG_PATH), 3, "a conflict in the backlog")
+            _fx(top, "merge", "--abort")
+        _fx(top, "reset", "-q", "--hard", into)
+        return code, status
+    stopped = (1, None)
+    for key, reason in (("no key", None), ("a key", "null")):
+        kept = _bprot(entry("drafted", reason))
+        top = _repo(tmp, kept, "news " + key)
+        for name in ("again", "hand"):
+            _fx(top, "branch", name)
+        _fx(top, "switch", "-q", "again")
+        mark(top, "stale", None if reason is None else '"its drafts changed"')
+        edit(top, "drafted", "2026-12-24T09:00:00Z")
+        _fx(top, "switch", "-q", "hand")
+        mark(top, "verified")
+        _eq([merged(top, *two) for two in (("again", "hand"), ("hand", "again"))], [stopped] * 2, "What's new, " + key)
+        _fx(top, "switch", "-q", "again")
+        _put(top, kept)
+        _fx(top, "commit", "-qam", "no trace")
+        _eq(merged(top, "again", "hand"), (0, "verified"), "What's new, no trace, " + key)
+        for first in (None, "null", '"one reason"')[(reason is not None):(1 + 2 * (reason is not None))]:
+            top = _repo(tmp, _bprot(entry("stale", first)), "round " + key + str(first)[:4])
+            _fx(top, "branch", "work")
+            edit(top, "verified", "2026-12-24T10:00:00Z")
+            mark(top, "stale")
+            _fx(top, "switch", "-q", "work")
+            edit(top, "verified", "2026-12-24T11:00:00Z")
+            _eq([merged(top, *two) for two in (("main", "work"), ("work", "main"))], [stopped] * 2,
+                "marked again, the comment kept, %s, %s" % (key, first))
+            _fx(top, "switch", "-q", "main")
+            _put(top, _bprot(entry("stale", first)))
+            _fx(top, "commit", "-qam", "the comment removed")
+            _eq([merged(top, *two) for two in (("main", "work"), ("work", "main"))], [(0, "verified")] * 2,
+                "marked again, the comment removed, %s, %s" % (key, first))
 
 
 def case_edit_readback_pinned(tmp):
@@ -18195,6 +18445,198 @@ def case_quotes_settled(tmp):
     _eq((code, obj["held"], spec), (0, True, True), "the capture return test holds the settled return")
 
 
+# ---- a marker as a formatter leaves it: section 10.2's test, docs-verify.md's marker program and its return test ----
+
+MK_FRONT = '---\ntitle: Orders\nunit: "U-001"\n---\n\n'
+MK_TEXT = "Open the Orders list.\n"
+MK_TAIL = ("' '${CLAUDE_PLUGIN_ROOT}/references/docs-audit/evidence-contract.md' '<top>/<page path>' '<visibility>'"
+           " '<mode>'")
+
+
+def _mk_page(tmp, text, name="page.md"):
+    """The page `text` is, written byte for byte as UTF-8: its path."""
+    path = os.path.join(tmp, name)
+    with open(path, "wb") as fh:
+        fh.write(text.encode("utf-8"))
+    return path
+
+
+def _mk_program(page, visibility, mode):
+    """docs-verify.md's marker program, run from the command's own bytes on `page`: (its exit, the line numbers it
+    printed)."""
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _dv_program(MK_TAIL), EC_PATH, page, visibility, mode],
+                         capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    _eq(ran.stderr, b"", "the marker program writes nothing to standard error")
+    return ran.returncode, [int(n) for n in ran.stdout.split()]
+
+
+def _mk_unmapped(tmp, page):
+    """The lines docs-verify.md's return test, run from the command's own bytes, finds a claim's marker on in `page`:
+    its `unmapped` for a return whose one coverage entry names a line past the page's end."""
+    held = os.path.join(tmp, "held.json")
+    with open(held, "w", encoding="utf-8") as fh:
+        json.dump({"mode": "compose", "roles": ["customer"], "steps_now": [], "attestations_now": [], "status": "DONE",
+                   "role": "customer", "preconditions": [], "claims": [[9999, "x"]],
+                   "steps": [{"action": "click", "target": "Orders", "expect": {"kind": "visible", "label": "Orders"}}],
+                   "coverage": [{"quote": "x", "line": 9999, "steps": [1]}]}, fh)
+    prog = _dv_program("' '<walk dir>/held.json' '<walk dir>/environment.json in compose, or nothing'")
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", prog, held, "", "", "", page, "", ""],
+                         capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    obj = json.loads(ran.stdout)
+    _eq((ran.returncode, obj["held"]), (0, True), "the return test holds the return")
+    return obj["unmapped"]
+
+
+def _mk_rows(rows, got):
+    """Each of `rows`, (name, ..., want), whose got(name, ...) is not its want, named with both; none may be."""
+    wrong = ["%s: got %r, want %r" % (r[0], g, r[-1]) for r in rows for g in [got(*r[:-1])] if g != r[-1]]
+    _eq(wrong, [], "rows")
+
+
+def case_page_marker_wrapped(tmp):
+    """PROSEWRAP-MARKER: backlog-run.md section 10.2's test, run from its text, takes the page-level marker as a
+    formatter that wraps prose leaves it: on one line, broken at each of its spaces alone and at all of them, in LF and
+    CRLF, blanks beside the line end, two blanks for one, blanks after it, the page's last line with or without a line
+    end, and text on the line under it. On an internal page it stands after the visibility marker, a blank line between
+    them or not. It refuses a page whose text a formatter joined to the marker's last line -- the marker on one line or
+    two -- and one whose marker is indented, below other text, parted by a blank line or a no-break space, in another
+    word or letter case, or, on an internal page, without the visibility marker before it, with two of them, or read at
+    the other visibility."""
+    m, vis = _ec_marker(), VISIBILITY_MARKER
+    words = m.split(" ")
+    at = [" ".join(words[:k]) + "\n" + " ".join(words[k:]) for k in range(1, len(words))]
+    two, end = at[10], "\n\n" + MK_TEXT
+    rows = [("one line", m + end, "public", 0), ("every space broken", "\n".join(words) + end, "public", 0),
+            ("CRLF", (two + end).replace("\n", "\r\n"), "public", 0),
+            ("blanks beside the line end", two.replace("\n", " \t\n  ") + end, "public", 0),
+            ("two blanks for one", m.replace(" ", "  ", 1) + end, "public", 0),
+            ("blanks after it", two + " \t" + end, "public", 0), ("the last line", two + "\n", "public", 0),
+            ("no line end", two, "public", 0), ("text on the next line", two + "\n" + MK_TEXT, "public", 0),
+            ("internal", vis + "\n\n" + two + end, "internal", 0),
+            ("internal, no blank line", vis + "\n" + two + end, "internal", 0),
+            ("internal, CRLF", (vis + "\n\n" + two + end).replace("\n", "\r\n"), "internal", 0),
+            ("text joined to it", m + " " + MK_TEXT, "public", 1),
+            ("text joined, broken", two + " " + MK_TEXT, "public", 1),
+            ("indented", " " + m + end, "public", 1), ("below other text", MK_TEXT + "\n" + two + end, "public", 1),
+            ("a blank line in it", two.replace("\n", "\n\n") + end, "public", 1),
+            ("a no-break space in it", m.replace(" was ", "\u00a0was ") + end, "public", 1),
+            ("another word", m.replace("drafted", "written") + end, "public", 1),
+            ("another letter case", m.replace("NEEDS", "Needs") + end, "public", 1),
+            ("internal, no visibility marker", two + end, "internal", 1),
+            ("internal, two of them", (vis + "\n") * 2 + two + end, "internal", 1),
+            ("internal, read as public", vis + "\n\n" + two + end, "public", 1)]
+    rows += [("broken after word %d" % (k + 1), text + end, "public", 0) for k, text in enumerate(at)]
+    _mk_rows(rows, lambda name, text, v: _br_marker_test(_mk_page(tmp, MK_FRONT + text), v))
+
+
+def case_claim_marker_as_formatted(tmp):
+    """PROSEWRAP-MARKER: a claim's marker as a formatter leaves it is a marker, counted once, at the line that holds its
+    NEEDS, by docs-verify.md's marker program and by its return test alike, each run from the command's bytes on one
+    page a row, whose first body line is the page-level marker: on one line; broken in a paragraph, a list item, a
+    nested one under a tab, a quote and a quote in a list; with the quote's > carried into it by a second formatting, on
+    one line, two and three; in CRLF; parted by a no-break space or a form feed; in lower case after a bracket; its
+    opening bracket gone after one, broken or not; two on a line, one of them broken or not; in inline code; and in a
+    fence that does not close. For each, check exits 1 printing the page-level marker's line and the claims', and remove
+    exits 1 printing the claims' alone, the page as it was. No marker, so that remove passes: one in a fence that
+    closes, broken or not; the words without their colon, without a bracket, after a bracket and a blank, with a word
+    between them or with nothing between them; and NEEDS before a fence that opens with the other word."""
+    c = "[NEEDS CLARIFICATION: no schedule found]"
+    b = c.replace(" ", "\n", 1)
+    rows = [("one line", "It runs nightly %s.\n" % c, [1]),
+            ("a paragraph", "It runs\nnightly %s.\n" % b, [2]),
+            ("a list item", "- It runs %s.\n" % b.replace("\n", "\n  "), [1]),
+            ("a nested item, a tab", "- Outer.\n\t- It runs %s.\n" % b.replace("\n", "\n\t  "), [2]),
+            ("a quote", "> It runs %s.\n" % b.replace("\n", "\n> "), [1]),
+            ("a quote in a list", "- It:\n\n  > It runs %s.\n" % b.replace("\n", "\n  > "), [3]),
+            ("a carried >, one line", "> It runs %s.\n" % b.replace("\n", " > "), [1]),
+            ("a carried >, two lines", "> It runs %s.\n" % b.replace("\n", " >\n> "), [1]),
+            ("a carried >, three lines", "> > It runs %s.\n" % b.replace("\n", "\n> > >\n> > "), [1]),
+            ("CRLF", ("> It runs %s.\n" % b.replace("\n", " >\n> ")).replace("\n", "\r\n"), [1]),
+            ("a no-break space", "It runs %s.\n" % b.replace("\n", "\u00a0"), [1]),
+            ("a form feed", "It runs %s.\n" % b.replace("\n", "\f"), [1]),
+            ("lower case after a bracket", "It shows [Draft]%s.\n" % c.lower(), [1]),
+            ("the bracket gone", "It shows [Draft]%s.\n" % c[1:], [1]),
+            ("the bracket gone, broken", "> It shows [Draft]%s.\n" % b[1:].replace("\n", "\n> "), [1]),
+            ("two on a line", "It runs %s and stops %s.\n" % (c, c), [1]),
+            ("two on a line, one broken", "It runs %s and stops %s.\n" % (c, b), [1]),
+            ("two on two lines", "It runs %s and\nstops %s.\n" % (b, c), [1, 3]),
+            ("inline code", "It says `%s`.\n" % c, [1]),
+            ("a fence that does not close", "```\nIt runs %s\n" % b, [2]),
+            ("after a fence that closes", "```\nIt runs %s\n```\n\nIt runs %s.\n" % (b, b), [6]),
+            ("a fence that closes", "```\nIt runs %s\n%s\n```\n" % (b, c), []),
+            ("no colon", "It says [NEEDS CLARIFICATION].\n", []), ("no bracket", "It NEEDS CLARIFICATION: no.\n", []),
+            ("a bracket and a blank", "[Draft] needs clarification: no.\n", []),
+            ("a word between", "It [NEEDS no CLARIFICATION: x].\n", []),
+            ("nothing between", "It [NEEDSCLARIFICATION: x].\n", []),
+            ("split by a fence", "It [NEEDS\n```\nCLARIFICATION: x]\n```\n", [])]
+    head = MK_FRONT + _ec_marker() + "\n\n"
+    first = head.count("\n")
+
+    def got(name, body):
+        page = _mk_page(tmp, (head.replace("\n", "\r\n") if "\r\n" in body else head) + body)
+        before = _bytes_of(page)
+        seen = [_mk_unmapped(tmp, page), _mk_program(page, "public", "check"), _mk_program(page, "public", "remove")]
+        return seen + [_bytes_of(page) == before]
+
+    def want(lines):
+        lines = [first + k for k in lines]
+        return [lines, (1, [first - 1] + lines), (1, lines) if lines else (0, []), bool(lines)]
+    _mk_rows([(name, body, want(lines)) for name, body, lines in rows], got)
+    page = _mk_page(tmp, MK_FRONT + "".join(body for _, body, lines in rows if not lines))
+    _eq(_mk_program(page, "public", "check"), (0, []), "check passes a page holding what is no marker")
+
+
+def case_page_marker_removed(tmp):
+    """PROSEWRAP-MARKER: docs-verify.md's marker program in remove mode, run from the command's bytes, takes off the
+    page-level marker as a formatter leaves it -- on one line, on two, on as many as it has words -- every line of it,
+    and one blank line under it where there is one, every other byte, the line endings, a leading byte-order mark and
+    the file's mode kept, and no other file left beside the page. It exits 1 with the page as it was where text was
+    joined to the marker, where it is indented, below other text or worded otherwise, where an internal page is read as
+    a public one, where a claim's marker stands below it, broken as a quote formatted twice leaves it, and where the
+    page is a symbolic link."""
+    m, vis = _ec_marker(), VISIBILITY_MARKER
+    two = m.replace(" code and ", " code and\n")
+    _eq(two.count("\n"), 1, "the marker broken over two lines")
+    crlf = lambda text: text.replace("\n", "\r\n")
+    rows = [("one line", MK_FRONT + m + "\n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("two lines", MK_FRONT + two + "\n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("a line a word", MK_FRONT + m.replace(" ", "\n") + "\n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("CRLF", crlf(MK_FRONT + two + "\n\n" + MK_TEXT), "public", crlf(MK_FRONT + MK_TEXT)),
+            ("no blank line under it", MK_FRONT + two + "\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("two blank lines under it", MK_FRONT + two + "\n\n\n" + MK_TEXT, "public", MK_FRONT + "\n" + MK_TEXT),
+            ("blanks after it", MK_FRONT + two + "  \n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("no line end", MK_FRONT + two, "public", MK_FRONT),
+            ("internal", MK_FRONT + vis + "\n\n" + two + "\n\n" + MK_TEXT, "internal",
+             MK_FRONT + vis + "\n\n" + MK_TEXT),
+            ("a byte-order mark", "\ufeff" + crlf(MK_FRONT + vis + "\n" + two + "\n\n" + MK_TEXT), "internal",
+             "\ufeff" + crlf(MK_FRONT + vis + "\n" + MK_TEXT))]
+    kept = [("text joined to it", two + " " + MK_TEXT, "public"),
+            ("indented", " " + two + "\n\n" + MK_TEXT, "public"),
+            ("below other text", MK_TEXT + "\n" + two + "\n", "public"),
+            ("another word", two.replace("drafted", "written") + "\n\n" + MK_TEXT, "public"),
+            ("internal, read as public", vis + "\n\n" + two + "\n\n" + MK_TEXT, "public"),
+            ("internal, other text first", MK_TEXT + "\n" + two + "\n\n" + MK_TEXT, "internal"),
+            ("a claim's marker below", two + "\n\n> It runs [NEEDS >\n> CLARIFICATION: when].\n", "public")]
+    rows += [(name, MK_FRONT + text, v, None) for name, text, v in kept]
+    top = os.path.join(tmp, "docs")
+    os.mkdir(top)
+
+    def got(name, text, v):
+        page = _mk_page(top, text)
+        os.chmod(page, 0o640)
+        code = _mk_program(page, v, "remove")[0]
+        _eq((os.listdir(top), stat.S_IMODE(os.stat(page).st_mode)), (["page.md"], 0o640),
+            name + ": the page alone, its mode kept")
+        after = _bytes_of(page).decode("utf-8")
+        return None if (code, after) == (1, text) else after if code == 0 else (code, after)
+    _mk_rows(rows, got)
+    page = _mk_page(top, rows[0][1])
+    link = os.path.join(tmp, "link.md")
+    os.symlink(page, link)
+    _eq((_mk_program(link, "public", "remove"), _bytes_of(page).decode("utf-8")), ((1, []), rows[0][1]),
+        "a link refused")
+
+
 def case_capture_return_notes_held(tmp):
     """docs-capture.md's capture return test, run from the command's own bytes. In the notes form, an account of four
     lines -- three numbered, and one stating a precondition alone, uncoverable -- against four images: the
@@ -20946,8 +21388,8 @@ def case_nav_added_changed_or_yaml_refused(tmp):
     in a block's or a value's text -- a value on the line after its key among them (M1) -- before a block's line that
     reads as a comment, or adopting a child, beside a sibling's shape, a copy line YAML breaks at a raw CR, a document
     marker, --- | as nav-config's first line (N2), or a multi-line quoted key; a copy the lexer stops in after the run
-    (rule 3), a second nav: past a multi-line flow, a tag, an anchor or a ? key, or past a .pages file's multi-line
-    hide:; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a line at the item's
+    (rule 3), a second nav: past a spread flow that holds a comment, a tag, an anchor or a ? key, or past a .pages file's
+    hide: left open; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a line at the item's
     indent not opening - , a raw CR, a tab, a blank line, an open quote, a comment, a NAV_MARKS character, or a quote
     opening no node hiding a tag; two items, a run whose own entry holds a key twice or an escaped key (N3), or a TOML
     file; and "a!b", the ! inside quotes, is held."""
@@ -21106,9 +21548,10 @@ def case_nav_added_changed_or_yaml_refused(tmp):
             "rules 1 and 2: a second nav: quoted, escaped or an alias: %r" % old)
     hid = ("mkdocs.yml", "nav-config", "site_name: x\nnav:\n  - Home: index.md\n  - A: a.md\n", "  - New: new.md\n")
     for file, row, old, run, tail in (
-            hid + ("extra_css: [\n  a.css]\nnav:\n  - B: about.md\n",), hid + ("!!str nav:\n  - B: about.md\n",),
+            hid + ("extra_css: [\n  a.css, # x\n  b.css]\nnav:\n  - B: about.md\n",),
+            hid + ("!!str nav:\n  - B: about.md\n",),
             hid + ("&n nav:\n  - B: about.md\n",), hid + ("? x\n: y\nnav:\n  - B: about.md\n",),
-            ("docs/.pages", "pages", "nav:\n  - a.md\n", "  - new.md\n", "hide: [\n  x]\nnav:\n  - about.md\n")):
+            ("docs/.pages", "pages", "nav:\n  - a.md\n", "  - new.md\n", "hide: [\n  x\nnav:\n  - about.md\n")):
         _eq(_nav_added(top, tmp, file, old + tail, old + run + tail, "docs/new.md", "docs", row), _not_held("yaml"),
             "rule 3: a second nav: the lexer cannot see: %r" % tail)
     for file, row, old in (("docs/.pages", "pages", "nav:\n  - a.md\ntitle: X\nnav:\n  - about.md\n"),
@@ -21204,6 +21647,72 @@ def case_nav_added_continuation_lines(tmp):
         "shallower than its item")
     _eq(_nav_added(top, tmp, args[0], deep, deep + "  - title: New\n    url: /new/\n", *args[1:]), _held(4, 5),
         "deeper than its item")
+
+
+# case_nav_added_spread_flows' forms: a line of an mkdocs.yml, or more, whose flow collection Prettier 3.10.3 spread over
+# lines, and the same on one line. The last four are a hand's.
+NAV_SPREADS = (
+    ("theme:\n  {\n    name: material,\n    features:\n      [\n        navigation.instant,\n        content.code.copy,\n"
+     "      ],\n  }\n", "theme: { name: material, features: [navigation.instant, content.code.copy] }\n"),
+    ("markdown_extensions:\n  - toc:\n      {\n        permalink: true,\n      }\n  - pymdownx.tasklist:\n      {\n"
+     "        custom_checkbox: true,\n        other: \"a value\",\n      }\n", "markdown_extensions:\n"
+     "  - toc: { permalink: true }\n  - pymdownx.tasklist: { custom_checkbox: true, other: \"a value\" }\n"),
+    ('"extra css":\n  [\n    a.css,\n    "b, }.css",\n  ]\n', '"extra css": [a.css, "b, }.css"]\n'),
+    ("my key:\n  {\n    long:\n      \"a quoted value that a formatter\n      folds, over two lines\",\n    b: 2,\n  }\n",
+     'my key: { long: "a quoted value that a formatter folds, over two lines", b: 2 }\n'),
+    ("plugins:\n  - {\n      name: an item of its own,\n      more: [a, b],\n    }\n  - [\n      first.of.a.list,\n"
+     "      second,\n    ]\n", "plugins:\n  - { name: an item of its own, more: [a, b] }\n  - [first.of.a.list, second]\n"),
+    ("theme: !!map {\n    name: x\n  }\n", "theme: !!map { name: x }\n"),
+    ("extra_css: [\n  a.css,\n\n  b.css\n] # ours\n", "extra_css: [a.css, b.css] # ours\n"),
+    ("theme: # ours\n  # and why\n\n  { name: x,\n    b: c }\n", "theme: { name: x, b: c } # ours\n"),
+    ("a:\n  -\n    [\n      x ]\n", "a:\n  - [x]\n"))
+
+
+def case_nav_added_spread_flows(tmp):
+    """A flow collection spread over lines, as Prettier leaves one that is long, is read as if it stood on one line,
+    and so is one on the line below its key: before the run or after it, the file and its one-line form get one answer,
+    held, or changed where a second nav: follows -- under a plain key, a dotted one, a quoted one, one with a space and a
+    list item. An entry inside such a collection is refused, and so is every entry where nav: is one. One that does not
+    close, that holds a comment or a tag, whose line stands no deeper than its key, or that is longer than the read's cap
+    leaves the file as unread as before, yaml."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    nav, run = "site_name: x\nnav:\n  - Home: index.md\n", "  - New: new.md\n"
+
+    def told(old, new, file="mkdocs.yml", row="nav-config"):
+        return _nav_added(top, tmp, file, old, new, "docs/new.md", "docs", row)
+    for pair in NAV_SPREADS:
+        for eol in ("\n", "\r\n"):
+            for name, before, after, want in (("above", True, "", None), ("below", False, "", None),
+                                              ("a second nav:", False, "nav:\n  - B: about.md\n", "changed")):
+                for text in pair:
+                    old = (text if before else "") + nav + ("" if before else text) + after
+                    new = old.replace(nav, nav + run)
+                    at = old[:old.index(nav)].count("\n") + 4
+                    _eq(told(old.replace("\n", eol), new.replace("\n", eol)), _held(at, at) if want is None else
+                        _not_held(want), "%s: %r" % (name, text))
+    for text, one in NAV_SPREADS:  # inside it, at every line and as deep as the line there
+        lines = text.split("\n")[:-1]
+        for k in range(1, len(lines)):
+            if not lines[k].strip().startswith("- "):
+                new = lines[:k] + [" " * (len(lines[k]) - len(lines[k].lstrip())) + "- New: new.md"] + lines[k:]
+                _eq(told(nav + text, nav + "\n".join(new) + "\n")["held"], False, "inside: %r" % new)
+    old = "- x: [\n    b ]\n- a.md\n"  # beside a sibling, at its indent, and yet inside
+    _eq(told(old, old.replace("    b", "- new.md\n    b"), "docs/nav.yml", "profile"), _not_held("yaml"), "inside, at 0")
+    for nav_in, one in (("nav:\n  [\n    index.md,\n    a.md,\n  ]\n", "nav: [index.md, a.md]\n"),
+                        ("nav:\n  [index.md, a.md]\n", "nav: [index.md, a.md]\n"),
+                        ("nav: [\n  index.md,\n  a.md ]\n", "nav: [index.md, a.md]\n")):
+        for add in ("  - New: new.md\n", "- New: new.md\n", "    - New: new.md\n"):
+            _eq([told(old, old + add) for old in (nav_in, one)], [_not_held("changed")] * 2, "nav: is a flow: %r" % nav_in)
+            _eq([told(old, old + add.replace("New: ", ""), "docs/.pages", "pages")["held"] for old in (nav_in, one)],
+                [False] * 2, "a .pages file's nav: is a flow: %r" % nav_in)
+    for text in ("theme:\n  {\n    name: x,\n", "theme:\n  {\n    name: x, # ours\n    b: c,\n  }\n",
+                 "theme:\n  {\n    # ours\n    name: x,\n  }\n", "theme:\n  {\n    name: !ENV x,\n  }\n",
+                 "theme: {\nname: x\n}\n", "plugins:\n  - a: [\n    b\n  ]\n", "theme:\n  {\n    name: x,\n  } y\n",
+                 "theme:\n  {\n    a: \"b\n\n      c\",\n  }\n", "theme:\n  {\n    \tname: x,\n  }\n",
+                 "theme:\n  {\n    name: x\x85y,\n  }\n", "theme:\n  {\n    a: 1,\n  }: b\n"):
+        _eq(told(text + nav, text + nav + run), _not_held("yaml"), "left unread: %r" % text)
+    text = NAV_SPREADS[0][0]
+    _eq(_with("MEND_WORK", 100, lambda: told(text + nav, text + nav + run)), _not_held("yaml"), "past MEND_WORK")
 
 
 def case_nav_added_run_too_long_refused(tmp):
@@ -22816,9 +23325,11 @@ def _ec_marker():
 
 def _rp_page(front, body=RP_BODY, internal=False):
     """The page release-page writes: `front`, a blank line, the visibility marker and a blank line on an internal
-    page, the page-level marker, then a blank line and the body's bytes."""
+    page, the page-level marker, then a blank line and the body's bytes between the two lines that keep Prettier off
+    them, a blank line inside each -- nothing where the body holds none."""
     head = "\n" + (VISIBILITY_MARKER + "\n\n" if internal else "") + _ec_marker() + "\n"
-    return front + head.encode("utf-8") + (b"\n" + body if body else b"")
+    return front + head.encode("utf-8") + (b"\n<!-- prettier-ignore-start -->\n\n" + body
+                                           + b"\n<!-- prettier-ignore-end -->\n" if body else b"")
 
 
 def _br_marker_test(page, visibility):
@@ -22958,7 +23469,8 @@ def case_release_page_order(tmp):
 def case_release_page_internal_and_marker(tmp):
     """F6-D5 step 5, R28: an internal unit's page holds, after its frontmatter, <!-- docs-visibility: internal -->,
     then the page-level marker, then the body, and a public unit's the marker first; backlog-run.md section 10.2's
-    test, run from its text, holds each at its visibility and fails it at the other. A unit whose type, audience or
+    test, run from its text, holds each at its visibility and fails it at the other. An empty body leaves the marker the
+    page's last line. A unit whose type, audience or
     visibility is absent or outside its class is exit 2, nothing written."""
     top = _rp_repo(tmp, [("U-I", '"1.0"', "internal"), ("U-P", '"1.0"', "public")],
                    {"docs/internal/index.md": RP_NONE, "docs/whats-new/v1/index.md": RP_NONE})
@@ -22974,6 +23486,8 @@ def case_release_page_internal_and_marker(tmp):
     page = os.path.join(top, "docs", "whats-new", "v1", "1.0.md")
     _eq(_bytes_of(page), _rp_page(_rp_front("1.0")), "public, byte for byte")
     _eq((_br_marker_test(page, "public"), _br_marker_test(page, "internal")), (0, 1), "section 10.2, public")
+    _rp_ok(top, "U-P", "docs/whats-new/v1/none.md", "1.0", _rp_body(tmp, b""))
+    _eq(_bytes_of(os.path.join(top, "docs/whats-new/v1/none.md")), _rp_page(_rp_front("1.0"), b""), "an empty body")
     obj = _rp_ok(top, "U-I", "internal/1.0.md", "1.0", body, root=".")
     _eq(obj["created_dirs"], ["internal"], "under --root ., internal/")
     data = _rp_units(("U-I", '"1.0"', "internal"), ("U-P", '"1.0"', "public"))
@@ -23417,6 +23931,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
          case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_clear_stale_reason,
+         case_edit_stale_trace, case_edit_trace_stops_merge,
          case_edit_readback_pinned,
          case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
@@ -23472,6 +23987,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
          case_capture_reader_slices_merged, case_capture_reader_none_handed, case_capture_return_notes_held,
          case_quotes_settled,
+         case_page_marker_wrapped, case_claim_marker_as_formatted, case_page_marker_removed,
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
          case_align_normalisation_and_expect, case_align_digest_pairs, case_align_left_record,
          case_align_record_step_left, case_align_nothing_pairs, case_align_prints_no_text, case_align_bad_args,
@@ -23492,7 +24008,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
          case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_test_json_objects_no_sibling,
          case_nav_test_json_string_alone, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
-         case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
+         case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines, case_nav_added_spread_flows,
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
          case_release_drafts_listing, case_release_drafts_accented_folder, case_release_drafts_title_index,
