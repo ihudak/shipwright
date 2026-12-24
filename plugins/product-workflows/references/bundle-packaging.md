@@ -109,7 +109,8 @@ file it was linked from, and every link to it inside a rendered document becomes
 description §2's third link case requires — so a reviewer who meets the link learns what stood
 there and that it was withheld, rather than searching the bundle for a filename nothing carries.
 The customer's own byte-for-byte files still link to it as they always did (§2.1), which is why the
-manifest entry exists at all. The manifest lists documents by filename, for the
+manifest entry exists at all. A file an operating system or git left in the capture, `.DS_Store` and
+its kind, is nobody's document: it is neither bundled nor named to the customer. The manifest lists documents by filename, for the
 same reason rule 4 does, **and maps every file `/brd-intake` captured that the bundle carries — each
 markdown file and each image from `brd/source/` and `brd/source-external/` — from its path relative
 to `brd/` to its bundled filename**, the name carrying the `<BRD-KEY>-` prefix that
@@ -162,9 +163,10 @@ filename alone:
   so anyone the specs repository is shared with can read it — on the repository route, the
   customer too.
 - **Every other working record in the BRD folder** — among them `slices.md`, `brd-link.md`, the
-  three seed files, `interview/round-<N>.md`, earlier `reconciliation-<YYYYMMDD>.md`, earlier
-  `customer-review-<YYYYMMDD>.md`, and `dev-workflows/`. No prompt part sends the reviewer to any of
-  them.
+  three seed files (`prd-seed.md`, `ard-seed.md`, `spec-seed.md`), the documents authored from the
+  register (`prd.md`, `ard.md`, `specification.md`, `proposal.md`), `interview/round-<N>.md`, earlier
+  `reconciliation-<YYYYMMDD>.md`, earlier `customer-review-<YYYYMMDD>.md`, and `dev-workflows/`. No
+  prompt part sends the reviewer to any of them.
 
 **The plugin-free scan does not cover this.** It hunts tokens of the classes §1.2 tabulates —
 plugin-internal ones (§1 rules 1–2), and a model id — and a document can carry none of them and
@@ -176,7 +178,7 @@ mechanical stands behind this allow-list, which is why it is written out rather 
 
 `commands/brd-package.md`'s plugin-free scan stops on a token of any of these classes, over the
 finished prompt, the finished delivery note and every document in the finished bundle — the only
-exemptions being the customer's own words and naming, and the two readings of a token the scan cannot
+exemptions being the customer's own words and naming, and the three readings of a token the scan cannot
 tell from that naming, which §6.3 defines, and a model id inside a prerequisite's package copied in,
 below:
 
@@ -187,8 +189,10 @@ below:
 | A numbered cross-reference in this plugin's notation | any `§` |
 | A slash command | `/brd-…`, `/dev-workflows:…`, `/workflows-core:…`, any of the family's command names after a leading slash |
 | An agent, subagent type or skill name | `subagent_type`, any `<plugin>:<name>` prefix (`dev-workflows:`, `workflows-core:`, and any namespace a later split adds), any agent filename |
+| The plugin's own name, a path variable of its, or the id of one of its stops | `product-workflows` or `workflows-core` standing alone, `$SPECS_PATH`, `BRD_PACKAGE_DEAD_CITATION` |
 | A decision-row reference | `D12`, `D13`, `D18`, `D20`, or any other bare `D<n>` row id |
-| A model id | `claude-opus-5-5`, `claude-sonnet-4-6` — any `claude-<family>-<version>` id, with or without a suffix such as `[1m]` |
+| A model id | `claude-opus-5-5`, `claude-sonnet-4-6` — any `claude-<family>-<version>` id, with or without a suffix such as `[1m]` — and, read as uncertain (§6.3), a model's name and version in words, `Claude Opus 4.6` |
+| The operator's specs checkout | the value of `$SPECS_PATH` to the letter, save one naming a single folder, `/specs`, which a route of the customer's can equal |
 
 **A model id needs no plugin to read and is in the table all the same**: where it records the model
 a run, a pass or a tool of the operator's ran on, it tells the customer which tooling produced the
@@ -204,11 +208,11 @@ whether or not it already has, and a copy of it in this bundle exposes nothing i
 `commands/brd-package.md`'s *Assemble the bundle* rule 7 names each such hit in the run's Final
 report — the bundled filename and line, in that prerequisite's dated bundle, *which is never
 rewritten — left as packaged* — and packages on, whatever span of §6.3 it sits in, and never puts it
-to the operator's ruling. Every other class stops in a prerequisite's package exactly as anywhere else. **A local
-path has no row**: its shape cannot tell the operator's checkout from a path or a route the
+to the operator's ruling. Every other class stops in a prerequisite's package exactly as anywhere else. **No other
+local path has a row**: its shape cannot tell the operator's checkout from a path or a route the
 customer's own code names, which a finding quotes and keeps, so a row for it would stop correct
-packages. `commands/prd-ground.md` looks for its own local paths by their literal value instead,
-and a local path an earlier run left in a grounding file is not caught here.
+packages. `commands/prd-ground.md` looks for each of its own local paths by its literal value,
+and the path of a repository's checkout an earlier run left in a grounding file is not caught here.
 
 **The table is here, rather than in the command that runs the scan, because most of the bundle's
 documents are written long before it runs**, by earlier commands of the route, and a token one of
@@ -305,6 +309,11 @@ the target as written does not name. It is copied into the bundle like any other
 manifest line (§1.1) names the target as written as well as its path relative to `brd/`: the file
 the link sits in is never edited to point there.
 
+**The pass is checked.** `scripts/bundle-scan.py citations` reports, under `unrendered`, a frontmatter
+block that opens a document this package rendered, and a `[[wikilink]]` or `![[embed]]` left in one
+outside the words this section keeps as written; the run finishes the pass on the copy
+(`commands/brd-package.md`, *Assemble the bundle* rule 8).
+
 **Callouts are kept.** A `> [!note]` block degrades to an ordinary blockquote in any markdown reader
 — the reader loses the label's styling and keeps every word. Nothing that survives untranslated is
 worth translating.
@@ -361,7 +370,7 @@ It states only:
 - which BRD this is
 - **how the customer gets the bundle** — what is attached, or where it is committed and how to reach it. This is the one document that names a delivery route, and it can, because it is written to a specific customer whose situation the operator knows
 - which repositories, at which commits
-- **which file is the prompt** — the one file to paste
+- **which file is the prompt** — the one file to paste, by the name it carries in the bundle
 - **which file comes back** — the one file to send, named exactly, and, on the repository route,
   where to commit it (§5, *The review comes back the way the bundle went out*)
 - any prerequisite whose decisions are still provisional, and that positions and assumptions resting
@@ -568,8 +577,8 @@ a reader meeting one will assume the other matches.** `[DEF#n]` widens one hop: 
 **parent's** defect log into a slice's bundle, so the parent's log *is* that partition's corpus for
 the class. `[BR#n]` does not widen: §1.1 ships the slice's own inventory, which is defined over
 `claims:` (`references/brd-format.md` §2.1), and the parent's is not a bundle document at all. So a
-`[BR#n]` that a structured field names one hop up — an orphan row's own `id`, a `superseded-by`, a
-parent defect entry's counterpart, the *Rows* line of the parent's figures file — has no corpus here
+`[BR#n]` that a structured field names one hop up — an orphan row's own `id`, a `superseded-by`, any
+a parent's defect entry names, the *Rows* line of the parent's figures file — has no corpus here
 to resolve against, and §6.2's relation 1 discharges it as a qualified cross-package reference rather
 than reporting it dead.
 
@@ -670,14 +679,14 @@ moment it does. Those that exist today:
 | `rejected: <SLICE-KEY>/[CD#n]` | `references/coverage-ledger-format.md` §3 | the customer decision that withdrew a requirement, in the named slice's own register. `/brd-reconcile` writes it only onto its own slice's ledger, so in that slice's bundle the key is its own partition's and relation 1 resolves it there (below), as it does `resolved-by: <this slice>/[CD#n]`; the key is carried because the row is also read from other folders (that reference's §6.1 hop, a sibling's interview) |
 | `customer-amended <SLICE-KEY> <date>` | `references/brd-format.md` §4 | the named slice's returned review of that date, which holds the amended text — qualified as `resolved-by` is, because the log is the parent's and each slice keeps its own reviews. It carries no bracketed identifier, so relation 1 has nothing in it to resolve, and names no bundle document, so relation 3 has nothing either; it is listed so a reader of the parent's log shipped into a slice's bundle knows the key may be a sibling's. A bare `customer-amended <date>`, the spelling before 3.7.0, names no slice and is read as it stands |
 | `resolved-by: <SLICE-KEY>/[CG#n]`, `resolved-by: <SLICE-KEY>/[CD#n]` | `references/brd-format.md` §4 | the grounding finding or the customer decision that settled a defect, in the named slice's own grounding file or register — grounding and deciding are both slice-only, and the log is the parent's, so the value carries that slice's key, in the one spelling `references/brd-format.md` §4 fixes. Relation 1 resolves it in the named slice's own bundle (below) and discharges it in any other. A bare value names no slice — a `resolved-by: [CG#n]` in the spelling the defect log's format gave it before 3.7.0, or either form written by hand, since no release ever wrote a bare `resolved-by: [CD#n]` — and is reported as an unqualified `prerequisite` is (below) until its slice key is added |
-| the `[BR#n]` a defect entry is raised against, and a `conflict` / `duplicate` entry's counterpart `[BR#n]` | `references/brd-format.md` §3 | a requirement in the log-owning BRD's inventory — the parent's on a slice |
+| the `[BR#n]` a defect entry is raised against, a `conflict` / `duplicate` entry's counterpart `[BR#n]`, and any `[BR#n]` its `reason` cites | `references/brd-format.md` §3, §4 | a requirement in the log-owning BRD's inventory — the parent's on a slice |
 | `superseded-by: [BR#n]`, and an orphan row's own `id: [BR#n]` | `references/coverage-ledger-format.md` §2, §3 | a requirement of the parent's, one this slice "need not claim or hold a row for" |
 | the *Rows* line of `brd/brd-figures.md` — every `[BR#n]` the line names | `references/brd-format.md` §1.2 | a requirement in the figures file's owning BRD's inventory — the parent's on a slice |
 
 **The last four are routine rather than exotic**, which is why refusing them would stop the
 ordinary package rather than a rare one. §1.1 ships the **parent's** defect log and figures file
 whole into a slice's bundle, and a parent that split into several slices carries defects — each
-resolved by whichever slice settled it, and requirements superseding one another, and images
+naming the requirements it is about and resolved by whichever slice settled it, and requirements superseding one another, and images
 yielding or illustrating requirements — across all of them, while the slice's own inventory is
 defined over `claims:`
 (`references/brd-format.md` §2.1) and its `covered-by` rows are exactly its orphan rows
@@ -720,14 +729,17 @@ hand-edited artifact everywhere else on this route, so a claim reading "the nigh
 more than one requirement id, §6 reports the ambiguity rather than picking one** — a silent pick is
 a guess.
 
-**Relation 3 — a bare `<name>.md` token, carrying no path separator, must name a document that is in
-the bundle, and only when it is one of two shapes.** Either it carries the `<BRD-KEY>-` prefix that
-`commands/brd-package.md`'s *Assemble the bundle* rule 1 gives every bundle document, or it exactly
-matches the **working** filename of a document §1.1 admits or excludes by name — **derived from
+**Relation 3 — a `<name>.md` token must name a document that is in the bundle, and only when it is one
+of two shapes.** Either it is a bare name carrying the `<BRD-KEY>-` prefix that
+`commands/brd-package.md`'s *Assemble the bundle* rule 1 gives every bundle document — read whole
+inside backticks, where the name holds a space — or it exactly
+matches the **working** filename of a document §1.1 admits or excludes by name, bare or with the
+folder §1.1 gives it, `grounding/code-grounding.md` — **derived from
 §1.1's own table each time this relation runs, never copied into a second list here**, because a
 document added to §1.1 without a matching entry here would be invisible to exactly the check that
 exists to catch it. **A working filename carrying a placeholder is resolved before it is matched,
-never compared as literal text** — `<YYYYMMDD>` against the run's own date,
+never compared as literal text** — `<YYYYMMDD>` against any date, with or without a `-<suffix>`,
+since a register names the earlier files it was reconciled from,
 `brd/source/<basename>` against the basename of the customer's own document as copied in, and the
 captured-markdown row's `<file>.md` against the basename of each markdown file it copied in — one
 rule covering all three, because resolving one and not another drops whichever it missed out of
@@ -735,6 +747,9 @@ shape 2, and the customer's own files are the ones §1.1 admits under a placehol
 what keeps the relation off correct content: a grounding finding's `evidence` field is a repository
 `file:line` list, and a repository that documents itself in markdown puts a bare `docs/api.md:12`
 into a finding that is entirely correct — an unscoped rule would refuse the whole bundle over it.
+**A hit of the second shape in a document this package rendered is rendering left unfinished**: the
+run writes the name in the copy as that rule 1 says and checks again, and stops only on one that
+stands in words it may not change (`commands/brd-package.md`, *Assemble the bundle* rule 8).
 
 **The scope is the documents this package wrote, and stating it that way is the shortest true form
 of the three exemptions below.** A captured file's own text is outside the relation — §2.1 puts
@@ -805,7 +820,8 @@ in the bundle holding the customer's own words, copied or transcribed rather tha
 package:
 
 - `brd/source/<basename>` and every other captured markdown file, whole — copied byte for byte and
-  immutable by rule (§2.1, `references/brd-format.md` §1, §1.1);
+  immutable by rule (§2.1, `references/brd-format.md` §1, §1.1), and so read whatever its encoding,
+  a byte that is not UTF-8 read as a replacement character;
 - in `brd/brd-figures.md`, each section's *Text*, the *Says* column of its *Annotations* and its
   *Flow*, which are the image's own words transcribed verbatim (`references/brd-format.md` §1.2);
 - in `brd/brd-inventory.md`, a prose row's `text` whole — the requirement verbatim, or, for a row a
@@ -909,8 +925,9 @@ spans above included: named in the run's Final report as left as packaged (§1.2
 the ruling below, since that package is never rewritten (§5) and no answer could change it. The
 citation-resolution check never meets one: a model id is no identifier and no filename.
 
-**A token the scan reads as uncertain is put to the operator too, wherever it sits — for two
-shapes.** `scripts/bundle-scan.py tokens` reads a leading-slash name as uncertain where it is one of the
+**A token the scan reads as uncertain is put to the operator too, wherever it sits — for three
+shapes.** `scripts/bundle-scan.py tokens` reads a model's name and version in words, `Claude Opus
+4.6`, as uncertain, since a product of the customer's can be described so. It reads a leading-slash name as uncertain where it is one of the
 family's one-word commands, `/ready` — any other leading-slash name, `/health` or `/login`, is no hit
 at all, and a family command namespaced or hyphenated is certain. It reads a `references/` as
 uncertain after any path segment but a family plugin's directory — or a version folder under one,
@@ -925,15 +942,15 @@ them — which names a file of the customer's repository. Those are the shapes t
 own code takes: a route it serves that bears one of the family's command names, and a directory of
 it called `references` — `src/main/resources/references/Billing.java`, or `references/api-spec.md` in
 an evidence entry's `path`, or one whose rest only collides with a family name, `docs/references/terminology.md`
-or `references/accessibility.json`, which `workflows-core:grounding-format` §2.3 keeps as written. The token cannot tell either from the plugin's
-own vocabulary, and a stop on one could be repaired only by rewriting a route or a path a finding quotes from the customer's
-repository, which would falsify the record. So such a hit is reported, grouped as rule 4 fixes, and
+or `references/accessibility.json`, which `workflows-core:grounding-format` §2.3 keeps as written. The token cannot tell any of the three from the plugin's
+own vocabulary or a record of the operator's tooling, and a stop on one could be repaired only by rewriting what a finding quotes from the customer's
+repository or documents, which would falsify the record. So such a hit is reported, grouped as rule 4 fixes, and
 put to the operator on the question below, in any span and any file — save one whose line uses it as
 the family's own, a command named as one in a sentence the package wrote (`run /specify next`) or a
 pointer into the plugin's files, which stops as a certain reading does (`commands/brd-package.md`,
 *The plugin-free scan*). Where the line does not settle whose it is, the guard is the operator's
 ruling, as for a model id: one that is the plugin's own after all is one the operator holds, and
-removes by hand from the file it came from before the re-run. **Every reading the scan gives as certain stays a stop**: a family command namespaced or
+removes by hand from the file it came from before the re-run. **Every reading the scan gives as certain stays a stop**, among them a family command namespaced or
 hyphenated; a `references/` that follows a family plugin's directory, or a version folder under one in the
 installed layout `<plugin>/<version>/references/`; one with no segment before it — a `./` or
 `../` reading as none — whose rest names a family reference exactly as above, `references/brd-format`
@@ -959,9 +976,9 @@ choices: ["Ship it — these are the customer's own words and naming, left exact
 The recommendation stands because every hit reported here is, by the definitions above, a token the
 customer wrote, and its only repair would falsify the record — save the two guard cases above, a model
 id in a grounding block's naming that records what the operator's tooling ran on, and an uncertain
-reading that is the plugin's own after all, each of which the operator holds and removes by hand. *Ship it* continues the run. *Hold the package* stops it:
+reading that is the plugin's own, or names a model of the operator's, after all, each of which the operator holds and removes by hand. *Ship it* continues the run. *Hold the package* stops it:
 
-`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id that records what your own tooling ran on, or a leading-slash name or a references/ path that a sentence of the package wrote, and is never edited here: take it up with the customer, then re-run. Such a model id or name is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run.`
+`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id or a model's name that records what your own tooling ran on, or a leading-slash name or a references/ path that a sentence of the package wrote, and is never edited here: take it up with the customer, then re-run. Such a token is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run.`
 
 A free-text answer is read onto one of the two, or the question is asked again; it never becomes a
 third outcome. **A hit an earlier ruling in this run already covered is listed under that ruling and
@@ -1005,21 +1022,15 @@ Stated because a green check here is otherwise read as a clean bundle:
   the bundle would tell the operator something false about their own tree. An absent corpus is an
   empty one for every purpose §6 has, and a reference into it fails relation 1 as an ordinary dead
   citation, left as packaged inside a copied prerequisite's document (§6.2).
-- **The delivery note.** Its whole job is to name a bundle file exactly — *which file is the prompt*
-  and *which file comes back* (§4) — and it is deliberately **not** a bundle document (§4, §1.1), so
-  the check, which runs over every document in the finished bundle, never sees it. A wrong filename
-  there stops the reviewer before they open anything, which is the failure this whole route is built
-  around. Widening the check to reach it is a scope decision rather than a wording one — the note
-  names files, and the bundle's own filename set exists by the time the check runs — so it is named
-  here rather than assumed covered.
+- **The delivery note**, which is not a bundle document (§4, §1.1). §7.1's relations 3 and 4 read it.
 
 ## 7. Set resolution
 
 **`set-resolution`** is a check over the assembled bundle that §6 does not make, and the distinction
 is the point: §6 asks whether a reference *resolves*, this one asks whether a **restatement of a set**
-is faithful to the set it restates. The manifest, the delivery note and several prompt parts each
-restate, in their own words, a set held somewhere else — the documents in the bundle, the
-repositories and their pins, the open assumptions. A restatement is a copy, and a copy drifts after
+is faithful to the set it restates. The manifest, the delivery note, several prompt parts and the
+rendered copies each restate a set held somewhere else — the documents in the bundle, the
+repositories and their pins, the open assumptions, a working document's records. A restatement is a copy, and a copy drifts after
 the first correction.
 
 **A count comparison is not the check.** Two sets of the same size with different members pass a
@@ -1144,8 +1155,8 @@ going unreported, about one 7-character abbreviation in a thousand.
 **"Exactly one" is the wrong cardinality and fires on correct content**: a baselines document records
 one entry per repository *per run*, so a package pinned across two dated runs at unmoved commits
 holds the same SHA twice and a prefix legitimately matches both. What makes an abbreviation
-ambiguous is matching two *different* commits, which is the case to report. This is the one relation that
-reaches the note, which is deliberately not a bundle document (§4) and which §6 therefore never sees:
+ambiguous is matching two *different* commits, which is the case to report. This relation and the next are the two that
+reach the note, which is deliberately not a bundle document (§4) and which §6 therefore never sees:
 a pin restated wrongly there has the reviewer verify every code claim against a snapshot nobody
 ground.
 
@@ -1156,6 +1167,18 @@ the slug each entry records (`workflows-core:grounding-format` §4), and
 each clause's commit prefixes a commit that repository's own entries record. A commit that prefixes
 another repository's pin is a swap, which a membership test over the commits alone reads as
 correct. A commit word outside a clause is still tested against every baseline commit.
+
+**Relation 4 — the delivery note names the file to paste and the file to send back.** The note holds
+the prompt's bundled filename and the returned review's, `<BRD-KEY> Customer Review <YYYYMMDD>.md`,
+its date a placeholder or written out. A wrong name there stops the reviewer before they open
+anything, or sends back a file nobody looks for.
+
+**Relation 5 — a rendered copy holds the records of the document it was rendered from.** For the
+inventory, the ledger, the requirement defect log, the two files of findings, the register, the code-defect log
+and the question set, the ids in the copy are the ids in its source, each with the status, verdict or
+disposition it carries there; a question is its round and position. Rendering changes a name, a link
+or a frontmatter block and never a record, and §6 and relation 1 read the copy as the truth, so a
+record lost on the way would be missing from every side they compare.
 
 **A relation whose source side comes up empty while the restatement is not fails rather than
 passes.** `workflows-core:grounding-format` §2.1 states the general form — a relation fails when

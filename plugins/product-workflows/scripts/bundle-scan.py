@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), and the
-bundle's copies (place) and the list of its files a handoff declares (declare).
+"""bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), the
+same two reads of the self-review's findings (findings), and the bundle's copies (place) and the list of its files a
+handoff declares (declare).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
-                        [--captured-path PATH]... [--record FILE]
+                        [--captured-path PATH]... [--local-path DIR]... [--record FILE]
+  bundle-scan.py findings <file> --key KEY --source-dir DIR [--corpus FILE]... [--known-key KEY]...
+                        [--local-path DIR]...
   bundle-scan.py citations <bundle-dir> --key KEY [--prereq-key KEY]... [--copied-key KEY]...
-                        [--prereq-source KEY=DIR]...
-                        [--date YYYYMMDD] [--captured NAME]... [--captured-path PATH]...
+                        [--prereq-source KEY=DIR]... [--captured NAME]... [--captured-path PATH]...
                         [--source-basename NAME]... [--manifest NAME] [--known-key KEY]...
                         [--prereq-aux NAME]... [--record FILE]
   bundle-scan.py sets <bundle-dir> --key KEY --date YYYYMMDD --manifest NAME --note PATH
-                        [--unreviewed-prereq KEY]...
+                        [--unreviewed-prereq KEY]... [--source FILE]...
   bundle-scan.py place <working-dir> --key KEY --source-dir DIR --brd-dir DIR [--plan FILE] [--record FILE]
                         [--prereq KEY=DIR]... [--reserve NAME]... [--dry-run]
   bundle-scan.py declare <bundle-dir> --specs DIR --out FILE
@@ -29,11 +31,13 @@ that is not a printable value (UTF-8, no control character, no U+2028 or U+2029,
 link and a folder it cannot list are refused by position, never by name, and then nothing is copied; so is everything
 under --dry-run, which prints the names it would give. It prints one line of JSON, written to --record as well: copied
 (each name, kind, path, prerequisite and whether the manifest maps it), captured_not_bundled, captured_unselected,
+system_files (what an operating system or git left in the capture, .DS_Store and its kind, in no other list),
 prereq_other, prereq_aux, refused, and what tokens and citations read through --record: captured (every customer's
 file copied byte for byte, a prerequisite's captured files the plan's prereq_captured names among them),
 captured_paths (every captured path relative to brd/, and each prereq_captured path) and source_basenames.
 
-declare: every regular file under <bundle-dir>, as its path relative to --specs, each ended by a NUL byte, written to
+declare: every regular file under <bundle-dir>, as its path relative to --specs, whichever of the two a symbolic link
+reaches, each ended by a NUL byte, written to
 --out -- the deliverable_paths_file workflows-core:phase-handoff stages, so no bundled name is typed into a command.
 
 citations: runs the bundle-packaging reference's section 6 over an assembled bundle. Documents
@@ -44,9 +48,13 @@ files, the decision register and the code-defect log by their records' id keys, 
 give the ids its references resolve against: relation 1 (every [PREFIX#n] resolves in its own
 partition, save another BRD's key before it, a section 6.2 structured field, [SR#n] and a
 placeholder), relation 2 (a class-4 [DG#n] cites a [CG#n] whose claim names the same requirement)
-and relation 3 (a bare <name>.md carrying a key, or matching a section 1.1 working filename, names a
+and relation 3 (a bare <name>.md carrying a key, read whole inside backticks where it holds a space, or a
+section 1.1 working filename, of any date and with or without its folder there, names a
 bundle file; a <name>.md:<line> locator only where the name carries a key, an unkeyed one naming a
-repository file). A dead reference inside a document of a --copied-key prerequisite's partition,
+repository file); the reason of a dead one of the second kind opens "a working filename". unrendered lists what
+the de-Obsidianising pass left in a document of --key's own: frontmatter at its head, and a [[wikilink]] outside a
+code span, a grounding file, the manifest and the customer's words. A captured file is read whatever its encoding.
+--key among the prerequisites' keys is refused. A dead reference inside a document of a --copied-key prerequisite's partition,
 which is never rewritten, is reported under prerequisite_dead rather than dead; with --prereq-source
 KEY=DIR, every file of KEY's in that source bundle, save a --prereq-aux one, must be in the bundle
 byte for byte first, a file missing or changed being dead, so what prerequisite_dead names is the
@@ -62,8 +70,12 @@ counts as a BRD's key only where it is --key, a --prereq-key or a --known-key; a
 under unknown_key. It reads section 1.1's filenames and section 6.2's fields from the reference beside
 it each run, and stops (exit 2) where it cannot. Prints one line of JSON: partitions, the resolved,
 discharged and unchecked counts, dead, mismatch, ambiguous, unqualified, unknown_key, unreadable,
-customer with its groups, prerequisite_external, prerequisite_dead, prerequisite_mismatch and
+unrendered, customer with its groups, prerequisite_external, prerequisite_dead, prerequisite_mismatch and
 prerequisite_unreadable.
+
+findings: what tokens and citations would stop the finished package on in <file>, which holds the words of the
+self-review's findings under one '## ' heading each, read against each --corpus and the capture under
+<source-dir>/brd. Prints {"hits": [{finding, line, token, why}]}.
 
 sets: runs the bundle-packaging reference's section 7 over an assembled bundle and the delivery note.
 Relation 1 reads six lists of the prompt <KEY>-customer-review-prompt-<DATE>.md under the
@@ -72,7 +84,9 @@ with the records of <KEY>-decisions.md or <KEY>-code-defect-log.md its filter se
 fields, --unreviewed-prereq naming the prerequisites part 8's filter reads. Relation 2 compares the
 manifest's '## Documents' tables with the bundle's markdown files. Relation 3 pairs the note's
 "the `<repo>` repository at commit `<commit>`" clauses, and tests its other commit words, against
-<KEY>-baselines.md. A restatement over a source that yields nothing is unreadable; a commit that
+<KEY>-baselines.md. Relation 4 looks in the note for the prompt's bundled name and the returned review's. Relation 5
+compares the records of <KEY>-<name> with those of each --source <path>/<name> it was rendered from, each with its
+status, verdict or disposition. A restatement over a source that yields nothing is unreadable; a commit that
 prefixes two different baseline commits is ambiguous. A prompt missing a part or a sub-heading, or a
 manifest with no Documents table, is refused (exit 2). Prints one line of JSON: relations, each with
 where, source, filter, named, held, missing, extra and verdict, and the mismatch, unreadable and
@@ -81,7 +95,8 @@ ambiguous hits.
 tokens: reads every given file, and every .md or .markdown file under every given directory, and
 reports each token of a class the plugin's bundle-packaging reference tabulates in section 1.2 -- a
 path rooted at the plugin's install directory, a reference-file citation, a section sign, a slash
-command, an agent, subagent type or skill name, a bare decision-row id, a model id. It finds tokens;
+command, an agent, subagent type or skill name, the plugin's own name, a path variable or a stop id of its, a bare
+decision-row id, a model id, a --local-path by its literal value. It finds tokens;
 it never decides whether the package may ship. Each hit carries the span its position places it in,
 and the caller rules on the rest:
 
@@ -133,8 +148,11 @@ an evidence path, one the family does not name exactly -- since its shape cannot
 references from a directory of the customer's own code.
 A path rooted at the install directory is the variable's name, any ".claude/plugins/" path, or the
 absolute path of the directory the family's plugins sit in. A namespace or a Skill( call that ends
-its line is a hit by itself, so a token wrapped onto the next line is still found. Every other class
-is certain.
+its line is a hit by itself, so a token wrapped onto the next line is still found. The plugin's own
+name is a family plugin's that holds "workflows", standing alone, never inside a path; a stop id opens with a brd- or
+prd- command's name, so a customer's PRD_DATABASE_URL is none. A model's name and version in words, Claude Opus 4.6,
+is uncertain. A --local-path of a single folder, /specs, is not looked for, since a route can equal it. Every other
+class is certain.
 
 Prints one line of JSON: {"files": N, "omitted_locator_sections": N, "groups": [...]}. Each group is
 one file, token, span, prerequisite, image_row and certainty, with its class, its count and its
@@ -148,7 +166,7 @@ before it -- as the plugin's brd-format reference, section 2.3, fixes; a "|" wit
 is inside a cell.
 
 Exit 0: it ran, with hits or without, and place with or without a refusal. Exit 2: an argument names no
-file or directory, a file cannot be read as UTF-8, or place or declare cannot take an input -- a plan
+file or directory, a file that is not captured cannot be read as UTF-8, or place or declare cannot take an input -- a plan
 naming what the tree does not hold, a working directory already holding a file, a copy that fails; the
 cause is one line on stderr and nothing is printed on stdout. Python standard library only.
 """
@@ -351,7 +369,7 @@ def _evidence_path_spans(lines):
     return spans
 
 
-def _patterns(fam):
+def _patterns(fam, local_paths=()):
     """Each class's patterns, as (class, regex, certain); certain is a bool or a test over (line, match)."""
     ns = r"[a-z0-9-]*workflows[a-z0-9-]*"
     if fam["names"]:
@@ -371,7 +389,19 @@ def _patterns(fam):
         ("model-id", re.compile(
             r"(?<![\w-])claude-(?:[a-z]+-[0-9]+(?:[-.][0-9]+)*|[0-9]+(?:[-.][0-9]+)*-[a-z]+"
             r"|[0-9]+\.[0-9]+)(?:-[0-9]{8})?(?:\[[^\]\s]*\])?"), True),
+        ("model-id", re.compile(
+            r"(?<!\w)Claude (?:[A-Z][a-z]+ [0-9]+(?:\.[0-9]+)*|[0-9]+(?:\.[0-9]+)* [A-Z][a-z]+)(?!\w)"), False),
+        ("plugin-name", re.compile(r"\$\{?(?:SPECS|REPOS|DOCS)_PATH(?!\w)"), True),
     ]
+    own = {n for n in fam["names"] if "workflows" in n}
+    if own:
+        pats.append(("plugin-name", re.compile(r"(?<![\w/.$-])(?:" + _alt(own) + r")(?![\w/:-])(?!\.\w)"), True))
+    stops = {c.upper().replace("-", "_") for c in fam["commands"] if c.startswith(("brd-", "prd-"))}
+    if stops:
+        pats.append(("plugin-name", re.compile(r"(?<!\w)(?:" + _alt(stops) + r")(?:_[A-Z]+)+(?!\w)"), True))
+    for p in {p.rstrip("/") for p in local_paths}:
+        if p.count("/") > 1:  # a path of one folder, /specs, reads the same as a route the customer's code serves
+            pats.append(("local-path", re.compile(r"(?<![\w.~-])" + re.escape(p) + r"(?![\w-])"), True))
     if fam["homes"]:
         pats.append(("plugin-root-path", re.compile("(?:" + _alt(fam["homes"]) + r")(?=/|$)"), True))
     hyphenated = {c for c in fam["commands"] if "-" in c}
@@ -533,17 +563,22 @@ def _files(paths):
     return out
 
 
-def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None):
-    pats = _patterns(family() if fam is None else fam)
+def _document(name, full, captured):
+    """A document's text, read as UTF-8. A captured file is the customer's own, in whatever encoding they wrote it, and
+    a hit there is only ever reported, so what does not decode reads as U+FFFD; any other file that does not is refused."""
+    try:
+        with open(full, encoding="utf-8", errors="replace" if os.path.basename(name) in captured else "strict") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Refused("cannot read " + name + " as UTF-8: " + e.__class__.__name__)
+
+
+def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=()):
+    pats = _patterns(family() if fam is None else fam, local_paths)
     files = _files(paths)
     hits, omitted = [], 0
     for name, full in files:
-        try:
-            with open(full, encoding="utf-8") as f:
-                text = f.read()
-        except (OSError, UnicodeDecodeError) as e:
-            raise Refused("cannot read " + name + " as UTF-8: " + e.__class__.__name__)
-        h, o = scan_text(name, text, pats, list(prereq_keys), set(captured), list(captured_paths))
+        h, o = scan_text(name, _document(name, full, captured), pats, list(prereq_keys), set(captured), list(captured_paths))
         hits.extend(h)
         omitted += o
     groups, index = [], {}
@@ -571,7 +606,9 @@ PROSE_KEY_RE = re.compile(r"(?<![\w/-])(" + KEY_TOKEN + r") $")
 SLASH_KEY_RE = re.compile(r"(?<![\w/-])(" + KEY_TOKEN + r")/$")
 KEY_ANY_RE = re.compile(r"(?<![\w/-])(" + KEY_TOKEN + r")(?![\w-])")
 REQ_RE = re.compile(r"\[(?:BR|US|AC|FR)#[0-9]+\]")
-MD_TOKEN_RE = re.compile(r"(?<![\w/.<>-])([\w][\w.<>-]*\.md)(?![\w/])")
+MD_TOKEN_RE = re.compile(r"(?<![\w/.<>-])((?:\./)?(?:[\w.<>-]+/)*[\w][\w.<>-]*\.md)(?![\w/])")
+CODE_RE = re.compile(r"`([^`]*)`")
+WIKILINK_RE = re.compile(r"!?\[\[([^\[\]]+)\]\](?!\()")
 # Which corpus file each identifier class resolves against (section 6.1's table), by the working
 # basename the file's bundled name carries after its key.
 CORPUS_FILES = {
@@ -623,31 +660,27 @@ def reference_text():
         raise Refused("cannot read the bundle-packaging reference: " + e.__class__.__name__)
 
 
-def working_names(ref, date=None, source_basenames=()):
-    """Section 1.1's working filenames, each a regex over a bare basename (relation 3, shape 2): every
-    backticked .md path the section names, in its table and its prose, references/ and commands/ aside."""
+def working_names(ref, source_basenames=(), captured_paths=()):
+    """Section 1.1's working filenames (relation 3, shape 2), as (names, paths): every backticked .md path the
+    section names, in its table and its prose, references/ and commands/ aside -- names a regex over a bare basename
+    each, paths one over a whole path each, for those the section gives a folder. A dated name matches any date, with
+    or without a -<suffix>: a register names the earlier files it was written from."""
     sec = _section(ref, "### 1.1 ", "### 1.2 ")
     if sec is None:
         raise Refused("bundle-packaging.md has no section 1.1 to read the working filenames from")
-    names = set()
-    for tok in re.findall(r"`([^`\s]+\.md)`", sec):
-        if tok.startswith(("references/", "commands/")):
-            continue
-        names.add(tok.rsplit("/", 1)[-1])
-    if not names:
+    toks = {t for t in re.findall(r"`([^`\s]+\.md)`", sec) if not t.startswith(("references/", "commands/"))}
+    if not toks:
         raise Refused("bundle-packaging.md section 1.1 names no working filename")
-    pats = []
-    for n in sorted(names):
-        if "<file>" in n or "<basename>" in n:
-            for b in source_basenames:
-                stem = b[:-3] if b.endswith(".md") else b
-                pats.append(re.compile(re.escape(stem + ".md") + "$"))
-            continue
-        rx = re.escape(n)
-        rx = rx.replace(re.escape("<YYYYMMDD>"), re.escape(date) if date else "[0-9]{8}")
-        rx = rx.replace(re.escape("<N>"), "[0-9]+")
-        pats.append(re.compile(rx + "$"))
-    return pats
+
+    def rx(n):
+        n = re.escape(n).replace(re.escape("<YYYYMMDD>"), r"[0-9]{8}(?:-[\w.-]+)?").replace(re.escape("<N>"), "[0-9]+")
+        return re.compile(n + "$")
+
+    fixed = sorted(t for t in toks if "<file>" not in t and "<basename>" not in t)
+    names = [rx(n) for n in sorted({t.rsplit("/", 1)[-1] for t in fixed})]
+    names += [rx(b if b.endswith(".md") else b + ".md") for b in source_basenames]
+    paths = [rx(t) for t in fixed if "/" in t]
+    return names, paths + [rx("brd/" + p) for p in captured_paths if p.endswith(".md")]
 
 
 def structured_rows(ref):
@@ -830,21 +863,40 @@ def _key_reading(k, own, known):
     return "other" if k in known else "unknown"
 
 
-def citations(bundle, key, prereq_keys=(), copied_keys=(), date=None, captured=(), captured_paths=(),
+def _own_key(key, keys, option):
+    """A package is never its own prerequisite: read as one, its own documents' stops would all be left as packaged."""
+    if key in keys:
+        raise Refused("%s names %s, this package's own key" % (option, key))
+
+
+def _unrendered(lines, placed, grounding):
+    """[(line index, token, reason)] for what the de-Obsidianising pass left in a document this package rendered
+    (sections 2 and 2.1): a frontmatter block that opens it, and a [[wikilink]] or ![[embed]] outside a code span, a
+    fence and the customer's quoted words. [[CG#4]] is a list of one id, as the register writes one, and in a grounding
+    file a note can quote a shell's [[ -f x ]]."""
+    out = [(0, "---", "frontmatter")] if lines[0].strip("\ufeff \t\r") == "---" else []
+    if grounding:
+        return out
+    for i, line in _unfenced(lines, 0, len(lines)):
+        code = [m.span() for m in CODE_RE.finditer(line)]
+        for m in WIKILINK_RE.finditer(line):
+            if not re.fullmatch(r"[A-Z]+#(?:n|[0-9]+)", m.group(1)) and not any(a <= m.start() < b for a, b in code) \
+                    and not placed(i, m.start()):
+                out.append((i, m.group(0), "a wikilink"))
+    return out
+
+
+def citations(bundle, key, prereq_keys=(), copied_keys=(), captured=(), captured_paths=(),
               source_basenames=(), manifest=None, known_keys=(), prereq_aux=(), ref=None, prereq_sources=()):
+    _own_key(key, prereq_keys, "--prereq-key")
+    _own_key(key, copied_keys, "--copied-key")
     ref = reference_text() if ref is None else ref
-    names_rx = working_names(ref, date, source_basenames)
-    keys = [key] + [k for k in prereq_keys if k != key]
+    names_rx, paths_rx = working_names(ref, source_basenames, captured_paths)
+    keys = [key] + list(prereq_keys)
     known = set(keys) | set(known_keys)
     captured, captured_paths, prereq_aux = set(captured), list(captured_paths), set(prereq_aux)
     files = _files([bundle])
-    texts = {}
-    for name, full in files:
-        try:
-            with open(full, encoding="utf-8") as f:
-                texts[name] = f.read()
-        except (OSError, UnicodeDecodeError) as e:
-            raise Refused("cannot read " + name + " as UTF-8: " + e.__class__.__name__)
+    texts = {name: _document(name, full, captured) for name, full in files}
     try:
         bundle_names = {n for _, _, ns in os.walk(bundle) for n in ns}
     except OSError as e:
@@ -852,7 +904,7 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), date=None, captured=(
     out = {"partitions": {}, "resolved": 0, "discharged": 0, "dead": [], "mismatch": [], "ambiguous": [],
            "unqualified": [], "unknown_key": [], "unreadable": [], "customer": [], "groups": [],
            "prerequisite_external": [], "prerequisite_dead": [], "prerequisite_mismatch": [],
-           "prerequisite_unreadable": [], "unchecked": 0}
+           "prerequisite_unreadable": [], "unchecked": 0, "unrendered": []}
     part_of = {}
     for name in texts:
         k = _partition(os.path.basename(name), keys)
@@ -943,34 +995,41 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), date=None, captured=(
         defect_table = working == "brd-defect-log.md"
         evidence = _evidence_lines(text) if working in GROUNDING else set()
         inventory = corpus.get(k, {}).get("BR", set())
+        found = {i: _locators(line, captured, captured_paths) for i, line in enumerate(lines)}
+
+        def span_at(i, a):
+            """(span, image_row) of offset a in line i: section 6.3's positions, or (None, None)."""
+            row, (locs, tails, _) = rows.get(i), found[i]
+            if whole:
+                return "captured-file", None
+            if any(s <= a < e for s, e in locs):
+                return "locator", None
+            if any(s <= a < e for s, e in tails):
+                return "locator-tail", None
+            if any(s <= a < e for s, e in quoted.get(i, ())):
+                return "quoted", None
+            if row:
+                kind, cells = row
+                if len(cells) == (4 if kind == "inventory" else 5):
+                    if cells[1][0] <= a < cells[1][1]:
+                        return kind + "-text", (_image_anchor(cells[2][2]) if kind == "inventory" else None)
+                    if kind == "inventory" and cells[2][0] <= a < cells[2][1]:
+                        return "anchor", None
+            return None, None
+
+        if not whole and not in_prereq and base != manifest:
+            # the manifest quotes the customer's links as written (section 2.1)
+            for i, tok, why in _unrendered(lines, lambda i, a: span_at(i, a)[0], working in GROUNDING):
+                out["unrendered"].append({"file": name, "line": i + 1, "token": tok, "reason": why})
         for i, line in enumerate(lines):
             row = rows.get(i)
-            locs, tails, _ = _locators(line, captured, captured_paths)
-
-            def placed(a):
-                if whole:
-                    return "captured-file", None
-                if any(s <= a < e for s, e in locs):
-                    return "locator", None
-                if any(s <= a < e for s, e in tails):
-                    return "locator-tail", None
-                if any(s <= a < e for s, e in quoted.get(i, ())):
-                    return "quoted", None
-                if row:
-                    kind, cells = row
-                    if len(cells) == (4 if kind == "inventory" else 5):
-                        if cells[1][0] <= a < cells[1][1]:
-                            return kind + "-text", (_image_anchor(cells[2][2]) if kind == "inventory" else None)
-                        if kind == "inventory" and cells[2][0] <= a < cells[2][1]:
-                            return "anchor", None
-                return None, None
-
+            defect_row = defect_table and line.lstrip().startswith("|") and not SEPARATOR_RE.match(line)
             discharged_cells = []
             if row and row[0] == "ledger" and len(row[1]) == 5:
                 idcell = row[1][0]
                 if idcell[2].strip() not in inventory and "BR" not in unchecked.get(k, ()):
                     discharged_cells.append((idcell[0], idcell[1]))  # an orphan row's own id
-            if defect_table and line.lstrip().startswith("|") and not SEPARATOR_RE.match(line):
+            if defect_row:
                 cells = _cells(line)
                 if len(cells) >= 4:
                     discharged_cells.extend([(cells[2][0], cells[2][1]), (cells[3][0], cells[3][1])])
@@ -988,10 +1047,11 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), date=None, captured=(
                     continue
                 tok, a = m.group(0), m.start()
                 hit = {"file": name, "line": i + 1, "token": tok}
-                span, image_row = placed(a)
+                span, image_row = span_at(i, a)
                 if image_row is not None:
                     hit["image_row"] = image_row
-                if figures_rows or any(s <= a < e for s, e in discharged_cells):
+                # the log is its owning BRD's, and so is the numbering of every requirement a row of it names
+                if figures_rows or defect_row and cls == "BR" or any(s <= a < e for s, e in discharged_cells):
                     out["discharged"] += 1
                     continue
                 field = next((f for f in fields if f[0] <= a < f[1]), None)
@@ -1037,24 +1097,30 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), date=None, captured=(
                 resolve(hit, k, tok, cls, span)
             if whole:
                 continue  # a captured file's own text is outside relation 3 (sections 6.2, 6.3 rule 3)
-            for m in MD_TOKEN_RE.finditer(line):
-                tok = m.group(1)
-                if i in evidence:
-                    continue
-                if line[m.end():m.end() + 1] == ":" and line[m.end() + 1:m.end() + 2].isdigit() \
+            if i in evidence:
+                continue
+            # a bundled name holding a space, whole inside its backticks: read by the word, it would name another file
+            spaced = [m for m in CODE_RE.finditer(line) if " " in m.group(1) and m.group(1).count(".md") == 1
+                      and m.group(1).endswith(".md") and _partition(m.group(1), keys) is not None]
+            for m in sorted(spaced + [m for m in MD_TOKEN_RE.finditer(line)
+                                      if not any(s.start() < m.start() < s.end() for s in spaced)],
+                            key=lambda m: m.start(1)):
+                tok = m.group(1).removeprefix("./")
+                if line[m.end(1):m.end(1) + 1] == ":" and line[m.end(1) + 1:m.end(1) + 2].isdigit() \
                         and _partition(tok, keys) is None:
                     continue  # an unkeyed <file>:<line> locator names a repository file
-                shape1 = _partition(tok, keys) is not None
-                shape2 = any(rx.match(tok) for rx in names_rx)
+                shape1 = "/" not in tok and _partition(tok, keys) is not None
+                shape2 = any(rx.match(tok) for rx in (paths_rx if "/" in tok else names_rx))
                 if not (shape1 or shape2):
                     continue
-                if manifest and base == manifest and m.start() > 0 and line[m.start() - 1] in "`\"'" \
-                        and m.end() < len(line) and line[m.end()] in "`\"'":
+                if manifest and base == manifest and m.start(1) > 0 and line[m.start(1) - 1] in "`\"'" \
+                        and m.end(1) < len(line) and line[m.end(1)] in "`\"'":
                     continue  # the manifest's quotation of a target as written
                 if tok in bundle_names:
                     continue
-                span, image_row = placed(m.start(1))
-                hit = {"file": name, "line": i + 1, "token": tok, "reason": "names no file in the bundle"}
+                span, image_row = span_at(i, m.start(1))
+                hit = {"file": name, "line": i + 1, "token": tok,
+                       "reason": "names no file in the bundle" if shape1 else "a working filename, no file in the bundle"}
                 if span:
                     hit["span"] = span
                     out["customer"].append(hit)
@@ -1119,10 +1185,13 @@ def citations_selftest(check):
           len(rows) == len(STRUCTURED_FIELDS) and all(sum(m in r for r in rows) == 1 for m in markers))
     check("every structured field's reading is one citations() branches on",
           {r for _, r, _ in STRUCTURED_FIELDS} <= set(READINGS))
-    wn = working_names(ref, "20261029")
-    check("section 1.1's working filenames are read from the reference",
-          any(rx.match("decisions.md") for rx in wn) and any(rx.match("self-review-20261029.md") for rx in wn)
-          and not any(rx.match("self-review-20261030.md") for rx in wn))
+    wn, wp = working_names(ref)
+    check("section 1.1's working filenames are read from the reference, a dated one of any date and suffix",
+          all(any(rx.match(n) for rx in wn) for n in (
+              "decisions.md", "self-review-20261029.md", "customer-review-20251004-corrected.md", "prd-seed.md", "prd.md",
+              "specification.md"))
+          and not any(rx.match(n) for rx in wn for n in ("self-review-2026.md", "customer-review-prompt-20261029.md", "notes.md"))
+          and any(rx.match("interview/round-2.md") for rx in wp) and not any(rx.match("docs/decisions.md") for rx in wp))
 
     def run(files, **kw):
         kw.setdefault("key", "K-1")
@@ -1219,6 +1288,41 @@ def citations_selftest(check):
           [h["span"] for h in r["customer"]] == ["captured-file"] and r["dead"] == [] and r["groups"][0]["count"] == 1)
     inv2 = inv + "| [BR#2] | b | 2. Fields (see [DEF#7]) | |\n"
     r = run({"K-1-brd-inventory.md": inv2})
+    log = ("| id | class | raised on | names | reason | resolution |\n|---|---|---|---|---|---|\n"
+           "| [DEF#2] | conflict | [BR#5] | [BR#6] | the first day ([BR#5]) and the last ([BR#6], see [DEF#9]) differ | open |\n")
+    d = run({"K-1-brd-defect-log.md": log, "K-1-brd-inventory.md": inv, "K-1-x.md": "ours [BR#5]\n"})
+    check("a [BR#n] anywhere in a defect-log row, its reason included, is discharged; any other id there, and the same "
+          "one in another document, is not",
+          [(h["file"], h["token"]) for h in d["dead"]] == [("K-1-brd-defect-log.md", "[DEF#9]"), ("K-1-x.md", "[BR#5]")])
+    front = "---\nupstreams:\n  - path: specifications/x/grounding/code-grounding.md\n---\n\n"
+    u = run({"K-1-decisions.md": front + "id: [VD#1]\nevidence: [[CG#4]]\nsettles: [[DEF#1], [DEF#2]]\nstatement: see "
+                                 "[[slices]] and ![[board.canvas]], not `[[x]]` or [[BR#n]]\n\n"
+                                 "id: [CD#2]\nargumentation: |\n  their [[notes]]\n",
+             "K-1-code-grounding.md": "- id: [CG#4]\n  claim: x\n  note: if [[ -f x ]] ran\n",
+             "K-1-manifest.md": "linked as [[notes.md]]\n", "K-1-brief.md": front + "[[theirs]]\n",
+             "K-1-x.md": "```\n[[ -f y ]]\n```\n---\n", "P-2-decisions.md": front + "[[old]]\n"},
+            captured=["K-1-brief.md"], manifest="K-1-manifest.md", prereq_keys=["P-2"], copied_keys=["P-2"])
+    check("a rendered document's leading frontmatter and a wikilink left in it are unrendered; a one-element list of ids, a "
+          "code span, a grounding file, the manifest, the customer's words and a copied file are not",
+          u.get("unrendered") == [
+              {"file": "K-1-decisions.md", "line": 1, "token": "---", "reason": "frontmatter"},
+              {"file": "K-1-decisions.md", "line": 9, "token": "[[slices]]", "reason": "a wikilink"},
+              {"file": "K-1-decisions.md", "line": 9, "token": "![[board.canvas]]", "reason": "a wikilink"}])
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "K-1-old.md"), "wb") as f:
+            f.write("Preis in \u20ac: [BR#9]\n".encode("cp1252"))
+        try:
+            got = [h["token"] for h in citations(d, "K-1", captured=["K-1-old.md"], ref=ref)["customer"]]
+        except Refused as e:
+            got = str(e)
+        check("a captured file that is not UTF-8 is read all the same (%r)" % (got,), got == ["[BR#9]"])
+    for kw in ({"prereq_keys": ["K-1"]}, {"copied_keys": ["K-1"]}):
+        try:
+            run({"K-1-x.md": "x\n"}, **kw)
+            got = None
+        except Refused as e:
+            got = str(e)
+        check("the package's own key as a prerequisite's is refused (%r)" % (got,), bool(got) and "own key" in got)
     check("an id inside an inventory row's source_anchor is the customer's naming",
           [h["span"] for h in r["customer"]] == ["anchor"])
     dg = ("- id: [CG#1]\n  claim: [BR#1] — x\n\n- id: [CG#2]\n  claim: [BR#2] — y\n\n"
@@ -1239,9 +1343,25 @@ def citations_selftest(check):
                               "evidence README.md:12; plain notes.md.\n",
              "K-1-code-grounding.md": "- id: [CG#1]\n  claim: x\n  evidence:\n    - path: README.md\n"
                                       "      lines: [3]\n    - path: decisions.md\n  verdict: CONFIRMED\n"},
-            date="20261029", source_basenames=["README.md"])
+            source_basenames=["README.md"])
     check("relation 3: an absent or excluded name is dead; grounding evidence, in either form, is no hit",
           sorted(h["token"] for h in r["dead"]) == ["K-1-gone.md", "self-review-20261029.md"])
+    r = run({"K-1-decisions.md": "id: [VD#1]\nargumentation: |\n  Reopened 20261012: from customer-review-20261012.md, "
+                                 "then customer-review-20261013-corrected.md and customer-review-prompt-20261012.md.\n"})
+    check("relation 3: a dated working file of any earlier date, a suffixed one included, is dead, and its reason says "
+          "it is a working filename",
+          [(h["token"], h["reason"].startswith("a working filename")) for h in r["dead"]]
+          == [("customer-review-20261012.md", True), ("customer-review-20261013-corrected.md", True)])
+    r = run({"K-1-x.md": "Named grounding/code-grounding.md, ./decisions.md, `interview/round-2.md`, brd/source/a b.md, "
+                         "brd/source/ab.md, docs/decisions.md, decisions.md:4 and `K-1-Their BRD v3.md`, not "
+                         "`K-1-Their BRD v2.md`, `K-1 Customer Review 20261012.md` or `K-1-x.md and K-1-x.md`.\n",
+             "K-1-Their BRD v2.md": "x\n",
+             "K-1-code-grounding.md": "- id: [CG#1]\n  claim: x\n  evidence:\n    - path: grounding/code-grounding.md\n"},
+            captured=["K-1-Their BRD v2.md"], captured_paths=["source/ab.md"], source_basenames=["ab.md"])
+    check("relation 3: a working path of section 1.1's and a bundled name holding a space are tested whole; a path of the "
+          "customer's repository is not",
+          [h["token"] for h in r["dead"]] == ["grounding/code-grounding.md", "decisions.md", "interview/round-2.md",
+                                              "brd/source/ab.md", "K-1-Their BRD v3.md"])
     r = run({"K-1-manifest.md": "brd/source/a.md → K-1-a.md — linked as `notes.md`; see decisions.md\n",
              "K-1-a.md": "x\n"}, manifest="K-1-manifest.md", source_basenames=["notes.md"])
     check("only the target the manifest quotes as written is exempt; its own prose is tested",
@@ -1601,19 +1721,33 @@ def _compare(out, relation, where, source, filter_, named, held, key=_idkey):
     out["relations"].append(entry)
 
 
-def sets(bundle, key, date, manifest, note, unreviewed=()):
+QUESTION_RE = re.compile(r"^##\s+(Round [0-9]+, question [0-9]+)\s*$")
+
+
+def _held(name, text):
+    """The records of one corpus document, by the parsers citations and relation 1 read it with, each with the status,
+    verdict or disposition it carries: what a rendered copy must hold exactly as its source does (relation 5)."""
+    if name in TABLE_CORPORA or name == "coverage-ledger.md":
+        return sorted(_corpus_ids(text, True)[0])
+    if name == "customer-questions.md":
+        return [m.group(1) for m in map(QUESTION_RE.match, text.split("\n")) if m]
+    return [" ".join([b["id"], b.get("status") or b.get("verdict") or b.get("disposition") or ""]).strip()
+            for b in _blocks(text)]
+
+
+def sets(bundle, key, date, manifest, note, unreviewed=(), sources=()):
     prompt_name = "%s-customer-review-prompt-%s.md" % (key, date)
     lines = _read(os.path.join(bundle, prompt_name), prompt_name).split("\n")
     where = regions(lines, prompt_parts(lines))
     out = {"relations": [], "mismatch": [], "unreadable": [], "ambiguous": []}
     unreviewed = set(unreviewed)
-    sources = {}
+    records = {}
     for part, title, prefix, working, filter_, test in REGIONS:
         source = "%s-%s" % (key, working)
-        if source not in sources:
-            sources[source] = _records(bundle, source)
+        if source not in records:
+            records[source] = _records(bundle, source)
         prefixes = (prefix,) if isinstance(prefix, str) else prefix
-        held = [r["id"] for r in sources[source] if _idkey(r["id"])[0] in prefixes and test(r, unreviewed)]
+        held = [r["id"] for r in records[source] if _idkey(r["id"])[0] in prefixes and test(r, unreviewed)]
         a, b = where[(part, title)]
         _compare(out, 1, "part %d, %s" % (part, title), source, filter_, members(lines[a + 1:b], prefix), held)
     # relation 2: the working directory this run assembled holds no never-sent marker, so a review
@@ -1629,7 +1763,21 @@ def sets(bundle, key, date, manifest, note, unreviewed=()):
     source = "%s-baselines.md" % key
     path = os.path.join(bundle, source)
     pairs = baseline_pairs(_read(path, source)) if os.path.exists(path) else []
-    note_pins(out, _read(note, "the delivery note " + os.path.basename(note)), pairs, source)
+    note_text = _read(note, "the delivery note " + os.path.basename(note))
+    note_pins(out, note_text, pairs, source)
+    # relation 4: the one file to paste and the one to send back, each by its exact name
+    flat, back = " ".join(note_text.split()), "%s Customer Review <YYYYMMDD>.md" % key
+    named = [prompt_name] if re.search(r"(?<![\w.-])" + re.escape(prompt_name) + r"(?![\w-])", flat) else []
+    if re.search(r"(?<![\w.-])" + re.escape(key) + r" Customer Review [^`]{1,40}?\.md(?![\w-])", flat):
+        named.append(back)
+    _compare(out, 4, "delivery note", prompt_name, "the file to paste and the file to send back", named,
+             [prompt_name, back], key=str)
+    for path in sources:
+        working = os.path.basename(path)
+        name = "%s-%s" % (key, working)
+        copy = os.path.join(bundle, name)
+        _compare(out, 5, name, path, "records, each with its status",
+                 _held(working, _read(copy, name)) if os.path.exists(copy) else [], _held(working, _read(path, path)), key=str)
     return out
 
 
@@ -1702,6 +1850,43 @@ def sets_selftest(check):
         except Refused as e:
             return str(e)
         return None
+
+    pr0 = {"K-1-customer-review-prompt-20261029.md": _sets_prompt()}
+    for label, note, missing in (
+            ("both names, one wrapped", "Paste `K-1-customer-review-prompt-20261029.md`; send `K-1 Customer\nReview <YYYYMMDD>.md`.\n", []),
+            ("the prompt's working name", "Paste customer-review-prompt-20261029.md; send K-1 Customer Review 20261101.md\n",
+             ["K-1-customer-review-prompt-20261029.md"]),
+            ("no file to send back", "Paste K-1-customer-review-prompt-20261029.md.\n", ["K-1 Customer Review <YYYYMMDD>.md"])):
+        got = [x for x in run(pr0, note="The `app` repository at commit `abcdef1`. " + note)["relations"] if x["relation"] == 4]
+        check("sets relation 4: the note names the prompt and the returned review by their exact names -- %s" % label,
+              len(got) == 1 and got[0]["missing"] == missing and got[0]["verdict"] == ("mismatch" if missing else "pass"))
+    with tempfile.TemporaryDirectory() as d:
+        led = ("---\nkind: x\n---\n\n| id | text | disposition | defects | evidence |\n|---|---|---|---|---|\n"
+               "| [BR#1] | a | covered-here | | |\n| [BR#2] | b | covered-here | | |\n")
+        sources = {"decisions.md": "---\nupstreams: []\n---\n\nid: [VD#1]\nstatus: decided\n\nid: [AS#1]\nstatus: withdrawn\n",
+                   "coverage-ledger.md": led, "customer-questions.md": "# Q\n\n## Round 1, question 2\n\n## Round 2, question 1\n"}
+        for n, txt in sources.items():
+            with open(os.path.join(d, n), "w", encoding="utf-8") as fh:
+                fh.write(txt)
+        kw = {"sources": [os.path.join(d, n) for n in sources]}
+        whole = dict(pr0, **{"K-1-" + n: txt.split("---\n\n")[-1] for n, txt in sources.items()})
+        r = run(whole, **kw)
+        check("sets relation 5: a rendered copy that holds every record of its source passes, its frontmatter aside",
+              [(x["where"], x["verdict"]) for x in r["relations"] if x["relation"] == 5]
+              == [("K-1-" + n, "pass") for n in sources])
+        torn = dict(whole, **{"K-1-decisions.md": "id: [VD#1]\nstatus: superseded\n",
+                              "K-1-coverage-ledger.md": whole["K-1-coverage-ledger.md"].replace("| [BR#2]", "| BR-2"),
+                              "K-1-customer-questions.md": "# Q\n\n## Round 1, question 2\n"})
+        r = run(torn, **kw)
+        check("sets relation 5: a record the copy lost, or holds under another status, is a mismatch",
+              [(x["missing"], x["extra"]) for x in r["mismatch"] if x["relation"] == 5]
+              == [(["[AS#1] withdrawn", "[VD#1] decided"], ["[VD#1] superseded"]), (["[BR#2]"], []),
+                  (["Round 2, question 1"], [])])
+        del torn["K-1-decisions.md"]
+        r = run(torn, **kw)
+        check("sets relation 5: a source with no copy in the bundle is a mismatch, every record missing",
+              [x["missing"] for x in r["mismatch"] if x["where"] == "K-1-decisions.md"]
+              == [["[AS#1] withdrawn", "[VD#1] decided"]])
 
     lines = _sets_prompt().split("\n")
     parts = prompt_parts(lines)
@@ -2070,6 +2255,13 @@ def _fold(name):
     return unicodedata.normalize("NFC", name).casefold()
 
 
+def _system_file(name):
+    """A file an operating system or git leaves in a folder and no customer sent: macOS's ._ copies of whatever they
+    stand beside, and any other hidden name, or Windows' two, that is neither a document nor an image."""
+    return name.startswith("._") or not name.lower().endswith(DOC_EXT + IMAGE_EXT) \
+        and (name.startswith(".") or name.lower() in ("thumbs.db", "desktop.ini"))
+
+
 def _suffixed(name):
     stem, ext = os.path.splitext(name)
     return stem + "-2" + ext
@@ -2127,6 +2319,8 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
     brd = os.path.join(os.path.abspath(source_dir), "brd")  # absolute, so rule 1 compares paths in one tree
     brd_dir = os.path.abspath(brd_dir)
     files, refused = _captured(brd)
+    system = [f for f in files if _system_file(f.rpartition("/")[2])]
+    files = [f for f in files if f not in system]
     images = {f for f in files if f.lower().endswith(IMAGE_EXT)}
     taken = []
     for n, rel in enumerate(got.get("captured_images", []), 1):
@@ -2134,7 +2328,8 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
             raise Refused("the plan's captured_images entry %d, %r, names no captured image" % (n, rel))
         taken.append(rel)
     out = {"copied": [], "captured_not_bundled": [], "captured_unselected": [], "prereq_other": [], "prereq_aux": [],
-           "refused": refused, "captured": [], "captured_paths": list(files), "source_basenames": []}
+           "refused": refused, "captured": [], "captured_paths": list(files), "source_basenames": [],
+           "system_files": system}
     own = []
     for rel in files:
         parts = rel.split("/")
@@ -2161,6 +2356,7 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
         pk, sep, d = v.partition("=")
         if not sep or not KEY_RE.match(pk) or not d:
             raise Refused("--prereq takes KEY=DIR, not " + v)
+        _own_key(key, [pk], "--prereq")
         keys.append(pk)
         aux = aux_plan.get(pk)
         if not isinstance(aux, list) or not all(isinstance(x, str) for x in aux):
@@ -2239,17 +2435,22 @@ def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), d
 def declare(bundle, specs, out_path):
     """Every regular file under <bundle>, as its path relative to <specs>, each ended by a NUL byte, written to
     <out_path>: phase-handoff's deliverable_paths_file, so no name of the bundle is typed into a command."""
-    root = os.path.abspath(specs)
-    top = os.path.relpath(os.path.abspath(bundle), root)
-    if top == os.curdir or top == os.pardir or top.startswith(os.pardir + os.sep) or not os.path.isdir(bundle):
-        raise Refused(bundle + " is not below " + specs + ", or is no folder")
+    for real in (os.path.abspath, os.path.realpath):  # the two can name one folder, one of them through a link
+        root = real(specs)
+        top = os.path.relpath(real(bundle), root)
+        if not (top == os.curdir or top == os.pardir or top.startswith(os.pardir + os.sep)):
+            break
+    else:
+        raise Refused(bundle + " is not below " + specs)
+    if not os.path.isdir(bundle):
+        raise Refused(bundle + " is no folder")
     paths = []
     for d, dirs, names in os.walk(bundle):
         dirs.sort()
         for n in _bytewise(names):
             full = os.path.join(d, n)
             if os.path.isfile(full) and not os.path.islink(full):
-                paths.append(os.path.relpath(os.path.abspath(full), root))
+                paths.append(os.path.relpath(real(full), root))
     try:
         with open(out_path, "wb") as fh:
             fh.write(b"".join(os.fsencode(p) + b"\0" for p in paths))
@@ -2311,6 +2512,8 @@ def place_selftest(check):
         put(os.path.join(ext, "a.png"), b"\x89PNG ext-a")
         put(os.path.join(src, "img", "unused.png"), b"\x89PNG unused")
         put(os.path.join(src, "pricing.pdf"), b"%PDF")
+        for n in (".DS_Store", "img/Thumbs.db", ".gitattributes", "._pricing.md", "._a.png"):
+            put(os.path.join(src, n), b"\x00\xff")
         put(os.path.join(slice_, "design", "login", "01.png"), b"\x89PNG login")
         put(os.path.join(slice_, "design", "checkout", "01.png"), b"\x89PNG checkout")
         put(os.path.join(slice_, "design", "x", "login-01.png"), b"\x89PNG x-login")
@@ -2382,6 +2585,10 @@ def place_selftest(check):
               "are named and not copied (%r)" % (got and (got["captured_not_bundled"], got["captured_unselected"]),),
               got and got["captured_not_bundled"] == ["source/pricing.pdf"]
               and got["captured_unselected"] == ["source/img/unused.png"])
+        check("place: a file the operating system or git left in the capture is neither bundled nor the customer's (%r)"
+              % (got and got.get("system_files"),),
+              got and got.get("system_files") == ["source/.DS_Store", "source/._a.png", "source/._pricing.md",
+                                                  "source/.gitattributes", "source/img/Thumbs.db"])
         maps = {c["name"] for c in (got or {}).get("copied", []) if c["map"]}
         check("place: every captured copy, and every other image whose name took a folder or a -2, is mapped",
               maps == {n for (k, _), n in want.items() if k == "captured"}
@@ -2422,6 +2629,15 @@ def place_selftest(check):
         except OSError:
             listed = []
         rel = os.path.relpath(work, os.path.join(t, "specs"))
+        os.symlink(os.path.join(t, "specs"), os.path.join(t, "specs-link"))
+        code3, dec3, err3 = call(["declare", work, "--specs", os.path.join(t, "specs-link"), "--out", out + "3"])
+        try:
+            with open(out + "3", "rb") as fh:
+                linked = [x.decode("utf-8") for x in fh.read().split(b"\0") if x]
+        except OSError:
+            linked = []
+        check("declare: a SPECS_PATH that reaches the bundle through a symbolic link lists the same paths (%r)" % (err3,),
+              code3 == 0 and linked == listed)
         code2, _, err2 = call(["declare", os.path.join(t, "work"), "--specs", os.path.join(t, "specs"), "--out", out])
         check("declare: a folder outside SPECS_PATH is refused (exit 2)", code2 == 2 and "not below" in err2)
         check("declare: every file of the bundle, relative to SPECS_PATH, NUL-terminated (%r)" % (listed[:3],),
@@ -2489,6 +2705,9 @@ def place_selftest(check):
                   and "K-1-Notes.md" in names and "K-1-notes-2.md" in names)
         else:  # as macOS's does: two such names are one file here, so no source folder can hold the case's pair
             print("      (this file system folds case or Unicode forms, holding %d of the 4 names; case skipped)" % held)
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_, "--dry-run",
+                               "--prereq", "K-1=" + pre])
+        check("place: the package's own key as a --prereq is refused (exit 2)", code == 2 and "own key" in err)
         # duplicates in the plan, and a prereq_aux naming no --prereq
         with open(plan, "w", encoding="utf-8") as fh:
             json.dump({"frames": ["design/login/01.png", "design/login/01.png"]}, fh)
@@ -2529,6 +2748,60 @@ def place_selftest(check):
         check("place: a prerequisite whose prompt and manifest the plan does not name is refused (exit 2)",
               code == 2 and "P-2" in err)
         check("place: no name is run as a command, in any case", not os.path.exists(pwn))
+
+
+def findings(path, key, source_dir, corpora=(), known_keys=(), local_paths=(), fam=None):
+    """The self-review's findings read as the finished package will read them, before anyone disposes of one: a bundle
+    of this file and the corpora alone, under bundled names, put through tokens and citations. Returns {"hits": [{
+    finding, line, token, why}]}, each a certain token in no span of the customer's, an id or a filename that resolves
+    to nothing, or an id written in a field's slash form; finding is the last '## ' heading above its line."""
+    text = _read(path, "the findings file " + path)
+    captured, _ = _captured(os.path.join(os.path.abspath(source_dir), "brd"))
+    name, heads, head = key + "-findings.md", [], None
+    for line in text.split("\n"):
+        head = line[3:].strip() if line.startswith("## ") else head
+        heads.append(head)
+    with tempfile.TemporaryDirectory() as d:
+        for n, body in [(name, text)] + [(key + "-" + os.path.basename(c), _read(c, c)) for c in corpora]:
+            with open(os.path.join(d, n), "w", encoding="utf-8") as fh:
+                fh.write(body)
+        said = scan([os.path.join(d, name)], captured_paths=captured, fam=fam, local_paths=local_paths)
+        cited = citations(d, key, captured_paths=captured, known_keys=known_keys,
+                          source_basenames=[c.rpartition("/")[2] for c in captured if c.lower().endswith(DOC_EXT)])
+    hits = [(line, g["token"], g["class"]) for g in said["groups"] if g["certain"] and g["span"] == "none"
+            for line in g["lines"]]
+    hits += [(h["line"], h["token"], h.get("reason") or h["field"]) for h in cited["dead"] + cited["unqualified"]
+             if h["file"] == name]
+    return {"hits": [{"finding": heads[line - 1], "line": line, "token": tok, "why": why}
+                     for line, tok, why in sorted(set(hits))]}
+
+
+def findings_selftest(check):
+    with tempfile.TemporaryDirectory() as t:
+        brd, sl = os.path.join(t, "brd", "source"), os.path.join(t, "slice")
+        for d in (brd, sl):
+            os.makedirs(d)
+        for path, text in ((os.path.join(brd, "their.md"), "x\n"),
+                           (os.path.join(sl, "decisions.md"), "id: [VD#1]\nstatement: see decisions.md\n"),
+                           (os.path.join(sl, "brd-inventory.md"),
+                            "| id | text | source_anchor | defects |\n|---|---|---|---|\n| [BR#1] | a | 2. x | |\n"),
+                           (os.path.join(t, "f.md"),
+                            "## SR#1\n\n[VD#1] and [BR#1], per P-2 [CD#3] and source/their.md › " + SECTION + " 4.2, hold.\n\n"
+                            "## SR#2\n\n[BR#12] is delegated; [CD#3]; P-2/[VD#4]; decisions.md; under " + SECTION
+                            + "2.1.\nIt ran\non claude-opus-5-5 in /srv/me/specs/x.\n")):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = main(["findings", os.path.join(t, "f.md"), "--key", "K-1", "--source-dir", t, "--known-key", "P-2",
+                         "--local-path", "/srv/me/specs", "--corpus", os.path.join(sl, "decisions.md"),
+                         "--corpus", os.path.join(sl, "brd-inventory.md")])
+        got = json.loads(buf.getvalue() or "{}")
+    check("findings: what would stop the finished package in a finding's words is named under it; a qualified id, one the "
+          "corpora hold and a captured path's own section are not (%r)" % (got,),
+          code == 0 and [(h["finding"], h["line"], h["token"]) for h in got.get("hits", [])] == [
+              ("SR#2", 7, "[BR#12]"), ("SR#2", 7, "[CD#3]"), ("SR#2", 7, "[VD#4]"), ("SR#2", 7, "decisions.md"),
+              ("SR#2", 7, SECTION), ("SR#2", 9, "/srv/me/specs"), ("SR#2", 9, "claude-opus-5-5")])
 
 
 def selftest():
@@ -2664,6 +2937,21 @@ def selftest():
     r = run("Load it with workflows-core:\nreference, or Skill(\n  skill: x).\n")
     check("a namespace or a Skill( call ending its line is a hit",
           got(r, "token") == [("workflows-core:",), ("Skill(",)])
+    r = run("The product-workflows plugin, workflows-core. Set $SPECS_PATH and ${DOCS_PATH}; it stopped with "
+            "BRD_PACKAGE_DEAD_CITATION; Claude Opus 4.6 and Claude 3.5 Sonnet ran.\n")
+    check("a family plugin's own name, a path variable of its and a stop id are certain; a model's name in words is not",
+          got(r, "token", "class", "certain") == [
+              ("product-workflows", "plugin-name", True), ("workflows-core", "plugin-name", True),
+              ("$SPECS_PATH", "plugin-name", True), ("${DOCS_PATH", "plugin-name", True),
+              ("BRD_PACKAGE_DEAD_CITATION", "plugin-name", True), ("Claude Opus 4.6", "model-id", False),
+              ("Claude 3.5 Sonnet", "model-id", False)])
+    r = run("Their .github/docs-workflows.yml, dev-workflows/x, PRD_DATABASE_URL, BRD_ID, DOCS_PATH, a prose-style text, "
+            "Claude Monet and Claude 3 are no hit.\n")
+    check("a path, a customer's PRD_ variable, a bare variable name and ordinary words are none of those", r["groups"] == [])
+    r = run("Ran in /srv/me/specs/PRD-1 and /srv/me/specs; not /srv/me/specs-old, x/srv/me/specs or /specs.\n",
+            local_paths=["/srv/me/specs/", "/specs", ""])
+    check("--local-path is found by its literal value; one of a single folder, which a route can equal, is not looked for",
+          got(r, "token", "class", "certain", "count") == [("/srv/me/specs", "local-path", True, 2)])
     r = run("Per D12 and D3, not [DG#3], DEF#2 or 3D.\n")
     check("bare decision-row ids are hits, identifiers are not", got(r, "token") == [("D12",), ("D3",)])
     r = run("Ran on claude-opus-5-5[1m]; also claude-sonnet-4-6, claude-3-5-sonnet-20241022, claude-2.1.\n")
@@ -2731,6 +3019,11 @@ def selftest():
             check("a file that is not UTF-8 is refused", False)
         except Refused:
             check("a file that is not UTF-8 is refused", True)
+        try:
+            r = got(scan([d], fam=fam, captured=["K-1-bad.md"]), "token", "span")
+        except Refused as e:
+            r = str(e)
+        check("a captured one, which nobody may repair, is read all the same (%r)" % (r,), r == [("D3", "captured-file")])
     try:
         scan(["/nonexistent/bundle-scan-selftest"], fam=fam)
         check("a missing path is refused", False)
@@ -2769,6 +3062,7 @@ def selftest():
     citations_selftest(check)
     sets_selftest(check)
     place_selftest(check)
+    findings_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1
 
@@ -2782,13 +3076,20 @@ def main(argv=None):
     t.add_argument("--prereq-key", action="append", default=[])
     t.add_argument("--captured", action="append", default=[])
     t.add_argument("--captured-path", action="append", default=[])
+    t.add_argument("--local-path", action="append", default=[])
     t.add_argument("--record")
+    fi = sub.add_parser("findings")
+    fi.add_argument("file")
+    fi.add_argument("--key", required=True)
+    fi.add_argument("--source-dir", required=True)
+    fi.add_argument("--corpus", action="append", default=[])
+    fi.add_argument("--known-key", action="append", default=[])
+    fi.add_argument("--local-path", action="append", default=[])
     c = sub.add_parser("citations")
     c.add_argument("bundle")
     c.add_argument("--key", required=True)
     c.add_argument("--prereq-key", action="append", default=[])
     c.add_argument("--copied-key", action="append", default=[])
-    c.add_argument("--date")
     c.add_argument("--captured", action="append", default=[])
     c.add_argument("--captured-path", action="append", default=[])
     c.add_argument("--source-basename", action="append", default=[])
@@ -2818,10 +3119,11 @@ def main(argv=None):
     s.add_argument("--manifest", required=True)
     s.add_argument("--note", required=True)
     s.add_argument("--unreviewed-prereq", action="append", default=[])
+    s.add_argument("--source", action="append", default=[])
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.cmd not in ("tokens", "citations", "sets", "place", "declare"):
+    if a.cmd not in ("tokens", "findings", "citations", "sets", "place", "declare"):
         ap.print_usage(sys.stderr)
         return 2
     try:
@@ -2836,7 +3138,9 @@ def main(argv=None):
         elif a.cmd == "declare":
             result = declare(a.bundle, a.specs, a.out)
         elif a.cmd == "sets":
-            result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq)
+            result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq, a.source)
+        elif a.cmd == "findings":
+            result = findings(a.file, a.key, a.source_dir, a.corpus, a.known_key, a.local_path)
         elif a.cmd == "citations":
             sources = []
             for v in a.prereq_source:
@@ -2845,12 +3149,13 @@ def main(argv=None):
                     raise Refused("--prereq-source takes KEY=DIR, not " + v)
                 sources.append((k, d))
             cap, cap_paths, bases, aux = _from_record(a.record)
-            result = citations(a.bundle, a.key, a.prereq_key, a.copied_key, a.date, a.captured + cap,
+            result = citations(a.bundle, a.key, a.prereq_key, a.copied_key, a.captured + cap,
                                a.captured_path + cap_paths, a.source_basename + bases, a.manifest, a.known_key,
                                a.prereq_aux + aux, prereq_sources=sources)
         else:
             cap, cap_paths, _, _ = _from_record(a.record)
-            result = scan(a.paths, a.prereq_key, a.captured + cap, a.captured_path + cap_paths)
+            result = scan(a.paths, a.prereq_key, a.captured + cap, a.captured_path + cap_paths,
+                          local_paths=a.local_path)
     except Refused as e:
         print("bundle-scan.py: " + str(e), file=sys.stderr)
         return 2

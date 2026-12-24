@@ -49,7 +49,7 @@ else: no plugin to resolve a path against, nobody to ask what a citation means, 
 missing file from a withheld one.
 So the rendered prompt, the delivery note and every document in the bundle carry **no path rooted at
 the plugin's install directory, no citation of the plugin's reference files, no slash command, no agent or skill name,
-and no section-sign reference** of the plugin's own.
+no section-sign reference** of the plugin's own, and neither the plugin's own name nor the path of your specs checkout.
 
 **How the command guarantees that** is a property of its phase order, not of its prose. The review
 schema is rendered out of its own file from the boundary that file declares, never in full — the
@@ -501,7 +501,7 @@ mark on it.
   content (their captured files, and the parts of the transcription, the inventory, the coverage
   ledger and the register that quote them) or a locator naming their own files, headings and links,
   in the positions where the bundle-packaging rules recognise one — and a model id in their naming a
-  grounding finding quotes, and, wherever it sits, a route that bears one of this family's one-word
+  grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner
   cannot tell from this family's own: one after a folder of yours, such as
   `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
@@ -518,7 +518,8 @@ mark on it.
   one-word one a sentence of the package uses as a command, *run /specify next* — a `references/`
   path naming one of this family's reference files or directories exactly with nothing before it, or
   after one of this family's plugin folders or a version folder under one, as an installed copy lays
-  them out; a bare `references/<name>.md`, an extension-less
+  them out; the plugin's own name standing alone, a path variable of its or the id of one of its stops; the path
+  `SPECS_PATH` holds, unless it is a single folder such as `/specs`, which a route of your customer's can equal; a bare `references/<name>.md`, an extension-less
   `references/<name>` or `references/` alone outside a finding's evidence path; and a path into one of this family's plugins still stop the run;
   any other leading-slash name, such as a `/health` route, is no hit at all; a hit an earlier ruling in the run
   covered is not asked about again, and the report opens its list of them with a
@@ -549,7 +550,7 @@ mark on it.
   finding's own claim; and a bare `<name>.md` token names a document that is actually in the bundle
   — scoped to the tokens that claim to be bundle references, meaning the token carries the
   `<BRD-KEY>-` prefix every bundle document's filename carries or exactly matches the working
-  filename of a document the allow-list admits or excludes by name. That scoping is the relation:
+  filename of a document the allow-list admits or excludes by name, whatever date it carries. That scoping is the relation:
   unscoped, it would refuse a bundle over a correct `docs/api.md:12` sitting in a grounding
   finding's `evidence` list. It never tests a repository locator in that list, nor, outside it, a
   `<name>.md:<line>` whose name carries no key — a grounding note's `CLAUDE.md:79`, or a working
@@ -563,7 +564,10 @@ mark on it.
   — a `[BR#n]` or a filename visible in their screenshot among them, or one they wrote into an
   answer or a reason the register quotes — is reported and put to the operator rather than stopping
   the run by itself, for the same reason the plugin-free scan treats it that way, and only the
-  operator's *hold* stops it. A reference that resolves to nothing stops with
+  operator's *hold* stops it. A working filename, a frontmatter block or a wikilink left in a document
+  this run rendered is its own rendering unfinished: it finishes the copy and checks again — the file
+  of a review you got back earlier is written *your review of 12 October 2026*, since the bundle does not
+  hold it. Any other reference that resolves to nothing stops with
   `BRD_PACKAGE_DEAD_CITATION`. A requirement this slice does not claim, cited bare in a question, a held
   entry or a register record, is such a reference — the package carries
   this slice's inventory alone, and the interview, the PRD's
@@ -587,10 +591,12 @@ mark on it.
 - **Phase 8 — the set-resolution check**, by `scripts/bundle-scan.py sets`, so every run checks the same way. Run last, and the three passes hunt different failures: a
   token the reviewer cannot resolve or, a model id, has no use for, a token they resolve to the wrong thing, and a **set restated
   wrongly** — every identifier resolving, every filename real, and the set they compose not being
-  the one its source holds. Three relations, all comparing membership rather than counts, because
+  the one its source holds. Five relations, all comparing membership rather than counts, because
   two sets of the same size with different members read as correct: a part that enumerates
   identified records names exactly what its filter selects; the manifest and the bundle name the
-  same review documents; and the delivery note's repositories and pins are the bundle's baselines'.
+  same review documents; the delivery note's repositories and pins are the bundle's baselines'; the note names
+  the prompt and the file to send back by their exact names; and each rendered copy holds every record of the document it
+  was rendered from, with the same status, verdict or disposition.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
