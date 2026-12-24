@@ -346,13 +346,18 @@ def _misrooted(host, root, rec, notice):
     return None
 
 
+PR_LIMIT = 100  # rows: gh pr list gives 30 unless told otherwise, and forks' pull requests take their place among them
+
+
 def _own_prs(got):
-    """Of the pull requests <got>, as gh pr list --json printed them, those whose head branch is in the repository itself:
-    --head matches a branch of that name in any fork too, and anybody can push one there. None where <got> is no list of
-    pull requests that each say which they are (isCrossRepository)."""
+    """Of the pull requests <got>, as gh pr list --limit PR_LIMIT --json printed them, those whose head branch is in the
+    repository itself: --head matches a branch of that name in any fork too, and anybody can push one there. None where <got>
+    is no list of pull requests that each say which they are (isCrossRepository), and where it is full and holds no open one
+    of the repository's own, which can then stand behind the forks'."""
     if not isinstance(got, list) or not all(isinstance(p, dict) and isinstance(p.get("isCrossRepository"), bool) for p in got):
         return None
-    return [p for p in got if not p["isCrossRepository"]]
+    own = [p for p in got if not p["isCrossRepository"]]
+    return None if len(got) >= PR_LIMIT and not any(p.get("state", "OPEN") == "OPEN" for p in own) else own
 
 
 def _pr(host, root, branch):
@@ -362,8 +367,8 @@ def _pr(host, root, branch):
     slug = host.owner_repo_of(root)["owner_repo"]
     if not slug or shutil.which("gh") is None:
         return None, False
-    r = host.run_capped(GH_CAP, ["gh", "pr", "list", "-R", slug, "--head", branch, "--state", "open", "--json",
-                                 "number,url,isCrossRepository"], {"GH_PROMPT_DISABLED": "1"})
+    r = host.run_capped(GH_CAP, ["gh", "pr", "list", "-R", slug, "--head", branch, "--state", "open", "--limit",
+                                 str(PR_LIMIT), "--json", "number,url,isCrossRepository"], {"GH_PROMPT_DISABLED": "1"})
     if r.returncode != 0:
         return None, False
     try:
@@ -4219,11 +4224,11 @@ def _hr_valid(p):
 
 
 def _hr_probe(ctx, slug, branch):
-    """§2.6's probe, B78's: gh pr list -R <slug> --head <branch> --state all --json
+    """§2.6's probe, B78's: gh pr list -R <slug> --head <branch> --state all --limit 100 --json
     number,state,url,headRefOid,isCrossRepository. (the pull requests it lists, those from a fork aside (_own_prs), None), or (None, the reason) where it cannot answer --
     the call failed (_hr_gh), or printed no list of pull requests (hand.pr.unread)."""
-    r, why = _hr_gh(ctx, "pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json",
-                    "number,state,url,headRefOid,isCrossRepository")
+    r, why = _hr_gh(ctx, "pr", "list", "-R", slug, "--head", branch, "--state", "all", "--limit",
+                    str(PR_LIMIT), "--json", "number,state,url,headRefOid,isCrossRepository")
     if r is None:
         return None, why
     try:

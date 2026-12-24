@@ -228,7 +228,7 @@ For the consumers that predate this gate, rows D and E add the only new stop the
 
 For rows D and E, after §3.2's ref scan finds a carrying branch:
 
-    gh pr list -R "$OWNER_REPO" --head <branch> --state open --json number,url,isCrossRepository
+    gh pr list -R "$OWNER_REPO" --head <branch> --state open --limit 100 --json number,url,isCrossRepository
 
 Take only an entry whose `isCrossRepository` is `false` (§2.6's *A pull request from a fork is never the branch's*).
 

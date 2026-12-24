@@ -6851,16 +6851,16 @@
     "id": "rom_d_fork",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return [p for p in got if not p[\"isCrossRepository\"]]",
-    "new": "    return got",
+    "old": "    own = [p for p in got if not p[\"isCrossRepository\"]]",
+    "new": "    own = got",
     "fails": "rom_d_fork: alone"
   },
   {
     "id": "hpr_fork",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return [p for p in got if not p[\"isCrossRepository\"]]",
-    "new": "    return got",
+    "old": "    own = [p for p in got if not p[\"isCrossRepository\"]]",
+    "new": "    own = got",
     "fails": "hpr_fork: alone"
   },
   {
@@ -6878,5 +6878,21 @@
     "old": "    if not isinstance(got, list) or not all(isinstance(p, dict) and isinstance(p.get(\"isCrossRepository\"), bool) for p in got):",
     "new": "    if not isinstance(got, list) or [p.setdefault(\"isCrossRepository\", False) for p in got] and False:",
     "fails": "hpr_fork: unsaid"
+  },
+  {
+    "id": "rom_d_fork_full",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return None if len(got) >= PR_LIMIT and not any(p.get(\"state\", \"OPEN\") == \"OPEN\" for p in own) else own",
+    "new": "    return own",
+    "fails": "rom_d_fork: full"
+  },
+  {
+    "id": "hpr_fork_full",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return None if len(got) >= PR_LIMIT and not any(p.get(\"state\", \"OPEN\") == \"OPEN\" for p in own) else own",
+    "new": "    return None if len(got) >= PR_LIMIT and not own else own",
+    "fails": "hpr_fork: full, an own one closed"
   }
 ]
