@@ -53,6 +53,6 @@ The complete CI list, the self-tests no change touched among them, and the macOS
 
 - **No live run.** No agent has followed the new texts, and no customer has read a new proposal. `docs/superpowers/to-test-on-real-project.md` holds twelve items: PROPOSAL-HOURS, PROPOSAL-SENT, PROPOSAL-DRAFT, PROPOSAL-CURRENT, PROPOSAL-WAITS, PROPOSAL-TOTAL, PROPOSAL-COVERAGE, PROPOSAL-READER, PROPOSAL-OLD, PROPOSAL-SHARE, EPICS-DEPARTS and IMPLEMENT-DEPARTS.
 - **The command that deletes an Epic taken back** (`rm`, then `rmdir`, in `/epics` Phase 6.1) was read for what it can delete at worst, one file and one empty folder, and has never been run. EPICS-DEPARTS is its first run.
-- **The edits of the last round** (five Minor points on a draft, and the change to `ask-origin`) were walked in scratch by their builder. No second reader has seen them as they landed.
+- **The edits of the last round** (five Minor points on a draft, and the change to `ask-origin`) were walked in scratch by their builder, and then read and run again by the last reader, who says publish. The six wording edits that read asked for were made after it and read by nobody but their author.
 - **No host, no macOS, no zsh, no git-lfs, no partial clone, no read-only mount.**
 - **Known limits.** Work that no slice's proposal names is not found as shared. A departure chosen in `/implement` stands in no document (IMPLEMENT-DEPARTURE-NOT-ON-FILE in `docs/superpowers/to-fix.md`).

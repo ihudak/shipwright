@@ -40,18 +40,18 @@ Hardly any proposal an earlier release wrote can be included in a programme as i
 
 - **It says of every requirement what became of it**: priced, not priced, withdrawn or rejected, deferred, in a slice left out, not yet placed, or not readable. A script counts them. Each one that is not priced stands with its words and the reason. Each one that another replaced is named with the one in its place. Until now a requirement a slice had dropped could be called priced (P10-1, P10-15).
 - **Where a requirement was withdrawn, deferred or reworded after its slice was priced, a note says that its hours are still in the price** (P10-1). Beside a slice you include though its inputs have moved, a note says which (review of P10).
-- **It no longer adds a release campaign over the slices' own.** Each slice's test and release stay in its line, and the programme adds only the work that goes across slices. A programme with one priced slice has no such hours (CE2-1).
+- **It no longer adds a release campaign over the slices' own.** Each slice's test and release stay in its line, and the programme adds only the work that goes across slices. A programme with one included slice has none for designing across, joining or releasing together (CE2-1).
 - **It asks you about work two slices seem to share**, quoting both. What is the same work is counted once, and what comes off has a line of its own. A later run takes your answers over and prints them; `--redo` asks again (P10-2, P10-3).
 - **It asks which version the customer has**, as `/prd-proposal` does (P10-10, question 33).
 - **It finds a slice's proposal that waits on a branch**, a colleague's just pushed too, names the branch, and recommends merging it. It used to call that slice unpriced. Where the merged proposal is out of date, it looks for a newer one on the branches before it recommends pricing the slice again. A branch deleted without a merge counts for nothing, and the run says so (P10-17, review of P10).
 - **It asks whether to keep a slice of which nothing the customer asked for counts as priced**, since its hours stay in the total (review of P10).
 - It names a slice without a PRD, with what that slice needs first, and no longer offers a run that stops (P10-20). With every slice left out it stops (P10-6). A slice that was carved and is not merged yet can be left out (P10-7).
-- Its short document gives the four parts of the total and the range, and names each requirement that has no price yet. The long one shows each slice's hours by grade and its largest cost driver in words, read from that slice's own proposal (P10-4, P10-5).
+- Its short document gives the parts of the total, the total itself and its range, and names each requirement that has no price yet. The long one shows each slice's hours by grade and its largest cost driver in words, read from that slice's own proposal (P10-4, P10-5).
 
 **Both**
 
 - **A proposal says so itself while its review has not ended.** Both documents carry `draft: true` at the top until then. A run that was cut off no longer leaves a file the next run calls finished, or that `/brd-proposal` recommends for merging. One that somebody merged all the same is priced again before a programme can include it (review of P10).
-- **A script adds up every table of a proposal**, before the review and after the last edit. Nothing is handed off while a figure disagrees (P10-14, P10-19, P10-22, P10-23).
+- **A script adds up the tables of a proposal that hold the hours**, before the review and after the last edit. Nothing is handed off while a figure disagrees (P10-14, P10-19, P10-22, P10-23).
 - **The documents speak the customer's words.** They name no command and none of the plugin's own terms, give each id its words, and open the list of requirements with a key. Both name your firm and the customer, and the programme's say what a slice and a PRD are (P10-9, P10-21, P10-24).
 - **A slice can be priced before the last one's pull request is merged.** The run finds the proposal profile on the branch where it waits, and shows it to you as it always does, in place of asking for every field again. It names another branch that holds a different one (P10-8).
 
@@ -63,7 +63,7 @@ Hardly any proposal an earlier release wrote can be included in a programme as i
 ### Fixed
 
 - A proposal can no longer be left cut short where the write of its record is cut off, and the record's temporary file is removed (P10-28, P10-29).
-- A slice you included against the run's advice is named in your report, and no longer in the customer's document (P10-25).
+- That you included a slice against the run's advice is said in your report alone. The customer's document says only which of its inputs have moved (P10-25).
 - The review sees where a question the customer has not answered yet is missing from the proposal (P10-18).
 - A finding whose second check settled nothing is no longer evidence for a price (review of the demo route).
 - The pages of both commands name the question each Low package brings (P10-27).

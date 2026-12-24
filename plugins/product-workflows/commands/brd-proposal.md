@@ -363,8 +363,9 @@ printing every line of its `print`. Then list
 `git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/remotes/origin/brd refs/heads/prd refs/heads/brd`,
 less each ref its `gone` lists, whose branch `origin` has no longer, and where another branch among
 them, its name in `workflows-core:specs-repo-git` §3.2's safe class, holds the file under another id
-(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null`),
-print too:
+(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null`,
+which exits 1 and prints nothing where that branch does not hold the file: that is its answer, and that
+branch holds no profile), print too:
 `<that branch> holds another profile. The slices are priced under two until one of them is corrected.`
 
 **Basis `content` first** (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.5):
@@ -559,7 +560,9 @@ git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd 
 
 and, for each ref listed, save one the call's `gone` names, whose branch `origin` has no longer, and one
 whose name is outside `workflows-core:specs-repo-git` §3.2's safe class, make these two reads,
-`<slice>/proposal.md` being the path Phase 2 gives and `<id>` what the first prints:
+`<slice>/proposal.md` being the path Phase 2 gives, `<branch>` the ref's name after `refs/heads/` or
+`refs/remotes/origin/`, and `<id>` what the first prints, which exits 1 and prints nothing where that branch does not
+hold the file: that is its answer, and nothing waits there:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./<slice>/proposal.md" 2>/dev/null

@@ -415,8 +415,9 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    `git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/remotes/origin/brd refs/heads/prd refs/heads/brd`,
    less each ref its `gone` lists, whose branch `origin` has no longer, and where another branch among
    them, its name in `workflows-core:specs-repo-git` §3.2's safe class, holds the file under another id
-   (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null`),
-   print too:
+   (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null`,
+   which exits 1 and prints nothing where that branch does not hold the file: that is its answer, and that
+   branch holds no profile), print too:
    `<that branch> holds another profile. The slices are priced under two until one of them is corrected.`
 
 **`--baseline <path>` may sit outside `$SPECS_PATH`, and is read strictly read-only.** Nothing is
