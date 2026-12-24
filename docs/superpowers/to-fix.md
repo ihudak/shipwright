@@ -277,8 +277,6 @@ Found by the review of `docs-workflows`, or while its findings were fixed, and l
   - The task *publish the release note* of a second version has the first one's identity, key and file, so it can be skipped as already there. Owner: TAIL-G1, `workflows-core:followup-emission` §5.
   - `pr-draft.md` is one file for a PRD's folder: `/document` for a second Epic writes over the first one's text while its pull request may still be open.
   - `/document` recommends an ordinary pull request where you put a blocking finding off; `/implement` marks its own as a draft there.
-  - A path typed for a repository whose recorded path is gone serves one `/docs-audit` run; the profile keeps the old path, so the next one asks again.
-  - `docs-auditor` can say that it could not read `existing_surfaces`, and `ia-planner` the same of `existing_units`. `/docs-audit` has a rule for `specs_inventory` alone.
   - An Antora site is taken for a documentation repository, but `doc-location-finder` looks for `.md` files and an Antora page is AsciiDoc.
   - A clone behind its default branch and shaped like the plugin's own example takes the built-in profile without a word, though the team has merged a profile of its own.
 
