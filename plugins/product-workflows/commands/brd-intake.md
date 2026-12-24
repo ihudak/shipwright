@@ -1780,9 +1780,9 @@ Then:
   whose question would carry an *On file* or *Settled* line (below), to be asked singly, since one
   answer for the group could log a defect on file twice; a group left with one candidate is no
   group. The group is named by the first qid left in its `covers`:
-  `merge --into <that qid> --from <the rest, comma-separated> --reason '<its reason>' --sitting 1`
-  — the reason the planner wrote, between single quotes, each `'` in it written `'\''`, so the
-  shell expands nothing in it —
+  `merge --into '<that qid>' --from '<the rest, comma-separated>' --reason '<its reason>' --sitting 1`
+  — the qids and the reason as the planner wrote them, between single quotes, each `'` in them
+  written `'\''`, so the shell expands nothing in them —
   without which `next` would return the others singly; a group any of whose other qids the
   registry already records merged into its qid is skipped — a resumed run's, whose earlier session
   recorded that merge before it stopped. Its `text` is the question's plain line below, and its
