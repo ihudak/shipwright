@@ -312,7 +312,7 @@ none. One superseded because its requirement was reworded, whose successor a lat
 reopens nothing: the record waits for it. The horizon is compared, not required to be `current`, because a record §6 left `decided` may
 rest on a `will-change` finding beside a `current` one, and a pass before the prerequisite ships
 re-grounds it `will-change` again — the ground as it stood. A successor that has moved from
-`will-change` to `current` does not confirm: the prerequisite shipped, and the premise the record
+`will-change` to `current` does not confirm: the prerequisite shipped, or will not be built, and the premise the record
 was decided on moved with it. A record whose successors confirm is not reopened — the ground was
 re-derived and came back as it stood, which is no cause.
 
@@ -465,7 +465,8 @@ naming decision ships, so a supersession alone observes nothing — every pass a
 moves writes one. A verifier's `contradict` on an on-file finding writes a successor carrying the
 superseded finding's own horizon, so it observes nothing either; and a run whose horizon pass moves
 an on-file finding's horizon supersedes it with a successor carrying the new one, which moves off
-`will-change` only where that pass saw the naming decision ship. So once every finding in the
+`will-change` only where that pass saw the naming decision ship, or its customer drop or put off what it
+would have built (`workflows-core:grounding-format` §5). So once every finding in the
 record's `evidence` is `SUPERSEDED`, each has a successor, and no successor is `will-change`,
 `commands/brd-interview.md` counts the record's question among those that make a new round askable
 and puts it again in that round, under the tag it had, against the current findings (its *A decision

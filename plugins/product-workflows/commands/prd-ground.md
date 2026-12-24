@@ -2579,8 +2579,12 @@ judgement*):
 
 For each finding, and for each declared prerequisite whose decisions Phase 4 found **frozen**:
 read the frozen decision text and judge whether it directly determines this finding's claim once
-built — not merely mentions the same area. **A customer's decision that drops or puts off a requirement
-determines none**: nothing is built from it. Where one does, set `horizon: will-change` and record
+built — not merely mentions the same area. **What a customer's decision drops or puts off determines
+nothing**, since nothing is built from it; what the same decision keeps or chooses in its place is judged
+as any other. **Nor does another decision taken only on what they dropped or put off**: one taken on at least
+one requirement, by the headings, in that prerequisite's round records, of the question it answers and of
+each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
+`[CD#n]` of that register drops or puts off by its `statement`. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is
@@ -2660,9 +2664,12 @@ a prerequisite is typically declared while it is in flight, which is exactly whe
 frozen yet, or one this run had nothing to declare against — because "every finding stayed
 `current`" reads identically in both and means different things.
 
-A finding already carrying `horizon: will-change` from a previous `--rebaseline` pass keeps it
-unless the naming decision itself has since shipped (superseded by a later finding, per §3) —
-`will-change` findings are never silently reverted to `current`.
+A finding already carrying `horizon: will-change` from an earlier run keeps it
+unless the naming decision itself has since shipped (superseded by a later finding, per §3), or was
+taken, whatever its `status` reads now, only on what the prerequisite's customer has since dropped or
+put off (above): nothing will be built from it, so the finding is judged again against the other frozen
+decisions, and moves to `current` where none of them determines it.
+`will-change` findings are never silently reverted to `current`: the Final report names each one moved.
 
 **This phase never moves an on-file finding's `horizon` or `prerequisite` in place**
 (`workflows-core:grounding-format` §5). A finding this invocation produced takes the horizon this

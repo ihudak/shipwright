@@ -1681,7 +1681,7 @@ that as a test that did not pass.
   `--rebaseline` pass keeps `will-change` on a successor until the naming decision ships
   (`commands/prd-ground.md` Phase 6), and it supersedes every finding it re-grounds whether or not
   anything shipped — so a supersession alone observes nothing, and **the observation that the
-  prerequisite shipped is a successor no longer `will-change`**. A record with a successor still
+  prerequisite shipped, or will not be built (`workflows-core:grounding-format` §5), is a successor no longer `will-change`**. A record with a successor still
   `will-change`, or with some of its findings superseded and some not, rests on ground still about to
   move: it **waits on its prerequisite**, and the final report names it with each such successor and
   the prerequisite it names, raising nothing. **One with a superseded finding no successor will come
@@ -1738,7 +1738,7 @@ that as a test that did not pass.
   prerequisite ships re-grounds the second as `will-change` again — the ground as it stood, which
   confirms. The pass after it ships writes that successor `current`, a horizon the finding did not
   carry, so the record is reopened then: the move from `will-change` to `current` is the
-  prerequisite's shipping, and the premise the record was decided on has changed. **The test is the
+  prerequisite's shipping, or its customer's dropping what it would have built, and the premise the record was decided on has changed. **The test is the
   same for a `[VD#n]` and a `[CD#n]`**, and
   it reads the grounding files alone: `prior_verdict` is the verdict the finding carried when it was
   superseded, which the superseding run writes into the block (`workflows-core:grounding-format` §2),

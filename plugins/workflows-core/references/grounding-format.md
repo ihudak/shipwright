@@ -689,7 +689,12 @@ finding that touches it stays `current`, and that absence is itself reported rat
 assumed. A `will-change` finding is not deleted once its prerequisite ships and the code catches up
 — it stays as a true record of what the pinned commit showed; what changes is that a *later*
 finding supersedes it (§3, `SUPERSEDED`) — at a *later* commit once the code has caught up, or at
-the same commit where a grounding run's horizon pass sees the naming decision ship.
+the same commit where a grounding run's horizon pass sees the naming decision ship. **A naming decision
+nobody builds is met as one that has shipped**: where the prerequisite's customer has dropped
+or put off every requirement it was taken on, it moves no code, the horizon pass supersedes the finding
+with one that reads `current`, or that names another decision which does overturn it, and every rule of
+this route that waits for the decision to ship waits no longer. Where they want the requirement after
+all, a later pass sets `will-change` again.
 
 **A finding's `horizon` and `prerequisite` are never moved in place once the finding is written.** A
 decision taken on a finding records its id, not its horizon, so a horizon rewritten under that id
