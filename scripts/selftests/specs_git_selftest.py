@@ -19683,9 +19683,9 @@ def selftest(groups=None):
                 and got.get("files") == ["notes/local.txt"] and got.get("repair") == "failed"
                 and stands_at(r, "notes/local.txt") == "mine\n", repr((q.get("row"), got))))
             stood = gate(env, "--started", s)
-            say("rr_ignored_elsewhere_named: known here, row C′ names it at the gate, with the commands that take it, and offers no "
+            say("rr_ignored_elsewhere_named: known here, row C′ names it at the gate, with the move that keeps it, and offers no "
                 "repair", (stood.get("row") == "C′" and stood.get("files") == ["notes/local.txt"] and stood.get("ask") is None
-                and any(" add -f -- " in c and "notes/local.txt" in c for c in stood.get("remedy") or []), repr(stood)))
+                and ["mv -n" in c and "notes/local.txt" in c for c in stood.get("remedy") or []] == [True], repr(stood)))
 
         case("rr_ignored_elsewhere", ignored_elsewhere)
 
@@ -22219,10 +22219,9 @@ def selftest(groups=None):
                 args = ("--started", s, "--prefix", "spec")
                 folders = (D,) if build is name_world else (E1,)
                 got = read_only(r, lambda: bc(env, *args, folders=folders)) if ro else bc(env, *args, folders=folders)
-                two = ((got or {}).get("remedy") or [])[:2]
-                result = (True, "") if got is None else (
-                    pasted(two, hidden, W if ro else r.path) if len(two) == 2 else (False, repr(got.get("remedy"))))
-                say("bc_paste_quoting_ignored_%s: the ignored copy's add -f and commit in the %s form, the path one word"
+                first = ((got or {}).get("remedy") or [])[:1]
+                result = (True, "") if got is None else pasted(first, hidden, W if ro else r.path)
+                say("bc_paste_quoting_ignored_%s: the ignored copy's move out in the %s form, the path one word"
                     % (label, label.replace("_", "-")), (got is None or (got.get("stopped") is True and result[0]),
                                                          result[1]))
             for name in (HOSTILE, GLOB):
@@ -22236,11 +22235,11 @@ def selftest(groups=None):
                     r.write(sib, "an ignored sibling\n")
                 got = shell(on(q, "1"), env)
                 cmds = got.get("remedy") or []
-                result = pasted(cmds, hidden, r.path) if len(cmds) == 2 else (False, repr(got))
+                result = pasted(cmds, hidden, r.path) if len(cmds) == 1 else (False, repr(got))
                 if glob and result[0]:
                     result = alone(r, "pq-sw", cmds, [hidden], [sib])
-                say("bc_paste_quoting_switch_ignored%s: the --switch stop's add -f and commit%s" % (
-                    "_glob" if glob else "", " take the named file alone" if glob else ", the path one word"),
+                say("bc_paste_quoting_switch_ignored%s: the --switch stop's move out%s" % (
+                    "_glob" if glob else "", " takes the named file alone" if glob else ", the path one word"),
                     (got.get("stopped") is True and result[0], result[1]))
                 copy, csib = D + "/notes/c/" + name, D + "/notes/c/" + SIBLING
                 r, env, s = copy_world("pq-rc-" + ("glob" if glob else "hostile"), copy, csib if glob else None)
