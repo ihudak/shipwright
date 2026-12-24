@@ -36,6 +36,98 @@ page, which puts its frontmatter and its markers before that body's bytes.
                          --body <abs> --sha256 <hex> [--order --major <digits>]
   backlog-lines.py --selftest
 
+The caller's rule, which fails closed: what a caller does with each verb's exits, a paragraph for each, the verb its
+first word. For every verb, any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as 2, and so
+is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. No caller reads stderr's
+line to decide anything.
+
+check exiting anything but 0 is a stop, never a skip: never read as in shape, or as no duplicate.
+
+moved exiting anything but 0 is a stop, never a skip: never read as nothing moved or, under --records, as no record
+held. A unit in base's presumed, or one only the local <base> moved -- base's moved naming <base> and not
+origin/<base>, where refs/remotes/origin/<base> resolves -- is passed over by --next and --batch, and stops a run named
+for it. A base whose why is backlog or git stops --next and --batch, and is named at the consent of a run named for a
+unit; a base in dropped is named. A ref counted in more holds moves unknown, and one counted in records.unread records
+unknown: never read as moving nothing or as holding none. Under --records a base named in base's unreadable, a ref
+named in unreadable, a worktree named in records.unreadable_worktrees or counted in records.worktrees_outside_class,
+and, where records.worktrees_unknown is not null, every other worktree, holds records unknown, never read as holding
+none -- save that a base records.base, or a ref records.refs, names for an id holds that id's record, since a tree can
+be read where a status could not. A base in base's unreadable is counted nowhere in records: records.unread counts refs
+alone. A worktree records.worktrees names for an id holds that id's record, even where records.unreadable_worktrees
+names it too, another id's answer there being unknown. records.refs, records.outside_class and records.worktrees leave
+out, for an id, a ref, and another worktree's detached HEAD by its committed tree, whose entry at that id's record path
+is one a base member whose records were read, or HEAD, holds there, its mode and object id the same: it holds the
+base's record, or this branch's, unchanged, the ordinary layout, and no capture in flight. So a caller never reads a
+ref's or a worktree's absence from them as no record there.
+
+reason-marks exiting anything but 0 without --id, or printing shape out, tells of no pair that a run wrote it: each
+stands. With --id, its exit 3 wrote nothing, and any other but 0 leaves the marks' state unknown; either way the run
+goes on, restores nothing and says that those units stand unmarked, whose pairs the next refresh keeps.
+
+edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and stops the run, and the
+caller restores the backlog from the copy it took before the edit, where finish-and-handoff.md section 6.4 step 4's
+tests let a restore through -- no symbolic link at the backlog or on its path, nothing there that is no regular file,
+and no second name for it -- else leaves it as it stands and names it, its copy kept: the one exit on which a caller
+restores it after a failed write. edit exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to
+be compared with that copy -- the read-back and the blocked undo after a write among them, an exit 2 before any write,
+and a crash: restoring there could overwrite another writer's change, and leaving it is the side that cannot destroy
+one.
+
+export exiting 3 leaves that commit unread, and exiting anything else but 0 -- a 4 among them -- is a stop; either way
+a partial --out is the caller's to remove with its scratch.
+
+walk-check, walk-stamp, walk-record, walk-new, walk-append, walk-retarget, walk-remove, walk-restore, walk-attest and
+walk-mend: a walk verb exiting 4 or 5 is read as exiting 2. walk-check exiting anything but 0 is a stop, never a skip:
+never read as in shape. walk-stamp, walk-record, walk-new, walk-append, walk-retarget, walk-remove and walk-attest
+exiting 3 wrote nothing, and exiting anything else but 0 stop the run, the walkthrough's state taken as unknown,
+whatever stderr's line says, since no copy of a walkthrough is taken and no undo is made, save the verify commit's
+copy, which walk-restore writes back; walk-restore exiting anything but 0 stops the run too. A walk verb that writes
+and exits 0 with a stdout that is not one JSON object is read as exiting 2, the walkthrough's state unknown, and its
+write call (backlog-run.md section 12) is read so whatever its last line: the blob, or no-blob, printed after the verb
+counts for nothing then. No command runs walk-mend: a stop that found mendable true names it, for a person to run and
+to commit what it wrote. A caller reads the file walk-check --claims names only after an exit 0 whose object is shape
+ok; after any other answer a file there is never read. A capture whose entry reads image_kind none, or whose slot is
+outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone, never
+backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it.
+
+walk-check --record's form out, like its shape out, is a record the caller refuses and never copies, and the caller
+reads role_in_roles and covers only where the form is written, the one place they are printed. A caller that passed
+--roles or --covers and finds no form, or its key absent, reads the record as refused: never as written, as a role
+among the roles, or as covered. walk-new --record exiting 3, exists, leaves the record that stands as it was, never
+replaced. walk-new exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as it was,
+its record-form a record to refuse, as walk-append --record's is. walk-append --record exiting 3 wrote nothing --
+record-form being a record to refuse, as walk-check --record's form out is -- and exiting anything else but 0 leaves
+the record's state unknown, as the walkthrough's is.
+
+align exiting 3, record-absent, record-form or record-step, left the record as it was, its record-form a record to
+refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment.
+
+id-class exiting anything but 0 is a stop, never a skip: never read as in class.
+
+nav-test exiting anything but 0, or printing anything but target true, is no target, never read as one.
+
+nav-added exiting anything but 0, or printing anything but held true, is a refused write, the file restored from the
+caller's copy where finish-and-handoff.md section 6.4 step 4's tests let a restore through, else left as it stands and
+named, its copy kept, never read as held.
+
+release-drafts exiting 3, its print one JSON object holding refused as outline, with path, line and reason, or as file,
+with path and reason, names a drafts file /docs-write cannot draft from: at its unit test 9 the unit is not actionable,
+a run named for it stopping and --next and --batch passing it over. Any other answer -- another exit but 0, an exit 3
+whose print is not such an object, or an exit 0 whose print is not one JSON object holding the members the caller reads
+-- is no answer, never read as no version, no draft or a body: at unit test 9 it stops the run under every selector,
+never a pass-over. A file --find names in doubtful, or counts in outside, may hold a draft of the version, and is never
+read as holding none. At /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so does a print
+whose files, lacking, sections or keys_twice differ from the --title print the run held; a file at --out after an exit
+but 0 is never read.
+
+release-page exiting 3, its print one JSON object holding refused as one of its eight words, wrote nothing, no page and
+no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any other answer -- another exit but 0,
+an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding page, sha256,
+published, meta, order and created_dirs -- is no answer, never read as a page written or as nothing written: it ends
+the unit, whatever stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4), and a
+directory it made on that path may stand. On exit 0 the caller holds the printed sha256, which its page test compares
+with the page's own, and names each of created_dirs in its report.
+
 It never parses the backlog as YAML -- no YAML parser ships with the plugins -- and reads it line by line, in the one
 shape docs-workflows' backlog-format reference states in section 1, under "The line shape a backlog run reads.":
 every line a whole item, no value continuing past the line it opens on, so that no line inside a value can pass for a
@@ -257,9 +349,9 @@ two, by a mark a run leaves beside them: the unit's reason_mark, the first 12 he
 SHA-256 of the UTF-8 bytes of the priority, one line feed and the reason, each as the text YAML reads. It asks git
 nothing, and --repo need be no work tree. Without --id it writes nothing and prints {"shape": "ok", "own": [<id>...],
 "edited": [<id>...], "unmarked": [<id>...], "unset": [<id>...], "duplicates": [<id>...], "ids_outside_class": <n>},
-each id in file order and in one list: own, its mark that of the pair it holds; edited, its mark another, or a pair no
-mark can be made of, a block, a flow collection or an escape YAML does not define; unmarked, its pair there and its
-reason_mark absent, empty or null; unset, its priority or its priority_reason absent, empty or null, whatever its mark;
+each id in file order and in one list: own, its mark that of the pair it holds; edited, its mark another, as beside a
+pair no mark can be made of, a block, a flow collection or an escape YAML does not define; unmarked, its pair there and
+its reason_mark absent, empty or null; unset, its priority or its priority_reason absent, empty or null, whatever its mark;
 duplicates, each id two or more entries hold, in no other list; and ids_outside_class as check counts them -- or, for a
 backlog out of shape, check's answer. With --id it writes each named unit's mark, in double quotes, in place where the
 unit has the key, the rest of its line kept, and otherwise on a line of its own directly under priority_reason:, at its
@@ -275,42 +367,41 @@ order: each it wrote, and each whose mark was right already, in quotes.
 
 edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog out of shape; an --id no entry or two
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
---page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, Null, NULL, ~,
-an empty value and an empty quoted scalar are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set to
-another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
-which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
-given, an entry with no blocked_by: line, or a blocked_by holding anything but [] or an empty value; where
---clear-stale-reason is given, an entry whose stale_reason: line holds a block; and a backlog that changed while it read
-it. Where the unit already holds the values asked for, it writes nothing, no comment either -- the file keeps its bytes
-and its mtime -- and prints changed and protected empty.
-Otherwise it replaces the status: value -- and the page_path value where --page-path is given and page_path is unset,
-the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null where
-walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is -- and the
-blocked_by value, by [<token>], where --block is given, and the stale_reason value, whatever one-line value it is, by
-null, where --clear-stale-reason is given, an unset one left as it is and an entry with no such line taking none --
-keeping each line's indent, key, trailing comment and line ending and every other byte; where it takes the unit out of
-stale, leaves its trace, ` # out of stale <YYYY-MM-DDTHH:MM:SSZ>`, the time in UTC, at the end of the stale_reason: line,
-after a comment that stands there, or of the status: line in an entry with no such key, in place of an earlier trace on
-either line, so that git stops at a merge with a branch that moved the unit too; writes the comment
-`# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
-run by a hook of the commit that takes the edit, leaves the file in shape; checks that the result reads back as that
-edit, in shape, each of those keys holding what was asked; and writes it atomically, a new file beside the backlog
-renamed over it. Immediately before the rename it reads the backlog again and refuses, exit 3, one that no longer holds
-the bytes it read; after it, it reads the backlog back and requires the bytes it wrote. That narrows the window in which
-another writer's change is lost to the instant between the last read and the rename; it does not close it. Then it runs
-`git -C <top> diff --text -U0 --no-color -- .dev-workflows/docs-backlog.yml`. Where the lines that
-diff removes and adds are not exactly the lines it changed, all inside the entry, and the comments it wrote -- or git
-cannot show them -- it writes back the bytes it read, by the same rename, only where the file still holds what it wrote,
-reads them back, and exits 4; where the file no longer holds what it wrote, it writes nothing back and exits 2; and
-where its own write of those bytes fails, it exits 5 where the file, read again, holds what it wrote, and 2 otherwise.
-It prints {"first": <n>, "last": <n>, "changed": [<n>...], "protected": [<key>...]}, the entry's first and last line and
-the lines it changed, each numbered as in the file it read, and the keys it wrote the comment above, in file order; on
-exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
-shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set, no-blocked-by,
-blocked, stale-reason-block and changed-while-reading, and line, where it is not null, the line out of shape, the line
-refused or, for a key the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>"
-before it, <why> hunk-outside or diff-failed, the second too where a filter driver covers the backlog and makes other
-content of it.
+--page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, Null, NULL,
+~, an empty value and an empty quoted scalar are unset); where --walkthrough is given, an entry with no walkthrough:
+line, or a walkthrough already set to another id, unset as page_path is -- or, for --walkthrough null, the one spelling
+YAML reads as no string it takes, which clears the walkthrough instead, one holding a block or a value this reader
+cannot read as text; where --block is given, an entry with no blocked_by: line, or a blocked_by holding anything but []
+or an empty value; where --clear-stale-reason is given, an entry whose stale_reason: line holds a block; and a backlog
+that changed while it read it. Where the unit already holds the values asked for, it writes nothing, no comment either
+-- the file keeps its bytes and its mtime -- and prints changed and protected empty. Otherwise it replaces the status:
+value -- and the page_path value where --page-path is given and page_path is unset, the walkthrough value where
+--walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null where walkthrough is set, the
+move /docs-capture --discard writes, captured to missing, an unset one left as it is -- and the blocked_by value, by
+[<token>], where --block is given, and the stale_reason value, whatever one-line value it is, by null, where
+--clear-stale-reason is given, an unset one left as it is and an entry with no such line taking none -- keeping each
+line's indent, key, trailing comment and line ending and every other byte; where it takes the unit out of stale, leaves
+its trace, ` # out of stale <YYYY-MM-DDTHH:MM:SSZ>`, the time in UTC, at the end of the stale_reason: line, after a
+comment that stands there, or of the status: line in an entry with no such key, in place of an earlier trace on either
+line, so that git stops at a merge with a branch that moved the unit too; writes the comment `# prettier-ignore`
+directly above each top-level key check names in unprotected (above), so that Prettier, run by a hook of the commit
+that takes the edit, leaves the file in shape; checks that the result reads back as that edit, in shape, each of those
+keys holding what was asked; and writes it atomically, a new file beside the backlog renamed over it. Immediately
+before the rename it reads the backlog again and refuses, exit 3, one that no longer holds the bytes it read; after it,
+it reads the backlog back and requires the bytes it wrote. That narrows the window in which another writer's change is
+lost to the instant between the last read and the rename; it does not close it. Then it runs `git -C <top> diff --text
+-U0 --no-color -- .dev-workflows/docs-backlog.yml`. Where the lines that diff removes and adds are not exactly the
+lines it changed, all inside the entry, and the comments it wrote -- or git cannot show them -- it writes back the
+bytes it read, by the same rename, only where the file still holds what it wrote, reads them back, and exits 4; where
+the file no longer holds what it wrote, it writes nothing back and exits 2; and where its own write of those bytes
+fails, it exits 5 where the file, read again, holds what it wrote, and 2 otherwise. It prints {"first": <n>, "last":
+<n>, "changed": [<n>...], "protected": [<key>...]}, the entry's first and last line and the lines it changed, each
+numbered as in the file it read, and the keys it wrote the comment above, in file order; on exit 3 {"refused": "<why>",
+"line": <n>|null, "reason": "<word>"|null}, <why> one of shape, id-absent, id-twice, status-differs, no-page-path,
+page-path-set, no-walkthrough, walkthrough-set, no-blocked-by, blocked, stale-reason-block and changed-while-reading,
+and line, where it is not null, the line out of shape, the line refused or, for a key the entry lacks, the entry's
+first; on exit 4 the same object as on exit 0 and "undone": "<why>" before it, <why> hunk-outside or diff-failed, the
+second too where a filter driver covers the backlog and makes other content of it.
 
 export writes one commit of a source repository under --out as regular files, and a manifest of them, for the reader a
 command names: /docs-verify's claim reader, and /docs-capture's skeleton planner. Each reads them with Read, Grep and
@@ -1146,110 +1237,40 @@ the backlog refused as above or unreadable, git not run or not answering where m
 base, the branch list -- a branch git cannot read among them --, and under --records the ls-tree of a base or a ref
 answering out of its form, or a ref's object id outside its class), the working backlog out of shape or not holding an
 --id once (moved), a write that failed (the backlog unchanged), a backlog that changed while reason-marks read it, or
-that did not hold its bytes once written, export's own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
-blob as it listed it, or a write of the export that failed, a partial --out then left --, a walk verb's own --
-walkthroughs or the walkthrough, or under --record, or where walk-new takes from it, records or the record, refused as
-above or unreadable, the file --answer, walk-new's, walk-append's or walk-attest's --from, --keep, --roles or --covers
-names outside its class, walk-check's --claims refused as above, or its file not written, the file it made removed as
-release-drafts removes its --out, git not answering the blob call of walk-retarget, walk-remove, walk-restore or
-walk-attest with an object id, nothing written,
-walk-new --record's --from holding a unit not --id, the --covers test past its work cap, a write of the walkthrough or
-the record that failed, the file as it was, or one not reading back as written --, align's own -- the file --left or
---right names outside its class, a --left record_step with no --id, records or the record refused as above or unreadable
---, nav-test's and nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class
---, release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level,
---commit naming no commit there, git not listing a --path at it in its form, or, under --find, the specifications tree,
-as in a clone made without folders, or not giving a --path's blob as it listed it or sized it, a --version-index past
-versions, an entry --out names when it is made, or the body's write failing, the file it made removed where --out still
-names it, as its paragraph says --, release-page's own -- the file --body names outside its class, the working backlog
-out of shape, the unit's type, audience or visibility absent or outside its
-class, a directory on --page's path that cannot be read or made, git not listing the pages under --root, the page's
-write failing, or a directory it made not removed by it after a refusal or a failure, or swapped for another writer's
-entry, each as its paragraph says -- or an internal error; stdout is empty and stderr holds one line, "backlog-lines:
-not run (<why>)", <why> fixed text. Two exits 2 follow edit's write, each with a <why> of its own: a write -- the edit's
-or its undo's -- not reading back as written; and an undo not written, since the backlog no longer held the edit's bytes
-but another writer's. Exit 3: edit, or reason-marks with --id, refused on the file's content before writing, the file
-untouched; export refused the commit -- commit-absent, blob-absent or over-cap, nothing created, or timeout or a
-blob-absent its cat-file --batch met,
-a partial --out left and no manifest; or a walk verb refused on the walkthrough's content, or the record's, or
+that did not hold its bytes once written, export's own -- --repo no clone's top level, --out or --manifest refused as
+above, git not listing the commit or not giving a blob as it listed it, or a write of the export that failed, a partial
+--out then left --, a walk verb's own -- walkthroughs or the walkthrough, or under --record, or where walk-new takes
+from it, records or the record, refused as above or unreadable, the file --answer, walk-new's, walk-append's or
+walk-attest's --from, --keep, --roles or --covers names outside its class, walk-check's --claims refused as above, or
+its file not written, the file it made removed as release-drafts removes its --out, git not answering the blob call of
+walk-retarget, walk-remove, walk-restore or walk-attest with an object id, nothing written, walk-new --record's --from
+holding a unit not --id, the --covers test past its work cap, a write of the walkthrough or the record that failed, the
+file as it was, or one not reading back as written --, align's own -- the file --left or --right names outside its
+class, a --left record_step with no --id, records or the record refused as above or unreadable --, nav-test's and
+nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class --,
+release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level, --commit
+naming no commit there, git not listing a --path at it in its form, or, under --find, the specifications tree, as in a
+clone made without folders, or not giving a --path's blob as it listed it or sized it, a --version-index past versions,
+an entry --out names when it is made, or the body's write failing, the file it made removed where --out still names it,
+as its paragraph says --, release-page's own -- the file --body names outside its class, the working backlog out of
+shape, the unit's type, audience or visibility absent or outside its class, a directory on --page's path that cannot be
+read or made, git not listing the pages under --root, the page's write failing, or a directory it made not removed by
+it after a refusal or a failure, or swapped for another writer's entry, each as its paragraph says -- or an internal
+error; stdout is empty and stderr holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2
+follow edit's write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written;
+and an undo not written, since the backlog no longer held the edit's bytes but another writer's. Exit 3: edit, or
+reason-marks with --id, refused on the file's content before writing, the file untouched; export refused the commit --
+commit-absent, blob-absent or over-cap, nothing created, or timeout or a blob-absent its cat-file --batch met, a
+partial --out left and no manifest; or a walk verb refused on the walkthrough's content, or the record's, or
 walk-attest on a --from entry's class, or walk-restore on a blob, or on its copy -- no regular file, a link, absent,
 unreadable, above 1 MiB, or a blob not --was --, nothing written; or align refused on the record's content --
-record-absent, record-form or record-step; or release-drafts refused a drafts file, outline or file, nothing written; or
-release-page refused the page, nothing written, no directory included. Exit 4: edit undone; the file holds the bytes it
-read. Exit 5: edit's undo failed on its own write, the backlog then read again and found to hold the edit's bytes
+record-absent, record-form or record-step; or release-drafts refused a drafts file, outline or file, nothing written;
+or release-page refused the page, nothing written, no directory included. Exit 4: edit undone; the file holds the bytes
+it read. Exit 5: edit's undo failed on its own write, the backlog then read again and found to hold the edit's bytes
 exactly -- where that read finds other bytes, the undo counts as blocked, and where it fails, as a write not reading
-back, each an exit 2; stdout is empty, and stderr holds its one line, for a person to read. Only edit exits 4 or 5. nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit
-0. reason-marks, release-drafts and release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
-
-The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
-2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
-exiting anything but 0 is a stop, never a skip: never read as in shape, as no duplicate, as nothing moved or, under
---records, as no record held. Under --records a base named in base's unreadable, a ref named in unreadable, a worktree
-named in records.unreadable_worktrees or counted in records.worktrees_outside_class, and, where
-records.worktrees_unknown is not null, every other worktree, holds records unknown, never read as holding none -- save
-that a base records.base, or a ref records.refs, names for an id holds that id's record, since a tree can be read where
-a status could not. A base in base's unreadable is counted nowhere in records: records.unread counts refs alone. A
-worktree records.worktrees names for an id holds that id's record, even where records.unreadable_worktrees names it too,
-another id's answer there being unknown. records.refs, records.outside_class and records.worktrees leave out, for an id,
-a ref, and another worktree's detached HEAD by its committed tree, whose entry at that id's record path is one a base
-member whose records were read, or HEAD, holds there, its mode and object id the same: it holds the base's record, or
-this branch's, unchanged, the ordinary layout, and no capture in flight. So a caller never reads a ref's or a worktree's
-absence from them as no record there. A unit in base's presumed, or one only the local <base> moved -- base's moved
-naming <base> and not origin/<base>, where refs/remotes/origin/<base> resolves -- is passed over by --next and --batch,
-and stops a run named for it. A base whose why is backlog or git stops --next and --batch, and is named at the consent
-of a run named for a unit; a base in dropped is named. A ref counted in more holds moves unknown, and one counted in
-records.unread records unknown: never read as moving nothing or as holding none. export exiting 3 leaves that commit
-unread, and exiting anything else but 0 -- a 4 among them -- is a stop; either way a partial --out is the caller's to
-remove with its scratch. reason-marks exiting anything but 0
-without --id, or printing shape out, tells of no pair that a run wrote it: each stands. With --id, its exit 3 wrote
-nothing, and any other but 0 leaves the marks' state unknown; either way the run goes on, restores nothing and says that
-those units stand unmarked, whose pairs the next refresh keeps. edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and
-stops the run, and the caller restores the backlog from the copy it took before the edit, where finish-and-handoff.md
-section 6.4 step 4's tests let a restore through -- no symbolic link at the backlog or on its path, nothing there that
-is no regular file, and no second name for it -- else leaves it as it stands and names it, its copy kept: the one exit
-on which a caller restores it after a failed write. edit exiting 2 ends the unit and stops the run, and leaves the
-backlog as it is, to be compared with that copy -- the read-back and the blocked undo after a write among them, an exit
-2 before any write, and a crash: restoring there could overwrite another writer's change, and leaving it is the side
-that cannot destroy one. No command runs walk-mend: a stop that found mendable true names it, for a person to run and to
-commit what it wrote. No caller reads stderr's line to decide anything. A walk verb exiting 4 or 5 is read as exiting 2.
-walk-check and id-class exiting anything but 0 is a stop, never a skip: never read as in shape or in class. walk-stamp,
-walk-record, walk-new, walk-append, walk-retarget, walk-remove and walk-attest exiting 3 wrote nothing, and exiting
-anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's line says, since no copy
-of a walkthrough is taken and no undo is made, save the verify commit's copy, which walk-restore writes back;
-walk-restore exiting anything but 0 stops the run too. A walk verb that writes and exits 0 with a stdout that is not one
-JSON object is read as exiting 2, the walkthrough's state unknown, and its write call (backlog-run.md section 12) is
-read so whatever its last line: the blob, or no-blob, printed after the verb counts for nothing then. A caller reads the
-file walk-check --claims names only after an exit 0 whose object is shape ok; after any other answer a file there is
-never read. walk-check --record's form out, like its shape out, is a record the caller refuses and never copies, and the
-caller reads role_in_roles and covers only where the form is written, the one place they are printed. walk-new --record
-exiting 3, exists, leaves the record that stands as it was, never replaced. walk-new exiting 3, record-absent,
-record-form or record-step, wrote nothing and left the record as it was, its record-form a record to refuse, as
-walk-append --record's is. align exiting 3, record-absent, record-form or record-step, left the record as it was, its
-record-form a record to refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment.
-walk-append --record exiting 3 wrote nothing -- record-form being a record to refuse, as walk-check --record's form out
-is -- and exiting anything else but 0 leaves the record's state unknown, as the walkthrough's is. A caller that passed
---roles or --covers and finds no form, or its key absent, reads the record as refused: never as written, as a role among
-the roles, or as covered. A capture whose entry reads image_kind none, or whose slot is outside its class, holds no
-image a caller uses; one whose entry reads url holds a URL by shape alone, never backlog-run.md section 11's URL, and a
-caller holds it to that URL before any page references it. nav-test exiting anything but 0, or printing anything but
-target true, is no target, never read as one; nav-added exiting anything but 0, or printing anything but held true, is a
-refused write, the file restored from the caller's copy where finish-and-handoff.md section 6.4 step 4's tests let a
-restore through, else left as it stands and named, its copy kept, never read as held. release-drafts exiting 3, its
-print one JSON object holding refused as outline, with path, line and reason, or as file, with path and reason, names a
-drafts file /docs-write cannot draft from: at its unit test 9 the unit is not actionable, a run named for it stopping
-and --next and --batch passing it over. Any other answer -- another exit but 0, an exit 3 whose print is not such an
-object, or an exit 0 whose print is not one JSON object holding the members the caller reads -- is no answer, never read
-as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over. A file
---find names in doubtful, or counts in outside, may hold a draft of the version, and is never read as holding none. At
-/docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so does a print whose files, lacking,
-sections or keys_twice differ from the --title print the run held; a file at --out after an exit but 0 is never read.
-release-page exiting 3, its print one JSON object holding refused as one of its eight words, wrote nothing, no page and
-no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any other answer -- another exit but 0,
-an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding page, sha256,
-published, meta, order and created_dirs -- is no answer, never read as a page written or as nothing written: it ends the
-unit, whatever stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4), and a directory
-it made on that path may stand. On exit 0 the caller holds the printed sha256, which its page test compares with the
-page's own, and names each of created_dirs in its report.
+back, each an exit 2; stdout is empty, and stderr holds its one line, for a person to read. Only edit exits 4 or 5.
+nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. reason-marks,
+release-drafts and release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
 
 It decodes every argument as UTF-8 whatever the locale, as it reads its files (ARGV-LOCALE). Python before 3.15
 decodes its arguments by the locale's codec unless its UTF-8 mode is on, and a caller runs this script as python3
@@ -11120,8 +11141,8 @@ def case_edit_undo_failed(tmp):
     _eq(sorted(os.listdir(os.path.join(top, BACKLOG_DIR))), [BACKLOG_NAME], "no new file left")
     paras = [" ".join(p.split()) for p in __doc__.split("\n\n")]
     exits = [p for p in paras if p.startswith("Exit 0: ")]
-    rule = [p for p in paras if p.startswith("The caller's rule, ")]
-    _eq((len(exits), len(rule)), (1, 1), "the docstring's exit paragraph and caller rule, one each")
+    rule = [p for p in paras if p.startswith("edit exiting 3 or 4 ")]
+    _eq((len(exits), len(rule)), (1, 1), "the docstring's exit paragraph and the caller's rule for edit, one each")
     _eq(exits[0].count("Exit 5:"), 1, "the exit paragraph names exit 5 once")
     _true("edit exiting 5 ends the unit and stops the run, and the caller restores the backlog" in rule[0],
           "the caller rule has the caller restore the backlog on edit's exit 5")
@@ -11161,6 +11182,21 @@ def case_edit_undo_failed(tmp):
     fives = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Return) and isinstance(n.value, ast.Tuple)
              and n.value.elts and isinstance(n.value.elts[0], ast.Constant) and n.value.elts[0].value == 5]
     _eq(fives, [], "no verb returns a 5 of its own")
+
+
+def case_callers_rule_found(tmp):
+    """E9-11: the caller's rule, which the commands cite as the way to read an exit, stands directly after the docstring's
+    usage lines, so that a Read of the script's first lines gives it whole: a paragraph for each verb the usage names,
+    which opens with it, or with a list of verbs it stands in."""
+    paras = __doc__.split("\n\n")
+    usage = next(k for k, p in enumerate(paras) if p.startswith("  backlog-lines.py check "))
+    end = next(k for k, p in enumerate(paras) if p.startswith("It never parses the backlog as YAML"))
+    _true(paras[usage + 1].startswith("The caller's rule, "), "the rule stands after the usage")
+    leads = [re.split(r" exiting|:| --record", " ".join(p.split()))[0] for p in paras[usage + 2:end]]
+    opened = {verb for lead in leads for verb in re.split(r", | and ", lead)}
+    _eq(opened - {""}, set(re.findall(r"(?m)^  backlog-lines\.py ([a-z][a-z-]+)", paras[usage])),
+        "a paragraph for each verb")
+    _true(len("\n\n".join(paras[:end])) < 24000, "in the first part a Read returns")
 
 
 def case_marker_phrase_pinned(tmp):
@@ -24692,7 +24728,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_slot_comment_pinned, case_states_definition_pinned,
          case_visibility_marker_pinned, case_walk_examples_protected, case_walk_protection_kept, case_walk_mend,
          case_walk_mend_record, case_walk_mend_record_list, case_walk_mend_compares_values, case_walk_mend_stops_pinned,
-         case_shape_paragraph_pinned, case_marker_phrase_pinned,
+         case_shape_paragraph_pinned, case_callers_rule_found, case_marker_phrase_pinned,
          case_record_new_written, case_record_append_differs_escaped, case_record_not_done_digest,
          case_record_digest_vectors, case_record_answer_rules, case_record_shape_refuses_captures_stamp,
          case_record_form_reasons, case_record_roles, case_record_covers, case_record_after_drops,
