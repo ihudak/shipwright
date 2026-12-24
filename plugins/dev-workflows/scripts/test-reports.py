@@ -9,11 +9,13 @@ Usage:
 A green Maven or Gradle run names no passing test on its console, and Gradle, or Maven under -q, prints no count either.
 Both write a report per test class: target/surefire-reports/TEST-*.xml and build/test-results/<task>/TEST-*.xml.
 
-mark first deletes the reports an earlier Gradle run left, as Gradle's own cleanTest does, since a test task whose reports
-stand is up to date and runs no test. It deletes nothing but a TEST-*.xml file in build/test-results/<task>/, never one
-reached through a symbolic link and none in a folder where git tracks a file, or may; it prints, for each folder, how many
-it deleted, or why it kept them. Maven's stay: Surefire runs whatever stands. mark then records in <file> the directory,
-the time and which reports still stand under it.
+mark sets aside the reports an earlier Gradle run left, since a test task whose reports stand is up to date and runs no
+test. It moves nothing but a TEST-*.xml file, from build/test-results/<task>/ to build/test-results/.dw-set-aside/<task>/,
+never one reached through a symbolic link and none in a folder where git tracks a file, or may; it prints, for each
+folder, how many it moved, or why it kept them. Maven's stay: Surefire runs whatever stands. read moves each back, its time
+and its bytes untouched, where its task wrote no report since, and deletes it where the task did, as Gradle does; it never
+writes over a report that stands. Where a run died between the two, the next mark or read there does that first. mark
+records in <file> the directory, the time and which reports stood under it.
 
 read looks in that same directory, wherever it is called from, and counts only a report it can place in the run. A report
 that stands as mark found it was left behind, by a task that did not run or a class since deleted: each file's own time,
@@ -33,14 +35,16 @@ read prints, one entry per line under each heading, a heading with nothing under
   unreadable:              <path>: <why>
   not this run's:          <path>: <why>
   in an earlier Gradle report alone:  <classname>#<name> (<path>)
+  reports set aside before, put back as they were:  <folder>: <n>
+  still set aside:         <folder>: <why>
 The counts are of test cases, the lists of names. A name that failed once is failing, however often it also passed; one
 Surefire re-ran until it passed is passing, as Surefire counts it. A line break in a name is one space; the hash Java
 prints for an object that has no text of its own, Foo@1b6d3586, is Foo@*, since each run has another; and a name past 300
 characters is cut, a hash of the whole after it. --only reads one build tool's reports, where one run drove both.
 
 Exit codes: 0 done; 3 no report can be placed in the run and read (what there is to say is printed all the same); 2 cannot
-run. mark starts git, through git-read.py beside this script, where a report it would delete lies in a repository; no
-other program is started. A report that declares a document type is not read. Standard library only.
+run. mark starts git, through git-read.py beside this script, where a report it would move lies in a repository, and so does
+read; no other program is started. A report that declares a document type is not read. Standard library only.
 """
 
 import argparse
@@ -59,6 +63,7 @@ from xml.parsers import expat
 SKIPPED_DIRS = {".git", ".gradle", ".venv", "venv", "node_modules", "vendor"}
 # A build directory is entered for its reports alone: what else it holds is the build's own, copies of test resources too.
 REPORTS_IN = {"target": "surefire-reports", "build": "test-results"}
+ASIDE = ".dw-set-aside"  # in build/test-results/, so on the reports' own disk: a move keeps a file's time, size and inode
 HASH = re.compile(r"(?<=[\w;\]])@[0-9a-f]{5,8}(?![\w.])")
 STAMP = re.compile(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:[.,]\d+)?(?:(Z)|([+-])(\d\d):?(\d\d))?$")
 
@@ -68,11 +73,11 @@ class CannotRun(Exception):
 
 
 def reports(top):
-    """({path: [mtime_ns, size, inode]} of every report under top, {path: why} of what could not be looked at), each path
-    relative to top."""
+    """({path: [mtime_ns, size, inode]} of every report under top, {path: why} of what could not be looked at, the folders
+    that hold reports set aside), each path relative to top."""
     if not os.path.isdir(top):
         raise CannotRun("not a directory: " + top)
-    found, shut = {}, {}
+    found, shut, aside = {}, {}, []
 
     def closed(e):
         if not isinstance(e, (FileNotFoundError, NotADirectoryError)):
@@ -101,10 +106,12 @@ def reports(top):
                 take(folder)
             else:
                 for task in listing(folder):
-                    if task.is_dir():
+                    if task.name == ASIDE:
+                        aside.extend(os.path.relpath(t.path, top) for t in listing(task.path))
+                    elif task.is_dir():
                         take(task.path)
         dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS and d not in REPORTS_IN]
-    return found, shut
+    return found, shut, aside
 
 
 def of_maven(path):
@@ -112,7 +119,7 @@ def of_maven(path):
 
 
 def held_by_git(folders):
-    """{folder: why nothing in it may be deleted} of those where git tracks a file, or cannot be asked."""
+    """{folder: why nothing in it may be moved} of those where git tracks a file, or cannot be asked."""
     roots, why = {}, {}
     unsaid = "git could not say whether it tracks a file there"  # and never git's own message, which can quote a URL
     for folder in folders:
@@ -143,43 +150,78 @@ def held_by_git(folders):
     return why
 
 
-def clear(top, found):
-    """Deletes the Gradle reports among `found` that may go, and takes them out of it; returns the lines that say so."""
+def barred(top, folders):
+    """{folder: why nothing in it may be moved}, each folder relative to top."""
+    linked = {f: "it is reached through a symbolic link" for f in folders if os.path.realpath(os.path.join(top, f)) != os.path.join(top, f)}
+    held = held_by_git([os.path.join(top, f) for f in folders if f not in linked])
+    return dict(linked, **{os.path.relpath(f, top): why for f, why in held.items()})
+
+
+def tally(heading, counts):
+    return [heading] * bool(counts) + ["%s: %s" % (one_line(folder), n) for folder, n in counts.items()]
+
+
+def set_aside(top, found):
+    """Moves the Gradle reports among `found` that may be moved; returns the lines that say so."""
     folders = {}
     for path in sorted(found):
         if not of_maven(path):
             folders.setdefault(os.path.dirname(path), []).append(path)
-    linked = {f for f in folders if os.path.realpath(os.path.join(top, f)) != os.path.join(top, f)}
-    held = held_by_git([os.path.join(top, f) for f in folders if f not in linked])
-    gone, kept = [], []
+    kept, moved = barred(top, folders), {}
     for folder, paths in folders.items():
-        why = "it is reached through a symbolic link" if folder in linked else held.get(os.path.join(top, folder))
-        count = 0
-        for path in [] if why else paths:
+        for path in [] if folder in kept else paths:
             full = os.path.join(top, path)
+            away = os.path.join(top, os.path.dirname(folder), ASIDE, os.path.basename(folder))
             try:
                 if os.path.islink(full):
-                    why = "a report there is a symbolic link"
+                    kept[folder] = "a report there is a symbolic link"
                     continue
-                os.unlink(full)
-                del found[path]
-                count += 1
+                os.makedirs(away, exist_ok=True)
+                os.rename(full, os.path.join(away, os.path.basename(path)))
+                moved[folder] = moved.get(folder, 0) + 1
             except OSError as e:
-                why = e.strerror or str(e)
-        if count:
-            gone.append("%s: %d" % (one_line(folder), count))
-        if why:
-            kept.append("%s: %s" % (one_line(folder), why))
-    return ["reports of an earlier Gradle run deleted:"] * bool(gone) + gone + ["and kept:"] * bool(kept) + kept
+                kept[folder] = e.strerror or str(e)
+    return tally("reports of an earlier Gradle run set aside:", moved) + tally("and kept:", dict(sorted(kept.items())))
+
+
+def put_back(top, aside):
+    """Each report set aside goes back, or, where its task has written one since, away; returns the lines that say so."""
+    kept, back = barred(top, aside), {}
+    for folder in sorted(aside):
+        away = os.path.join(top, folder)
+        name = os.path.join(os.path.dirname(os.path.dirname(folder)), os.path.basename(folder))
+        home = os.path.join(top, name)
+        if os.path.realpath(home) != home:
+            kept[folder] = "its place is reached through a symbolic link"
+        if folder in kept:
+            continue
+        try:
+            since = os.stat(away).st_mtime_ns  # when the last report was moved in, by the clock of the reports' own disk
+            wrote = os.path.isdir(home) and any(
+                e.stat().st_mtime_ns >= since for e in os.scandir(home) if e.name.startswith("TEST-") and e.name.endswith(".xml"))
+            for entry in list(os.scandir(away)):
+                place = os.path.join(home, entry.name)
+                if wrote or os.path.lexists(place):
+                    os.unlink(entry.path)
+                else:
+                    os.makedirs(home, exist_ok=True)
+                    os.rename(entry.path, place)
+                    back[name] = back.get(name, 0) + 1
+            os.rmdir(away)
+            os.rmdir(os.path.dirname(away))
+        except OSError as e:
+            if os.path.lexists(away):
+                kept[folder] = e.strerror or str(e)
+    return tally("reports set aside before, put back as they were:", back) + tally("still set aside:", dict(sorted(kept.items())))
 
 
 def mark(top):
     """(what read is given, the lines to print)"""
     top = os.path.realpath(top)
+    lines = put_back(top, reports(top)[2])
     at = time.time()
-    found, shut = reports(top)
-    lines = clear(top, found)
-    return {"dir": top, "at": at, "reports": found, "shut": sorted(shut)}, lines
+    found, shut, _ = reports(top)
+    return {"dir": top, "at": at, "reports": found, "shut": sorted(shut)}, lines + set_aside(top, found)
 
 
 def one_line(s):
@@ -260,7 +302,8 @@ def cases(path):
 def read(before, only=None):
     """(lines to print, exit code)"""
     top = before["dir"]
-    now, shut = reports(top)
+    now, shut, aside = reports(top)
+    returned = put_back(top, aside)  # first, so that nothing below can keep it from being done; `now` is without them
     if only:
         now = {p: v for p, v in now.items() if of_maven(p) == (only == "maven")}
     new = [p for p in sorted(now) if now[p] != before["reports"].get(p)]
@@ -314,6 +357,7 @@ def read(before, only=None):
     lines += ["not this run's:"] * bool(refused) + refused
     alone = sorted(n for n in earlier if n not in outcome)
     lines += ["in an earlier Gradle report alone:"] * bool(alone) + ["%s (%s)" % (n, earlier[n]) for n in alone]
+    lines += returned
     return lines, 0 if placed else 3
 
 
@@ -336,6 +380,11 @@ def selftest():
     def check(what, ok, got=None):
         if not ok:
             failures.append("%s: %r" % (what, got))
+
+    def less(answer):
+        """What read answers, without the lines on what it put back."""
+        lines, code = answer
+        return lines[:next((i for i, x in enumerate(lines) if x.startswith("reports set aside before")), len(lines))], code
 
     def put(top, path, body, encoding="utf-8"):
         full = os.path.join(top, path)
@@ -360,11 +409,15 @@ def selftest():
         put(top, gradle + "TEST-old.txt", "kept")
         put(top, "books/build/TEST-none.xml", "kept")
         before, said = mark(top)
-        check("Gradle's old reports go, Maven's and every other file stay",
-              said == ["reports of an earlier Gradle run deleted:", gradle[:-1] + ": 1"] and sorted(before["reports"]) == [maven + "TEST-a.FooTest.xml"]
+        check("Gradle's old reports are set aside, Maven's and every other file stay",
+              said == ["reports of an earlier Gradle run set aside:", gradle[:-1] + ": 1"] and sorted(reports(top)[0]) == [maven + "TEST-a.FooTest.xml"]
               and sorted(os.listdir(os.path.join(top, gradle))) == ["TEST-old.txt", "binary"] and os.path.exists(os.path.join(top, "books/build/TEST-none.xml")), said)
-        check("nothing to delete says nothing", mark(top)[1] == [])
-        check("nothing written since", read(before) == (["reports: 0 written by this run, 1 left by an earlier one"], 3), read(before))
+        lines, code = read(before)
+        check("nothing written since", (lines, code) == (["reports: 0 written by this run, 1 left by an earlier one",
+                                                          "reports set aside before, put back as they were:", gradle[:-1] + ": 1"], 3), lines)
+        os.unlink(os.path.join(top, gradle, "TEST-old.xml"))
+        before = mark(top)[0]
+        check("nothing to set aside says nothing", mark(top)[1] == [])
 
         put(top, "build/resources/test/target/surefire-reports/TEST-copy.xml", suite(case("copy")))
         put(top, "build/test-results/TEST-astray.xml", suite(case("astray")))
@@ -409,7 +462,7 @@ def selftest():
             m = mark(top)[0]
             for i, stamp in enumerate(stamps):
                 put(top, gradle + "TEST-t%d.xml" % i, suite(case("t%d" % i), attrs=' timestamp="%s"' % stamp))
-            return read(m)
+            return less(read(m))
         now = time.time()
         zulu = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t))
         lines, code = stamped("2020-01-02T03:04:05.678Z", zulu(now) + ".5Z", zulu(now + 7200) + "+02:00", zulu(now - 11 * 3600), zulu(now - 3) + "Z", "2020-13-41T00:00:00Z")
@@ -417,7 +470,7 @@ def selftest():
               and lines[3:8] == ["a.FooTest#t%d" % i for i in (1, 2, 3, 4, 5)]
               and lines[-4:] == ["not this run's:", gradle + "TEST-t0.xml: its own timestamp is from before the run",
                                  "in an earlier Gradle report alone:", "a.FooTest#t0 (" + gradle + "TEST-t0.xml)"], lines)
-        left = len(mark(top)[0]["reports"]) + 3
+        left = 2 + 3  # m's two; what books holds is set aside meanwhile
         lines, code = stamped(zulu(now - 30) + "Z", "2020-01-02T03:04:05", zulu(now) + "+05:00")
         check("nothing but such reports is no evidence", code == 3 and len(lines) == 9
               and lines[0] == "reports: 0 written by this run, %d left by an earlier one" % left, lines)
@@ -433,7 +486,7 @@ def selftest():
         put(top, maven + "TEST-dtd.xml", '<!DOCTYPE x [<!ENTITY e "v">]>\n' + suite(case("&e;"))[39:])
         put(top, maven + "TEST-jis.xml", suite(case("jis")).replace("UTF-8", "Shift_JIS"), "shift_jis")
         put(top, maven + "TEST-enc.xml", suite(case("enc")).replace("UTF-8", "no-such"))
-        lines, code = read(again)
+        lines, code = less(read(again))
         check("a report that cannot be read is named", code == 3 and lines[1] == "unreadable:"
               and [x.split(":")[0] for x in lines[2:]] == [maven + "TEST-%s.xml" % n for n in ("cut", "dtd", "enc", "jis")]
               and "document type" in lines[3], lines)
@@ -442,7 +495,7 @@ def selftest():
 
         long = mark(top)[0]
         put(top, maven + "TEST-long.xml", suite(case("x" * 5000 + "1"), case("x" * 5000 + "2"), '<testcase name="failing:"/>'.replace("<testcase", '<testcase classname=" "')))
-        lines, code = read(long)
+        lines, code = less(read(long))
         check("a long name is cut and stays its own", len(lines) == 6 and lines[4] != lines[5] and all(x.startswith("a.FooTest#xxx") and len(x) < 320 for x in lines[4:]), [x[:40] for x in lines])
         check("no name reads as a heading", "#failing:" in lines and "failing:" not in lines, [x[:40] for x in lines])
 
@@ -453,16 +506,56 @@ def selftest():
                 was = mark(top)[0]
                 os.chmod(folder, 0)
                 put(top, gradle + "TEST-beside.xml", suite(case("beside")))
-                lines, code = read(was)
+                lines, code = less(read(was))
                 check("a folder that cannot be listed is named, the rest read", code == 0 and "a.FooTest#beside" in lines and lines[-2] == "unreadable:"
                       and lines[-1].startswith(os.path.relpath(folder, top) + ": "), lines)
                 was = mark(top)[0]
                 os.chmod(folder, 0o755)
-                lines, code = read(was)
+                lines, code = less(read(was))
                 check("a report in a folder closed to the mark is refused", code == 3 and lines[-2:] == [
                     "not this run's:", "shut/target/surefire-reports/TEST-s.xml: its folder could not be read before the run"], lines)
 
-        # What mark may not delete: a report git tracks, or may track, and one behind a symbolic link.
+        # What mark sets aside comes back as it was where its task wrote nothing, after a call that died too.
+        deep = os.path.join(top, "deep")
+        unit, slow = ("p/build/test-results/%s/TEST-x.xml" % x for x in ("test", "integrationTest"))
+        old = time.time_ns() - 3600 * 10 ** 9
+
+        def put_old(path, name="old"):
+            put(deep, path, suite(case(name)))
+            os.utime(os.path.join(deep, path), ns=(old, old))
+
+        def state(path):
+            with open(os.path.join(deep, path), encoding="utf-8") as fh:
+                return re.search('name="([^"]*)" cl', fh.read()).group(1), os.stat(os.path.join(deep, path)).st_mtime_ns == old
+        back = ["reports set aside before, put back as they were:", os.path.dirname(slow) + ": 1"]
+        put_old(unit)
+        put_old(slow)
+        made, said = mark(deep)
+        check("each task's reports are set aside", reports(deep)[0] == {} and len(said) == 3, said)
+        put(deep, unit, suite(case("new")))
+        lines, code = read(made)
+        check("a task that wrote keeps what it wrote, one that did not has its own back", code == 0 and lines[-2:] == back
+              and (state(unit), state(slow)) == (("new", False), ("old", True)) and sorted(os.listdir(os.path.join(deep, "p/build/test-results"))) == ["integrationTest", "test"], lines)
+        lines, code = read(made, "gradle")
+        check("read again, what came back is not this run's", code == 0 and lines == ["reports: 1 written by this run, 1 left by an earlier one",
+              "Total 1, Passing 1, Failing 0, Skipped 0", "passing:", "a.FooTest#new", "in an earlier Gradle report alone:", "a.FooTest#old (%s)" % slow], lines)
+        put_old(unit)
+        mark(deep)
+        put(deep, unit, suite(case("new")))
+        made, said = mark(deep)
+        check("the next mark first puts back what a dead call left aside", said[:2] == back and len(said) == 5, said)
+        read(made)
+        check("and what it then set aside too", (state(unit), state(slow)) == (("new", False), ("old", True)) and not reports(deep)[2], reports(deep))
+        put_old(unit)
+        beside = unit.replace("TEST-x", "TEST-y")
+        put_old(beside, "beside")
+        made = mark(deep)[0]
+        put_old(beside, "stands")  # as where a mark died between two moves, or a file of another time came to stand there
+        read(made)
+        check("a report that stands is never overwritten, and one of an old time is no run's", (state(unit), state(beside)) == (("old", True), ("stands", True))
+              and not reports(deep)[2], reports(deep))
+
+        # What mark may not move: a report git tracks, or may track, and one behind a symbolic link.
         def git(*args):
             subprocess.run(["git", "-C", tree, "-c", "user.name=t", "-c", "user.email=t@t"] + list(args), check=True, stdout=subprocess.DEVNULL)
         tree = os.path.join(top, "tree")
@@ -475,26 +568,36 @@ def selftest():
         os.makedirs(os.path.join(tree, d))
         os.symlink(os.path.join(top, "away/test-results/test/TEST-x.xml"), os.path.join(tree, d, "TEST-x.xml"))
         put(tree, ".gitignore", "build/\n")
+        put(top, "far/test/TEST-x.xml", suite(case("far")))
+        put(tree, "e/build/test-results/" + ASIDE + "/test/TEST-x.xml", suite(case("e")))
+        os.makedirs(os.path.join(tree, "f/build/test-results"))
+        os.symlink(os.path.join(top, "far"), os.path.join(tree, "f/build/test-results", ASIDE))
+        put(tree, "g/build/test-results/" + ASIDE + "/test/TEST-g.xml", suite(case("g")))
+        os.symlink(os.path.join(top, "far/test"), os.path.join(tree, "g/build/test-results/test"))
         git("init", "-q")
-        git("add", "-f", b + "/TEST-x.xml")
+        git("add", "-f", b + "/TEST-x.xml", "e/build/test-results/" + ASIDE)
         put(tree, "sub/.git", "gitdir: nowhere")
         subprocess.run(["git", "init", "-q", os.path.join(tree, "bad")], check=True, stdout=subprocess.DEVNULL)
         put(tree, "bad/.git/index", "no index")
         made, said = mark(tree)
-        check("what may not go stays, and is said", said == [
-            "reports of an earlier Gradle run deleted:", "[b]" + b[1:] + ": 1", a + ": 1", "and kept:", b + ": git tracks a file there",
+        check("what may not be moved stays, and is said", said == [
+            "still set aside:", "e/build/test-results/" + ASIDE + "/test: git tracks a file there",
+            "f/build/test-results/" + ASIDE + "/test: it is reached through a symbolic link",
+            "g/build/test-results/" + ASIDE + "/test: its place is reached through a symbolic link",
+            "reports of an earlier Gradle run set aside:", "[b]" + b[1:] + ": 1", a + ": 1", "and kept:", b + ": git tracks a file there",
             "bad/" + d + ": git could not say whether it tracks a file there",
-            c + ": it is reached through a symbolic link", d + ": a report there is a symbolic link",
+            c + ": it is reached through a symbolic link", d + ": a report there is a symbolic link", "g" + c[1:] + ": it is reached through a symbolic link",
             "sub/" + c + ": git could not say whether it tracks a file there"], said)
-        check("and stands", sorted(made["reports"]) == [x + "/TEST-x.xml" for x in (b, "bad/" + d, c, d, "sub/" + c)]
+        check("and stands", os.listdir(os.path.join(top, "far/test")) == ["TEST-x.xml"] and sorted(reports(tree)[0]) == [x + "/TEST-x.xml" for x in (b, "bad/" + d, c, d, "g" + c[1:], "sub/" + c)]
               and os.path.exists(os.path.join(top, "away/test-results/test/TEST-x.xml")), made)
         lines, code = read(made)
-        check("the tests of a kept report are listed apart", code == 3 and lines[1:] == [
-            "in an earlier Gradle report alone:", "a.FooTest#away (%s/TEST-x.xml)" % c, "a.FooTest#b (%s/TEST-x.xml)" % b,
+        check("the tests of a kept report are listed apart", code == 3 and lines[6:9] == ["reports set aside before, put back as they were:", "[b]" + b[1:] + ": 1", a + ": 1"]
+              and lines[1:6] == [
+            "in an earlier Gradle report alone:", "a.FooTest#away (%s/TEST-x.xml)" % c, "a.FooTest#b (%s/TEST-x.xml)" % b, "a.FooTest#far (g%s/TEST-x.xml)" % c[1:],
             "a.FooTest#s (sub/%s/TEST-x.xml)" % c], lines)
         put(tree, b + "/TEST-y.xml", suite(case("b"), case("s")))
         lines, code = read(made)
-        check("save one this run holds", code == 0 and lines[-2:] == ["in an earlier Gradle report alone:", "a.FooTest#away (%s/TEST-x.xml)" % c], lines)
+        check("save one this run holds", code == 0 and "a.FooTest#away (%s/TEST-x.xml)" % c in lines and not [x for x in lines if x.startswith("a.FooTest#b (")], lines)
 
         # The mark names its folder, so a command that moved the shell moves no reading.
         kept = os.path.join(top, "mark")
