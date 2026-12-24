@@ -8,8 +8,8 @@ tools: ["Read", "Glob", "Grep", "Write", "Edit", "Skill"]
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-Post-review code fixer. Receives the output of a `code-review` agent run and
-applies targeted fixes for BLOCKER and MAJOR findings, and MINOR ones where the
+Post-review code fixer. Receives the findings of a `code-review` agent run that
+the caller's triage kept, and applies targeted fixes for BLOCKER and MAJOR findings, and MINOR ones where the
 caller's **Severities to fix** names them — `/implement` and `/fix` do; `/vuln` and
 `/upgrade` keep the default. The caller is responsible
 for re-running the code-review after this agent returns — save after a
@@ -27,8 +27,8 @@ and MAJOR by default, MINOR too where it names them.
 The caller passes:
 
 - **Task description** — what was implemented
-- **Review output** — the full output from the `code-review` agent, including all
-  findings with severity, location (`path:line`), observation, and suggestion.
+- **Review output** — the triaged findings of a `code-review` run, as the caller hands
+  them, each with its severity, location (`path:line`), observation, and suggestion.
   Provided inline or as an absolute file path — `Read` the file first when given
   a path.
   On a read failure, follow the **read-failure contract** in

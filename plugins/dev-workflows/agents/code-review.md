@@ -263,9 +263,10 @@ full review.
     Severity:
     - `contradicts` (the code does the opposite of a requirement) → `BLOCKER`.
     - `missing` with **no** recorded deferral → `MAJOR`.
-    - `missing` **with** a recorded deferral (named in the plan's `Out of
-      scope`, or an explicit deferral note in the brief) → `MINOR` flagged note.
-    - `partial` → `MINOR`.
+    - `missing` or `partial` **with** a recorded deferral (named in the plan's
+      `Out of scope`, or an explicit deferral note in the brief) → `MINOR`
+      flagged note.
+    - `partial` with **no** recorded deferral → `MINOR`.
     - `exceeds` → `MINOR`; `MAJOR` where it builds something the
       specification's, the plan's or the design's `Out of scope` names. Never
       escalated: no caller writes it onto the spec, and a `MAJOR` one goes
@@ -342,8 +343,10 @@ Return this exact shape (no chatter, no preamble):
 
 #### Spec/design conformance (only if applicable_spec provided)
 - Coverage: [N satisfied (K already present) / M missing / P partial / C contradicts / X exceeds]
-- [severity] `[ACxx]` - [missing | partial | contradicts] - [what the code
-  does vs. what the requirement demands]
+- [severity] `[ACxx]` `path:line` - [missing | partial | contradicts, then
+  ", flagged note" where it is one] - [what the code does vs. what the
+  requirement demands; for `missing`, the path is the file the behaviour
+  belongs in]
 - [severity] `path:line` - exceeds - [what the change adds that no in-scope
   requirement or plan step asks for]
 - _or_ "no findings — all in-scope requirements satisfied"
