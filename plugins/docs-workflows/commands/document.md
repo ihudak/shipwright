@@ -493,9 +493,9 @@ Ask about:
 - **Output filename / sub-path under the resolved `docs_repo_path`** (Phase 0) (default: `<KEY>-<slug>.md`; the `doc-location-finder` in Phase 5.5 may override this per target).
 - **Repo refresh policy**:
   ```
-  choices: ["fetch only (Recommended)", "fetch + pull default branch", "no refresh — resolve refs from local objects only; a ref not yet fetched will not resolve"]
+  choices: ["fetch only (Recommended)", "fetch, switch each clone to its default branch and pull it", "no refresh — resolve refs from local objects only; a ref not yet fetched will not resolve"]
   ```
-  The `fetch only` default matches the `diff-summarizer` default (`refresh.fetch: true, refresh.pull: false`) — the diffs of refs the implementation record already named don't need the current branch tip, and pulling risks moving HEAD away from the commit we want to reach. Under `fetch + pull default branch`, `docs_repo_path` is still not pulled where it is one of the repositories diff-summarised (Phase 5's dispatch): this run writes there — on a run whose Phase 6.2 step 5 cuts the docs branch from the base, Phase 6.2 step 1 updates that base first; an inline-profiling run's HEAD must stay on `profile_branch`; and a run with no branch writes where HEAD stands.
+  The `fetch only` default matches the `diff-summarizer` default (`refresh.fetch: true, refresh.pull: false`) — the diffs of refs the implementation record already named don't need the current branch tip, and pulling risks moving HEAD away from the commit we want to reach. The second option's `description` says that each clone is left on its default branch, and that the report names the branch it was on. Under it, `docs_repo_path` is still not pulled where it is one of the repositories diff-summarised (Phase 5's dispatch): this run writes there — on a run whose Phase 6.2 step 5 cuts the docs branch from the base, Phase 6.2 step 1 updates that base first; an inline-profiling run's HEAD must stay on `profile_branch`; and a run with no branch writes where HEAD stands.
 - **Repos search base (`$REPOS_PATH`) — resolved, never asked.** Phase 2's plan shows it on its `Repos:` line. **The repositories question is put in Phase 0 step 3a on a run whose record holds no block, and otherwise here — never in both.** On a run whose record holds no block (`record_blocks`, Phase 0 step 1), step 3a has already resolved `$REPOS_PATH` as this bullet resolves it, and put the repositories question there wherever no entry was an existing directory: take `$REPOS_PATH` as that step left it, with its answer (`repos_answer`), and ask nothing here. On a run whose record holds a block, resolve `${REPOS_PATH:-/workspace}` here (the container mounts every repo under `/workspace`; a single directory or a colon-separated list) and record it as `$REPOS_PATH`; **only where no entry is an existing directory**, put the repositories question, naming `REPOS_PATH`, per the `Required path environment variable unset` rule in `workflows-core:escalation-rules` — with this command's own way on without code beside it, and no option marked, since whether the code is reachable is the operator's to know:
   ```
   choices: ["Set REPOS_PATH (you'll be prompted for the path)", "Proceed without the repos — PRD-only for every repo", "Cancel"]
@@ -834,13 +834,15 @@ Spawn `diff-summarizer` instances in **batches of up to 4 concurrent agents** pe
 
 **Rationale:** Claude Code's practical parallel-subagent limit is ~4–5; going above that causes silent serialisation or rate-limiting. Capping at 4 makes runtime deterministic.
 
+**Where a dispatch below sets `refresh.pull`**, first record what its clone stands on, since the agent leaves it on its default branch: `git -c safe.bareRepository=explicit -C '<repo_path>' branch --show-current`, or, where that prints nothing or a name outside `workflows-core:read-only-repos` §3's *Branch names* class, the commit `rev-parse HEAD` prints there. Phase 9's `### Repos analysed` names it, with `git -C '<repo_path>' switch '<branch>'`, or `switch --detach '<commit>'`, which goes back.
+
 For each repo, in the same Agent message:
 
 → Agent (subagent_type: "docs-workflows:diff-summarizer", model: `<detection_model — §9 / §2.1 Sonnet chain; under §10, run_flags.enforced_model>`):
   > "Summarise this repo's recorded refs for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 4>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster" — left out for a path the person named>
   > refs:        [ ... the {branch_from, branch_to, title} elements Phase 3 built for this repo from `implementation.md` and the commit scan (and, when focus_key is set, restricted to focus_items) ... ]
   > context:    |
   >   [1–2 sentences: PRD goal + themes relevant to this repo]
@@ -852,7 +854,7 @@ For each repo, in the same Agent message:
   >   [`HEAD`, the ref that scan read, only where the scan's latest result's `docs.rule` is `paths`, this repo_path is among its `docs.clones`, compared by `realpath`, and the `repos[]` entry for that clone has no `error`, whether or not `docs_only_shas` is given; omit the field everywhere else]
   > refresh:
   >   fetch: [false if Phase 1 chose 'no refresh'; true otherwise]
-  >   pull:  [true if Phase 1 chose 'fetch + pull default branch' and this repo_path is not docs_repo_path, the two compared by `realpath`; false otherwise — this run writes in the documentation-holding repository: on a run whose Phase 6.2 step 5 cuts the docs branch from its base, Phase 6.2 step 1 updates that base first, an inline-profiling run's HEAD must stay on profile_branch, and a run with no branch writes where HEAD stands]"
+  >   pull:  [true if Phase 1 chose 'fetch, switch each clone to its default branch and pull it' and this repo_path is not docs_repo_path, the two compared by `realpath`; false otherwise — this run writes in the documentation-holding repository: on a run whose Phase 6.2 step 5 cuts the docs branch from its base, Phase 6.2 step 1 updates that base first, an inline-profiling run's HEAD must stay on profile_branch, and a run with no branch writes where HEAD stands]"
 
 After the batch returns, handle each per-repo status:
 
@@ -862,14 +864,15 @@ After the batch returns, handle each per-repo status:
   ```
   choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]
   ```
-- `REFRESH_BLOCKED` — escalate, the question's own text naming the repository and giving the reason in `prep.refresh_note`, with each file it says stands in the way, for the person to move before that repository is refreshed:
+- `REFRESH_BLOCKED` — escalate per the `Refresh blocked` rule in `workflows-core:escalation-rules`, which says what each choice does, the question's own text naming the repository and giving the reason in `prep.refresh_note`, with each file it says stands in the way, for the person to move before that repository is refreshed:
   ```
   choices: ["Continue with current local state", "Skip this repo", "Cancel"]
   ```
+  *Skip this repo*, here or on `DIRTY_TREE`, records that repository's refs `unresolved — skipped at your answer`, as Phase 4's *Proceed without them* does.
 - `prep.read_only: true` — not a failure. The scan ran at `prep.scanned_ref`. Escalate per the `Read-only mount — ref stale or diverged` rule in `workflows-core:escalation-rules` **only** when `prep.ref_committed_at` is more than 14 days old or `prep.head_divergence.ahead > 0`; otherwise proceed silently and cite evidence at `prep.scanned_ref`.
 - `NO_PRS_RESOLVED` — the agent's own declared return status, whatever the elements were called; record all that repo's refs as unresolved and continue.
 
-After every batch completes, if **the run holds at least one ref — one a record entry gave, or one built from the scan's latest result — and every ref across every repo** is unresolved — a ref Phase 4's *Proceed without them* recorded `unresolved`, out of scope, still one the run holds — present a single aggregate gate (not per-ref) — save where the repositories question took *Proceed without the repos*, which already chose PRD-only content, and no base named at Phase 2's *Revise plan* undid it: there, put no gate and go on as its first option does:
+After every batch completes, if **the run holds at least one ref — one a record entry gave, or one built from the scan's latest result — and every ref across every repo** is unresolved — a ref that Phase 4's *Proceed without them*, or *Skip this repo* above, recorded `unresolved` still one the run holds — present a single aggregate gate (not per-ref) — save where the repositories question took *Proceed without the repos*, which already chose PRD-only content, and no base named at Phase 2's *Revise plan* undid it: there, put no gate and go on as its first option does:
 ```
 choices: ["Proceed with PRD-only content (Recommended — writer/planner draw from the folder read output; final report notes missing diff content)", "Cancel"]
 ```
