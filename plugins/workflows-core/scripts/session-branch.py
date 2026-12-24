@@ -313,9 +313,26 @@ _NAMES_COMMAND = (
     re.compile(r"(waitpid for )(.*)( failed)", re.DOTALL),
     re.compile(r"(waitpid is confused \()(.*)(\))", re.DOTALL),
 )
-# The shell's own line about a command git had it run: it opens with that command, whole. Where a filter's program is
-# missing, an older git, 2.43 among them, says nothing else that names the filter.
-_SHELL_LINE = re.compile(r"^(?!(?:fatal|error|warning|hint|remote): )(.+?): (?:line )?\d+: ", re.MULTILINE)
+# The shell's own line about a command git had it run: it opens with that command, whole, over as many lines as it has.
+# Where a filter's program is missing, an older git, 2.43 among them, says nothing else that names the filter.
+_GITS = r"(?:fatal|error|warning|hint|remote): "
+_SHELL_LINE = re.compile(r"^(?!%s)(.*?): (?:line )?\d+: " % _GITS, re.MULTILINE)
+# A hook's path stands there in place of a command, and what a hook says is its author's to show.
+_HOOKS = ("applypatch-msg", "commit-msg", "post-applypatch", "post-checkout", "post-commit", "post-index-change", "post-merge",
+          "post-rewrite", "pre-applypatch", "pre-commit", "pre-merge-commit", "pre-push", "pre-rebase", "prepare-commit-msg",
+          "reference-transaction")
+
+
+def _names_command(text):
+    """Whether a line of <text> is the shell's about a command (_SHELL_LINE). Not one that opens with a hook's path, nor,
+    where nothing but git's words stands ahead of it, with one plain word or a file's path. With other lines ahead of it
+    the command may be those lines too, its last a plain word, as fi or done."""
+    for m in _SHELL_LINE.finditer(text):
+        ahead = text[:m.start()].rstrip("\n").rpartition("\n")[2]
+        alone = m.start() == 0 or re.match(_GITS, ahead)
+        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r"[\w./+-]+", m[1]) or os.path.isfile(m[1]))):
+            return True
+    return False
 
 
 def without_commands(text):
@@ -323,16 +340,12 @@ def without_commands(text):
     of git's own messages, each of which opens with fatal:, error:, warning: or hint: at a line's start, the command one
     names goes (_NAMES_COMMAND), over the lines it runs, save a name that is one plain word, as gpg or ssh; and what else
     stands between two of them, or ahead of the first, goes whole, the shell's line that names the command among it. That
-    line alone (_SHELL_LINE) says that a command is named too, save where it opens with one plain word or a file's path, as
-    a hook's own does."""
-    def plain(name):
-        return re.fullmatch(r"[\w./+-]+", name)
-
+    line alone says that a command is named too (_names_command)."""
     def masked(m):
-        return m[1] + (m[2] if plain(m[2]) and "filter" not in m[1] else "'...'") + m[3]
+        return m[1] + (m[2] if re.fullmatch(r"[\w./+-]+", m[2]) and "filter" not in m[1] else "'...'") + m[3]
 
     if not re.search(r"(?:clean|smudge) filter '", text) and not any(shape.search(text) for shape in _NAMES_COMMAND) \
-            and all(plain(m[1]) or os.path.isfile(m[1]) for m in _SHELL_LINE.finditer(text)):
+            and not _names_command(text):
         return text
     out = []
     for said in re.split(r"^(?=(?:fatal|error|warning|hint): )", text, flags=re.MULTILINE)[1:]:

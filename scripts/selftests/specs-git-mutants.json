@@ -4491,7 +4491,7 @@
     "id": "i_filter_shell_line",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            and all(plain(m[1]) or os.path.isfile(m[1]) for m in _SHELL_LINE.finditer(text)):",
+    "old": "            and not _names_command(text):",
     "new": "            and True:",
     "fails": "i_filter_killed_words:"
   },
@@ -4499,8 +4499,16 @@
     "id": "i_filter_shell_line_hook",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            and all(plain(m[1]) or os.path.isfile(m[1]) for m in _SHELL_LINE.finditer(text)):",
-    "new": "            and not _SHELL_LINE.search(text):",
+    "old": "        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
+    "new": "        if not (alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
+    "fails": "i_filter_killed_words:"
+  },
+  {
+    "id": "i_filter_shell_line_ahead",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        alone = m.start() == 0 or re.match(_GITS, ahead)",
+    "new": "        alone = True",
     "fails": "i_filter_killed_words:"
   }
 ]

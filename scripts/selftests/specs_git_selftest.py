@@ -31307,7 +31307,10 @@ exit 3
                            ("enc -k x: line 1: enc: command not found\nfatal: the remote end hung up unexpectedly\n",
                             "fatal: the remote end hung up unexpectedly"), ("enc -k x: 1: enc: not found\n", ""),
                            ("exit 1\n: enc -k x: line 2: enc: command not found\nfatal: no\n", "fatal: no"),
-                           (".git/hooks/pre-commit: line 3: lint: command not found\n",) * 2,
+                           ("if x; then enc -k x\nfi: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("enc -k x\n: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("fatal: a\nk=x\n/bin/enc: 2: enc: not found\nfatal: b\n", "fatal: a\nfatal: b"),
+                           ("Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n",) * 2,
                            (me + ": 3: x\n",) * 2):
             check(sb.quoted(text) == want.strip(), "i_filter_killed_words: %r, not %r" % (sb.quoted(text), want))
 
