@@ -448,11 +448,10 @@ cannot review, and they will not tell you that — they will review it anyway, b
    written by `/product-workflows:create-prd` for a customer-authority gap came from PRD authoring
    and from no round (`product-workflows:decision-register-format` §7), so there is no
    `interview/round-<N>.md` it could ever name. Requiring one would demand a file no command writes
-   and make every slice holding such a record permanently unpackageable. **Two record shapes legitimately omit the
-   field and no others**: that `[AS#n]`, and a `[CD#n]` answering it, which `/product-workflows:brd-reconcile`
-   writes with no round for the same reason (`product-workflows:decision-register-format` §1). A
-   `[VD#n]` without one is still a malformed record, and so is any record from a round that omits
-   it. Deriving from `[VD#n]` alone leaves the hole open rather than closing it: a round that
+   and make every slice holding such a record permanently unpackageable. **The records that
+   legitimately omit the field are the ones `product-workflows:decision-register-format` §1's `round`
+   row names, and no others**: that `[AS#n]` among them. A `[VD#n]` without one is still a malformed
+   record, and so is any record from a round that omits it. Deriving from `[VD#n]` alone leaves the hole open rather than closing it: a round that
    produced only assumptions and `[C]` questions names no `[VD#n]`, and deriving from the register
    alone leaves the same hole one source further out — a round of held `[C]` questions names no
    record at all, so its derived set is empty and the gate passes without checking a thing. The `[C]`
@@ -590,9 +589,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
 7a. **Ask before shipping a code-defect log a reconciliation flagged.** Only where the folder holds
    `code-defect-log.md`. A reconciliation of any slice under the parent, or of a slice under another
    parent that this slice's `depends-on:` names, can find one of this log's
-   entries stale and send it to a human — it may write no field of an entry — and that flag reaches
+   entries stale, and this slice's own can find the customer's review disputing one. Either sends the
+   entry to a human — a reconciliation may write no field of one — and that flag reaches
    the operator only through `/product-workflows:brd-interview`, which puts it in a round. A package
-   built over an unanswered one ships the customer a disposition another slice's decision has moved.
+   built over an unanswered one ships the customer a disposition another slice's decision has moved, or one
+   they have disputed.
    Read the flags as `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7 states them —
    the one statement of what flags an entry and what answers it, which `/brd-interview` reads too —
    from every reconciliation record of every source slice §7 names — every slice under the parent,
@@ -1551,7 +1552,7 @@ identifier and writes nothing into the interview's question set**: tagging a que
 `/brd-interview`'s discipline, and a package that raised `[C]` questions of its own would put a
 question to the customer that never went through the tag test — the failure `interview-tagging.md`
 §2 exists to prevent, arriving one command later. The escalated finding travels under its `[SR#n]`,
-and the answer comes back in the review's section 7 like any other.
+and the answer comes back in the review's section 7, as a question's does.
 
 **Each held `[C]` entry is rendered with what the customer needs to answer it and to cite it**: the
 question as it will be put; its round and position, which the review's section 7 cites it by, as

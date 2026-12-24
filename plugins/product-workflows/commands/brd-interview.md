@@ -689,7 +689,7 @@ and nothing downstream can tell the difference afterwards.
    this BRD declares it depends on, and records what it found in that slice's record, not in this
    one's (`commands/brd-reconcile.md`, *The stale cross-reference sweep* and *Write the
    reconciliation record*): it is how the *Put each `[V]` to the operator* phase learns which entries
-   a sweep flagged `needs-a-human`. A `depends-on:` key that resolves `absent` or `invalid` is
+   a reconciliation flagged `needs-a-human`. A `depends-on:` key that resolves `absent` or `invalid` is
    reported now, by key, as adding no record; one that resolves `ambiguous` stops the run with
    `resolve-address`'s own stop, naming every match (§7), and one that resolves `misnamed` with its
    stop on a folder's name, naming none. A record that exists and cannot be read is
@@ -2858,19 +2858,19 @@ carries `conditional` on a `blocked_on` this round has settled, or is **flagged*
 disposition it carries — put its disposition to the operator once, against the same five values
 `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §4 fixes for a first raise.
 
-**An entry is flagged where a reconciliation's stale cross-reference sweep sent it to a human and
-no round record has answered that flag**, as `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md`
-§7 states — the one statement of both, which `/product-workflows:brd-package`'s flag gate reads
+**An entry is flagged where a reconciliation sent it to a human and no round record has answered
+that flag**, as `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7 states — the one statement of both, which `/product-workflows:brd-package`'s flag gate reads
 too. The records it reads are the ones *Resolve inputs and gate the grounded BRD*, step 9, read:
 every reconciliation record of every source slice — every slice under the parent, this one
 included, and each slice a key of this BRD's `depends-on:` resolves to — and this BRD's counted round
 records, each record named as step 9 says. A hit on this log whose `<entry>` names no id the log holds is
 reported with its record, and nothing is put on it (§7).
 
-**This is the carry-forward that keeps such a hit from living only in a report**: the case it exists for
-is a `conditional` entry whose `blocked_on` another BRD's reconciliation settled, which neither
-test before it sees. It carries the finding, never a correction: the operator answers with a
-disposition, the current one among the five, so keeping it is an answer like any other. An
+**This is the carry-forward that keeps such a hit from living only in a report**: the cases it exists
+for are a `conditional` entry whose `blocked_on` another BRD's reconciliation settled and an entry
+the customer's review disputes, neither of which the two tests before it look for. It carries the
+finding, never a correction: the operator answers with a disposition, the current one among the
+five, so keeping it is an answer like any other. An
 unanswered flag is itself a change that makes a round askable (*Resolve the round*, the *Every round
 is closed* branch), so a run that finds every round closed opens one for it rather than reporting it
 as waiting; its flag stays unanswered until a round record names it.
