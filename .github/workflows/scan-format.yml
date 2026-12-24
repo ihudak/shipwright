@@ -54,7 +54,7 @@ jobs:
           git clone --quiet --depth 1 --filter=blob:none --sparse \
             https://github.com/anthropics/claude-plugins-official.git "$RUNNER_TEMP/market"
           git -C "$RUNNER_TEMP/market" sparse-checkout set plugins/claude-security
-          python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' \
+          python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("version", "unknown"))' \
             "$RUNNER_TEMP/market/plugins/claude-security/.claude-plugin/plugin.json" \
             | tee "$RUNNER_TEMP/out/version.txt"
 

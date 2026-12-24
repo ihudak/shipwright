@@ -36,7 +36,9 @@ time, and has it write the report of 0.13.1 and forms that differ from it.
 """
 
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -200,9 +202,15 @@ if CHANGE == "line":
 if CHANGE == "severity":
     f["severity"] = "SEVERE"
 name = {"scan": "scan.full", "changes": "scan.changes"}[meta["mode"]]
+if CHANGE == "modes-swapped":
+    name = {"scan.full": "scan.changes", "scan.changes": "scan.full"}[name]
+if CHANGE == "shifted":
+    f.update(line=f["line"] + 1, cwe_id="CWE-79", title="another")
 stamp = {"scan_id": "7ae9d381-2dca-49ca-817f-b00dfdd5cbde", "mode": "review" if CHANGE == "mode" else name,
          "generated_at": "2026-01-01T00:00:00+00:00", "scope": [], "scan_prefix": "", "effort": meta["effort"],
          "revision": {"commit": head, "dirty": False}, "verification": {"status": "unverified"}}
+if CHANGE == "revision":
+    stamp["revision"]["dirty"], stamp["effort"] = True, "medium"
 if CHANGE == "stamp":
     stamp["commit"] = stamp.pop("revision")["commit"]
 with open(os.path.join(out, "CLAUDE-SECURITY-REVISION-%%s.json" %% head[:12]), "w") as fh:
@@ -214,7 +222,10 @@ with open(os.path.join(out, "CLAUDE-SECURITY-RESULTS.jsonl"), "w", encoding="utf
 CASES = (("", ""), ("mode", "the stamp's mode is 'review'"), ("file", "the finding's path reads as"),
          ("line", "register.py refuses the report"), ("severity", "register.py refuses the report"),
          ("stamp", "register.py refuses the report"), ("id-version", "is not made as register.py makes one again"),
-         ("id-hash", "is not made as register.py makes one again"), ("left-out", "0 findings read"), ("refuses", None))
+         ("id-hash", "is not made as register.py makes one again"), ("left-out", "0 findings read"),
+         ("modes-swapped", "the stamp's mode is"), ("shifted", "the finding's line reads as"),
+         ("shifted", "the finding's cwe reads as"), ("shifted", "the finding's title reads as"),
+         ("revision", "its dirty reads as"), ("revision", "its effort reads as"), ("refuses", None))
 
 
 def selftest():
@@ -229,6 +240,11 @@ def selftest():
                 got = check(tmp)
             except Unrunnable as e:
                 got = e
+            if change in ("", "mode", "refuses"):  # what the workflow reads: the exit
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = main(["--plugin", tmp])
+                if code != {"": 0, "mode": 1, "refuses": 2}[change]:
+                    got = "exit %s, read as %s" % (code, got)
         if want is None:
             ok = isinstance(got, Unrunnable) and "render_report.py" in str(got)
         elif want == "":

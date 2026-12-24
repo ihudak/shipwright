@@ -4404,14 +4404,15 @@ def case_walk_new_no_hard_link(tmp):
 
     def new(wid, link):
         return _with("link", link, lambda: _wcall("walk-new", top, "--from", src, wid=wid), module=os)
-    for k, code in enumerate(sorted(NO_HARD_LINK), 1):
-        wid = "U-00%d" % k
+    codes = ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV")  # by name, never by the set under test
+    for k, name in enumerate(codes, 1):
+        wid, code = "U-00%d" % k, getattr(errno, name)
         got, out, err = new(wid, _link_raising(code))
-        _eq((got, err), (0, ""), errno.errorcode[code])
+        _eq((got, err), (0, ""), name)
         _eq(_obj(out), {"created": True, "steps": [1, 2, 3]})
         _eq(_wget(top, wid).decode("utf-8"), NEW_TEXT.replace("U-001", wid, 1), "the canonical file")
         _eq(_obj(new(wid, _link_raising(code))[1]), {"refused": "exists", "line": None, "reason": None})
-    names = ["U-00%d.yml" % k for k in range(1, len(NO_HARD_LINK) + 1)]
+    names = ["U-00%d.yml" % k for k in range(1, len(codes) + 1)]
     _eq(sorted(os.listdir(folder)), names, "no file left beside them")
 
     def place():
@@ -8580,7 +8581,8 @@ def _place_in(top, rel, copy, state, link=None):
 def case_image_place_link_fallback(tmp):
     """place puts a new image at its path, making the folders on the way: linked there, or, where the file system
     makes no hard link, created there exclusively instead. Exit 0, the copy's bytes at the path, nothing left beside it.
-    A file another hand placed before the create stands, exit 1; and a link failing otherwise places nothing, exit 1."""
+    A file another hand placed before the create stands, exit 1; and a link failing otherwise places nothing, exit 1, nor
+    does a create that cannot be finished, the disk full: the half-written image is removed."""
     copy = os.path.join(tmp, "img-1")
     with open(copy, "wb") as fh:
         fh.write(b"\x89PNG\r\n\x1a\n" * 9000)  # more than one block
@@ -8600,6 +8602,16 @@ def case_image_place_link_fallback(tmp):
     _eq((_bytes_of(theirs), sorted(os.listdir(folder))), (b"theirs", ["a.png", "b.png"]), "it stands")
     _eq(_place_in(top, "docs/assets/U-1/c.png", copy, "absent", _link_raising(errno.EIO)), 1, "a link failing otherwise")
     _eq(sorted(os.listdir(folder)), ["a.png", "b.png"], "nothing placed")
+    real, calls = os.fsync, []
+
+    def full(fd):
+        calls.append(fd)
+        if len(calls) == 2:  # the first is the file made beside the path, the second the image created at it
+            raise OSError(errno.ENOSPC, "no space")
+        return real(fd)
+    _eq(_with("fsync", full, lambda: _place_in(top, "docs/assets/U-1/d.png", copy, "absent", _link_raising(errno.EPERM)),
+              module=os), 1, "the create not finished")
+    _eq((len(calls), sorted(os.listdir(folder))), (2, ["a.png", "b.png"]), "no half-written image left")
 
 
 def _save_left(folder):
@@ -14847,7 +14859,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_record_escapes, case_walk_record_markup_is_text, case_walk_record_replaces_block_result,
          case_walk_record_multiline_refused, case_walk_record_missing_observed_refused,
          case_walk_record_note_on_confirmed_refused, case_walk_record_step_absent, case_walk_new_canonical,
-         case_walk_new_from_refused, case_walk_append_after_last, case_walk_append_no_steps,
+         case_walk_new_no_hard_link, case_walk_new_from_refused, case_walk_append_after_last, case_walk_append_no_steps,
          case_walk_symlink_refused, case_walk_bad_args, case_walk_changed_while_reading,
          case_walk_changed_after_write, case_walk_counts, case_id_class_matches_walkthrough_flag,
          case_id_class_bad_args, case_walk_stamp_page_bounded, case_walk_flow_duplicate_key_out,
@@ -14878,7 +14890,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_check_no_image_unchanged, case_walk_new_from_record, case_walk_new_record_step_refused,
          case_walk_new_record_absent, case_walk_new_record_out_of_form, case_walk_new_unchanged_without_new_keys,
          case_walk_ec_captured_example_in_shape, case_walk_capture_keys_pinned, case_capture_image_path_pinned,
-         case_image_save_writes, case_image_save_refuses_existing, case_image_save_refuses_moved_folder,
+         case_image_place_link_fallback, case_image_save_writes, case_image_save_refuses_existing, case_image_save_refuses_moved_folder,
          case_image_save_hash_mismatch, case_image_save_link_fallback,
          case_capture_reader_draft_held, case_capture_reader_check_held, case_capture_reader_text_class,
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
