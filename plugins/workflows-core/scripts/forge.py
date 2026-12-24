@@ -106,6 +106,24 @@ def _core():
     return mod
 
 
+# What git prints on failing: its own messages, a ref it could not push, and, under one of them, a file's name on a tab and
+# the sentences that end a refusal.
+_GITS = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t|Please |and the repository exists|Aborting$")
+# Two messages that name a command of the user's, beside those that session-branch.py's without_commands knows.
+_NAMED = re.compile(r"((?:credential helper|askpass response from) )'[^\n]*'")
+
+
+def git_said(core, raw):
+    """Why git failed, out of what it printed (bytes or text), on one line: from its first fatal:, error: or refused ref on,
+    "" where it said nothing. Only git's own words, since a shell that cannot run a command, a hook and a helper print what
+    they like beside them, a command line with a password on it among it; and git's without the commands they name, a
+    credential stripped, and only then cut."""
+    text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
+    lines = [x for x in _NAMED.sub(r"\1'...'", core.sb.without_commands(text)).splitlines() if _GITS.match(x)]
+    first = next((n for n, x in enumerate(lines) if x.lstrip().startswith(("fatal:", "error:", "! ["))), len(lines))
+    return " ".join(" ".join(core.redact_text("\n".join(lines[first:])).split())[:500].split())
+
+
 def _line(raw, *starts):
     """The first line of what git or a server printed that opens with one of <starts>, else its first line, else None: as
     data, no credential in it, on one line."""
@@ -407,7 +425,7 @@ def push_request(root, branch, target, title, body_file, draft=False):
     if code:
         lines = said.splitlines()
         return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
-                    or _line(said, "!", "error:", "fatal:") or "git exited %d" % code)
+                    or git_said(core, said)[:SHORT] or "git exited %d" % code)
     return dict(out, pushed=True, **{k: v for k, v in answer(root, p, said, at).items()})
 
 

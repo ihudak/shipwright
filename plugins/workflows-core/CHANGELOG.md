@@ -31,6 +31,7 @@ With `dev-workflows` 4.78.0, `docs-workflows` 1.60.0, `product-workflows` 3.108.
 ### Changed
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
+- **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
 
 ## [1.134.1] — 2026-12-24
 
