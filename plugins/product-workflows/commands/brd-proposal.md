@@ -170,12 +170,11 @@ not work: a flag is a token, so `--redo` would arrive as the address.
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here.
 
-5. **Note whether this run is a revision**, last: whether `proposal.md` already exists in the
-   resolved folder. Where it does, Phase 6 treats it as the anchor (§8),
-   Phase 8 archives it (§2), and §4's section 23 renders (§12). **A `proposal-brief.md` standing
-   without a `proposal.md` makes no revision** — the anchor, the proposal archive and the changelog
-   all need a prior proposal — and is archived by Phase 9, as any prior brief is, only where this run
-   renders one.
+5. **Note whether `proposal.md` already exists in the resolved folder**, last. Phase 2 says whether that
+   umbrella is current, and Phase 6 settles what this run revises: it, the default branch's copy, or
+   neither. **A `proposal-brief.md` where neither holds a `proposal.md` makes no revision** — the anchor,
+   the proposal archive and the changelog all need a prior proposal — and is archived by Phase 9, as any
+   prior brief is, only where this run renders one.
 
 **Nothing gates on `prd.md`, `ard.md` or `specification.md` here, and there is nothing at this
 altitude for such a gate to find**: a `BRD-` container holds none of the three — they are authored in
@@ -422,19 +421,34 @@ BRD_PROPOSAL_NO_SLICES: <BRD-KEY> at <path> has no slices — nothing has been c
   Carve them first: /product-workflows:brd-split <BRD-KEY> "<how to cut it>"
 ```
 
-**Then say whether the umbrella on disk is current** — only where the resolved folder already holds a
-`proposal.md`; a first run has no umbrella to ask about (§15.5):
+**Then say whether the umbrella is current** (§15.5) — the copy on disk, or, where the folder holds none,
+the one `<default-ref>` holds, `--working-copy` then left out. Where the folder holds none, and that call
+prints `no-record` with no `working_copy` or the specs tree is no git repository, there is no umbrella to
+ask about, and the run goes on into the walk:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<default-ref>" --working-copy
 ```
 
-**`--working-copy` reads the umbrella's own record from the copy on disk** — the umbrella this
-command wrote, the one this check is about, whose standing in git the **Current** branch below prints
-beside the verdict — while every input it compares, each included slice's own record among them, is
-read as `<default-ref>` holds it.
+**`--working-copy` reads the umbrella's own record from the copy on disk** — the umbrella this command
+wrote, the one this check is about — while every input it compares, each included slice's own record
+among them, is read as `<default-ref>` holds it.
 
-**It is current** where that returns `basis: content` and `current: true` — which the script already
+**On a git tree whose folder holds the file, make the same call once more without `--working-copy`.** It
+judges the copy `<default-ref>` holds, and its `working_copy` says how the two stand to each other
+(§15.3). Print that beside the verdict:
+
+| `working_copy` | Printed |
+|---|---|
+| `same` | *the default branch holds this umbrella as it stands* |
+| `current`, `other` | *the default branch holds a different umbrella — the one on disk is not merged* |
+| `unread` | *whether the default branch holds this umbrella as it stands could not be told, since git-lfs or another filter covers it* |
+| none in the result | *the default branch holds no umbrella* |
+
+Where the folder holds none, print *the default branch holds this umbrella, and this checkout does not*;
+on a specs tree that is no git repository, *not under git*.
+
+**A copy is current** where its call returns `basis: content` and `current: true` — which the script already
 makes false while any slice in its `included` list has a record of its own that reads stale, listing
 each under `stale_slices` with why — **and** every slice under `unrecorded_slices`, an included slice
 whose proposal carries no readable record, is current by the time rule above, `undecidable` counting
@@ -450,33 +464,21 @@ own defect sources changed is named as itself — every slice under `stale_slice
 and every slice under `unrecorded_slices` the time rule finds not current, with its basis. A failure
 — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED`, as above.
 
-- **Current** — **then say where that umbrella stands in git**, with three of `require-on-main`'s
-  read-only primitives and never the gate itself — this is a
-  read, so nothing here prompts, switches a branch or stops. `<default-ref>` is resolved as
-  `workflows-core:specs-repo-git` §3.2 resolves it, and `<path>` is the umbrella's `proposal.md`
-  relative to `$SPECS_PATH`. Where `$SPECS_PATH` is not a git repository, print *not under git*. Else
-  run `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` — non-zero prints *the
-  default branch cannot be resolved* — then `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` — a run that prints nothing prints *the default branch holds no umbrella* —
-  then the worktree test: where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null` prints
-  nothing, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>" 2>/dev/null`, and where it prints the
-  path — an untracked copy, which `diff` reads as deleted whatever its bytes — `test -h
-  "$SPECS_PATH/<path>"`, then, where that exits non-zero, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` beside `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>" 2>/dev/null`. A
-  `diff` exiting 0, or `test -h` exiting non-zero and the two exiting 0 and printing one id, prints *the default
-  branch holds this umbrella as it stands*; a `diff` exiting 1, `test -h` exiting 0, or the two exiting 0 and printing two ids, *the default branch holds a different
-  umbrella — the one on disk is not merged*; and a read git did not make, anywhere in this chain, *git could not read here whether the default branch holds this umbrella*. Print the result beside the verdict, and where it is anything but
-  the one that holds this umbrella as it stands, say that **Stop** leaves it so: current is a
-  statement about its content, not about whether anyone has received it. Print, too, every slice
-  under `unverifiable_slices` with what it lists — a slice whose baseline this machine cannot
-  compare, so its section 22 was not checked. Then ask, printing the recommendation beside the array:
+- **Current** — where the current one is the copy on disk, and the default branch does not hold it as it
+  stands, say that **Stop** leaves it so: current is a statement about its content, not about whether
+  anyone has received it, and a run that was cut off before its review leaves such a file too, which
+  **Re-price it anyway** writes again and has reviewed. Print, too, every slice under
+  `unverifiable_slices` with what it lists — a slice whose baseline this machine cannot compare, so its
+  section 22 was not checked. Then ask, printing the recommendation beside the array:
   `choices: ["Stop — the umbrella is current (Recommended)", "Re-price it anyway"]`.
-  **Stop** ends the run here and writes no artifact. It is an operator's finished decision rather
-  than a refusal, so it carries no stop id and runs the emitter tail (Phase 13) on the way out,
-  exactly as a completed run does. **Re-price it anyway** continues into the walk. **`--redo` and
-  `--profile` skip the question** — each already asks for a re-price — and the run prints the verdict
-  and continues.
-- **Not current, or `basis: none`** — print the reasons, or *no priced-against record — re-price once
-  to enable this check* (with the script's `detail` where the reason is `unreadable`), and continue
-  into the walk without a question.
+  **Stop** ends the run here and writes no artifact. It is an operator's finished decision rather than a
+  refusal, so it carries no stop id and runs the emitter tail (Phase 13) on the way out, exactly as a
+  completed run does. **Re-price it anyway** continues into the walk. **`--redo` and `--profile` skip the
+  question** — each already asks for a re-price — and the run prints the verdict and continues.
+- **Not current, or `basis: none`** — print the reasons, or *no priced-against record — re-price once to
+  enable this check* (with the script's `detail` where the reason is `unreadable`). Where the second call
+  finds the default branch's copy current all the same, take **Current** for that copy, saying that the
+  file on disk is another one; otherwise continue into the walk without a question.
 
 **This check decides only whether the run goes on**: every slice still gets its own row and
 recommendation in the walk below.
@@ -850,11 +852,25 @@ Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14, which owns t
 rules, its tables, the tier rule and the range rule. This phase performs them; it does not
 re-express any of them.
 
-**Open the anchor first**, on a revision: the `proposal.md` Phase 0 step 5 noted, read from the
-folder. **Keep its ids** (§3): a package of the umbrella's own that is still there keeps its
-`[WP#n]`, a new one takes the next number after the highest the anchor holds, one marked `Withdrawn`
-counted, and one that is gone stays in its tables as `Withdrawn` with the cause (§4.1). What moved
-since is what Phase 2's `check` of the umbrella listed.
+**Settle what this run revises first**, by `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §2
+(*The predecessor is the copy the customer has*), which says which copy is **the anchor** and holds
+the question to put where two differ. On a git tree it goes by:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<the commit Phase 5's land printed>"
+```
+
+Any non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+**Then open the anchor**, where there is one: from the folder, or, where it is the default branch's
+and the file on disk is another, or gone, with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null`,
+`<path>` the BRD folder's path relative to `$SPECS_PATH`; the question's own text takes that copy's
+date and hours from the same read. **Keep its ids** (§3): a package of the umbrella's own that is
+still there keeps its `[WP#n]`, a new one takes the next number after the highest the anchor holds,
+one marked `Withdrawn` counted, and one that is gone stays in its tables as `Withdrawn` with the
+cause (§4.1). What moved since it was priced is what the call above lists, or, where the anchor is
+the file on disk and not that copy, the same call with `--working-copy`.
 
 1. **The slices' lines** (§14 rule 1) — one for each included slice, copied from what `figures`
    prints for its landed `proposal.md`, §4.1's decimal added, never worked out or rounded again:
@@ -927,9 +943,12 @@ since is what Phase 2's `check` of the umbrella listed.
    from their landed proposals, and find each piece of work that two or more of them seem to build,
    by what the rows say and never by their numbers: `[CG#3]` in two slices is two findings. A record
    two of them cite by its qualified form, `<BRD-KEY>/<id>`, comes first, and with it a requirement
-   step 1 found priced in one slice that another included slice prices too. On a revision take a ruling
-   the anchor lists wherever §14 rule 4 lets it stand, and print each one taken over, saying that
-   `--redo` asks about it again. For each group left, ask once, quoting
+   step 1 found priced in one slice that another included slice prices too. On a revision take a
+   ruling the anchor lists wherever §14 rule 4 lets it stand, and print each one taken over, saying
+   that `--redo` asks about it again. **Where a copy that is not the anchor rules on a group, and
+   the anchor does not, or rules otherwise**, that ruling is not taken over and the group is asked
+   about: the question names it, with its hours and its reason, where it gives them, and the date of
+   its copy. On *Neither* and on *None* that is every copy. For each group left, ask once, quoting
    its rows whole with their hours, and saying what each answer takes off and what a ruling already
    given takes off the same package:
    `choices: ["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same (you'll be prompted for the hours and the reason)"]`
@@ -1044,7 +1063,16 @@ links reach down into the slice folders, which is where the priced detail lives.
 
 **Archive the predecessor before overwriting it**, exactly as §2 fixes it: the path under
 `revisions/`, the first free name it falls to wherever the dated one is taken, and the `revision_of:` the new canonical records are all §2's, and
-Phase 11 hands off the paths it produced.
+Phase 11 hands off the paths it produced. Where the anchor is the default branch's copy and the file on
+disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null > "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
+```
+
+The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
+opened and stop with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where there is no anchor, nothing is
+archived.
 
 **Render §4's twenty-three-row section set, in its order, at umbrella altitude** — §14 fixes what
 each section carries at this altitude and what it does not. Two sections are conditional — section 22
@@ -1126,9 +1154,14 @@ carries reaches the brief, and every figure the brief repeats matches the umbrel
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md`
 moves to `<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md` under §2's first-free rule.
-Archiving is tied to overwriting, so a run that renders no brief archives none. Where a prior brief
-is therefore left standing beside a newly written umbrella, **say so plainly in the final report**:
-that file describes the archived revision and not this one.
+Archiving is tied to overwriting, so a run that renders no brief archives none. **It comes from where the
+anchor came from** (Phase 6): where that is the default branch's copy, the brief archived is the one that
+branch holds, written by Phase 8's command over `./<path>/proposal-brief.md`, and none where
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<the commit Phase 5's land printed>" -- "./<path>/proposal-brief.md" 2>/dev/null`
+prints nothing; and where an answer there left no anchor, the brief on disk was never sent either, and is
+overwritten and archived nowhere. Where a prior brief
+is left standing beside a newly written umbrella, **say so plainly in the final report**:
+that file describes an earlier umbrella and not this one.
 
 ---
 
@@ -1492,8 +1525,9 @@ folder held a root ledger at all, and, where it did not, that no count is claime
 umbrella `[WP#n]` set with each package's confidence grade, and every band that deviates from §6's
 default for its grade with its direction and recorded reason; **whether a rationale brief was rendered
 and, when it was not, which of the two reasons applied** — the tier, or `--no-brief` — and, where a
-prior brief is left standing beside a newly written umbrella, that it describes the archived revision
-and not this one; whether this run was a revision, the archived paths, and whether `--redo` was given; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
+prior brief is left standing beside a newly written umbrella, that it describes an earlier umbrella
+and not this one; whether this run was a revision, the archived paths, which copy was the anchor and
+whether the operator named it, and whether `--redo` was given; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
 during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected,
 re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with the
 slices it affects; the pre-lint findings; the `proposal-reviewer` verdict with the triage line per

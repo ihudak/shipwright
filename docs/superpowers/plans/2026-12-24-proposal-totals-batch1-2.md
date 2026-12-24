@@ -1262,14 +1262,16 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 - [x] **Step 6: Sweep the subjects**, not the wording: shared work, coverage, the umbrella's drivers, the programme's total, `--redo`, over the counted scope, each hit read against §14. Over the whole scope, before Task 10 and after this one: `de-duplication`, in any case, 17 to 2, both in Phase 13 of the command, whose words are in the report; `three adjustments` 7 to 0; `one row per included slice` 8 to 0; `stale or excluded` 5 to 0.
 - [x] **Step 7: `./scripts/check-docs.sh --root .`** and the mermaid gate on an archive copy, then commit: `docs(proposals): the pages, the lane and the map follow the six rules (P10-20, 27)`.
 
-### Task 15: Which version the customer has, in `/brd-proposal` (P10-10) — after question B
+### Task 15: Which version the customer has, in `/brd-proposal` (P10-10) — question B answered yes on 2026-12-24
 
-**Files:** Modify `commands/brd-proposal.md` Phase 0 step 5, Phase 2's **Current** branch, one sentence at the head of Phase 6, Phase 8's archive paragraph, Phase 9's; its page.
+**Files:** `references/proposal-format.md` its opening, §1, §2, §14 rule 4, §15.3 and §15.5; `commands/brd-proposal.md` Phase 0 step 5, the end of Phase 2, the head of Phase 6 and its step 4, Phases 8 and 9, the Final report; `commands/prd-proposal.md` Phase 0's *Settle what this run revises*; the umbrella's page and `docs/reference/proposal-format.md`.
 
-- [ ] **Step 1, on a yes:** Phase 0 step 5 takes Task 4a Step 2's text, with `--brd-key <BRD-KEY>` on the `check`, `<default-ref>` for its `--ref`, the same two arrays and `BRD_PROPOSAL_RECORD_FAILED`; the head of Phase 6, which Task 12 wrote, reads the anchor from where the answer puts it, with Task 4a Step 3's `show` at the commit Phase 5's `land` printed, and Phases 8 and 9 take Task 4a's Step 5. The question comes after Phase 2's *Stop — the umbrella is current*, not before it: a run that stops there needs no answer. So Step 5 notes only that a file is there, and Phase 3's head asks.
-- [ ] **On a no:** step 5 stays, and gains: "The file on disk is the anchor, whether or not it was merged or sent. Where the default branch holds another, or none, print that before the walk." The page says that the command takes the file in the checkout.
-- [ ] **Step 2: Trace** Task 4a's rows 3 to 7 on an umbrella; and an umbrella that is current on disk and unmerged: *Stop* ends the run with no such question.
-- [ ] **Step 3: Checks, then commit**: `fix(brd-proposal): a new revision starts from what the customer has (P10-10)`.
+- [x] **Step 1: One question, stated once.** §2 of the format holds it, both arrays and what each answer means, and both commands take it from there: Task 4a Step 2's text, moved. `/prd-proposal` keeps the call and what its phases do with the anchor.
+- [x] **Step 2: `/brd-proposal` asks at the head of Phase 6**, where the anchor is first needed, and not at Phase 3's: an answer of the walk can end the run, and its question would have been asked for nothing. It goes by `check` at the commit Phase 5's `land` printed, opens the anchor there, and Phases 8 and 9 take Task 4a's Step 5. Phase 0 step 5 notes only that a file is there.
+- [x] **Step 3: Where the umbrella stands in git** is read off `working_copy`, by the same call, in place of the chain of git reads Phase 2 had. Where the checkout holds no umbrella and the default branch does, that one is compared; where the one on disk is not current and the merged one is, the merged one is. *Current* says too that a run cut off before its review leaves such a file.
+- [x] **Step 4: What a person settled in a copy that is not the anchor.** An umbrella holds no hours they set, but their rulings on shared work: one such ruling is taken over nowhere, and the question on its group names it (§14 rule 4, Phase 6 step 4).
+- [x] **Step 5: Trace**, with the commands as the text prints them: merged and the same on disk; a run cut off after Phase 8, over a merged umbrella and over none; an input moved since; gone from the checkout; edited by hand; an older draft beside a merged and current one; no git repository. The archive of *The one on the default branch* holds the merged bytes.
+- [x] **Step 6: Checks, then commit**: `fix(brd-proposal): a new revision starts from what the customer has (P10-10)`.
 
 ### Batch 2 gate (the controller)
 

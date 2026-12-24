@@ -17,9 +17,9 @@ prior run of theirs left there — §8's stability anchor, read in Phase 4 by `/
 `/brd-proposal`, and archived only in the `proposal.md`-authoring phase, **Phase 7 in `/prd-proposal`
 and Phase 8 in `/brd-proposal`** (the two do not share the number: `/prd-proposal`'s Phase 8 authors the
 *brief*), which is what lets §12's changelog name the cause of every figure that moved, and each first
-reads that proposal's `priced-against` record: `commands/prd-proposal.md` in Phase 0, where it settles
-which copy, this one or the default branch's, is the anchor, and `commands/brd-proposal.md` in Phase 2,
-to say whether its umbrella is still current (§15.5) — and the reviewer
+reads that proposal's `priced-against` record: to settle which copy, this one or the default branch's,
+is the anchor (§2), `commands/prd-proposal.md` in Phase 0 and `commands/brd-proposal.md` in Phase 6, and,
+`commands/brd-proposal.md` in Phase 2, to say whether its umbrella is still current (§15.5) — and the reviewer
 above opens the `proposal.md` it is handed and refuses without it. **That own-folder read is why an
 umbrella's `proposal.md` is classed `advisory` rather than `unread`** in
 `workflows-core:phase-handoff` §4.0: a later run of the command that wrote it is a reader like any
@@ -54,7 +54,7 @@ proposal as a proposal is `/brd-proposal`, which gates on a slice's in order to 
 umbrella — a second proposal rather than a phase of the build. **Every other such read is an
 own-folder one, and §0 above is the census** (with the one prose-only scan and the one record-only read it names beside it): a
 later run of either producing command, opening the `proposal.md` it left there as §8's stability
-anchor (first reading its `priced-against` record: a slice's run in Phase 0, an umbrella's in Phase 2), and `agents/proposal-reviewer.md` inside the run that wrote it. Do not restate that census
+anchor (first reading its `priced-against` record: a slice's run in Phase 0, an umbrella's in Phases 2 and 6), and `agents/proposal-reviewer.md` inside the run that wrote it. Do not restate that census
 here as "the one reader" — an unscoped form of this sentence stood on six surfaces against §0, and
 this is the sentence it was copied from. A proposal is a document a vendor sends a customer; it is
 not a phase and never a prerequisite for building anything.
@@ -83,12 +83,37 @@ file in `revisions/`**, whoever wrote it, the archive takes the first name not t
 `.md`. The new canonical records `revision_of:` naming the archived snapshot as actually written,
 suffix included.
 
-**The predecessor is the copy the customer has.** `/prd-proposal` asks which that is where the file on
-disk is not the default branch's (`commands/prd-proposal.md` Phase 0), and a draft nobody was sent is
-overwritten, never archived; `/brd-proposal` takes the file in its checkout.
+**The predecessor is the copy the customer has**, and only that one is owed a changelog (§12): the
+file on disk may be that copy, the draft of a run that was cut off, or a hand edit. Both commands
+settle which it is, by what `check` without `--working-copy` says of the folder's `proposal.md`
+(§15.3), and ask only where it cannot be told:
 
-**An archived revision keeps the `priced-against` record it ended with** (§15): archiving is a move,
-never a re-render, so each revision still says which inputs it priced.
+- **`working_copy` reads `same`, or the folder holds no `proposal.md` and the default branch does**:
+  the default branch's copy is the anchor, and nothing is asked.
+- **`working_copy` reads anything else, the folder holding one**: that branch holds one version and
+  this checkout another. Ask which the customer has:
+  `choices: ["The one on the default branch", "The one in this checkout", "Neither — none of them was sent"]`
+- **The result carries no `working_copy`, the folder holding one**: the default branch holds none.
+  Ask the same:
+  `choices: ["The one in this checkout", "None — it was never sent"]`
+- **Neither holds one**: a first revision, and nothing is asked.
+
+On a specs tree that is no git repository the folder's `proposal.md` is the anchor, and nothing is
+asked. The question's own text gives, for each copy, its `date` and the expected hours it states, so
+that they can be told apart, and says that this run overwrites the file in the checkout, which is
+archived only where the answer names it; of a slice's proposal it says, too, that a version counts
+as sent where a programme's proposal that was sent rolled it up. A typed answer is one of these, or
+the question is put again.
+
+**The copy the answer names is the anchor** (§8): its ids go on (§3), it is archived, and section 23
+renders (§12). On *Neither* and on *None* there is no anchor: the run writes a first revision,
+archives no `proposal.md` and overwrites the file. **What a person settled in a copy that is not the
+anchor is not lost with it, and never taken over unasked**: a correction or a price in a slice's
+proposal (§8), a ruling on shared work in an umbrella's (§14 rule 4). `--redo` changes none of this:
+it frees the figures (§8).
+
+**An archived revision keeps the `priced-against` record it ended with** (§15): archiving keeps the
+bytes and re-renders nothing, so each revision still says which inputs it priced.
 
 ## 3. Two identifier namespaces, and deliberately only two
 
@@ -761,10 +786,12 @@ words and its hours, the ruling written `Separate pieces`, `One piece: <hours> o
 or
 `Partly the same: <hours> off <SLICE-KEY>/[WP#n] — <the reason>`, with one `<hours> off …` for each
 line, joined by `, `, and `Gives way to <the other piece of work>` in place of what takes nothing
-off for that reason. A re-run takes a ruling from that list where the group it finds holds the same
-rows, each of a slice it includes and each still reading so, and one that gives way only where the
+off for that reason. A re-run takes a ruling from the anchor's list where the group it finds holds the
+same rows, each of a slice it includes and each still reading so, and one that gives way only where the
 ruling it names is taken too; under `--redo` it takes none. It asks about the others, naming the earlier
-ruling, and names in the changelog each group the prior revision did not list. **The document says**
+ruling, and about each group on which a copy that is not the anchor (§2) rules and the anchor does not,
+or rules otherwise, naming that ruling and the date of its copy; and it names in the changelog each group
+the anchor did not list. **The document says**
 that work which
 no slice's proposal names cannot be found this way (section 15).
 
@@ -972,7 +999,7 @@ itself**, and no run enumerates the copies it reads.
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, at least one slice included, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
-| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
+| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; that umbrella once more without it, there and in Phase 6; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
 | `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
 | `coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]` | counts each requirement of the container's ledger by §14 rule 2, over the copies `land` wrote under `<dir>`, every slice there that `--excluded` does not name being included, and finds rule 1's notes, by the `prd.md` each slice's record names; prints `ledger`, `n`, `replaced`, the seven `counts`; `rows`, each with its count and reason, the stories that carry it and the packages that price them, its parts left out and its open questions; `slices`, each with its title, how many requirements count as priced in it and its `notes`; and under `undecided` each requirement a file in another form leaves open, with `why` | `/brd-proposal` Phase 6 step 1, and again where a slice is left out after it |
 
@@ -1027,9 +1054,9 @@ branch holds counts, and a working copy no merge carried does not**: a re-run pr
 every caller passes `check` the default branch as `--ref`, and the record read is the one in the
 proposal the default branch holds — a slice re-priced on a branch nobody has merged is judged as the
 copy an umbrella rolls up. Only a check of a record its own run just stamped (the authoring phase),
-`commands/brd-proposal.md` Phase 2's of the umbrella on disk, and `commands/prd-proposal.md` Phase 4's
-of an anchor the default branch does not hold as it stands, read the working copy's record, with
-`--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
+`commands/brd-proposal.md` Phase 2's of the umbrella on disk, and that of an anchor the default branch
+does not hold as it stands (`commands/prd-proposal.md` Phase 4, `commands/brd-proposal.md` Phase 6),
+read the working copy's record, with `--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
 rule decides, finding a proposal the default branch does not hold undecidable.
 
 **An umbrella is current** where `check --brd-key` returns `current: true` — which the script already

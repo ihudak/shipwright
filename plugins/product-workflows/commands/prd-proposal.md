@@ -417,34 +417,18 @@ rewrites both, so the reconciliation would be against a file that no longer says
 `PRD_PROPOSAL_BASELINE_UNREADABLE: --baseline named <path>, which cannot be read. Give a readable path or drop the flag — a reconciliation section written against a baseline nobody can open is worse than none.`
 Absent, §4's section 22 does not exist, is not a gap, and the document does not apologise for it.
 
-**Settle what this run revises**, last. The file on disk may be what the customer has, an abandoned draft
-or a hand edit, and only the first is owed a changelog (§12). On a specs tree that is no git repository a
-`proposal.md` in the folder is the anchor. On a git tree run:
+**Settle what this run revises**, last, by `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §2 (*The
+predecessor is the copy the customer has*), which says which copy is **the anchor** and holds the
+question to put where two differ. On a git tree it goes by:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --ref "<the commit step 6's land printed>"
 ```
 
-- `working_copy` reads `same`, or it reads anything and the folder holds no `proposal.md`: the default
-  branch's copy is the anchor, and nothing is asked.
-- `working_copy` reads anything else, the folder holding one: that branch holds one version and this
-  checkout another. Ask which the customer has:
-  `choices: ["The one on the default branch", "The one in this checkout", "Neither — none of them was sent"]`
-- the result carries no `working_copy`, so the default branch holds none, and the folder holds one. Ask
-  the same:
-  `choices: ["The one in this checkout", "None — it was never sent"]`
-- neither holds one: a first revision, and nothing is asked.
-
-The question's own text gives, for each copy, its `date` and the expected hours it states, the default
-branch's read as Phase 4 reads it, so that they can be told apart, and says that this run overwrites the
-file in the checkout, which is archived only where the answer names it. It says, too, that a version
-counts as sent where a programme's proposal that was sent rolled it up. The copy the answer names is
-**the anchor**: Phase 4 reads it before any id is given, Phase 7 archives it (§2), and §4's section 23
-renders (§12). On *Neither* and on *None* there is no anchor: this run writes a first revision, archives
-no `proposal.md` and overwrites the file. A typed answer is one of these, or the question is put again. A
-correction that stands only in a copy that is not the anchor is not lost with it: Phase 6 step 7 puts it
-to the person. `--redo` changes none of this: it frees the figures (§8). Any non-zero exit stops the run
-with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+The date and the hours of the default branch's copy, which the question gives, are read as Phase 4 reads
+that copy. Phase 4 opens the anchor before any id is given, Phase 7 archives it, and Phase 6 step 7 puts
+to the person each correction that stands only in a copy that is not the anchor. Any non-zero exit stops
+the run with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 **A `proposal-brief.md` where neither holds a `proposal.md` makes no revision** — the anchor, the
 proposal archive and the changelog all need a prior proposal — and is archived by Phase 8, as any prior
