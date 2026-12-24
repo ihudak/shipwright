@@ -257,9 +257,11 @@ present, falling back to the PRD when absent.** doc-planner MUST:
      verbatim. Do NOT pick a winner.
    - **`NOT_FOUND`** — the PRD or spec mentioned a behavior/UI element that has
      zero trace in the source. Implementation-gap candidate. Record the
-     intended phrasing and the locations checked.
+     intended phrasing and the locations checked, and, where the code has no
+     wording for the claim, `source_phrasing: "(not found)"`.
    - **`AMBIGUOUS`** — multiple plausible source matches with different
-     phrasing; verification can't pick one.
+     phrasing; verification can't pick one. Record each phrasing with its
+     location.
    In every case record `spec_phrasing` verbatim alongside `prd_phrasing`
    and `source_phrasing`. **When no spec was provided, record
    `spec_phrasing: "(no spec)"`** — behaviour is then unchanged (intended =
@@ -408,6 +410,11 @@ since the three *for ALL* options act on every one, so they are named in the dia
 the table was printed (`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*); §7.3's
 question names each in turn.
 
+**"Document as actual (code) for ALL"** does not decide a row whose Code cell
+reads `(not verifiable)`, nor say which phrasing an `AMBIGUOUS` row takes: the
+run asks those rows one by one after it, the first by §7.7's array and the
+second for its phrasing alone (§7.3), and the option's `description` names them.
+
 (When no spec was provided, "Document as intended (spec)" uses the PRD
 phrasing — the original two-way behaviour.) **"Document as intended (spec)
 for ALL"** gives §7.3's warning once, for every discrepancy where the code
@@ -430,6 +437,11 @@ ask_user(
 
 (When no spec was provided, "Document as intended (spec)" uses the PRD
 phrasing.)
+
+**On "Document as actual (code)"**, an `AMBIGUOUS` row then asks in plain text
+which of the phrasings listed to write, and the row takes that one and its
+location. A row whose Code cell reads `(not found)` has none to write: the
+claim is left out, and the question says so.
 
 **On "Document as intended (spec)" where the code lags, warn at once**, before
 the next discrepancy: the code does not do what the published text will say,
@@ -474,7 +486,8 @@ Pass this record to Phase 6.3 (writer). The writer:
   insert an intentional-discrepancy marker (see §7.6) at the start of the
   enclosing section.
 - For `document-as-code` decisions: use the source phrasing verbatim in the
-  docs.
+  docs; where it is `(not found)`, leave the claim out, since the code does
+  not have it.
 - For `skip-and-report` decisions: omit the claim from the docs entirely.
 
 ### 7.5 Emit the bug-report draft
@@ -512,7 +525,8 @@ team (or amend the PRD if the gap is intentional).
 - **Docs status**: <"described as intended (spec), awaiting implementation —
                     hold the release and the publication of these docs
                     until this defect is fixed"
-                    | "omitted from docs"
+                    | "omitted from docs" (a `skip-and-report` gap, and a
+                    `document-as-code` one whose source state is `(not found)`)
                     | "documented as shipped; the source ticket carries an
                     incorrect claim">
 - **Suggested action**: <for a `document-as-spec` / `skip-and-report` gap:
