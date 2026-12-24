@@ -171,7 +171,12 @@ A path of drafts, or of a cause below, is spelled as today's commit has it, or, 
 recorded one has it.
 own is whether the page's body is, byte for byte, what its recorded commits assemble, so that nobody has edited it: the
 body is what follows its frontmatter less, in this order, blank lines, the line <!-- docs-visibility: internal -->, blank
-lines, the unchecked line that evidence-contract.md section 3 gives, where it stands, and blank lines. A page that
+lines, the unchecked line that evidence-contract.md section 3 gives, where it stands, on one line or broken between words
+as a formatter breaks it, and blank lines; and less, where the line <!-- prettier-ignore-start --> then opens it and
+<!-- prettier-ignore-end --> is the page's last text, those two, the blank lines after the one and one before the other.
+Between the two Prettier changes nothing, so a page that holds them stays own when it formats the page; one without them,
+as docs-workflows up to 1.59.1 wrote it, reads as edited once Prettier has changed a bullet, a table or a line of its
+drafts, and so does any page that another formatter changed. A page that
 docs-workflows 1.53.0 to 1.54.2 assembled with two lists in one section reads as edited too, since those releases put no
 <!-- --> between the two. own is null where nothing differs, and where it cannot be told. A file whose two ids are equal
 is opened only where another differs, for own. A file that may hold a draft and was not read has a cause, so that no such
@@ -391,8 +396,9 @@ and byte for byte, but for its evidence, which is one { kind: artifact, path, re
 comment that stood on a line of its own among the entries after them, while one that ends an entry's line, and any other
 key of an entry, goes with it; and its review_by, that date, the key added last where the page has none; ---; a blank
 line; the line <!-- docs-visibility: internal --> and a blank line where the page has it; the unchecked line, whether the
-page still had it or not; a blank line; and the body that release-drafts --version-index writes for files. Before it
-writes, what it is about to write is read back as that page.
+page still had it or not; and, as release-page writes it, the body that release-drafts --version-index writes for files,
+between the lines <!-- prettier-ignore-start --> and <!-- prettier-ignore-end -->, a blank line inside and outside each,
+whether the page had them or not. Before it writes, what it is about to write is read back as that page.
 
 It refuses a page, exit 3, nothing written, with {"refused": "<word>", "path": <path>|null, "reason": "<word>"|null}, the
 first of these that applies; path is null where the word is about no one file, and where the path is outside that class:
@@ -920,20 +926,31 @@ def _front(data):
     return None if k is None else (_decoded(lines[1:k]), _decoded(lines[k + 1:]))
 
 
+def _filled(lines):
+    """`lines`, as bytes, from the first that is not blank."""
+    return lines[next((k for k, line in enumerate(lines) if line.strip(b" \t\r")), len(lines)):]
+
+
 def _below(data):
     """(whether the visibility line opens the body of a What's new page, the body's bytes less what release-page puts
-    before the drafts it holds): less, in this order, blank lines, that line, blank lines, the unchecked line where it
-    stands, and blank lines."""
+    round the drafts it holds): less, in this order, blank lines, that line, blank lines, the unchecked line where it
+    stands, its words apart by blanks or by one line end, as a formatter that wraps prose breaks it, and blank lines; and
+    then, where the first of BL.DRAFTS_KEPT opens what is left and the second is its last text, those two, the blank lines
+    after the one and one blank line before the other."""
     lines, marker = data.split(b"\n"), BL._rp_marker()
-    at, stood = _close(lines) + 1, []
-    for line in (BL.VISIBILITY_MARKER, marker):
-        while at < len(lines) and not lines[at].strip(b" \t\r"):
-            at += 1
-        stood.append(line is not None and at < len(lines) and lines[at].rstrip(b"\r") == line.encode("utf-8"))
-        at += stood[-1]
-    while at < len(lines) and not lines[at].strip(b" \t\r"):
-        at += 1
-    return stood[0], b"\n".join(lines[at:])
+    lines = _filled(lines[_close(lines) + 1:])
+    seen = bool(lines) and lines[0].rstrip(b"\r") == BL.VISIBILITY_MARKER.encode("utf-8")
+    body = b"\n".join(_filled(lines[seen:]))
+    if marker is not None:
+        words = rb"(?:[ \t]+|[ \t]*\r?\n[ \t]*)".join(map(re.escape, marker.encode("utf-8").split()))
+        found = re.match(words + rb"[ \t]*\r?(?:\n|\Z)", body)
+        body = body[found.end():] if found else body
+    lines = _filled(body.split(b"\n"))
+    last = max((k for k, line in enumerate(lines) if line.strip(b" \t\r")), default=0)
+    if last and [lines[k].rstrip(b"\r") for k in (0, last)] == list(BL.DRAFTS_KEPT):
+        lines = _filled(lines[1:last])
+        lines = [*(lines[:-1] if lines and not lines[-1].strip(b" \t\r") else lines), b""]
+    return seen, b"\n".join(lines)
 
 
 def _evidence_block(front, k):
@@ -2486,7 +2503,7 @@ def _dated(front, date):
 
 def _written_again(data, files, commit, date, marker, body):
     """The page whose bytes are `data`, its drafts assembled again: its own frontmatter but for the evidence, `files` at
-    `commit`, and the review date; then what release-page writes before a body, and `body`."""
+    `commit`, and the review date; then what release-page writes round a body, and `body`."""
     lines = data.split(b"\n")
     front = lines[1:_close(lines)]
     text = _decoded(front)
@@ -2499,7 +2516,7 @@ def _written_again(data, files, commit, date, marker, body):
     front = _dated([*front[:k + 1], *(entry.encode("utf-8") for entry in entries), *notes, *front[last + 1:end],
                     *front[end:]], date)
     seen = [BL.VISIBILITY_MARKER.encode("utf-8"), b""] if _below(data)[0] else []
-    return b"\n".join([lines[0], *front, b"---", b"", *seen, marker.encode("utf-8"), b"", body])
+    return b"\n".join([lines[0], *front, b"---", b"", *seen, marker.encode("utf-8"), BL._rp_drafts(body)])
 
 
 def _refusal(word, path=None, reason=None):
@@ -3995,9 +4012,8 @@ NOTES = "# Release notes — PRD-7 orders\n\n# 2.3\n\n## Fixes\n\nOld a.\n\n# 2.
 NEWS = "# 2.4\n\n## Feature updates\n\nNew b.\n"
 
 
-def _news(specs, commit, *paths, version="2.4", unit="U-1", visibility="public", marked=True):
-    """The bytes of a What's new page of `version`, as release-page writes it from what release-drafts assembles of
-    `paths` at `commit`, tagged with its unit; `marked` whether the unchecked line stands on it."""
+def _drafted(specs, commit, paths, version="2.4"):
+    """(the files release-drafts takes for `version` from `paths` at `commit`, the body it writes of them)."""
     argv = ["release-drafts", "--specs", specs, "--commit", commit, *(w for path in paths for w in ("--path", path))]
     with tempfile.TemporaryDirectory(dir=os.path.dirname(specs)) as folder:
         out, held = os.path.join(folder, "body"), io.StringIO()
@@ -4007,8 +4023,19 @@ def _news(specs, commit, *paths, version="2.4", unit="U-1", visibility="public",
         with contextlib.redirect_stdout(io.StringIO()):
             _eq(BL.main([*argv, "--version-index", str(told["title_index"]), "--out", out]), 0, "release-drafts' body")
         with open(out, "rb") as fh:
-            body = fh.read()
-    data = BL._rp_bytes(version, "reference", "user", visibility, commit, told["files"], "2027-01-31", TODAY, False, False,
+            return told["files"], fh.read()
+
+
+def _between(body):
+    """`body` as a What's new page holds it: between the two lines that keep a formatter off it."""
+    return b"<!-- prettier-ignore-start -->\n\n" + body + b"\n<!-- prettier-ignore-end -->\n"
+
+
+def _news(specs, commit, *paths, version="2.4", unit="U-1", visibility="public", marked=True):
+    """The bytes of a What's new page of `version`, as release-page writes it from what release-drafts assembles of
+    `paths` at `commit`, tagged with its unit; `marked` whether the unchecked line stands on it."""
+    files, body = _drafted(specs, commit, paths, version)
+    data = BL._rp_bytes(version, "reference", "user", visibility, commit, files, "2027-01-31", TODAY, False, False,
                         None, BL._rp_marker(), body).replace(b"---\n", b"---\nunit: %s\n" % unit.encode(), 1)
     return data if marked else data.replace(BL._rp_marker().encode("utf-8") + b"\n\n", b"", 1)
 
@@ -4073,11 +4100,16 @@ def case_release_compared(tmp):
 
 def case_release_own(tmp):
     """own: whether the page's body is, byte for byte, what its recorded commits assemble, whatever stands in its
-    frontmatter, with the unchecked line or without it, and on an internal page; a word edited, a text put above the first
-    section or beside a marker, a line rewrapped, the last line feed gone and a marker given twice are a person's."""
+    frontmatter, with the unchecked line or without it, that line broken over lines or whole, and on an internal page; a
+    word edited, a text put above the first section, below the last or beside a marker, a line rewrapped and a marker given
+    twice are a person's. The two lines round the drafts are no part of the body where both stand and the second is the
+    page's last text, blank lines after it or none; one of them alone is a person's. On a page without the two, as an
+    earlier release wrote one, the last line feed gone and one added are a person's too."""
     specs, then, later = _specs(tmp, {NOTES_A: NOTES.replace("Fixed a.", "Fixed a, a line that\nruns on."), NOTES_B: NEWS})
     page, inside = _news(specs, then, NOTES_A, NOTES_B), _news(specs, then, NOTES_A, NOTES_B, visibility="internal")
     marker, seen = BL._rp_marker().encode("utf-8"), BL.VISIBILITY_MARKER.encode("utf-8")
+    start, end = b"<!-- prettier-ignore-start -->\n", b"<!-- prettier-ignore-end -->\n"
+    old = page.replace(start + b"\n", b"").replace(b"\n" + end, b"")  # as it stood before the two lines
     pages = {
         "written": (page, True), "checked": (_news(specs, then, NOTES_A, NOTES_B, marked=False), True), "inside": (inside, True),
         "inside-checked": (_news(specs, then, NOTES_A, NOTES_B, visibility="internal", marked=False), True),
@@ -4085,7 +4117,16 @@ def case_release_own(tmp):
         "blank-lines": (page.replace(marker + b"\n\n", b"\n" + marker + b"\n\n \n\n"), True),
         "word": (page.replace(b"New b.", b"New b, now."), False), "above": (page.replace(marker + b"\n", marker + b"\n\nHello.\n"), False),
         "beside": (page.replace(marker, marker + b" x"), False), "twice": (page.replace(marker, marker + b"\n\n" + marker), False),
-        "wrapped": (page.replace(b"that\nruns", b"that runs"), False), "last": (page[:-1], False), "more": (page + b"\n", False),
+        "wrapped": (page.replace(b"that\nruns", b"that runs"), False), "last": (page[:-1], True), "more": (page + b"\n \n", True),
+        "marker-broken": (page.replace(marker, marker.replace(b" and ", b" and\n", 1)), True),
+        "marker-broken-inside": (inside.replace(marker, marker.replace(b" and ", b"  \n  and\t")), True),
+        "marker-indented": (page.replace(marker, b" " + marker), False), "start-alone": (page.replace(end, b""), False),
+        "end-alone": (page.replace(start, b""), False), "end-other": (page.replace(end, b"Hello.\n"), False),
+        "start-other": (page.replace(start, b"Hello.\n"), False), "beside-start": (page.replace(marker + b"\n\n", marker + b" "), False),
+        "below": (page + b"\nHello.\n", False),
+        "first-line": (page.replace(start, start + b"\nHello.\n"), False), "last-line": (page.replace(end, b"\nHello.\n" + end), False),
+        "a-blank-more": (page.replace(end, b"\n" + end), False), "no-blanks": (page.replace(start + b"\n", start).replace(b"\n" + end, end), True),
+        "old": (old, True), "old-last": (old[:-1], False), "old-more": (old + b"\n", False),
         "order": (inside.replace(seen + b"\n\n" + marker, marker + b"\n\n" + seen), False)}
     later({NOTES_A: NOTES})
     got = _ran(_whats_new(tmp, specs, {uid: data.replace(b"unit: U-1", b"unit: " + uid.encode()) for uid, (data, _) in pages.items()}))
@@ -4500,6 +4541,65 @@ def case_pages_drafted_release(tmp):
         ("U-1", "U-4"), "unchanged"), "each state")
 
 
+# A version's drafts that Prettier changes, and what Prettier 3.10.3 made of the page release-page wrote of them, below its
+# frontmatter: under each setting of proseWrap, with the two lines round the drafts, and without them, as an earlier
+# release wrote it. MARKER is the unchecked line, MARKER_BROKEN how "always" leaves it; an internal page's differs in
+# nothing but the visibility line above. FORMATTED_FRONT is its frontmatter, the same under both.
+MIXED = ("## Fixes\n\n* Fixed a,  with two spaces in it.\n* Fixed b, in a line that is long enough for a formatter to break it "
+         "over two lines.\n\n| Setting | Value |\n|---|---|\n| retries | 3 |\n")
+FORMATTED = {
+    ("preserve", True): "MARKER\n\n<!-- prettier-ignore-start -->\n\n" + MIXED + "\n<!-- prettier-ignore-end -->\n",
+    ("always", True): "MARKER_BROKEN\n\n<!-- prettier-ignore-start -->\n\n" + MIXED + "\n<!-- prettier-ignore-end -->\n",
+    ("preserve", False): (
+        "MARKER\n\n## Fixes\n\n- Fixed a, with two spaces in it.\n- Fixed b, in a line that is long enough for a formatter to "
+        "break it over two lines.\n\n| Setting | Value |\n| ------- | ----- |\n| retries | 3     |\n"),
+    ("always", False): (
+        "MARKER_BROKEN\n\n## Fixes\n\n- Fixed a, with two spaces in it.\n- Fixed b, in a line that is long enough for a "
+        "formatter to break it over two\n  lines.\n\n| Setting | Value |\n| ------- | ----- |\n| retries | 3     |\n")}
+FORMATTED_FRONT = ("---\nunit: %s\ntitle: \"2.4\"\ndescription: \"What changed in 2.4.\"\ntype: reference\naudience: user\n"
+                   "visibility: %s\nevidence:\n  - {\n      kind: artifact,\n      path: %s,\n      ref: %s,\n    }\n"
+                   "review_by: 2027-01-31\n---\n\n")
+
+
+def _formatted(ref, setting, kept, visibility="public", unit="U-1"):
+    """The bytes of FORMATTED's page of `ref`, tagged with its unit."""
+    marker = BL._rp_marker()
+    text = FORMATTED[setting, kept].replace("MARKER_BROKEN", marker.replace("code and ", "code and\n")).replace("MARKER", marker)
+    return (FORMATTED_FRONT % (unit, visibility, NOTES_A, ref) + (
+        BL.VISIBILITY_MARKER + "\n\n" if visibility == "internal" else "") + text).encode("utf-8")
+
+
+def case_release_formatted(tmp):
+    """A What's new page that Prettier has formatted is no edited one, its defaults or proseWrap: always, public or
+    internal: the two lines round the drafts keep their bytes, and the unchecked line broken over lines is that line. So
+    the page is assembled again, and the new one holds the two lines too. Without them, as an earlier release wrote the
+    page, its bullets, its table and its spaces are changed, and it reads as edited."""
+    specs, then, later = _specs(tmp, {NOTES_A: "# 2.4\n\n" + MIXED})
+    marker = BL._rp_marker().encode("utf-8")
+    _eq(_news(specs, then, NOTES_A).split(marker, 1)[1], b"\n\n" + _between(MIXED.encode()), "the page as release-page writes it")
+    now = later({NOTES_A: "# 2.4\n\n" + MIXED.replace("retries", "attempts")})
+    rows = [(setting, kept, visibility) for setting, kept in FORMATTED for visibility in ("public", "internal")]
+    got = _ran(_whats_new(tmp, specs, {"U-%d" % n: _formatted(then, *row, "U-%d" % n) for n, row in enumerate(rows)}, ref=now))
+    _eq([(row["state"], row["own"]) for row in got["pages"]], [("drafts", kept) for _, kept, _ in rows], "each page, %r" % rows)
+    for setting, visibility in (("preserve", "public"), ("always", "internal")):
+        out = os.path.join(tmp, setting)
+        code, told, err = _again(_stale_page(tmp, _formatted(then, setting, True, visibility)), specs, now, out)
+        _eq((code, err, told["own"]), (0, "", True), "assembled again, " + setting)
+        with open(out, "rb") as fh:
+            _eq(fh.read().split(marker, 1)[1], b"\n\n" + _between(MIXED.encode().replace(b"retries", b"attempts")), "the new page")
+
+
+def case_release_marker_wrapped(tmp):
+    """The page-level marker that proseWrap: always broke over lines passes the test backlog-run.md section 10.2 states,
+    run from that text, as the marker on one line does: on a What's new page as Prettier left it, public and internal."""
+    for setting in ("preserve", "always"):
+        for visibility in ("public", "internal"):
+            page = os.path.join(tmp, setting + visibility)
+            with open(page, "wb") as fh:
+                fh.write(_formatted("a" * 40, setting, True, visibility))
+            _eq(BL._br_marker_test(page, visibility), 0, "%s, %s" % (setting, visibility))
+
+
 def _stale_page(tmp, data, status="stale", surface="new", title='"2.4"', page_path="docs/new.md", name=None):
     """The documentation repository of one unit, U-1, whose page holds the bytes `data`."""
     return _docs(tmp, {"docs/new.md": data, "docs/z.md": "z\n", BL.BACKLOG_PATH: _backlog(_unit(
@@ -4516,8 +4616,7 @@ def _again(top, specs, commit, out=None, uid="U-1", due="2027-06-30"):
 
 def _assembled(tmp, specs, commit, *paths, version="2.4"):
     """The body release-drafts writes of `version` from `paths` at `commit`."""
-    page = _news(specs, commit, *paths, version=version)
-    return page.split(BL._rp_marker().encode("utf-8") + b"\n\n", 1)[1]
+    return _drafted(specs, commit, paths, version)[1]
 
 
 def case_reassemble_says(tmp):
@@ -4597,8 +4696,8 @@ def case_reassemble_writes(tmp):
         a, b = page.index(b"evidence:\n"), page.index(due)
         front = page[:a] + b"evidence:\n" + entries + b"review_by: 2027-06-30\n---\n\n"
         seen = b"<!-- docs-visibility: internal -->\n\n" if visibility == "internal" else b""
-        _eq(written(page), front + seen + marker + b"\n\n" + body, visibility)
-        _eq(written(_news(specs, then, NOTES_A, NOTES_B, visibility=visibility, marked=False)), front + seen + marker + b"\n\n" + body,
+        _eq(written(page), front + seen + marker + b"\n\n" + _between(body), visibility)
+        _eq(written(_news(specs, then, NOTES_A, NOTES_B, visibility=visibility, marked=False)), front + seen + marker + b"\n\n" + _between(body),
             visibility + ", the unchecked line lost")
         mine = page[:a].replace(b'title: "2.4"', b"title:   Our 2.4  # ours") + b"tags: [a, 'b' ]\n\n# who reads it\n"
         block = page[a:b].replace(b"evidence:\n", b"'evidence' :  # what it rests on\n").replace(
@@ -4608,9 +4707,9 @@ def case_reassemble_writes(tmp):
                 b"review_by: >-\n  2027-01-31\n", b"review_by: 2027-06-30\n"), (b"review_by:\n", b"review_by: 2027-06-30\n")):
             got = written(mine + block + rest + old + b"order: 3\n---  \n" + page[page.index(b"---\n\n") + 4:])
             _eq(got, mine + b"'evidence' :  # what it rests on\n" + entries + b"  # the second\n" + rest + new + b"order: 3\n---\n\n"
-                + seen + marker + b"\n\n" + body, "%s, a person's frontmatter, %r" % (visibility, old))
+                + seen + marker + b"\n\n" + _between(body), "%s, a person's frontmatter, %r" % (visibility, old))
         _eq(written(page.replace(due, b"")), front.replace(b"review_by: 2027-06-30\n", b"") [:-5] + b"review_by: 2027-06-30\n---\n\n"
-            + seen + marker + b"\n\n" + body, visibility + ", no review date")
+            + seen + marker + b"\n\n" + _between(body), visibility + ", no review date")
     new = written(_news(specs, then, NOTES_A, NOTES_B))
     top = _stale_page(tmp, new)
     _eq(_again(top, specs, now)[1]["drafts"], [], "the page it wrote is assembled of today's")
@@ -4619,7 +4718,7 @@ def case_reassemble_writes(tmp):
 
 def case_reassemble_refused(tmp):
     """Each word it refuses a page by, exit 3, in the order the docstring gives, with the file it is about and why; and
-    nothing written. A page that anybody edited is never written again: a line rewrapped, a word, the last line feed. A
+    nothing written. A page that anybody edited is never written again: a line rewrapped, a word, a line below it. A
     file of the evidence that cannot be read as drafts today is outline, by release-drafts' own reason."""
     specs, then, later = _specs(tmp, {NOTES_A: NOTES.replace("Fixed a.", "Fixed a, a line\nthat runs on."), NOTES_B: NEWS})
     page, now = _news(specs, then, NOTES_A), later({NOTES_A: NOTES})
@@ -4690,7 +4789,7 @@ def case_reassemble_refused(tmp):
     same = later({NOTES_A: NOTES.replace("Fixed a.", "Fixed a, a line\nthat runs on."), NOTES_B: "# 2.3\n"})
     refused("nothing changed", "unchanged", good, commit=same, plain=False)
     refused("nothing changed, and edited", "unchanged", _stale_page(tmp, page + b"x\n"), commit=same, plain=False)
-    for what, data in (("rewrapped", page.replace(b"line\nthat", b"line that")), ("its last line feed gone", page[:-1]),
+    for what, data in (("rewrapped", page.replace(b"line\nthat", b"line that")), ("a line under it", page + b"By hand.\n"),
                        ("a word", page.replace(b"Fixed a", b"Fixed the a")), ("a paragraph above", page.replace(b"## Fixes", b"Hello.\n\n## Fixes")),
                        ("a space at a line's end", page.replace(b"a line\n", b"a line \n")), ("CRLF", page.replace(b"\n", b"\r\n"))):
         refused(what, "edited", _stale_page(tmp, data), plain=False)
@@ -7527,7 +7626,8 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_compared_in_part, case_there_today_only,
          case_merged_branch_fresh_clone, case_force_pushed_new_clone, case_shallow, case_treeless,
          case_treeless_tree2, case_default_older, case_replaced, case_no_answer, case_no_file, case_link,
-         case_became, case_renamed, case_specs_states, case_release_compared, case_release_own, case_release_states,
+         case_became, case_renamed, case_specs_states, case_release_compared, case_release_own, case_release_formatted,
+         case_release_marker_wrapped, case_release_states,
          case_release_named_heading, case_release_outside_unread, case_release_one_folder, case_release_in_all,
          case_release_accented_folder, case_release_accented_twins, case_release_accented_lacking, case_release_parsed_once,
          case_pages_drafted_release, case_reassemble_says, case_reassemble_writes,

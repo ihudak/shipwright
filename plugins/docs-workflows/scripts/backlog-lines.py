@@ -1003,7 +1003,8 @@ meta: and `  content-type: release-notes`, where it found meta; order: <n>, unde
 the version's minor and less its patch -- the leading ASCII digits of its second and third dot-separated parts, 0
 where a part is absent or opens with no digit, each capped at 999 --; ---; a blank line; on an internal unit's page
 <!-- docs-visibility: internal --> and a blank line; the page-level marker; and, where the body holds any byte, a
-blank line and the body's bytes. title's and description's values are double-quoted, and each other value is written
+blank line, <!-- prettier-ignore-start -->, a blank line, the body's bytes, a blank line and <!-- prettier-ignore-end -->,
+between which two Prettier changes nothing, so that a page it formatted still reads as unedited. title's and description's values are double-quoted, and each other value is written
 as unit-brief.md section 3.3 step 2 says, plain where a plain scalar holds it and otherwise double-quoted, \ and "
 escaped: one holding ": " or " #", opening with a YAML indicator, or holding [, ], {, } or , inside evidence:'s flow
 mappings, and one a plain scalar would not hold as its text -- empty, opening or ending with a space, ending with a
@@ -1501,6 +1502,10 @@ EC_MARKER_PHRASE = "this page-level marker, character for character: "
 # An internal page's first line after its frontmatter, which release-page writes and backlog-run.md's section 10.2
 # program, and docs-verify.md's marker program and frontmatter program, match as page text.
 VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
+# The lines round the drafts of a What's new page, between which Prettier leaves every byte as it stands, whatever its
+# settings: release-page and drift-compare.py's reassemble write them, and that script's _below reads past them. Such a
+# page is always a .md file, by the page-path class; in an .mdx one these would be a syntax error.
+DRAFTS_KEPT = (b"<!-- prettier-ignore-start -->", b"<!-- prettier-ignore-end -->")
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
 # a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2), which also
 # takes the working branch's own discard of a capture the base holds, captured there and missing here, for the base's
@@ -9250,13 +9255,22 @@ def _yaml_scalar(text, flow=False):
     return text if plain else _yaml_dq(text)
 
 
+def _rp_drafts(body):
+    """What a What's new page holds below its page-level marker's line for `body`, the bytes of its drafts: a blank line,
+    the first of DRAFTS_KEPT, a blank line, the body, a blank line and the second; and nothing where it holds none."""
+    if not body:
+        return b""
+    return b"\n%s\n\n%s\n%s\n" % (DRAFTS_KEPT[0], body if body.endswith(b"\n") else body + b"\n", DRAFTS_KEPT[1])
+
+
 def _rp_bytes(version, kind, audience, visibility, commit, paths, review_by, today, published, meta, order, marker,
               body):
     """The page (F6-D5 step 5): its frontmatter, Exact copy F6's keys in their order -- title and description, each
     double-quoted; type, audience and visibility; evidence:, one flow mapping per path; review_by; published and meta
     only by the convention read; order only under --order -- each other value as _yaml_scalar writes it, the dates
     and the order plain; then a blank line; <!-- docs-visibility: internal --> and a blank line on an internal page;
-    the page-level marker and a line feed; then, where the body holds any byte, a blank line and the body's bytes."""
+    the page-level marker and a line feed; then, where the body holds any byte, the body's bytes between the two lines
+    that keep Prettier off them (_rp_drafts)."""
     lines = ["---", "title: " + _yaml_dq(version), "description: " + _yaml_dq("What changed in %s." % version),
              "type: " + _yaml_scalar(kind), "audience: " + _yaml_scalar(audience),
              "visibility: " + _yaml_scalar(visibility), "evidence:"]
@@ -9267,7 +9281,7 @@ def _rp_bytes(version, kind, audience, visibility, commit, paths, review_by, tod
     lines += ["meta:", "  content-type: release-notes"] if meta else []
     lines += ["order: %d" % order] if order is not None else []
     head = "\n".join(lines) + "\n---\n\n" + (VISIBILITY_MARKER + "\n\n" if visibility == "internal" else "") + marker
-    return (head + "\n").encode("utf-8") + (b"\n" + body if body else b"")
+    return (head + "\n").encode("utf-8") + _rp_drafts(body)
 
 
 def cmd_release_page(top, uid, root, page, version, commit, paths, review_by, today, body_path, sha, major):
@@ -23119,9 +23133,11 @@ def _ec_marker():
 
 def _rp_page(front, body=RP_BODY, internal=False):
     """The page release-page writes: `front`, a blank line, the visibility marker and a blank line on an internal
-    page, the page-level marker, then a blank line and the body's bytes."""
+    page, the page-level marker, then a blank line and the body's bytes between the two lines that keep Prettier off
+    them, a blank line inside each -- nothing where the body holds none."""
     head = "\n" + (VISIBILITY_MARKER + "\n\n" if internal else "") + _ec_marker() + "\n"
-    return front + head.encode("utf-8") + (b"\n" + body if body else b"")
+    return front + head.encode("utf-8") + (b"\n<!-- prettier-ignore-start -->\n\n" + body
+                                           + b"\n<!-- prettier-ignore-end -->\n" if body else b"")
 
 
 def _br_marker_test(page, visibility):
@@ -23261,7 +23277,8 @@ def case_release_page_order(tmp):
 def case_release_page_internal_and_marker(tmp):
     """F6-D5 step 5, R28: an internal unit's page holds, after its frontmatter, <!-- docs-visibility: internal -->,
     then the page-level marker, then the body, and a public unit's the marker first; backlog-run.md section 10.2's
-    test, run from its text, holds each at its visibility and fails it at the other. A unit whose type, audience or
+    test, run from its text, holds each at its visibility and fails it at the other. An empty body leaves the marker the
+    page's last line. A unit whose type, audience or
     visibility is absent or outside its class is exit 2, nothing written."""
     top = _rp_repo(tmp, [("U-I", '"1.0"', "internal"), ("U-P", '"1.0"', "public")],
                    {"docs/internal/index.md": RP_NONE, "docs/whats-new/v1/index.md": RP_NONE})
@@ -23277,6 +23294,8 @@ def case_release_page_internal_and_marker(tmp):
     page = os.path.join(top, "docs", "whats-new", "v1", "1.0.md")
     _eq(_bytes_of(page), _rp_page(_rp_front("1.0")), "public, byte for byte")
     _eq((_br_marker_test(page, "public"), _br_marker_test(page, "internal")), (0, 1), "section 10.2, public")
+    _rp_ok(top, "U-P", "docs/whats-new/v1/none.md", "1.0", _rp_body(tmp, b""))
+    _eq(_bytes_of(os.path.join(top, "docs/whats-new/v1/none.md")), _rp_page(_rp_front("1.0"), b""), "an empty body")
     obj = _rp_ok(top, "U-I", "internal/1.0.md", "1.0", body, root=".")
     _eq(obj["created_dirs"], ["internal"], "under --root ., internal/")
     data = _rp_units(("U-I", '"1.0"', "internal"), ("U-P", '"1.0"', "public"))
