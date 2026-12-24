@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.135.0] — 2026-12-24
+
+GIT-READ-CONFIG batch P-core. Nothing breaks where another plugin lags. In an ordinary clone, with no filter such as git-lfs and no `--filter`, what changes is where a message says something new.
+
+### Changed
+
+- **SECURITY: the reads this plugin's agents, references and `/frames` make in a repository run no program its configuration names.** `code-scanner`, `docs-grounder`, `architecture-grounder`, `chapter-planner`, `chapter-reviewer` and `promotion-scout`, the shared references a command follows, and every read a run makes by hand in place of `specs-git.py` go through `scripts/git-read.py`. A plain `git status`, `diff`, `log` or `blame` runs a file-system monitor, a filter, a text converter or gpg where that repository's `.git/config` says so, as one that came in an archive can.
+- **A read git could not make is no longer an answer.** It never counts as a clean tree, an unchanged copy, no commit or a file that is not there: the run says in its own words what git could not read. A theme `code-scanner` could not search is an error, never `absent`.
+- **In a clone made with `--filter`, these reads fetch nothing.** A scan by ref, which had git fetch each file as it went, now says that the clone lacks files, and names `git fetch --refetch --no-filter origin`, which brings them. A gate followed by hand stops, as the scripted one does, with the command that fetches.
+- **A session file git-lfs or another filter covers no longer keeps your specs checkout behind `origin`** in session-branch mode: it is put back through its filter after each move of the checkout, as git itself writes it. Where the filter fails, takes more than 30 seconds, or gives back only what git stores, as git-lfs does where it is told to download nothing and a decrypting filter without its key, the copy that stood there stays, every other file is put back, and the run names the file and the reason. By the maintainer's decision.
+- **On a read-only specs mount, a stop whose way out is a pull request to merge also names the switch and the pull that bring the repository the mount shows up to date**, and so does the line that finds a folder on another branch. A run on the mount fetches nothing, so after the merge alone the same stop came back.
+- **No switch replaces a file your clone ignores any more**, in the specs repository or where `code-scanner` switches to the default branch and brings it up to date: git refuses, and the message names the file. A pull of the specs repository still does, save where a gate looked first. `code-scanner` names a worktree in the way too, and its pull waits for no password.
+- Where a unit's folder cannot be written, as on a specs mount whose files are read-only, no run offers to write its follow-ups there: they stay in the report, which says so.
+
+### Fixed
+
+- **SECURITY: a switch, a pull or a read that fails no longer shows an address with a credential in it.** In a clone made with `--filter` a `git switch` and a `git show` fetch what the clone lacks, and git's message about a failed fetch can quote `origin`'s URL. `code-scanner` returned that line, and a promotion's switch back to the default branch left it on the screen. Only the lines that name a file or a worktree are shown now.
+- **A switch or a pull of the specs checkout that stops part-way no longer leaves files missing or changed.** In a `--filter` clone with `origin` out of reach git removes the files the other branch lacks before it fetches that branch's own, and in any clone a required filter that fails, as git-lfs's does where its server does not answer, stops it after it wrote others. The checkout stayed on its branch with files gone, and the next run could commit and push a missing cost entry as removed. What git alone can have left so is put back now, and any other file changed since is left alone and named: one a filter covers, or one another session wrote or staged meanwhile. `code-scanner` names such files, with the command that restores them.
+- **A switch whose `post-checkout` hook failed after the branch changed is no longer reported as refused**, with the run going on as if it stood on the old branch.
+- **A session file that holds git-lfs's pointer with an entry after it is no longer stored.** Where a checkout had left the pointer in place of the file, a run that appended to it replaced the entries the pointer stands for. The run stops, naming the file and `git lfs pull`, wherever that file would be committed.
+- **A misplaced `$SPECS_PATH` is named on a read-only mount too**: a folder of a larger repository, or one inside the specs tree. Until now nothing was said there, and a stop could name a switch and a pull of the whole repository.
+
+### Left
+
+- Where git's own checkout, not this plugin, left the stored text of a file in place, because a filter failed without a word, a run still appends to that text and commits it, as before. Only git-lfs's pointer is told by its form.
+- A read of the specs repository's commits by name (`git show <branch>:<file>`) that a shared reference writes for a command stays plain git, its message discarded: it runs nothing in a full clone, and in a `--filter` clone it fetches, as the run's own start has.
+
 ## [1.134.1] — 2026-12-24
 
 With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.

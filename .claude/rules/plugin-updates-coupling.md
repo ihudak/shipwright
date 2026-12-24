@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **Update `workflows-core` to 1.135.0**: nothing breaks where another plugin lags. Its agents and references call its own `git-read.py`, and the session files of session-branch mode are moved by its own scripts alone.
 - **Update `product-workflows` 3.108.0 with `workflows-core` 1.134.0**: nothing breaks where one side lags. Its commands and agents read git through their own copy of `git-read.py`; an older `workflows-core`'s `read-only-repos` §9, which they name, does not describe `changes`, and each command's own text says what its answer means.
 - **Update `dev-workflows` 4.77.0 with `security-workflows` 0.13.31 and `prose-style` 0.8.10**: nothing breaks where one side lags, `workflows-core` included: each of the first two calls its own copy of `git-read.py`. Beside a `workflows-core` older than 1.134.0, `read-only-repos` §9 does not describe the `changes` form their texts use; those texts say what they need of it.
 - **Update `workflows-core` 1.134.0 with `dev-workflows` 4.76.5, `product-workflows` 3.107.1, `docs-workflows` 1.59.3 and `security-workflows` 0.13.29**: nothing breaks where one side lags. Beside an older `workflows-core`, `/update-spec` says that a document a filter covers is captured where nothing wrote it, while that `lineage.py` refuses it.
