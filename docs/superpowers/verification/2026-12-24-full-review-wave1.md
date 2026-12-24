@@ -1,6 +1,6 @@
 # Verification record: the full review's first wave
 
-**Releases:** `workflows-core` 1.136.0, `dev-workflows` 4.78.0, `product-workflows` 3.109.0, `docs-workflows` 1.61.2, `security-workflows` 0.13.34, `prose-style` 0.9.0, `acli` 0.1.7. **Findings:** `docs/superpowers/reviews/2026-12-24-full-review-wave1.md`. **Branch:** `fix/full-review-wave1`. Written on 2026-12-24, on the tree named in section 1. What the whole-branch review finds after it, and a last small commit to the architecture scripts, are not in these figures.
+**Releases:** `workflows-core` 1.136.0, `dev-workflows` 4.78.0, `product-workflows` 3.109.0, `docs-workflows` 1.61.2, `security-workflows` 0.13.34, `prose-style` 0.9.0, `acli` 0.1.7. **Findings:** `docs/superpowers/reviews/2026-12-24-full-review-wave1.md`. **Branch:** `fix/full-review-wave1`. Written on 2026-12-24. Sections 1 and 2 are the tree before the whole-branch review; section 6 is what came after it, up to the pull request.
 
 ## 1. The tree, at `d2fac10bc`
 
@@ -53,3 +53,12 @@ Two rulings of the controller's were wrong and were taken back: that *Start fres
 - **Tools that were not there:** git-lfs, Karma, Playwright, Mocha, SwiftPM, Vale and `acli`. What the texts say of them is from their documentation. GitLab's and Bitbucket Server's refs were imitated in a scratch repository.
 - **The lanes' own figures** that are not in section 2 were read in their reports and not repeated.
 - **Held back:** the fixes of `security-workflows` and `guideline-reviewers` wait for an answer each, and so does the one to `phase-handoff` §2.7 (`to-fix.md`, PR-BODY-TEXT).
+
+## 6. After the whole-branch review
+
+- **The review of the whole branch** read it at `6aea5a551`: no Critical finding, 3 Important, 4 Minor. The first two were a value an agent returned and a repository's file names, still unquoted in commands of `/design`, `/idea`, `/create-ard`, `/implement` and `/fix`. The third was a specification left half revised by a stopped `/update-spec`, which read as finished. All seven are fixed.
+- **An independent check of those fixes** found more places of the first kind in `/implement` and `/design`, and one in the shared rule for saved scans: 2 Important, 6 Minor. A second look at their fixes found that the new quoting rule named no exception for what a command itself has to expand: 1 Important, 2 Minor. All are fixed. The last three edits were made from the reviewer's own wording and read by nobody else since.
+- **Run for it:** the search `/fix` makes for its debug lines, over a file named `users.$userId.tsx`, printed nothing and exited 1 as it stood, and finds the line now; the other quoted forms ran on names that hold a space, a `$` and a `'`.
+- **`main` was merged twice more**, at `9c6fcff19` and at `93478f4da`. `docs-workflows` and `security-workflows` were numbered again, since `main` had taken their numbers.
+- **On `eb463a20a`**, the last merge: the eight gates pass, `check-inline-python.py` finds 138 programs and none without its flags, `mutants.py --check` 614 and none stale, `run-shipped.py --check` named one self-test, `bundle-scan.py`, and none after its fix. The ten self-tests of the scripts this branch changes pass, with the figures of section 2. `bundle-scan.py`'s then got one setting, `maintenance.auto=false`, and passed again with 206 cases.
+- **Not in the figures of V5:** the points of this section, which are no findings of the list.
