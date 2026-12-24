@@ -18,7 +18,7 @@ You do, by typing it, whenever your style guide changes; it is typed-only. The t
 | `--source <url>` | A web page to read this time, in place of `source.yml`; may be repeated |
 | `--from <path>` | A local directory or file to read this time, in place of `source.yml` |
 | `--rules <path>` | The overlay directory to write, in place of the discovered one |
-| `--dry-run` | Print what would change, and write nothing |
+| `--dry-run` | Print what would change, and write nothing: it neither creates the overlay directory nor offers to save `source.yml` |
 
 ## What it needs
 
@@ -42,14 +42,14 @@ sources:
   - kind: local                  # a directory or file already on disk
     path: ~/company-style-guide/
 targets: [terminology, word-list]  # optional; all eight when omitted
-mode: layer                        # optional; `replace` marks every file to replace its baseline file
+mode: layer                        # optional; `replace` marks every file written to replace its baseline file
 ```
 
-Several sources are read in order and merged, a later one winning on a conflict. The page keys are the eight baseline file names, listed in [References](../reference/references.md).
+Several sources are read in order and merged, a later one winning on a conflict. The page keys are the eight baseline file names, listed in [References](../reference/references.md). Under `replace`, no file is written for a subject your sources do not cover, so the baseline's rules for it stay in force.
 
 ## What it produces
 
-The overlay files, written into the overlay directory — a file that would come out identical is left untouched — and a report, per file, of the rules and terms added, changed and removed and of any source that failed and was skipped, closing with the resolved source, overlay and baseline paths. **The shipped baseline is never a write target**: a `--rules` path inside the installed plugin is refused, since anything written there is lost on the next update.
+The overlay files, written into the overlay directory — a file that would come out identical is left untouched — and a report, per file, of the rules and terms added, changed and removed and of any source that failed and was skipped — under `replace`, also of the baseline rules each file switches off — closing with the resolved source, overlay and baseline paths. **The shipped baseline is never a write target**: a `--rules` path inside the installed plugin is refused, since anything written there is lost on the next update.
 
 ## See also
 
