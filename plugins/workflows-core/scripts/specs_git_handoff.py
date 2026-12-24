@@ -5,7 +5,8 @@ It holds others_open, the open-run test a call makes before it moves the checkou
 (workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*, phase-handoff §3.3's *Row C's repair*, §6.2's
 *Switch* and §2.2's *The move asks first*); require_on_main, phase-handoff §3's gate, which reads the checkout and writes nothing, save its --repair
 call, row C's repair, which moves the checkout and records the path in the run's record (_repair); branch_check,
-phase-handoff §6's check, which writes nothing, and branch_switch, its --switch call, §6.2's switch; ignored, the one
+phase-handoff §6's check, which writes nothing, and branch_switch, its --switch call, §6.2's switch; open_runs, the
+open-run read a stop a caller words itself makes (§4.4), which writes nothing; ignored, the one
 read of a copy an ignore rule hides (§4.4's *An ignored copy before a switch, a merge or a pull*); and locate,
 workflows-core:addressing §3's *A not-found stop looks on the refs first*, which writes nothing but its fetch of the
 default branch; resolve_branch, phase-handoff §2.2's branch read without a move, which branch-check's reuse and the
@@ -18,10 +19,10 @@ onto it, asking first where another run of the session is open on HEAD's branch 
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
 next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
-line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
-where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
-copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
-specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
+line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, open-runs, ignored, locate and handoff,
+and where a start that is not its run's first, or a start's replay of HEAD's branch, reaches a move
+(_moving_question), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without
+this module still runs its primitives and every first start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
 specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard library only.
 """
 
@@ -40,8 +41,8 @@ VERSION = 1
 
 
 def others_open(host, specs, session, own_started, ended, move):
-    """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's, row
-    C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch (§6.2's *Switch*), or the handoff's switch
+    """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's or a
+    continuation's, row C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch (§6.2's *Switch*), or the handoff's switch
     or cut -- in its act call, before the move itself (§2.2's *The move asks first*), its consent step asking nothing
     (§4.3's *The consent step asks no question about another open run*): the open-run
     test (host.open_runs_of) on HEAD's branch in the repository whose top level is <specs>, over every record of the
@@ -591,7 +592,7 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
     (state.find), none without it -- and none where <started> names none, the call then reading as one with no record
     does, rom.started-none opening its print, or row C's question's, on every row but H and on no --repair or
     --repair-declined call (§3.7's *A --started that names no record*). Returns {row, stopped, on_main, branch, pr,
-    degraded, files, finding, remedy, rerun, print, ask, repair}: on_main only on the four rows that do not stop (§3.7);
+    degraded, files, finding, remedy, rerun, print, ask, repair, open_runs}: on_main only on the four rows that do not stop (§3.7);
     branch the carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin
     exists and the preflight could not fetch (the record's offline) or the mount is read-only; files the paths the stop
     names; finding the stop's, pinned (PH_T); print the lines to print -- on a stopping row §4.4's frame (_stop), the
@@ -601,7 +602,8 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
     rerun its re-run clause, apart (§4.4); ask row C's question, kind repair, §3.3's array by remote, its on-calls
     --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, under misrooted from
     any source (_misrooted), or for a path the run's record holds in gate_repaired -- whose call prints nothing yet;
-    repair null. <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the gate read
+    repair null; open_runs the mid-run line of each other run of the session open on HEAD's branch, whatever the row,
+    none on H (_midrun_lines). <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the gate read
     as --no-repair reads it, its return carrying repair "declined" (§3.3's *Row C's repair*, §3.7)."""
     lazy = os.environ.get("GIT_NO_LAZY_FETCH")
     ctx = types.SimpleNamespace(
@@ -620,15 +622,17 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
 def _require_on_main(ctx):
     host, lines = ctx.host, ctx.lines
     out = {"row": None, "stopped": True, "on_main": None, "branch": None, "pr": None, "degraded": None, "files": [],
-           "finding": None, "remedy": [], "rerun": None, "print": [], "ask": None, "repair": None}
+           "finding": None, "remedy": [], "rerun": None, "print": [], "ask": None, "repair": None, "open_runs": []}
 
     def done(row, finding=None, files=(), on_main=None, shown=None, form=None, below=(), **kw):
         """The return: a row that passes prints <shown>; a stopping row prints §4.4's frame, its Fix: the commands
         <form> builds (_stop), and <below> under it -- save where <shown> is given, row C's question, which prints
         nothing yet; the degraded clause last on every row but H."""
+        runs = [] if row == "H" else _midrun_lines(ctx)  # H's gate failed before HEAD was read
+        kw["open_runs"] = [line.text for line in runs]
         if on_main is None and shown is None:  # built before out changes: a read the form makes may fail (_Unread)
             ctx.values["<branch>"] = kw.get("branch") or getattr(ctx, "that", None) or ctx.head
-            shown = _stop(ctx, row, finding, form or (lambda: []), kw) + list(below)
+            shown = _stop(ctx, row, finding, form or (lambda: []), kw, runs) + list(below)
         out.update(row=row, stopped=on_main is None, on_main=on_main, finding=finding, files=list(files), **kw)
         out["print"] = list(shown or [])
         if out["degraded"] and row != "H":
@@ -1149,10 +1153,32 @@ def _hidden(ctx, tree=None):
     return seen[tree]
 
 
-def _stop(ctx, row, finding, form, out):
+def _midrun_lines(ctx):
+    """§4.4's *Under an open run*: one rom.midrun line for each run _others_open finds, oldest first, naming no command
+    -- what stands in a stop's Fix: in place of the row's own, and, as a return's open_runs, in place of what a caller's
+    own stop would name."""
+    return [_say(ctx, "rom.midrun", {"<command>": rec.get("command"), "<branch>": ctx.head,
+                                     "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None})
+            for _, rec in _others_open(ctx)]
+
+
+def open_runs(host, root, command, started):
+    """phase-handoff §4.4's *A stop or a landing a caller words itself*: that read apart from a gate, for the run of
+    this session and <command> whose record <started> names, on the specs tree at <root> (SPECS_PATH as set, "" meaning
+    unset): {"open_runs": the lines of _midrun_lines}, empty where §3.1's gate fails on <root>, since a tree that is no
+    git repository holds no checkout to move. Nothing is written."""
+    g = host.gate(root, notices=False)
+    if g["state"] in ("unset", "not-a-repo"):
+        return {"open_runs": []}
+    ctx = types.SimpleNamespace(host=host, lines=host.lines, root=root, command=command, started=started, top=g["top"],
+                                read_only=g["state"] == "read-only", head=host.head_branch(root), values={})
+    return {"open_runs": [line.text for line in _midrun_lines(ctx)]}
+
+
+def _stop(ctx, row, finding, form, out, runs):
     """§4.4's frame for stopping row <row>: the heading; Found:, the finding; Not done:, the row's; Fix:, the lines
-    <form>() builds -- or, where another run of the session is open on HEAD's branch (_others_open), the mid-run form,
-    one rom.midrun line per run and no command; else opened, where a line of them is a WARNS template and a copy of the
+    <form>() builds -- or, where another run of the session is open on HEAD's branch, the mid-run form, <runs>
+    (_midrun_lines); else opened, where a line of them is a WARNS template and a copy of the
     gated path an ignore rule hides stands in the checkout it runs in (_hidden: SPECS_PATH's, or the worktree row D's
     form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), and before it, on
     a read-only mount where they name a command, the read-only line -- then the re-run clause, each line after the
@@ -1161,12 +1187,8 @@ def _stop(ctx, row, finding, form, out):
     and rerun, the re-run clause, in <out>. The frame's lines, in order."""
     lines = ctx.lines
     T = lines.PH_T
-    runs = _others_open(ctx)
-    if runs:
-        fix = [_say(ctx, "rom.midrun", {"<command>": rec.get("command"), "<branch>": ctx.head,
-                                        "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None})
-               for _, rec in runs]
-    else:
+    fix = list(runs)
+    if not fix:
         fix = list(form())
         tree = getattr(ctx, "moved", None)
         if any(set(line.tids) & lines.WARNS for line in fix):

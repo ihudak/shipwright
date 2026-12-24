@@ -32,7 +32,7 @@ Usage: `/prompt <corrective request> [--skip-costs]`
 Invoke `Skill(skill: "workflows-core:specs-git", args: "start")`, which runs the `specs-preflight` entry point of `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` (§3) by script, and follow it: flush any leftover session artifacts from an earlier run, retry an artifact commit that failed to push, and settle the branch.
 This runs against `$SPECS_PATH` only — `git -C
 "$SPECS_PATH"`, never a `cd`, so whatever repository you are standing in is
-untouched (§1 rule 1). Prompt-free; it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+untouched (§1 rule 1). Prompt-free, save where it goes on after a pause beside another run of this session (§3.5's *A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
 `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag — the terminal
 `commit-artifacts` step skips on it.
 
