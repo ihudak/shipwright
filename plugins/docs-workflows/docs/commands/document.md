@@ -162,12 +162,12 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 | Uploading images | an image is referenced by its URL | *Upload now* asks you for each URL. *Defer* stages the files, puts a `TODO` in the page and lists them in the report. |
 | The branch name | no prefix or initials for your branches are found, several patterns are documented, or the name built cannot be used | Take the default prefix or give your initials, pick a pattern, or type a name. Otherwise the name is printed, not asked. |
 | The writer lacks something | an input is missing | You give it, and the writer runs again. |
-| A major style finding is left | after one round of fixes | Go on to the review, or fix it by hand: the run waits for your word, then checks once more. Smaller findings are never asked about: the report names each. |
+| A major style finding is left | after one round of fixes | Go on to the review, or fix it by hand: the run waits for your word, then checks once more. A blocking one left makes the pull request [a draft](#a-draft-pull-request). The report names the rest. |
 | A build fails on a page | after one round of fixes | Go on, or fix it by hand: the run waits for your word, then builds once more. A build that still fails at the end makes the pull request [a draft](#a-draft-pull-request). |
 | A check cannot run | its tool and what stands in for it are both missing, or a build took more than ten minutes | Try again, the tool installed first where one is missing, or go on without the check, your decision recorded in the report. |
 | Smoke check | the run wrote a page, and the profile records a dev server for it | *Run* (recommended) starts the dev server and requests each page. *Skip* leaves you a table of pages to visit; where no build ran, it declines the build check too. |
 | The review's verdict | every finding was dismissed on a second look, or the pages were changed after the review | Settle the verdict, or have the pages reviewed once more. |
-| A blocking finding is left | after one round of fixes | For each: write notes for the fixer, put it off to the report, or accept it as it is and give your reason. Either makes the pull request [a draft](#a-draft-pull-request). |
+| A blocking finding is left | after one round of fixes | For each: write notes for the fixer, put it off to the report, or accept it as it is and give your reason. The last two make the pull request [a draft](#a-draft-pull-request). |
 | Push | git took the run's commit and the repository has an `origin` | *Push* publishes the branch and opens the pull request, [a draft](#a-draft-pull-request) where a blocking problem is left. *Skip* and *Cancel* leave both to you: the run goes on to its report. |
 | Maintenance proposals | the run learned something for your `CLAUDE.md` or your notes | Report only (recommended), apply all, or choose. What you accept is written and left uncommitted. *Cancel* declines the proposals alone. |
 | Follow-ups | the report holds work left for later | Record all, some or none of them. *Cancel* records none. |
@@ -213,11 +213,11 @@ Keyed mode also runs a Phase 5.8 **discrepancy analysis** whenever the PRD narra
 - a build, or a page the smoke check asked for, still fails after its fix;
 - a gap between what the pages say and what the code does holds the release.
 
-Before the push, the question names each of these. **You mark the pull request ready yourself**, once each is settled: *Ready for review* on GitHub, *Mark as ready* on GitLab. No run does it for you. A smaller finding, or a check that could not run, leaves an ordinary pull request, whose text names it.
+Before the push, the question names each of these. **You mark the pull request ready yourself**, by *Ready for review* on GitHub or *Mark as ready* on GitLab, once each is settled: an accepted finding, once whoever reviews the pull request agrees; anything else, once it is mended. No run does it for you. A smaller finding, or a check that could not run, leaves an ordinary pull request, whose text names it.
 
 On another host, or where the repository has no drafts, you open the pull request from the printed text, whose first line says the same.
 
-[`/docs-write`](docs-write.md), [`/docs-verify`](docs-verify.md), [`/docs-init`](docs-init.md) and [`/docs-brand`](docs-brand.md) do the same where you accept a blocking finding over the reviewer, and `/docs-init` where one of its checks still fails. Where one of these runs continues on a branch whose pull request is open already, that one becomes a draft again, also where you had marked it ready, and on GitHub a comment says why; the question says so first.
+[`/docs-write`](docs-write.md), [`/docs-verify`](docs-verify.md), [`/docs-init`](docs-init.md) and [`/docs-brand`](docs-brand.md) do the same where you accept a blocking finding over the reviewer, `/docs-write` and `/docs-verify` also where one of the linter's is left, and `/docs-init` where one of its checks still fails. Where one of these runs continues on a branch whose pull request is open already, that one becomes a draft too, also where somebody had marked it ready, and on GitHub a comment in your name says why. The question says so first, and *Skip* leaves it as it is. On another host you do that by hand.
 
 ## Example
 

@@ -240,7 +240,7 @@ The scaffold **is code** — two build configs, a CI workflow, `.vale.ini`, a ge
 "docs-scaffold-reviewer flagged <finding> as <SEVERITY>, and the fix isn't a safe mechanical patch: <why>. How should I proceed?"
 choices: ["Describe the fix yourself (you'll be prompted)", "Defer — note it in the report, run continues", "Override — accept the finding as-is", "Cancel this run"]
 ```
-*Describe the fix yourself* asks for the fix in plain text, and the orchestrator applies it under the same patch gate.
+*Describe the fix yourself* asks for the fix in plain text, and the orchestrator applies it under the same patch gate. On a BLOCKER, the question's text adds: `Override opens the pull request as a draft.`
 
 **A stop at this gate — Cancel at the settle prompt or this one, or Keep the verdict at the settle prompt — ends the run here**: skip Phase 8 and go straight to Phase 8.5's report, which names the stop — the review cancelled, or its verdict kept for a human decision. The scaffold this run wrote stays on disk on its branch, uncommitted, and the emitter tail (Phases 9–11) still runs, so this run's cost and any feedback are still recorded.
 
@@ -310,7 +310,7 @@ Verdict: <PASS | PASS WITH RECOMMENDATIONS | BLOCK, resolved | "N/A — cancelle
 Findings: <N reviewed — M survived triage, U unverified, X dismissed; K applied, J deferred or overridden with reason — every dismissal, unverified finding and raise, and any settle prompt's answer, listed per `workflows-core:finding-triage` § Reporting | "N/A">
 
 ### Branch
-<branch name — 1 commit, never merged by this run[, beside the repository's first, empty commit, which this run made on main], and one of: "pushed; pull request opened[, held back, so a draft]: <url>" | "pushed; a pull request was already open[, a draft]: <url>" | "pushed; no pull request opened: <reason> — open one from the draft below" | "pushed; open the pull request from the draft below in the host's web UI" | "NOT pushed — Skip" | "NOT pushed — Cancel" | "NOT pushed — the repository has no origin"> | "cancelled at Phase 2.5 — the run's branch not cut, nothing of the scaffold written or committed" | "<branch name> — stopped at the review gate: nothing committed, the written files left on it uncommitted">
+<branch name — 1 commit, never merged by this run[, beside the repository's first, empty commit, which this run made on main], and one of: "pushed; pull request opened[, held back, so a draft | , held back and NOT a draft (<reason>): make it one by hand]: <url>" | "pushed; a pull request was already open[, a draft | , held back and NOT a draft (<reason>): make it one by hand]: <url>" | "pushed; no pull request opened: <reason> — open one[, as a draft,] from the draft below" | "pushed; open the pull request[, as a draft,] from the draft below in the host's web UI" | "NOT pushed — Skip" | "NOT pushed — Cancel" | "NOT pushed — the repository has no origin"> | "cancelled at Phase 2.5 — the run's branch not cut, nothing of the scaffold written or committed" | "<branch name> — stopped at the review gate: nothing committed, the written files left on it uncommitted">
 
 [Not committed, left where it stands: <each walkthrough or record Phase 2.5 step 2 listed> — only where there is any]
 
@@ -359,7 +359,7 @@ ADDITIVE — this phase NEVER fails the run, NEVER commits, NEVER makes an exter
 
 Terminal phase — runs AFTER Phases 8.5 and 9; NEVER interrupts an earlier phase. Invoke `Skill(skill: "workflows-core:reference", args: "followup-emission")` and execute its steps inline.
 
-1. **Collect** the qualifying follow-ups: the mandatory manual step ("push `<branch>`, `<base>` first where *Next step* says so, and open the pull request" — only where Phase 8 was reached and neither opened a pull request nor found one open: *Skip*, *Cancel*, no `origin`, a failed push, a host other than GitHub, or §3.1's fallback; "review and merge the pull request <url>" where it opened one or found one open), any failing Phase 7 verification step, an unresolved Vale pin, a Phase 5 `no branding applied: <reason>` ("resolve <reason>, then run `/docs-workflows:docs-brand <root>` standalone"), and any deferred or overridden review finding from Phase 7.5.
+1. **Collect** the qualifying follow-ups: the mandatory manual step ("push `<branch>`, `<base>` first where *Next step* says so, and open the pull request" — only where Phase 8 was reached and neither opened a pull request nor found one open: *Skip*, *Cancel*, no `origin`, a failed push, a host other than GitHub, or §3.1's fallback; "review the pull request <url>[, mark it ready once what its first line names is settled,] and merge it" where it opened one or found one open, the bracket where it is a draft), any failing Phase 7 verification step, an unresolved Vale pin, a Phase 5 `no branding applied: <reason>` ("resolve <reason>, then run `/docs-workflows:docs-brand <root>` standalone"), and any deferred or overridden review finding from Phase 7.5.
 2. **Filter** them with the reference's §6 qualifying predicate.
 3. This run resolves **no PRD or Epic folder** — that reference's "no folder resolved" rung applies: report-only, kept in the Phase 8.5 report, with the one-line notice `⚠ No resolved folder — N follow-up(s) kept in this report only.`
 
