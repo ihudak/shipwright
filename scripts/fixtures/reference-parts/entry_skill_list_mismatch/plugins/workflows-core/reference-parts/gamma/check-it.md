@@ -2,7 +2,7 @@
 
 # Gamma steps — entry point check-it
 
-This file holds entry point `check-it` of `gamma`: §1 and §3, and in part §4.0 ("never infer"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. This file is 36 lines long.
+This file holds entry point `check-it` of `gamma`: §1 and §3, and in part §4.0 ("never infer"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "gamma")`. A lookup of one section reads its lines alone: §1 13-16, §3 18-32, §3.1 20-22, §3.2 24-32 and §4.0 34-36. This file is 36 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 

@@ -10,7 +10,7 @@ guess a part's name — until you hold the index (every part carries it), load i
 `args: "<name> index"`. A citation that names no rule the index holds loads the whole
 reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-This command reads only merged input, as `workflows-core:gamma` §3 requires (`Skill(skill: "workflows-core:reference", args: "gamma")`).
+This command reads only merged input, as `workflows-core:gamma` §2 requires (loaded whole, `Skill(skill: "workflows-core:reference", args: "gamma")`).
 
 ## Phase 0
 
