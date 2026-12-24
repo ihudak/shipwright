@@ -1334,11 +1334,16 @@ def case_text_no_utf_8_holds_is_the_callers_input_refused(tmp):
     os.remove(_reg(tmp))
     code, _out, err = _run(tmp, "init", stdin=json.dumps({"budget": 5, "questions": [_q("1/1", text=half)]}))
     assert code == 3 and "not UTF-8" in err and not os.path.exists(_reg(tmp)), (code, err)
-    here = [sys.executable, "-I", "-B", os.path.abspath(__file__), "record", "--registry", _reg(tmp), "--sitting", "1"]
+    real = sys.stdin
     for errors in ("strict", "surrogateescape"):  # a byte that is no UTF-8, however this Python reads its input
-        p = subprocess.run(here, input=b'{"qid": "1/1", "event": "deferred", "reason": "\xff"}', capture_output=True,
-                           env=dict(os.environ, PYTHONIOENCODING="utf-8:" + errors))
-        assert p.returncode == 3 and b"not UTF-8" in p.stderr, (errors, p)
+        sys.stdin = io.TextIOWrapper(io.BytesIO(b'{"budget": 5, "questions": [], "x": "\xff"}'), encoding="utf-8", errors=errors)
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                code = main(["init", "--registry", _reg(tmp)])
+        finally:
+            sys.stdin = real
+        assert code == 3 and "not UTF-8" in err.getvalue(), (errors, code, err.getvalue())
 
 
 def case_no_lock_no_write(tmp):
