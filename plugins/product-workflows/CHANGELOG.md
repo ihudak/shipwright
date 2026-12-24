@@ -5,6 +5,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.107.1] — 2026-12-24
+
+With `workflows-core` 1.134.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a small Python program in `/prd-ground` no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
+- **A proposal's record identifies a file by what git would store of it, also where git-lfs or another filter came to cover it after it was first committed** and something has written it since: the run now asks you to commit it, where it recorded the older form.
+
+### Changed
+
+- `/update-spec` says when a document that git-lfs or another filter covers can be recorded: where nothing wrote it since git last looked (`workflows-core` 1.134.0).
+- `git-read.py`, the shared script the bundled scripts read git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+## [3.107.0] — 2026-12-24
+
+Install with `workflows-core` 1.133.0 or later.
+
+### Added
+
+- **`/init-architecture`, run again in a repository that is set up, adds standards from documents.** So far it stopped there, and somebody who had no document to name at the start had to write every standard by hand. It asks for the documents, drafts and reviews as on the first run, and opens a pull request with the new standards alone. What stands there is never changed: a rule an active standard states is not written twice, and one that contradicts a standard or an accepted ADR is left out and shown to you with both sides quoted.
+- **The technology radar knows what no package file declares**: the languages of the source files, Docker, the pipeline and Claude Code plugins, each with its number of files. A project made only of scripts used to get no radar at all.
+
+### Changed
+
+- Packages that only a test's fixture asks for are marked and left out of the radar.
+
+### Fixed
+
+- **On a Mac, `/create-ard` and `/specify` make their temporary files in the session's scratchpad**, as on Linux.
+
 ## [3.106.2] — 2026-12-23
 
 With `workflows-core` 1.132.1; nothing breaks where one side lags.

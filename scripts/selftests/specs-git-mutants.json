@@ -227,8 +227,8 @@
     "id": "lines_l_unsettled_show",
     "group": "lines",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "word: lines.shell_path(",
-    "new": "word: str(",
+    "old": "\"<session/\"): lines.shell_path(",
+    "new": "\"<session/\"): str(",
     "fails": "l_unsettled_show:"
   },
   {
@@ -627,8 +627,8 @@
     "id": "redact_url_first_line",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "             for line in redact_text((stream or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if line.strip()]",
-    "new": "             for line in (stream or b\"\").decode(\"utf-8\", \"replace\").splitlines() if line.strip()]",
+    "old": "             for line in redact_text(sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"))).splitlines() if line.strip()]",
+    "new": "             for line in sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if line.strip()]",
     "fails": "redact-url: git's first error line comes back redacted"
   },
   {
@@ -3563,8 +3563,8 @@
     "id": "i_blob_filtered",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    _refuse_filtered(root, path)  # what the index recorded could not tell",
-    "new": "    pass",
+    "old": "        _refuse_filtered(root, path)  # what the index recorded could not tell",
+    "new": "        pass",
     "fails": "i_lfs_blob_unread:"
   },
   {
@@ -3707,8 +3707,8 @@
     "id": "quote_cut_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(said).strip()[:QUOTE_CAP]",
-    "new": "    return redact_text(said.strip()[:QUOTE_CAP])",
+    "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(without_commands(said).strip()[:QUOTE_CAP])",
     "fails": "i_quote_branch_merged_long:"
   },
   {
@@ -3803,8 +3803,8 @@
     "id": "i_commit_branch_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        for p in filtered_paths(root, dirty_session_paths(root)):",
-    "new": "        for p in []:",
+    "old": "    for p in filtered_paths(root, dirty):",
+    "new": "    for p in []:",
     "fails": "i_commit_no_branch:"
   },
   {
@@ -3974,5 +3974,389 @@
     "old": "_WHOLE_INDEX = (\"-c\", \"core.splitIndex=false\")",
     "new": "_WHOLE_INDEX = ()",
     "fails": "i_split_index_read:"
+  },
+  {
+    "id": "bring_none",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if done.returncode != 0 or not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "new": "        if True or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "fails": "i_bring_land:"
+  },
+  {
+    "id": "bring_versions",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                 (True, (\"log\", *show, \"-m\", \"--format=\", *held, \"--not\", base, \"--\"))]",
+    "new": "                 ]",
+    "fails": "i_bring_many: tree:0"
+  },
+  {
+    "id": "bring_documents",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return [list(out[True]), list(out[False])]",
+    "new": "    return [[], []]",
+    "fails": "i_bring_merged:"
+  },
+  {
+    "id": "bring_inert",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return git_read.argv(read, *args, settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), _unstopped(read.env)",
+    "new": "    return [\"git\", \"-C\", root, *args], _unstopped(read.env)",
+    "fails": "i_bring_programs: tree:0"
+  },
+  {
+    "id": "bring_cap",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if left <= 0 or git_bounded(root, left, *step, bring=bring, settings=() if bring else _NO_HAVES).returncode != 0:",
+    "new": "        if git_bounded(root, left, *step, bring=bring, settings=() if bring else _NO_HAVES) is None:",
+    "fails": "i_bring_cap:"
+  },
+  {
+    "id": "bring_failed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if done.returncode != 0 or not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "new": "        if not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "fails": "i_bring_failed:"
+  },
+  {
+    "id": "bring_replay",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "fetched = fetch(root, fetch_seconds, \"--no-tags\", \"origin\", \"+%s:%s\" % (ref, remote), refs=(ref, remote))",
+    "new": "fetched = fetch(root, fetch_seconds, \"--no-tags\", \"origin\", \"+%s:%s\" % (ref, remote), refs=())",
+    "fails": "i_bring_replay:"
+  },
+  {
+    "id": "bring_start",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "refs=(mine, theirs, rec[\"default_ref\"]))",
+    "new": "refs=())",
+    "fails": "i_bring_start:"
+  },
+  {
+    "id": "i_filter_store",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "if i < given or not kv[0].startswith(\"filter.\")]",
+    "new": "]",
+    "fails": "i_filter_commit:"
+  },
+  {
+    "id": "i_filter_plain",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        r = subprocess.run(git_read.argv(read, \"add\", \"-f\", \"--\", spec, settings=(\"-c\", \"core.quotePath=false\", *_WHOLE_INDEX)),",
+    "new": "        r = subprocess.run([\"git\", \"-C\", root, \"add\", \"-f\", \"--\", spec],",
+    "fails": "i_filter_only:"
+  },
+  {
+    "id": "i_filter_record",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if known is None:",
+    "new": "        if True:",
+    "fails": "i_filter_known:"
+  },
+  {
+    "id": "i_filter_opens",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                        if not (_opens_with(root, p, tip) or given == head and t in (head, shared and blob(root, shared, p))",
+    "new": "                        if not (True or given == head and t in (head, shared and blob(root, shared, p))",
+    "fails": "i_filter_unsettled:"
+  },
+  {
+    "id": "i_filter_lifted",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if blob(root, tip, p) not in (None, blob(root, \"HEAD\", p)):",
+    "new": "        if False:",
+    "fails": "i_filter_lift:"
+  },
+  {
+    "id": "i_filter_merged",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "data = None if p in named else settle(",
+    "new": "data = settle(",
+    "fails": "i_filter_merge:"
+  },
+  {
+    "id": "i_filter_replayed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "data = None if x in named else settle(",
+    "new": "data = settle(",
+    "fails": "i_filter_replay: two stored forms are merged, a driver defined here: True"
+  },
+  {
+    "id": "i_filter_undefined",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return {p: None if value in (\"unspecified\", \"unset\", \"set\") else value for p, value in zip(paths, values)}",
+    "new": "    return {p: value if value in _inert(root).drivers else None for p, value in zip(paths, values)}",
+    "fails": "i_filter_replay: two stored forms are merged, a driver defined here: False"
+  },
+  {
+    "id": "i_filter_onto",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if o not in (b1, at_2[p][1]):",
+    "new": "            if False:",
+    "fails": "i_filter_land_moved:"
+  },
+  {
+    "id": "i_filter_restored",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        same = [entry.split()[1:3] for entry in entries] == [[want, \"0\"]]",
+    "new": "        same = False",
+    "fails": "i_filter_land_clean:"
+  },
+  {
+    "id": "i_filter_line",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if through:",
+    "new": "        if False:",
+    "fails": "i_filter_unsettled_line:"
+  },
+  {
+    "id": "i_filter_must",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    must = [\"filter.%s.required\" % name for name in sorted(_filters(root)[0])]",
+    "new": "    must = []",
+    "fails": "i_filter_off:"
+  },
+  {
+    "id": "i_filter_took",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if any(took.get(key) != \"true\" for key in must):",
+    "new": "    if False:",
+    "fails": "i_filter_off_caller:"
+  },
+  {
+    "id": "i_filter_made",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if held[\"made\"] == made and git(root, \"cat-file\", \"-e\", held[\"blob\"], check=False).returncode == 0:",
+    "new": "        if git(root, \"cat-file\", \"-e\", held[\"blob\"], check=False).returncode == 0:",
+    "fails": "i_filter_made:"
+  },
+  {
+    "id": "i_filter_register",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if filter_named(root, held + [\"security/%s/register.%s\" % (slug, x) for x in (\"json\", \"md\")], tree):",
+    "new": "        if False:",
+    "fails": "i_filter_register:"
+  },
+  {
+    "id": "i_filter_told",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
+    "new": "                                or False):",
+    "fails": "i_filter_told:"
+  },
+  {
+    "id": "i_filter_told_any",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
+    "new": "                                or told.get(p, [None])[0] == t and head != told[p][1]):",
+    "fails": "i_filter_told_other:"
+  },
+  {
+    "id": "i_filter_stranded",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "given == head and t in (head, shared and blob(root, shared, p))",
+    "new": "given == head and t == head",
+    "fails": "i_filter_stranded:"
+  },
+  {
+    "id": "i_filter_stranded_two",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            \"stranded\": 0 if set(unsettled) & set(extra) else len(stranded),",
+    "new": "            \"stranded\": len(stranded),",
+    "fails": "i_filter_stranded_two:"
+  },
+  {
+    "id": "i_filter_versions",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    kept = [e for e in held[\"stored\"].get(path, []) if e[\"blob\"] != fields[1]]",
+    "new": "    kept = []",
+    "fails": "i_filter_later:"
+  },
+  {
+    "id": "i_filter_put_back",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            settled = None if filter_named(root, [p], tip) else settle_copy(root, p, tip)",
+    "new": "            settled = settle_copy(root, p, tip)",
+    "fails": "i_filter_undefined_put_back:"
+  },
+  {
+    "id": "i_filter_crossed_land",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if p in crossed:",
+    "new": "        if False:",
+    "fails": "i_filter_adopted_land:"
+  },
+  {
+    "id": "i_filter_crossed_replay",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            refused = sorted(filter_crossed(root, sorted(x for x in theirs if blob(root, c, x) is not None), tip, c, either=True))",
+    "new": "            refused = []",
+    "fails": "i_filter_adopted_replay:"
+  },
+  {
+    "id": "i_filter_crossed_sync",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    refused += sorted(filter_crossed(root, mine, c, tip))",
+    "new": "    pass",
+    "fails": "i_filter_adopted_sync:"
+  },
+  {
+    "id": "i_filter_crossed_commit",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if crossed:",
+    "new": "    if False:",
+    "fails": "i_filter_adopted_commit:"
+  },
+  {
+    "id": "i_filter_bare",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "value in (\"unspecified\", \"unset\", \"set\") else",
+    "new": "value in (\"unspecified\", \"unset\") else",
+    "fails": "i_filter_bare:"
+  },
+  {
+    "id": "i_filter_command",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND):",
+    "new": "    if True:",
+    "fails": "i_filter_command_quoted:"
+  },
+  {
+    "id": "i_filter_command_git",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
+    "fails": "i_filter_command_quoted:"
+  },
+  {
+    "id": "i_filter_told_twice",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):",
+    "new": "                                or told.get(p, [None])[0] == t and worktree_blob(root, p) == head):",
+    "fails": "i_filter_told_twice:"
+  },
+  {
+    "id": "i_filter_attributes_above",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if name in above and git(",
+    "new": "                    if git(",
+    "fails": "i_filter_sparse:"
+  },
+  {
+    "id": "i_filter_undefined_store",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if name and name not in _inert(root).drivers:",
+    "new": "        if False:",
+    "fails": "i_filter_undefined:"
+  },
+  {
+    "id": "i_filter_left",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "tip, c2, None, either=True)",
+    "new": "tip, c2, None)",
+    "fails": "i_filter_left_land:"
+  },
+  {
+    "id": "bring_config",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "\"--no-auto-maintenance\", \"--no-filter\")",
+    "new": "\"--no-auto-maintenance\", \"--filter=blob:none\")",
+    "fails": "i_bring_config:"
+  },
+  {
+    "id": "bring_promisor",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                and config(root, \"remote.origin.promisor\", as_bool=True) != \"true\":",
+    "new": "                and False:",
+    "fails": "i_bring_promisor:"
+  },
+  {
+    "id": "i_filter_killed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    re.compile(r\"((?:error|fatal|warning): )(.*)( died of signal \\d+)\", re.DOTALL),",
+    "new": "",
+    "fails": "i_filter_killed:"
+  },
+  {
+    "id": "merged_tree_store",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                \"GIT_OBJECT_DIRECTORY\": scratch, ",
+    "new": "                ",
+    "fails": "branch-merged: test 4 on a read-only mount"
+  },
+  {
+    "id": "merged_tree_quoted",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if \":\" in objects or objects.startswith('\"'):",
+    "new": "    if False:",
+    "fails": "branch-merged: test 4 on a read-only mount"
+  },
+  {
+    "id": "merged_tree_failed",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if b\"--write-tree\" in r.stderr or r.returncode == 129:",
+    "new": "    if True:",
+    "fails": "branch-merged: a merge that failed is no answer"
+  },
+  {
+    "id": "merged_tree_old_git",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if b\"--write-tree\" in r.stderr or r.returncode == 129:",
+    "new": "    if False:",
+    "fails": "branch-merged: a git whose merge-tree has no --write-tree"
+  },
+  {
+    "id": "fetch_command_mount",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        here = os.access(os.path.join(root, text(git(root, \"rev-parse\", \"--git-path\", \"objects\"))), os.W_OK)",
+    "new": "        here = True",
+    "fails": "i_partial_note_land_mount:"
   }
 ]

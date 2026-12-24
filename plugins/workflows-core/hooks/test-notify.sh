@@ -66,8 +66,8 @@ fi
 # $output is piped via stdin to avoid ARG_MAX limits on large test outputs.
 # The parser program therefore CANNOT come from a here-document on the same
 # command: a here-document and a pipe compete for fd 0 and the here-document
-# wins, so `python3 -` would read the program and the parser would see no
-# output at all. Capture the program first, pass it with -c, leave fd 0 to the
+# wins, so Python told to read its program from stdin would get it, and the parser would
+# see no output at all. Capture the program first, pass it with -c, leave fd 0 to the
 # pipe. Under -c, sys.argv[1] is still the first argument after the program.
 parser=$(cat <<'PYEOF'
 import sys, re

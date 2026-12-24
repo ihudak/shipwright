@@ -7,7 +7,8 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
 §8.1's mode and the git helper exist once. Python standard library only.
 
 Every git call goes through session-branch.py's git helper, which makes a read inert (git-read.py): no program the
-repository's configuration names is run by it, and in a partial clone nothing is fetched by it. Where a filter driver
+repository's configuration names is run by it, and in a partial clone nothing is fetched by it: the fetch a run makes brings
+what its merges and branch-merged then read (session-branch.py's fetch). Where a filter driver
 applies to a file (git-lfs, say), a read cannot run it: status lists under unread, beside artifact or other, each path
 it could not tell was changed, and handoff-diff lists such a path under unread and in paths.
 
@@ -343,12 +344,32 @@ def branch_merged(root, ref, default_ref):
             root, "log", "-p", "--no-renames", "--no-merges", "%s..%s" % (base, default_ref)).stdout))
         if whole in (line.split()[0] for line in since.splitlines() if line.strip()):
             return {"merged": True, "test": 3}
-    if sb.git(root, "diff", "--quiet", base, ref, check=False).returncode == 1:
-        tree = sb.git(root, "merge-tree", "--write-tree", default_ref, ref, check=False)
-        lines = sb.text(tree).splitlines()
-        if tree.returncode == 0 and lines and lines[0] == sb.text(sb.git(root, "rev-parse", default_ref + "^{tree}")):
-            return {"merged": True, "test": 4}
+    if sb.git(root, "diff", "--quiet", base, ref, check=False).returncode == 1 \
+            and _merged_tree(root, default_ref, ref) == sb.text(sb.git(root, "rev-parse", default_ref + "^{tree}")):
+        return {"merged": True, "test": 4}
     return {"merged": False, "test": None}
+
+
+def _merged_tree(root, ours, theirs):
+    """The tree merging <theirs> into <ours> gives, or None where they conflict and on a git whose merge-tree has no
+    --write-tree (before 2.38). NotRun where git compared nothing: that never reads as unmerged. The merge's objects go to
+    a folder of its own, deleted after it, since a read-only mount can store none, not even one it holds already."""
+    objects = os.path.join(root, sb.text(sb.git(root, "rev-parse", "--git-path", "objects")))
+    if ":" in objects or objects.startswith('"'):  # git parts the list at each colon, and takes a quoted entry whole
+        objects = '"%s"' % objects.replace("\\", "\\\\").replace('"', '\\"')
+    also = os.environ.get("GIT_ALTERNATE_OBJECT_DIRECTORIES")
+    try:
+        with tempfile.TemporaryDirectory(prefix="specs-git-") as scratch:
+            r = sb.git(root, "merge-tree", "--write-tree", ours, theirs, check=False, env={
+                "GIT_OBJECT_DIRECTORY": scratch, "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects + (":" + also if also else "")})
+    except OSError as e:
+        raise NotRun("no temporary folder for a merge: %s" % (e.strerror or e))
+    first = sb.text(r).splitlines()[:1]
+    if r.returncode in (0, 1) and first and re.fullmatch("[0-9a-f]{40,64}", first[0]):
+        return first[0] if r.returncode == 0 else None
+    if b"--write-tree" in r.stderr or r.returncode == 129:  # taken for a revision, or for no option
+        return None
+    raise NotRun("git merge-tree: %s%s" % (sb.quoted(r.stderr) or "exit %d" % r.returncode, sb.fetch_note(root, ("merge-tree",), r)))
 
 
 # specs-repo-git §2.2's plugin-branch prefixes, in its order; the selftest fails where they differ.
@@ -1261,10 +1282,10 @@ START_TIMEOUT_MS = 600000  # the Bash call the skill runs start and end in
 def _first_line(r, error=False):
     """The first non-empty line of a git call's stderr, else of its stdout; else how it exited. With <error>, the first
     that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error. Each
-    stream is redacted whole (redact_text) before it is split into lines: an older git, or a transport helper, can quote
+    stream is redacted whole (redact_text), the commands git quotes taken out first, before it is split into lines: an older git, or a transport helper, can quote
     origin's URL whole, and a credential a line break splits is stripped only across the break."""
     found = [line.strip() for stream in (r.stderr, r.stdout)
-             for line in redact_text((stream or b"").decode("utf-8", "replace")).splitlines() if line.strip()]
+             for line in redact_text(sb.without_commands((stream or b"").decode("utf-8", "replace"))).splitlines() if line.strip()]
     if error:
         found = [line for line in found if line.startswith(("fatal:", "error:"))] or found
     return found[0] if found else "git exited %d" % r.returncode
@@ -1353,7 +1374,7 @@ def resolve_default(root, fetch, fetched=None):
     ref = None if name is None else ("origin/" + name if remote == "origin" else "refs/heads/" + name)
     offline = False
     if fetch and remote == "origin" and name is not None:
-        done = sb.git_bounded(root, CAP, "fetch", "origin", name)
+        done = sb.fetch(root, CAP, "origin", name, refs=("HEAD", "refs/heads/" + name, "refs/remotes/origin/" + name))
         offline = done.returncode != 0
         if fetched is not None:
             fetched.append(done)
@@ -1398,6 +1419,7 @@ STAY_REASONS = ("g1", "unlisted", "refused", "stopped", "mid-run")
 # HEAD's branch.
 LAND_REASONS = {
     "dropped": "reason.land.dropped", "edited": "reason.land.edited", "forms": "reason.land.forms",
+    "filtered": "reason.land.filtered", "filter-differs": "reason.land.filter-differs",
     "deleted": "reason.land.deleted", "folder-gone": "reason.land.folder-gone",
     "register-rebuild": "reason.land.register", "moved": "reason.land.moved",
     "checked-out": "reason.land.checked-out", "locked": "reason.locked", "unfinished": "reason.land.unfinished",
@@ -1407,7 +1429,7 @@ LAND_REASONS = {
 # names no commit, specs-repo-git §4 step 1 (3)); moved and locked pass. unfinished is no held change's: its journal
 # entry is dropped and no run retries it, so, like every refusal of the here form, it is marked permanent
 # (specs-repo-git §6), outside this set.
-LAND_PERMANENT = frozenset({"dropped", "edited", "forms", "deleted", "folder-gone", "register-rebuild"})
+LAND_PERMANENT = frozenset({"dropped", "edited", "forms", "filtered", "filter-differs", "deleted", "folder-gone", "register-rebuild"})
 
 
 # The detail of a refusal on the landing's remote path (ruling C2's refspec push), a JSON object the held record keeps:
@@ -1643,7 +1665,7 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
         on_write()
     r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths
     if r.returncode != 0:
-        return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r))
+        return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r, error=True))
     listed = [p for p in sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--",
                                             *_literal(paths))) if not _folder(root, p)]
     if not listed:
@@ -1863,7 +1885,7 @@ def _appends(lines, f):
     """specs-repo-git §6's session-branch appends to the outcome line, in §6's order: the created clause
     (f's created, where f names a session branch), sync.conflict by source -- <default-ref>'s paths, then
     origin/<session branch>'s, each in sync.conflicts' order -- sync.error, each unsettled path then the closing clause
-    once, stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
+    once, those a filter covers (filtered) after them in clauses of their own, stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
     the files stay, for unsupported), mode, and the last sb.commit's sync, unsettled and stranded. The declined append,
     which §6 puts after these, is _declined's, which finish_end and the blocked rows add. The blocked rows and a line on
     a detached HEAD pass the created clause's facts alone, since §6 gives them no other session append; the misrooted
@@ -1880,12 +1902,18 @@ def _appends(lines, f):
         out += _conflict_clause(lines, "app.session.conflict-origin", "origin/" + branch, sync, v)
         if sync.get("error"):
             out += lines.fill("app.session.sync-error", dict(v, **{"<sync.error>": " ".join(str(sync["error"]).split())}))
-        word = lines.placeholder("app.session.unsettled", "<session/")  # the show's operand, pasted as one shell word
-        for path in f.get("unsettled") or []:
-            out += lines.fill("app.session.unsettled", dict(v, **{"<path>": path, word: lines.shell_path(
+        def left(tid, path):  # the command's operand, pasted as one shell word
+            return lines.fill(tid, dict(v, **{"<path>": path, lines.placeholder(tid, "<session/"): lines.shell_path(
                 "%s:%s" % (branch, path))}))
-        if f.get("unsettled"):
+
+        through = f.get("filtered") or []  # git shows what the filter made of these, never the file
+        plain = [path for path in f.get("unsettled") or [] if path not in through]
+        out += "".join(left("app.session.unsettled", path) for path in plain)
+        if plain:
             out += T["app.session.unsettled.close"]
+        out += "".join(left("app.session.unsettled.filtered", path) for path in through)
+        if through:
+            out += lines.fill("app.session.unsettled.filtered.close", v)
         if f.get("stranded"):
             out += lines.fill("app.session.stranded", dict(v, **{"<K>": f["stranded"]}))
     if f.get("mode") == "unsupported":
@@ -3019,7 +3047,7 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     if c is None:
         report(err)
     last = c or sess.commits[-1]
-    facts = {"sync": last["sync"], "unsettled": last["unsettled"], "stranded": last["stranded"]}
+    facts = {"sync": last["sync"], "unsettled": last["unsettled"], "filtered": last.get("filtered"), "stranded": last["stranded"]}
     if not made:
         return ending("nothing", lines.fill("row.nothing", {}), facts)
     paths = _unique([p for x in made for p in x.get("paths") or []])
@@ -4196,8 +4224,8 @@ def _fetch(run):
         m = sb.mode(specs, rec["default"])
         rec["mode"], rec["session_branch"] = m["mode"], m["branch"] if m["mode"] == "on" else None
         if rec["session_branch"] and rec["remote"] == "origin":  # one fetch naming both would fail whole while origin lacks it
-            sb.git_bounded(specs, CAP, "fetch", "origin", "+refs/heads/%s:refs/remotes/origin/%s"
-                           % (rec["session_branch"], rec["session_branch"]))
+            mine, theirs = "refs/heads/" + rec["session_branch"], "refs/remotes/origin/" + rec["session_branch"]
+            sb.fetch(specs, CAP, "origin", "+%s:%s" % (mine, theirs), refs=(mine, theirs, rec["default_ref"]))
     left = rec["b4_left"]
     if left and not misrooted and branch_key(left, _run_keys(rec))["key"]:
         def current():
@@ -5273,6 +5301,15 @@ def snapshot(root):
     return out
 
 
+def _copy_is(root, path, blob):
+    """Whether the working copy of <path> is <blob> (None: absent). One a filter driver applies to that no read can tell
+    is not: it was written since anything stored it."""
+    try:
+        return sb.worktree_blob(root, path) == blob
+    except sb.Filtered:
+        return False
+
+
 def _changed(root, a, b):
     return sorted(sb.nul_list(sb.git(root, "diff-tree", "-r", "-z", "--no-renames", "--name-only", a, b)))
 
@@ -5298,18 +5335,20 @@ def _own_commits(root, snap, message):
     t1 = sb.tree_with(root, base, taken) if taken else base
     c1 = sb.commit_tree(root, t1, [head], SNAPSHOT_MESSAGE)
     entries, kept = [], []
-    for p in status(root)["artifact"]:
+    listed = status(root)["artifact"]
+    sb.refuse_undefined(root, [p for p in listed if snap.get(p) is not False and os.path.isfile(os.path.join(root, p))])
+    for p in listed:
         full = os.path.join(root, p)
         if snap.get(p) is False:
             kept.append(p)
             continue
         if p in snap and sb.merge_class(p) not in sb.SETTLED:
-            if sb.worktree_blob(root, p) != snap[p]:
+            if not _copy_is(root, p, snap[p]):
                 kept.append(p)
             continue
         if os.path.isfile(full) and not os.path.islink(full):
             mode = "100755" if os.stat(full).st_mode & 0o100 else "100644"
-            entries.append("%s %s\t%s" % (mode, sb.worktree_blob(root, p, write=True), p))
+            entries.append("%s %s\t%s" % (mode, sb.store_blob(root, p), p))
         else:
             entries.append("0 %s\t%s" % (sb.ZERO, p))
     t2 = sb.tree_with(root, t1, entries) if entries else t1
@@ -5425,7 +5464,11 @@ def _write_version(root, e, p, source, want):
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
     if want is not None and sb.filtered_paths(root, [p]):
-        sb.git(root, "restore", "--source=" + source, "--worktree", "--", ":(literal)" + p)
+        entries = sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", ":(literal)" + p))
+        # From the index where it holds that version, which records the file as looked at; from a commit restore does not,
+        # and the next start would find a copy no read can tell.
+        same = [entry.split()[1:3] for entry in entries] == [[want, "0"]]
+        sb.git(root, "restore", *([] if same else ["--source=" + source]), "--worktree", "--", ":(literal)" + p)
     else:
         sb.write_from(root, source, p)
     return want
@@ -5445,7 +5488,7 @@ def _lift(root, chain):
             if p in seen:
                 continue
             seen.add(p)
-            if sb.worktree_blob(root, p) != chain[i]["paths"][p]:
+            if not _copy_is(root, p, chain[i]["paths"][p]):
                 continue
             at = i
             source, want = _lift_source(root, chain[i], p)
@@ -5501,7 +5544,11 @@ def _still_held(root, entries):
     earlier entry's path."""
     keep = {e["c2"]: set() for e in entries}
     for p in sorted({p for e in entries for p in e["paths"]}):
-        wc, head = sb.worktree_blob(root, p), sb.blob(root, "HEAD", p)
+        try:
+            wc = sb.worktree_blob(root, p)
+        except sb.Filtered:
+            wc = False  # changed since it was stored, or no record tells: it leaves the entry
+        head = sb.blob(root, "HEAD", p)
         ok, later_c1 = False, None
         for e in reversed([e for e in entries if p in e["paths"]]):
             mine = e["paths"][p]
@@ -5554,7 +5601,7 @@ def _held_unchanged(root, head, default):
     out = set()
     for e in held_entries(root):
         for p, b in e["paths"].items():
-            if p not in out and sb.worktree_blob(root, p) == b:
+            if p not in out and _copy_is(root, p, b):
                 out.add(p)
     return sorted(out)
 

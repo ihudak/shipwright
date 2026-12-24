@@ -439,8 +439,8 @@ Validate YAML syntax after changes:
 ```bash
 # If actionlint is available:
 actionlint .github/workflows/*.yml
-# Otherwise just check YAML parse:
-python -c "import yaml, sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" .github/workflows/*.yml
+# Otherwise just check YAML parse (No module named 'yaml': this Python has no PyYAML, and nothing was checked):
+python3 -I -X utf8 -c "import yaml, sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" .github/workflows/*.yml
 ```
 
 ---

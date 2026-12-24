@@ -5,6 +5,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.134.0] — 2026-12-24
+
+GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.5, `product-workflows` 3.107.1, `docs-workflows` 1.59.3 and `security-workflows` 0.13.29; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
+
+### Added
+
+- **`git-read.py -C <repo> changes`, a `git status` that a command's text can act on without running a program the repository's configuration names** (`read-only-repos` §9). One line an entry, each path a JSON string, so that a name with a line break or a quote in it reads as one; a submodule changed inside is listed, and an unchanged git-lfs file is not; one that may hold nothing new is marked as in doubt; nothing is printed for a clean tree, and exit 125 says that the status was not read. No command uses it yet.
+
+### Changed
+
+- **A session file git-lfs or an encrypting filter covers is committed again where it stopped.** By the maintainer's decision, the one call that stores a session file for a landing on the default branch or for the session branch runs the filter, as `git add` does, and stores what `git add` stores. **A filter that does not run stops the call**, whether or not the configuration marks it required, and nothing is changed: `git add` by hand would store the file as it stands, which here would be committed and pushed with nobody looking. So does a filter that a file's attributes name and your clone does not define, as git-crypt's before it is unlocked. No read runs a filter, as before. Two versions of such a file are never merged, since what git holds is a pointer or an encrypted text; until now a merge of the session branch, or a replay after a rejected push, could join two pointers into one that names nothing. Nor is a file stored without the filter put on a branch whose attributes ask for it, as from a checkout that stands before the commit that adopted git-lfs. The run names the file and how to settle it. In session-branch mode, moves of your specs checkout still wait while such a file differs from the checked-out commit's.
+- **In a partial clone of the specs repository (`git clone --filter=…`), a run no longer stops each time a teammate changed the same session file.** The fetch it makes anyway also brings what its merges compare, within the same 60 seconds. Where that was not enough, the run says so and names the command, as before.
+- **A document a filter covers can be recorded as an input again**, where nothing wrote it since git last looked at it. Since 1.129.0 such a specs repository could record no lineage, which stopped the command. An edited one is still refused, and the message says to commit it.
+- The lines that promise that the next run commits a session file now say that it may say why it cannot.
+
+### Fixed
+
+- **SECURITY: a small Python program in five of the shared references no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
+- **SECURITY: a filter's command line, which can hold a password, is no longer printed** where the filter fails while a session file is committed.
+- **In session-branch mode, commits that origin refused are no longer said to be on the session branch while a file of theirs was left out of it.** The commands printed to drop those commits would have dropped the only copy of that file. This was so in any repository, with a filter or without.
+- **On a read-only mount of the specs repository, a merged branch is no longer taken for one still open.** Where only the last of the four tests finds the merge, as after a squash that took in one file more, `branch-merged` answered *not merged* there, since git could store nothing. It now keeps what the test writes in a temporary folder, on every clone. **A merge git could not make is no answer**: it used to read as *not merged*, and now the call says why it could not tell.
+- **The command that fetches what a partial clone lacks names a clone it can work in.** On a read-only mount, where the fetch can store nothing, the line now says to run it where the clone can be written.
+- **A message of `git-read.py`'s own shows no address's credential.** git quotes a setting it cannot read, and a remote named by its URL puts one there.
+
+### Left
+
+- git's own messages under `git-read.py`, once the command has become git, are git's: a setting git cannot read is still quoted whole there, as every git command in that repository does.
+## [1.133.0] — 2026-12-24
+
+### Added
+
+- **Standards from documents can be added to an architecture repository that is set up**, for `/product-workflows:init-architecture`: the planner counts the standards that stand there, writes none of them twice, and leaves out a rule that contradicts one or an accepted ADR, both sides quoted.
+
+### Fixed
+
+- **On a Mac, a run's temporary files land in the session's scratchpad.** macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place, so the files stood in your own temporary folder, and commands that check where such a folder lies could stop. The place is now given as a full path, which works on every system.
+
 ## [1.132.3] — 2026-12-23
 
 With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothing breaks where one side lags.

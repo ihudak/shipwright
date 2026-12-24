@@ -292,6 +292,52 @@ def selftest(groups=None):
         got = cli("--specs", r.path, "branch-merged", "--ref", "prd/no-such", "--default-ref", "main")
         check(one_not_run_line(got), "branch-merged: a ref that does not resolve exits 2 (%r)" % got)
 
+        # test 4 where git can store no object, as on a read-only mount: a git of the test's own refuses the merge whose
+        # objects would go to the repository, and tells a merge that failed from one that found a difference
+        def refusing(name, body):
+            folder = os.path.join(tmp, "git-" + name)
+            os.mkdir(folder)
+            with open(os.path.join(folder, "git"), "w") as fh:
+                fh.write("#!/bin/sh\nmerge=\nfor a; do [ \"$a\" = merge-tree ] && merge=1; done\n"
+                         "[ -z \"$merge\" ] || { %s\n}\nexec %s \"$@\"\n" % (body, shlex.quote(shutil.which("git"))))
+            os.chmod(os.path.join(folder, "git"), 0o755)
+            return {"PATH": folder + os.pathsep + os.environ.get("PATH", "")}
+        r = case('mount: a "quoted" name')
+        r.git("switch", "-q", "-c", "prd/A-8-x")
+        r.write("f.txt", lines30({10: "branch line 10\n"}))
+        r.commit_all("line 10")
+        r.git("branch", "open")
+        r.git("switch", "-q", "main")
+        r.write("f.txt", lines30({12: "main line 12\n"}))
+        r.commit_all("line 12")
+        r.git("merge", "-q", "--squash", "prd/A-8-x")
+        r.write("more.md", "one file more\n")
+        r.commit_all("squash line 10, with a file more")
+        r.git("switch", "-q", "open")
+        r.write("o.md", "o\n")
+        r.commit_all("open work")
+        r.git("switch", "-q", "main")
+        ask = lambda env, ref="prd/A-8-x": cli("--specs", r.path, "branch-merged", "--ref", ref, "--default-ref", "main", env=env)
+        stored = lambda: sorted(os.path.join(d, f) for d, _, fs in os.walk(os.path.join(r.path, ".git", "objects")) for f in fs)
+        mount = refusing("mount", "[ -n \"$GIT_OBJECT_DIRECTORY\" ] || { echo 'error: unable to create temporary file: "
+                                  "Read-only file system' >&2; exit 128; }")
+        before = stored()
+        got = ask(mount), ask(mount, "open")
+        check([(g["_rc"], g.get("merged"), g.get("test")) for g in got] == [(0, True, 4), (0, False, None)],
+              "branch-merged: test 4 on a read-only mount (%r)" % (got,))
+        check(stored() == before, "branch-merged: test 4 leaves no object in the repository (%r)" % sorted(set(stored()) - set(before)))
+        got = ask({"GIT_ALTERNATE_OBJECT_DIRECTORIES": os.path.join(tmp, "none")})
+        check(got["_rc"] == 0 and got.get("test") == 4, "branch-merged: test 4 beside the caller's own alternates (%r)" % got)
+        got = ask(refusing("failed", "echo 'fatal: it broke' >&2; exit 128"))
+        check(one_not_run_line(got) and "git merge-tree: fatal: it broke" in got["_err"],
+              "branch-merged: a merge that failed is no answer (%r)" % got)
+        got = ask(refusing("silent", "exit 1"))
+        check(one_not_run_line(got), "branch-merged: a merge that names no tree is no answer (%r)" % got)
+        for name, body in (("old", "echo 'fatal: unknown rev --write-tree' >&2; exit 128"), ("older", "exit 129")):
+            got = ask(refusing(name, body))
+            check(got["_rc"] == 0 and got.get("merged") is False,
+                  "branch-merged: a git whose merge-tree has no --write-tree reads unmerged (%s: %r)" % (name, got))
+
     def scenarios_branch_key(tmp):
         cases = [
             ("spec/PRODUCT-1234-2fa-rollout", ["PRODUCT-1234"], "PRODUCT-1234"),
@@ -1503,7 +1549,7 @@ def selftest(groups=None):
                       "committed until one is set.\n"
                       "Fix:\n"
                       "If ignored: the artifacts stay in your working tree, and the first run after you set "
-                      "GIT_USER_INITIALS, or git -C \"%s\" config user.initials, to your initials commits them." % path)
+                      "GIT_USER_INITIALS, or git -C \"%s\" config user.initials, to your initials commits them, or says why it cannot." % path)
 
         r, env = mode_world("m-g2")
         r.git("switch", "-q", "-c", "feature/x")
@@ -1519,7 +1565,7 @@ def selftest(groups=None):
                   "committed.\n"
                   "Fix:      git -C \"%s\" switch main\n"
                   "If ignored: the artifacts stay in your working tree, and the first run after you switch back commits "
-                  "them." % r.path)
+                  "them, or says why it cannot." % r.path)
         check(got.get("print") == [env_line(r.path), want, not_run(checked_out(r))] and got.get("guard") == "G2",
               "m_g2: on session/ab itself its own variant, then the closing put-back's refusal (%r)" % got)
         r, env = mode_world("m-g2-no-identity", initials=None)
@@ -2036,7 +2082,7 @@ def selftest(groups=None):
                 + origin_clause
                 + unsettled % ("x.md", "x.md") + unsettled % ("y.md", "y.md")
                 + "; once a copy left out is the branch's version with your own entries added after it, in the line "
-                  "endings your checkout gives the file, the next run commits it, and an edit or removal of an entry the "
+                  "endings your checkout gives the file, the next run commits it, or says why it cannot, and an edit or removal of an entry the "
                   "branch your specs checkout stands on holds can then be made again; until then lift will not discard it, "
                   "so each move of the specs checkout is skipped"
                 + "; your local main still holds 2 commit(s) origin refused, whose files are on session/ab now — to drop "
@@ -2847,7 +2893,7 @@ def selftest(groups=None):
         land_source = "".join(defined(os.path.abspath(__file__), f) for f in ("_land_change", "_here_move", "_land"))
         land_codes = set(re.findall(r'(?:refused\s*=\s*(?:entry\["refused"\] or )?|refused=|"refused": )'
                                     r'\{"reason": "([a-z-]+)"', land_source))
-        check(own_codes == {"deleted", "folder-gone", "edited", "forms", "dropped", "register-rebuild"}
+        check(own_codes == {"deleted", "folder-gone", "edited", "forms", "dropped", "filtered", "filter-differs", "register-rebuild"}
               and land_codes == {"checked-out", "moved", "locked", "unfinished"}
               and own_codes | land_codes <= set(mapped) and permanent == own_codes,
               "l_ids: LAND_REASONS maps every refusal code own_change and the landing write, and LAND_PERMANENT is "
@@ -3182,7 +3228,7 @@ def selftest(groups=None):
             refused = lines.fill("reason.land.checked-out", {"<path>": "/w2", "<default>": "main", "<the refusal>": "x",
                                                              span("reason.land.checked-out", "<the push of"): 4})
             mode_tail = ("and the next run, in session-branch mode, drops this hold and commits them as that mode "
-                         "commits session files")
+                         "commits session files, or says why it cannot")
             got = lines.fill("row.held", {"<branch>": "prd/B-2-y", "<default>": "main", "<reason clause>": refused,
                                           span("row.held", "<which no key"): 0, span("row.held", "<held for"): 1})
             check(got.endswith(", so from the next run session-branch mode takes these files; they stay in your "
@@ -6438,7 +6484,7 @@ def selftest(groups=None):
                       and detail.get("outcome") == ("refused" if alt == 4 else "refused-before") and detail.get("record")
                       and refused.get("permanent") is False and main_of(r) == old and read(r, FB) == ENTRY % "mine"
                       and want.endswith("and the next run, in session-branch mode, drops this hold and commits them as "
-                                        "that mode commits session files"),
+                                        "that mode commits session files, or says why it cannot"),
                       "e_land_held_mode_takes: alternative %d, the session-branch tail (%r, %r)" % (alt, got, entries))
 
         def e_land_kill_before_move():
@@ -21248,7 +21294,7 @@ def selftest(groups=None):
         # on a read: loc.unread naming the ref, never none; its read, run, fetches what was missing, and locate then
         # finds the folder
         def unread():
-            for flt, name, where in (("blob:none", "blob", "branch"), ("tree:0", "tree", "default")):
+            for flt, name, where in (("blob:none", "blob", "branch"), ("tree:0", "tree", "branch"), ("tree:0", "own", "default")):
                 r, env = lworld("ur-" + name)
                 subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
                 subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowAnySHA1InWant", "true"], check=True)
@@ -21265,6 +21311,10 @@ def selftest(groups=None):
                     ref = "origin/main"
                 penv = dict(env, SPECS_PATH=pc)
                 got = loc(penv, "--key", "ACME-1")
+                if name == "own":  # what locate's own fetch of <default> brings is not lacked
+                    say("loc_unread_own: a tree:0 clone, the folder on origin's default branch: the fetch locate makes brings "
+                        "its trees, and it is found", (got.get("where") == "default" and got.get("unread") == [], "%r" % got))
+                    continue
                 pv = V(p, **{"<SPECS_PATH>": pc})
                 printed = got.get("print") or [""]
                 fixed = ren("loc.unread", dict(pv, **{"<ref list>": lines.Shown(ref), "<git's first line>": "X"}))
@@ -30959,8 +31009,426 @@ exit 3
         check(r.git("status", "--porcelain") == "M sub" and got.get("other") == ["sub"],
               "i_submodule_inside: a submodule changed inside is not listed (%r)" % got)
 
+        # --- a session file a filter covers is stored as `git add` stores it, and two versions of it are never merged ---
+        fu, log = "specifications/PRD-A-1-x/follow-ups.md", "specifications/PRD-A-1-x/implementation.md"
+
+        def covered(name, driver=True, required=True):
+            """A clone whose session files a filter changes, its configuration naming other programs beside it."""
+            up = new_repo(base, name + "-up")
+            up.write(".gitattributes", "specifications/** filter=up\n")
+            up.write(fu, "- [ ] ONE\n")
+            up.write(log, "# LOG\n")
+            up.commit_all("one")
+            origin = os.path.join(base, name + ".git")
+            subprocess.run(["git", "clone", "-q", "--bare", up.path, origin], check=True)
+            here = os.path.join(base, name)
+            subprocess.run(["git", "clone", "-q", "--no-checkout", origin, here], check=True)
+            c = Repo(here)
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
+                         *((("filter.up.clean", "touch %s/filter; tr a-z A-Z" % marks), ("filter.up.smudge", "tr A-Z a-z"),
+                            ("filter.up.required", str(required).lower())) if driver else ())):
+                c.git("config", k, v)
+            c.git("checkout", "-q", "main")
+            for k, v in (("core.fsmonitor", mark + " fsmonitor"), ("filter.other.clean", mark + " other")):
+                c.git("config", k, v)
+            hook = os.path.join(here, ".git", "hooks", "post-index-change")
+            with open(hook, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\n%s hook\n" % mark)
+            os.chmod(hook, 0o755)
+            marked()
+            return up, origin, c
+
+        def went(call):
+            """What it returned, or its reason: a stop is a failure of the check that reads it, never the group's end."""
+            try:
+                return call()
+            except NotRun as e:
+                return {"stopped": str(e)}
+
+        def added(c, rel):
+            """The blob a plain git add stores for the working copy."""
+            env = {"GIT_INDEX_FILE": os.path.join(base, "oracle-index")}
+            shutil.copy2(os.path.join(c.path, ".git", "index"), env["GIT_INDEX_FILE"])
+            c.git("add", "-f", "--", rel, env=env)
+            got = c.git("ls-files", "-s", "--", rel, env=env).split()[1]
+            os.unlink(env["GIT_INDEX_FILE"])
+            marked()
+            return got
+
+        def state(c):
+            with open(os.path.join(c.path, ".git", "index"), "rb") as fh:
+                index = fh.read()
+            return index, c.git("for-each-ref"), {rel: worktree(c, rel) for rel in (fu, log)}
+
+        up, origin, c = covered("filter-session")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        want, before = added(c, fu), state(c)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        after, ran = state(c), marked()
+        check(got.get("paths") == [fu] and got.get("unsettled") == [] and got.get("sync", {"error": 1}).get("error") is None
+              and c.git("rev-parse", "session/aa:" + fu) == want and c.git("cat-file", "blob", want) == "- [ ] ONE\n- [ ] TWO",
+              "i_filter_commit: the session branch does not hold what git add stores (%r)" % got)
+        check(ran == ["filter"], "i_filter_only: the store ran more than the filter, or not it (%r)" % ran)
+        check(after[0] == before[0] and after[2] == before[2], "i_filter_untouched: the index or a file changed")
+        touch(c, fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("committed") is None and marked() == [], "i_filter_known: the copy just stored is stored again (%r)" % got)
+        c.write(fu, "- [ ] one\n- [ ] two\n- [ ] three\n")
+        c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("paths") == [fu, log] and got.get("unsettled") == [], "i_filter_next: the next run's change is not committed (%r)" % got)
+        said = raised(lambda: sb.lift(c.path, "session/aa"))
+        check(said is not None and "could not be put back" in said and worktree(c, fu).endswith("three\n"),
+              "i_filter_lift: a copy put-back could not write again is lifted (%r)" % said)
+        tip = c.git("rev-parse", "session/aa")
+        up.write(log, "# LOG\n\n## 2026-12-22 \u2014 /implement\n\nTHEIRS\n")
+        up.commit_all("theirs")
+        up.git("push", "-q", origin, "main")
+        c.git("fetch", "-q", "origin")
+        got = went(lambda: sb.sync(c.path, "session/aa", "origin/main"))
+        check(got.get("conflict") == [log] and c.git("rev-parse", "session/aa") == tip,
+              "i_filter_merge: two stored forms are merged (%r)" % got)
+        c.write(fu, "- [ ] one\n- [ ] four\n")  # as after a checkout of HEAD's version: the branch's entries are not in it
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("unsettled") == [fu] and c.git("rev-parse", "session/aa") == tip and worktree(c, fu) == "- [ ] one\n- [ ] four\n",
+              "i_filter_unsettled: a copy without the branch's entries replaced them (%r)" % got)
+        said = _appends(_flow()[1], {"specs": c.path, "session_branch": "session/aa", "default": "main", "unsettled": got.get("unsettled"),
+                                     "filtered": got.get("filtered")})
+        shown = re.search(r"git -C \"[^\"]*\" cat-file --filters \S+", said)
+        with open(os.path.join(base, "shown"), "wb") as fh:  # the command it prints shows the branch's version, checked out
+            subprocess.run(["sh", "-c", shown[0] if shown else "false"], stdout=fh)
+        marked()
+        check(said.count(fu) == 2 and "commit it on main by hand" in said and "with your own entries added after it" not in said
+              and open(os.path.join(base, "shown")).read() == "- [ ] one\n- [ ] two\n- [ ] three\n", "i_filter_unsettled_line: (%r)" % said)
+        # the way out it names: the copy made to hold both, and committed by hand
+        c.write(fu, "- [ ] one\n- [ ] four\n- [ ] two\n- [ ] three\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [fu], "i_filter_told_early: a copy nobody committed is taken (%r)" % got)
+        c.git("commit", "-q", "-m", "by hand", "--", fu)
+        c.write(fu, "- [ ] neither\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [fu], "i_filter_told_other: another copy than the one committed by hand is taken (%r)" % got)
+        c.git("restore", "--", fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [] and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
+              "i_filter_told: the user's own commit of it is not taken (%r)" % got)
+        marked()
+
+        # a store no commit followed, for a filter that failed on another file, leaves the branch's version known
+        up, origin, c = covered("filter-later")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        c.write(fu, "- [ ] one\n- [ ] two\n- [ ] three\n")
+        c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+        clean = c.git("config", "filter.up.clean")
+        c.git("config", "filter.up.clean", "cat >&2; test -f no-such-file")
+        check("stopped" in went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m")), "i_filter_later_fixture: it did not fail")
+        c.git("config", "filter.up.clean", clean)
+        went(lambda: sb.store_blob(c.path, fu))
+        c.write(fu, "- [ ] one\n- [ ] two\n- [ ] three\n- [ ] four\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("unsettled") == [] and got.get("paths") == [fu, log], "i_filter_later: a store no commit followed hides the branch's version (%r)" % got)
+        marked()
+
+        # what a filter's command line holds is not printed, over how many lines it runs
+        for key, command in (("clean", "no-such-program -pass pass:hunter2"), ("clean", "no-such-program 'a' -pass pass:hunter2 \\\n -k 'hunter2'"),
+                             ("process", "no-such-program -pass pass:hunter2")):
+            c.git("config", "filter.up." + key, command)
+            c.write(fu, "- [ ] one\n- [ ] %s\n" % key)
+            for call in (lambda: sb.commit(c.path, "session/aa", "origin/main", "m"), lambda: sb.store_blob(c.path, fu)):
+                said = went(call)
+                check("hunter2" not in repr(said) and "clean filter 'up' failed" in said.get("stopped", ""),
+                      "i_filter_command: a filter's command line is printed (%r)" % said)
+            r = subprocess.run(["git", "-C", c.path, "-c", "filter.up.required=true", "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True) + _first_line(r) + sb.quoted(r.stderr),
+                  "i_filter_command_quoted: (%r, %r)" % (r.stderr, _first_line(r)))
+
+        # nor where a signal ended the filter, which git says in another message, alone or beside those; the number stays
+        for key in ("clean", "process"):
+            for command in ("kill -9 $$; : --pass=hunter2", "exec 0<&-; kill -13 $$\n: --pass=hunter2"):
+                up, origin, c = covered("filter-killed-%s-%d" % (key, len(command)))
+                c.git("config", "--unset", "filter.up.clean")
+                c.git("config", "filter.up." + key, command)
+                c.write(fu, "- [ ] one\n" * 5000)
+                r = subprocess.run(["git", "-C", c.path, "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                said = sb.quoted(r.stderr) + repr(went(lambda: sb.store_blob(c.path, fu)))
+                check(b"hunter2" in r.stderr and "hunter2" not in said, "i_filter_killed: a filter's command line is printed (%r, %r)" % (r.stderr[-400:], said))
+        for text, want in (("error: enc -k x died of signal 9\n", "error: '...' died of signal 9"),
+                           ("error: cannot run enc -k x: No such file or directory\n", "error: cannot run '...': No such file or directory"),
+                           ("fatal: cannot exec 'enc -k x': Permission denied\n", "fatal: cannot exec '...': Permission denied"),
+                           ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", "error: cannot fork() for '...': Cannot allocate memory"),
+                           ("error: cannot spawn enc -k x\n", "error: cannot spawn '...'"), ("error: waitpid for enc -k x failed: No child processes\n",
+                           "error: waitpid for '...' failed: No child processes"), ("error: cannot run gpg: No such file or directory\nfatal: no\n",
+                           "error: cannot run gpg: No such file or directory\nfatal: no"), ("a: b\nfatal: none of these\n", "a: b\nfatal: none of these")):
+            check(sb.quoted(text) == want, "i_filter_killed_words: %r, not %r" % (sb.quoted(text), want))
+
+        # a local commit origin refused, over a filtered file: on the branch, and its remedy is safe to run
+        up, origin, c = covered("filter-stranded")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        c.git("commit", "-q", "-m", "refused", "--", fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [] and got.get("stranded") == 1 and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
+              "i_filter_stranded: the commit's file is not on the branch (%r)" % got)
+        # and where the branch holds a version of its own, the commits are not said to be there
+        up, origin, c = covered("filter-stranded-two")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        c.write(fu, "- [x] one\n")
+        c.git("commit", "-q", "-m", "refused", "--", fu)
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        check(got.get("unsettled") == [fu] and got.get("stranded") == 0, "i_filter_stranded_two: dropping the commits would lose it (%r)" % got)
+        marked()
+
+        # a branch's version named twice, with nothing done between: a copy that lacks an entry of it is not taken
+        up, origin, c = covered("filter-told-twice")
+        c.write(fu, "- [ ] one\n- [ ] mine\n")
+        c.git("commit", "-q", "-m", "refused", "--", fu)
+        c.write(fu, "- [ ] one\n- [ ] mine\n- [ ] only on the session branch\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+        c.git("restore", "--", fu)
+        tip = c.git("rev-parse", "session/aa")
+        for n in range(3):
+            got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
+            check(got.get("unsettled") == [fu] and got.get("stranded") == 0 and c.git("rev-parse", "session/aa") == tip,
+                  "i_filter_told_twice: an entry only the branch held is gone at run %d (%r)" % (n, got))
+        marked()
+
+        # attributes that name a filter nobody defines here: nothing is stored as it stands, nor put together
+        up, origin, c = covered("filter-undefined", driver=False)
+        c.write(fu, "oid B\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check("does not define" in got.get("stopped", "") and c.git("for-each-ref", "refs/heads") == c.git("for-each-ref", "refs/heads/main"),
+              "i_filter_undefined: a file is stored without the filter its attributes name (%r)" % got)
+        c.git("switch", "-q", "-c", "prd/A-1-x")
+        got = cli("--specs", c.path, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify",
+                  env=clean_env_inert("s-f-undefined", os.path.join(base, "home-f-undefined")))
+        check(got["_rc"] == 2 and "oid" not in c.git("log", "-p", "--format=", "main"), "i_filter_undefined: and landed (%r)" % got)
+        c.git("switch", "-q", "main")
+        c.git("restore", "--", fu)
+        c.git("switch", "-q", "-c", "session/bb")
+        c.write(fu, "oid B\n")
+        c.git("commit", "-q", "-am", "theirs")
+        c.git("switch", "-q", "main")
+        c.write(fu, "oid C\n")
+        got = went(lambda: sb.put_back(c.path, "session/bb", "origin/main"))
+        check(got.get("skipped") == [fu] and worktree(c, fu) == "oid C\n", "i_filter_undefined_put_back: (%r)" % got)
+
+        # core.autocrlf, whose answer depends on what the index holds: git add's, whatever it is
+        for crlf, eol in (("true", "\r\n"), ("input", "\r\n"), ("false", "\r\n")):
+            up, origin, c = covered("filter-crlf-" + crlf)
+            c.git("config", "core.autocrlf", crlf)
+            with open(os.path.join(c.path, fu), "wb") as fh:
+                fh.write(("- [ ] one\n- [ ] two\n").replace("\n", eol).encode())
+            want = added(c, fu)
+            check(went(lambda: sb.store_blob(c.path, fu)) == want and want != sb.git(c.path, "rev-parse", "HEAD:" + fu).stdout.decode().strip(),
+                  "i_filter_crlf: under core.autocrlf=%s the blob is not git add's" % crlf)
+
+        # a filter that does not run, marked required or not: nothing changed, no record made, and git's reason
+        for n, (key, program, required) in enumerate((("clean", "false", True), ("clean", "false", False), ("clean", "no-such-filter", False),
+                                                      ("clean", "cat; exit 3", False), ("process", "false", False),
+                                                      ("process", "no-such-filter", False), ("process", "echo x; exit 3", False))):
+            up, origin, c = covered("filter-off-%d" % n, required=required)
+            how = "%s: %s, required %s" % (key, program, required)
+            c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+            c.write(fu, "- [ ] one\n- [ ] two\n")
+            c.git("config", "--unset", "filter.up.clean")
+            c.git("config", "filter.up." + key, program)
+            before = state(c)
+            said = raised(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+            check(said is not None and "git add" in said and state(c) == before and not os.path.exists(sb._stored_file(c.path)),
+                  "i_filter_off: it went on, or left something changed (%s: %r)" % (how, said))
+            if n in (0, 1):
+                c.git("switch", "-q", "-c", "prd/A-1-x")
+                before = state(c)
+                got = cli("--specs", c.path, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify",
+                          env=clean_env_inert("s-f-off-%d" % n, os.path.join(base, "home-f-off-%d" % n)))
+                check(got["_rc"] == 2 and state(c) == before, "i_filter_off_land: it went on, or left something changed (%s: %r)" % (how, got))
+        given = os.environ.get("GIT_CONFIG_PARAMETERS")
+        os.environ["GIT_CONFIG_PARAMETERS"] = "'filter.up.required=false'"
+        try:
+            said = raised(lambda: sb.store_blob(c.path, fu))
+        finally:
+            os.environ.pop("GIT_CONFIG_PARAMETERS") if given is None else os.environ.update(GIT_CONFIG_PARAMETERS=given)
+        check(said is not None, "i_filter_off_caller: a setting of the caller's takes the filter back to one that may fail")
+
+        # what was stored is known again only while git would store it with the same filter and conversions
+        up, origin, c = covered("filter-made")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        first = went(lambda: sb.store_blob(c.path, fu))
+        attributes = os.path.join(c.path, ".git", "info", "attributes")
+        for what, change, undo in (("another command", ("filter.up.clean", "tr a-z A-Z; echo 2"), ("filter.up.clean", "touch %s/filter; tr a-z A-Z" % marks)),
+                                   ("a process beside it", ("filter.up.process", "x"), ("--unset", "filter.up.process")),
+                                   ("core.autocrlf", ("core.autocrlf", "input"), ("--unset", "core.autocrlf")),
+                                   ("core.eol", ("core.eol", "crlf"), ("--unset", "core.eol")),
+                                   *((line, line, None) for line in ("text", "eol=crlf", "crlf", "ident", "working-tree-encoding=UTF-16", "filter=other"))):
+            if undo:
+                c.git("config", *change)
+            else:
+                os.makedirs(os.path.dirname(attributes), exist_ok=True)
+                with open(attributes, "w", encoding="utf-8") as fh:
+                    fh.write("specifications/** %s\n" % change)
+            check(raised(lambda: sb.worktree_blob(c.path, fu)) is not None, "i_filter_made: a copy stored before a change of %s is taken as stored" % what)
+            if undo:
+                c.git("config", *undo)
+            else:
+                os.unlink(attributes)
+            check(raised(lambda: sb.worktree_blob(c.path, fu)) is None, "i_filter_made_back: %s" % what)
+        marked()
+        c.git("config", "filter.up.clean", "tr a-z A-Z; echo 2")
+        check(went(lambda: sb.store_blob(c.path, fu)) != first, "i_filter_made: another command's blob is not stored")
+
+        # a landing: git add's blob on <default>, and the branch's checkout back as it was; then the same file again
+        up, origin, c = covered("filter-land")
+        c.git("switch", "-q", "-c", "prd/A-1-x")
+        landing = ("land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify")
+        env = clean_env_inert("s-f-land", os.path.join(base, "home-f-land"))
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        want = added(c, fu)
+        got = cli("--specs", c.path, *landing, env=env)
+        check(got["_rc"] == 0 and c.git("rev-parse", "main:" + fu) == want and worktree(c, fu) == "- [ ] one\n",
+              "i_filter_land: (%r)" % got)
+        marked()
+        check(cli("--specs", c.path, "status")["artifact"] == [] and marked() == [], "i_filter_land_clean: the copy put back reads as changed")
+        c.write(fu, "- [ ] one\n- [ ] three\n")  # <default> holds another version now
+        got = cli("--specs", c.path, *landing, env=env)
+        check(got["_rc"] == 0 and "'filtered'" in repr(got) and c.git("rev-parse", "main:" + fu) == want
+              and worktree(c, fu) == "- [ ] one\n- [ ] three\n", "i_filter_land_moved: two stored forms are merged (%r)" % got)
+        c.write(fu, "- [ ] one\n- [ ] three\n- [ ] four\n")
+        got = cli("--specs", c.path, *landing, env=env)
+        check(got["_rc"] == 0 and c.git("rev-parse", "main:" + fu) == want, "i_filter_land_again: (%r)" % got)
+
+        # another branch's attributes put the file through a filter this checkout does not name
+        def adopted(name, renormalised):
+            up = new_repo(base, name + "-up")
+            up.write(fu, "- [ ] one\n")
+            up.commit_all("one")
+            origin = os.path.join(base, name + ".git")
+            subprocess.run(["git", "clone", "-q", "--bare", up.path, origin], check=True)
+            here = os.path.join(base, name)
+            subprocess.run(["git", "clone", "-q", origin, here], check=True)
+            c = Repo(here)
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
+                         ("filter.up.clean", "base64"), ("filter.up.smudge", "cat")):
+                c.git("config", k, v)
+            up.write(".gitattributes", "specifications/** filter=up\n")
+            if renormalised:
+                up.write(fu, "LSBbIF0gb25lCg==\n")
+            up.commit_all("a filter")
+            up.git("push", "-q", origin, "main")
+            return c
+
+        for renormalised in (True, False):
+            name = "filter-adopted-%d" % renormalised
+            c = adopted(name, renormalised)
+            c.git("switch", "-q", "-c", "prd/A-1-x")
+            c.git("fetch", "-q", "origin")
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+            got = cli("--specs", c.path, *landing, env=clean_env_inert("s-" + name, os.path.join(base, "home-" + name)))
+            check(got["_rc"] == 0 and "'filter-differs'" in repr(got) and "mine" not in c.git("log", "-p", "--format=", "main"),
+                  "i_filter_adopted_land: a copy stored without the filter lands where it applies (%s: %r)" % (name, got))
+            c = adopted(name + "-replay", renormalised)
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            c.commit_all("mine")
+            tip = c.git("rev-parse", "main")
+            got = went(lambda: sb.replay(c.path, "main"))
+            check(got.get("refused") == {"reason": "conflict", "path": fu} and c.git("rev-parse", "main") == tip,
+                  "i_filter_adopted_replay: a copy stored without the filter is pushed where it applies (%s: %r)" % (name, got))
+            c = adopted(name + "-sync", renormalised)
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+            tip = c.git("rev-parse", "session/aa")
+            c.git("fetch", "-q", "origin")
+            got = went(lambda: sb.sync(c.path, "session/aa", "origin/main"))
+            check(got.get("conflict") == [fu] and c.git("rev-parse", "session/aa") == tip,
+                  "i_filter_adopted_sync: a copy stored without the filter is merged where it applies (%s: %r)" % (name, got))
+            c.git("switch", "-q", "--detach", "origin/main~1")
+            c.git("branch", "-f", "session/bb", "origin/main")
+            c.write(fu, "- [ ] one\n- [ ] mine\n")
+            tip = c.git("rev-parse", "session/bb")
+            got = went(lambda: sb.commit(c.path, "session/bb", "origin/main", "m"))
+            check("does not" in got.get("stopped", "") + "does not" and "attributes" in got.get("stopped", "") and c.git("rev-parse", "session/bb") == tip,
+                  "i_filter_adopted_commit: a copy is committed without the filter where it applies (%s: %r)" % (name, got))
+        # the other way round: a branch that adopted the filter, and <default> that has not, or has dropped it
+        up, origin, c = covered("filter-left")
+        up.write(".gitattributes", "")
+        up.commit_all("dropped")
+        up.git("push", "-q", origin, "main")
+        c.git("fetch", "-q", "origin")
+        c.git("switch", "-q", "-c", "prd/A-1-x")
+        c.write("specifications/PRD-A-1-x/_security.md", "# security\n\n## 2026-12-23 \u2014 /scan\n\nx\n")
+        got = cli("--specs", c.path, *landing, env=clean_env_inert("s-f-left", os.path.join(base, "home-f-left")))
+        check(got["_rc"] == 0 and "'filter-differs'" in repr(got) and "SECURITY" not in c.git("log", "-p", "--format=", "main"),
+              "i_filter_left_land: a stored form lands where no filter applies (%r)" % got)
+        up, origin, c = covered("filter-dropped")
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        up.write(".gitattributes", "")
+        up.commit_all("dropped")
+        up.git("push", "-q", origin, "main")
+        c.git("restore", "--", fu)
+        c.git("pull", "-q", "--ff-only", "origin", "main")
+        c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
+        got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
+        check(got.get("paths") == [log] and got.get("sync", {}).get("error") is None, "i_filter_dropped: the session branch is stuck (%r)" % got)
+        marked()
+
+        # attributes files a sparse partial clone never fetched: none above the file asked about matters, and one above it does
+        up = new_repo(base, "filter-sparse-up")
+        up.write(fu, "- [ ] one\n")
+        up.write("diagrams/.gitattributes", "*.svg -diff\n")
+        up.commit_all("one")
+        up.git("config", "uploadpack.allowFilter", "true")
+        here = os.path.join(base, "filter-sparse")
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--sparse", "file://" + up.path, here], check=True)
+        c = Repo(here)
+        c.git("sparse-checkout", "set", "specifications")
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            c.git("config", k, v)
+        c.write(fu, "- [ ] one\n- [ ] two\n")
+        got = went(lambda: sb.commit(here, "session/aa", "origin/main", "m"))
+        check(got.get("paths") == [fu], "i_filter_sparse: a clone with no filter commits nothing (%r)" % got)
+        up.write("specifications/.gitattributes", "x -diff\n")
+        up.commit_all("two")
+        c.git("fetch", "-q", "origin")
+        got = went(lambda: sb.filter_named(here, [fu], "origin/main"))
+        check("lineage.py" in repr(got) and "specifications/.gitattributes" in repr(got), "i_filter_sparse_lacks: (%r)" % got)
+        resolve_default(here, True)
+        check(went(lambda: sb.filter_named(here, [fu], "origin/main")) == set(), "i_filter_sparse_brought: the run's fetch does not bring it")
+
+        # `filter` alone, which git ignores, names none
+        c = adopted("filter-bare", False)
+        c.write(".git/info/attributes", "specifications/** filter\n")
+        check(sb.filter_named(c.path, [fu]) == set() and sb.filter_named(c.path, [fu], "HEAD") == set(), "i_filter_bare: a bare filter attribute names one")
+
+        # a register is not rebuilt out of records a filter made, nor its two files stored without it
+        script = os.path.join(base, "rebuild.py")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("import os, sys\nd = os.path.join(sys.argv[3], 'security', sys.argv[5])\n"
+                     "for x in ('json', 'md'):\n    open(os.path.join(d, 'register.' + x), 'w').write('{}')\nprint('{}')\n")
+        r = new_repo(base, "filter-register")
+        r.write("security/s/runs/1.json", "{}\n")
+        r.commit_all("one")
+        got = sb._rebuild(r.path, "HEAD^{tree}", "s", script)
+        for line in ("security/s/runs/** filter=up\n", "security/s/register.md filter=up\n"):
+            r.write(".git/info/attributes", line)
+            check(got is not None and got[1] and sb._rebuild(r.path, "HEAD^{tree}", "s", script) is None,
+                  "i_filter_register: a register is rebuilt though a filter covers %s(%r)" % (line, got))
+
+        # a replay, and with no driver defined here: what git holds is still a filter's work
+        for driver in (True, False):
+            up, origin, c = covered("filter-replay-%d" % driver, driver=driver)
+            for repo, line in ((up, "- [ ] THEIRS\n"), (c, "- [ ] ours\n")):
+                repo.write(fu, "- [ ] ONE\n" + line if repo is up else "- [ ] one\n" + line)
+                repo.commit_all(line.strip())
+            up.git("push", "-q", origin, "main")
+            tip = c.git("rev-parse", "main")
+            got = went(lambda: sb.replay(c.path, "main"))
+            check(got.get("refused") == {"reason": "conflict", "path": fu} and c.git("rev-parse", "main") == tip,
+                  "i_filter_replay: two stored forms are merged, a driver defined here: %s (%r)" % (driver, got))
+
         # --- a partial clone: a read that lacks an object says what fetches it, and then the call runs ---
-        for which in ("land", "replay"):
+        for which in ("land",):
             fb = "specifications/PRD-A-1-x/follow-ups.md"
             up = new_repo(base, "note-%s-up" % which)
             up.write(fb, "- [ ] one\n")
@@ -30977,15 +31445,10 @@ exit 3
             up.commit_all("theirs")
             up.git("push", "-q", origin, "main")
             c.git("fetch", "-q", "origin")
-            if which == "land":
-                c.git("switch", "-q", "-c", "prd/A-1-x")
-                c.write(fb, "- [ ] one\n- [ ] ours\n")
-                args = (me, "--specs", here, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main",
-                        "--command", "/specify")
-            else:
-                c.write(fb, "- [ ] one\n- [ ] ours\n")
-                c.commit_all("ours")
-                args = (os.path.join(HERE, "session-branch.py"), "--specs", here, "replay", "--branch", "main")
+            c.git("switch", "-q", "-c", "prd/A-1-x")
+            c.write(fb, "- [ ] one\n- [ ] ours\n")
+            args = (me, "--specs", here, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main",
+                    "--command", "/specify")
             def call():
                 return subprocess.run([sys.executable, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                       env=clean_env_inert("s-note-" + which, os.path.join(base, "home-" + which)))
@@ -30993,6 +31456,16 @@ exit 3
             said = (first.stdout + first.stderr).decode("utf-8", "replace")
             command = re.search(r"where it lacks an object, (python3 .*? --folder \.) fetches every version", said)
             check(command is not None, "i_partial_note_%s: no line naming the fetch (%r)" % (which, said[:600]))
+            if os.geteuid() != 0:  # root writes a 0555 folder: the mount cannot be shown read-only here
+                objects = [d for d, _, _ in os.walk(os.path.join(here, ".git", "objects"))]
+                for d in objects:
+                    os.chmod(d, 0o555)
+                words = sb._fetch_command(here)
+                for d in objects:
+                    os.chmod(d, 0o755)
+                check('--specs "<writable path>" --folder . fetches every version where this clone can be written' in words
+                      and shlex.quote(here) in sb._fetch_command(here) and "<writable path>" not in sb._fetch_command(here),
+                      "i_partial_note_%s_mount: on a read-only mount the fetch is one to run elsewhere (%r)" % (which, words))
             if command:
                 fetched = subprocess.run(["sh", "-c", command.group(1)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 again = call()
@@ -31000,6 +31473,179 @@ exit 3
                 check(fetched.returncode == 0 and again.returncode == 0 and "partial clone" not in out,
                       "i_partial_note_%s_run: the call after the fetch does not succeed (%r, %r)"
                       % (which, fetched.stderr[-300:], out[:600]))
+
+        # --- a partial clone: the fetch a run makes brings what a landing, a merge and branch-merged then read ---
+        fb, pic = "specifications/PRD-A-1-x/follow-ups.md", "specifications/PRD-A-1-x/pic.bin"
+        for which in ("land", "sync", "merged", "replay"):
+            for already in (False, True):  # with True, the user's own fetch brought the commits before the run's
+                name = "bring-%s-%d" % (which, already)
+                up = new_repo(base, name + "-up")
+                up.write(fb, "- [ ] one\n")
+                up.write("specifications/PRD-A-1-x/prd.md", "prd\n")
+                up.commit_all("one")
+                origin = os.path.join(base, name + ".git")
+                subprocess.run(["git", "clone", "-q", "--bare", up.path, origin], check=True)
+                for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+                    subprocess.run(["git", "-C", origin, "config", key, "true"], check=True)
+                here = os.path.join(base, name)
+                subprocess.run(["git", "clone", "-q", "--filter=blob:none", "file://" + origin, here], check=True)
+                c = Repo(here)
+                for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"),
+                             ("diff.external", mark + " diffext"), ("log.showSignature", "true"), ("gpg.program", gpg)):
+                    c.git("config", k, v)
+                if which == "merged":
+                    c.git("switch", "-q", "-c", "prd/A-1-x")
+                    for text in ("prd, first\n", "prd, second\n"):
+                        c.write("specifications/PRD-A-1-x/prd.md", text)
+                        c.commit_all(text.strip())
+                    up.write("specifications/PRD-A-1-x/prd.md", "prd, second\n")
+                    up.commit_all("squashed")
+                elif which == "sync":
+                    sb.create_at(here, "session/aa", "origin/main")
+                    c.write(fb, "- [ ] one\n- [ ] ours\n")
+                    sb.commit(here, "session/aa", "origin/main", "ours")
+                elif which == "replay":
+                    c.write(fb, "- [ ] one\n- [ ] ours\n")
+                    c.commit_all("ours")
+                else:
+                    c.git("switch", "-q", "-c", "prd/A-1-x")
+                    c.write(fb, "- [ ] one\n- [ ] ours\n")
+                for line in ("then theirs", "theirs"):  # a version between the two, which only a log shows
+                    up.write(fb, "- [ ] one\n- [ ] %s\n" % line)
+                    up.write(pic, line + "\0")
+                    up.commit_all(line)
+                up.git("push", "-q", origin, "main")
+                marked()
+
+                def act():
+                    if which == "merged":
+                        return branch_merged(here, "HEAD", "origin/main")
+                    if which == "sync":
+                        return sb.sync(here, "session/aa", "origin/main")
+                    args = (("specs-git.py", "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main", "--command", "/specify")
+                            if which == "land" else ("session-branch.py", "replay", "--branch", "main"))
+                    r = subprocess.run([sys.executable, os.path.join(HERE, args[0]), "--specs", here, *args[1:]],
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       env=clean_env_inert("s-" + name, os.path.join(base, "home-" + name)))
+                    out = (r.stdout + r.stderr).decode("utf-8", "replace")
+                    if r.returncode or "partial clone" in out:
+                        raise NotRun(out)
+                    return out
+                if already:
+                    c.git("fetch", "-q", "origin")
+                    if which != "replay":
+                        said = raised(act)
+                        check(said is not None and "partial clone" in said, "i_bring_%s_fixture: nothing is missing (%r)" % (which, said))
+                if which != "replay":  # which makes a fetch of its own
+                    d = resolve_default(here, True)
+                    check(d["offline"] is False, "i_bring_%s: the fetch failed" % which)
+                got = []
+                said = raised(lambda: got.append(act()))
+                at = {"land": "main", "sync": "session/aa", "replay": "main"}.get(which)
+                held = c.git("show", "--no-ext-diff", "%s:%s" % (at, fb)) if at and said is None else None
+                check(said is None and (got[0] == {"merged": True, "test": 3} if which == "merged" else
+                                        "theirs" in held and "ours\n" in held + "\n"),
+                      "i_bring_%s: the run's own fetch did not bring what it needs, commits fetched before %s (%r, %r)"
+                      % (which, already, said and said[:400], got or held))
+                check(marked() == [], "i_bring_%s: the fetch ran a program the configuration names" % which)
+        # a run's start, in session-branch mode: what another clone pushed to the user's session branch comes with it
+        c.git("reset", "-q", "--hard", "origin/main")
+        sb.create_at(here, "session/aa", "origin/main")
+        mate = os.path.join(base, "bring-mate")
+        subprocess.run(["git", "clone", "-q", origin, mate], check=True)
+        m = Repo(mate)
+        m.git("switch", "-q", "-c", "session/aa")
+        m.write(fb, "- [ ] one\n- [ ] theirs\n- [ ] from another clone\n")
+        subprocess.run(["git", "-C", mate, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "m"], check=True)
+        m.git("push", "-q", "origin", "session/aa")
+        c.git("config", "workflows.sessionBranch", "true")
+        env = clean_env_inert("s-bring-start", os.path.join(base, "home-bring-start"))
+        got = cli("--specs", here, "start", "--command", "/feedback", env=dict(env, SPECS_PATH=here, GIT_USER_INITIALS="aa"))
+        seen = subprocess.run(["git", "-C", here, "cat-file", "-e", m.git("rev-parse", "session/aa:" + fb)], stderr=subprocess.DEVNULL,
+                              env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).returncode
+        check(got.get("session_branch") == "session/aa" and seen == 0,
+              "i_bring_start: a start does not bring what origin's session branch holds (%r)" % got)
+        c.git("config", "--unset", "workflows.sessionBranch")
+        for name in ("_EACH_PARENT", "_NO_MAINTENANCE", "_STOPS_A_FETCH"):
+            check(getattr(sb, name) == getattr(_load_module("lineage"), name),
+                  "i_bring_settings: %s is not what lineage.py's fetch takes" % name)
+
+        # fifty commits of a teammate's, and a clone without trees: two requests, and none a commit; and what git finds out
+        for flt, want in (("blob:none", ["fetch", "fetch", "fetch"]), ("tree:0", ["fetch", "diff", "log"])):
+            up = new_repo(base, "bring-many-up-" + flt[:4])
+            up.write(fb, "- [ ] one\n")
+            up.commit_all("one")
+            up.git("config", "uploadpack.allowFilter", "true")
+            many = os.path.join(base, "bring-many-" + flt[:4])
+            subprocess.run(["git", "clone", "-q", "--filter=" + flt, "file://" + up.path, many], check=True)
+            for k, v in (("diff.external", mark + " diffext"), ("log.showSignature", "true"), ("gpg.program", gpg)):
+                Repo(many).git("config", k, v)
+            marked()
+            for n in range(50 if flt == "blob:none" else 3):
+                up.write(fb, "- [ ] one\n- [ ] %d\n" % n)
+                up.write(pic, "%d\0" % n)
+                up.commit_all(str(n))
+            real, calls = sb.git_bounded, []
+            try:
+                sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or real(*a, **kw)
+                sb.fetch(many, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            finally:
+                sb.git_bounded = real
+            lacks = subprocess.run(["git", "-C", many, "rev-list", "--objects", "--missing=print", "origin/main", "--not", "HEAD"],
+                                   stdout=subprocess.PIPE, env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).stdout.count(b"\n?")
+            check(calls == want and lacks == 0, "i_bring_many: %s, %d still missing (%r)" % (flt, lacks, calls))
+            check(marked() == [], "i_bring_programs: %s: it ran a program the configuration names" % flt)
+        # the clone's configuration stays as it was, and an origin it does not take missing objects from is not asked
+        up = new_repo(base, "bring-config-up")
+        up.write(fb, "- [ ] one\n")
+        up.commit_all("one")
+        up.git("config", "uploadpack.allowFilter", "true")
+        for whole in (False, True):
+            conf = os.path.join(base, "bring-config-%d" % whole)
+            subprocess.run(["git", "clone", "-q", *([] if whole else ["--filter=blob:none"]), "file://" + up.path, conf], check=True)
+            if whole:
+                subprocess.run(["git", "-C", conf, "remote", "add", "other", "file://" + up.path], check=True)
+            up.write(fb, "- [ ] one\n- [ ] %d\n" % whole)
+            up.commit_all("more")
+            if whole:  # which leaves it without what the commits hold, though origin is no promisor of its
+                subprocess.run(["git", "-C", conf, "fetch", "-q", "--filter=blob:none", "other"], check=True)
+            subprocess.run(["git", "-C", conf, "fetch", "-q", "origin"], check=True)
+            if not whole:
+                subprocess.run(["git", "-C", conf, "config", "--unset", "remote.origin.partialclonefilter"], check=True)
+            before = Repo(conf).git("config", "--list", "--local")
+            real, calls = sb.git_bounded, []
+            try:
+                sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or real(*a, **kw)
+                sb.fetch(conf, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            finally:
+                sb.git_bounded = real
+            check(calls == (["fetch"] if whole else ["fetch", "fetch"]), "i_bring_promisor: %s (%r)" % (whole, calls))
+            check(Repo(conf).git("config", "--list", "--local") == before, "i_bring_config: the clone's configuration changed")
+
+        # a whole clone fetches as before, in one call; and what the cap leaves nothing of is not tried
+        whole = os.path.join(base, "bring-whole")
+        subprocess.run(["git", "clone", "-q", origin, whole], check=True)
+        real, calls, listed = sb.git_bounded, [], sb._missing
+        try:
+            sb.git_bounded = lambda *a, **kw: calls.append((a[2], kw)) or real(*a, **kw)
+            sb.fetch(whole, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            check(calls == [("fetch", {})], "i_bring_whole: a whole clone's fetch is more than one call (%r)" % calls)
+            c.git("reset", "-q", "--hard", "HEAD~1")
+            del calls[:]
+            sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            check([call[0] for call in calls] == ["fetch"], "i_bring_steps: a clone that lacks nothing is asked for more (%r)" % calls)
+            del calls[:]
+            sb._missing = lambda *a: (_ for _ in ()).throw(NotRun("a tree filter"))
+            sb.git_bounded = lambda *a, **kw: calls.append((a[2], a[1])) or subprocess.CompletedProcess(a, 0 if a[2] == "fetch" else 124, b"", b"")
+            done = sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
+            check([call[0] for call in calls] == ["fetch", "diff"] and calls[1][1] <= sb.TREE_CAP and done.returncode == 0,
+                  "i_bring_cap: a step after the cap is reached, or the fetch reads as failed (%r)" % calls)
+            sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or subprocess.CompletedProcess(a, 128, b"", b"")
+            del calls[:]
+            sb.fetch(here, 60, "origin", "gone", refs=("HEAD", "origin/main"))
+            check(calls == ["fetch"], "i_bring_failed: a call after a fetch that failed (%r)" % calls)
+        finally:
+            sb.git_bounded, sb._missing = real, listed
 
         # --- what these scripts quote of git carries no credential: a stand-in prints one, since no read here fetches ---
         fake = os.path.join(base, "quote-bin")
@@ -31110,6 +31756,8 @@ exit 3
 
         r = filtered_repo("no-branch", "resume.md filter=lfs\n", ((res, "one\n"),))
         r.write(res, "two\n")
+        r.git("config", "filter.lfs.clean", "false")
+        r.git("config", "filter.lfs.required", "true")
         said = raised(lambda: sb.commit(r.path, "session/aa", "main", "m"))
         check(said is not None and r.git("for-each-ref", "--format=%(refname)", "refs/heads") == "refs/heads/main",
               "i_commit_no_branch: a commit that stops on a filtered file leaves its branch behind (%r)" % said)

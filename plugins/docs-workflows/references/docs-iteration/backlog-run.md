@@ -319,13 +319,6 @@ For a `release-notes.md`:
 
    Where that ref names no commit for any other reason, print none. `<default>` and `<default-ref>` are filled in, and `<writable path>` is printed as it stands, for the person to replace, as `workflows-core:phase-handoff` §4.4 prints it: this run knows no such path.
 
-**The merged test on that mount.** `workflows-core:specs-repo-git` §3.5's `branch-merged`, which `/docs-workflows:document` and `/docs-workflows:release-notes` ask, ends by merging the two, which stores objects. Where git can store none, that last test finds nothing merged, and the answer is `"merged": false`, exit 0, for a merged branch the tests before it miss. So on that mount each call runs with an object store of its own beside the repository's, in one Bash call, `<the call>` being §3.5's as it stands:
-
-```bash
-( a=$(git -C "$SPECS_PATH" rev-parse --path-format=absolute --git-path objects) && d=$(command mktemp -d -t specs-objects-XXXXXX) || exit 2
-  GIT_ALTERNATE_OBJECT_DIRECTORIES="$a" GIT_OBJECT_DIRECTORY="$d" <the call> 2>/dev/null; rc=$?; command rm -rf -- "$d"; exit "$rc" )
-```
-
 **`specs_git: blocked` and `misrooted` do not apply on that mount.** The start reports neither there: on a detached HEAD, or with `$SPECS_PATH` below its repository's top level, it gives `gate: read-only` and `specs_git` null, and step 3 of §5 finds neither flag. Neither is needed where `$SPECS_PATH` holds the specifications tree and lies outside it, which §5 step 3 tests there: a document is read out of a commit, `<commit>:./<path>`, whose `./` takes the path from `$SPECS_PATH`, never through HEAD or the working tree, and the read writes nothing. `release-drafts` and `reassemble` alone read no `$SPECS_PATH` below a top level, which §5 step 3 tests there for itself. On a writable tree each still refuses the artifact entry of a backlog run that runs §5 step 3.
 
 ## 9. Copies and the writing agents' reach

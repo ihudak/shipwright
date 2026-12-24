@@ -1484,7 +1484,7 @@ def case_git_runs_nothing_the_configuration_names(tmp):
 def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
     # plain git, which runs the filter, says what each id is, and whether each working copy differs
     states = ("as committed", "touched", "edited", "staged", "written back", "not tracked", "assumed unchanged", "deleted", "a link",
-              "a link, as committed")
+              "a link, as committed", "touched, and stored before the filter covered it")
     for n, (below, name, state) in enumerate((b, f, s) for b in ("", "below") for f in ("specifications/PRD-1/prd.md", PROFILE_REL) for s in states):
         top = os.path.join(tmp, str(n))
         specs = os.path.join(top, below) if below else top
@@ -1494,6 +1494,8 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
         _put(os.path.join(specs, PROFILE_REL), "roles: []\n")
         _git(top, "init", "-q")
         _git(top, "config", "filter.up.clean", "tr a-z A-Z")
+        if state.endswith("before the filter covered it"):
+            _commit(top)
         _put(os.path.join(top, ".gitattributes"), "prd.md filter=up\n*.yml filter=up\n")
         if state == "a link, as committed":  # the index holds the id of where it points, never the content's
             os.rename(path, path + ".real")
@@ -1508,7 +1510,7 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
                 _git(top, "add", "-A")
             if state == "written back":
                 _write_text(path, text)
-        if state == "touched":
+        if state.startswith("touched"):
             os.utime(path, (1, 1))
         if state == "not tracked":
             _git(specs, "rm", "-q", "--cached", "--", name)
@@ -1528,7 +1530,7 @@ def case_a_file_a_filter_covers_has_the_id_git_stores_or_none(tmp):
         if name != PROFILE_REL and state != "a link, as committed":
             out = land(specs, folder, None, [], head, os.path.join(tmp, "into"))
             differs = [] if state in ("as committed", "touched", "written back", "not tracked") else [name]
-            unread = [name] if state in ("touched", "edited", "written back", "not tracked") else []
+            unread = [name] if state in ("touched", states[-1], "edited", "written back", "not tracked") else []
             if state == "assumed unchanged":  # git is told not to look, and says what the index holds
                 differs = []
             assert out["unread"] == unread and out["differs"] == [p for p in differs if p not in unread], (below, state, out)
@@ -1880,12 +1882,16 @@ def _covered(specs, paths):
 
 def _held(specs, paths):
     """{path: the blob id the index holds} for each of the paths, relative to the specs root, that is a regular
-    file there and was not written since git last looked at it: what git stores of it, with no filter to ask."""
+    file there and was not written since git last looked at it: what git stores of it, with no filter to ask. By the
+    times and the size the index holds, never by the content: a file stored before a filter covered it holds the blob's
+    own bytes, which the filter would change. diff-files looks inside one written in the second the index was, which
+    those times tell too."""
     if not paths:
         return {}
     spec = ["./" + path for path in paths]
-    records, _ = _asked(GR.changes, _open(specs), *spec, untracked="no")
-    moved = {name for xy, names in records if xy[1] != " " for name in names}
+    read, root = _open(specs), _git_out(specs, "rev-parse", "--show-toplevel").rstrip("\n")
+    listed = _git_out(specs, "diff-files", "--no-relative", "--name-only", "-z", "--", *spec, binary=True)
+    moved = set(os.fsdecode(listed).split("\0")) - _asked(GR._unwritten, read, root, spec, None)
     top, listed = _git_out(specs, "rev-parse", "--show-prefix").rstrip("\n"), {}
     for item in _git_out(specs, "ls-files", "-s", "-v", "-z", "--full-name", "--", *spec, binary=True).split(b"\0"):
         head, _, name = item.partition(b"\t")

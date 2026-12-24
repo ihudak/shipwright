@@ -584,7 +584,7 @@ Anything else in that difference — an edit by hand, another session's write, w
    literal pathspec, so a `$(`, a quote or a `*` in a name is only a name:
 
 ```bash
-python3 -I - "$SPECS_PATH" '<M>' "<folder>" '<default-ref>' "<review>" <<'EOF'
+python3 -I -X utf8 - "$SPECS_PATH" '<M>' "<folder>" '<default-ref>' "<review>" <<'EOF'
 import os, re, subprocess, sys, unicodedata
 BIDI = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 def printable(b):  # workflows-core:addressing §3's printable value: UTF-8, no Cc, no U+2028 or U+2029, no bidirectional control
@@ -3911,7 +3911,7 @@ can neither break a line nor show as another, while a zero-width joiner or non-j
 holds passes. Such a name is read only with the Read or the Grep tool, never in a shell command:
 
 ```bash
-python3 -I - "$SPECS_PATH" "<P>" <<'EOF'
+python3 -I -X utf8 - "$SPECS_PATH" "<P>" <<'EOF'
 import os, re, sys, unicodedata
 RESERVED = {b"brd", b"grounding", b"interview", b"dev-workflows", b"design", b"attachments", b"revisions", b"Doc screenshots"}  # workflows-core:addressing §2's reserved names
 DATED = re.compile(rb"(bundle|customer-sent)-[0-9]{8}")  # the dated customer folders, reserved there too

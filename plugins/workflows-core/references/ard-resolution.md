@@ -45,7 +45,7 @@ convention live in ONE place.
    `addressing.md` §2's listing of a folder's files, a line feed inside a name printed as `?`.
    A name of the second kind is held to `addressing.md` §2's class of a folder's name before any
    command is built from it, `require-on-main`'s and every read below among them: checked as text
-   for a `'`, then handed, as one single-quoted argument, to that section's `python3 -I -c`
+   for a `'`, then handed, as one single-quoted argument, to that section's `python3 -I -X utf8 -c`
    program, in the class only where it exits 0. One outside it is no candidate and is never read,
    and the run prints, once for each, `ARD: a file of <the folder's key> named outside workflows-core:addressing §2's class is not read — entry <n> of <the default branch's | the checkout's> listing of that folder's files; rename it into that class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no ..`,
    `<n>` its place among the lines that listing prints, counting from 1 — the checkout's where the

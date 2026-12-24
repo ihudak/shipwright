@@ -398,6 +398,17 @@ jobs:
         # docs-workflows' changelog reminder to what a plain git status says of a page in each state.
         run: python3 scripts/selftests/hook_isolation_selftest.py
 
+      - name: Self-test the inline-Python gate
+        # scripts/check-inline-python.py reads each plugin's text for a Python program started by -c or
+        # from stdin without `python3 -I -X utf8`. Its failure mode is silent: a form its pattern does
+        # not know passes. Each row is a form and the answer it must get, alone and inside a sentence.
+        run: python3 scripts/check-inline-python.py --selftest
+
+      - name: No inline Python program a plugin's text runs can import from the working folder
+        # The step above that runs every hook sees the hooks alone; this reads every place a program can
+        # stand: commands, agents, references, skills and docs, and the hooks' text again.
+        run: python3 scripts/check-inline-python.py --root .
+
       - name: Self-test the runner of the macOS job
         # run-shipped.py runs every script's self-test on macOS. Its failure modes would pass for a green
         # job: a test that printed nothing, or one stopped at its time limit, counted as passed, or what

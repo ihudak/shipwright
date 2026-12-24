@@ -88,7 +88,7 @@ double-quoted shell word, a `'` ends a single-quoted one, and a leading `-` read
 handoff's `docs_repo_path` and, where it is set, its `screenshot_staging_dir`, in that order; `src_folders`, its
 `image_folders`, the folders the run reads images from; and `pairs`, an array of `{"src", "dest"}` objects, each an absolute path — an
 `in-place` replacement's pair also carrying `"in_place": true` — to
-`copies.json` in a directory of its own — make it with `command mktemp -d -t dw-copies-XXXXXX`,
+`copies.json` in a directory of its own — make it with `command mktemp -d -t dw-copies-XXXXXX`, or, where your session names a scratchpad directory that exists, `command mktemp -d "<that directory>/dw-copies-XXXXXX"`,
 `command` because the Bash tool's shell carries the user's aliases and shell functions — then run:
 
 ```bash
