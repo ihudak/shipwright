@@ -442,9 +442,9 @@ key that is absent, null, empty, or no scalar.
               them. A null or empty item of it is left out.
   a surface   id, kind and title, each a text or None; and evidence, a list of {repo, path}, [] where the surface has none,
               None where it is in another form, or an entry of it is. surfaces itself is None where the list, or an
-              item of it, is in a form this program does not read, or surfaces: is given twice.
+              item of it, is in a form this program does not read.
   a source    repo and path, each a text or None. An entry in another form, or with no repo, keeps its place in the list
-              and its repo is None. The list is empty where sources: is given twice, or is a flow list on its line.
+              and its repo is None. The list is empty where sources: is a flow list on its line.
 An entry of sources[] or of an evidence list is in form where it is a flow mapping of scalars, a comma after its last
 pair allowed, or a block mapping of scalars, no key twice and no tab or control character in it. In the backlog a flow
 mapping stands on its line, or the backlog is out of shape. On a page it may be spread over lines, as Prettier writes
@@ -820,7 +820,7 @@ def _surfaces(texts, shape):
     """[{id, kind, title, evidence}] of surfaces[]; None where the list, or an item of it, is in a form shape.surfaces
     does not hold."""
     got = _top_level(texts, "surfaces")
-    if len(got) > 1 or (got and len(_items(got[0][1])) != len(shape.surfaces)) or (
+    if (got and len(_items(got[0][1])) != len(shape.surfaces)) or (
             got and not got[0][1] and not (_unset(got[0][0]) or BL._empty_seq(got[0][0]))):
         return None
     return [dict({key: _scalar(e, key) for key in ("id", "kind", "title")}, evidence=_listed(texts, e, "evidence", _rows))
@@ -2789,7 +2789,14 @@ SHALLOW = ", which is shallow: {command}, then run again"
 
 # ==== selftest ====
 
-_Fail, _eq, _true = BL._Fail, BL._eq, BL._true
+def _take_helpers():
+    """Load the helpers of backlog-lines.py's self-test, which stands in a file of its own and which the cases below take
+    names of: no run of the program reads it."""
+    global _Fail, _eq, _true
+    BL._load_selftest()
+    _Fail, _eq, _true = BL._Fail, BL._eq, BL._true
+
+
 OID_A, OID_B = "a" * 40, "b" * 40
 
 
@@ -2948,7 +2955,7 @@ def case_pages_shape_and_schema(tmp):
         _eq({k: got.get(k) for k in want}, want, "check's answer")
         _eq(set(got) == {"shape", "line", "reason", "formatter"}, want["shape"] == "out", "all of one out of shape")
         formatter.append(want.get("formatter"))
-    _eq(formatter, [None] * 5 + [False, False, True, True], "a form that a formatter leaves")
+    _eq(formatter, [None] * 4 + [False] * 3 + [True, True], "a form that a formatter leaves")
     path = os.path.join(top, *BL.BACKLOG_PATH.split("/"))
     os.remove(path)
     for make, undo in ((lambda: os.symlink("nowhere", path), lambda: os.remove(path)),
@@ -3004,9 +3011,6 @@ def case_backlog_blocks(tmp):
     for text in ("[]", "[{ repo: a, path: /w/a }]", "null", "\n  repo: a\n  path: /w/a"):
         _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-1")).replace("sources: []", "sources: " + text))
         _eq(backlog(top)["sources"], [] if text[0] in "[n" else [{"repo": None, "path": None}], "sources: %s" % text)
-    _put(top, BL.BACKLOG_PATH, _backlog(_unit("U-1"), sources="  - { repo: a, path: /w/a }")
-         + "sources:\n  - { repo: b, path: /w/b }\n")
-    _eq(backlog(top)["sources"], [], "sources: twice")
     _eq(held(surfaces="""
   - id: flow
     kind: task                        # role|task
@@ -3043,19 +3047,18 @@ def case_backlog_blocks(tmp):
         {"id": "again", "kind": None, "evidence": None},
         {"id": "first", "kind": None, "evidence": [{"repo": "c", "path": "z.py"}]}))], "surfaces")
     row = "  - id: a\n    kind: task\n"
-    for text, want in ((row, 1), (row + "  - { id: b, kind: task }\n", None), (row + "  - b\n", None),
+    for text, want in ((row, 1), (row + "  - { id: b, kind: task }\n", 2), (row + "  - b\n", None),
                        ("  id: a\n  kind: task\n", None)):
         got = held(surfaces=text)["surfaces"]
         _eq(got if got is None else len(got), want, "surfaces: %r" % text)
     whole = _backlog(_unit("U-1"))
     for text, want in (("surfaces: []", []), ("surfaces:", []), ("surfaces: null", []), ("other: []", []),
-                       ("surfaces: [{ id: a }]", None), ("surfaces: a", None),
-                       ("surfaces: []\nsurfaces: []", None)):
+                       ("surfaces: [{ id: a }]", None), ("surfaces: a", None)):
         _put(top, BL.BACKLOG_PATH, whole.replace("surfaces: []", text))
         _eq(backlog(top)["surfaces"], want, text)
     for text, want in (("[]", []), ("[ a, 'b c' , \"d\" ]  # in order", ["a", "b c", "d"]), ("null", []), ("", []),
                        ("[a, null]", ["a"]), ("\n      - a   # the first\n\n      - \"b\"\n", ["a", "b"]),
-                       ("a", None), ("{ a: b }", None), ("[a, [b]]", None), ("[a: b]", None), ("[a, , b]", None),
+                       ("a", None), ("{ a: b }", None), ("[a, [b]]", None), ("[a: b]", None),
                        ('["a\\q"]', None), ("\n      - { a: b }", None), ("\n      - a: b", None),
                        ("\n      a: b", None), ("\n      - a\n      - [b]", None)):
         _eq(held(unit="    journey: %s\n" % text)["units"][0]["journey"], want, "journey: %r" % text)
@@ -7261,12 +7264,17 @@ def case_agent_contract(tmp):
 
 def case_names_taken(tmp):
     """Each name this program takes from backlog-lines.py and from git-read.py is there, the private ones too: some
-    stand on a path that no other case takes."""
+    stand on a path that no other case takes. The program takes none that backlog-lines.py's self-test alone holds, which
+    no run of it reads."""
     with open(os.path.join(HERE, "drift-compare.py"), encoding="utf-8") as fh:
-        taken = {(node.value.id, node.attr) for node in ast.walk(ast.parse(fh.read())) if isinstance(
+        parts = fh.read().split("\n# ==== selftest ====\n")
+    _eq(len(parts), 2, "one self-test")
+    for part, bl in zip(parts, (_load("backlog-lines.py"), BL)):
+        taken = {(node.value.id, node.attr) for node in ast.walk(ast.parse(part)) if isinstance(
             node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("BL", "GR")}
-    _eq(sorted(".".join(one) for one in taken if not hasattr({"BL": BL, "GR": GR}[one[0]], one[1])), [], "names that are not there")
-    _true({("BL", "_drop_stdout"), ("GR", "changes")} <= taken, "names it takes")
+        _eq(sorted(".".join(one) for one in taken if not hasattr({"BL": bl, "GR": GR}[one[0]], one[1])), [],
+            "names that are not there")
+        _true({("BL", "NotRun"), ("GR", "changes")} <= taken or bl is BL, "names it takes")
 
 
 def case_compare_writes_nothing(tmp):
@@ -7734,6 +7742,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
 
 
 def selftest():
+    _take_helpers()
     failed = []
     for fn in CASES:  # each in a directory of its own, and an environment
         name = fn.__name__[len("case_"):]

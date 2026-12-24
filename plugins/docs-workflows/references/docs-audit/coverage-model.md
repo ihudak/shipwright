@@ -29,8 +29,8 @@ A **surface** is a thing in the product that documentation can be about. Five of
 | `concept` | Domain models, the ubiquitous language in the code, state machines | **explanation** pages |
 | `reference` | API endpoints, configuration keys, jobs, data schemas, CLI | **reference** pages |
 | `service` | Deployables, containers, external integrations | engineering **architecture** pages |
-| `decision` | ADRs and ARDs already on the specs repo's default branch | engineering **decision** records |
-| `release` | `/release-notes` drafts on the specs repository's default branch, grouped by release version — each heading in the release-version class, `references/docs-iteration/backlog-run.md` §3's `VERSION` | **What's new** pages: one per release version, a public one under its major's hub page, plus its maintenance page |
+| `decision` | ARDs already on the specs repo's default branch, each a file named `ard.md` | engineering **decision** records |
+| `release` | `/release-notes` drafts on the specs repository's default branch, grouped by release version — each heading in the release-version class, `references/docs-iteration/backlog-run.md` §3's `VERSION` | **What's new** pages: one per release version, a public one under its major's hub page |
 
 Roles are a coverage **dimension**, not a nice-to-have: *what can a user in role R actually do* is the question user documentation exists to answer, and it is the reason walkthroughs are role-scoped. A `role` surface therefore does two things at once — it earns its own page, and it becomes an axis on every user unit (§6).
 
@@ -104,9 +104,9 @@ Path 5 is a normal act rather than a workaround, and the backlog is a tracked fi
 
 Documentation work has no natural end, so this family defines one:
 
-> **Done** = every backlog unit whose priority number is at or below a chosen threshold has a published page, and every claim on those pages is either evidence-backed or visibly marked.
+> **Done** = every backlog unit whose priority number is at or below a chosen threshold, save one marked not planned, has a published page, and every claim on those pages is either evidence-backed or visibly marked.
 
-`coverage` in the backlog reports, per `(audience, type)` cell, the fraction of that cell's units which have reached `published` — which is what makes that sentence checkable, and what makes a cell's figure move only when a page has actually been verified and shipped rather than merely drafted. "We wrote a lot of docs" is not a completion criterion; a coverage grid with a threshold is.
+`coverage` in the backlog reports, per `(audience, type)` cell, the fraction of that cell's units which have reached `published`, a unit a person marked `[not-planned]` counted in neither half (`backlog-format.md` §4) — which is what makes that sentence checkable, and what makes a cell's figure move only when a page has actually been verified and shipped rather than merely drafted. "We wrote a lot of docs" is not a completion criterion; a coverage grid with a threshold is.
 
 ---
 

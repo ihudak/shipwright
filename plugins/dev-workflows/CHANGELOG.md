@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.78.4] — 2026-12-24
+
+With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **`/design` reads a repository you name by its path, also where its `origin` has another name or is missing.** Where a repository can neither be refreshed nor read as it stands, `/design` asks its question on missing repositories again for that one (E1-10, E6-6).
+
+### Fixed
+
+- **The page of `/upgrade` says that the bare name reaches Claude Code's own command.** Type `/dev-workflows:upgrade` (E6-14).
+- The environment page says that a scan can switch a clean clone to its default branch, pull it and leave it there. It called the default of `$REPOS_PATH` safe because nothing was ever written (E10-8).
+
+`workflows-core` 1.142.0 also changes `/implement`, `/upgrade`, `/vuln` and `/fix`: a branch name `origin` has counts as taken. Its changelog says how.
+
 ## [4.78.3] — 2026-12-24
 
 With `workflows-core` 1.141.0; nothing breaks where one side lags.

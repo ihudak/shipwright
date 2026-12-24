@@ -358,9 +358,8 @@ is.
   read (`docs-workflows:release-note-types` §1, which fixes the form): a note for the PRD covers
   every record under it, and a note for an Epic that Epic's record alone, so a note drafted for one
   Epic moves no other Epic's boundary. **Two kinds of note bound nothing**: one marked superseded — a line opening
-  `<!-- superseded by` above it (`docs-workflows:release-note-types` §1) — whose replacement
-  covers what it covered; and, on a run whose draft is filed under `# Unreleased`, every note there
-  whose scope names this run's own key, which that run supersedes. So a superseding note reads
+  `<!-- superseded by` above it (`docs-workflows:release-note-types` §1) — whose replacement covers what it covered where its run read the diffs, and nothing where it wrote `read: none`; and each note the run itself supersedes, a live one whose scope names this
+  run's own key, in the three cases that section gives. So a superseding note reads
   again every commit the note it replaces read, and names them in its own read set: were the old
   note to bound it, the live note would describe only what changed since, and the one note that
   read the rest would be marked superseded and still bound every later run. **A note's boundary is the set of commits it read, never a
