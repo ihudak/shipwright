@@ -4,7 +4,7 @@
 
 Most REST APIs can be designed using only a small set of _standard methods_ on resources. These map naturally onto HTTP methods, which makes the API easy to understand. It is **recommended** to prefer standard methods over defining [custom methods](../rest-api-guidelines/Custom%20Methods.md).
 
-In general: all standard methods may return [warnings](../rest-api-guidelines/Common%20Schemas.md#warnings-in-responses) or [errors](../rest-api-guidelines/Common%20Schemas.md#error-response-format) in addition to the specified response.
+In general: all standard methods may return [warnings](../rest-api-guidelines/Common%20Schemas.md#warnings-in-responses) or [errors](../rest-api-guidelines/Common%20Schemas.md#error-response-format) in addition to the specified response. A method that runs as a [long running operation](../rest-api-guidelines/Long%20Running%20Operations.md) returns HTTP 202 - Accepted in place of the success code given below.
 
 ## Standard Method Mapping to HTTP Methods
 
@@ -13,11 +13,11 @@ In general: all standard methods may return [warnings](../rest-api-guidelines/Co
 | _List_	            | GET \<resource collection URL>  | \<empty>	      | List of resources                       |
 | _Get_               | GET \<resource URL>             | \<empty>	      | Single resource                         |
 | _Create_            | POST \<resource collection URL> | Single Resource |	Single Resource                         |
-| _Update (Full)_     | PUT \<resource URL>             | Single Resource	| Single Resource, \<empty> or \<version> |
-| _Update (Partial)_  | PATCH \<resource URL>           | Single Resource (partial)	| \<empty> or \<version>        |
+| _Update (Full)_     | PUT \<resource URL>             | Single Resource	| Single Resource, \<empty> or \<version> (locking [mechanism B](../rest-api-guidelines/Conflicts%20and%20Locking.md#mechanism-b--a-version-field)) |
+| _Update (Partial)_  | PATCH \<resource URL>           | Single Resource (partial)	| \<empty> or \<version> (locking [mechanism B](../rest-api-guidelines/Conflicts%20and%20Locking.md#mechanism-b--a-version-field)) |
 | _Delete_            | DELETE \<resource URL>          | \<empty>        |	\<empty>                                |
 
-GET and DELETE **must** be safe or idempotent as defined by [RFC 9110, Section 9.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2). PUT **must** be idempotent. POST is neither and **must not** be used where the semantics of the operation are idempotent.
+GET and DELETE **must** be safe or idempotent as defined by [RFC 9110, Section 9.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2). PUT **must** be idempotent. POST is neither and **must not** be used for a _standard_ method whose semantics are idempotent.
 
 ## List
 
@@ -89,10 +89,10 @@ The _Update_ method **must** support a full update and **may** additionally supp
 - If _Full Update_ created a new resource, it **should** return the resource location in the [`Location`](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.2) header as a URL usable directly with the _Get_ method.
 - If _Full Update_ created a new resource, the response body **should** contain the created resource.
 - If _Full Update_ updated a resource, the response body **must** be empty.
-    - **Exception**: if the resource supports [optimistic locking](../rest-api-guidelines/Conflicts%20and%20Locking.md#optimistic-locking), the response body **must** contain only the new version in the field `version`.
+    - **Exception**: if the resource supports optimistic locking by a `version` field ([mechanism B](../rest-api-guidelines/Conflicts%20and%20Locking.md#mechanism-b--a-version-field)), the response body **must** contain only the new version in the field `version`. Under conditional requests (mechanism A) the body stays empty and the response carries the new `ETag`.
     - **Exception**: if the resource supports [resource modification info](../rest-api-guidelines/Common%20Schemas.md#resource-modification-info), the response body **may** contain the updated `modificationInfo` field to reflect the change.
 
-#### Example
+#### Example (locking mechanism B)
 ```
 PUT /document/v1/documents/{document-id}
 
@@ -113,9 +113,9 @@ Content-Type: application/json
 - _Partial Update_ **must not** be used to create a new resource.
 - On successful execution _Partial Update_ **must** return HTTP 200 - OK.
 - The response body **must** be empty.
-    - **Exception**: if the resource supports [optimistic locking](../rest-api-guidelines/Conflicts%20and%20Locking.md#optimistic-locking), the response body **must** contain only the new version in the field `version`.
+    - **Exception**: optimistic locking, as under [Full Update](#full-update).
 
-#### Example
+#### Example (locking mechanism B)
 ```
 PATCH /document/v1/documents/{document-id}
 

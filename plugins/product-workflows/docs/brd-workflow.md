@@ -129,7 +129,7 @@ slice re-enters at `/prd-ground`, and the second `/brd-split` run — on that sa
 offering a different four: `covered-here` in place of `covered-by`, since nothing can exist below a
 slice but its Epics. That second run is what hands on to `/brd-interview`; the root's own key takes
 no further step **forward**. It still takes other runs — `/brd-split` again (to carve a further
-slice, to resolve a child left standing empty, or for the sibling re-cut below), [`/brd-intake`](commands/brd-intake.md) again
+slice from requirements the first run deferred, to resolve a child left standing empty, or for the sibling re-cut below), [`/brd-intake`](commands/brd-intake.md) again
 on a revised document, `/frames` over its `design/`, and
 [`/brd-proposal`](commands/brd-proposal.md), which rolls its slices' proposals up and gates nothing downstream —
 while every one of `/prd-ground`, `/brd-interview`, `/brd-package` and `/brd-reconcile` refuses a
@@ -157,7 +157,10 @@ slice holds none yet, which is the ordinary state there — save on a slice hold
 fails its ledger tests or whose ledger cannot be read, where it names no proposal, since
 `/create-prd` would stop there.
 
-**There is a third occasion, and it is a re-run on the parent: the sibling re-cut.** The route carves a
+**There is a third occasion, and it is a re-run on the parent: the re-cut.** A requirement the root's
+walk deferred, to build in a later iteration, is taken up by it: `/brd-split <BRD-KEY> "<what to
+carve>"` on the fully-allocated root carves a slice from those rows, or gives them to a slice not yet
+interviewed. **The sibling re-cut** is the same run over what a slice put off. The route carves a
 slice before it is ground, so *"this slice is larger than one deliverable"* is a normal discovery,
 and the route's first answer to it is deferral — the slice's own walk sends the rows it will not
 build to `deferred-to: <itself>`, where they stay its live obligation. That is enough for *build less
@@ -355,7 +358,7 @@ each of those three also has a keyed form that this route never uses.
 |---|---|---|---|
 | `/brd-intake` | `<BRD-KEY> @<brd-file>` | `--budget <N>`, `--sort-existing <dir>`, `--no-docs`, `--docs <path>` | Source must already be markdown — a PDF or similar is rejected, never converted. `<BRD-KEY>` names a folder, never a tracker ticket |
 | `/prd-ground` | `<BRD-KEY>` | `--repos <name>,…`, `--repos-path <dir>[:…]`, `--from-split <BRD-KEY>`, `--depends-on <BRD-KEY>…`, `--rebaseline`, `--[no-]derivation-matrix`, `--no-code`, `--no-design`, `--no-docs`, `--docs <path>` | A root BRD is never ground (`PRD_GROUND_ROOT_LEVEL`). No `--repos`: it lists clones, asks; *Ground now* passes `--from-split`, `--repos-path` if you typed one. Needs `$REPOS_PATH`; read-only on repos |
-| `/brd-split` | `<BRD-KEY> [<instruction>]` | — | No flags. Mandatory on a root still holding an unallocated row (`BRD_SPLIT_NEEDS_INSTRUCTION`), optional on a slice (allocate-only there), and on a fully allocated root it means the sibling re-cut |
+| `/brd-split` | `<BRD-KEY> [<instruction>]` | — | No flags. Mandatory on a root still holding an unallocated row (`BRD_SPLIT_NEEDS_INSTRUCTION`), optional on a slice (allocate-only there), and on a fully allocated root it means the re-cut |
 | `/brd-interview` | `<BRD-KEY>` | `--round N`, `--budget <N>` | Only a slice is interviewed — a root stops with `BRD_INTERVIEW_ROOT_LEVEL`. No flag: lowest open round with something to move, else lowest open; `--round N` resumes or re-opens one, cause recorded |
 | `/brd-package` | `<BRD-KEY>` | `--depends-on <BRD-KEY>…` | Only a slice is packaged — a root stops with `BRD_PACKAGE_ROOT_LEVEL`. `--depends-on` is repeatable; a mistyped key is warned and dropped, never fatal |
 | `/brd-reconcile` | `<BRD-KEY> [@<review-file>]` | `--sent <path>…`, `--free-text`, `--contract` | Only a slice is reconciled — a root stops with `BRD_RECONCILE_ROOT_LEVEL`. The review is a path you give, or the one committed beside the bundle, once you confirm it; `--contract` takes none |
@@ -507,7 +510,8 @@ the three**, which is worth stating plainly because `/create-prd`, `/create-ard`
 `/specify` each read one on the BRD route: a reconciled BRD normally holds no seed at all, so each of those runs
 reports its seed absent as the **ordinary** case rather than as a gap. What actually carries content
 to all three altitudes is `decisions.md` — every one of them reads the same register and filters it
-by each record's `altitude` — together with the grounding findings, and, for `/specify`, the
-derivation matrix appended to `code-grounding.md`. See [Workflow
+by each record's `altitude` — together with, for `/create-prd`, the slice's requirement rows, each of
+which its PRD states or names as not there; for the other two, the grounding findings; and, for
+`/specify`, the derivation matrix appended to `code-grounding.md`. See [Workflow
 overview](workflow.md) for where this route's artifact home sits relative to the rest of the
 pipeline's, and [Roles and phases](roles-and-phases.md) for what each role owns across both routes.

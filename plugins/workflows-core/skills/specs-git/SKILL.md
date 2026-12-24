@@ -176,7 +176,7 @@ Once `act` returns no `ask`, set your command's branch fact, where it passes one
 
 ### `handoff pr`
 
-Where `act`'s `next` is not null, write the body, unless `act` took it — by §2.7 and §2.7.1's template fill, which `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/handoff.md` holds, read unless its text is in this conversation word for word — to a file, and, where `next.run` is not null, make the call `next.run` with these added, one Bash call, `next.timeout_ms` its timeout:
+Where `act`'s `next` is not null, write the body, unless `act` took it — by §2.7 and §2.7.1's template fill, which `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/handoff.md` holds, read unless its text is in this conversation word for word — to a file, with the Write tool, or as §2.7 there says where it cannot, and, where `next.run` is not null, make the call `next.run` with these added, one Bash call, `next.timeout_ms` its timeout:
 
 - `--title '<title>'` — the handoff's `title`, each `'` written `'\''`.
 - `--body-file '<file>'` — that file.

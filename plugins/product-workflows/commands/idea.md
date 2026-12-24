@@ -111,6 +111,8 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    `<default-ref>` does not exist, the files are read where they stand, the *not landed* row never
    matches and no landing line is printed:
 
+   A `prd.md` that is a draft by `workflows-core:epic-picker`'s *Finished, or a draft* test counts in every row as none.
+
    | The folder is | `<remedy>` |
    |---|---|
    | a BRD-route slice already holding a `prd.md` | `Its PRD is already authored: revise it with '/product-workflows:update-prd <KEY>'.` |
@@ -122,6 +124,7 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    | a BRD-route slice holding no `prd.md`, no gate-set row `covered-here` and none `unallocated`, the gate set **non-empty** | Name no command, and say why: this slice holds no PRD of its own, `/create-prd` would raise `CREATE_PRD_BRD_NOT_ELIGIBLE`, and nothing in this plugin moves a slice's terminal row back to `unallocated` — report what its gate-set rows resolved to |
    | a BRD container | `A BRD holds no PRD of its own: it is authored in one of its PRD- slices.` Then name each slice under it — found by `/product-workflows:brd-split` Phase 0 step 9's positive test (an immediate subdirectory whose `brd-link.md` `parent:` names this BRD), never by a name match — each subdirectory's name held to `workflows-core:addressing` §2's class before its `brd-link.md` is read, and one outside it that may be a slice named by its position, with its remedy, in place of a slice (`workflows-core:addressing` §4.1) — with `'/product-workflows:create-prd <SLICE-KEY>'`, as the statement that a PRD belongs there rather than a promise that the slice is eligible; where it holds none, `'/product-workflows:brd-split <KEY> "<how to cut it>"'` carves one, and say beside it that that run is a no-op on a ledger with no `unallocated` row |
    | an Epic folder whose parent holds a `prd.md` asserting `kind: prd` | `An Epic is refined from the PRD above it: revise that PRD with '/product-workflows:update-prd <PRD-KEY>'; re-refine this Epic with '/product-workflows:epics <KEY>' or specify it with '/product-workflows:specify <KEY>', either once that PRD, and any revision of it, is on the default branch.` — where this folder holds no `epic.md`, `/product-workflows:epics <KEY>` refuses it (`EPICS_NO_PRD`), so that clause names `'/product-workflows:epics <PRD-KEY>'` instead, which drafts the PRD's Epics in folders of its own. Each of the two gates that `prd.md` on the default branch in its own Phase 0: it stops while the file is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops on the difference or reads the default branch's earlier copy, without the revision, until that revision is merged — so the closing clause binds both; on a specs tree that is no git repository (`git -C "$SPECS_PATH" rev-parse --git-dir` fails) there is no default branch to name, and the remedy ends `or specify it with '/product-workflows:specify <KEY>'.` Where the folder above carries a `brd-link.md` — a BRD-route slice — `/product-workflows:specify <KEY>` is named as it stands, since this stop reads no slice's ledger for it, and the remedy is followed by `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (coverage-ledger-format.md §5).` |
+   | an Epic folder whose parent holds no `prd.md` but its PRD under its pre-rename file name, by `/product-workflows:update-prd` Phase 0 step 4's test, `<PARENT-KEY>` being that folder's own `key` or, where it asserts none, this Epic's key less its last segment — tested before the row below | **Not** `/create-prd <PARENT-KEY>`, which reads `prd.md` alone and would write a second PRD beside it: print `workflows-core:addressing` §4.1's *The rename*, every name held to §2's class first as it says, less its `, so nothing places this folder` where §4.1 places the folder, `<the way on>` being `run '/product-workflows:update-prd <PARENT-KEY>'` |
    | an Epic folder whose parent holds no such `prd.md` | Not `/update-prd`, which stops `UPDATE_PRD_NO_PRD` there, nor `/epics <KEY>`, which stops `EPICS_EPIC_NOT_UNDER_PRD` or `EPICS_NO_PRD`: where the parent is a `PRD-` folder, `The PRD folder above it holds no PRD yet: author one there with '/product-workflows:create-prd <PARENT-KEY>'.`, `<PARENT-KEY>` being that folder's own `key`, subject to the slice rows above applied to *that* folder where it carries a `brd-link.md` — save that where that `brd-link.md` names no `parent:`, the run stops with `IDEA_BRD_LINK_NO_PARENT` on that folder in place of `IDEA_NOT_AN_IDEA_FOLDER`, as the paragraph above the stop words it; anywhere else, name no parent and say so |
 
    `<PRD-KEY>` is the key of the folder above the Epic folder, read off that folder's carrier
@@ -714,7 +717,8 @@ this run emits.
 Report where `idea.md` was written and its `status`, and what Phase 4.5 vendored beside it, then offer
 the next phase — **adapted to status**.
 
-**`<next>` below is `/product-workflows:create-prd <ADDRESS>`, save where the folder holds a `prd.md`**:
+**`<next>` below is `/product-workflows:create-prd <ADDRESS>`, save where the folder holds a `prd.md`
+that is no draft** (`workflows-core:epic-picker`, *Finished, or a draft*; `/create-prd` starts a draft again):
 there it is `/product-workflows:update-prd <ADDRESS>`, since `/create-prd` would only send the operator
 on to it. That command reads the brief as the default branch holds it, so it too waits on
 `<merge-clause>` for what this run wrote; given `@<path>`, it reads the file where it sits, as a note.
@@ -722,7 +726,7 @@ Where the folder holds no `prd.md` but its PRD under its pre-rename file name
 (`workflows-core:addressing` §4.1, *The rename*), print that rename in place of `<next>`, less its
 `, so nothing places this folder`, `<the way on>` being the `/update-prd` command.
 Where an offer explains its route by `/create-prd`'s gate or idea ladder, that is the case of a folder
-holding no `prd.md`. **`<ADDRESS>` is the key, or the `@<path>` address as typed** where this run was
+holding no `prd.md`, or a draft. **`<ADDRESS>` is the key, or the `@<path>` address as typed** where this run was
 given one, since a key two folders assert would stop the next run too.
 
 - **`status: refined`** — offer the handoff. Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`
