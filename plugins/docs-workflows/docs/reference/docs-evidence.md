@@ -54,6 +54,8 @@ The export runs nightly [NEEDS CLARIFICATION: no schedule found in the code; con
 
 **A drafted page carries one more marker, for the page as a whole.** Every page `/docs-write` drafts opens its body — after the internal marker, on an internal page — with a `[NEEDS CLARIFICATION]` marker saying it was drafted from the product's code and specifications and has not been checked against the product itself. No claim on such a page has been settled by its audience's method yet: a user page none, and an engineering page none beyond the review's spot checks. The same rules bind it as any other marker, and it comes off once every claim on the page is settled: `/docs-verify` removes it in the commit that verifies the page, walked or read, and a person who verifies a page by hand removes it once they have walked or read every claim on it.
 
+**A marker broken over two lines is still that marker.** A formatter that wraps prose, as Prettier does with `proseWrap: always`, breaks a marker wherever the line gets too long, and `/docs-verify` and an audit refresh read it as they read one on a single line. Keep the blank line under the page's own marker, though: without it, such a formatter joins the text below to the marker, and `/docs-verify` then refuses the drafted page.
+
 This is also why a page carrying markers is not counted as done. [The backlog's](docs-backlog.md) coverage fraction counts units that reached `published`, and a marked page cannot get there by either route: it has not been verified, and an audit refresh that finds it reads the markers and files the unit as `drafted` instead. Resolve the markers and the page counts; leave them and the grid keeps saying, correctly, that the work is not finished.
 
 ## Walking a walkthrough
