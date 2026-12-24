@@ -48,4 +48,4 @@ The complete CI list, the self-tests no change touched among them, and the macOS
 - **No live run.** No agent has followed the new texts. `docs/superpowers/to-test-on-real-project.md` holds DESIGN-DEPARTS, FIX-ASKS and HARVEST-OLD-LINES, and PACKAGE-ARCHIVE and WANTED-AFTER-ALL as they now read.
 - **No host, no macOS, no zsh.** The printed command uses `<<<`, which bash and zsh know and `sh` does not; the archive's uses `>|`, which both know.
 - **The edits the last reader asked for** were made after that read, and no second reader has seen them as they landed.
-- **Known limits** stand in `docs/superpowers/to-fix.md`, *From the full review of 2026-12-24, departures from an architecture rule*. `/epics` and `/implement` can still record a departure nobody chose; whether they ask is the maintainer's to decide.
+- **Known limits** stand in `docs/superpowers/to-fix.md`, *From the full review of 2026-12-24, departures from an architecture rule*. `/epics` and `/implement` can still record a departure nobody chose; whether they ask is the maintainer's to decide. He answered yes the same day; the next release builds it.

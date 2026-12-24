@@ -62,6 +62,16 @@ The workflow plugins read a repository without running any of those programs. Ev
 
 ## Installation
 
+> **Do this first, once per machine: give Claude Code room to list your skills.** Claude picks a skill by its description. With many plugins installed, Claude Code cuts descriptions or leaves them out to save room, and Claude then misses the skill that fits. Put this top-level key in `~/.claude/settings.json`, then start a new session:
+>
+> ```json
+> "skillListingBudgetFraction": 0.1
+> ```
+>
+> **In a container, set a variable instead.** Where the environment variable `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set, as [ai-containers](https://github.com/ihudak/ai-containers) always sets it, the key above does nothing. Put `export SLASH_COMMAND_TOOL_CHAR_BUDGET=80000` in your shell profile on the host, then start the container again from a new terminal.
+>
+> [Why, and how to check that it is enough](#4-raise-claude-codes-skill-listing-budget).
+
 ### 1. Add this marketplace to Claude Code (once)
 
 ```bash
@@ -111,13 +121,19 @@ The lines hold no `#` comment, so they paste into zsh as well as a profile.
 
 ### 4. Raise Claude Code's skill-listing budget
 
-**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window — 8,000 characters in a 200K-token session, and in every subagent on a 200K model. Past that it shortens every description in the list, and the model can no longer tell which skill fits a task. This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 5,500 characters. <!-- The figure and the recipe that measures it: docs/maintainers/rationale.md, section skill-listing-figure. --> Add this top-level key to the settings file:
+**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window: 30,000 characters on a 1M window, 6,000 on a 200K one (measured on Claude Code 2.1.358). A subagent gets a list of its own, by its own window. Past that it cuts descriptions, those of the skills you use least first; far past it, it leaves out the description of every plugin's skill, and the names stand alone. The model can then no longer tell which skill fits a task. What you type yourself runs as before.
+
+This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 5,500 characters. <!-- The figure and the recipe that measures it: docs/maintainers/rationale.md, section skill-listing-figure. --> Add this top-level key to the settings file:
 
 ```json
-"skillListingBudgetFraction": 0.025
+"skillListingBudgetFraction": 0.1
 ```
 
-That gives 20,000 characters at 200K and 100,000 at 1M; a session pays only for what is listed, never for the budget, and the change applies from the next session. **Check that it is enough**: start one session with `claude --debug`, then search `~/.claude/debug/latest` for `Skill listing over budget: <N> skills, <X> chars > <Y> budget`. If that line is there, the list still overflows: set the fraction to at least X ÷ 800,000 (for X = 32,000, `0.04`), or turn off skills you do not use with `/skills`. The `SLASH_COMMAND_TOOL_CHAR_BUDGET` environment variable sets a fixed number of characters instead, and overrides the setting.
+That gives 300,000 characters at 1M and 60,000 at 200K, where a list of 99 skills was measured at 39,756; a session pays only for what is listed, never for the budget, and the change applies from the next session.
+
+**In a container, set the variable instead.** The `SLASH_COMMAND_TOOL_CHAR_BUDGET` environment variable sets a fixed number of characters and overrides the setting. ai-containers sets it in every container, so there the setting does nothing: put `export SLASH_COMMAND_TOOL_CHAR_BUDGET=80000` in your shell profile on the host, and start the container again from a new terminal.
+
+**Check that it is enough.** With `workflows-core` installed, you need do nothing: it reads the list each session got and, where descriptions are missing, says so under Claude's answer, once a day, with the value to set. Without it, start one session with `claude --debug`, then search `~/.claude/debug/latest` for `Skill listing over budget: <N> skills, <X> chars > <Y> budget`. If that line is there, the list still overflows: multiply your fraction by X ÷ Y and round up, or turn off skills you do not use with `/skills`.
 
 ### 5. Run `/workflows-core:statusline` first
 
