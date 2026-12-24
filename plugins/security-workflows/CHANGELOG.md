@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.3] — 2026-12-24
+
+Documentation only. Needs nothing from the other plugins' releases.
+
+### Changed
+
+- **Getting started opens with the one setting to make first**, in a box: room for Claude Code to list your skills. It was a link at the end of a list. **The value is `0.1`**. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing. That `/scan` starts only when you type it now stands beside the first run.
+
 ## [0.15.2] — 2026-12-24
 
 With `workflows-core` 1.147.0; nothing breaks where one side lags.

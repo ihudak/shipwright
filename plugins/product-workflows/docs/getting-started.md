@@ -2,6 +2,16 @@
 
 This page takes you from zero to your first successful run — install the plugin, set the environment variables it reads, and run [`/idea`](commands/idea.md) end to end. Once you have done this once, [Workflow overview](workflow.md) shows the whole pipeline and [Roles and phases](roles-and-phases.md) says what your role owns at each step.
 
+> **Do this first, once per machine: give Claude Code room to list your skills.** Claude picks a skill by its description. With many plugins installed, Claude Code cuts descriptions or leaves them out to save room, and Claude then misses the skill that fits. Put this top-level key in `~/.claude/settings.json`, then start a new session:
+>
+> ```json
+> "skillListingBudgetFraction": 0.1
+> ```
+>
+> **In a container, set a variable instead.** Where the environment variable `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set, as [ai-containers](https://github.com/ihudak/ai-containers) always sets it, the key above does nothing. Put `export SLASH_COMMAND_TOOL_CHAR_BUDGET=80000` in your shell profile on the host, then start the container again from a new terminal.
+>
+> [Why, and how to check that it is enough](https://github.com/ihudak/shipwright#4-raise-claude-codes-skill-listing-budget).
+
 ## Install
 
 ### 1. Add this marketplace to Claude Code (once)
@@ -50,16 +60,6 @@ A clone of your organisation's architecture repository — its technology radar,
 ### `DOCS_PATH`
 
 Your shipped product documentation's clone — **read-only** in its role as a grounding root, which is the only role this plugin gives it. Nine of this plugin's commands ground against what is already published, so a new draft does not contradict or duplicate an existing page: `/idea`, [`/create-prd`](commands/create-prd.md), [`/update-prd`](commands/update-prd.md), `/create-ard`, `/specify`, `/update-spec`, `/epics`, [`/brd-intake`](commands/brd-intake.md), and `/prd-ground`. The plugin never writes to `DOCS_PATH`; every miss — unset, missing, or no markdown found — is a silent, non-blocking skip. Disable per-run with `--no-docs` — and, in `/prd-ground`, also with `--no-code` — or override the root with `--docs <path>`, which all nine parse.
-
-### Claude Code's skill-listing budget
-
-**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window — 8,000 characters in a 200K-token session, and in every subagent on a 200K model. Past that it shortens every description in the list, and the model can no longer tell which skill fits a task. This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 5,500 characters. Add this top-level key to the settings file:
-
-```json
-"skillListingBudgetFraction": 0.025
-```
-
-That gives 20,000 characters at 200K and 100,000 at 1M; a session pays only for what is listed, never for the budget, and the change applies from the next session. **Check that it is enough**: start one session with `claude --debug`, then search `~/.claude/debug/latest` for `Skill listing over budget: <N> skills, <X> chars > <Y> budget`. If that line is there, the list still overflows: set the fraction to at least X ÷ 800,000 (for X = 32,000, `0.04`), or turn off skills you do not use with `/skills`. The `SLASH_COMMAND_TOOL_CHAR_BUDGET` environment variable sets a fixed number of characters instead, and overrides the setting.
 
 ## Install the status line
 
