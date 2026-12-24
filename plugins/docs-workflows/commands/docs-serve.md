@@ -117,7 +117,7 @@ Run the resolved command via Bash, in the foreground (this mode waits for it, un
 
 Where it exists, first redact `<repo-root>/.dev-workflows/docs-profile.yml` as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says, whose stop is this run's; then read it (`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`). The file absent, or present but carrying no `dev_servers` block, stops the run:
 
-`DOCS_SERVE_NO_DEV_SERVER: <repo> has no dev_servers block recorded. Run /docs-workflows:docs-profile <repo> first — it detects a repo's *:start scripts and writes this block.`
+`DOCS_SERVE_NO_DEV_SERVER: <repo> has no dev_servers block recorded. Run /docs-workflows:docs-profile <repo> first — it looks for the site's dev server and writes this block. Where it has run and found none, write the block into <repo-root>/.dev-workflows/docs-profile.yml by hand, <space> being a spaces[] id there: dev_servers: { servers: [ { space: <space>, command: "mkdocs serve -f mkdocs.yml -a 0.0.0.0:{port}", port: 8000 } ] }, with your own tool's command.`
 
 `dev_servers.servers[]` is a list, one entry per server — `space`, `command`, `port`, and optionally `base_path`, `public_base_url`, and `visibility` (`docs-profile-schema.md`'s field rules). Usually that is one per servable space, but not always: the two-build profile `/docs-init` writes records **two** servers for its **one** space, a public and an internal one, told apart by `visibility` alone — which is why the state Phase 7 records is keyed by port and never by space. A space id still labels a row of step 3's picker, beside that server's port, since the servers step 3 offers carry no `visibility` to tell them apart. Select the entry this run serves:
 
