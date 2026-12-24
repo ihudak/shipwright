@@ -200,7 +200,10 @@ cannot review, and they will not tell you that — they will review it anyway, b
     key is wrong. Never delete them; they record work done, and nothing in this run reads them.
 
     Stop:
-    `BRD_PACKAGE_ROOT_LEVEL: <BRD-KEY> is a root BRD, and packaging happens at the slice. Carve one with '/product-workflows:brd-split <BRD-KEY> "<how to cut it>"', then run '/product-workflows:brd-package <SLICE-KEY>'.<where root-level artifacts exist, append:> This BRD carries root-level package artifacts at <paths> from the earlier two-level model; it is left in place, and this command never reads it.`
+    `BRD_PACKAGE_ROOT_LEVEL: <BRD-KEY> is a root BRD, and packaging happens at the slice. <remedy><where root-level artifacts exist, append:> This BRD carries root-level package artifacts at <paths> from the earlier two-level model; it is left in place, and this command never reads it.`
+    `<remedy>` is `It is carved into <SLICE-KEY>[, <SLICE-KEY> …]: run '/product-workflows:brd-package <SLICE-KEY>' with the one to package.`
+    where the positive `brd-link.md` parent test (`commands/brd-split.md` Phase 0) finds a slice under this folder, a subdirectory whose name fails that
+    test's class left out and each key read from the slice's `brd-link.md`, and otherwise `Carve one with '/product-workflows:brd-split <BRD-KEY> "<how to cut it>"', then run '/product-workflows:brd-package <SLICE-KEY>'.`
 
     Stop, on an Epic folder:
     `BRD_PACKAGE_EPIC_LEVEL: <KEY> resolves to an Epic folder at <path>, and packaging happens at a slice carved from a customer's BRD — an Epic is refined from the PRD folder above it and holds no decision register, coverage ledger or grounding of its own. No gate was run and nothing was written. <remedy> Re-running this command on this Epic stops here again.`
@@ -1541,7 +1544,8 @@ findings on its `- **Findings:**` line, with their verdicts — an entry written
 carries no such line, and its findings are read from its prose where they are named there, because
 a `[C]` rendered with none asks the customer in the abstract, which is what pinning the line
 prevents; and, where the entry carries them, the
-`[DEF#n]` on its `- **Requirement defect:**` line and the path on its `- **Defect image:**` line
+`[DEF#n]` on each of its `- **Requirement defect:**` lines, each with the path on the
+`- **Defect image:**` line after it, where there is one
 (`/product-workflows:brd-interview`, *Hold every `[C]`*). The image path is how the reviewer finds
 the picture a question about an image-drawn requirement is about — the manifest maps it to the
 image's bundled filename (*Assemble the bundle* rule 6) — so an entry rendered without it asks about
@@ -1613,7 +1617,7 @@ withdrawal last means the question has none**: `/product-workflows:brd-interview
 an answer re-decided the decision the proposal followed and proposed nothing again, the line having
 rested on an answer that no longer stands
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9). A carried entry — one an
-earlier bundle already put to the customer — is never edited, so a proposal or a withdrawal found
+earlier bundle already put to the customer — takes no such line, so a proposal or a withdrawal found
 for it after it was sent is on the record alone, and the next package shows what it says
 (`workflows-core:question-budget` §8; `decision-register-format.md` §9); an entry not yet carried
 holds the same lines, written in the same write, or it is a torn write step 5c has already refused

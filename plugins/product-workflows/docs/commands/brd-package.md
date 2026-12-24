@@ -22,7 +22,7 @@ questions it held, are what this command gates on and packages.
 - **`<BRD-KEY>`** (mandatory) — the slice this run packages. `resolve-address` searches every
   level it bounds (three) — a root, a slice, an idea-route PRD folder or an Epic folder alike — because a root has to resolve before it can be refused by name;
   format-validated only, never checked against a tracker. **Only a slice is packaged**: a resolved
-  root stops with `BRD_PACKAGE_ROOT_LEVEL`, naming [`/brd-split`](brd-split.md) as the way to carve one, and an idea-route PRD folder — a `PRD-`
+  root stops with `BRD_PACKAGE_ROOT_LEVEL`, naming the slices it is carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has none, and an idea-route PRD folder — a `PRD-`
   folder no BRD carved, carrying no `brd-link.md` — stops with `BRD_PACKAGE_NOT_A_SLICE`, naming
   [`/create-ard`](create-ard.md) and [`/specify`](specify.md) as the way that route goes on, once its PRD is on the default branch wherever the specs tree is a git repository — after [`/create-prd`](create-prd.md), its handoff merged, where the folder holds none yet. An `EPIC-` folder stops with `BRD_PACKAGE_EPIC_LEVEL`, naming the slice the Epic sits in where it sits in one — or, where that slice's `brd-link.md` names no `parent:`, the run stops with `BRD_PACKAGE_BRD_LINK_NO_PARENT` on that slice instead.
 - **A slice whose `brd-link.md` names its `parent:`.** [`/brd-split`](brd-split.md) writes a `parent:` into every slice's `brd-link.md`; one a hand edit left with none stops the run with `BRD_PACKAGE_BRD_LINK_NO_PARENT` in Phase 0, before anything is read through it. The stop names the file, prints `git log -p` on it to find the commit that carried the line, and says to restore the line and land it — or, where no commit carried it, to write it by hand as the key of the BRD folder the slice sits in, or to report it. A legacy folder with no kind prefix whose `brd-link.md` names no `parent:` beside its ledger or inventory is read as a BRD container instead, as before (the [`coverage-ledger-format`](../reference/references.md) reference states the stop once).
@@ -96,8 +96,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder's asserted `kind:`. An `EPIC-` folder stops with `BRD_PACKAGE_EPIC_LEVEL` before any gate runs: an Epic holds none of what this command reads, so the stop names `/brd-package <SLICE-KEY>` on the slice above it where there is one — a `PRD-` folder carrying a `brd-link.md`, whatever its `parent:` says, the run stopping with `BRD_PACKAGE_BRD_LINK_NO_PARENT` on that slice instead where it names none — and no command where there is none. A `PRD-` folder carrying no `brd-link.md` was never carved from a BRD
   and stops with `BRD_PACKAGE_NOT_A_SLICE` before any gate runs: it has no register and no customer to package for, so the stop sends it on along the
   idea route — `/create-ard` or `/specify`. A resolved root stops with
-  `BRD_PACKAGE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` to carve a slice and
-  then `/brd-package <SLICE-KEY>` on it; where the root already carries package artifacts,
+  `BRD_PACKAGE_ROOT_LEVEL`, naming the slices it is carved into and `/brd-package <SLICE-KEY>`
+  for the one to package — or, where it has none, `/brd-split <BRD-KEY> "<how to cut it>"` to carve
+  one first; where the root already carries package artifacts,
   the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
   `resolve-address` bounds (three below `specifications/`) — stops with `BRD_PACKAGE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to exist
@@ -339,7 +340,7 @@ log cites, under three sub-headings: the strategic questions, each with why it i
 questions its answer settles and the answer your team proposes; then the questions carrying a
 proposed answer, as one table to confirm or correct; then the rest. A question's proposal is read
 from its round's record, so one your answer made for a question an earlier package already carried
-— whose entry is never edited — reaches the customer in the next package. A proposal is shown only
+— whose entry does not carry it — reaches the customer in the next package. A proposal is shown only
 while the decision it follows reads decided and the interview has not withdrawn it: one whose
 decision was reopened, superseded or withdrawn since, or cannot be read, is left out, and one the
 interview marked `Proposal withdrawn` — because one of your answers re-decided its decision and
