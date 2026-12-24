@@ -12973,9 +12973,31 @@ def selftest(groups=None):
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
             fh.write("\n".join(out) + "\n")
 
+    last_start = {}
+
     def start_(env, command, *args, specs=None):
-        return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "start", "--command", command, *args,
-                   env=env)
+        got = cli("--specs", env["SPECS_PATH"] if specs is None else specs, "start", "--command", command, *args,
+                  env=env)
+        last_start[env["CLAUDE_CODE_SESSION_ID"], command] = got
+        return got
+
+    def backdate(env, command, seconds=120):
+        """The record of <command>'s run started <seconds> earlier, as a start that ran then would have saved it: two
+        runs of one command then hold two started stamps. Its new started. Where no record stands, the start that was to
+        save it did not run -- the disk full, say, or the Environment: line's 60 s passed, on a loaded machine -- so the
+        failure names what that start said."""
+        state = _flow()[0]
+        with in_env(env):
+            session = env["CLAUDE_CODE_SESSION_ID"]
+            rec = state.load(session, command)
+            if rec is None:
+                got = last_start.get((session, command)) or {}
+                raise AssertionError("%s's start saved no record: exit %s, %s%s%s" % (
+                    command, got.get("_rc"), got.get("_err", "").strip(), got.get("error") or "",
+                    got.get("ask") or ""))
+            rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
+            state.save(session, command, rec)
+        return rec["started"]
 
     def scenarios_midrun(tmp):
         """specs-repo-git §3.5's run typed mid-run (MIDRUN-B4), §4 step 1's here form, and the record's identity
@@ -13069,16 +13091,6 @@ def selftest(groups=None):
 
         def stamp_of(started):
             return started.replace("-", "").replace(":", "")
-
-        def backdate(env, command, seconds=120):
-            """The record of <command>'s run started <seconds> earlier, as a start that ran then would have saved it:
-            two runs of one command then hold two started stamps. Its new started."""
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(STAMP_FMT, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def drop(env, command):
             """The record of <command>'s run removed, as prune or a /clear would leave an abandoned run's."""
@@ -15556,16 +15568,6 @@ def selftest(groups=None):
             with in_env(env):
                 return state.find(env["CLAUDE_CODE_SESSION_ID"], command, started)[1]
 
-        def backdate(env, command, seconds=120):
-            """The record of <command>'s run started <seconds> earlier, so that a later start holds another stamp.
-            Its new started."""
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(STAMP_FMT, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
-
         def cmd_file(c):
             """The command file of <c> -- plugins/*/commands/<name>.md -- under the repository; None where none."""
             plugins = os.path.join(repo, "plugins")
@@ -15630,21 +15632,19 @@ def selftest(groups=None):
 
         # ask_end_after_reads (the final review's I2): the answer call ends the named run's protection after every read
         # that decides the start's writes, immediately before its first save -- so a read failing after the question's
-        # test, the mid-run search's (open_runs_of's second call, made to raise here, in this process), raises with no
-        # run's protection ended and nothing saved: the exit 2 it leads to did nothing. The same answer then starts
+        # test, the search for this command's own parked runs (_restarts, made to raise here, in this process), raises
+        # with no run's protection ended and nothing saved: the exit 2 it leads to did nothing. The same answer then
+        # starts
         def end_after_reads():
             r, env = aworld("ask-end-late")
             spec = start_(env, "/specify", "--key", "ACME-1")
             stamp = spec.get("started")
-            real, calls, raised = g["open_runs_of"], [], []
+            real, raised = g["_restarts"], []
 
             def failing(*a, **kw):
-                calls.append(1)
-                if len(calls) == 2:
-                    raise OSError("injected: the mid-run search could not read the records")
-                return real(*a, **kw)
+                raise OSError("injected: the search for this command's parked runs could not read the records")
 
-            g["open_runs_of"] = failing
+            g["_restarts"] = failing
             try:
                 with in_env(env):
                     try:
@@ -15652,12 +15652,12 @@ def selftest(groups=None):
                     except OSError as e:
                         raised.append(str(e))
             finally:
-                g["open_runs_of"] = real
+                g["_restarts"] = real
             rec_spec = record(env, "/specify") or {}
-            check(raised and len(calls) == 2 and rec_spec.get("protects") is not False
+            check(raised and rec_spec.get("protects") is not False
                   and rec_spec.get("ask_ended_by") is None and record(env, "/create-ard") is None,
                   "ask_end_after_reads: a read failing after the question's test ends no run's protection and saves "
-                  "nothing (%r)" % ((raised, len(calls), rec_spec.get("protects"), rec_spec.get("ask_ended_by")),))
+                  "nothing (%r)" % ((raised, rec_spec.get("protects"), rec_spec.get("ask_ended_by")),))
             again = start_(env, "/create-ard", "--key", "ACME-1", "--ended", stamp)
             rec_spec = record(env, "/specify") or {}
             check(again.get("started") and again.get("ask") is None and again.get("midrun") is None
@@ -15735,10 +15735,10 @@ def selftest(groups=None):
             check("ask" in resumed and resumed.get("ask") is None and resumed.get("started"),
                   "ask_resume_not_asked: a --resume that finds its record is not asked (%r)" % resumed)
             bad = start_(env6b, "/specify", "--key", "ACME-1", "--resume", "--started", s6b.get("started") or "",
-                         "--ended", s6b.get("started") or "")
+                         "--ended", "yesterday")
             check(one_not_run_line(bad) and bad["_err"].startswith("specs-git: not run (usage: ")
                   and "--ended" in bad["_err"] and "unrecognized" not in bad["_err"],
-                  "ask_ended_usage: --ended with --resume --started is a usage error (%r)" % bad)
+                  "ask_ended_usage: an --ended that is no started stamp is a usage error (%r)" % bad)
 
         case("ask_w6", w6)
 
@@ -15850,6 +15850,9 @@ def selftest(groups=None):
             """HEAD's branch and commit, and every local branch with its commit: what a move changes."""
             return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False), r.git("rev-parse", "HEAD"),
                     r.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"))
+
+        def on_branch(r):
+            return r.git("symbolic-ref", "-q", "--short", "HEAD", check=False)
 
         def spec_branch(r):
             """SPEC, with one commit of its own, pushed with -u, HEAD left on it."""
@@ -16074,6 +16077,172 @@ def selftest(groups=None):
 
         case("ask_rerun_no_identity_change_parked", parked_rerun)
 
+        # ask_continued (SRG §3.5's *A re-run asks before it moves*): the call that goes on with a start asks too, before
+        # each move left. In each world a start stops before its B4 leave of SPEC with nothing open, /feedback is typed
+        # and left open, and the call the stopped one named is made: it moves nothing and asks, its answer call that same
+        # call with --ended; made again while /feedback stands, it asks again; the answer call makes the move.
+        # rerun and first: /document's re-run and /specify's first start, each stopped at --budget 0; replay: a re-run
+        # that handed out the replay of HEAD's branch, whose own next goes on; logging: /prompt, one of the five that are
+        # never asked at their start; stale: /specify's, its record saved 20 minutes ago, so its preflight runs afresh
+        # and is still never typed mid-run under a run opened since; late and logging-late: the same two, answered 20
+        # minutes after the question, so the answer call's preflight runs afresh and stops at its budget before the move,
+        # the answer kept past that stop; remade and logging-remade: the skill's remake of a first start the harness
+        # stopped, which names no --started: made again as it was, it finds its record, and its answer call names it.
+        # /feedback's own file, uncommitted, is in no commit before the answer, and on the branch it was written on after
+        def saved_long_ago(env, command):
+            """The record of <command>'s run, as it stands, saved 20 minutes ago: past resumable's 15."""
+            with in_env(env):
+                rec, real = state.load(env["CLAUDE_CODE_SESSION_ID"], command), state._now
+                state._now = lambda: time.strftime(STAMP_FMT, time.gmtime(time.time() - 1200))
+                try:
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], command, rec)
+                finally:
+                    state._now = real
+
+        MINE = "specifications/PRD-ACME-1-x/dev-workflows/feedback/mine.md"
+
+        def continued(kind):
+            if kind in ("rerun", "replay"):
+                w = rerun_world("replay" if kind == "replay" else "b4", "after", open_run=False, tag="-cont-" + kind)
+                r, env, command = w["r"], w["env"], "/document"
+                got = start_(env, command, "--key", "ACME-2", "--started", w["first"], "--rerun", "--budget", "0")
+                if kind == "replay":  # stopped before the push too, so go on until the rejected push hands it out
+                    handed = got
+                    while " --resume" in ((handed.get("next") or {}).get("run") or ""):
+                        handed = shell(handed["next"]["run"], env)
+                    got = shell((handed.get("next") or {}).get("run") or "false", env)
+                    check("replay --for start" in ((handed.get("next") or {}).get("run") or "") and on_branch(r) == SPEC,
+                          "ask_continued: replay: the re-run hands out the replay of HEAD's branch (%r)" % handed)
+            else:
+                r, env = aworld("ask-cont-" + kind)
+                if kind.endswith("late"):  # a branch of another key, pushed, and a session-file commit of its to come
+                    other_key(r)
+                    r.write("specifications/PRD-B-2-y/dev-workflows/feedback/b.md", "b\n")
+                    unpushed = r.commit_all("B-2 Add dev-workflows session artifacts (/feedback)")
+                    r.git("switch", "-q", "main")
+                    r.git("branch", "-q", "-f", "prd/B-2-y", "origin/prd/B-2-y")
+                spec_branch(r)
+                age(r)
+                command = "/prompt" if kind.startswith("logging") else "/specify"
+                got = start_(env, command, *([] if command == "/prompt" else ["--key", "ACME-2"]), "--budget", "0")
+            going_on = (got.get("next") or {}).get("run") or ""
+            stopped = " --resume" in going_on and on_branch(r) == SPEC and got.get("ask") is None
+            if kind == "stale":
+                saved_long_ago(env, command)
+            if kind.endswith("remade"):
+                with in_env(env):
+                    rec = state.load(env["CLAUDE_CODE_SESSION_ID"], command)
+                    rec["call_returned"] = False
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], command, rec)
+                words = shlex.split(going_on)
+                del words[words.index("--started"):words.index("--started") + 2]
+                going_on = shlex.join(words)
+            fb = start_(env, "/feedback").get("started")
+            r.write(MINE, "in progress\n")
+            before = standing(r)
+            asked = shell(going_on or "false", env)
+            again = shell(going_on or "false", env) if kind != "stale" else asked
+            runs = "/feedback, started %s" % fb
+            wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": SPEC,
+                                           "<the move>": lines.fill("ask.rerun.b4", {"<target>": SPEC})})
+            ask = asked.get("ask") or {}
+            answer = ((ask.get("on") or {}).get("1") or {}).get("run") or "false"
+            words = shlex.split(going_on)
+            if kind.endswith("remade"):
+                words[words.index("--resume"):words.index("--resume")] = ["--started", asked.get("started") or ""]
+            check(stopped and asked.get("_rc") == 0 and asked.get("error") is None and asked.get("next") is None
+                  and ask.get("kind") == "moving" and [x.get("started") for x in ask.get("runs") or []] == [fb]
+                  and ask.get("choices") == MOVING_CHOICES
+                  and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                  and shlex.split(answer) == words + ["--ended", fb]
+                  and again.get("ask") == ask and standing(r) == before and r.git("ls-files", "--others", "--", MINE) == MINE
+                  and (record(env, "/feedback") or {}).get("protects") is True,
+                  "ask_continued: %s: the call that goes on with a start asks before the move left, and again while that "
+                  "run stands, moving nothing (%r, %r)" % (kind, got, asked))
+            if kind.endswith("late"):  # a push to make before the move, so the call stops at its budget there
+                saved_long_ago(env, command)
+                r.git("update-ref", "refs/heads/prd/B-2-y", unpushed)
+            answered = following(shell(answer, env), env)
+            fb_rec = record(env, "/feedback") or {}
+            check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
+                  and answered.get("next") is None and on_branch(r) == "main"
+                  and r.git("ls-tree", "--name-only", SPEC, "--", MINE) == MINE and not r.git("status", "--porcelain")
+                  and answered.get("b4_left") == SPEC and answered.get("stay") is None and answered.get("midrun") is None
+                  and fb_rec.get("protects") is False
+                  and (fb_rec.get("ask_ended_by") or {}).get("command") == command,
+                  "ask_continued: %s: the answer call ends that run's protection and makes the move (%r, %r)"
+                  % (kind, answered, fb_rec))
+
+        for cont_kind in ("rerun", "first", "replay", "logging", "stale", "late", "logging-late", "remade",
+                          "logging-remade"):
+            case("ask_continued_" + cont_kind, lambda k=cont_kind: continued(k))
+
+        # ask_continued_second: a logging command's question answered 20 minutes later, a second run opened since: the
+        # answer call asks about that one, never typed mid-run under the run just called finished; and G1, on a
+        # continuation made that late, takes its mid-run form, naming no command
+        def second_since():
+            r, env = aworld("ask-cont-second")
+            spec_branch(r)
+            age(r)
+            going_on = (start_(env, "/prompt", "--budget", "0").get("next") or {}).get("run") or "false"
+            start_(env, "/feedback")
+            fb = backdate(env, "/feedback", 60)
+            ask = shell(going_on, env).get("ask") or {}
+            second = start_(env, "/diagnose-session").get("started")
+            saved_long_ago(env, "/prompt")
+            before = standing(r)
+            got = shell(((ask.get("on") or {}).get("1") or {}).get("run") or "false", env)
+            ask = got.get("ask") or {}
+            answer = shlex.split(((ask.get("on") or {}).get("1") or {}).get("run") or "false")
+            check([x.get("command") for x in ask.get("runs") or []] == ["/diagnose-session"]
+                  and answer[-4:] == ["--ended", fb, "--ended", second] and got.get("midrun") is None
+                  and standing(r) == before,
+                  "ask_continued_second: a late answer asks about the run opened since, and stays under none (%r)" % got)
+            r, env = aworld("ask-cont-g1")
+            spec_branch(r)
+            age(r)
+            going_on = (start_(env, "/specify", "--key", "ACME-2", "--budget", "0").get("next") or {}).get("run")
+            start_(env, "/feedback")
+            saved_long_ago(env, "/specify")
+            r.write("README.md", "the user's own\n")
+            printed = shell(going_on or "false", env).get("print") or []
+            block = next((p for p in printed if "README.md" in p), "")
+            midrun = lines.fill("g1.midrun.if_ignored", {"<command>": "/feedback", "<branch>": SPEC, "<keys>": None})
+            check(midrun in block and "git -C" not in block,
+                  "ask_continued_g1: beside an open run G1 takes its mid-run form, naming no command (%r)" % printed)
+
+        case("ask_continued_second", second_since)
+
+        # ask_replay_call: the replay of HEAD's branch is a call of its own, so a run typed since the call that handed
+        # it over is asked about by the replay itself; the answer goes back through the start, which hands it over again
+        def replay_call():
+            w = rerun_world("replay", "after", open_run=False, tag="-call")
+            r, env = w["r"], w["env"]
+            handed = (start_(env, "/document", *w["args"]).get("next") or {}).get("run") or "false"
+            fb = start_(env, "/feedback").get("started")
+            before = standing(r)
+            asked, again = shell(handed, env), shell(handed, env)
+            ask = asked.get("ask") or {}
+            wait = lines.fill("ask.wait", {"<runs>": "/feedback, started %s" % fb, "<branch>": SPEC,
+                                           "<the move>": lines.fill("ask.rerun.replay", {"<target>": SPEC})})
+            check(" replay --for start " in handed and asked.get("_rc") == 0 and asked.get("next") is None
+                  and asked.get("print") == [] and ask.get("kind") == "moving"
+                  and [x.get("started") for x in ask.get("runs") or []] == [fb]
+                  and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                  and again.get("ask") == ask and standing(r) == before,
+                  "ask_replay_call: a replay handed over before /feedback was typed asks first, and again while it "
+                  "stands, moving nothing (%r)" % asked)
+            answered = shell((((ask.get("on") or {}).get("1") or {}).get("run")) or "false", env)
+            last = following(answered, env)
+            fb_rec = record(env, "/feedback") or {}
+            check(" replay --for start " in ((answered.get("next") or {}).get("run") or "") and last.get("ask") is None
+                  and last.get("error") is None and moved(w, "replay", before) and fb_rec.get("protects") is False
+                  and (fb_rec.get("ask_ended_by") or {}).get("command") == "/document",
+                  "ask_replay_call: the answer call ends that run's protection and hands the replay over again (%r, %r)"
+                  % (answered, last))
+
+        case("ask_replay_call", replay_call)
+
         # ask_handoff_lazy: specs_git_handoff.py loads only where a re-run reaches a move, so a copy of the script
         # without it still runs a primitive and a first start
         def lazy():
@@ -16112,7 +16281,7 @@ def selftest(groups=None):
         REFINED = BODY + "\nRefined on main.\n"
         KEYS = ("ACME-1-01",)
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair"}
+                      "print", "ask", "repair", "open_runs"}
         git_bin = shutil.which("git")
 
         def case(name, fn):
@@ -16969,7 +17138,7 @@ def selftest(groups=None):
         HU = "notes/it's $(touch pwned) `touch pwned2` \"q\" u.md"
         W = "<writable path>"
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair"}
+                      "print", "ask", "repair", "open_runs"}
         SB_SCRIPT = os.path.join(HERE, "session-branch.py")
         root_user = os.geteuid() == 0  # root writes a 0555 directory: no mount can be shown read-only here
 
@@ -17043,7 +17212,9 @@ def selftest(groups=None):
             ok = (got.get("_rc") == 0 and got.get("row") == row and got.get("stopped") is True
                   and got.get("on_main") is None and {k for k in got if not k.startswith("_")} == FIELDS_OUT
                   and got.get("finding") == finding and got.get("print") == p and got.get("remedy") == remedy
-                  and got.get("rerun") == rerun)
+                  and got.get("rerun") == rerun
+                  and got.get("open_runs") == [ren(tid, dict(v, **extra)) for kind, tid, extra, _ in items
+                                               if tid == "rom.midrun"])
             if ok:
                 return True, ""
             gp = got.get("print") or []
@@ -17149,15 +17320,6 @@ def selftest(groups=None):
             if tree is not None:
                 extra["tree"] = tree
             return S("rom.ignored", ("rom.ignored.add", "rom.ignored.commit"), **extra)
-
-        def backdate(env, command, seconds):
-            """The record of <command> started <seconds> earlier; its new started."""
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def session_files(env):
             """Every file of the session's record directory, by name: its bytes."""
@@ -18350,6 +18512,50 @@ def selftest(groups=None):
 
         case("rom_midrun", midrun_rows)
 
+        # open_runs (§4.4's *A stop or a landing a caller words itself*): the mid-run line of each run open on HEAD's
+        # branch, on a return that does not stop too -- rows A, F and, with none, H -- since what follows it is the
+        # caller's own stop; and the open-runs call reads the same apart from a gate, never the run's own record, and
+        # writes nothing
+        def open_runs_rows():
+            def opens(env, *args, command="/specify"):
+                return cli("--specs", env["SPECS_PATH"], "open-runs", "--command", command, *args, env=env)
+
+            r, env = rworld("or-rows")
+            other_key(r)
+            own_seed(env, branch="prd/B-2-y")
+            s = backdate(env, "/specify", 300)
+            none = rom(env, "--started", s, "--prefix", "spec")
+            alone_ = opens(env, "--started", s)
+            seed(env, "/feedback", branch="prd/B-2-y", keys=["ACME-1"])
+            line = lines.fill(PT["rom.midrun"], {"<command>": "/feedback", "<branch>": "prd/B-2-y", "<keys>": "ACME-1"})
+            a = rom(env, "--started", s, "--prefix", "spec")
+            f = cli("--specs", env["SPECS_PATH"], "require-on-main", "--command", "/specify", "--started", s,
+                    "--path=specifications/PRD-ACME-1-x/none.md", env=env)
+            first = session_files(env)  # past row F's return, which notes in the run's record that origin was asked
+            apart = opens(env, "--started", s)
+            say("rom_open_runs: a return that passes and one that finds nothing each hold the open run's line, and none "
+                "where no run is open", (
+                    none.get("row") == "A" and none.get("open_runs") == [] and a.get("row") == "A"
+                    and a.get("on_main") == "pass" and a.get("open_runs") == [line] and a.get("print") == []
+                    and f.get("row") == "F" and f.get("on_main") == "absent" and f.get("open_runs") == [line],
+                    repr((none, a, f))[:900]))
+            say("open_runs_call: the open-runs call reads the same line, never the run's own record, and writes nothing", (
+                alone_.get("open_runs") == [] and apart.get("open_runs") == [line] and set(apart) - {
+                    "_raw", "_rc", "_err"} == {"open_runs"} and session_files(env) == first,
+                repr((alone_, apart))[:900]))
+            bare_ = opens(env)
+            nosession = opens(dict(env, CLAUDE_CODE_SESSION_ID=""), "--started", s)
+            nowhere = opens(dict(env, SPECS_PATH=tmp), "--started", s)
+            unset = opens(dict(env, SPECS_PATH=""), "--started", s)
+            say("open_runs_refused: with the run's own record in the session and no --started it is a usage error, with no "
+                "session id it does not run, and where no repository stands it names none", (
+                    one_not_run_line(bare_) and "(usage: --started is required" in bare_["_err"]
+                    and one_not_run_line(nosession) and "no session id" in nosession["_err"]
+                    and nowhere.get("open_runs") == [] and unset.get("open_runs") == [],
+                    repr((bare_, nosession, nowhere, unset))[:900]))
+
+        case("rom_open_runs", open_runs_rows)
+
         # D15 (L7): the ignored copy's read, before every switch, merge or pull a stop names -- WARNS, the rom.stop.
         # templates whose commands are one, computed from the pins (never listed); for each, a state that reaches its
         # row with a copy of the gated path an ignore rule hides, and the line that opens its Fix:
@@ -18662,7 +18868,7 @@ def selftest(groups=None):
         GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
         SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair"}
+                      "print", "ask", "repair", "open_runs"}
         SB_SCRIPT = os.path.join(HERE, "session-branch.py")
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
             srg = fh.read()
@@ -18768,14 +18974,6 @@ def selftest(groups=None):
         def own_seed(env, **fields):
             seed(env, "/specify", keys=["ACME-1-01"], **fields)
             return stamp(env)
-
-        def backdate(env, command, seconds):
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def main_changes(r, name, files):
             o = clone(r, "rr-" + name)
@@ -19557,14 +19755,6 @@ def selftest(groups=None):
         def own(env, **fields):
             seed(env, "/specify", keys=["ACME-1"], **fields)
             return stamp(env)
-
-        def backdate(env, command, seconds):
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def session_files(env):
             with in_env(env):
@@ -30295,7 +30485,7 @@ exit 3
         # as set, "${SPECS_PATH-}", for the subcommands it names, else the top level, "$SPECS_PATH"), and reads no JSON
         # field its entry point does not return; and the section names no option of no parser -- as k_skill_options holds
         # the start's and the end's
-        GATE_ENTRIES = ("require-on-main", "branch-check", "locate", "ignored")
+        GATE_ENTRIES = ("require-on-main", "branch-check", "locate", "open-runs", "ignored")
         gate_opts = {e: accepted(e)[2] - {"--help"} for e in GATE_ENTRIES}
         wide = cli("--help", env={"COLUMNS": "1000"}).get("_stdout", "")
         as_set = re.search(r"for ([a-z, -]+?), SPECS_PATH as set", " ".join(wide.split()))
@@ -30304,6 +30494,7 @@ exit 3
         gate_keys = {"require-on-main": set(handoff_mod.require_on_main(_handoff_host(), "", "/k-gate", "a.md", [], None)),
                      "branch-check": set(handoff_mod.branch_check(_handoff_host(), "", "/k-gate", ["a"], None)),
                      "locate": set(handoff_mod.locate(_handoff_host(), "", "/k-gate", "A-1")),
+                     "open-runs": set(handoff_mod.open_runs(_handoff_host(), "", "/k-gate", None)),
                      "ignored": {"ignored"}}
         # A backticked name in a subsection's JSON paragraph is a field its entry point returns, a field of an ask, or
         # a value one of them takes (§3.7's on_main and repair, locate's where, --kind's), or an entry point's name
@@ -30351,7 +30542,8 @@ exit 3
             return problems
 
         got = gate_problems(skill)
-        check(all(gate_opts[e] for e in GATE_ENTRIES) and {"require-on-main", "branch-check", "locate"} <= as_set
+        check(all(gate_opts[e] for e in GATE_ENTRIES)
+              and {"require-on-main", "branch-check", "locate", "open-runs"} <= as_set
               and "ignored" not in as_set and all(gate_keys[e] for e in GATE_ENTRIES) and got == [],
               "k_gate_sections: the Gates section names each entry point and every option of its parser, and none they "
               "lack (%r, %r)" % (sorted(as_set), got))
@@ -30369,10 +30561,33 @@ exit 3
                  "ignored makes its call with --specs"),
                 ("a field no gate returns", skill.replace(gsec, gsec.replace("`switched`", "`switched_to`")),
                  "branch-check reads switched_to"),
-                ("the opening line", skill.replace("`locate` or `ignored`", "or `ignored`", 1), "opening line names no `locate`")):
+                ("the opening line", skill.replace("`locate`, `open-runs` or `ignored`", "`open-runs` or `ignored`", 1), "opening line names no `locate`")):
             got = gate_problems(text)
             check(text != skill and any(want in p for p in got),
                   "k_gate_sections: a Gates section off its parsers fails (%s: %r)" % (label, got))
+
+        # k_open_runs (§4.4's *A stop or a landing a caller words itself*): the line a run writes by hand where the
+        # open-runs call does not serve it is the one the gate prints, and the rule that a text of the caller's names
+        # nothing to do is in the skill, which every command that writes in the specs repository reads at its start,
+        # and in both files a caller's landing is worded from
+        def open_runs_problems(text, parts):
+            sub = text.split("\n### `open-runs`\n", 1)[-1].split("\n### ", 1)[0]
+            got_ = [] if "`%s`" % _flow()[1].PH_T["rom.midrun"] in sub else ["the open-runs section holds no mid-run line"]
+            if "take the place of every command for the specs checkout" not in sub:
+                got_.append("the open-runs section does not say what the lines replace")
+            return got_ + ["%s does not hold the rule" % n for n, body in sorted(parts.items())
+                           if "**A stop or a landing a caller words itself names nothing to do" not in body]
+
+        stop_files = {}
+        for n in ("stops.md", "stops-missing.md"):
+            with open(os.path.join(HERE, "..", "skills", "specs-git", n), encoding="utf-8") as fh:
+                stop_files[n] = fh.read()
+        got = open_runs_problems(skill, stop_files)
+        check(got == [], "k_open_runs: a caller's own stop names nothing to do under an open run, in the skill and in "
+                         "the files it words a landing from (%r)" % got)
+        got = open_runs_problems(skill.replace("so nothing is named here to run", "so nothing is named"),
+                                 dict(stop_files, **{"stops.md": ""}))
+        check(len(got) == 2, "k_open_runs: the line off the gate's, or a file without the rule, fails (%r)" % got)
 
         # k_b78_exit_rules (B78, as merged): every exit of a call other than 0, 2 and the harness's timeout keeps B78's
         # outcome -- the next and declined sentences that send it to *Where python3 cannot run the script*, the reason
