@@ -2729,7 +2729,7 @@ def selftest(groups=None):
         ph_t = getattr(lines, "PH_T", {})
         ph_ids = ["rom.pass.amending", "rom.pass.amending-g1", "rom.untracked", "rom.degraded", "rom.choice.repair",
                   "rom.choice.repair.no-remote", "rom.choice.cancel", "rom.midrun", "rom.ignored", "rom.ignored.add",
-                  "rom.ignored.commit", "rom.repair.move", "rom.repair.session-not-run", "rom.repair.moved",
+                  "rom.ignored.commit", "rom.hidden", "rom.hidden.move", "rom.repair.move", "rom.repair.session-not-run", "rom.repair.moved",
                   "rom.stop.not-done.moved", "rom.started-none"]
         ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
                                                 "cprime", "cdoubleprime", "cdoubleprime.diverged", "c", "c.misrooted",
@@ -2740,7 +2740,7 @@ def selftest(groups=None):
               % missing)
         bc_ids = ["bc." + i for i in (
             "stop", "finding", "finding.no-base", "deepen", "midrun.merge", "midrun.switch", "nobuild", "nobuild.switch", "nobuild.lift",
-            "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
+            "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "choice.switch",
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
             "switch.skipped", "session-not-run", "switched", "unread", "started-none", "record.refused", "unasked",
             "unfetched", "brought", "apart", "apart.each",
@@ -10258,7 +10258,7 @@ def selftest(groups=None):
                 r.git("worktree", "add", "-q", os.path.join(tmp, "r-meets-wt"), "main")
             there = Repo(os.path.join(tmp, "r-meets-wt")) if where == "there" else r
             if put:
-                there.write(FEED + "y.md", "mine\n")
+                there.write(FEED + "y.md", "secret=1\n")
             r.git("fetch", "-q", "origin")
             reason = {"reason": "checked-out", "path": there.path} if where == "there" else {"reason": "cannot-replay", "path": None}
             with in_env(env):
@@ -10267,8 +10267,9 @@ def selftest(groups=None):
                 f = _replay_facts(dict(run, commit={"sha7": "abc1234", "files": 1}), {"default": "main"}, cls,
                                   {"refused": reason}, None, "main", "main", False)
                 got = _replay_line(lines, cls, {"refused": reason}, f)
-            want = lines.fill("app.rejected.meets", {"<path list>": FEED + "y.md"}) if put else "push origin refs/heads/main"
-            check(got.endswith(want), "r_rejected_meets: %s (%r)" % (name, got))
+            move = "mv -n -- %s/'%sy.md' " % ("'%s'" % there.path if where == "there" else '"%s"' % r.path, FEED)
+            check((got.count("; before that pull: ") == 1 and move in got and " add " not in got and "secret=" not in got)
+                  if put else got.endswith("push origin refs/heads/main"), "r_rejected_meets: %s (%r)" % (name, got))
         f = {"sha7": "abc1234", "files": 1, "branch": "gone", "specs": r.path, "standing": "gone"}
         cls = {"row": "rejected", "why": None, "reason": "timed-out"}
         got = _replay_line(lines, cls, None, dict(f, meets=_pull_meets(r.path, "gone")))
@@ -19175,6 +19176,7 @@ def selftest(groups=None):
                 o = clone(r, "rs-" + name + "-o")
                 o.git("switch", "-q", SPEC)
                 o.write(EPIC if not epic_local else "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/forge.md", "f\n")
+                o.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/.env", "theirs\n")
                 o.commit_all("ACME-1-01 from the forge")
                 o.git("push", "-q", "origin", SPEC)
                 r.git("fetch", "-q", "origin")
@@ -19264,20 +19266,23 @@ def selftest(groups=None):
 
             # D15: a merge that makes a commit writes over an ignored file at any path it brings, not the gated one alone:
             # each such stop reads them all, and names the file at another path as it names the gated path's copy
-            BESIDE = "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/forge.md"
+            # but never by its commit. SECURITY: the other side of the merge decides which file that is, a .env say, and a
+            # commit of it goes out with the handoff's push
+            BESIDE = "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/.env"
 
             def beside(name, build, path, *args):
-                """<build>'s world, a copy of BESIDE hidden in the checkout the merge runs in: the gate's return, whether
-                its remedy opens with that copy's commit there, and whether any line names it."""
+                """<build>'s world, a file at BESIDE hidden in the checkout the merge runs in: the gate's return, and
+                whether its remedy moves that file out, opening with it, and names no commit or stash of it."""
                 r, env = rworld("ig-beside-" + name)
                 more, tree = build(r, env)
                 hide(r, "/" + BESIDE)
-                Repo(tree or r.path).write(BESIDE, "mine, ignored\n")
+                Repo(tree or r.path).write(BESIDE, "secret=1\n")
                 got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), *more, *args, "--prefix", "spec", path=path)
-                words = [shlex.split(c) for c in (got.get("remedy") or [])[:2]]
-                return (got, [w[:4] + w[-1:] for w in words] == [
-                    ["git", "-C", tree or r.path, x, ":(literal)" + BESIDE] for x in ("add", "commit")],
-                    BESIDE in "\n".join(got.get("print") or []))
+                said = "\n".join((got.get("print") or []) + (got.get("remedy") or []))
+                moves = [c for c in got.get("remedy") or [] if c.startswith("d=$(mktemp -d ")]
+                return got, (len(moves) == 1 and (tree or r.path) + "/" + BESIDE in shlex.split(moves[0])
+                             and (moves[0] == got["remedy"][0] or got.get("row") == "C′") and "secret=" not in said
+                             and not re.search(r"\b(?:add|commit|stash)\b[^\n]*" + re.escape(":(literal)" + BESIDE), said))
 
             def on_spec(r, env):
                 r.git("switch", "-q", "-c", SPEC)
@@ -19315,9 +19320,9 @@ def selftest(groups=None):
 
             for row, name, build, path in (("B′", "bp", on_spec, PRD), ("C′", "cdp", on_main, PRD), ("D", "d", diverged, EPIC),
                                            ("D", "d-wt", diverged_there, EPIC), ("E", "e", no_origin, EPIC)):
-                got, named, _ = beside(name, build, path)
-                say("rom_ignored_beside_%s: row %s: an ignored file at another path the merge brings is named, its commit "
-                    "first" % (name.replace("-", "_"), row), (got.get("row") == row and named, repr(got)))
+                got, named = beside(name, build, path)
+                say("rom_ignored_beside_%s: row %s: an ignored file at another path the move brings is named, to be moved "
+                    "out" % (name.replace("-", "_"), row), (got.get("row") == row and named, repr(got)))
             mod = _load_module("specs_git_handoff")
             real = mod.ignored
 
@@ -20380,11 +20385,14 @@ def selftest(groups=None):
 
         def warned(v, copies):
             """(words, commands) for the ignored copies [(path, rule)]: each one's line, joined by "; ", then "; then "."""
-            words = "; ".join(ren("bc.ignored", dict(v, **{"<path>": p, "<rule>": lines.Shown(rule)}))
+            words = "; ".join(ren("rom.hidden", dict(v, **{"<path>": p, "<rule>": lines.Shown(rule)}))
                               for p, rule in copies)
-            cmds = [c for p, _ in copies for c in (ren("rom.ignored.add", dict(v, **{"<path>": p})),
-                                                     ren("rom.ignored.commit", dict(v, **{"<path>": p})))]
-            return words, cmds
+            return words, [ren("rom.hidden.move", dict(v, **{"<path>": p})) for p, _ in copies]
+
+        def no_commit(got):
+            """Whether a stop on a hidden .env names no command that puts it into a git object, and shows none of it."""
+            said = "\n".join((got.get("print") or []) + (got.get("remedy") or []))
+            return "/.env" in said and not re.search(r"\badd\b|\bcommit -m|\bstash\b|secret=", said)
 
         def bc_ok(got, texts, remedy, v, lead=(), switched=None, rerun=True):
             """(ok, why): a branch-check JSON that stopped with the stops <texts> (each ending with the re-run clause
@@ -20547,7 +20555,8 @@ def selftest(groups=None):
             before = {p: touched(dst, p) for p in list(named) + list(siblings)}
             for c in cmds:
                 line = c.replace('"%s"' % r.path, '"%s"' % dst)
-                done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                      env=dict(os.environ, HOME=tmp))
                 if done.returncode != 0:
                     return False, "%r exited %d: %s" % (line[-160:], done.returncode,
                                                         done.stderr.decode("utf-8", "replace")[-200:])
@@ -21325,15 +21334,20 @@ def selftest(groups=None):
                 kept = fh.read()
             finding_ = got.get("finding") or ""
             say("bc_switch_between: an ignored copy that appears between the read and the merge: kept, the stop naming "
-                "it, its commit before the merge",
+                "it, its move out before the merge",
                 (got.get("stopped") is True and got.get("switched") == OWN and kept == "a copy of my own\n"
                  and got.get("remedy") == cmds + [ren("rom.stop.d.pull", v)] and words in finding_
                  and PT.get("bc.apart.each", "-") not in finding_ and r.git("rev-parse", "HEAD") != tip,
                  repr((got, kept))))
+            home = os.path.join(tmp, "bc-between-home")
+            os.makedirs(home)
             for c in got.get("remedy") or []:  # as a person runs them
-                subprocess.run(["sh", "-c", c], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            say("bc_switch_between: the commands it names, run as printed: the copy stands in a commit before the merge "
-                "meets it", (r.git("show", "HEAD:%s/notes/late.md" % D, check=False) == "a copy of my own", repr(got)))
+                subprocess.run(["sh", "-c", c], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               env=dict(os.environ, HOME=home))
+            out = [open(os.path.join(home, d, "late.md")).read() for d in os.listdir(home)]
+            say("bc_switch_between: the commands it names, run as printed: the copy is kept outside before the merge meets "
+                "it, and stands in no commit", (out == ["a copy of my own\n"] and "a copy of my own" not in r.git(
+                    "log", "-p", "--all", "--format="), repr((out, got))))
 
             r, env, s, tip = world_("later")
             q = bc(env, "--started", s, "--prefix", "spec")
@@ -21968,36 +21982,45 @@ def selftest(groups=None):
 
         case("bc_switch_other_open", other_open)
 
-        # bc_ignored_stop (D15's first bullet): an ignored copy at a path main added under the root opens the form,
-        # its commit first in remedy, the copy left as it was
+        # bc_ignored_stop (D15's first bullet): an ignored file at a path main added under the root opens the form, the
+        # move that keeps it out of the repository first in remedy, the file left as it was. SECURITY: main decides which
+        # file that is, a .env here, so no command is named that would commit it for the handoff to push
         def ignored_stop():
-            hidden = D + "/notes/hidden.md"
+            hidden = D + "/.env"
             r, env = bworld("ig")
             on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
             main_changes(r, "ig-o", {hidden: "main's\n"})
             rule = hide(r, "/" + hidden)
-            r.write(hidden, "an ignored copy\n")
+            r.write(hidden, "secret=1\n")
             s = own(env, branch=OWN)
             v = V(r, OWN)
             words, cmds = merge_form(v)
             pre, first = warned(v, [(hidden, rule)])
-            ok, why = bc_ok(bc(env, "--started", s, "--prefix", "spec"),
-                            [stop(v, finding(v, D, [hidden]), pre + "; then " + words)], first + cmds, v)
+            got = bc(env, "--started", s, "--prefix", "spec")
+            ok, why = bc_ok(got, [stop(v, finding(v, D, [hidden]), pre + "; then " + words)], first + cmds, v)
             with open(os.path.join(r.path, hidden), encoding="utf-8") as fh:
                 body = fh.read()
-            say("bc_ignored_stop: an ignored copy the merge would overwrite: its commit opens the form, first in remedy",
-                (ok and body == "an ignored copy\n", why or repr(body)))
+            say("bc_ignored_stop: an ignored .env the merge would overwrite: its move out opens the form, first in remedy",
+                (ok and no_commit(got) and body == "secret=1\n", why or repr((body, got))))
+            kept = os.path.join(tmp, "bc-kept")
+            os.makedirs(kept)
+            done = subprocess.run(["sh", "-c", (got.get("remedy") or ["false"])[0]], stdout=subprocess.PIPE,
+                                  env=dict(os.environ, HOME=kept))
+            there = done.stdout.decode()[len("kept in "):].strip()
+            say("bc_ignored_stop: that move, run as printed, leaves the file whole in a folder of its own outside the "
+                "repository", (there.startswith(kept) and os.stat(there).st_mode & 0o77 == 0 and not os.path.exists(
+                    os.path.join(r.path, hidden)) and open(there + "/.env").read() == "secret=1\n", repr(done)))
 
         case("bc_ignored_stop", ignored_stop)
 
         # bc_ignored_switch: an ignored copy at a path the --switch call's target holds: nothing moved, the stop names
         # its commit, the copy left as it was
         def ignored_switch():
-            hidden = D + "/notes/hidden.md"
+            hidden = D + "/.env"
             r, env, s = reuse_world("igs", files={hidden: "the branch's\n"})
             q = bc(env, "--started", s, "--prefix", "spec")
             rule = hide(r, "/" + hidden)
-            r.write(hidden, "an ignored copy\n")
+            r.write(hidden, "secret=1\n")
             before = standing(r)
             got = shell(on(q, "1"), env)
             v = V(r, OWN)
@@ -22007,8 +22030,8 @@ def selftest(groups=None):
             ok, why = bc_ok(got, [text], cmds, v)
             with open(os.path.join(r.path, hidden), encoding="utf-8") as fh:
                 body = fh.read()
-            say("bc_ignored_switch: an ignored copy the switch would overwrite: nothing moved, its commit named",
-                (ok and standing(r) == before and body == "an ignored copy\n", why or repr(body)))
+            say("bc_ignored_switch: an ignored .env the switch would overwrite: nothing moved, its move out named",
+                (ok and no_commit(got) and standing(r) == before and body == "secret=1\n", why or repr((body, got))))
 
         case("bc_ignored_switch", ignored_switch)
 
@@ -22806,7 +22829,8 @@ def selftest(groups=None):
             shutil.copytree(r.path, dst, symlinks=True)
             for c in cmds:
                 line = c.replace('"%s"' % r.path, '"%s"' % dst)
-                done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                      env=dict(os.environ, HOME=tmp))
                 if done.returncode != 0:
                     return False, dst, "%r exited %d: %s" % (line[-200:], done.returncode,
                                                             done.stderr.decode("utf-8", "replace")[-300:])
@@ -22825,6 +22849,10 @@ def selftest(groups=None):
                     words = shlex.split(c)
                 except ValueError as e:
                     return False, "%r does not split: %s" % (c, e)
+                if words[0].startswith("d="):  # rom.hidden.move
+                    if '"%s"/' % specs not in c or path is not None and specs + "/" + path not in words:
+                        return False, "%r: the path is not one word (%r)" % (c, words)
+                    continue
                 if words[:3] != ["git", "-C", specs] or '-C "%s" ' % specs not in c:
                     return False, "%r: the specs path is not one double-quoted word (%r)" % (c, words)
                 after = words[words.index("--") + 1:] if "--" in words else []
@@ -23296,7 +23324,8 @@ def selftest(groups=None):
         case("loc_default_midrun", midrun)
 
         # loc_default_ignored, loc_paste_quoting_ignored(_glob): an ignore rule hides a copy at a path the pull brings:
-        # rom.ignored above loc.default, its commands one word per path, and, on a glob name, touching that file alone
+        # rom.hidden above loc.default, its move one word per path, and, on a glob name, touching that file alone; a path
+        # the run looks for itself keeps rom.ignored, its commit
         def ignored_copy():
             for label, path in (("", "docs/kept.md"), ("_hostile", "docs/" + HOSTILE), ("_glob", "docs/" + GLOB)):
                 name = "ign" + label.replace("_", "-")
@@ -23315,25 +23344,26 @@ def selftest(groups=None):
                 n = len(open(exclude, encoding="utf-8").read().splitlines())
                 got = loc(env, "--key", "ACME-1")
                 v = V(r, **{"<path>": path, "<rule>": lines.Shown(".git/info/exclude:%d:docs/*" % n)})
-                want = [ren("rom.ignored", v), ren("loc.default", V(r))]
+                want = [ren("rom.hidden", v), ren("loc.default", V(r))]
                 ok, why = is_loc(got, "default", PRD_DIR, printed=want)
                 if label == "":
-                    say("loc_default_ignored: an ignored copy at a path the pull brings: rom.ignored above loc.default",
-                        (ok, why))
+                    say("loc_default_ignored: an ignored file at a path the pull brings: rom.hidden above loc.default",
+                        (ok and not re.search(r"\badd\b|\bstash\b", want[0]), why))
+                    got = loc(env, "--path=" + path)
+                    say("loc_default_ignored: the file the run looks for itself: rom.ignored, its commit",
+                        is_loc(got, "default", path, printed=[ren("rom.ignored", v), ren("loc.default", V(r, **{
+                            "<folder>": lines.Shown(path)}))]))
                     continue
-                cmds = [ren("rom.ignored.add", v), ren("rom.ignored.commit", v)]
+                cmds = [ren("rom.hidden.move", v)]
                 okq, whyq = split_ok((got.get("print") or [""])[0], cmds, r.path, path) if ok else (False, why)
                 good = True
                 if label == "_glob" and okq:
                     good, dst, whyg = in_copy(r, name, cmds)
-                    listed = subprocess.run(["git", "-C", dst, "ls-files", "-z", "--", ":(literal)" + path,
-                                             ":(literal)docs/" + SIBLING], stdout=subprocess.PIPE).stdout
                     sib = subprocess.run(["git", "-C", dst, "status", "--porcelain", "-z", "--",
                                           ":(literal)docs/" + SIBLING], stdout=subprocess.PIPE).stdout
-                    good = good and (path + "\0").encode() in listed and sib == b""
+                    good = good and not os.path.exists(os.path.join(dst, path)) and sib == b""
                     whyq += " / " + whyg
-                say("loc_paste_quoting_ignored%s: the ignored copy's add -f and commit split one word per path, "
-                    ":(literal) inside the quotes%s" % (label, ", touching the named file alone" if label == "_glob"
+                say("loc_paste_quoting_ignored%s: the ignored file's move splits, its path one word%s" % (label, ", touching the named file alone" if label == "_glob"
                                                          else ""), (okq and good, whyq))
 
         case("loc_default_ignored", ignored_copy)
@@ -23583,7 +23613,7 @@ def selftest(groups=None):
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<path>": hidden, "<rule>": lines.Shown(".git/info/exclude:%d:bulk/*" % n)})
             say("loc_ignored_many: 3,001 paths of some 800 bytes moved: exit 0, the hidden copy among them warned of",
-                is_loc(got, "default", PRD_DIR, printed=[ren("rom.ignored", v), ren("loc.default", V(r))]))
+                is_loc(got, "default", PRD_DIR, printed=[ren("rom.hidden", v), ren("loc.default", V(r))]))
 
         case("loc_ignored_many", ignored_many)
 
@@ -35198,6 +35228,7 @@ exit 3
         with tempfile.TemporaryDirectory() as tmp:
             # Every git here reads it, the far end of a push too: git's own clean-up runs on beside a scenario, and its
             # lock file is gone from one of two listings.
+            os.environ["HOME"] = tmp  # a command a line prints is run as printed, and one keeps a file there
             os.environ["GIT_CONFIG_GLOBAL"] = os.path.join(tmp, "gitconfig")
             with open(os.environ["GIT_CONFIG_GLOBAL"], "w") as fh:
                 fh.write("[maintenance]\n\tauto = false\n")

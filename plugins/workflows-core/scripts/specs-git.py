@@ -3318,7 +3318,7 @@ def _replay_line(lines, cls, result, f):
             if new != remedy:
                 t = _swap(t, remedy, new)
             if cls["reason"] != "would-overwrite" and f.get("meets") != []:  # that reason names the files itself
-                tail = (lines.fill("app.rejected.meets", {"<path list>": lines.shown_list(f["meets"])}) if f.get("meets")
+                tail = (lines.fill("app.rejected.meets", {"<the copies>": lines.AsIs("; ".join(f["meets"]))}) if f.get("meets")
                         else T["app.rejected.unread"] if "meets" in f else "")
     line = lines.fill(t, v) + tail
     return lines.preflight_form(line) if f.get("preflight") else line
@@ -3387,14 +3387,17 @@ def _run_replay(specs, branch, register_rebuild, set_upstream, timed_out):
 
 
 def _pull_meets(specs, branch, refused=None):
-    """The files an ignore rule hides at a path origin's <branch> changed since the local one left it, which the pull
-    --rebase of §6's rejected line writes over: read in the checkout that pull runs in, the worktree <refused> names or
-    <specs>. None where git cannot read them."""
+    """For each file an ignore rule hides at a path origin's <branch> changed since the local one left it, which the pull
+    --rebase of §6's rejected line writes over, specs_git_handoff.py's line for one (_keep_out): read in the checkout that
+    pull runs in, the worktree <refused> names or <specs>. None where git cannot read them."""
     root = refused["path"] if refused and refused.get("reason") == "checked-out" else specs
     try:
         paths = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames",
                                    "refs/heads/%s...refs/remotes/origin/%s" % (branch, branch)))
-        return sorted(_load_module("specs_git_handoff").ignored(_handoff_host(), root, paths))
+        handoff = _load_module("specs_git_handoff")
+        hidden = handoff.ignored(_handoff_host(), root, paths)
+        ctx = types.SimpleNamespace(lines=_load_module("specs_git_lines"), values={}, read_only=False, root=root)
+        return [handoff._keep_out(ctx, p, hidden[p], None if root is specs else root).text for p in paths if p in hidden]
     except (NotRun, OSError):
         return None
 

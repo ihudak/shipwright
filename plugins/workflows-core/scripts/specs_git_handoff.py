@@ -1189,9 +1189,18 @@ _MERGES = {"rom.stop.merge": ("HEAD", "<default-ref>"),
            "rom.stop.e.merge": ("refs/heads/<default>", "refs/heads/<branch>")}
 
 
+def _keep_out(ctx, path, rule, tree=None):
+    """The line for a file at <path> that <rule>, an ignore rule, hides in a move's way, in the checkout at <tree> --
+    SPECS_PATH's where None -- and that is not the gated document (rom.hidden): another branch chose the path, by what it
+    holds there, so the file can be a .env or a key, and the line has it moved out of the repository, never committed or
+    stashed, whose commit the handoff would push. Its command is the move."""
+    return _say(ctx, "rom.hidden", {"<path>": path, "<rule>": ctx.lines.Shown(ctx.lines.shown_path(rule))},
+                ("rom.hidden.move",), tree)
+
+
 def _merge_meets(ctx, fix, tree):
     """The lines that open a stop's <fix> for what its merge would write over at any path but the gated one, whose own
-    read is _hidden's: rom.ignored for each copy an ignore rule hides, in the checkout at <tree> -- SPECS_PATH's where
+    read is _hidden's: _keep_out's for each file an ignore rule hides, in the checkout at <tree> -- SPECS_PATH's where
     None -- at a path the merge brings (what its other side changed since the two parted, or, where they share no commit
     here, every path they differ on); or loc.ignored.unread where that cannot be read. [] where <fix> names no merge of
     _MERGES, and where <tree>'s folder is not there, as _hidden finds none."""
@@ -1206,8 +1215,7 @@ def _merge_meets(ctx, fix, tree):
         hidden = ignored(ctx.host, tree or ctx.root, [p for p in paths if p != ctx.path])
     except ctx.host.not_run as e:
         return [_say(ctx, "loc.ignored.unread", {"<git's first line>": _first_said(ctx.host, e)}, (), tree)]
-    return [_say(ctx, "rom.ignored", {"<path>": p, "<rule>": ctx.lines.Shown(ctx.lines.shown_path(hidden[p]))},
-                 ("rom.ignored.add", "rom.ignored.commit"), tree) for p in paths if p in hidden]
+    return [_keep_out(ctx, p, hidden[p], tree) for p in paths if p in hidden]
 
 
 def _midrun_lines(ctx):
@@ -1484,14 +1492,21 @@ def _form_bprime(ctx, finding):
 def _form_cprime(ctx, files):
     """§4.4's C′: each untracked file among <files> that holds <default-ref>'s bytes named first in §2.2's words;
     then the three ways, all printed -- commit, set aside, discard (restore over the tracked ones, an rm for each
-    untracked one, an ignored one included)."""
+    untracked one) -- over <files> less those an ignore rule hides, the gated path aside: the first two put what they
+    hold into a git object, so each of those takes _keep_out's line alone, after them."""
     host, root, ref = ctx.host, ctx.root, ctx.ref
     untracked = set(ctx.sb.nul_list(ctx.sb.git(root, "ls-files", "--others", "-z", "--",
                                                *[_spec(f) for f in files])))
-    fix = []
+    fix, same = [], []
     for f in files:
         if f in untracked and _holds(host, root, ref, f) and _default_bytes(host, root, ref, f):
+            same.append(f)
             fix.append(_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)))
+    hidden = ignored(host, root, [f for f in files if f in untracked and f != ctx.path])
+    apart = [_keep_out(ctx, f, hidden[f]) for f in files if f in hidden and f not in same]
+    files = [f for f in files if f not in hidden]
+    if not files:
+        return fix + apart
     every = {"<file>": files}
     fix += [_say(ctx, "rom.stop.cprime.commit.say"), _cmd(ctx, "rom.stop.cprime.add", every),
             _cmd(ctx, "rom.stop.cprime.commit", every), _say(ctx, "rom.stop.cprime.stash.say"),
@@ -1500,7 +1515,7 @@ def _form_cprime(ctx, files):
     if tracked:
         fix.append(_cmd(ctx, "rom.stop.cprime.restore", {"<file>": tracked}))
     fix += [_cmd(ctx, "rom.stop.rm", {"<file>": [f]}) for f in files if f in untracked]
-    return fix
+    return fix + apart
 
 
 def _form_cdoubleprime(ctx):
@@ -1806,7 +1821,7 @@ def _bc_stop(ctx, root, changed, left, base=None):
     naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain -- on *No fork point* in a complete clone, a
     form that would name the merge being the remedy's for histories that share no commit (_unrelated), which names the
     switch and bc.read in bc.unrelated.switch's words -- opened, where an ignored copy stands at a path that move
-    writes (_bc_writes, ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's, before those,
+    writes (_bc_writes, ignored), by _keep_out's words for each copy, and on *No fork point* a merge's, before those,
     by the deepening (bc.deepen) where the clone is shallow (_shallow); a form naming the switch, after the ignored
     copies' words, by bc.held or bc.prunable where a worktree other than this checkout holds <default> (_switch,
     _bc_held), its prune's dry run and the prune in remedy before the form's own commands."""
@@ -1885,14 +1900,12 @@ def _bc_held(ctx, held):
 
 def _bc_warn(ctx, paths):
     """§6.1's *An ignored copy the merge or the switch would meet*: for each of <paths> a copy of which an ignore rule
-    hides here (ignored, §4.4's read), in <paths>' order, its bc.ignored words, joined by "; ", and its two commands --
+    hides here (ignored, §4.4's read), in <paths>' order, _keep_out's words, joined by "; ", and its command, the move --
     ("", []) where none stands."""
     hidden = ignored(ctx.host, ctx.root, paths)
     found = [p for p in paths if p in hidden]
-    words = "; ".join(_render(ctx, "bc.ignored", {"<path>": p, "<rule>": ctx.lines.Shown(ctx.lines.shown_path(
-        hidden[p]))}) for p in found)
-    cmds = [_render(ctx, tid, {"<path>": p}) for p in found for tid in ("rom.ignored.add", "rom.ignored.commit")]
-    return words, cmds
+    out = [_keep_out(ctx, p, hidden[p]) for p in found]
+    return "; ".join(line.text for line in out), [c for line in out for c in line.cmds]
 
 
 def _bc_behind(ctx):
@@ -2273,7 +2286,7 @@ def _bc_lags(ctx, mine):
 
 def _bc_switch_ignored(ctx, branch, words, cmds, runs):
     """§6.2's *Switch*, its stop on a copy an ignore rule hides at a path the switch writes (D15's read: <words> and
-    <cmds>, _bc_warn's), nothing moved: bc.switch.ignored, each copy's bc.ignored words, ".", then the re-run clause,
+    <cmds>, _bc_warn's), nothing moved: bc.switch.ignored, each copy's _keep_out words, ".", then the re-run clause,
     the copies' commands in remedy -- or, where <runs> (_others_open's (path, record) for each other run of the session
     open on HEAD's branch, oldest first) holds any, the mid-run form, naming nothing, since the copy's commit would land
     on the branch those runs stand on: the same opening, then bc.midrun.switch for each run, <branch> HEAD's, and the
@@ -2295,7 +2308,7 @@ def _bc_switch_ignored(ctx, branch, words, cmds, runs):
 def _bc_switch(ctx, branch, target, words, cmds, lazy):
     """The --switch call past its first write: where D15's read found a copy (<words>, <cmds>) -- on an answer call,
     the protection its --ended named ended first -- the plain stop naming its commit, nothing moved
-    (_bc_switch_ignored); else the switch -- switch <branch>, or switch --no-track -c <branch> origin/<branch> where
+    (_bc_switch_ignored); else the switch -- switch <branch>, or switch --no-track -c <branch> refs/remotes/origin/<branch> where
     only origin's ref exists -- with GIT_NO_LAZY_FETCH as the call found it (<lazy>), uncapped, as row C's repair's
     switch, then, where the branch here is behind origin's (ctx.lags), a fast-forward merge of the commit D15's read was
     made on (ctx.theirs), capped (PULL_CAP), since the question was asked of origin's copy: nothing is fetched again, so
@@ -2321,7 +2334,7 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
     def move():
         with _no_lazy_fetch():
             before = host.head_branch(root)
-        args = (["switch", "--no-track", "-c", branch, "origin/" + branch]
+        args = (["switch", "--no-track", "-c", branch, target]
                 if target == "refs/remotes/origin/" + branch else ["switch", branch])
         r = sb.git(root, *args, check=False)
         return before, r, r.returncode == 0 and ctx.lags == "behind" and _bc_merge(ctx)
@@ -2645,7 +2658,7 @@ def _loc_move(ctx, here, shown):
         paths = list(dict.fromkeys(paths))
         hidden = ignored(host, root, paths) if paths else {}
         warn = [_render(ctx, "rom.ignored", {"<rule>": lines.Shown(lines.shown_path(hidden[p])), "<path>": p})
-                for p in paths if p in hidden]
+                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in paths if p in hidden]
     except (_Unread, host.not_run, OSError) as e:
         first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
         warn = [_render(ctx, "loc.ignored.unread", {"<git's first line>": first})]
@@ -3995,7 +4008,7 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     line, redacted and escaped, exit 0. Then the handoff's consent entry marked acted (_ha_acted), before every outcome
     of its own -- the gate's or HEAD's refusal, such a failure, and the move or git's refusal of it -- and the move,
     with GIT_NO_LAZY_FETCH as the call found it, in session-branch mode inside lift and put-back (_session_of,
-    rom.repair.session-not-run): rule 3's switch, switch <branch>, or switch --no-track -c <branch> origin/<branch>
+    rom.repair.session-not-run): rule 3's switch, switch <branch>, or switch --no-track -c <branch> refs/remotes/origin/<branch>
     where only origin's ref exists, git's refusal §4.1's Switch refused row (_ha_switch_refused: the paths it listed,
     each copy holding <default-ref>'s bytes that the branch's ref holds); or the cut (_ha_cut), at <default-ref> or
     HEAD, a refusal at <default-ref> cut at HEAD instead, stacked, the Untracked default copy clause for each copy still
@@ -4087,7 +4100,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
     def go():
         if how == "reuse":
             local = sb.rev(root, "refs/heads/" + name)
-            args = ["switch", name] if local else ["switch", "--no-track", "-c", name, "origin/" + name]
+            args = ["switch", name] if local else ["switch", "--no-track", "-c", name, "refs/remotes/origin/" + name]
             return "refs/heads/" + name if local else "refs/remotes/origin/" + name, sb.git(root, *args, check=False), None
         r = _ha_cut(sb, root, name, at)
         if r.returncode == 0 or at is None or orphan:  # an orphan HEAD: no stack on it, git's refusal the outcome

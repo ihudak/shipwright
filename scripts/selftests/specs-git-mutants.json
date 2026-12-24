@@ -6334,5 +6334,53 @@
     "old": "        rest = others[[b[2] for b in others].index(name) + 1:] if ctx.path is not None else []",
     "new": "        rest = []",
     "fails": "loc_path_two:"
+  },
+  {
+    "id": "keep_out_bcheck",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _say(ctx, \"rom.hidden\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "new": "    return _say(ctx, \"rom.ignored\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "fails": "bc_ignored_stop: an ignored .env"
+  },
+  {
+    "id": "keep_out_rom_stop",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _say(ctx, \"rom.hidden\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "new": "    return _say(ctx, \"rom.ignored\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "fails": "rom_ignored_beside_bp:"
+  },
+  {
+    "id": "keep_out_replay",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _say(ctx, \"rom.hidden\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "new": "    return _say(ctx, \"rom.ignored\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "fails": "r_rejected_meets: named"
+  },
+  {
+    "id": "keep_out_locate",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _say(ctx, \"rom.hidden\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "new": "    return _say(ctx, \"rom.ignored\", {\"<path>\": path, \"<rule>\": ctx.lines.Shown(ctx.lines.shown_path(rule))},",
+    "fails": "loc_default_ignored: an ignored file"
+  },
+  {
+    "id": "keep_out_cprime",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    files = [f for f in files if f not in hidden]",
+    "new": "    pass",
+    "fails": "rom_ignored_beside_cdp:"
+  },
+  {
+    "id": "keep_out_locate_any",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in paths if p in hidden]",
+    "new": "                if True else _keep_out(ctx, p, hidden[p]).text for p in paths if p in hidden]",
+    "fails": "loc_default_ignored: an ignored file"
   }
 ]

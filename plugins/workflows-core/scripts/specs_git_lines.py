@@ -249,7 +249,7 @@ T = {
     "app.register-move.run": "the local number",
     "app.register-move.remote": "origin's number",
     # On the rejected row, after its remedy: what the pull it names writes over (specs-git.py's _pull_meets).
-    "app.rejected.meets": "; first save what an ignore rule hides at <path list>, which that pull writes over without a word",
+    "app.rejected.meets": "; before that pull: <the copies>",
     "app.rejected.unread": "; that pull writes over a file an ignore rule hides without a word, and whether one stands in its way could not be read, so look first (git status --ignored)",
     "app.upstream-error": "; its upstream could not be set (<upstream_error>)",
     # row.moved's <why>, by the first that holds.
@@ -607,6 +607,10 @@ PH_T = {
     # command of WARNS would meet a copy of <path> an ignore rule hides, and the two commands it quotes; <rule> the
     # rule check-ignore names; in another worktree's form, '<worktree>' in place of "<SPECS_PATH>".
     "rom.ignored": "An ignore rule (<rule>) hides the copy of <path> these commands meet: git stops at it in a switch or a fast-forward, and writes over it without a word in any other merge; commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>').",
+    # Of any other file an ignore rule hides in a move's way, which file being for another branch to decide: no command
+    # that puts what it holds into a git object, which the handoff's push would publish. One text for every place.
+    "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first (d=$(mktemp -d \"$HOME/kept-XXXXXX\") && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\")",
+    "rom.hidden.move": "d=$(mktemp -d \"$HOME/kept-XXXXXX\") && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
     "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
     "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
     # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.
@@ -754,7 +758,6 @@ PH_T = {
     "bc.nobuild.read-only.switch": "switch the repository it shows to <default> where it can be written ('<the switch>').",
     # §6.1's *An ignored copy the merge or the switch would meet* (D15): one per copy, joined by "; ", then "; then "
     # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
-    "bc.ignored": "an ignore rule (<rule>) hides the copy of <path> here, which git writes over without a word in a merge and stops at in a switch, so commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>')",
     # §6.1's *Another worktree that holds <default>*: before a form's words that name the switch onto <default>, after
     # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune-dry, then
     # rom.stop.switch.prune.
