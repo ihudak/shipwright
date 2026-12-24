@@ -41,7 +41,7 @@ A run that changes the register writes one run record, and a second, small one w
 
 - `seq`, `at` (UTC), `by` (the specs repository's git `user.name`, or the name the run asks for where that is unset), `kind` (`scan`, `import`, `triage` or `verify`) and `role` (`dev` or `sec`);
 - `unit`, the key the run was addressed by, or `null`;
-- `scan`, the scan it recorded, with its commit, base, mode, scope — relative to the repository's top level, whatever directory the scan ran in — effort and whether it was verified, clean and covering, or `null` on a triage;
+- `scan`, the scan it recorded, with its commit, base, mode, scope — relative to the repository's top level, whatever directory the scan ran in — effort, whether it was verified, clean and covering, and whether the run read the places its report lists under a finding, or `null` on a triage;
 - `allocated`, `matched` and `again`: the new findings and the `[SEC#n]` each took, the possibly-same matches a person confirmed, and the findings the scan reported again, each with its file's git blob at the scanned commit, and each match or finding reported again with whether the sighting was **history** for that finding ([below](#how-a-finding-is-closed));
 - `not_reported`: the findings a covering scan did not report;
 - `decisions`: every status change, with its reason, evidence, owner, review-by date, links and whether it is confirmed;
@@ -140,6 +140,8 @@ A scan run from a subdirectory records it in its revision stamp as `scan_prefix`
 
 **No closure.** A finding a later covering scan does not report, while its file is unchanged, gains that scan in its `not_reported_by` list and nothing else.
 
+**Not judged.** An active finding that a scan neither reports nor is evidence about keeps its status, and the run's report names it with the reason: the scan covers nothing, as a change scan does not, or not the finding's file; its ID version is another; it is not later than the last sighting; or it still reports the finding's ID in the same file, at fewer places than the register holds.
+
 **Unverifiable.** Where the clone cannot place a finding's last sighting, its commit absent and no squash found after it — whether its file changed or is gone — or where the scan is later but whether the file changed, or is there at all, cannot be told — no blob was recorded and one of the two commits is absent, or a partial clone has not fetched the folder's tree — the finding is **unverifiable** for that scan: the plan lists it, the scan records nothing about it, and the run's report names it with what would settle it — fetching the branch that holds the sighting, or running `--verify-fixes` from a clone that has it, a full one where this one is partial. `register.py` fetches nothing itself and runs no program the repository's configuration names.
 
 **A `--verify-fixes` scope takes the same test first.** Before it scans, `--verify-fixes` asks `register.py verify-scope` which files to read, at the default branch's head: a finding being fixed has its file read only where that head is later than its last sighting and the file changed since. A finding whose last sighting this clone holds, and that head is not later than, is **unreachable**: a scan there could close nothing yet — a sighting on a branch whose fix the head does not show merged, or, for a finding raised for no unit, one the default branch has not moved on past since. The run names it, and where no file is left to read it stops before the scan, saying that the head is not later than the sighting and, where its fetch of the repository failed, that it read the default branch as last fetched.
@@ -153,6 +155,8 @@ A scan run from a subdirectory records it in its revision stamp as `scan_prefix`
 - **Idempotent.** Recording a scan the register already holds, or one a run record on another branch holds, changes nothing, and a rebuild over the same records produces the same `register.json`, byte for byte.
 
 ## Matching a scan's findings
+
+Claude Security reports one place of a flaw as the finding and lists the flaw's other places under it. **Each listed place is a finding of its own**, with its own `[SEC#n]`, its own decision and its own follow-up, which names no patch from that scan, since Claude Security is asked for a patch by reported finding, never by listed place; its row in the triage says which place it is the same flaw as. Where one block of code stands twice in a file, Claude Security gives both places one ID: the first by line keeps it, and the others take it with `.2`, `.3` and so on, so each is followed, and none closes by itself while the scan still reports that ID in the file.
 
 A scan's finding is **the same finding, reported again**, when its plugin ID equals one already recorded under the same ID version. Otherwise, a recorded finding with the same CWE, in the same file and within 10 lines, makes it **possibly the same** as that `[SEC#n]`, and a person confirms or rejects the match: one candidate is asked as *Same finding* or *A different finding*, several as a choice among them. Candidates come only from the register. Anything else is **new**, and takes the next number.
 
