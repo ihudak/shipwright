@@ -7,15 +7,27 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.64.0] — 2026-12-24
 
-Install with `workflows-core` 1.147.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.149.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
 
+## [1.63.4] — 2026-12-24
+
+Documentation only. Needs nothing from the other plugins' releases.
+
 ### Changed
 
-- The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+- **Getting started opens with the one setting to make first**, in a box: room for Claude Code to list your skills. It was the last item of a long list. **The value is `0.1` now, no longer `0.025`**, which gave too little room on a 200K window. If you set `0.025`, raise it. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing.
+
+## [1.63.3] — 2026-12-24
+
+With `workflows-core` 1.147.0; nothing breaks where one side lags.
+
+### Fixed
+
+- `/document` names a submodule that changed further while its agents ran, where that submodule had uncommitted changes before.
 
 ## [1.63.2] — 2026-12-24
 

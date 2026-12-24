@@ -1,14 +1,15 @@
 # Hooks reference
 
-`workflows-core` bundles three hooks, declared in `hooks/hooks.json` and installed automatically with the plugin — there is nothing to opt into separately. All three are advisory: **a hook never blocks Claude.** Each script ends in an unconditional `exit 0` regardless of what it detects or whether its own logic errors out, by contract — a hook exists to notify, remind or keep an installed file current, never to gate a tool call.
+`workflows-core` bundles four hooks, declared in `hooks/hooks.json` and installed automatically with the plugin — there is nothing to opt into separately. All four are advisory: **a hook never blocks Claude.** Each script ends in an unconditional `exit 0` regardless of what it detects or whether its own logic errors out, by contract — a hook exists to notify, remind or keep an installed file current, never to gate a tool call.
 
 | Hook | Event | Matcher | What it does |
 |---|---|---|---|
 | `notify-done` | `Stop` | — | Raises a cross-platform desktop notification, "Claude Code finished", at the end of every turn. |
+| `skill-listing` | `Stop` | — | Says under Claude's answer, once a day, that Claude Code left skill descriptions out of the list Claude chooses from, and what to set. Otherwise it says nothing. |
 | `test-notify` | `PostToolUse` | `Bash` | Detects a test-runner invocation, parses its pass/fail counts, and raises a desktop notification summarizing the result. |
 | `statusline-refresh` | `SessionStart` | — | Replaces the status line `/workflows-core:statusline` installed with this plugin version's script, where it is unedited, and writes the identity record the status line's first line reads. |
 
-**All three are session-wide, and that is why they live here.** None is scoped to a command: `notify-done` fires on every `Stop` event, `test-notify` on every `Bash` tool call, whatever ran, and `statusline-refresh` on every session start. Every plugin in the family declares `workflows-core` as a dependency, so shipping them here gives every user exactly one copy — the alternative, duplicating them per plugin, would double-notify anyone holding two. `statusline-refresh` belongs with the script it installs, which is this plugin's.
+**All four are session-wide, and that is why they live here.** None is scoped to a command: `notify-done` and `skill-listing` fire on every `Stop` event, `test-notify` on every `Bash` tool call, whatever ran, and `statusline-refresh` on every session start. Every plugin in the family declares `workflows-core` as a dependency, so shipping them here gives every user exactly one copy — the alternative, duplicating them per plugin, would double-notify anyone holding two. `statusline-refresh` belongs with the script it installs, which is this plugin's.
 
 The `dev-workflows`, `product-workflows` and `docs-workflows` plugins each ship a `preload-context` hook of their own instead, matched to their own commands. This plugin ships none. Six of its eight commands take no address at all — `/feedback` and the three `/prompt*` commands resolve the target they are correcting from the session rather than from an argument, `/statusline` sets a configuration value, and `/diagnose-session` takes a session id or a transcript path, never a specs-tree address — so there is nothing for a hook to surface ahead of them. The other two get no injection either: `/frames` takes a **mandatory** address, which its own Phase 0 parses and resolves with `resolve-address`, and `/after-merge` takes an optional key, by which it picks the recorded pull requests it checks.
 
@@ -17,6 +18,18 @@ The `dev-workflows`, `product-workflows` and `docs-workflows` plugins each ship 
 ### `notify-done` (`hooks/notify-done.sh`)
 
 Runs on every `Stop` event with no matcher, so it fires at the end of every turn regardless of what happened during it. It builds one fixed message, `"Claude Code finished"`, and dispatches it through the first notification mechanism available for the host: `osascript` when `$OSTYPE` starts with `darwin`, `wsl-notify-send` or a PowerShell balloon-tip fallback when `/proc/version` mentions Microsoft (WSL), and `notify-send` — falling back to a plain terminal bell (`echo -e '\a'`) if that binary is missing — everywhere else. Every branch degrades to a fallback rather than propagating a failure: the darwin branch is explicitly suffixed `|| true`, while the WSL and default branches fall through to the terminal bell when their own notifier command fails. The actual never-fails guarantee comes from the unconditional `exit 0` on the script's last line, regardless of which branch ran.
+
+### `skill-listing` (`hooks/skill-listing.sh`)
+
+Runs on every `Stop` event with no matcher, and runs `scripts/skill-listing.py`. Claude Code shows the model one list of every installed skill, within a limit of characters ([Getting started](../getting-started.md) says what to set). A little over the limit it cuts descriptions; far over it, it leaves out the description of every plugin's skill. Nothing on screen says so, and Claude then picks a skill by its name alone. The hook reads the list this session got, from the first lines of the session's transcript, and where descriptions are missing it shows one message:
+
+```
+workflows-core: Claude Code cut or left out 65 of 104 skill descriptions to save room, so Claude can miss the skill that fits. Commands you type work as before. To fix it, put "skillListingBudgetFraction": 0.1 in ~/.claude/settings.json and start a new session.
+```
+
+The advice names what sets the limit on your machine: `SLASH_COMMAND_TOOL_CHAR_BUDGET`, with the next value to try, where that variable holds a positive whole number, and otherwise the setting, `0.1` or twice the value your own `settings.json` holds already.
+
+It says the same numbers once a day, over all sessions, and notes them in `~/.claude/dev-workflows/skill-listing-told`; where it cannot write that file, it says nothing. It says nothing either in a run with no person before it (`claude -p`, the SDK), nor about a list that was not written today, as in a session you resume on another day: that list stays as it was, whatever you have set since. The note holds a date and two counts, and no skill's name goes into it or into the message.
 
 ### `test-notify` (`hooks/test-notify.sh`)
 
@@ -30,4 +43,4 @@ Where the installed script exists it also writes the identity record, `~/.claude
 
 ## Why none of this blocks you
 
-All three scripts end `exit 0` unconditionally — the exit code is never derived from what the hook found, so a missing notifier binary or an unparsed test-output format never stops a tool call, a turn, or the run itself. `test-notify` also guards on `command -v python3` up front and exits 0 immediately when it is absent, degrading to silence rather than failing; `notify-done` carries no such guard because it never calls `python3` at all, and neither does `statusline-refresh`, which replaces nothing wherever a file it needs or a hash tool is missing, and writes its record only where the installed script exists.
+All four scripts end `exit 0` unconditionally — the exit code is never derived from what the hook found, so a missing notifier binary or an unparsed test-output format never stops a tool call, a turn, or the run itself. `test-notify` and `skill-listing` also guard on `command -v python3` up front and exit 0 immediately when it is absent, degrading to silence rather than failing; `notify-done` carries no such guard because it never calls `python3` at all, and neither does `statusline-refresh`, which replaces nothing wherever a file it needs or a hash tool is missing, and writes its record only where the installed script exists.
