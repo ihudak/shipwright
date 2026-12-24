@@ -22,7 +22,7 @@ The command receives its input via `$ARGUMENTS`. Accepted formats:
 
 | Format | Example | Behaviour |
 |---|---|---|
-| PR number | `9089` | Finds that PR's head on the git host, or the commit that merged it |
+| PR number | `9089`, `#9089` | Finds that PR's head on the git host, or the commit that merged it |
 | Branch name | `feat/improve-install-guide` | Diffs the branch against the default branch (`main` unless the repository's is another) |
 | `--repo <path>` | `--repo /workspace/product-docs` | Override the repo path (default: current working directory) |
 | `--doc-type <type>` | `--doc-type product-docs` | Passed to prose-style-checker for severity calibration (default: `product-docs`) |
@@ -37,7 +37,8 @@ If no arguments are provided, ask the user for a PR number or branch name.
 ### 1. Parse arguments
 
 Extract from `$ARGUMENTS`:
-- **target**: the PR number (all digits) or branch name (anything else that is not a flag).
+- **target**: the PR number (all digits, a leading `#` dropped) or branch name (anything else that is
+  not a flag).
 - **repo_path**: value after `--repo`, or the current working directory if absent.
 - **doc_type**: value after `--doc-type`, or `product-docs` if absent.
 - **rules_path**: value after `--rules`, or absent.
@@ -135,15 +136,17 @@ Take the first of these that applies:
    ```
    choices: ["Enter the source branch (you'll be prompted for its name)", "Cancel"]
    ```
-   *Enter the source branch* asks for the name in plain text. The name, or an answer typed in the
-   question's own field, is the target from here on: go on with 2b, or, where it is all digits, start 2a
-   again with it. *Cancel* stops the run, which says that nothing was reviewed.
+   *Enter the source branch* asks for the name in plain text, and that name is the target from here on,
+   digits or not: go on with 2b. An answer typed in the question's own field is taken the same way, save
+   that digits other than <NUMBER>, a leading `#` dropped, are another pull request's number: start 2a
+   again with them. *Cancel* stops the run, which says that nothing was reviewed.
 
 #### 2b. If target is a branch name
 
-Test the name as the default branch's is tested above, before any command names it. Where it fails,
-stop: say that the name holds a character this command does not take, and suggest checking the branch
-out and running `/prose-review-docs` on its files.
+A pull request's address is no branch name: stop, and ask for its number alone, with `--repo` naming a
+clone of that repository. Test any other name as the default branch's is tested above, before any command
+names it. Where it fails, stop: say that the name holds a character this command does not take, and
+suggest checking the branch out and running `/prose-review-docs` on its files.
 
 ```bash
 git -C '<top>' fetch origin 2>/dev/null || echo 'FETCH FAILED'
@@ -157,8 +160,10 @@ said.
 
 If the diff is empty, also try `main...<branch>` (local branch) and
 `main...remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
-name instead (**The default branch**, above). The form that lists files is the range; where every form
-git could read is empty, stop with step 4's message for no files.
+name instead (**The default branch**, above). The form that lists files is the range. Where every form
+git could read is empty, stop: where `git -C '<top>' merge-base --is-ancestor 'origin/<branch>' origin/main`
+exits `0`, say that the default branch already holds the whole branch, so there is nothing to compare, and
+suggest `/prose-review-docs` on its files; otherwise give step 4's message for no files.
 
 #### 2c. Settle the two commits
 
