@@ -920,7 +920,7 @@ Handle the return:
   choices: ["Adjust individual locations (you'll be prompted per item) (Recommended)", "Accept all proposed locations", "Cancel"]
   ```
   (The default flips to "Adjust" because confidence is low.)
-- **`status: EMPTY`** — skip the accept/adjust flow:
+- **`status: EMPTY`** — skip the accept/adjust flow, the question's own text giving the agent's `confidence_notes`, which say why it found no place:
   ```
   choices: ["Specify locations manually (you'll be prompted)", "Cancel"]
   ```
