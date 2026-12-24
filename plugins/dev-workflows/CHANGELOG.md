@@ -13,7 +13,7 @@ Install with `workflows-core` 1.145.0 and `product-workflows` 3.112.0. From the 
 
 ### Changed
 
-- **`/design` hands off a design that departs from an architecture Rule.** The departure also became an open question before, and an open question blocks the handoff. Now it is one line under `## ARD deviations`, and the final report and the pull request carry it to the architect (D3-2, question 14).
+- **`/design` hands off a design that departs from an architecture Rule.** The departure also became an open question before, and an open question blocks the handoff. Now it is one line under `## ARD deviations`, and the final report and the pull request carry it to the architect. A design that still holds the departure as a `- [ ]` question: run `/design` on it again, choose *Revise* and name the departure as the change (D3-2, question 14).
 - **`/design` never departs from an architecture Rule by itself.** It asks you, quoting the Rule, and says why the design departs and what keeping the Rule would change. A departure you chose earlier, or one the specification records, is not asked about again (D3-2).
 - **`/design`'s review accepts a departure only in the form that `/implement`, `/ready` and `/harvest-decisions` find.** One recorded in other words used to pass there and to block `/ready` (D3-2).
 - **`/fix` asks you about a review finding that needs your decision as soon as its fixer sets it aside**, not after the third review round. The fixer then carries your decision out, also where that means adding a guard. A decision that would change what a document states sends the fix to `/implement` (D2-8, question 18).

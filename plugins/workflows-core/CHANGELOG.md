@@ -9,6 +9,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 With `dev-workflows` 4.80.0 and `product-workflows` 3.112.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
 
+**None of this has been run live.** The texts were traced by reading.
+
 ### Changed
 
 - **A departure from an architecture Rule has one recorded form in every document**: a plain line, a decision and no open question. The checkbox form of older specifications is still read. In `/design`, `/specify` and `/update-spec` it is written only on your answer to one question, whose words stand in the same place (D3-2, question 14).

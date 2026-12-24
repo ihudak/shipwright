@@ -142,7 +142,7 @@ none.
 **A departure is a person's choice, never the run's.** In `/design`, `/specify` and `/update-spec`, one nobody has chosen
 yet, a review's finding among them, is put to the user, the question's own text quoting the Rule and what departs from it, and saying why, and what keeping the Rule would change:
 `choices: ["Keep the Rule (Recommended)", "Depart from it — recorded for the architect (you'll be prompted for why)"]`
-Where it is asked, only the second answer writes the line; on the first, the artifact is changed to keep the Rule.
+Where it is asked, only the second answer writes the line; on the first, the artifact is changed to keep the Rule. A free-text answer is read onto one of the two or asked again.
 
 ## Consumers (informative)
 

@@ -20,7 +20,8 @@ Install with `dev-workflows` 4.80.0 and `workflows-core` 1.145.0, on every machi
 ### Fixed
 
 - **`/brd-reconcile` prints the command that puts a requirement you rejected back into the slice**, filled in, for you to paste. 3.111.0 promised it, but the run told you to edit the ledger by hand. Pasted a second time, or after the row has changed, it writes nothing (review of the demo route).
-- The runs `/brd-reconcile` names at its end carry the `--sent` paths and the `--free-text` you gave this one, the run on your customer's reply among them (review of the demo route).
+- **A run on your customer's reply no longer stops for want of a package** where you reconciled the review with `--sent`. `/brd-reconcile` now prints that run with the copy of the sent material the slice's folder holds (review of the demo route).
+- The runs `/brd-reconcile` names over the same review carry the `--free-text` you gave it. They no longer carry the `--sent` paths, which such a run has not needed since 3.96.0: a path that was gone by then stopped it (final review).
 - A long run of dashes in a recorded departure no longer stalls `/harvest-decisions` (review of D3-2).
 
 ## [3.111.1] — 2026-12-24

@@ -323,7 +323,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **D2-5** MAJOR — An incomplete fix of a queued `/conformance` item is set aside as "not caused by the item", and the gate clears. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-6** MAJOR — `/fix` hands the fixer the whole review, and the fixer treats every finding in it as confirmed. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-7** MINOR (first MAJOR) — A requirement that was already only partly built can be completed inside a bug fix, with no review after it. *Fixed: `dev-workflows` 4.78.0.*
-- **D2-8** MINOR — A finding the fixer defers for a human decision goes round the loop twice before anyone is asked. *Fixed: `dev-workflows` 4.80.0.*
+- **D2-8** MINOR — A finding the fixer defers for a human decision goes round the loop twice before anyone is asked. *Fixed: `dev-workflows` 4.80.0, `workflows-core` 1.145.0.*
 - **D2-9** MINOR — `/fix` reads the tree after a check run, but nothing tells it to read the tree before. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-10** MINOR — On an open pull request, `/fix`'s push choice does not say that it updates it. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-11** MINOR — A bug fix on a `feat/` branch gets a `feat:` subject. *Fixed: `dev-workflows` 4.78.0.*
