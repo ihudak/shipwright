@@ -128,15 +128,16 @@ Take the first of these that applies:
 2. **One commit is left**, `<SHA>`, and there is no `<head>`: the range is `<SHA>^..<SHA>`.
 3. **Several commits are left**, and there is no `<head>`: ask the user which one merged the pull
    request, giving each one's id and subject. The range is as in 2.
-4. **Nothing was found.** Search the remote branches for the PR number:
-   ```bash
-   git -C '<top>' branch -r | grep -i "<NUMBER>" | head -5
+4. **Nothing was found**: never guess a branch from its name, which can hold the number and belong to
+   other work. Ask with AskUserQuestion, its text saying that pull request #<NUMBER> could not be read
+   from the git host and that no commit's subject names it — and, where `FETCH FAILED` was printed, that
+   the host may not have been reached:
    ```
-   - Test each matching name as the default branch's is tested above, with the quoted here-document, before any command names it: one outside `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$` is skipped, never printed and never diffed — a remote branch is pushed by anyone with push access, and a diff naming one would run what it holds.
-   - If a matching remote branch is found, the range is `origin/main...origin/<branch>`.
-   - If no branch is found, tell the user:
-     "Could not find PR #<NUMBER> on the git host, in the local git history or in the remote
-     branches. Try providing the source branch name instead."
+   choices: ["Enter the source branch (you'll be prompted for its name)", "Cancel"]
+   ```
+   *Enter the source branch* asks for the name in plain text. The name, or an answer typed in the
+   question's own field, is the target from here on: go on with 2b, or, where it is all digits, start 2a
+   again with it. *Cancel* stops the run, which says that nothing was reviewed.
 
 #### 2b. If target is a branch name
 
