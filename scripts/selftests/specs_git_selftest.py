@@ -31309,6 +31309,7 @@ exit 3
                            ("exit 1\n: enc -k x: line 2: enc: command not found\nfatal: no\n", "fatal: no"),
                            ("if x; then enc -k x\nfi: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
                            ("enc -k x\n: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("enc -k x .git/hooks/pre-commit: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
                            ("fatal: a\nk=x\n/bin/enc: 2: enc: not found\nfatal: b\n", "fatal: a\nfatal: b"),
                            ("Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n",) * 2,
                            (me + ": 3: x\n",) * 2):
