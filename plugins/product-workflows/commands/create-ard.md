@@ -687,7 +687,9 @@ them all, draw on those bearing on the Epic's scope, and let Phase 6 stamp only 
 **A finding with no verifier outcome is not evidence** (`workflows-core:grounding-format` §8) and may neither
 seed `## Grounding findings (architecture as-is)` nor be marked `consumed_by` anything. Carry only
 findings that hold one, keep each one's `[CG#n]`/`[DG#n]` id and its pinned `commit` where it is
-cited, and name any finding offered that was dropped for want of an outcome.
+cited, and name any finding offered that was dropped for want of an outcome. One whose `outcome` is
+`unprovable` is carried as inconclusive, and said to be so wherever it is cited: its second check
+settled nothing, so nothing is fixed on it alone.
 
 **A `will-change` finding names a prerequisite decision that overturns it, where one is recorded**
 (`workflows-core:grounding-format` §5). Record it under `## Open questions` — or `## Deferred` where

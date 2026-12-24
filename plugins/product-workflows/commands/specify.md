@@ -1043,7 +1043,9 @@ command did before this feature — grounding is optional to this command and no
 
 **A finding with no verifier outcome is not evidence** (`workflows-core:grounding-format` §8) and may neither
 ground a spec statement nor be marked `consumed_by` anything. Carry only findings that hold one, and
-name any offered that was dropped for want of an outcome.
+name any offered that was dropped for want of an outcome. One whose `outcome` is `unprovable` is
+carried as inconclusive, and said to be so wherever it is cited: its second check settled nothing,
+so nothing is fixed on it alone.
 
 **A `will-change` finding names a prerequisite decision that overturns it, where one is recorded**
 (`workflows-core:grounding-format` §5). Record it as a `- [ ]` open question naming the finding. **On
