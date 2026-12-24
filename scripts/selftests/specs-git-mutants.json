@@ -3200,6 +3200,38 @@
     "fails": "end_later_declined_line:"
   },
   {
+    "id": "end_e_push_tagged",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        target = \"refs/heads/\" + branch if sb.rev(root, \"refs/heads/\" + branch) else branch",
+    "new": "        target = branch",
+    "fails": "e_push_tagged: main:"
+  },
+  {
+    "id": "end_e_resolve_narrowed_pull",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    known = sb.rev(root, \"refs/remotes/origin/\" + default)",
+    "new": "    known = None",
+    "fails": "e_resolve_narrowed: tagged: the start's pull"
+  },
+  {
+    "id": "rom_repair_rr_tagged",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            named = \"refs/heads/\" + default if known else default  # in full: origin can hold a tag of the plain name",
+    "new": "            named = default",
+    "fails": "rr_tagged:"
+  },
+  {
+    "id": "rom_stop_g_no_commit_tagged",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    on = sb.git(root, \"symbolic-ref\", \"-q\", \"HEAD\", check=False)",
+    "new": "    on = sb.git(root, \"symbolic-ref\", \"--short\", \"-q\", \"HEAD\", check=False)",
+    "fails": "rom_stop_g_no_commit_tagged:"
+  },
+  {
     "id": "end_end_later_declined_append",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",

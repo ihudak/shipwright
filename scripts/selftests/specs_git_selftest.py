@@ -5562,6 +5562,24 @@ def selftest(groups=None):
         got = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
         check(got.get("branch") == "main" and got.get("print") == [env_line(r.path)],
               "e_head_branch_tag: a start on the default branch, with a tag of its name, takes it for another's branch (%r)" % got)
+        # e_push_tagged: a push names its branch in full, since git refuses `push origin <branch>` beside a tag of that name
+        for name, branch in (("default", "main"), ("plugin", "prd/ACME-1-x")):
+            r, env = world(tmp, "e-push-tagged-" + name)
+            if branch != "main":
+                r.git("switch", "-q", "-c", branch)
+                r.write("specifications/PRD-ACME-1-x/ard.md", "x\n")
+                r.commit_all("ACME-1 Add the ARD")
+                r.git("push", "-q", "-u", "origin", branch)
+            r.git("tag", branch)
+            r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n")
+            started = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+            r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n- [ ] two\n")
+            got = cli("--specs", r.path, "end", "--command", "/idea", "--started", str(started.get("started")), env=env)
+            tip = r.git("rev-parse", "HEAD")
+            check(got.get("pushed") is True and got.get("branch") == branch
+                  and Repo(r.bare).git("rev-parse", "refs/heads/" + branch) == tip == r.git("rev-parse", "refs/remotes/origin/" + branch)
+                  and r.git("config", "branch.%s.merge" % branch) == "refs/heads/" + branch,
+                  "e_push_tagged: %s: with a tag of its name, the branch is not pushed (%r)" % (branch, got))
 
         # e_resolve_narrowed: a clone whose refspecs leave the default branch out, and an origin with a tag of its name,
         # each have the fetch bring origin/<default> up to date; it brings no tag (NARROWED-SPECS)
@@ -5585,6 +5603,9 @@ def selftest(groups=None):
                   and r.git("rev-parse", "origin/main") == tip,
                   "e_resolve_narrowed: %s: origin/main is not what the fetch brought (%r)" % (name, got))
             check(r.git("tag") == "", "e_resolve_narrowed: %s: the fetch brings a tag (%s)" % (name, r.git("tag")))
+            got = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+            check(r.git("rev-parse", "HEAD") == tip and got.get("print") == [env_line(r.path)],
+                  "e_resolve_narrowed: %s: the start's pull does not bring the checkout to origin's branch (%r)" % (name, got))
 
         # e_unsafe_names: a branch name outside the safe class is never taken (DEFAULT-REF-INJECT)
         bad = "evil$(touch${IFS}PWNED)`touch${IFS}PWNED2`;x|y&z'q\"r"
@@ -17157,6 +17178,11 @@ def selftest(groups=None):
             v = V(Repo(lone), **{"<default-ref>": "refs/heads/main"})
             say("rom_stop_g_no_default_branch: no origin, the local default branch never made: the empty commit "
                 "alone", stop_ok(rom(env, "--prefix", "spec"), "G", gf(v), [C("rom.stop.g.commit")], v))
+            loose = Repo(lone).git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "loose",
+                                   Repo(lone).git("hash-object", "-t", "tree", "-w", os.devnull))
+            Repo(lone).git("tag", "main", loose)
+            say("rom_stop_g_no_commit_tagged: the same, with a tag of the default branch's name: the empty commit alone",
+                stop_ok(rom(env, "--prefix", "spec"), "G", gf(v), [C("rom.stop.g.commit")], v))
 
             def partial(name, flt, path=PRD):
                 r, env = rworld(name, path)
@@ -18557,6 +18583,18 @@ def selftest(groups=None):
                  and repaired(env) == [PRD], repr((q.get("row"), got, repaired(env)))))
 
         case("rr_made", made)
+
+        # rr_tagged: origin has a tag named like the default branch, on an older commit: the repair pulls the branch
+        def tagged():
+            r, env, s = c_world("tagged")
+            Repo(r.bare).git("tag", "main", "main~1")
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            say("rr_tagged: a tag main on origin, older than its branch main: the repair's pull brings the branch, the "
+                "re-test's row A, repair made", (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r),
+                                                 repr((q.get("row"), got))))
+
+        case("rr_tagged", tagged)
 
         # rr_no_origin: no origin, so the switch alone; no record, so nothing recorded
         def no_origin():

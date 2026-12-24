@@ -1055,8 +1055,8 @@ def _shown(span, value):
 
 def artifacts(paths):
     """phase-handoff §4.1's <artifacts>: the paths comma-separated where three or fewer, else '<n> files under
-    <dir>', <dir> the nearest directory holding every path, repo-relative ('.' where that is the top level) -- or
-    comma-separated too where no directory holds them, one path being absolute against §2.9; each path written by
+    <dir>', <dir> the nearest directory holding every path, repo-relative ('.' where that is the top level, or
+    where a path climbs out of it, against §2.9) -- or comma-separated too where no directory holds them, one path being absolute against §2.9; each path written by
     shown_path. A Shown, which fill() writes as it stands."""
     paths = [shown_path(p) for p in paths]
     try:

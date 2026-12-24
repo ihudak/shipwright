@@ -1373,8 +1373,8 @@ def resolve_default(root, fetch, fetched=None):
     origin/<default> where `remote get-url origin` prints a URL, else refs/heads/<default>. With <fetch>, where that
     remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails. The fetch names the ref
     it writes, since `fetch origin <default>` exits 0 and leaves origin/<default> as it stood where the clone's refspecs
-    leave that branch out, or where origin has a tag of its name; and it brings no tag, as that form brings none. Where
-    <fetched> is a list, the fetch's CompletedProcess is appended to it, so start can read its stderr (_fetch, the
+    leave that branch out, or where origin has a tag of its name; and it brings no tag, as that form brings none unless
+    remote.origin.tagOpt asks for them. Where <fetched> is a list, the fetch's CompletedProcess is appended to it, so start can read its stderr (_fetch, the
     host-key line)."""
     named = _origin_head(root)
     name = named if safe_branch(named) else None
@@ -1631,10 +1631,12 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 
 def _pull_line(root, default):
-    """`pull --ff-only --no-rebase origin <default>`, capped at 60 s, standing on <default>: None where it succeeded,
-    else its pre.pull-failed line -- git's first error line in its parenthesis, or the capped pull's words. The pull
-    the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5)."""
-    p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
+    """`pull --ff-only --no-rebase origin refs/heads/<default>`, capped at 60 s, standing on <default>: None where it
+    succeeded, else its pre.pull-failed line -- git's first error line in its parenthesis, or the capped pull's words.
+    The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
+    where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
+    known = sb.rev(root, "refs/remotes/origin/" + default)
+    p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
     if p.returncode == 0:
         return None
     lines = _load_module("specs_git_lines")
@@ -1774,7 +1776,8 @@ def _record_refusal(root, branch):
 
 
 def push(root, branch, set_upstream, src=None):
-    """specs-repo-git §4 steps 5-6: `push --porcelain [-u] origin <branch>`, capped at 60 s, its outcome read from the
+    """specs-repo-git §4 steps 5-6: `push --porcelain [-u] origin refs/heads/<branch>` -- in full where the branch is here,
+    since git refuses the plain name beside a tag of it -- capped at 60 s, its outcome read from the
     --porcelain status line for refs/heads/<branch> alone, never from the exit status or the server's text: pushed for
     a flag in PUSHED_FLAGS; rejected for [rejected], which the replay settles; refused for [remote rejected] with a
     reason that is not TRANSIENT, which writes the push-refusal record (recorded: file, config or None; record; and
@@ -1784,7 +1787,10 @@ def push(root, branch, set_upstream, src=None):
     which moves no local branch, its outcome read the same way."""
     lines = _load_module("specs_git_lines")
     out = {"outcome": "failed", "reason": None, "recorded": None, "record": None, "record_error": None}
-    target = branch if src is None else "%s:refs/heads/%s" % (src, branch)
+    if src is None:
+        target = "refs/heads/" + branch if sb.rev(root, "refs/heads/" + branch) else branch
+    else:
+        target = "%s:refs/heads/%s" % (src, branch)
     p = sb.git_bounded(root, CAP, "push", "--porcelain", *(["-u"] if set_upstream else []), "origin", target)
     if p.returncode == 124:
         return dict(out, reason=lines.T["text.push-capped"])

@@ -11,10 +11,10 @@ Known defects, batch K1, on its own; nothing breaks where one side lags.
 
 ### Fixed
 
-- **A run on a branch that shares its name with a tag knows its branch.** With a tag `main` beside the branch `main`, a start took the checkout for a branch the plugin had not made, printed that notice and never brought it up to date; and in a specs repository with no origin, no `main` and no `master`, it named a default branch that does not exist.
-- **A specs clone narrowed to other branches is no longer read at an old default branch.** After `git remote set-branches origin <another branch>`, the fetch a start makes succeeded and left `origin/<default>` where it stood, so the run's gates read an old commit and said nothing. The fetch now names the ref it writes (`specs-repo-git` §3.2), which also helps where origin has a tag of the default branch's name.
-- **A run's end always reports what became of its session files.** Where the run's record held a handoff that could not be read, or one that declared four or more files with an absolute path among them, `specs-git.py end` stopped with exit 2 before it committed anything. It now passes over the first and names each file of the second.
-- `specs-git.py`, run by hand with `python3 -B`, writes no `__pycache__` into the plugin.
+- **A run on a branch that shares its name with a tag knows its branch.** With a tag `main` beside the branch `main`, a start took the checkout for a branch the plugin had not made, printed that notice, never brought it up to date and pushed nothing from it; and in a specs repository with no origin, no `main` and no `master`, it named a default branch that does not exist. Session files are now committed and pushed there as anywhere else.
+- **A specs clone narrowed to other branches is no longer read at an old default branch.** After `git remote set-branches origin <another branch>`, the fetch a start makes succeeded and left `origin/<default>` where it stood, so the run's gates read an old commit and said nothing. The fetch now names the ref it writes (`specs-repo-git` §3.2). So it does where origin has a tag of the default branch's name, which hid the branch from the fetch and from the pull after it; a pull or push a stop prints for you to run still uses the plain name.
+- **A handoff the run's record cannot give no longer stops the run's end.** Where the record held a handoff that could not be read, or one that declared four or more files with an absolute path among them, `specs-git.py end` stopped with exit 2 before it committed anything. It now passes over the first, names each file of the second, and commits and reports the session files as ever.
+- `specs-git.py start`, run with `python3 -B`, writes no `__pycache__` into the plugin.
 
 ## [1.134.1] — 2026-12-24
 
