@@ -52,7 +52,7 @@ flowchart TD
 ## What it needs
 
 - **A git repository**, new or set up by this command, clean, on its default branch, with nothing its remote lacks.
-- **`python3`** — the foundation, the inventory and the radar are the bundled script `scripts/architecture-init.py`'s. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
+- **`python3`** — the foundation, the inventory and the radar are the bundled script `scripts/architecture-init.py`'s. `uv` is optional: it runs the repository's own tests, on your machine, after each part is written, and once before anything is proposed where the repository has tests already; without it the run says they did not run.
 - **`$REPOS_PATH`** (optional): the code clones the radar is read from, each at its default branch as last fetched. The bundled script reads them, running no program a clone's own git configuration names and fetching nothing: in a partial clone, made with `--filter`, a package file that was never fetched is listed as one it could not read, YAML files that may be Compose files together in one line, and a clone that lacks a whole folder stops the run.
 - **`$SPECS_PATH`** (optional): only the session's feedback goes there. A project may set this repository up before it has any specification.
 - **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch.
@@ -77,7 +77,7 @@ Each of these stops the run before anything is written, and says what to do:
 - `INIT_NEEDS_ORIGIN` — the remote has another name than `origin`;
 - a session not on Opus, Fable or Mythos, unless you override.
 
-A repository that holds other files, such as code, asks first and recommends a new one. When you add standards to a repository that is set up, its own tests run first. One that fails already is named, and the run asks whether to go on, stopping recommended: such a test cannot check the new standards. A test that fails once the run has written something stops it on its branch, with the parts already committed left there, and says how to finish or drop them; a file of your own in the repository is never among what it tells you to delete. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
+A repository that holds other files, such as code, asks first and recommends a new one. When you add standards to a repository that is set up, or set one up that holds tests already, those tests run first. One that fails already is named, and the run asks whether to go on, stopping recommended (`ARCHITECTURE_TESTS_FAILING`): such a test cannot check what the run writes. Tests that leave files in the clone stop the run too (`ARCHITECTURE_TESTS_WRITE`). A test that fails once the run has written something stops it on its branch, with the parts already committed left there, and says how to finish or drop them; a file of your own in the repository is never among what it tells you to delete. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
 
 ## Example
 

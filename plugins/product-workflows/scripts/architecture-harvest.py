@@ -987,6 +987,25 @@ def unmerged(root, sha, *patterns):
     return out
 
 
+def origin_heads(path):
+    """The names of the branches origin has, from the file at <path> that holds what `git ls-remote --heads origin` printed; None
+    where there is no such file to go by. A ref of origin's this clone keeps is no word on that: git leaves one standing when
+    its branch is deleted, and a clone can keep a pull request's head under the same folder."""
+    if not path:
+        return None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        rows = [ln.rstrip("\n").split("\trefs/heads/") for ln in fh if ln.strip()]
+    if any(len(r) != 2 for r in rows):
+        raise Abort("the list of origin's branches is not what git ls-remote --heads prints")
+    return {name for _, name in rows}
+
+
+def gone(full, heads):
+    """Whether the ref <full> is one of origin's whose branch origin has no more."""
+    at = "refs/remotes/origin/"
+    return heads is not None and full.startswith(at) and full[len(at):] not in heads
+
+
 def pending_kb(root, ref):
     """The kb/ branches not yet on <ref>: neither an ancestor of it, nor carrying an architecture/ tree
     some commit of <ref> has held — a squash or rebase merge lands the tree without the ancestry."""

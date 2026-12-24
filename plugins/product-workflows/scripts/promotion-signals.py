@@ -22,8 +22,10 @@ of the ADRs at <arch-ref> (only the lines naming <specs-name>, when it is given)
 proposed whose ADR is on no such line, and the proposed ADRs that propose to supersede another.
 --next-number: the number the next ADR takes, `next`: past the highest in the ADR folder at <arch-ref> (`highest`, or
 null), in that folder on each other branch the clone holds, its own or origin's, and among the ids the records were
-promoted to. `elsewhere` lists each number above `highest`, with the branches and the records that take it, and
-`unread` each branch that could not be read. It fetches nothing, so it knows origin as last fetched.
+promoted to. `read_from` names the files the highest was read from, and `elsewhere` each number above `highest`, with
+the files, the branches and the records that take it. `doubt` names each file whose name leaves a doubt about the number, with why;
+where the folder holds ADRs and none gives a number, `next` is null. `unread` is each branch that could not be read. It
+fetches nothing, so it knows origin as last fetched, a branch origin deleted since included.
 --mark: writes or clears the promotion keys of the named records in the working tree, preserving
 every other byte, and writes nothing else; with --check it validates the plan and writes nothing.
 
@@ -76,7 +78,11 @@ ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
 ITEM_RE = re.compile(r"^(\s*)[-*]\s+(?:\[([ xX]?)\]\s)?")
 KEY_LINE_RE = re.compile(r"^([A-Za-z_][\w-]*):")
-NUMBERED_RE = re.compile(r"(?!\d{4}-\d\d-\d\d)((?:[A-Za-z]+-)?)0*(\d{1,5})(?![^-_. ])")  # 0005-x, ADR-0005-x, DEC-5; no date
+# A number an ADR's name gives, behind words or nothing: 0005-x, ADR-0005-x, ADR_0005_x, ADR0005-x, ADR-PAY-0005-x. A year with
+# another number behind it, a date or 2026-003, is none.
+NUMBERED_RE = re.compile(r"((?:[A-Za-z][A-Za-z0-9]*[-_. ]+)*[A-Za-z]*)(?!(?:19|20)\d\d[-_. ]\d)0*(\d{1,5})(?![^-_. ])")
+TEMPLATE_RE = re.compile(r"(?i)(?:(?:adr|madr|decision|record|n{3,}|x{3,}|\d+)[-_. ]*)*template(?:[-_. ](?:bare|minimal|short|long|full|example))*|.*/templates?")
+LANG = r"[a-z]{2}(?:[-_][A-Za-z]{2,4})?"  # a folder or an ending that says which language a translation is in
 BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*")  # a name that may be shown: read-only-repos's safe class
 CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
 ADR_DIRS = ("decisions/", "adr/", "adrs/", "docs/adr/", "docs/adrs/", "docs/decisions/", "docs/architecture/decisions/")
@@ -336,7 +342,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
     sha = H.resolve(specs, ref)
     recs = load_records(specs, sha, H.list_files(specs, sha))
     asha = H.resolve(arch, arch_ref)
-    adrs, named, problems, superseding, called = [], {}, [], [], {}
+    adrs, named, problems, superseding, called = [], {}, [], [], []
     for p in sorted(H.list_files(arch, asha)):
         base = p.rsplit("/", 1)[-1]
         if (not p.endswith(".md") or base.lower() in ("readme.md", "index.md")
@@ -355,7 +361,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
             if m and supersedes is None:
                 supersedes = m.group(1)
         aid = artifact_id(b, base)
-        called.setdefault(aid, []).append(p)
+        called.append((p, aid, H.fm_scalar(b, "id")))
         if not origin and not supersedes:
             continue
         if not PROMOTED_TO_RE.fullmatch(aid):
@@ -373,8 +379,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
         adrs.append({"id": aid, "file": p, "status": status, "origin": origin})
         for rid in origin:
             named.setdefault(rid, []).append((aid, status, p))
-    problems += [H.problem("duplicate-id", ps[-1], 0, "%s is the id of %s: give the one that merged last the next free number, in its file's "
-                           "name, its id, its title line, its catalog entry and its row" % (aid, " and ".join(ps))) for aid, ps in sorted(called.items()) if len(ps) > 1]
+    problems += twins(called)
     changes, unresolved = [], []
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
@@ -411,58 +416,119 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
             "superseding": superseding, "problems": problems}
 
 
-def next_number(specs, ref, arch, arch_ref):
-    """The number the next ADR takes, with each one above the ADR folder's own highest that is taken elsewhere. A file whose
-    name gives no number goes by its id."""
-    said, usual, taken, unread = {}, set(), {}, []  # said: {content: the id it gives}
+def is_template(p):
+    return bool(TEMPLATE_RE.fullmatch(p.rsplit("/", 1)[-1][:-3]) or TEMPLATE_RE.fullmatch(p.rsplit("/", 1)[0]))
 
-    def held(at):
-        """The numbers of the ADRs at <at>."""
-        files = {}
-        for row in H.git(arch, "ls-tree", "-r", "-z", "--full-tree", at, "--", *ADR_DIRS).split("\0"):
-            head, _, p = row.partition("\t")
-            base = p.rsplit("/", 1)[-1]
-            if p.endswith(".md") and base.lower() not in ("readme.md", "index.md"):
-                files[p] = (base[:-3], head.split()[-1])
-        if not usual:  # the first call, for <arch_ref>: what most of its files open with counts beside ADR- and nothing
-            kinds = [m.group(1).lower() for m in (NUMBERED_RE.match(stem) for stem, _ in files.values()) if m]
-            usual.update({"", "adr-"} | {k for k in kinds if kinds.count(k) * 2 > len(files)})
-        out = set()
-        for stem, blob in files.values():
-            n = number(stem)
+
+class Forms:
+    """How the ADRs of a repository are numbered, read off their files' names: which words before a number make it an ADR's."""
+    def __init__(self, stems):
+        kinds = [self.split(s)[0] for s in stems]
+        kinds = [k for k in kinds if k is not None]
+        self.most = {k for k in kinds if kinds.count(k) * 2 > len(kinds)}
+        self.usual = {"", "adr"} | self.most | {k for k in kinds if "adr" in k.split("-")}
+
+    @staticmethod
+    def split(name):
+        """(the words before the number, in one spelling, the number), or two Nones."""
+        m = NUMBERED_RE.match(name)
+        return ("-".join(re.findall(r"[a-z0-9]+", m.group(1).lower())), int(m.group(2))) if m else (None, None)
+
+    def number(self, name):
+        kind, n = self.split(name)
+        bare_year = kind == "" and n is not None and 1900 <= n < 2100 and "" not in self.most  # 2026-q3-review beside ADR-0002
+        return None if kind not in self.usual or bare_year else n
+
+
+def twins(files):
+    """A problem for two of <files>, (path, id, the id its frontmatter gives), that have one number: in one folder and one
+    series, or anywhere by one id. A translation of the other and a template are none."""
+    files = [x for x in files if not is_template(x[0])]
+    stem = lambda p: p.rsplit("/", 1)[-1][:-3]
+    forms, stems, held = Forms([stem(p) for p, _, _ in files]), {p[:-3] for p, _, _ in files}, {}
+    for p, aid, own in files:
+        parts, m = p.split("/")[:-1], re.fullmatch(r"(.+)([-_.])(%s)" % LANG, stem(p))
+        lang = next((x for x in parts if re.fullmatch(LANG, x)), "")
+        place = "/".join(x for x in parts if x != lang)
+        if m and (m.group(2) == "." or "/".join(parts + [m.group(1)]) in stems):
+            lang = m.group(3)
+        n = forms.number(stem(p))
+        series = forms.split(stem(p) if n is not None else aid)[0]
+        n = forms.number(aid) if n is None else n
+        if n is not None:
+            held.setdefault((place, "" if series == "adr" else series, n, lang), []).append(p)
+        if own or re.fullmatch(r"[A-Za-z]+-\d+", aid):
+            held.setdefault((_loose(aid), lang), []).append(p)
+    out = {}
+    for ps in held.values():
+        if len(ps) > 1:
+            out.setdefault(tuple(sorted(ps)), None)
+    return [H.problem("duplicate-number", ps[-1], 0, "%s have one number: give the one that merged last the next free number, in its file's name, its id, its title line, "
+                      "its catalog entry and its row, whichever of these there are" % " and ".join(ps)) for ps in sorted(out)]
+
+
+def next_number(specs, ref, arch, arch_ref):
+    """The number the next ADR takes, with each one above the ADR folder's own highest that is taken elsewhere, and each file
+    that leaves a doubt. A file whose name gives no number goes by its id."""
+    said, taken, unread, doubt = {}, {}, [], {}  # said: {content: the id it gives}
+    stem = lambda p: p.rsplit("/", 1)[-1][:-3]
+
+    def adrs(at):
+        """{path: content} of the ADR folders at <at>, a folder's own page and a template left out."""
+        rows = (r.partition("\t") for r in H.git(arch, "ls-tree", "-r", "-z", "--full-tree", at, "--", *ADR_DIRS).split("\0"))
+        return {p: head.split()[-1] for head, _, p in rows if p.endswith(".md") and stem(p).lower() not in ("readme", "index") and not is_template(p)}
+
+    def held(files):
+        """{number: its files}. A name with a figure in it that gives none is a doubt; a date in front is not."""
+        out = {}
+        for p, blob in files.items():
+            n = forms.number(stem(p))
             if n is None:
                 if blob not in said:
                     said[blob] = H.fm_scalar(H.fm_blocks(H.split_frontmatter(H.git(arch, "cat-file", "blob", blob))[0])[1], "id") or ""
-                n = number(said[blob])
-            out.add(n)
-        return out - {None}
+                n = forms.number(said[blob])
+            if n is not None:
+                out.setdefault(n, []).append(p)
+            elif re.search(r"\d", re.sub(r"^\d{4}-?\d\d-?\d\d(?!\d)", "", stem(p))):
+                doubt.setdefault(p, "the number in its name is not read as an ADR's")
+        return out
+    files = adrs(H.resolve(arch, arch_ref))
+    forms = Forms([stem(p) for p in files])
+    mine = held(files)
+    here = max(mine, default=None)
+    if files and here is None:
+        doubt.update(dict.fromkeys(files, "it gives no number, and no other file there does"))
+    series = {"" if k == "adr" else k for p in files for k in [forms.split(stem(p))[0]] if k in forms.usual}
+    if len(series) > 1:
+        doubt.update({p: "the folder counts in more than one series: %s" % ", ".join(sorted(k or "adr" for k in series)) for ps in mine.values() for p in ps})
+    for problem in twins([(p, said.get(blob) or stem(p), said.get(blob)) for p, blob in files.items()]):
+        doubt.update(dict.fromkeys(problem["detail"].split(" have one number")[0].split(" and "), "another file has its number"))
 
-    def number(name):
-        m = NUMBERED_RE.match(name)
-        return int(m.group(2)) if m and m.group(1).lower() in usual else None
-
-    here = max(held(H.resolve(arch, arch_ref)), default=None)
-
-    def take(n, where, name):
+    def take(n, where, name, files=()):
         if n is not None and n > (-1 if here is None else here):
-            names = taken.setdefault(n, {"number": n, "branches": [], "records": []})[where]
-            if name not in names:
-                names.append(name)
+            t = taken.setdefault(n, {"number": n, "files": [], "branches": [], "records": []})
+            t[where] += [name] * (name not in t[where])
+            t["files"] += [p for p in files if p not in t["files"]]
     for full in H.refs(arch, "refs/heads", "refs/remotes/origin"):
         if full == "refs/remotes/origin/HEAD":
             continue
         name = full[len("refs/heads/"):] if full.startswith("refs/heads/") else full[len("refs/remotes/"):]
         name = name if BRANCH_RE.fullmatch(name) else "a branch whose name is outside the safe class"
         try:
-            for n in held(full):
-                take(n, "branches", name)
+            for n, at in held(adrs(full)).items():
+                take(n, "branches", name, at)
         except Abort:
             unread.append(name)
     sha = H.resolve(specs, ref)
     recs = load_records(specs, sha, H.list_files(specs, sha))
     for rid in sorted(recs, key=H.natural):
-        take(number(recs[rid]["promoted_to"] or ""), "records", rid)
-    return {"next": max([here or 0, *taken]) + 1, "highest": here, "elsewhere": [taken[n] for n in sorted(taken)], "unread": unread}
+        take(forms.number(recs[rid]["promoted_to"] or ""), "records", rid)
+    top = max([here or 0, *taken])
+    read_from = taken[top]["files"] if top in taken else mine.get(top, [])
+    if 1900 <= top < 2100 and top - 1 not in mine and top - 1 not in taken:
+        doubt.update(dict.fromkeys(read_from, "its number may be a year"))
+    return {"next": None if files and here is None else top + 1, "highest": here, "read_from": sorted(read_from), "elsewhere": [taken[n] for n in sorted(taken)],
+            "doubt": [{"file": p, "why": doubt[p]} for p in sorted(doubt)], "unread": unread}
 
 
 def check_keys(rid, keys):
@@ -976,6 +1042,9 @@ def selftest():
         commit(arch, {"decisions/ADR-0001-first.md": plain, "decisions/README.md": "---\nid: ADR-0070\n---\n# ADRs\n", "decisions/ADR-template.md": plain,
                       "standards/STD-API-040-lists.md": plain, "notes/ADR-0050-minutes.md": plain}, "adrs")
         check(numbered() == (2, 1, {}, [], 0), "a folder alone: the next past its highest: %s" % (numbered(),))
+        on("pr/9", {"decisions/ADR-0001-z.md": plain, "decisions/ADR-0004-fork.md": plain}, remote=True)
+        check(numbered()[:3] == (5, 1, {4: ["origin/pr/9"]}), "a pull request's head the clone keeps holds a number too: %s" % (numbered(),))
+        git(arch, "update-ref", "-d", "refs/remotes/origin/pr/9")
         on("feat/adr-promote-1", {"decisions/ADR-0002-a.md": plain}, remote=True)
         on("feat/adr-promote-2", {"decisions/ADR-0003-b.md": plain, "decisions/2026-10-01-notes.md": plain, "decisions/20261001-notes.md": plain, "decisions/top-10-list.md": plain})
         check(numbered() == (4, 1, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"]}, [], 0),
@@ -993,16 +1062,35 @@ def selftest():
         os.remove(os.path.join(arch, ".git", "objects", tree[:2], tree[2:]))
         got = numbered()
         check((got[0], got[3], got[4]) == (8, ["origin/feat/lost"], 0), "a branch that cannot be read is named, and stops nothing: %s" % (got,))
-        for names, want in ((("0007-a.md", "0012-b.md"), 13), (("DEC-0003-a.md", "DEC-0004-b.md", "use-2024-plan.md"), 5), (("2026-10-01-a.md",), 1), (("adr-0009-a.md",), 10)):
-            other = os.path.join(lab, "o%d" % want)
-            os.makedirs(other), init(other)
-            commit(other, {"docs/adr/" + n: plain for n in names}, "adrs")
+        # every form a repository names its ADRs in; what is not read as an ADR's number is said, and where none is, no number is given
+        other = os.path.join(lab, "other")
+        os.makedirs(other), init(other)
+        for names, want, read, doubt in (
+                ("0007-a 0012-b", 13, "0012-b", ""), ("DEC-0003-a DEC-0004-b use-2024-plan", 5, "DEC-0004-b", "use-2024-plan"), ("adr-0009-a", 10, "adr-0009-a", ""), ("0009 0010", 11, "0010", ""),
+                ("ADR_0007_x ADR_0008_y", 9, "ADR_0008_y", ""), ("ADR0007-x ADR0008-y", 9, "ADR0008-y", ""), ("ADR-PAY-0007-x ADR-PAY-0008-y", 9, "ADR-PAY-0008-y", ""), ("ARCH-ADR-007-x ARCH-ADR-008-y", 9, "ARCH-ADR-008-y", ""),
+                ("ADR+0007+x ADR+0008+y", 9, "ADR+0008+y", ""), ("DEC-0007-x template", 8, "DEC-0007-x", ""), ("DEC-0007-x use-queues", 8, "DEC-0007-x", ""), ("ADR-PAY2-0007-x ADR-PAY2-0008-y", 9, "ADR-PAY2-0008-y", ""), ("0012-template-engine adr-template-minimal 0000-template", 13, "0012-template-engine", ""),
+                ("ADR-0001-a ADR-0002-b 2026-q3-review", 3, "ADR-0002-b", "2026-q3-review"), ("ADR-0001-a 2026-10-minutes", 2, "ADR-0001-a", "2026-10-minutes"), ("ADR-0001-a 0002-b", 3, "0002-b", ""), ("ADR-10001-a", 10002, "ADR-10001-a", ""),
+                ("2026-q3-review", 2027, "2026-q3-review", "2026-q3-review"), ("ADR-PAY-0003-a ADR-OPS-0008-b", 9, "ADR-OPS-0008-b", "ADR-OPS-0008-b ADR-PAY-0003-a"), ("0002-a 0002-b", 3, "0002-a 0002-b", "0002-a 0002-b"),
+                ("2026-10-01-a", None, "", "2026-10-01-a"), ("ADR-2026-003-a ADR-2026-004-b", None, "", "ADR-2026-003-a ADR-2026-004-b"), ("use-queues use-postgres", None, "", "use-postgres use-queues"), ("adopt-infrastructure-as-code-for-everything-we-operate", None, "", "adopt-infrastructure-as-code-for-everything-we-operate"),
+                ("template", 1, "", "")):
+            for old in os.listdir(os.path.join(other, "docs", "adr")) if os.path.isdir(os.path.join(other, "docs", "adr")) else ():
+                os.remove(os.path.join(other, "docs", "adr", old))
+            commit(other, {"docs/adr/%s.md" % n.replace("+", " "): plain for n in names.split()}, "adrs")
             r = cli("--specs", other, "--ref", "HEAD", "--arch", other, "--arch-ref", "HEAD", "--next-number")
-            check(r.returncode == 0 and json.loads(r.stdout.decode("utf-8"))["next"] == want, "the next after %s is %s: %r %r" % (names, want, r.stdout, r.stderr))
+            got = json.loads(r.stdout.decode("utf-8") or "{}")
+            seen = got.get("next"), " ".join(p[9:-3].replace(" ", "+") for p in got.get("read_from", ["docs/adr/?.md"])), " ".join(sorted(d["file"][9:-3].replace(" ", "+") for d in got.get("doubt", [{"file": "docs/adr/?.md"}])))
+            check(r.returncode == 0 and seen == (want, read, doubt), "the next after %s: %r, not %r %r" % (names, seen, (want, read, doubt), r.stderr))
         check(cli("--specs", tmp, "--ref", "main", "--next-number").returncode == 2, "--next-number needs --arch and --arch-ref")
-        commit(arch, {"decisions/ADR-0002-a.md": plain, "docs/adr/ADR-0002-b.md": "---\nid: ADR-0002\n---\n# B\n"}, "two of one number, both merged")
-        got = [(p["kind"], p["file"]) for p in reconcile(tmp, "HEAD", arch, "main")["problems"]]
-        check(got == [("duplicate-id", "docs/adr/ADR-0002-b.md")], "two ADRs of one id are a problem: %s" % got)
+        # two of one number, both merged, with an id or without; a translation, a template and another series are none
+        for files, want in (
+                ("decisions/ADR-0002-a docs/adr/ADR-0002-b", "docs/adr/ADR-0002-b"), ("docs/adr/0002-outbox docs/adr/0002-ledger", "docs/adr/0002-outbox"), ("docs/adr/ADR-2-a docs/adr/ADR-0002-b", "docs/adr/ADR-2-a"),
+                ("docs/adr/de/0001-a docs/adr/de/0001-b docs/adr/en/0001-a", "docs/adr/de/0001-b"), ("docs/adr/ADR-0001-a docs/adr/0001-b", "docs/adr/ADR-0001-a"),
+                ("docs/adr/en/0001-first docs/adr/de/0001-erste", ""), ("docs/adr/ADR-0001-first docs/adr/de/ADR-0001-erste docs/adr/pt-BR/ADR-0001-primeira", ""), ("docs/adr/0001-first docs/adr/0001-first.de docs/adr/0001-first_fr", ""),
+                ("docs/adr/template decisions/template docs/adr/0000-template docs/adr/0000-template-minimal", ""), ("docs/adr/ADR-PAY-0001-a docs/adr/ADR-OPS-0001-b", ""), ("decisions/0001-a docs/adr/0001-b", "")):
+            git(other, "rm", "-q", "-r", "--ignore-unmatch", ".")
+            commit(other, {f + ".md": plain for f in files.split()}, "adrs")
+            got = [(p["kind"], p["file"][:-3]) for p in reconcile(tmp, "HEAD", other, "HEAD")["problems"]]
+            check(got == ([("duplicate-number", want)] if want else []), "%s: %s" % (files, got))
 
     # ---- the prd layout ----------------------------------------------------------------
     with tempfile.TemporaryDirectory() as tmp:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """architecture-apply.py — the deterministic half of the apply-decisions command.
 
-  architecture-apply.py --specs <root> --specs-ref <ref> --arch <root> --arch-ref <ref> --collect
+  architecture-apply.py --specs <root> --specs-ref <ref> --arch <root> --arch-ref <ref> --collect [--origin-heads <file>]
   architecture-apply.py --arch <root> --record <plan.json> --specs <root> [--check]     {"entries": [<entry>, …], "drop": [{source, digest}, …]}
   architecture-apply.py --arch <root> --arch-ref <ref> --reviews <ard file>
   architecture-apply.py --arch <root> --arch-ref <ref> --needs-adr [--specs <root> --specs-ref <ref>]
@@ -10,7 +10,8 @@
 --collect: every decided thing the architecture repository's chapters may need to say — its accepted ADRs, the
 team's live decision records, the statements of the ARDs' rule-bearing sections, and the ARDs' open architecture
 reviews — that its ledger, applied.yaml, holds no outcome for; with the citations of dead decisions, the decisions
-no harvest has recorded, and the branches of earlier runs that are not merged.
+no harvest has recorded, and the branches of earlier runs that are not merged; with --origin-heads, what `git ls-remote --heads
+origin` printed, less those origin has no more.
 --record: writes the outcomes a plan file names into applied.yaml, and takes out the entries it drops, every other
 line kept; with --check it
 validates the plan and writes nothing. applied.yaml is the only file this script ever writes.
@@ -718,11 +719,12 @@ def _ledger_at(arch, sha):
     return H.read(arch, sha, LEDGER) if H.entry(arch, sha, LEDGER) else None
 
 
-def _pending(arch, sha):
+def _pending(arch, sha, heads=None):
     """The branches, local or on origin, whose ledger changed since they left <sha>'s history in a way no commit of it since
     then took up: an earlier run's, not merged. A change is an entry written or worded otherwise, or one taken out. A branch
     <sha> contains is merged, whatever became of its ledger; any other is read by content, so a squash merge lands a branch,
-    and an entry a later run replaced or dropped does not bring it back."""
+    and an entry a later run replaced or dropped does not bring it back. With <heads>, the branches origin has, a ref of one it
+    has no more is passed over; without, each counts as last fetched."""
     kept = {}
 
     def held(ref):
@@ -735,7 +737,7 @@ def _pending(arch, sha):
         return ((H.git(arch, "merge-base", sha, ref, none=1) or "").split() or [None])[0]
     now, out = held(sha), []
     for full in H.unmerged(arch, sha, "refs/heads", "refs/remotes/origin"):
-        if full == "refs/remotes/origin/HEAD":
+        if full == "refs/remotes/origin/HEAD" or H.gone(full, heads):
             continue
         at = fork(full)
         has, had = held(full), held(at)
@@ -1024,7 +1026,7 @@ class _Survey:
         return "gone", "no longer there"
 
 
-def collect(specs, specs_ref, arch, arch_ref):
+def collect(specs, specs_ref, arch, arch_ref, heads=None):
     sha, asha = H.resolve(specs, specs_ref), H.resolve(arch, arch_ref)
     afiles = H.list_files(arch, asha)
     adrs, known, bad = _organisation(arch, asha, afiles)
@@ -1099,7 +1101,7 @@ def collect(specs, specs_ref, arch, arch_ref):
                                    "successor": dead.get(v.adr(e["source"]), (None, None))[1] or next((i["source"] for i in v.own if i["digest"] == e["digest"]), None)})
     return dict({"specs": sha, "arch": asha, "team": bool(v.recs), "ledger": "none" if ledger is None else "read",
                  "done": done, "items": fresh, "stale_citations": stale, "waiting": v.waiting,
-                 "unharvested": v.unharvested, "pending": _pending(arch, asha), "moved": moved, "problems": problems}, **out)
+                 "unharvested": v.unharvested, "pending": _pending(arch, asha, heads), "moved": moved, "problems": problems}, **out)
 
 
 def reviews(arch, arch_ref, ard):
@@ -1480,6 +1482,19 @@ def selftest():
         commit(ar, {"GLOSSARY.md": "# other\n"})
         git(ar, "switch", "-q", "main")
         check(run()["pending"] == ["docs/apply-1"], "pending_branch: one that touches no ledger is not")
+        for ref in ("feat/gone", "pr/7", "docs/there"):  # origin's as this clone holds them, of which origin has one still
+            git(ar, "update-ref", "refs/remotes/origin/" + ref, "docs/apply-1")
+        heads = os.path.join(os.path.dirname(plan), "heads.txt")
+        with open(heads, "w", encoding="utf-8") as fh:
+            fh.write("%s\trefs/heads/docs/there\n%s\trefs/heads/main\n" % ("1" * 40, "2" * 40))
+        got = [(cli("--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect", *more_)[1] or {}).get("pending") for more_ in ((), ("--origin-heads", heads))]
+        check(got == [["docs/apply-1", "origin/docs/there", "origin/feat/gone", "origin/pr/7"], ["docs/apply-1", "origin/docs/there"]], "pending_branch: with what origin says it has, a ref of a branch it has no more waits for nobody: %r" % got)
+        check(cli("--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect", "--origin-heads", heads + "x")[0] == 2, "pending_branch: a list that cannot be read stops the call")
+        with open(heads, "w", encoding="utf-8") as fh:
+            fh.write("fatal: could not read from remote repository\n")
+        check(cli("--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect", "--origin-heads", heads)[0] == 2, "pending_branch: a list that is none stops the call")
+        for ref in ("feat/gone", "pr/7", "docs/there"):
+            git(ar, "update-ref", "-d", "refs/remotes/origin/" + ref)
         commit(ar, {LEDGER: more + "  - source: ADR-0008\n    digest: %s\n    outcome: not-needed\n    note: n\n" % ("8" * 16)}, "squashed")
         check(run()["pending"] == [], "pending_branch: squash-merged")
 
@@ -2374,6 +2389,7 @@ def main():
     ap.add_argument("--arch", help="the architecture repository's top level")
     ap.add_argument("--arch-ref", help="the architecture ref to read: its default branch")
     ap.add_argument("--collect", action="store_true", help="print every item the ledger holds no outcome for")
+    ap.add_argument("--origin-heads", metavar="FILE", help="with --collect: what git ls-remote --heads origin printed, so that a branch origin has no more is not taken for one that waits")
     ap.add_argument("--record", metavar="PLAN", help="write the outcomes a plan file names into applied.yaml")
     ap.add_argument("--check", action="store_true", help="with --record: validate the plan and write nothing")
     ap.add_argument("--reviews", metavar="ARD", help="print an ARD file's open architecture reviews with their outcomes")
@@ -2405,7 +2421,7 @@ def main():
         else:
             if not (a.specs and a.specs_ref and a.arch_ref):
                 raise Abort("--collect needs --specs, --specs-ref and --arch-ref")
-            out = collect(a.specs, a.specs_ref, a.arch, a.arch_ref)
+            out = collect(a.specs, a.specs_ref, a.arch, a.arch_ref, H.origin_heads(a.origin_heads))
     except Exception as e:  # anything unexpected is "could not run", never a partial result
         print("architecture-apply: not run (%s: %s)" % (type(e).__name__, " ".join(str(e).split())), file=sys.stderr)
         return 2

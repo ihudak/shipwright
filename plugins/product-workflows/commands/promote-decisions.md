@@ -61,7 +61,7 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 
 ## Phase 2 — Reconcile
 
-`promotion-reconcile` (`architecture-promotion.md` §4). Keep its `changes`, the clears it decides, the pending records, its problems, and each ADR that merged undecided: an entry of the JSON's `adrs` whose `status` is `proposed` or `draft`, and a `by` of its `superseding`. Such an ADR binds nobody, and the records it names wait for it.
+`promotion-reconcile` (`architecture-promotion.md` §4). Keep its `changes`, the clears it decides, the pending records, its problems, and each ADR that merged undecided: an entry of the JSON's `adrs` whose `status` is `proposed` or `draft`, and a `by` of its `superseding`. Such an ADR binds nobody, and the records it names wait for it. Show its `problems` now, one line each: a run that stops with nothing to promote prints no final report.
 
 ## Phase 3 — Signals and comparison
 
@@ -70,7 +70,7 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 
 ## Phase 4 — Shortlist
 
-Present §7's lists with their weakness-class lines, each built from §5's JSON fields alone and none from a register: for each class no ADR or standard covers, the reason `prevents <cwe>, which recurs in <n> registers (<repo>, …)` on each row naming a record that prevents it, a promotion row ranking on it; a *Reported only* line for each class no team decision prevents and no ADR or standard covers; the count line; and the not-compared line. A class is a reason to promote, never a draft of its own. Take the architect's answer, restate it — with the branch the drafts will go on, where it drafts anything, which no question of its own confirms (§7, *Branch*) — and confirm. Nothing is written before **Go ahead**.
+Present §7's lists with their weakness-class lines, each built from §5's JSON fields alone and none from a register: for each class no ADR or standard covers, the reason `prevents <cwe>, which recurs in <n> registers (<repo>, …)` on each row naming a record that prevents it, a promotion row ranking on it; a *Reported only* line for each class no team decision prevents and no ADR or standard covers; the count line; and the not-compared line. A class is a reason to promote, never a draft of its own. Take the architect's answer, restate it — where it drafts anything, with the branch the drafts will go on, which no question of its own confirms (§7, *Branch*), and the number each one gets, with what it was read from (§7, *Number*) — and confirm. Nothing is written before **Go ahead**.
 
 ## Phase 5 — Draft and check
 
@@ -112,6 +112,7 @@ Report:
 - the `weakness classes:` line as Phase 3 showed it — the classes recurring across registers, and the registers read and not read — or its `weakness classes: not read — …` line; then §7's weakness-class lines as shown;
 - the two shortlists as shown, and the architect's answer;
 - each draft: id, title, kind, and the records it came from;
+- §8's lines on the numbers: what the first was read from, each one passed over with what holds it, each file that left a doubt and what the architect decided, each branch not looked at, that origin could not be fetched, and that proposals in review at once conflict in the catalog and the table;
 - the decision-test line, and that no secret scan ran;
 - the architecture pull request's URL, or `committed locally on <branch>`, and that the clone is back on its default branch — pull it once the pull request merges;
 - the specs `Phase handoff:` outcome line;

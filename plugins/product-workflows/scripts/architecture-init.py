@@ -2,7 +2,7 @@
 """architecture-init.py — the deterministic half of the init-architecture command.
 
   architecture-init.py --foundation <answers.json> --root <dir> [--replace <path>]… [--ci github|gitlab]
-  architecture-init.py --state --root <dir>
+  architecture-init.py --state --root <dir> [--origin-heads <file>]
   architecture-init.py --inventory <clone> [<clone>…]
   architecture-init.py --radar <plan.json> --from <inventory.json> --root <dir> [--check]
   architecture-init.py --headings <document.md>
@@ -12,7 +12,8 @@
 repository, what else is in it, the branches of an earlier run, and the paths that are not committed, as `dirty`. Of
 those, `unsure` names each one git-lfs or another filter covers: it was written since git last looked at it, and whether
 its content changed only the filter could say, which is not run. `add` says whether standards can be added to it, and
-`adding` names the branches that hold a standard it lacks. Reads only.
+`adding` names the branches that hold a standard it lacks. With --origin-heads, what `git ls-remote --heads origin`
+printed, a branch origin has no more counts for neither. Reads only.
 --foundation: writes the files bundled in ../scaffold/architecture into <dir>, with {"project", "approver", "date"}
 from the answers file in their placeholders, and an applied.yaml that already holds the one decision they record. A
 file that is there already is left as it stands and listed, unless --replace names it; a .gitignore gets the lines it
@@ -210,13 +211,13 @@ def _set_up(root, ref):
 RUN_BRANCH_RE = re.compile(r"(^|/)(init|standards)-\d{4}-\d{2}-\d{2}(-[0-9a-z]+)?$")  # what this command calls the branch it cuts
 
 
-def _default(root, branch):
+def _default(root, branch, heads=None):
     """Origin's HEAD branch; where nothing recorded it, the branch of origin that can only be it; with no branch on origin,
     the same of this clone's own, a run's branch never being it. Empty where nothing tells it."""
     name = (H.git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", none=1) or "").strip()[len("origin/"):]
     if name and _has(root, "refs/remotes/origin/" + name):
         return name
-    theirs, mine = _branches(root, "refs/remotes/origin/"), _branches(root, "refs/heads/")
+    theirs, mine = [b for b in _branches(root, "refs/remotes/origin/") if heads is None or b in heads], _branches(root, "refs/heads/")
     held = theirs or mine
     usual = [b for b in ("main", "master") if b in held]
     if branch in usual or not held:
@@ -269,11 +270,11 @@ def _dirty(root):
     return dirty, [p for p in dirty if p in doubt]
 
 
-def state(root):
+def state(root, heads=None):
     H.check_top(root)
     branch = H.git(root, "branch", "--show-current").strip()
     dirty, unsure = _dirty(root)
-    default = _default(root, branch)
+    default = _default(root, branch, heads)
     remotes = [H.quoted(name) for name in H.git(root, "remote").split("\n") if name]  # one can be named by its URL
     local, theirs = "refs/heads/" + default, "refs/remotes/origin/" + default
     out = {"commit": None, "branch": branch, "default": default, "host": _host(root), "remotes": remotes, "dirty": dirty, "unsure": unsure, "ahead": 0, "behind": 0,
@@ -289,6 +290,8 @@ def state(root):
     if out["origin"] == "ok" and at == local:
         out["behind"], out["ahead"] = (int(n) for n in H.git(root, "rev-list", "--left-right", "--count", "%s...%s" % (theirs, local)).split())
     for ref in H.unmerged(root, at, "refs/heads", "refs/remotes/origin"):
+        if H.gone(ref, heads):
+            continue
         # a run's branch holds both files from its first commit, and a branch that only adds an ADR is somebody's work
         if ref not in ("refs/remotes/origin/HEAD", theirs) and _set_up(root, ref) and not {"index.yaml", P.LEDGER} & set(files):
             out["pending"].append(re.sub(r"^refs/(heads|remotes)/", "", ref))
@@ -1128,6 +1131,12 @@ def selftest():
         git(r, "push", "-q", "origin", "docs/init-1")
         git(r, "branch", "-q", "-D", "docs/init-1")
         check(look("again").get("pending") == ["origin/docs/init-1"], "state_pending_on_origin: %r" % look("again"))
+        heads = os.path.join(tmp, "heads.txt")
+        for has, want in ((("main", "docs/init-1"), ["origin/docs/init-1"]), (("main",), [])):
+            with open(heads, "w", encoding="utf-8") as fh:
+                fh.write("".join("%s\trefs/heads/%s\n" % ("1" * 40, b) for b in has))
+            code, out, err = cli("--state", "--root", os.path.join(tmp, "again"), "--origin-heads", heads)
+            check(code == 0 and out["pending"] == want, "state_a_branch_origin_has_no_more_waits_for_nobody: %s: %r %s" % (has, out and out["pending"], err))
         git(r, "merge", "-q", "--squash", "origin/docs/init-1")
         git(r, "commit", "-q", "-m", "squashed")
         check(look("again").get("pending") == [] and look("again").get("sources") == ["index.yaml"], "state_pending_squashed: %r" % look("again"))
@@ -1692,6 +1701,7 @@ def main():
     ap.add_argument("--root", help="the repository to set up")
     ap.add_argument("--foundation", metavar="ANSWERS", help="write the bundled files, filled from an answers file")
     ap.add_argument("--state", action="store_true", help="print what the repository holds already")
+    ap.add_argument("--origin-heads", metavar="FILE", help="with --state: what git ls-remote --heads origin printed")
     ap.add_argument("--replace", action="append", default=[], metavar="PATH", help="with --foundation: write over this file")
     ap.add_argument("--ci", choices=("github", "gitlab"), help="with --foundation: write that host's pipeline file too")
     ap.add_argument("--inventory", nargs="+", metavar="CLONE", help="print the technologies the clones' package files declare")
@@ -1715,7 +1725,7 @@ def main():
 
     try:
         if a.state:
-            out = state(a.root)
+            out = state(a.root, H.origin_heads(a.origin_heads))
         elif a.headings:
             out = headings(a.headings)
         elif a.inventory:
