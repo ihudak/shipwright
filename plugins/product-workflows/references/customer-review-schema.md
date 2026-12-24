@@ -48,8 +48,9 @@ section 1 says why; both are named in `docs/reference/references.md`.
 
 **A returned review may answer a body an earlier release rendered.** An earlier body let an
 assumption be answered in the review's section 7, in its section 8 or in both, and did not say that
-an accepted one needs a reason. So a review that answers one in its section 7, or accepts one with no
-reason, is no departure from the rules below, and the answer is read from whichever section holds it.
+an accepted or a corrected one needs a reason. So a review that answers one in its section 7, or
+accepts or corrects one with no reason, is no departure from the rules below, and the answer is read
+from whichever section holds it.
 
 ## 1. This file is rendered into the customer's prompt
 
@@ -174,7 +175,7 @@ the review's; the table below is the review's spine.)
 | 5 | Code-grounding confirmations and challenges | Both: which code claims the reviewer confirms and how, and which they challenge and on what evidence |
 | 6 | Design review | The design positions the package takes, confirmed or challenged, including anything that contradicts the customer's own environment |
 | 7 | The decision log | One row per question the package put, and per finding of the package's own it put to the reviewer: the answer, and the reason for it; a question the reviewer was not asked because an earlier answer decided it still gets its row, carrying `applied from <round>/<position>` (*the applied-answer rule*); an assumption is answered in section 8, not here |
-| 8 | Accepted assumptions and rejected alternatives | One row per assumption the package surfaced — accepted, corrected or cannot-say, with the reason — and every alternative the customer rules out, with the reason |
+| 8 | Accepted assumptions and rejected alternatives | One row per assumption the package surfaced — accepted or corrected, each with the reason, or cannot-say — and every alternative the customer rules out, with the reason |
 | 9 | Ownership | Who on the customer side owns each approved area and each decision, and who to ask when a later question arises |
 | 10 | Unresolved blockers | What prevents this proceeding, what would clear it, and who clears it |
 | 11 | Readiness statement | One explicit sentence: what the delivery team is clear to proceed with, and what it is not |

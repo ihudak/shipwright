@@ -48,7 +48,7 @@
 | Finding | What stands here, and why |
 |---|---|
 | Where the third answer goes | Task 10, not Task 3: the record it speaks of, with the pair *as / not as the package states*, first exists in batch 2 |
-| M4 | The pair is defined by the inventory's words on a `[BR#n]` and by the position on a `[VD#n]`. "Against what the package states, its register included" would make a dropped requirement wanted again *not as the package states*, against C1's own text. A `withdrawn` row on a requirement the ledger already reads `rejected` is then agreement, and asks nothing |
+| M4 | The pair is defined by the inventory's words on a `[BR#n]` and, on a `[VD#n]`, by the position as the register stated it when the customer answered. "Against what the package states, its register included" would make a dropped requirement wanted again *not as the package states*, against C1's own text. A `withdrawn` row on a requirement the ledger already reads `rejected` is then agreement, and asks nothing |
 | I2's count | A section-4 or section-6 row the reader passed over is walked on the target its own id names. As an `unmatched` answer it could only be recorded or rejected, though the id stands on it |
 | I3 | The first trigger has the same hole as the flag's: a re-run skips what the first run froze, so a decision that run reopened no longer held the offer. Both are closed |
 | P7-3, no git | "Ask which it is" is an array of three. A draft's archive is neither the reviewer's `Base` nor a file to hand off. And "continues none of its ids" is right only where no PRD stands under the draft: over a merged one, a stopped Overwrite, the merged PRD's ids go on, since Epics cite them |
@@ -296,7 +296,7 @@ def test_prd_traces_line_is_no_text():
 
 - [ ] **Step 1: §1.**
   - `statement`: "; one for a requirement the package left out, which has no id to name, opens `A requirement the package left out: `".
-  - `options_considered`, third pair: "; and the customer's own word on a requirement or on a `[VD#n]`, which answers no question, `["as the package states", "not as the package states"]`: whether the requirement holds as the inventory words it, or the position as the register states it".
+  - `options_considered`, third pair: "; and the customer's own word on a requirement or on a `[VD#n]`, which answers no question, `["as the package states", "not as the package states"]`: whether the requirement holds as the inventory words it, or the position as the register stated it when the customer answered. Once that `[VD#n]` is decided again — after a rejection, a `Reopened` paragraph of its `argumentation` names the `[CD#n]` — `chosen` says nothing of the position it now holds: a reader tests that position against what the `statement` asks for, never against `chosen`".
   - `evidence`: "; one answering an escalated `[SR#n]` takes the finding ids of its `rests_on`, and one that answers no question writes `[]`".
   - `altitude`: "; the customer's word on a requirement is `product`, and one on a `[VD#n]` takes that record's own".
   - `round`, from "**Omitted where" on: "**Omitted where the decision came from no round**, and in no other case: a `[CD#n]` answering an `[AS#n]` that itself carries none (§7); one answering an `[SR#n]` whose `target` names no record or question that has a round; and one that answers no question, the customer's own word on a requirement or a position (`commands/brd-reconcile.md`, *Confirm every candidate*). A value invented there would enter the set `/brd-package` derives the rounds from."

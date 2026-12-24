@@ -688,7 +688,8 @@ and nothing downstream can tell the difference afterwards.
    sweep reaches this log from any slice under the parent, and from a slice under another parent
    this BRD declares it depends on, and records what it found in that slice's record, not in this
    one's (`commands/brd-reconcile.md`, *The stale cross-reference sweep* and *Write the
-   reconciliation record*): it is how the *Put each `[V]` to the operator* phase learns which entries
+   reconciliation record*), while this slice's own reconciliation writes a customer's dispute of an
+   entry into this slice's record: reading them all is how the *Put each `[V]` to the operator* phase learns which entries
    a reconciliation flagged `needs-a-human`. A `depends-on:` key that resolves `absent` or `invalid` is
    reported now, by key, as adding no record; one that resolves `ambiguous` stops the run with
    `resolve-address`'s own stop, naming every match (§7), and one that resolves `misnamed` with its
@@ -834,8 +835,8 @@ on the session's model, and record the degradation in `notes` and in the final r
 
 ## Phase 2 — Resolve the round
 
-Rounds are numbered, permanent, contiguous, and resumable, and every decision records the round that
-produced it (`interview-tagging.md` §5). This phase decides which round this run is working, and it
+Rounds are numbered, permanent, contiguous, and resumable, and every decision taken in one records it
+(`interview-tagging.md` §5). This phase decides which round this run is working, and it
 is the only phase that may create or re-open one.
 
 **A resumed run's round.** Where the run resumed (Phase 0 step 8c) and
@@ -1873,8 +1874,11 @@ changed finding is, and raised in the next round opened, once every round is clo
 - **carries the record's own tag** — `[V]` for a `[VD#n]`, `[C]` for a `[CD#n]` — and arrives at
   *Tag every question* carrying it, which that phase records rather than re-derives. The tag never
   moves, for the reason *A decision the re-grounding moved* gives;
-- **restates the question the record answered**, from its `statement` and `options_considered`,
-  and **is put against the current findings**: every finding of its `evidence` that does not read
+- **restates the question the record answered**, from its `statement` and `options_considered` — or,
+  on a customer decision that answered none (`decision-register-format.md` §1), asks whether the
+  requirement or the position holds as the package states it, saying how it states it, or, for a
+  requirement the package left out, whether they still want it, with the record's own pair as the
+  options — and **is put against the current findings**: every finding of its `evidence` that does not read
   `SUPERSEDED`, as it stands, and every successor of one that does (*A superseded finding's
   successors*, above), each with its verdict and horizon. For a `[C]` those are its
   `- **Findings:**` line;

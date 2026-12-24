@@ -249,8 +249,8 @@ carried was withdrawn, is held for the customer again — its round open again �
 still stands on*); that asks no question twice, since no `[CD#n]` answers it, and the answer the next
 package fetches is the first the register records for it.
 
-**Round numbers are permanent and contiguous, and every decision records the round that produced
-it.** That is what makes it answerable later what was known at the time a position was taken — a
+**Round numbers are permanent and contiguous, and every decision that came from a round records it**
+(`references/decision-register-format.md` §1, `round`). That is what makes it answerable later what was known at the time a position was taken — a
 decision from round 1 was taken without anything round 2 discovered, and saying so requires the
 round number to still be there.
 

@@ -145,8 +145,8 @@ flag gate asks before shipping a log that holds one; both read the flag and its 
 section states, and where either names the records it reads, or spells one, this section governs.
 
 **An entry is flagged where a reconciliation sent it to a human and no round record has answered
-that flag** — its stale cross-reference sweep, or, in the flagged slice's own reconciliation, the
-customer's review disputing the entry, whose hit line quotes the customer
+that flag** — its stale cross-reference sweep, or, in the reconciliation of the slice whose log holds
+the entry, the customer's review disputing it, whose hit line quotes the customer
 (`commands/brd-reconcile.md`, *Write the reconciliation record*). The sweep reaches the **flagged
 slice**'s log — the slice whose `code-defect-log.md` holds the entry — from any slice under the
 flagged slice's parent, and from a slice under another parent whose key the flagged slice's own `brd-link.md` names in
