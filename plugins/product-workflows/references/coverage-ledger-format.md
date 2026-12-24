@@ -392,8 +392,9 @@ Epic, to the slice above it — `/create-ard` under `CREATE_ARD_BRD_UNALLOCATED`
 `SPECIFY_BRD_NOT_ELIGIBLE`. `/create-ard` and `/specify` carry each row of §5.2's table — its condition and what it names — into their own section's bullets and messages, save the placed-row line below, which each reads in §5.2 when it prints it, so an edit to that table is swept in both. `/update-spec` takes no ledger test,
 and `/update-prd` and `/epics` take no stop for them: each applies the tests only where it already
 does, to name the remedy of its own Phase 0 stop for a folder holding no PRD (`commands/epics.md`
-Phase 0 step 1b, `commands/update-prd.md` Phase 0 step 4). The tests are restated at
-`workflows-core:phase-handoff` §4.4, *The first missing document*, in its `prd.md` rung, for a
+Phase 0 step 1b, `commands/update-prd.md` Phase 0 step 4). `/update-prd` also reads a slice's claimed
+rows against its ledger (its Phase 0 step 5c), and asks before it goes on where one is
+`unallocated`. The tests are restated at `workflows-core:phase-handoff` §4.4, *The first missing document*, in its `prd.md` rung, for a
 plugin that cannot read this file — as what a stop or an offer of another run names on a slice in
 place of `/create-prd`, `/create-ard` or `/specify`, never as a stop that applies them — and the two
 are changed together.
