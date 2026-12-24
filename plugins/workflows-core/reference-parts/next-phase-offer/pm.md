@@ -163,7 +163,7 @@ array carries every option.
   `/product-workflows:create-prd <KEY> @<path to idea.md>` beside it where the handoff was declined
   or its gate failed; draft → `/product-workflows:idea <KEY> <the same source>` (PM, refine) or
   `/product-workflows:create-prd <KEY> @<path to idea.md>` (PM, proceed on a draft — not recommended).
-  Where the folder already holds a `prd.md`, each `/product-workflows:create-prd` of these is
+  Where the folder already holds a `prd.md` that is no draft (`epic-picker.md`, *Finished, or a draft*), each `/product-workflows:create-prd` of these is
   `/product-workflows:update-prd`: it takes in the brief as the default branch holds it, or as a note
   where `@<path to idea.md>` names it.
   The `@<path>` is what reads an `idea.md` on no branch this plugin hands off directly: `/create-prd <KEY>` alone names such a

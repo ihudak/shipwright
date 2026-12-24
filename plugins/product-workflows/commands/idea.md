@@ -714,7 +714,8 @@ this run emits.
 Report where `idea.md` was written and its `status`, and what Phase 4.5 vendored beside it, then offer
 the next phase — **adapted to status**.
 
-**`<next>` below is `/product-workflows:create-prd <ADDRESS>`, save where the folder holds a `prd.md`**:
+**`<next>` below is `/product-workflows:create-prd <ADDRESS>`, save where the folder holds a `prd.md`
+that is no draft** (`workflows-core:epic-picker`, *Finished, or a draft*; `/create-prd` starts a draft again):
 there it is `/product-workflows:update-prd <ADDRESS>`, since `/create-prd` would only send the operator
 on to it. That command reads the brief as the default branch holds it, so it too waits on
 `<merge-clause>` for what this run wrote; given `@<path>`, it reads the file where it sits, as a note.
@@ -722,7 +723,7 @@ Where the folder holds no `prd.md` but its PRD under its pre-rename file name
 (`workflows-core:addressing` §4.1, *The rename*), print that rename in place of `<next>`, less its
 `, so nothing places this folder`, `<the way on>` being the `/update-prd` command.
 Where an offer explains its route by `/create-prd`'s gate or idea ladder, that is the case of a folder
-holding no `prd.md`. **`<ADDRESS>` is the key, or the `@<path>` address as typed** where this run was
+holding no `prd.md`, or a draft. **`<ADDRESS>` is the key, or the `@<path>` address as typed** where this run was
 given one, since a key two folders assert would stop the next run too.
 
 - **`status: refined`** — offer the handoff. Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`
