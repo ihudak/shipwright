@@ -14,6 +14,8 @@ Install with `workflows-core` 1.138.0, on every machine that shares your specs r
 - **SECURITY: a file path in a recorded decision can no longer run a command** when the Security Engineer reviews it (review of S1).
 - **SECURITY: the register is never written through a symbolic link.** Anyone who can push to the specs repository can commit one. A run stops before it scans where a folder of the register is a link (S1-9).
 - **SECURITY: a real password put on the line of an accepted test password is no longer accepted with it**, and neither is a copy of code you accepted (review of S1).
+- **SECURITY: a report someone else made can no longer run a command on your machine.** A commit or a finding's id in it could hold shell text that a run wrote into its own commands. `/security-workflows:scan` now tests the whole report before it copies or writes anything of it (last review).
+- **SECURITY: a link in a report folder is refused.** The file it leads to would have been copied into the specs repository, and pushed with it (last review).
 
 ### Changed
 
@@ -24,6 +26,8 @@ Install with `workflows-core` 1.138.0, on every machine that shares your specs r
 - **Expect new findings that are other places of a flaw you know.** Where Claude Security lists several places of one flaw, each place now has its own number, decision and follow-up. Only the first used to be recorded, and the others came back as new later (CE1-1).
 - **A fix is no longer closed by itself while the scans report something in that file that may be the same flaw**, however many scans later. The scan proposes the closure and names the finding to look at (review of S1).
 - **A flaw that moved to another file is no longer closed by itself** where its function left the file, or where the flagged line newly stands in another one. The scan names the place and asks, and `--verify-fixes` reads that file too. A fix that changes the first line of its function is asked about for the same reason (review of S1).
+- **The run tells you before a scan that Claude Security will ask for one more approval**: on `--verify-fixes`, and on a repository other than the one your session is open in. Claude Security 0.13.1 asks before it runs git in a folder outside your session's. Approve it, or no scan runs (last review).
+- **`--verify-fixes` leaves out a file whose name holds a space, a comma or anything else but letters, digits and `. _ / @ + -`**, and names its finding. A comma used to split the name, so that the file was never read. A scan of the whole repository reads such a file and closes the fix (last review).
 - Where one of several copies of the same code is fixed, `/security-workflows:scan` asks you which one, unless git shows it (review of S1).
 - The report names each open finding the scan could not judge, and why (S1-5).
 - When the Security Engineer confirms a false positive, the run shows its evidence line as it stood when it was named, and goes on watching that line. `register.json` names the commit as `evidence_commit`, so the next run changes that file once where it holds a false positive. A triage in a clone that lacks the finding's last commit records the commit it read the evidence at (review of S1).
@@ -34,6 +38,8 @@ Install with `workflows-core` 1.138.0, on every machine that shares your specs r
 - `--verify-fixes` reads a renamed file under its new name. Where a scan did not read that file, its row says so and no longer suggests *confirm fixed* (review of S1).
 - A repository name the register cannot hold, or a register that cannot be read, stops the run before the scan, not after it (S1-8).
 - `--import` takes a report from any folder: run it from the repository, or give the repository's path (S1-6).
+- `--import` of another repository's report stops at once, names the commit and keeps nothing. It used to stop only after the report was in the register, where the end of the run committed it (last review).
+- A report's CWE that is none reads `CWE unknown` in the triage and in the register; its text used to be shown (last review).
 - Patches are offered also where you have committed since the scan (S1-6).
 - Cancelling a follow-up in a `--verify-fixes` run no longer drops a `--triage` offer that waits (S1-10).
 - A file with a `%` in its name is no longer proposed as gone. The next run corrects such a name in `register.json` and `register.md`, so you may see that change in the specs repository (S1-7).
