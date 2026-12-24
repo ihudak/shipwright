@@ -1,6 +1,6 @@
 ---
 name: create-prd
-description: "Authors a Product Requirements Document (prd.md) from a refined idea.md and a key, through a relentless grill against workflows-core:prd-format (--lean, --hybrid or --full profile), gated by the Opus prd-reviewer; product altitude, no code scan. On the BRD route it seeds from a decided slice's decisions.md (and a prd-seed.md only where a --sort-existing migration left one), refuses a BRD- container or a slice not yet fully allocated, and records the BRD provenance in the frontmatter. Writes PRD-<KEY>-<slug>/prd.md. Next: /create-ard or /release-notes."
+description: "Authors a Product Requirements Document (prd.md) from a refined idea.md and a key, through a relentless grill against workflows-core:prd-format (--lean, --hybrid or --full profile), gated by the Opus prd-reviewer; product altitude, no code scan. On the BRD route it seeds from a decided slice's requirement rows and decisions.md (and a prd-seed.md only where a --sort-existing migration left one), refuses a BRD- container or a slice not yet fully allocated, and records the BRD provenance in the frontmatter. Writes PRD-<KEY>-<slug>/prd.md. Next: /create-ard or /release-notes."
 allowed-tools: Read Edit Write Bash Glob Grep Task Skill WebFetch
 disable-model-invocation: true
 ---
@@ -70,9 +70,9 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
 2a. **`--from-prd <PRD-KEY|path>` (optional seed — the idea route only).** When present, this run authors a **new** PRD (the
     positional `<KEY>`) seeded read-only by another PRD.
 
-    **Refused on the BRD route.** A slice's PRD is seeded by its own register — `decisions.md`,
-    with any `prd-seed.md` — and never by another PRD: Phase 2 reads exactly those files on that
-    route, and a second seed beside a register the customer signed would put content nobody decided
+    **Refused on the BRD route.** A slice's PRD is seeded by its own requirement rows and its
+    register — `decisions.md`, with any `prd-seed.md` — and never by another PRD: a second seed
+    beside a register the customer signed would put content nobody decided
     into a PRD the grill may not reopen. So where step 1's detection put the run on the BRD route,
     `--from-prd` stops it — taken once step 5 has resolved the address with neither of its refusals
     (5a, 5b) taken, before step 6 reads a prior PRD, before step 7's gate and before the seed is
@@ -130,7 +130,7 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
 **A folder that holds no `prd.md` may have one on another branch**, which this run's own would be a second copy of. So where the resolved folder holds none, and lies in the work tree of the specs repository, look on the refs for it, on either route, right after the branch check (`workflows-core:addressing` §3, *A run that creates what it does not find looks first*): call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--path='<the folder's path relative to $SPECS_PATH>/prd.md'`, `--create` and `--started`, as that skill's *The call* gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is not empty, stop: `CREATE_PRD_PRD_ELSEWHERE: <KEY>'s folder at <path> holds no prd.md, and the line above says where one is, or what could not be read to tell. This run wrote nothing: a second prd.md would conflict with the first where both are merged. Do what that line says, then re-run '/product-workflows:create-prd <ADDRESS>' with the same arguments; or, where the branch it names holds nothing you want, delete that branch and re-run.` — a user halt, so `emit-block` does not fire. Where it found none, or the call did not run, go on, under its line where it printed one.
 
 3. **Resolve `idea.md` (ladder — stop at first hit). Skipped entirely on the BRD route**, where
-   the register (`decisions.md`) is the seed and there is no `idea.md` to find: rung 1 would return `absent` on a
+   the slice's requirement rows and register are the seed and there is no `idea.md` to find: rung 1 would return `absent` on a
    BRD folder that never held one, and rung 3 would then offer an idea from some other
    initiative — a same-session `/idea` output is exactly the offer that names something
    this run has no business reading. An explicit `@<path>` supplied alongside the BRD route is still
@@ -575,10 +575,11 @@ grounding — structure, personas, scope shape, and metrics to *adapt* (never co
 
 If there is no idea (Phase 0 ladder exhausted), grill the PRD from scratch.
 
-### the BRD route — read the product-altitude seed and the decision register
+### the BRD route — read the requirement rows, the decision register and any seed
 
-Read exactly two files from the BRD folder Phase 0 step 5 resolved, and no other seed:
+Read three inputs from the BRD folder Phase 0 step 5 resolved, and no other seed:
 
+- **The requirement rows this slice builds** — each row of Phase 0 step 7's gate set that the ledger reads `covered-here`. Take its `text` from `brd/brd-inventory.md` as landed (Phase 3, `sources`), decoded as `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3 says; where `<default-ref>` holds no inventory, from the ledger's `text` column, which mirrors it. **A row may hold only its requirement's first sentence, and nothing marks one that does.** So read each row, save one whose `source_anchor` names an image, beside the passage that anchor names (`brd-format.md` §2): in the parent's document, which the inventory's `source:` names relative to the parent's folder, or in the linked file the anchor opens with, relative to the parent's `brd/` — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<default-ref>:./<path>' 2>/dev/null`, `<path>` relative to `$SPECS_PATH`, each `'` in it written `'\''`, since the customer named the file. Where the passage goes on with the same requirement, the requirement is all of it, not the row's words alone. Where it cannot be read — no `source:`, a file `<default-ref>` does not hold, an anchor that finds nothing — the run goes on, and the final report names the row as checked against its first sentence only. On a specs tree that is no git repository, each file is read where it stands.
 - **`prd-seed.md`** — product-altitude content, when the folder holds any. **Where to look, and it is two places.** The resolved slice first. Then, when the slice holds none, the **parent BRD folder** named by `brd-link.md`'s `parent:` — that is where `--sort-existing` actually writes all three seeds, because slices do not exist when intake runs. A seed found there is BRD-wide content, not slice-scoped: read it as context for this slice, say which folder it came from, and never treat it as though it were written for this slice alone. Finding neither remains the ordinary case. **No `/brd-*` command creates this file on the normal route** — the one command that creates one is
   `/product-workflows:brd-intake --sort-existing`, a one-time migration path for a package authored
   by hand before this route existed. Its absence is therefore the **ordinary** case, not a
@@ -596,9 +597,9 @@ Read exactly two files from the BRD folder Phase 0 step 5 resolved, and no other
 
 A BRD-route run with **no `prd-seed.md`** is not a stop, and is the **ordinary** shape: nothing on
 the normal route creates a seed file at all (above), so a reconciled BRD routinely holds none. Say so
-plainly, carry `decisions.md` alone, and let the grill fill the spine from it — a silent fall-through to "grill from scratch" would lose the
-register too. A run with **no `decisions.md`** is likewise not a stop; report which of the two was
-absent, since a reader cannot tell an unwritten register from an unread one.
+plainly, carry the rows and `decisions.md`, and let the grill fill the spine from them — a silent fall-through to "grill from scratch" would lose
+both. A run with **no `decisions.md`** is likewise not a stop; report which of `prd-seed.md` and
+`decisions.md` was absent, since a reader cannot tell an unwritten register from an unread one.
 
 **Partition the register before the grill starts, because the partition is what freezes it.**
 
@@ -609,6 +610,8 @@ absent, since a reader cannot tell an unwritten register from an unread one.
 | `open` | **May not be consumed downstream while it is open** (§3). It is a gap, not a decision: it reaches the PRD as `workflows-core:prd-format`'s open-question line under `## Assumptions & open questions`, named by its id, and the grill may settle the *PRD's* wording around it without settling the decision itself |
 | `reopened` | Was reopened upstream under §4 and is not yet re-decided — handled exactly as `open` |
 | `[AS#n]` (open) | An assumption, not a choice (§7). Same treatment as `open`, and it keeps its `[AS#n]` id in the PRD so the reader can find the record that admits its own groundlessness |
+
+**Which decision bears on which row is yours to read**, since no field of a record names a row: take every `decided` `product` record against the rows, and state each row as those records amend it.
 
 Carry each `decided` record's `altitude` with it: only `product` ones have a product-altitude home
 here. An `architecture` or `implementation` decision is read for context and **left for the command
@@ -712,6 +715,8 @@ Author `prd.md` against `Skill(skill: "workflows-core:reference", args: "prd-for
 7. **Scope** (In / Out)
 8. **Success Metrics** (`[SM#N]`)
 
+**On the BRD route the PRD states every row Phase 2 read, as the decided product decisions amend it.** A live story delivers it, or something with no id of its own does, traced from the story it serves; and each story carries its `Traces to:` line (`workflows-core:prd-format` § Spine). A row that asks only for something below product level, and one still open, is named instead by its id, as that section says. A kept `--lean` has no place for that, so there the final report names it. No row is left out without one of these.
+
 Then author the profile's **adapt-in clusters**, each **pulled only when the idea warrants it** (never an empty section). **For a complex PRD (`classification` SIGNIFICANT), actively author the `[FR#N]` (full) and `[UC#N]` (hybrid/full) clusters** within the chosen profile — lower the bar for pulling them in, because ID'd functional requirements and use cases feed a finer downstream `/epics` `_coverage.md` (traceability to `[FR#N]`/`[UC#N]`, not only `US`/`AC`/`SM`); still never an empty section. Fold the idea's open `[NEEDS CLARIFICATION]` into the grill; resolve to zero where possible, writing each genuinely-unresolvable one as `workflows-core:prd-format`'s open-question line under `## Assumptions & open questions` (hybrid/full). Keep the PRD **product-level** — no implementation detail. **Self-consistency check:** before writing each section, check it against the already-settled sections — a new `[AC#N]` must not deliver an Out-of-scope behaviour, the `## Goal` must not assert a scope the `## Scope` contradicts, and `[US#N]`s must not conflict. **Test every criterion against the `## Goal` too, not only against `## Scope` and its siblings** — an `[AC#N]` can be perfectly consistent with every other criterion and still defeat the outcome the PRD was written to deliver, which no sibling comparison catches.
 
 **Docs grounding is evidence about the status quo, never a requirement.** Where a criterion is derived from a `docs_challenges` entry or any other grounding digest, the documented behaviour describes **what the product does today**. A PRD that exists to *change* that behaviour must state explicitly, per imported constraint, whether it is being **inherited or overridden** — importing one unexamined inverts the feature's own value. Treat a documented rule as an input to the grill, and ask which side of it this PRD is on. Resolve any contradiction inline with the user, or record it under `## Assumptions & open questions` — never leave it implicit (the Opus `prd-reviewer` flags a silently-baked contradiction).
@@ -728,7 +733,7 @@ when the first two are forgotten:**
 1. **The question set is a subtraction, not a sweep.** Phase 2's partition already sorted the register
    into inputs (`decided`), terminal records (`superseded`, `withdrawn`) and gaps (`open`,
    `reopened`, open `[AS#n]`). The grill's questions are derived from the gaps and from what
-   `prd-seed.md` leaves unstated — a settled `chosen` is never a question, so there is nothing for
+   the rows and any `prd-seed.md` leave unstated — a settled `chosen` is never a question, so there is nothing for
    the interview to walk it back through.
 2. **This run cannot satisfy either cause that would license a reopening.**
    `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 admits exactly two, and
@@ -800,13 +805,17 @@ a scope boundary the requirement text never drew, a rule the acceptance criteria
 stated. Apply `${CLAUDE_PLUGIN_ROOT}/references/interview-tagging.md` §2's test to each one that
 survives the grill: what kind of thing would settle it?
 
-- **A repository at a pinned commit** → it is a grounding question, not a PRD question. Name it in
-  the report with `/product-workflows:prd-ground <SLICE-KEY>` as the route (with `--rebaseline`
-  where the pinned code has moved), and record it under `## Assumptions & open questions` in the
-  meantime.
+- **A repository at a pinned commit** → it is a grounding question, not a PRD question, and
+  `/product-workflows:prd-ground` answers only the inventory's rows. Record it under
+  `## Assumptions & open questions`, and name in the report the run that scans for it:
+  `/product-workflows:create-ard <ADDRESS>` where the answer bears on the architecture, else
+  `/product-workflows:specify <ADDRESS>`.
 - **A trade-off the delivery team owns** → record it under `## Assumptions & open questions` and name
-  `/product-workflows:brd-interview <SLICE-KEY>`, which is where a `[VD#n]` is taken. This command
-  never takes one.
+  `/product-workflows:update-prd <ADDRESS>`, whose interview closes open questions; an architecture
+  or implementation one is `/product-workflows:create-ard <ADDRESS>`'s or
+  `/product-workflows:specify <ADDRESS>`'s. Say beside it that it is then decided in that document
+  alone: the register does not hold it, and no package shows it to the customer. This command takes
+  no `[VD#n]`.
 - **An authority only the customer holds** → **write it as an `[AS#n]` in `decisions.md`**, per
   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §7 — creating the file, where the
   folder holds none, with its header line `# Decision register: <SLICE-KEY>` first (§1). **Write
@@ -895,12 +904,15 @@ gate.
 
 Before the review gate, run the deterministic checks in `Skill(skill: "workflows-core:reference", args: "pre-lint")` against the drafted `prd.md`: the
 **Universal checks**, the **key-collision** check (run on the PRD body below the frontmatter),
-and the **PRD** block. Surface every finding; inline-fix the mechanical ones
+and the **PRD** block. On the BRD route hand that block the id of every row Phase 2 read and, on a
+kept `--lean`, the ids the final report will name (its *Requirement rows* check). Surface every finding; inline-fix the mechanical ones
 (renumber a duplicate `[US#N]`/`[AC#N]`/`[SM#N]` this run introduced — never, on an Overwrite, an id the archived PRD carried — and delete a stray placeholder token); leave content gaps
 (missing section, an open question) for the grill/author. **Advisory** — never blocks;
 proceed to Phase 4 once findings are surfaced. `prd-reviewer` remains the gate.
 
 ## Phase 4 — Review gate
+
+**On the BRD route write the rows to a file first**, with the Write tool, in a directory of its own, `command mktemp -d -t create-prd-rows-XXXXXX` (`workflows-core:run-flags` §7): each row Phase 2 read, its id, its text and, where one was read, its passage. They are the customer's words, and a line of them could read as a line of the dispatch. Remove the directory once the last review has returned, or the run stops.
 
 Dispatch `prd-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model):
 
@@ -909,7 +921,10 @@ Dispatch `prd-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, n
   >
   > PRD path: [absolute path to prd.md]
   > Base: [absolute path to the archived copy Phase 3's pre-write archive wrote under revisions/, where it wrote one; omit otherwise]
-  > Profile: [lean | hybrid | full]"
+  > Profile: [lean | hybrid | full]
+  > Rows: [on the BRD route, absolute path to the file of the rows Phase 2 read; omit otherwise]
+  > Register: [on the BRD route, absolute path to the slice's decisions.md where one is on file; omit otherwise]
+  > Rows the report will name: [on a kept --lean PRD on the BRD route, the ids; omit otherwise]"
 
 Act on the verdict (mirrors `/specify` on `BLOCK`, save `/specify`'s refinement-notes "Defer"):
 - **`BLOCK`** — where the `BLOCK` review also leaves open at least one `MAJOR`, `MINOR` or `NIT` finding, whether its fix is only an edit or needs a product decision, first ask once whether to fold them into the fix cycle, per the `A BLOCK review's other findings — folded into its fix cycle` rule in `workflows-core:escalation-rules` (`choices: ["Fold them into this fix cycle (Recommended)", "Fix the BLOCKERs only — the rest wait for the re-review"]`), the question's own text listing each finding with its severity, where it is and what the edit would change, marking each that needs a product decision, with the decision it needs, and saying that each such decision is put as a question of its own in this fix cycle on *Fold*, and otherwise waits for the re-review; on *Fold*, each finding that needs a product decision is put to the user in the fix cycle, one question per finding, in the next bullet's decision question, and each answer is applied with the fixes; on *Fix the BLOCKERs only*, the findings wait for the re-review — where its verdict is not `BLOCK`, the next bullet's offer carries those whose fix is only an edit and its decision questions those that need one; where it is, each that needs a product decision is handled as the *A finding left open* bullet below says. Then fix the BLOCKER findings inline, and the findings folded in with them (the orchestrator/grill edits the PRD — no delegated writer), read the fix against what it overlaps per the `An inline fix is read against what it overlaps` rule in `workflows-core:escalation-rules` — every criterion, story and scope line it adds or changes against everything that overlaps it, as `workflows-core:grilling-technique`'s *What a requirement overlaps* lists it — and re-review **once**. Manual fix notes from the escalation below, which the run drafts or asks for as the `Manual fix notes — the run drafts them` rule in `workflows-core:escalation-rules` says, are read the same way before the handoff, since no review follows them. If still `BLOCK`, escalate per the `Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline` rule in `workflows-core:escalation-rules` for each unresolved BLOCKER individually (`choices: ["Provide manual fix notes (you'll be prompted)", "Defer to a follow-up issue (record in the final report)", "Override and accept the finding (you'll be prompted for the rationale)", "Cancel the whole run"]`).
@@ -1055,14 +1070,14 @@ Report: the PRD path + profile; the lineage record Phase 5 stamped — the `idea
 `prd-seed.md` and `decisions.md` were present; the frontmatter `brd_key` / `brd_parent` /
 `depends_on` and `sources` as written — or `sources: none written`, with the reason, where the slice inventory carries no `source:` (Phase 3 spine item 1) — naming `depends_on` if omitted, and why, `brd_parent` being present on every run of this route, since Phase 0 step 7 stops on a slice whose `brd-link.md` names no `parent:`; how many of the gate-set ledger rows
 (Phase 0 step 7) are `covered-here`, read from `coverage-ledger.md` — **not** as a `ledger:` line, which this command
-neither parses nor prints (Phase 0 step 7); every `[VD#n]`/`[CD#n]`/`[AS#n]` carried in as a gap
+neither parses nor prints (Phase 0 step 7); each of those rows no live story's `Traces to:` line names, by id, with where it is named instead and as what — open, or left to `/product-workflows:create-ard` or `/product-workflows:specify`, the command named — or an explicit "none"; each row checked against its first sentence only; every `[VD#n]`/`[CD#n]`/`[AS#n]` carried in as a gap
 rather than an input, by id and status; every contradiction Phase 3 recorded rather than decided,
 with the reopening route named for each; **every `[AS#n]` this run wrote for a customer-authority
 gap**, by id and statement, each followed by the two runs that carry it to the customer
 (`/product-workflows:brd-package <SLICE-KEY>`, then `/product-workflows:brd-reconcile <SLICE-KEY>
 @<review-file>`) — or an explicit "none", so a run that surfaced no such gap reads as triaged rather
 than as having skipped the triage; every customer decision the operator reported from outside the register (Phase 3), with the disposition taken, and every outcome already carried out in production under a `Customer must be told:` line — or an explicit "none"; every other surviving gap with the route its authority test named; every product-altitude item still `consumed_by: none`, by
-id, per the design's *Consumption tracking* section (§7.3) — **the set here is `decisions.md`'s records and nothing else**, because Phase 2 reads exactly `prd-seed.md` and `decisions.md` and no `grounding/` file, so no `[CG#n]`/`[DG#n]` is in it and neither finding exclusion the architecture and implementation altitudes apply has a subject at this one: not the baseline findings, and not the findings a re-cut leaves behind on a slice whose own `coverage-ledger.md` now shows their `[BR#n]` as `covered-by` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1, §3.2) — say that, so an empty list reads as an empty set rather than as an unrun check; a decision this slice took about a row it has since given up is **not** excluded either, because it records this slice's own refusal to build it, which the re-cut leaves standing (§3.2), so it is reported like any other; and any sub-product-altitude content the
+id, per the design's *Consumption tracking* section (§7.3) — **the set here is `decisions.md`'s records and nothing else**, because Phase 2 reads no `grounding/` file, so no `[CG#n]`/`[DG#n]` is in it and neither finding exclusion the architecture and implementation altitudes apply has a subject at this one: not the baseline findings, and not the findings a re-cut leaves behind on a slice whose own `coverage-ledger.md` now shows their `[BR#n]` as `covered-by` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1, §3.2) — say that, so an empty list reads as an empty set rather than as an unrun check; a decision this slice took about a row it has since given up is **not** excluded either, because it records this slice's own refusal to build it, which the re-cut leaves standing (§3.2), so it is reported like any other; and any sub-product-altitude content the
 grill surfaced and left for `/product-workflows:create-ard` or `/product-workflows:specify` instead of the
 PRD (D4) — naming the command, never a seed file, since the register those runs will read that
 content out of is the one this run already read.

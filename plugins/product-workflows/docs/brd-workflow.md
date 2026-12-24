@@ -507,7 +507,8 @@ the three**, which is worth stating plainly because `/create-prd`, `/create-ard`
 `/specify` each read one on the BRD route: a reconciled BRD normally holds no seed at all, so each of those runs
 reports its seed absent as the **ordinary** case rather than as a gap. What actually carries content
 to all three altitudes is `decisions.md` — every one of them reads the same register and filters it
-by each record's `altitude` — together with the grounding findings, and, for `/specify`, the
-derivation matrix appended to `code-grounding.md`. See [Workflow
+by each record's `altitude` — together with, for `/create-prd`, the slice's requirement rows, each of
+which its PRD states or names as not there; for the other two, the grounding findings; and, for
+`/specify`, the derivation matrix appended to `code-grounding.md`. See [Workflow
 overview](workflow.md) for where this route's artifact home sits relative to the rest of the
 pipeline's, and [Roles and phases](roles-and-phases.md) for what each role owns across both routes.
