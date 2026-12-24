@@ -5007,9 +5007,10 @@ one `[CD#n]`**, and name it with the precondition `/product-workflows:prd-propos
 enforces: it gates `prd.md` on main and stops where the slice holds none (`PRD_PROPOSAL_NEEDS_PRD`),
 which is the ordinary state here, since this route authors the PRD after reconciliation — so the
 offer reads **`/product-workflows:prd-proposal <SLICE-KEY>` prices this slice once its `prd.md` is
-on main — after `/product-workflows:create-prd <SLICE-KEY>` where it holds none yet — and it can
-cite the customer decisions this run froze.** **A run that froze none names no proposal**, whichever
-path it took: the offer's one reason is a decision this run froze, and there is none to cite.
+on main — after `/product-workflows:create-prd <SLICE-KEY>` where it holds none yet, and, where it
+holds one, after `/product-workflows:update-prd <SLICE-KEY>`, since that PRD does not state these
+decisions yet — and it can cite the customer decisions this run froze**, printed with the one clause
+that fits this slice. **A run that froze none names no proposal**, whichever path it took: the offer's one reason is a decision this run froze, and there is none to cite.
 **Where the slice holds no `prd.md` and fails its ledger tests, or they cannot be read — read as the
 first advance bullet above reads them, on either list — name no proposal either**:
 `/product-workflows:create-prd`, the run that offer names first, stops on such a slice
