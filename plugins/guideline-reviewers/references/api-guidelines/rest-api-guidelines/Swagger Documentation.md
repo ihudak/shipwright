@@ -6,7 +6,7 @@ API documentation is published as OpenAPI documents rendered in an API reference
 
 Many services contribute to one overall product API, each maintained by a different team. **Conforming to common structural conventions is what makes the combined result feel like one API rather than a directory of unrelated ones.** This covers naming schemas, versioning formats, general structure, and shared components wherever possible.
 
-Although endpoints are technically APIs on deployed services, they are presented to consumers as "services": the public App Registry API is published as "App Registry Service". See [General Structure](../rest-api-guidelines/General%20Structure.md).
+Although endpoints are technically APIs on deployed services, they are presented to consumers as "services": the public App Registry API is published as the service "App Registry". See [General Structure](../rest-api-guidelines/General%20Structure.md).
 
 # "Select a Definition" — The Service List
 
@@ -73,7 +73,7 @@ Tag descriptions **should** be provided unless the tag name is self-explanatory.
 
 # HTTP Response Codes
 
-The API specification **must** always contain a default that covers all error codes. This can be either the [OpenAPI `default` response](https://spec.openapis.org/oas/v3.1.0.html#responses-object) or the two range definitions `4XX` and `5XX`. The default error response **should** use the (typically minimal) error envelope defined in [Error Response Format](../rest-api-guidelines/Common%20Schemas.md#error-response-format).
+The API specification **must** always contain a default that covers all error codes. This can be either the [OpenAPI `default` response](https://spec.openapis.org/oas/v3.1.0.html#responses-object) or the two range definitions `4XX` and `5XX`. The default error response **must** use the (typically minimal) error envelope defined in [Error Response Format](../rest-api-guidelines/Common%20Schemas.md#error-response-format).
 
 Any response code with a service-specific meaning, and every response code representing successful execution, **must** be specified in addition to the default range definitions — even when the response envelope is identical to the default.
 
