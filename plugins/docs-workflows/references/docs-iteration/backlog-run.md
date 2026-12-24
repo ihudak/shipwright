@@ -118,7 +118,7 @@ print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d |
 
 **The fetch.** Once per run, as part of that, the run fetches `origin`, in one call, or in two where the first fails (step 2), so that a move another clone pushed after this machine's last fetch is seen by the base read. A run left with no name to fetch for — the chain exhausted, no local fallback, and none from the question — makes no fetch, and a run that resolves no `<base>` makes no base read.
 
-**Nothing asks.** The question to `origin`, each call of the fetch, step 4's call and the fetch in the finish's pull call (its §6.2 step 4), where it makes one, each run with git's and ssh's own questions shut off, since a question shown while the run works — a host key to accept, a password, a key's passphrase — is one the person may answer without knowing what asks it:
+**Nothing asks.** The question to `origin`, each call of the fetch, step 4's call and the fetch in the finish's pull call (its §6.2 step 4) each run with git's and ssh's own questions shut off, since a question shown while the run works — a host key to accept, a password, a key's passphrase — is one the person may answer without knowing what asks it:
 
 - `GIT_TERMINAL_PROMPT=0` keeps git from asking on a terminal;
 - `GIT_ASKPASS=`, set and empty, keeps git from running an askpass program, whichever of `GIT_ASKPASS`, `core.askPass` and `SSH_ASKPASS` would name one, with a display or without;
