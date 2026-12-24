@@ -90,9 +90,12 @@ that holds:
      `--remotes=origin`, which then prints `held`;
    - HEAD's, of a document whose copy on the default branch carries none either;
    - one that a branch of the document's own handoff prefix (`prd/`, `spec/`, `design/`), local or on
-     `origin`, holds as it stands, by the same test against that branch: a handoff follows the stamp,
-     and the commands a stop prints to rename an old file commit it there, so `require-on-main` names
-     that branch and its pull request.
+     `origin`, holds, by the read below with `--branches='<prefix>*' --remotes='origin/<prefix>*'` in
+     place of `--remotes=origin`: a handoff follows the stamp, and the commands a stop prints to rename
+     an old file commit it there, so `require-on-main` names that branch and its pull request. Not
+     where a copy of the document has carried a record before, since a later one without it is a
+     rewrite that stopped: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log -1 --format=%h -G'^upstreams:' "<default-ref>" --branches='<prefix>*' --remotes='origin/<prefix>*' -- "./<path>" 2>/dev/null`
+     prints a commit then.
 2. **Finished, not handed off** — the folder holds the document, the specs tree is a git repository, and
    no ref of `origin` holds the document as it stands on disk, or, where it has no `origin`, no local
    branch does: it was never committed, its commit was never pushed, or it was
