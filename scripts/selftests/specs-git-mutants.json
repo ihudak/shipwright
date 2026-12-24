@@ -3635,7 +3635,7 @@
     "id": "i_filter_lifted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\", strict=\"HEAD:\" + p if p in filtered else None)",
+    "old": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\", strict=\"HEAD:\" + p if p in filtered else None, until=until)",
     "new": "        write_from(root, \"HEAD\", p)",
     "fails": "i_filter_lift:"
   },
@@ -3699,8 +3699,8 @@
     "id": "i_move_taken_own",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return head and (head, _head_ref(root), {p for r in status_records(root) for p in (r.path, r.original) if p})",
-    "new": "        return head and (head, _head_ref(root), set())",
+    "old": "        dirty = {p for r in status_records(root) for p in (r.path, r.original) if p}",
+    "new": "        dirty = set()",
     "fails": "i_move_taken_own:"
   },
   {
@@ -3723,8 +3723,8 @@
     "id": "i_put_back_cap",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        r = git_bounded(root, RESTORE_CAP, \"restore\", *how, \"--\", \":(literal)\" + path)",
-    "new": "        r = git(root, \"restore\", *how, \"--\", \":(literal)\" + path, check=False)",
+    "old": "    r = _git_bounded(root, left, \"restore\", *how) if left > 0 else None",
+    "new": "    r = git(root, \"restore\", *how, check=False) if left > 0 else None",
     "fails": "i_put_back_cap:"
   },
   {
@@ -3763,7 +3763,7 @@
     "id": "i_move_part_way",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                _undo_partial(root, head, to, dirty | set(gone))",
+    "old": "                _undo_partial(root, head, to, dirty | set(gone) | others, lambda p: not _stood(p, others), until)",
     "new": "                pass",
     "fails": "i_move_part_way_switch:"
   },
@@ -3771,8 +3771,8 @@
     "id": "i_move_part_way_own",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                _undo_partial(root, head, to, dirty | set(gone))",
-    "new": "                _undo_partial(root, head, to)",
+    "old": "                _undo_partial(root, head, to, dirty | set(gone) | others, lambda p: not _stood(p, others), until)",
+    "new": "                _undo_partial(root, head, to, set(gone) | others, lambda p: not _stood(p, others), until)",
     "fails": "i_move_part_way_switch:"
   },
   {
@@ -3782,6 +3782,62 @@
     "old": "    if through:",
     "new": "    if False:",
     "fails": "i_move_hook_switch:"
+  },
+  {
+    "id": "i_move_ignored",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        args = (sub, \"--no-overwrite-ignore\", *args[1:])",
+    "new": "        pass",
+    "fails": "i_move_ignored_0:"
+  },
+  {
+    "id": "i_undo_ignored",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                _undo_partial(root, head, to, dirty | set(gone) | others, lambda p: not _stood(p, others), until)",
+    "new": "                _undo_partial(root, head, to, dirty | set(gone), lambda p: True, until)",
+    "fails": "i_undo_ignored_0:"
+  },
+  {
+    "id": "i_undo_ignored_plain",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                _undo_partial(root, head, to, dirty | set(gone) | others, lambda p: not _stood(p, others), until)",
+    "new": "                _undo_partial(root, head, to, dirty | set(gone) | {p for p in others if p.endswith(\".png\")}, lambda p: p.endswith(\".txt\"), until)",
+    "fails": "i_undo_ignored_2:"
+  },
+  {
+    "id": "i_undo_ignored_folder",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "set(nul_list(git(root, \"ls-files\", \"--others\", \"-z\", \"--\", \":/\"))))",
+    "new": "set(nul_list(git(root, \"ls-files\", \"--others\", \"--directory\", \"-z\", \"--\", \":/\"))) - {\"tmp/\"})",
+    "fails": "i_undo_ignored_3:"
+  },
+  {
+    "id": "i_undo_filters_last",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            covered = set(filtered_paths(root, gone))  # last: a filter can take the time every other file needs",
+    "new": "            covered = set(gone)",
+    "fails": "i_undo_deadline:"
+  },
+  {
+    "id": "i_undo_vouched",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if was_absent(path):",
+    "new": "            if True:",
+    "fails": "i_undo_vouched_0:"
+  },
+  {
+    "id": "i_undo_vouched_plain",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif mode is not None or was_absent(path):",
+    "new": "        else:",
+    "fails": "i_undo_vouched_2:"
   },
   {
     "id": "i_put_back_rest",
@@ -4622,5 +4678,13 @@
     "old": "        sb.write_through(root, source, p, strict=False)",
     "new": "        sb.write_through(root, source, p)",
     "fails": "i_lift_plain:"
+  },
+  {
+    "id": "start_t_merged_ignored",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return \"%s %s\" % (line, _load_module(\"specs_git_lines\").shown_list(sorted(here & said))) if here & said else line",
+    "new": "    return line",
+    "fails": "t_merged_ignored:"
   }
 ]

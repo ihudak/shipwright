@@ -1634,6 +1634,21 @@ def _pull_line(root, default):
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
+def _switch_refused(root, r):
+    """git's first error line of the refused switch <r> (_first_line), and, where it opens a list of files, those of them
+    that are changed or untracked here, an ignored one included, which no git status lists: none is taken out of git's
+    words alone."""
+    line = _first_line(r, error=True)
+    said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
+    if not said or not line.endswith(":"):
+        return line
+    try:
+        here = {rec.path for rec in sb.status_records(root)} | set(sb.nul_list(sb.git(root, "ls-files", "--others", "-z", "--", ":/")))
+    except sb.NotRun:
+        return line
+    return "%s %s" % (line, _load_module("specs_git_lines").shown_list(sorted(here & said))) if here & said else line
+
+
 def _literal(paths):
     return [":(literal)" + p for p in paths]
 
@@ -4112,7 +4127,7 @@ def _to_default(run, branch, field):
         _make_default(specs, rec)
         r = sb.git(specs, "switch", "--no-guess", rec["default"], check=False)
         if r.returncode != 0:
-            return _first_line(r, error=True)
+            return _switch_refused(specs, r)
         rec[field] = branch
         if _stayed_on(rec, branch):
             rec["stay"] = None
@@ -4241,7 +4256,7 @@ def _fetch(run):
         def switch_back():  # --no-guess: a branch deleted since is never made again from origin's copy (§3.5)
             r = sb.git(specs, "switch", "--no-guess", left, check=False)
             if r.returncode != 0:
-                return _first_line(r, error=True)
+                return _switch_refused(specs, r)
             return None
 
         if "pre.status-failed" in rec["reported"]:

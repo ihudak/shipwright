@@ -741,7 +741,7 @@ def _refused_over(ctx, r):
     try:
         with _no_lazy_fetch():
             here = (set(_changed(host, root, "HEAD", [])[0])
-                    | _names(host, root, "ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"))
+                    | _names(host, root, "ls-files", "--others", "--full-name", "-z", "--", ":/"))  # an ignored one too
     except (_Unread, host.not_run, OSError):
         return line
     return "%s %s" % (line, ctx.lines.shown_list(sorted(here & said))) if here & said else line

@@ -11207,6 +11207,24 @@ def selftest(groups=None):
               and shown[2] == flushed and got.get("branch") == A and got.get("b2_left") is None
               and subject(r) == SUBJECT % ("NOISSUE", "/feedback") and on_origin(r, A) is None,
               "t_merged_leave: a refused switch is reported, the flush on the branch, the cherry-pick line (%r)" % got)
+        # main tracks a file this clone ignores: git refuses the switch, which it would else make over the file's content,
+        # and the line names the file, which no git status lists
+        r, env = world(tmp, "t-merged-ignored")
+        o = clone(r, "t-merged-ignored-other")
+        ff_merged(r, "t-merged-ignored-merge", A, "specifications/PRD-A-1-x/prd.md")
+        o.git("fetch", "-q", "origin")
+        o.git("merge", "-q", "--ff-only", "origin/main")
+        o.write("notes.log", "theirs\n")
+        o.commit_all("a log")
+        o.git("push", "-q", "origin", "HEAD:main")
+        r.git("fetch", "-q", "origin")
+        r.git("update-ref", "refs/heads/main", "origin/main")
+        r.write(".git/info/exclude", "*.log\n")
+        r.write("notes.log", "mine\n")
+        got = run_start(env, "/design", "--key", "A-1")
+        shown = " ".join(got.get("print") or [])
+        check("overwritten by checkout: notes.log)" in shown and got.get("branch") == A and read(r, "notes.log") == "mine\n",
+              "t_merged_ignored: the ignored file is written over, or not named (%r)" % got)
 
         # t_merged_leave_kept (in process): the leave's pull fails, so -d keeps the branch; the settle loop, which skips the
         # branch the leave reported, does not report it again
@@ -30989,7 +31007,7 @@ exit 3
         tip = r.commit_all("new deck")
         r.git("reset", "-q", "--hard", old)
         r.git("restore", "--source=" + tip, "--worktree", "--", "deck.bin")
-        said = raised(lambda: sb._undo_partial(r.path, old, tip))
+        said = raised(lambda: sb._undo_partial(r.path, old, tip, (), lambda p: True))
         check(said is None and worktree(r) == "slides " * 100,
               "i_undo_filtered: a filtered file a failed move wrote is not put back (%r)" % said)
         r.write("deck.bin", "mine\n")
@@ -31090,10 +31108,10 @@ exit 3
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
         check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that changes nothing is refused (%r)" % said)
         r = handed("smudge-slow", "sleep 20; cat")
-        sb.RESTORE_CAP = 1
+        sb.WRITE_BACK = 1
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
-        sb.RESTORE_CAP = 60
-        check(said is not None and "did not finish within 1 s" in said and worktree(r, costs[0]) == "one\n",
+        sb.WRITE_BACK = 30
+        check(said is not None and "the 1 seconds" in said and worktree(r, costs[0]) == "one\n",
               "i_put_back_cap: a filter that never ends is waited for (%r)" % said)
         r = handed("smudge-land", "exit 3")  # a landing's lift takes what git writes, by git's own rules
         old = r.git("rev-parse", "HEAD:" + costs[0])
@@ -31153,6 +31171,57 @@ exit 3
             got = sb.git(r.path, "switch", *args, check=False)
             check(got.returncode == 0 and r.git("branch", "--show-current") == args[-2 if how == "cut" else -1],
                   "i_move_hook_%s: a switch whose hook failed after it moved reads as refused (%d)" % (how, got.returncode))
+
+        # a file of the user's that the repository ignores, at a path the other commit adds: a switch refuses before it
+        # writes, and what a pull undoes never takes it away; nor does the undoing outlast its seconds
+        for n, (ignore, path, mine) in enumerate((("x.png", "x.png", "mine\n"), ("x.txt", "x.txt", "mine\n"),
+                                                  ("x.txt", "x.txt", "theirs\n"), ("tmp/", "tmp/a/x.png", "mine\n"),
+                                                  ("tmp/", "tmp/a/x.txt", "theirs\n"))):
+            r = new_repo(base, "moves-ignored-%d" % n)
+            for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat"), ("filter.up.required", "true")):
+                r.git("config", k, v)
+            r.write(".gitattributes", "*.png filter=up\n")
+            r.write("a.md", "one\n")
+            head = r.commit_all("one")
+            r.git("switch", "-q", "-c", "spec/A-1-x")
+            for rel, body in (("a.md", "two\n"), (path, "theirs\n"), ("z.png", "z\n")):
+                r.write(rel, body)
+            r.git("add", "-Af")
+            r.git("commit", "-q", "-m", "two")
+            tip = r.git("rev-parse", "HEAD")
+            r.git("switch", "-q", "main")
+            r.write(".git/info/exclude", ignore + "\n")
+            r.write(path, mine)
+            r.git("config", "filter.up.smudge", "false")
+            got = sb.git(r.path, "switch", "--no-guess", "spec/A-1-x", check=False)
+            check(got.returncode != 0 and path in got.stderr.decode() and worktree(r, path) == mine and worktree(r, "a.md") == "one\n",
+                  "i_move_ignored_%d: the switch does not stop at the ignored file (%r)" % (n, got.stderr))
+            before = sb._move_from(r.path, ("switch", "spec/A-1-x"))
+            subprocess.run(["git", "-C", r.path, "restore", "--source=" + tip, "--worktree", "--", "a.md"], check=True)
+            failed = subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")
+            got = sb._move_ended(r.path, ("switch", "spec/A-1-x"), before, failed)
+            check(worktree(r, "a.md") == "one\n" and os.path.exists(os.path.join(r.path, path)) and worktree(r, path) == mine,
+                  "i_undo_ignored_%d: the user's ignored file is taken for the move's (%r)" % (n, got))
+            said = raised(lambda: sb._undo_partial(r.path, head, tip, (), lambda p: not sb._stood(p, before[3])))
+            check(os.path.exists(os.path.join(r.path, path)) and worktree(r, path) == mine,
+                  "i_undo_vouched_%d: a file nobody vouched for is removed (%r)" % (n, said))
+        r = new_repo(base, "moves-slow")
+        for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat")):
+            r.git("config", k, v)
+        r.write(".gitattributes", "*.png filter=up\n")
+        for rel in ("a.png", "b.png", "c.md"):
+            r.write(rel, "one\n")
+        r.commit_all("one")
+        before = sb._move_from(r.path, ("switch", "main"))
+        for rel in ("a.png", "b.png", "c.md"):
+            os.unlink(os.path.join(r.path, rel))
+        r.git("config", "filter.up.smudge", "sleep 20; cat")
+        sb.WRITE_BACK, began = 2, time.monotonic()
+        got = sb._move_ended(r.path, ("switch", "main"), before, subprocess.CompletedProcess([], 1, b"", b"error: stopped\n"))
+        sb.WRITE_BACK = 30
+        check(time.monotonic() - began < 12 and got.stderr.startswith(b"error: it stopped part-way, and a.png could not be put back (the 2 seconds")
+              and b"; nor could 1 more\n" in got.stderr and got.stderr.endswith(b"error: stopped\n") and worktree(r, "c.md") == "one\n",
+              "i_undo_deadline: (%.1f s, %r)" % (time.monotonic() - began, got.stderr))
 
         # --- partial clones ---
         up = new_repo(base, "upstream")
