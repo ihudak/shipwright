@@ -874,7 +874,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     to *Render the customer prompt*'s part 7.
 11. **Fix the run's date.** One `<YYYYMMDD>` stamp, taken once, used for every artifact this run
     writes. If `bundle-<YYYYMMDD>/` already exists in the BRD folder, stop:
-    `BRD_PACKAGE_BUNDLE_EXISTS: <BRD-dir>/bundle-<YYYYMMDD>/ already exists — a dated bundle is never rewritten. Package on the next date; or, where it was never sent, move the directory out of the specs repository and delete this date's self-review, prompt and delivery note beside it too, since a run reads them as its own once no bundle of this date stands.`
+    `BRD_PACKAGE_BUNDLE_EXISTS: <BRD-dir>/bundle-<YYYYMMDD>/ already exists — a dated bundle is never rewritten. Package on the next date; or, where it was never sent, move the directory out of the specs repository, with any archive of it beside it, <BRD-KEY>-bundle-<YYYYMMDD>.zip, and delete this date's self-review, prompt and delivery note beside it too, since a run reads them as its own once no bundle of this date stands.`
     **A dated bundle is never rewritten** (`bundle-packaging.md` §5): rewriting it destroys the only
     evidence of what the reviewer of that date was looking at, and every claim in their returned
     review then silently re-points at a document they never saw. This command cannot tell whether
@@ -970,7 +970,7 @@ the scanner refuses: where the list holds it, say so and leave it for the operat
    `Landed copy: <path> is not on the default branch — not copied in; merge it first for this package to carry it`; any
    exit other than 0 is a read git did not make, and stops the run (*Git reads*). Its files are copied from the
    checkout, which has to hold them as that ref does. Stop on the first of these that names a file. `links`:
-   `BRD_PACKAGE_PREREQ_BUNDLE_LINK: <PREREQ-KEY>'s package on the default branch holds a symbolic link, which no package can carry: <each, by its path>. No command here cures that. In the specs repository, replace each link with the file it points to and merge that into the default branch, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`
+   `BRD_PACKAGE_PREREQ_BUNDLE_LINK: <PREREQ-KEY>'s package on the default branch holds a symbolic link, which no package can carry: <each name, under the bundle's path>. A dated package is never rewritten: package <PREREQ-KEY> again with '/product-workflows:brd-package <PREREQ-KEY>', merge that package, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`
    `pointers`: `BRD_PACKAGE_LFS_POINTER` as *Assemble the bundle* words it, ending `, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`
    `changed` or `added` — a file that differs in its line endings alone is in neither:
    `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED: <PREREQ-KEY>'s <path> differs, in this checkout, from the package the default branch holds: <each file>. A package is copied in as it was built. Move every file you added or changed there out of that folder, put the default branch's copy back with the command beneath this message, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`,
@@ -2050,7 +2050,7 @@ body. **It is not part of the bundle** (`bundle-packaging.md` §4): it is the em
 document, and a copy of it inside the bundle would be a second, divergent statement of what was
 sent. The *Assemble the bundle* phase does not copy it in, and the manifest does not list it.
 
-It states only: which BRD this is; **how the customer gets the bundle**, shaped by the route just settled (`bundle-packaging.md` §4) — on the **repository** route, the repository to pull, by the address `Skill(skill: "workflows-core:origin-url", args: "<$SPECS_PATH's value>")` prints, never the one git does, since that can carry a credential — **and only where a stranger could open it**: it opens `https://` or `ssh://`, or reads `<user>@<host>:<path>`, and its host ends in a dot and letters alone, `github.com`. Anything else gives no address at all — `none`, `unknown`, a path, a `file:` address, `localhost`, a number, or an alias of the operator's own ssh configuration, `work` or `github.com-work`: the note then says *the specifications repository* and nothing of where it is, and the delivery-route item tells the operator so (*Next steps*) — the committed `bundle-<YYYYMMDD>/` directory by path, and the instruction to open the prompt file there and paste it; on the **archive** route, what is attached. This is the one document that names a delivery route, and the only one that may: it is written to a customer whose situation the operator knows, where the prompt is handed on to a reader the run cannot see (§5); which repositories, at which commits — one clause per repository, written ``the `<repo>` repository at commit `<commit>` ``, `<repo>` the repository's slug exactly as its baselines entry records it — never a path — and `<commit>` that entry's commit, whole or abbreviated to seven characters or more, which *Assemble the bundle* rule 9 pairs with the bundle's baselines (`bundle-packaging.md` §7.1, relation 3); **which
+It states only: which BRD this is; **how the customer gets the bundle**, shaped by the route just settled (`bundle-packaging.md` §4) — on the **repository** route, the repository to pull, by the address `Skill(skill: "workflows-core:origin-url", args: "<$SPECS_PATH's value>")` prints, never the one git does, since that can carry a credential — **and only where a stranger could open it**: it opens `https://` or `ssh://`, or reads `<user>@<host>:<path>`, and its host ends in a dot and letters alone, `github.com`. Anything else gives no address at all — `none`, `unknown`, a path, a `file:` address, `localhost`, a number, or an alias of the operator's own ssh configuration, `work` or `github.com-work`: the note then says *the specifications repository* and nothing of where it is, and the delivery-route item tells the operator so (*Next steps*) — the committed `bundle-<YYYYMMDD>/` directory by path, and the instruction to open the prompt file there and paste it; on the **archive** route, that the package is attached, as *the attached archive* and by no file name, since the archive gets its name after this note is written. This is the one document that names a delivery route, and the only one that may: it is written to a customer whose situation the operator knows, where the prompt is handed on to a reader the run cannot see (§5); which repositories, at which commits — one clause per repository, written ``the `<repo>` repository at commit `<commit>` ``, `<repo>` the repository's slug exactly as its baselines entry records it — never a path — and `<commit>` that entry's commit, whole or abbreviated to seven characters or more, which *Assemble the bundle* rule 9 pairs with the bundle's baselines (`bundle-packaging.md` §7.1, relation 3); **which
 file is the prompt** — the one file to paste, by the name it carries in the bundle,
 `<BRD-KEY>-customer-review-prompt-<YYYYMMDD>.md`; **which file comes back** — the one file to send,
 named exactly as part 10 of the prompt names it, and, on the **repository** route, where it goes: committed into the folder that holds `bundle-<YYYYMMDD>/`, under exactly that name, on a branch of the customer's own with a pull request against the default branch, changing nothing else — a correction the customer wants made to the package goes in the review's section 12, never into the bundle — or, where they cannot push, sent back instead (`bundle-packaging.md` §5, *The review comes back the way the bundle went out*); any prerequisite whose decisions are still provisional and that positions and assumptions resting on
@@ -2183,12 +2183,13 @@ call printed, which are the same.
 
 **Where `pointers` holds a path, nothing was copied either**: that file is git-lfs's pointer here, a few lines of text in
 the file's place, and no package sends one. Print
-`BRD_PACKAGE_LFS_POINTER: <each path> holds a git-lfs pointer in this checkout and not the file itself, which this clone never fetched. Fetch it with the command beneath this message, after installing git-lfs where git does not know that command — or, on a specs tree that is no git repository, put the file itself there by hand`,
-ending `. Nothing was sent.`, beneath it `git -C "<SPECS_PATH>" lfs pull`, and ask, a free-text answer read onto one of the two or
+`BRD_PACKAGE_LFS_POINTER: <each path> holds a git-lfs pointer in this checkout and not the file itself, which this clone never fetched. Fetch it with the two commands beneath this message, after installing git-lfs where git does not know them — or, on a specs tree that is no git repository, put the file itself there by hand`,
+ending `. Nothing was sent.`, beneath it, each on a line of its own, `git -C "<SPECS_PATH>" lfs install --local`, which sets
+git-lfs up in that repository alone, and `git -C "<SPECS_PATH>" lfs pull`, and ask, a free-text answer read onto one of the two or
 asked again:
 
 ```
-choices: ["It has run — look again (Recommended)", "Stop — build no package"]
+choices: ["Both have run — look again (Recommended)", "Stop — build no package"]
 ```
 
 The first makes the call again; the second stops the run.
@@ -2644,8 +2645,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<Y
 It holds the files rule 9 wrote to the set file and nothing else, whatever has come to stand in the folder since, and
 no name in it reaches a shell. `archive` is the path it was written to — the next free name where that one is taken —
 and `files` how many it holds. The run makes it, and prints no command for the operator to make it with, since one
-run later would pack whatever the folder holds by then. No step commits it. Where the call exits other than 0,
-none was made: the item says so, with the first line of its stderr, and that nothing is to be sent.
+run later would pack whatever the folder holds by then. No step commits it, and a hidden `.part` file beside it is
+what a killed call left, which nothing sends. Where the call exits other than 0, none was made. Print the first line of
+its stderr and ask, a free-text answer read onto one of the two or asked again:
+
+```
+choices: ["It is put right — make the archive again (Recommended)", "Go on without it — nothing can be sent yet"]
+```
+
+The first makes the call again. On the second the delivery-route item says that none was made, why, and that nothing is
+to be sent.
 
 **The committed copy is the permanent record of exactly what was sent.** It is what makes the
 byte-identical property behind the one-new-file rule checkable months later: when a returned review
@@ -2772,7 +2781,8 @@ below asks whether to send the note, so the operator reads both before answering
 The item states the route the *Render the delivery note* phase settled and why; where the note gives
 no address for the specs repository, that it gives none, why — *its origin is a path, or a name, that only this machine
 knows*, or *its origin could not be read* — and that the operator tells the customer where to pull it from; on the archive
-route, the archive *Assemble the bundle*'s `pack` call made, by its absolute path, and how many files it holds; on the repository route,
+route, the archive *Assemble the bundle*'s `pack` call made, by its absolute path, and how many files it holds, and, where a name in it holds a `\`, `:`, `?`, `*`,
+`"`, `<`, `>` or `|`, that Windows cannot unpack that file, naming it; on the repository route,
 that no archive was made because the customer pulls the committed bundle — so its
 absence is never read as a step that failed — and the
 condition the *Handoff* phase settled — the branch and the pull request whose merge the note waits

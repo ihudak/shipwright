@@ -46,7 +46,8 @@ files are those sets --set wrote down. Anything else the folder holds is printed
 out, and nothing is written.
 
 pack: the archive of those same files, each under the folder's own name, whatever else the folder holds. An archive of
-that name is never written over: the next free -<n> is taken. Prints {"archive", "files"}. In declare and pack alike a
+that name is never written over: the next free -<n> is taken. It is written to a hidden .part file beside and takes its
+name whole, so a killed run leaves none under it, only the .part file. Prints {"archive", "files"}. In declare and pack alike a
 file that is gone, or is not the one the set check read, is refused (exit 2), and nothing is left behind.
 
 landed: the latest bundle-<YYYYMMDD> that --ref holds under a prerequisite's <folder>, and how the checkout's copy
@@ -199,6 +200,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import stat
 import subprocess
 import sys
@@ -1869,9 +1871,13 @@ def _set_of(kept):
     """{name: digest} of the package's files, as sets --set wrote them down."""
     try:
         with open(kept, encoding="utf-8") as fh:
-            return dict(json.load(fh)["files"])
+            files = dict(json.load(fh)["files"])
     except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as e:
         raise Refused("cannot read the package's list of files " + kept + ": " + e.__class__.__name__)
+    for n in files:
+        if n in ("", ".", "..") or n != os.path.basename(n):
+            raise Refused("the package's list of files %s names %r, which is no file of the bundle's own folder" % (kept, n))
+    return files
 
 
 def _package(bundle, kept):
@@ -1900,32 +1906,37 @@ def pack(bundle, kept, out):
     folder name, and nothing else <bundle> holds. The bytes put in are the ones held to the list. An archive already at
     <out> is never written over: the next free -<n> is taken. Nothing is left behind where a file is refused."""
     files = _set_of(kept)
-    top, (stem, ext), n = os.path.basename(os.path.abspath(bundle)), os.path.splitext(os.path.abspath(out)), 1
-    path = stem + ext
-    while True:
-        try:
-            fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o644)
-            break
-        except FileExistsError:
+    out, n = os.path.abspath(out), 1
+    top, (stem, ext), path = os.path.basename(os.path.abspath(bundle)), os.path.splitext(out), out
+    try:
+        fd, part = tempfile.mkstemp(prefix=".", suffix=".part", dir=os.path.dirname(out))
+    except OSError as e:
+        raise Refused("cannot write beside " + out + ": " + e.__class__.__name__)
+    try:
+        with os.fdopen(fd, "w+b") as raw:
+            with zipfile.ZipFile(raw, "w") as z:
+                for name, digest in sorted(files.items()):
+                    full = os.path.join(bundle, name)
+                    try:
+                        with open(full, "rb") as fh:
+                            data = None if os.path.islink(full) else fh.read()
+                    except OSError:
+                        data = None
+                    _held_to(name, None if data is None else hashlib.sha256(data).hexdigest(), digest, bundle)
+                    info = zipfile.ZipInfo(top + "/" + name, max(time.localtime(os.stat(full).st_mtime)[:6], (1980, 1, 1, 0, 0, 0)))
+                    info.external_attr = 0o644 << 16
+                    # a picture is compressed already, and deflating it again only takes time
+                    info.compress_type = zipfile.ZIP_DEFLATED if name.lower().endswith(DOC_EXT + (".svg", ".bmp")) else zipfile.ZIP_STORED
+                    z.writestr(info, data)
+            raw.flush()
+            os.fsync(raw.fileno())
+        os.chmod(part, 0o644)
+        while os.path.lexists(path):
             n += 1
             path = "%s-%d%s" % (stem, n, ext)
-        except OSError as e:
-            raise Refused("cannot write " + path + ": " + e.__class__.__name__)
-    try:
-        with os.fdopen(fd, "w+b") as raw, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as z:
-            for name, digest in sorted(files.items()):
-                full = os.path.join(bundle, name)
-                try:
-                    with open(full, "rb") as fh:
-                        data = None if os.path.islink(full) else fh.read()
-                except OSError:
-                    data = None
-                _held_to(name, None if data is None else hashlib.sha256(data).hexdigest(), digest, bundle)
-                info = zipfile.ZipInfo(top + "/" + name, max(time.localtime(os.stat(full).st_mtime)[:6], (1980, 1, 1, 0, 0, 0)))
-                info.external_attr, info.compress_type = 0o644 << 16, zipfile.ZIP_DEFLATED
-                z.writestr(info, data)
+        os.rename(part, path)  # the archive takes its name whole, so a run cut off leaves none under it
     except BaseException as e:
-        os.unlink(path)
+        os.unlink(part)
         if isinstance(e, OSError):
             raise Refused("cannot write " + path + ": " + e.__class__.__name__)
         raise
@@ -2856,6 +2867,23 @@ def _from_record(path):
 
 
 
+# pack in a process of its own, killed as it takes its second file
+KILLED_PACK = """
+import importlib.util, os, signal, sys
+spec = importlib.util.spec_from_file_location("scan", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+seen, held_to = [], m._held_to
+def second(*a):
+    seen.append(a)
+    if len(seen) == 2:
+        os.kill(os.getpid(), signal.SIGKILL)
+    held_to(*a)
+m._held_to = second
+m.pack(*sys.argv[2:])
+"""
+
+
 def place_selftest(check):
     """place and declare: the bundle's copies and their names, read from the tree and copied by this script, every
     name handed over as data -- never a shell word (FOLDER-NAME-CLASS (1))."""
@@ -3066,6 +3094,20 @@ def place_selftest(check):
             first = fh.read()
         check("pack: an archive already there is not written over; the next free name is taken",
               where.endswith("K-1-bundle-20261127-2.zip") and first == b"an earlier one")
+        killed = os.path.join(slice_, "K-1-killed.zip")
+        done = subprocess.run([sys.executable, "-I", "-B", "-c", KILLED_PACK, os.path.abspath(__file__), work, kept, killed],
+                              capture_output=True)
+        check("pack: a run killed part-way leaves nothing under the archive's name (%r)" % (done.stderr[-200:],),
+              done.returncode == -signal.SIGKILL and not os.path.lexists(killed))
+        with open(kept, encoding="utf-8") as fh:
+            whole = fh.read()
+        with open(kept, "w", encoding="utf-8") as fh:
+            json.dump({"files": dict(held, **{"../BRD.md": "0" * 64})}, fh)
+        code, _, err = call(["pack", work, "--set", kept, "--out", os.path.join(slice_, "K-1-climb.zip")])
+        check("pack: a list naming anything but a file of the folder is refused (exit 2) (%r)" % (err,),
+              code == 2 and "list of files" in err and not os.path.exists(os.path.join(slice_, "K-1-climb.zip")))
+        with open(kept, "w", encoding="utf-8") as fh:
+            fh.write(whole)
         put(os.path.join(work, "K-1-it's.md"), b"edited since\n")
         zips = sorted(n for n in os.listdir(slice_) if n.endswith(".zip"))
         code, _, err = call(["pack", work, "--set", kept, "--out", os.path.join(slice_, "K-1-bundle-20261127.zip")])

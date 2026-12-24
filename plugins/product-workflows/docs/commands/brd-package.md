@@ -475,7 +475,8 @@ mark on it.
   holding a space, `$(`, a backtick, a quote or a leading `-` is copied, staged and committed as it
   stands. Every copy and every name is decided before anything is copied, so the names the prompt
   carries are the ones the bundle gets. A git-lfs pointer standing where the file itself was never fetched is not
-  copied: the run names it with `BRD_PACKAGE_LFS_POINTER` and `git lfs pull`, and looks again once you have run it. Among the captured files, a name that is not a printable
+  copied: the run names it with `BRD_PACKAGE_LFS_POINTER` and the two commands that fetch it, `git lfs install --local`, which
+  sets git-lfs up in that repository alone, and `git lfs pull`, and looks again once you have run them. Among the captured files, a name that is not a printable
   value — one holding a control character such as a line feed — a symbolic link, an entry that is
   neither a file nor a folder (a FIFO, a socket), a file that cannot be read and a folder that cannot
   be listed or entered stop the run with `BRD_PACKAGE_NAME_REFUSED`, naming each by its position in
