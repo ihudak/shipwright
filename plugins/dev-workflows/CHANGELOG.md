@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.82.0] — 2026-12-24
 
-With `workflows-core` 1.151.1; nothing breaks where one side lags. Known defects, batch K10. **No command was run live.** What each test tool prints was measured with the tool itself, and the scripts and commands were run in throwaway repositories.
+With `workflows-core` 1.150.1; nothing breaks where one side lags. Known defects, batch K10. **No command was run live.** What each test tool prints was measured with the tool itself, and the scripts and commands were run in throwaway repositories.
 
 ### Changed
 

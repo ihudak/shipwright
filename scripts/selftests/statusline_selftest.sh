@@ -178,7 +178,7 @@ render_id() {
   [ "$setup" = none ] || "$setup" "$h" "$r"
   for v in $ID_VARS; do u="$u -u $v"; done
   RAW=$(printf '%s' "$PLAIN" | env $u PATH="$work/idbin:$work/bin:$PATH" HOME="$h" \
-        WORKFLOWS_STATUSLINE_TEST_ROOT="$r" "$@" bash "$SCRIPT" 2>"$h/stderr" | head -n 1)
+        WORKFLOWS_STATUSLINE_TEST_ROOT="$r" "$@" bash "$SCRIPT" 2>"$h/stderr" | sed -n 1p)
   OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr"); rm -rf "$h" "$r"
 }
 # idr: render_id, then the stderr check every identity case carries

@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.151.1] — 2026-12-24
+## [1.150.1] — 2026-12-24
 
-With `dev-workflows` 4.82.0, `product-workflows` 3.114.2 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
+With `dev-workflows` 4.82.0, `product-workflows` 3.114.1 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
 
 ### Fixed
 
