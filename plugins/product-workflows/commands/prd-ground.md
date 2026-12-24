@@ -1509,6 +1509,18 @@ the list holds it, say so and leave it for the operator to remove by hand):
      prerequisite's default state — grounding is what tells the operator when a decision is about
      to move the ground it is standing on, so it is stated even when obvious.
 
+   **Where one is frozen, read too what says that the delivery side has since left its requirement
+   unbuilt**, each as landed and with no `Landed copy:` line: the prerequisite's `brd-link.md`, for the
+   `[BR#n]`s its `claims:` names; the `coverage-ledger.md` of the parent folder above it, for the
+   disposition of each it does not; and the prerequisite's own `coverage-ledger.md`, for each row that reads
+   `rejected` or `deferred-to` while no `[CD#n]` of its register drops the requirement or puts it off. Two
+   routes lead there. A parent walked again after a revised document can reject or put off a requirement this
+   prerequisite had decided on, whose own ledger and register then keep what they held
+   (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2, the third route). And a review taken in
+   with `--sent` can freeze a customer's decision on a row the prerequisite had not allocated yet, which its
+   own walk then rejects or puts off.
+   One that cannot be read says nothing, and Phase 6 goes by the register alone.
+
 No declared prerequisite but this slice's own key, or none at all → `prerequisites: none declared`. Hold this block, and each
 prerequisite's report above, for the final report; Phase 6 also uses it to decide which findings get
 `horizon: will-change`, and Phase 10 to decide whether its offer names deciding a prerequisite
@@ -2584,7 +2596,16 @@ nothing**, since nothing is built from it; what the same decision keeps or choos
 as any other. **Nor does another decision taken only on what they dropped or put off**: one taken on at least
 one requirement, by the headings, in that prerequisite's round records, of the question it answers and of
 each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
-`[CD#n]` of that register drops or puts off by its `statement` — save a `[CD#n]` that still reads `decided` beside a drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and save a `[VD#n]` decided again since, a `Reopened` paragraph of it naming that `[CD#n]`. Each of those is judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
+`[CD#n]` of that register drops or puts off by its `statement`, or the delivery side has left unbuilt (Phase 4
+step 3): the prerequisite's `claims:` no longer names it and the parent's ledger reads its row `rejected` or
+`deferred-to`; or, for a decision that answers no question of those round records, its record carrying no `round`, the
+prerequisite's own ledger reads the row so while no `[CD#n]` drops it or puts it off. Against that own ledger
+alone, one that answers a question is judged by what it says, since it was taken with that walk's word on file;
+what the parent's ledger leaves unbuilt determines nothing, whatever it answers. **Two exceptions hold against a customer's drop
+alone, never against what the delivery side left unbuilt**: a `[CD#n]` that still reads `decided` beside that
+drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and a
+`[VD#n]` decided again since, a `Reopened` paragraph of it naming the `[CD#n]` that drops it. Each of the two is
+judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is
@@ -2606,7 +2627,8 @@ change which findings Phase 7 verifies, and under which numbers (`workflows-core
 The record is `scratch/phase6.json`, named by fact `phase6` as a path relative to the run folder:
 one JSON object holding `generation`, a whole number counted from 1, `decisions` — for each prerequisite with a frozen decision, by key, every
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
-`interview/` (the round records that tell a torn write, Phase 4 step 3), each by its path relative
+`interview/` (the round records that tell a torn write, Phase 4 step 3), and the three that step reads for
+what is left unbuilt, each by its path relative
 to `$SPECS_PATH` and its blob — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>" 2>/dev/null`,
 the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- "<its path>"` — each file's name
 under `interview/` held first to `workflows-core:addressing` §2's class, checked as text for a `'`,
@@ -2667,7 +2689,7 @@ frozen yet, or one this run had nothing to declare against — because "every fi
 A finding already carrying `horizon: will-change` from an earlier run keeps it
 unless the naming decision itself has since shipped (superseded by a later finding, per §3), or was
 taken, whatever its `status` reads now, only on what the prerequisite's customer has since dropped or
-put off (above): nothing will be built from it, so the finding is judged again against the other frozen
+put off, or its delivery side left unbuilt (above): nothing will be built from it, so the finding is judged again against the other frozen
 decisions, and moves to `current` where none of them determines it.
 `will-change` findings are never silently reverted to `current`: the Final report names each one moved.
 
@@ -3239,7 +3261,7 @@ report — and *The record*'s report parts, from which the Final report prints, 
 writing it** (`workflows-core:grounding-format` §2.3). On `route: brd` every grounding file this
 phase writes — `grounding/code-grounding.md`, `grounding/design-grounding.md`,
 `grounding/baselines.md` — goes to the customer in the review bundle as written, and
-`/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save a model id, a bare `D<n>`, an agent's filename or a path variable in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, a home folder's path the customer's code names, and a route or a path through a `references/`
+`/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save a model id, a bare `D<n>`, an agent's filename, a path variable or a `§` in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, a home folder's path the customer's code names, and a route or a path through a `references/`
 directory that its scanner cannot tell from the plugin's own, which it puts to the operator to rule
 on (`bundle-packaging.md` §6.3) — days after this run, where the only repair is a hand edit. So, on both routes — the idea route bundles nothing,
 but the same agents write both:
@@ -3320,11 +3342,11 @@ but the same agents write both:
    report — on `route: brd` as one `/product-workflows:brd-package` will stop on or put to the
    operator to rule on, as `bundle-packaging.md` §6.3 decides: a model id, a bare `D<n>` or an
    agent's filename in a block's `claim`, an evidence entry's `path` or what a block quotes beside
-   where it comes from, a path variable in that `claim`, in a value quoted from a file of theirs or
+   where it comes from, a path variable or a `§` in that `claim`, in a value quoted from a file of theirs or
    as the pattern a command searched for, a model's name and version in words, `Claude Opus 4.6`, a
    home folder's path the customer's code names, and a route or a path through a `references/`
    directory that the package's scanner cannot tell from the plugin's own, go to that ruling, and any
-   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file or a `$DOCS_PATH` that the customer's material names and that stands loose in a sentence
+   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file, a `$DOCS_PATH` or the `§` of a law that the customer's material names and that stands loose in a sentence
    of this run's own is rewritten to quote it beside the requirement id or the path it comes from,
    as point 1 says, never removed; one that records what a run of the operator's ran on is reworded
    out. Record every rewrite for the Final report, by finding id, or
@@ -4327,7 +4349,7 @@ with its successor's id and both horizons — or, for a design finding no frame 
 successor and the horizon it would have written — and every `--no-code` horizon it did not move; every reworded claim (Phase 3), with each finding Phase 8
 superseded for it and the one that answers it now, or, where this run made none, the repository that
 owes one, that a decision resting on it waits, and the run that brings it, `/product-workflows:prd-ground
-<KEY> --repos <that repository>` — and, where any claim was reworded, that `/product-workflows:brd-interview <KEY>`
+<KEY> --repos <that repository>` — and, where any claim was reworded, each live `[DG#n]` on it that no rule of Phase 8 retired, as on a `--no-design` run, by its id and its frame set: it answers the old wording until `/product-workflows:prd-ground <KEY>`, without that flag, grounds the set again; and that `/product-workflows:brd-interview <KEY>`
 decides whether a decision resting on it is put again;
 every earlier baseline finding Phase 8 superseded, with the fresh one that replaced it, and any
 earlier `baselines.md` entry that named no id, or an id no block carries;

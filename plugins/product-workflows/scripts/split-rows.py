@@ -13,7 +13,7 @@
                                                              (the map, one JSON object, on standard input)
   split-rows.py check --brd <BRD-dir> --key <BRD-KEY>
   split-rows.py reworded --was <inventory> --now <inventory>
-  split-rows.py holds --child <dir> --key <CHILD-KEY> [--specs <specs root> [--ref <ref>] [--out <file>]]
+  split-rows.py holds --child <dir> --key <CHILD-KEY> [--specs <specs root> [--no-git | [--ref <ref>] [--out <file>]]]
   split-rows.py --selftest
 
 A BRD folder's files are <dir>/brd-link.md (a slice's only), <dir>/brd/brd-inventory.md and
@@ -81,8 +81,8 @@ already claimed.
 reconcile: brings a standing slice's three files into step with the parent's ledger, as /brd-split
 Phase 4 Step 3 does: its claims become exactly the ids the parent's ledger reads covered-by: <the
 slice's key> for, whole value. Where the claims list, the inventory's ids and that set already agree,
-no claimed row is reworded in the parent's inventory, and the slice's source: names the document the
-parent's document: does, nothing is written. Every refusal is made,
+no claimed row is reworded in the parent's inventory, the slice's notes are the parent's by seed's test, and
+its source: names the document the parent's document: does, nothing is written. Every refusal is made,
 over all three files and both of the parent's, before anything is written. Otherwise, in this order:
 the slice's ledger gains a new unallocated row for each claim it holds no row for -- a row it already
 holds for a claim, whatever it reads, is left as it stands, save the text and defects cells of a
@@ -97,8 +97,9 @@ keep their ids and it holds a line after its table that is no note, and its sour
 as seed writes it, where it names another document, was and now both printed as source; then the
 claims list is written whole. The ledger goes first so that no state an interruption leaves holds a claim with no
 ledger row, nor a withdrawn claim whose row still reads unallocated once the claim is gone. Prints
-{"written", "added", "withdrawn", "reworded", "source", "seeded", "orphaned", "left_standing",
-"conflicts", "claims"}: left_standing names each added claim whose row already read a terminal disposition, and conflicts each
+{"written", "added", "withdrawn", "reworded", "renoted", "source", "seeded", "orphaned", "left_standing",
+"conflicts", "claims"}: renoted is true where the parent gained or lost a note of the slice's rows, and false
+where a line somebody wrote stands after the slice's table, since notes that alone differ are then left; left_standing names each added claim whose row already read a terminal disposition, and conflicts each
 claim whose own row reads covered-by -- the two ledgers disagreeing about who owns it, which only the
 operator can settle; both are reported whether or not anything was written.
 
@@ -148,8 +149,8 @@ taken -- and holds counts such a file as held. default is "read", "unread" where
 commit here or git could not read it, and null without --ref; uncommitted names each file among those, relative to <dir>, whose copy
 HEAD does not hold as it stands -- untracked, ignored, staged or changed since; named_by names each
 brd-link.md, decisions.md and brd/brd-defect-log.md under <specs root>/specifications/, outside <dir>,
-that names the slice's key, relative to <specs root>. Without --specs, for a tree that is no git
-repository, git is false, and ahead, uncommitted and named_by are empty. A character of a name that does not print is
+that names the slice's key, relative to <specs root>. --no-git, for a tree that is no git repository, reads
+no git: git is false, and ahead and uncommitted are empty. Without --specs, so is named_by. A character of a name that does not print is
 written as its \\u escape. --out appends to a file, each relative to <specs root> and ended by a NUL
 byte, every path under <dir> that HEAD or the index holds: the workflows-core:phase-handoff
 reference's deliverable_paths_file, so no name is typed into a command. git is read by the inert read
@@ -825,9 +826,16 @@ def reconcile(parent_dir, child_dir, key, parent_key):
     conflicts = [{"id": r, "disposition": cled.value(r, "disposition")} for r in target
                  if r in cled.by_id and kind_of(cled.value(r, "disposition")) == "covered-by"]
     reworded, source = _reworded(cinv, pinv, target), _source_change(cinv, pinv)
-    out = {"written": False, "added": [], "withdrawn": [], "reworded": reworded, "source": _source_shown(source), "seeded": [],
-           "orphaned": [], "left_standing": [], "conflicts": conflicts, "claims": len(target)}
-    if tset == hset == iset and not reworded and not source:
+    tail = cinv.lines[cinv.end:]
+    rest = [c for c, _ in tail if c.strip()]
+    notes = _notes_lines(pinv, target)
+    # its notes alone differ: never where a line somebody wrote stands among them
+    renoted = notes != rest[1:] and (not rest or rest[0].rstrip() == "## Inventory notes"
+                                     and all(RESTATES_RE.fullmatch(c) for c in rest[1:]))
+    out = {"written": False, "added": [], "withdrawn": [], "reworded": reworded, "renoted": renoted,
+           "source": _source_shown(source), "seeded": [], "orphaned": [], "left_standing": [], "conflicts": conflicts,
+           "claims": len(target)}
+    if tset == hset == iset and not (reworded or source or renoted):
         return out
     missing = sorted((r for r in target if r not in cinv.by_id and r not in pinv.by_id), key=_num)
     if missing:
@@ -874,10 +882,8 @@ def reconcile(parent_dir, child_dir, key, parent_key):
         led_lines = led_lines[:first] + body + led_lines[cled.end:]
     # the inventory: the claimed rows, in id order, and their notes
     ieol = cinv.eol()
-    tail = cinv.lines[cinv.end:]
-    rest = [c for c, _ in tail if c.strip()]
     inv_rows = [(c, ieol) for c in _inventory_rows(cinv, target, pinv, stale)]
-    notes = _notes_section(_notes_lines(pinv, target), ieol)
+    notes = _notes_section(notes, ieol)
     if rest and (rest[0].rstrip() != "## Inventory notes"
                  or any(not (RESTATES_RE.fullmatch(c) or re.fullmatch(r"- \[BR#[1-9][0-9]*\] — .*", c))
                         for c in rest[1:])):
@@ -1166,20 +1172,22 @@ def _tracked(specs, child, ref=None):
     return set(head), index, changed, ahead
 
 
-def holds(child_dir, key, specs=None, out_path=None, ref=None):
+def holds(child_dir, key, specs=None, out_path=None, ref=None, git=True):
     _key(key, "the slice's key")
-    if specs is None and (out_path is not None or ref is not None):
-        raise InputRefused("--out and --ref speak of the specs repository: give --specs")
+    if (specs is None or not git) and (out_path is not None or ref is not None):
+        raise InputRefused("--out and --ref speak of the specs repository: give --specs, without --no-git")
+    if specs is None and not git:
+        raise InputRefused("--no-git speaks of the specs tree: give --specs")
     if ref is not None and (not ref or ref.startswith("-")):
         raise InputRefused("--ref %s names no ref" % json.dumps(ref))
     if not os.path.isdir(child_dir):
         raise Refused("the slice's folder does not exist")
     here = _files_under(child_dir)
     session = [f for f in here if f.startswith("dev-workflows/")]
-    out = {"git": specs is not None, "default": None, "holds": [], "session": {"files": len(session), "uncommitted": 0},
+    out = {"git": specs is not None and git, "default": None, "holds": [], "session": {"files": len(session), "uncommitted": 0},
            "ahead": [], "uncommitted": [], "named_by": []}
     ahead = set()
-    if specs is not None:
+    if out["git"]:
         head, index, changed, theirs = _tracked(specs, child_dir, ref)
         top = os.path.relpath(os.path.realpath(child_dir), os.path.realpath(specs)).replace(os.sep, "/") + "/"
         lost = [f for f in here if f not in OWN_FILES and (top + f not in head or top + f in changed)]
@@ -1188,6 +1196,7 @@ def holds(child_dir, key, specs=None, out_path=None, ref=None):
         out["session"]["uncommitted"] = len(set(lost) & set(session))
         out["ahead"] = [_shown(f) for f in sorted(ahead)]
         out["uncommitted"] = [_shown(f) for f in lost if f not in session]
+    if specs is not None:
         out["named_by"] = [_shown(p) for p in _naming(specs, child_dir, key)]
     count = {}
     for f in set(here) | ahead:
@@ -1868,6 +1877,37 @@ def case_a_reworded_row_beside_added_and_withdrawn_ones_and_a_hand_note(tmp):
     assert _get(cinv).endswith("- [BR#4] — restates [BR#1]\n\nA hand note.\n") and "every paid invoice" in _get(cinv)
 
 
+def case_reconcile_takes_a_note_the_parent_gained_or_lost_and_nothing_else(tmp):
+    p = _parent(tmp, ROWS, notes=NOTES[1:2])
+    c = _child(tmp, p, ["[BR#1]", "[BR#3]", "[BR#4]", "[BR#5]"])
+    disposition(os.path.join(p, "coverage-ledger.md"), dict.fromkeys(("[BR#1]", "[BR#3]", "[BR#4]", "[BR#5]"), "covered-by: K-1-01"))
+    pinv, cinv = (os.path.join(d, "brd", "brd-inventory.md") for d in (p, c))
+    led, link, bare = _get(os.path.join(c, "coverage-ledger.md")), _get(os.path.join(c, "brd-link.md")), _get(cinv)
+    got = reconcile(p, c, "K-1-01", "K-1")
+    assert got["written"] is False and got["renoted"] is False, got
+    _put(pinv, _get(pinv) + NOTES[2] + "\n")  # gained: the rows stand as they were
+    got = reconcile(p, c, "K-1-01", "K-1")
+    assert got["written"] and got["renoted"] and not (got["added"] or got["reworded"] or got["withdrawn"] or got["source"]), got
+    assert _get(cinv) == bare + NOTES[2] + "\n", _get(cinv)
+    assert _get(os.path.join(c, "coverage-ledger.md")) == led and _get(os.path.join(c, "brd-link.md")) == link
+    assert reconcile(p, c, "K-1-01", "K-1")["written"] is False
+    _put(pinv, _get(pinv).split("\n## Inventory notes")[0])  # lost, every one of them
+    assert reconcile(p, c, "K-1-01", "K-1")["renoted"] and "Inventory notes" not in _get(cinv) and bare.startswith(_get(cinv))
+    _put(pinv, _get(pinv) + "\n## Inventory notes\n\n" + NOTES[1] + "\n")  # the first one, where the slice held none
+    assert reconcile(p, c, "K-1-01", "K-1")["renoted"] and _get(cinv) == bare
+    _put(pinv, _get(pinv).split("\n## Inventory notes")[0])
+    assert reconcile(p, c, "K-1-01", "K-1")["renoted"] and "Inventory notes" not in _get(cinv)
+    # a line somebody wrote there is left, whatever the parent's notes say
+    for own in ("\nA hand note.\n", "\n## Inventory notes\n\n- [BR#3] — ask Ana about the date\n"):
+        _put(cinv, bare.split("\n## Inventory notes")[0] + own)
+        before = _get(cinv)
+        assert reconcile(p, c, "K-1-01", "K-1")["written"] is False
+        _put(pinv, _get(pinv).split("\n## Inventory notes")[0] + "\n## Inventory notes\n\n" + NOTES[1] + "\n")
+        got = reconcile(p, c, "K-1-01", "K-1")
+        assert got["written"] is False and got["renoted"] is False and _get(cinv) == before, (got, _get(cinv))
+        _put(pinv, _get(pinv).split("\n## Inventory notes")[0])
+
+
 def case_check_names_each_inventory_row_the_ledger_lacks(tmp):
     p = _parent(tmp, ROWS)
     pled = os.path.join(p, "coverage-ledger.md")
@@ -1913,6 +1953,16 @@ def case_holds_lists_what_a_removal_takes_and_declares_what_git_tracks(tmp):
     code, out, err = _main_with(argv)
     assert code == 0 and json.loads(out) == {"git": False, "default": None, "holds": [], "session": {
         "files": 0, "uncommitted": 0}, "ahead": [], "uncommitted": [], "named_by": []}, (code, out, err)
+    # a tree that is no git repository: what names the slice is read off the disk all the same, and git never
+    _put(os.path.join(p, "PRD-K-1-09-z", "decisions.md"), "Applied from K-1-01 [VD#4] on 2026-12-01.\n")
+    code, out, err = _main_with(argv + ["--specs", specs, "--no-git"])
+    assert code == 0 and json.loads(out) == {"git": False, "default": None, "holds": [], "session": {
+        "files": 0, "uncommitted": 0}, "ahead": [], "uncommitted": [],
+        "named_by": ["specifications/BRD-K-1-x/PRD-K-1-09-z/decisions.md"]}, (code, out, err)
+    assert _main_with(argv + ["--no-git"])[0] == 3, "--no-git speaks of the specs tree: it needs --specs"
+    assert _main_with(argv + ["--specs", specs, "--no-git", "--ref", "main"])[0] == 3
+    os.remove(os.path.join(p, "PRD-K-1-09-z", "decisions.md"))
+    os.rmdir(os.path.join(p, "PRD-K-1-09-z"))
     _put(os.path.join(c, "dev-workflows", "cost", "a.md"), "x")
     _put(os.path.join(c, "implementation.md"), "x")
     _put(os.path.join(c, "grounding", "code-grounding.md"), "x")
@@ -2136,6 +2186,7 @@ def main(argv):
     h.add_argument("--child", required=True)
     h.add_argument("--key", required=True)
     h.add_argument("--specs")
+    h.add_argument("--no-git", action="store_true")
     h.add_argument("--ref")
     h.add_argument("--out")
     try:
@@ -2163,7 +2214,7 @@ def main(argv):
         elif args.command == "reworded":
             result = reworded(args.was, args.now)
         elif args.command == "holds":
-            result = holds(args.child, args.key, args.specs, args.out, args.ref)
+            result = holds(args.child, args.key, args.specs, args.out, args.ref, not args.no_git)
         else:
             result = check(args.brd, args.key)
         print(json.dumps(result, ensure_ascii=False))

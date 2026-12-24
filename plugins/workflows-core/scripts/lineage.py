@@ -4550,6 +4550,10 @@ def test_inventory_rows():
     _check("inventory row changed", r == {"added": [], "changed": ["[BR#2]"], "withdrawn": []}, str(r))
     fm = INVENTORY.replace('  - "[BR#1]"\n', '  - "[BR#1]"\n  - "[BR#2]"\n')
     _check("inventory frontmatter not a move", compare("inventory", INVENTORY, fm) == {"added": [], "changed": [], "withdrawn": []})
+    noted = INVENTORY + "\n## Inventory notes\n\n- [BR#2] — restates [BR#1]\n"
+    _check("inventory notes not a move", all(compare("inventory", a, b) == {"added": [], "changed": [], "withdrawn": []}
+                                             for a, b in ((INVENTORY, noted), (noted, noted + "- [BR#1] — restates [BR#2]\n"),
+                                                          (noted, INVENTORY))))
 
 
 def test_prd_behind_its_inventory():

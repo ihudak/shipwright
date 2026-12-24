@@ -466,7 +466,7 @@ naming decision ships, so a supersession alone observes nothing — every pass a
 moves writes one. A verifier's `contradict` on an on-file finding writes a successor carrying the
 superseded finding's own horizon, so it observes nothing either; and a run whose horizon pass moves
 an on-file finding's horizon supersedes it with a successor carrying the new one, which moves off
-`will-change` only where that pass saw the naming decision ship, or its customer drop or put off what it
+`will-change` only where that pass saw the naming decision ship, or its customer or the delivery side drop or put off what it
 would have built (`workflows-core:grounding-format` §5). So once every finding in the
 record's `evidence` is `SUPERSEDED`, each has a successor, and no successor is `will-change`,
 `commands/brd-interview.md` counts the record's question among those that make a new round askable

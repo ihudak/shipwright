@@ -103,8 +103,8 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   prerequisite contributes a `will-change` horizon only through its **frozen** decisions, and frozen
   is a field test rather than a judgement — `status: decided` in that BRD's own register, never a record
   that merely reads as settled. The part of one by which that BRD's customer drops or puts off a requirement changes
-  nothing here, since nothing is built from it, and nor does a decision taken only on such a requirement before they did: a
-  finding an earlier run marked `will-change` for it goes back to `current` on the next run. The register, and the round records that tell a torn write, are read
+  nothing here, since nothing is built from it, and nor does a decision taken only on such a requirement before they did, or on one your team has
+  since rejected or put off, in that BRD's walk or in its parent's: a finding an earlier run marked `will-change` for it goes back to `current` on the next run. The register, and the round records that tell a torn write, are read
   as the specs repo's default branch holds them, with a `Landed copy:` line for one your working tree
   holds differently or alone, so only a decision that has landed sets a horizon; on a specs tree that
   is no git repository the folder's files are read. A prerequisite declared while it is still in flight carries `open`
@@ -143,7 +143,9 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   subdirectory per set — images plus an index file naming what each frame depicts, which
   `design-grounder` refuses to run without, since a filename is not a reliable statement of what a
   frame shows. No **design/**
-  folder means the pass is skipped and the run says so. A set's folder name must be in the
+  folder means the pass is skipped and the run says so. A design finding on a requirement whose
+  wording has changed since stands as it was on such a run, and the report names it, with the run
+  that grounds its set again. A set's folder name must be in the
   folder-name class every folder name the family reads is held to — letters, digits and combining
   marks of any script and `. _ @ + -`, first a letter, a digit or `_`, no `..`: the run reads a set
   named outside it nowhere, and names it by its position in a listing of **design/**'s folders, with
@@ -464,7 +466,7 @@ failure: the run rewords it out before writing and the final report lists it.
 **The three grounding files are written for a reader with no plugin, and name nothing of your
 machine.** On the BRD route they go to the customer in the review bundle as written, and
 [`/brd-package`](brd-package.md) stops on any command, agent or skill name, section-sign reference,
-decision-row id or model id it finds in them, save a model id, or another name of the customer's that reads like one of this family's own, in the naming a finding quotes (below), a home folder's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
+decision-row id or model id it finds in them, save a model id, or another name or a section sign of the customer's that reads like one of this family's own, in what a finding quotes from them (below), a home folder's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
 what happened in plain words; nothing it writes names the model or the tier the corpus was ground at
 — that goes on its own line of the final report — or a directory of your machine: a command run
 against a repository names its checkout `"<repo>"`, and a path in your code repository is written
@@ -486,8 +488,9 @@ in a script, `/api/v1/…` — so the run leaves it alone; only the literal valu
 own paths marks a path as your machine's. A model your requirement, code, configuration or documents
 name counts as such naming too — `claude-sonnet-4-6` in a requirement or a configuration line — and
 is quoted as given, beside the requirement or the path it comes from; only a model your own tooling
-ran on — this run's, a pass's or a tool's — and the record of a tier are kept out. Where a plugin token — a section sign or a command name, say — sits inside such naming,
-the final report names it, because on the BRD route `/brd-package` will still stop on it — save a
+ran on — this run's, a pass's or a tool's — and the record of a tier are kept out. Where a plugin token — a command name, say — sits inside such naming,
+the final report names it, because on the BRD route `/brd-package` will still stop on it, and a section sign
+quoted from your requirement or a file of yours, which it puts to you to rule on — save a
 route that bears one of this family's one-word command names, `/ready`, and a path through a
 `references/` directory of yours, which it puts to you to rule on as your own: one after a folder of
 yours, `src/main/resources/references/…` — never after one of this family's plugin folders or a

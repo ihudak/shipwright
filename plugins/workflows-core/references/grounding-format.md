@@ -392,7 +392,7 @@ requirement asks for — and it stays all
 the same, since rewording it would break the record. The package's scan stops on such a token, save
 those it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
 §6.3): a model id, a bare `D<n>` or an agent's filename quoted where the record shows whose it is, a
-path variable quoted from a file of the customer's, in the `claim` or as the pattern a command
+path variable or a `§` quoted from a file of the customer's, in the `claim` or as the pattern a command
 searched for, never in an evidence `path`, a model's name and version in words, `Claude Opus 4.6`, a
 home folder's path their code names, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes
@@ -691,8 +691,9 @@ assumed. A `will-change` finding is not deleted once its prerequisite ships and 
 finding supersedes it (§3, `SUPERSEDED`) — at a *later* commit once the code has caught up, or at
 the same commit where a grounding run's horizon pass sees the naming decision ship. **A naming decision
 nobody builds is met as one that has shipped**: where the prerequisite's customer has since dropped or put
-off every requirement it was taken on, and neither they nor the team decided it with that word in view, it
-moves no code, the horizon pass supersedes the finding
+off every requirement it was taken on, and neither they nor the team decided it with that word in view, or
+where the delivery side has itself rejected them or put them off, on that prerequisite's ledger after the
+decision was taken or, having taken them off it, on its parent's, it moves no code, the horizon pass supersedes the finding
 with one that reads `current`, or that names another decision which does overturn it, and every rule of
 this route that waits for the decision to ship waits no longer. Where they want the requirement after
 all, a later pass sets `will-change` again.
