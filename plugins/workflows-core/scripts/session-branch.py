@@ -2997,14 +2997,6 @@ def git_bounded(root, seconds, *args, bring=False, settings=()):
     return _move_ended(root, args, before, r)
 
 
-def submodules_follow(root, seconds):
-    """What git's own pull does after its merge where submodule.recurse is set, and a merge does not: each submodule
-    brought to the commit HEAD now names, within <seconds>. That call's CompletedProcess; None where the setting is off."""
-    if config(root, "submodule.recurse", as_bool=True) != "true":
-        return None
-    return _git_bounded(root, max(0.0, seconds), "submodule", "update", "--recursive", "--checkout")
-
-
 def _pulled(root, seconds, name):
     """A fast-forward pull of origin's <name>, capped at <seconds> as one call: the fetch, then the merge, since `git pull`
     writes over a file the repository ignores without a word and takes no option that keeps it, where the merge refuses and
@@ -3020,8 +3012,8 @@ def _pulled(root, seconds, name):
         if r.returncode == 0:
             r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
                              "FETCH_HEAD" if ref == name else ref, settings=("-c", "merge.autoStash=false"))
-        if r.returncode == 0:
-            r = submodules_follow(root, until - time.monotonic()) or r
+        if r.returncode == 0 and config(root, "submodule.recurse", as_bool=True) == "true":  # as git pull does then
+            r = _git_bounded(root, max(0.0, until - time.monotonic()), "submodule", "update", "--recursive", "--checkout")
     except NotRun as e:
         raise NotRun(re.sub("^git (?:fetch|merge|submodule) ", "git pull ", str(e))) from None
     return r

@@ -229,7 +229,7 @@ T = {
     # this plugin does not push.
     "row.here": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed yet: <command>'s run in this session is still open on <branch>, so this run committed what changed since it started and moved nothing under that run; <the next push of <branch> this plugin makes, by that run or a later one, carries it | <branch> is yours to push, as the notice above said>, and that run's files are as they were in your working tree; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it",
     # An end whose commit is on HEAD's branch while another run of the session is open there, and which pushes nothing.
-    "row.beside": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed yet: <command>'s run in this session is still open on <branch>, so this run pulled and pushed nothing, since either can move the files under that run; the commit stays on local <branch> until the next push of <branch> this plugin makes, by that run or a later one; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it",
+    "row.beside": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed yet: <command>'s run in this session is still open on <branch>, so this run pulled and pushed nothing, since either can move the files under that run; <the commit stays on local <branch> until the next push of <branch> this plugin makes, by that run or a later one | the commit stays on local <branch>, and no run pushes it: origin refused pushes to <branch> on <date>, and the next end that commits there names what to run>; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it",
     # §6's push-rejected row for the session branch (§8.4); the conflict ending replaces "; a later run takes them
     # in and pushes".
     "row.session-rejected": "Specs repo: committed <sha7> (<N> files) on session/<identity> — push REJECTED: origin's session/<identity> has commits this clone lacks, pushed from another clone under the same identity; a later run takes them in and pushes",
@@ -782,14 +782,15 @@ PH_T = {
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
     "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
     "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to this clone's copy of origin's (<sha7>)",
-    "bc.submodules": "Branch check: a submodule could not follow that update (<git's first line>), so it shows as changed here: git -C \"$SPECS_PATH\" submodule update --recursive --checkout brings it up",
-    "bc.apart.midrun": "<branch> is checked out here, and it and origin's <branch> each hold commits the other lacks, so a push of this run's work would be refused.",
+    "bc.own.way": "it would write over <path list>",
+    "bc.submodules": "Branch check: that update names another commit of <path list>, a submodule each, which stays as it stands and so shows as changed here: git -C \"$SPECS_PATH\" submodule update --recursive --checkout brings it up, and writes over a file an ignore rule hides in it",
+    "bc.apart.midrun": "<branch> is checked out here, and <it and origin's <branch> each hold commits the other lacks | its fast-forward to origin's would write over <path list>>, so a push of this run's work would be refused.",
     "bc.apart": "<switched to <branch> | <branch> is checked out here>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ Lift the session files first (<the lift>), since git will not merge over them; the re-run puts them back.][ Before that merge: <the copies>.] Merge origin's in (<the merge>), settling any conflict and committing the merge.",
     "bc.apart.each": "each holds commits the other lacks",
     "bc.apart.capped": "the merge did not finish within 60 s",
     "bc.apart.dirty": "commit or remove what stands uncommitted at <path list>",
     "bc.apart.cause": "put right what stopped git here",
-    "bc.parted": "Branch check: your <branch> here and this clone's copy of origin's each hold commits the other lacks, and origin did not answer, so this run goes on from yours: merge origin's in before its handoff, whose push is refused otherwise",
+    "bc.parted": "Branch check: <your <branch> here and this clone's copy of origin's each hold commits the other lacks | your <branch> here is behind this clone's copy of origin's, and no fast-forward brought it up (<the reason>)>, and origin did not answer, so this run goes on from yours: merge origin's in before its handoff, whose push is refused otherwise",
     "bc.apart.unread": "look for a file an ignore rule hides, which it would write over without a word and which could not be read here (git -C \"$SPECS_PATH\" status --short --ignored)",
     "bc.unread": "<switched to <branch> | brought <branch> up to origin's>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
     # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place

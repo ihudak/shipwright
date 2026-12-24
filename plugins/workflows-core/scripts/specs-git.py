@@ -2362,7 +2362,8 @@ def _push_step(run, rec, commit, default, view):
     hook, pushed = (), False
     opened = _open_there(run, branch) if session is None and check["row"] in (None, "refused-before") else None
     if opened is not None:
-        return finish_end(run, "beside", _beside_line(run, rec, commit, opened), view, commit=commit, branch=branch)
+        return finish_end(run, "beside", _beside_line(run, rec, commit, opened, check["date"]), view, commit=commit,
+                          branch=branch)
     if check["row"] is None:
         p = push(specs, branch, check["set_upstream"])
         if p["outcome"] == "rejected" and session is None:
@@ -2408,12 +2409,15 @@ def _open_there(run, branch):
     return next((rec for _, rec in _beside(run, branch, top, time.time())), None)
 
 
-def _beside_line(run, rec, commit, opened):
+def _beside_line(run, rec, commit, opened, refused=None):
     """§6's *beside* row for the end's <commit>, which stays on local <branch> while the run <opened> is open there, with
-    the appends every row of a commit carries."""
+    the appends every row of a commit carries: what becomes of it, the next push, or none where origin refused the
+    branch on <refused>, a date."""
     lines, branch = run["lines"], commit["branch"]
     return (lines.fill("row.beside", {"<sha7>": commit["sha7"], "<N>": commit["files"], "<branch>": branch,
-                                      "<command>": opened.get("command"), "<keys>": open_run_keys(opened)})
+                                      "<command>": opened.get("command"), "<keys>": open_run_keys(opened),
+                                      "<date>": refused, lines.placeholder("row.beside", "<the commit stays"): (
+                                          1 if refused else 0)})
             + _kept_append(lines, commit.get(KEPT), branch) + _appends(lines, _append_facts(run["specs"], rec, branch)))
 
 

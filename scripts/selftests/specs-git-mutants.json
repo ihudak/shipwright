@@ -2467,8 +2467,8 @@
     "id": "hprep_hprep_rule4_reuses_own_suffix",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        for candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)",
-    "new": "        for candidate in ():",
+    "old": "        for k, candidate in enumerate(_rb_suffixes(host, root, name)):  # rule 4 reuses the run's own (R-P)",
+    "new": "        for k, candidate in ():",
     "fails": "hprep_rule4_reuses_own_suffix:"
   },
   {
@@ -5459,8 +5459,8 @@
     "id": "t_catch_up_submodule_behind",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            r = submodules_follow(root, until - time.monotonic()) or r",
-    "new": "            r = r",
+    "old": "        if r.returncode == 0 and config(root, \"submodule.recurse\", as_bool=True) == \"true\":  # as git pull does then",
+    "new": "        if False:",
     "fails": "t_catch_up_submodule:"
   },
   {
@@ -5891,24 +5891,24 @@
     "id": "bcheck_bc_own_submodule",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            left = ctx.sb.submodules_follow(ctx.root, until - time.monotonic())",
-    "new": "            left = None",
-    "fails": "bc_own_submodule: sub:"
+    "old": "    if ctx.sb.config(ctx.root, \"submodule.recurse\", as_bool=True) != \"true\":",
+    "new": "    if False:",
+    "fails": "bc_own_submodule: submodule.recurse not-set"
   },
   {
     "id": "bcheck_bc_own_submodule_said",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if ctx.behind:",
+    "old": "    if ctx.subs:",
     "new": "    if False:",
-    "fails": "bc_own_submodule: sub-broken:"
+    "fails": "bc_own_submodule: submodule.recurse set"
   },
   {
     "id": "hprep_free_beside_suffix",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        for candidate in _rb_suffixes(host, root, name):  # rule 4 reuses the run's own (R-P)",
-    "new": "        for candidate in _rb_suffixes(host, root, name) if ref is not None else ():",
+    "old": "        for k, candidate in enumerate(_rb_suffixes(host, root, name)):  # rule 4 reuses the run's own (R-P)",
+    "new": "        for k, candidate in enumerate(_rb_suffixes(host, root, name) if ref is not None else ()):",
     "fails": "hprep_free_beside_suffix: free"
   },
   {
@@ -5923,9 +5923,9 @@
     "id": "hprep_free_beside_suffix_gone",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                    and _rb_ref(host, root, candidate, remote, heads) is not None):",
-    "new": "                    ):",
-    "fails": "hprep_free_beside_suffix: one origin"
+    "old": "                if _rb_ref(host, root, candidate, remote, heads) is None:",
+    "new": "                if False:",
+    "fails": "hprep_free_beside_suffix: the same with"
   },
   {
     "id": "hact_free_beside_suffix",
@@ -5934,5 +5934,53 @@
     "old": "\"hand.substituted.open\" if ctx.free else \"hand.substituted\"",
     "new": "\"hand.substituted\"",
     "fails": "hact_free_beside_suffix:"
+  },
+  {
+    "id": "hprep_free_beside_suffix_elsewhere",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            elif not _rb_open(host, root, candidate, held, folder, remote, default_ref, heads):",
+    "new": "            elif False:",
+    "fails": "hprep_free_beside_suffix: another document's"
+  },
+  {
+    "id": "hprep_free_beside_suffix_deleted",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if remote != \"origin\" or not host.sb.rev(root, \"refs/remotes/origin/\" + name):",
+    "new": "    if True:",
+    "fails": "hprep_free_beside_suffix: a local branch deleted"
+  },
+  {
+    "id": "hprep_recorded_free",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "if _rb_ref(host, root, name, \"none\") is None else {}))",
+    "new": "if False else {}))",
+    "fails": "hprep_recorded_first: the recorded branch reused where"
+  },
+  {
+    "id": "bcheck_bc_own_open_in_way",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if way and has:",
+    "new": "        if False:",
+    "fails": "bc_own_open: a file in the way"
+  },
+  {
+    "id": "bcheck_bc_own_silent_refused",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if merged.returncode != 0 and not has:",
+    "new": "    if False:",
+    "fails": "bc_own_silent: origin did not answer and git refuses"
+  },
+  {
+    "id": "e_beside_refused_said",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                                          1 if refused else 0)})",
+    "new": "                                          0)})",
+    "fails": "e_beside_no_push: a refusal"
   }
 ]

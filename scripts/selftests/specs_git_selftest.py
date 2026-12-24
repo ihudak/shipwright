@@ -15244,9 +15244,10 @@ def selftest(groups=None):
 
         # e_beside_* (END-MOVES-UNASKED): an end pulls, replays and pushes nothing on HEAD's branch while another run of
         # the session is open there, whichever started first: §6's *beside* row, the commit left for a later push
-        def beside_row(sha7, branch="main", command="/feedback", keys=None, n=1):
-            return lines.fill("row.beside", {"<sha7>": sha7, "<N>": n, "<branch>": branch, "<command>": command,
-                                             "<keys>": keys})
+        def beside_row(sha7, branch="main", command="/feedback", keys=None, n=1, refused=None):
+            return lines.fill("row.beside", {"<sha7>": sha7, "<N>": n, "<branch>": branch, "<command>": command, "<keys>": keys,
+                                             "<date>": refused, lines.placeholder("row.beside", "<the commit stays"): (
+                                                 1 if refused else 0)})
 
         COST = "dev-workflows-cost/%s.md"
 
@@ -15369,8 +15370,9 @@ def selftest(groups=None):
                 fh.write("2026-12-01\n")
             r.write(COST % "s", "s\n")
             e = run_end(env, "/specify")
-            check(e.get("row") == "beside" and "reset --keep" not in e.get("line", ""),
-                  "e_beside_no_push: a refusal recorded before, no reset named under /feedback (%r)" % e)
+            check(e.get("print") == [beside_row(head(r)[:7], refused="2026-12-01")] and "reset --keep" not in e["line"]
+                  and "until the next push" not in e["line"],
+                  "e_beside_no_push: a refusal recorded before: said, no push promised and no reset named under /feedback (%r)" % e)
 
         def e_beside_mode():
             r, env = mworld("e-beside-mode")
@@ -20909,7 +20911,7 @@ def selftest(groups=None):
                 os.rename(r.bare, r.bare + "-moved-away")
                 got = shell(on(q, "1"), env)
                 say("bc_switch_parted: %s: the two have parted and origin does not answer: the run goes on and says so" % name,
-                    (passed(got, [switched_line(), lines.fill(PT.get("bc.parted", "-"), {"<branch>": OWN})], OWN),
+                    (passed(got, [switched_line(), parted()], OWN),
                      repr(got)))
             r, env, s, tip = world_("stash")
             r.git("config", "merge.autoStash", "true")
@@ -21027,6 +21029,11 @@ def selftest(groups=None):
                  and "filter" in (got.get("finding") or "") and "Before that merge: " + PT.get("bc.apart.cause", "-") + "."
                  in got["finding"], repr((got, r.git("status", "--porcelain")))))
 
+        def parted(why=None):
+            """bc.parted: each holds commits the other lacks, or, given <why>, no fast-forward went through."""
+            return lines.fill(PT.get("bc.parted", "-"), {"<branch>": OWN, "<the reason>": why, alt("bc.parted", "<your <branch>"): (
+                1 if why else 0)})
+
         def own_behind():
             """bc_own_*: HEAD on the run's own open branch, to which a teammate has pushed since. Behind: brought up to
             origin's copy with no question, unless another run is open there, and said; nothing where this one holds all
@@ -21119,8 +21126,13 @@ def selftest(groups=None):
             r, env, s, tip = world_("apart-open", mine=True)
             seed(env, "/feedback", branch=OWN, keys=["ACME-9"])
             v = V(r, OWN)
-            text = " ".join([lines.fill(PT.get("bc.apart.midrun", "-"), {"<branch>": OWN}), lines.fill(PT["bc.midrun.merge"], {
-                "<command>": "/feedback", "<branch>": OWN, "<keys>": "ACME-9"}), ren("rom.stop.rerun", v)])
+            def under_open(way=None, keys="ACME-9"):
+                return " ".join([lines.fill(PT.get("bc.apart.midrun", "-"), {
+                    "<branch>": OWN, "<path list>": way, alt("bc.apart.midrun", "<it and origin's"): 1 if way else 0}),
+                    lines.fill(PT["bc.midrun.merge"], {"<command>": "/feedback", "<branch>": OWN, "<keys>": keys}),
+                    ren("rom.stop.rerun", v)])
+
+            text = under_open()
             got = run(env, s)
             say("bc_own_apart: another run open there: the stop names that run, and nothing to run",
                 (bc_ok(got, [text], [], v)[0] and (record(env, "/feedback") or {}).get("protects") is not False, repr(got)))
@@ -21131,9 +21143,31 @@ def selftest(groups=None):
                     os.rename(r.bare, r.bare + "-moved-away")
                     got = run(env, s)
                     want = [unsaid("bc.unasked", 0 if fields else 1),
-                            lines.fill(PT.get("bc.parted", "-"), {"<branch>": OWN}) if mine else brought(tip)]
+                            parted() if mine else brought(tip)]
                     say("bc_own_silent: %s, %s: origin did not answer: what this clone holds of its copy is brought, or said to "
                         "have parted, and nothing stops" % (name, mine), (passed(got, want), repr(got)))
+            r, env, s, tip = world_("silent-in-the-way", offline=True)
+            r.git("fetch", "-q", "origin")
+            r.write(D + "/notes/late.md", "a note of my own\n")
+            before = standing(r)
+            got = run(env, s)
+            line = (got.get("print") or ["", ""])[-1]
+            say("bc_own_silent: origin did not answer and git refuses the fast-forward: the run goes on from its own copy and says "
+                "why, naming the file, where a stop would name a pull that cannot reach origin",
+                (got.get("stopped") is False and len(got.get("print") or []) == 2 and standing(r) == before
+                 and line.startswith(parted("|").split("|")[0]) and "notes/late.md" in line, repr(got)))
+            for name, hidden in (("open-untracked", False), ("open-hidden", True)):
+                r, env, s, tip = world_(name)
+                if hidden:
+                    hide(r, D + "/notes/late.md")
+                r.write(D + "/notes/late.md", "a note of my own\n")
+                seed(env, "/feedback", branch=OWN, keys=["ACME-9"])
+                v, before = V(r, OWN), standing(r)
+                got = run(env, s)
+                say("bc_own_open: a file in the way (%s): nobody is asked to end a run for a move git refuses: the stop names the "
+                    "file and the run, and nothing to run" % name,
+                    (bc_ok(got, [under_open(D + "/notes/late.md")], [], v)[0] and got.get("ask") is None and standing(r) == before
+                     and (record(env, "/feedback") or {}).get("protects") is not False, repr(got)))
             r, env, s, tip = world_("untracked")
             r.write(D + "/notes/late.md", "a note of my own\n")
             old, v = r.git("rev-parse", "HEAD"), V(r, OWN)
@@ -21190,7 +21224,7 @@ def selftest(groups=None):
             say("bc_own_unread: a read after the fast-forward that fails ends no call: the move is printed, then the stop",
                 (got.get("stopped") is True and (got.get("print") or [None])[0] == brought(tip)
                  and (got.get("finding") or "").startswith(text) and got.get("switched") is None, repr(got)))
-            for name, broken in (("sub", False), ("sub-broken", True)):
+            for name, recurse in (("set", True), ("not-set", False)):
                 r, env, s, tip = world_(name, push=False)
                 lib = new_repo(tmp, "bc-lib-" + name)
                 lib.write("f", "1\n")
@@ -21207,19 +21241,17 @@ def selftest(groups=None):
                 o.git("-C", "lib", "-c", "protocol.file.allow=always", "pull", "-q", "origin", "HEAD")
                 o.commit_all("the submodule moved")
                 o.git("push", "-q", "origin", OWN)
-                r.git("config", "submodule.recurse", "true")
-                r.git("config", "protocol.file.allow", "always")
-                if broken:
-                    os.rename(lib.path, lib.path + "-moved-away")
+                r.git("config", "submodule.recurse", "true" if recurse else "false")
+                r.write("lib/mine.local", "my notes\n")
                 got = run(env, s)
-                here_ = r.git("status", "--porcelain")
-                line = (got.get("print") or ["", ""])[-1]
-                ok = (got.get("stopped") is False and r.git("rev-parse", "HEAD") == o.git("rev-parse", "HEAD")
-                      and (got.get("print") or [""])[0] == brought(o.git("rev-parse", "HEAD")))
-                say("bc_own_submodule: %s: under submodule.recurse the submodules follow the fast-forward, or one that could not "
-                    "is named" % name,
-                    (ok and (len(got["print"]) == 2 and line.startswith(PT.get("bc.submodules", "-").split("<")[0]) and here_ != ""
-                             if broken else len(got["print"]) == 1 and here_ == ""), repr((got, here_))))
+                v = V(r, OWN)
+                want = [brought(o.git("rev-parse", "HEAD"))] + ([ren("bc.submodules", dict(v, **{"<path list>": "lib"}))]
+                                                                if recurse else [])
+                say("bc_own_submodule: submodule.recurse %s: the submodule stays as it stands, and is named where git's own pull "
+                    "would have moved it" % name,
+                    (passed(got, want) and r.git("rev-parse", "HEAD") == o.git("rev-parse", "HEAD") and "lib" in r.git(
+                        "status", "--porcelain") and read_(r, "lib/f") == "1\n" and read_(r, "lib/mine.local") == "my notes\n",
+                     repr((got, want))))
 
         def read_(r, rel):
             with open(os.path.join(r.path, rel), encoding="utf-8") as fh:
@@ -23831,6 +23863,32 @@ def selftest(groups=None):
             got = resolve(r)
             say("hprep_free_beside_suffix: one origin has no longer, and this clone holds by its tracking ref alone, is none: the "
                 "name itself is free", (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}, repr(got)))
+            r, env, s = hp_world("rb-beside-gone-walked")
+            r.git("branch", "-q", OWN, "main")
+            pushed(r, OWN + "-2", {D + "/notes/second.md": "its branch deleted at origin\n"})
+            r.git("branch", "-q", "-D", OWN + "-2")
+            subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN + "-2"], check=True)
+            got = resolve(r)
+            say("hprep_free_beside_suffix: the same with the name itself taken: -2 is free, and is cut",
+                (got == {"name": OWN + "-2", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
+            r, env, s = hp_world("rb-beside-elsewhere")
+            pushed(r, OWN + "-2025", {"specifications/PRD-OTHER-9-y/notes.md": "somebody's own\n"})
+            got = resolve(r)
+            say("hprep_free_beside_suffix: another document's branch, a number a person typed: past a free name it is left alone",
+                (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}, repr(got)))
+            r, env, s = hp_world("rb-beside-deleted")
+            pushed(r, OWN + "-2", {D + "/notes/second.md": "squashed with an edit, deleted at origin, still here\n"})
+            subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN + "-2"], check=True)
+            got, away = resolve(r), resolve(r, remote="unreachable")
+            say("hprep_free_beside_suffix: a local branch deleted at origin: past a free name it is no open one, save where origin "
+                "cannot be asked", (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}
+                                    and away.get("name") == OWN + "-2", repr((got, away))))
+            r, env, s = hp_world("rb-recorded-free")
+            pushed(r, OWN + "-3", {D + "/notes/third.md": "the earlier session's push\n"})
+            got = resolve(r, recorded=OWN + "-3")
+            say("hprep_recorded_first: the recorded branch reused where the name itself is free by now, which it says",
+                (got == {"name": OWN + "-3", "how": "reuse", "ref": "refs/remotes/origin/" + OWN + "-3", "substituted": True,
+                         "free": True}, repr(got)))
             r, env, s = hp_world("rb-pass-over")
             r.git("branch", "-q", OWN, "main")
             r.git("branch", "-q", OWN + "-2", "main")  # merged too
