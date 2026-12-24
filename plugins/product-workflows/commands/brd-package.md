@@ -997,6 +997,7 @@ Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus
 
 → Agent (subagent_type: "product-workflows:brd-package-reviewer", model: `<review_model — §2 Opus chain, equal to brd-package-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "brd_key:    [the BRD key]
+  > parent_key: [the `parent:` of this slice's brd-link.md]
   > brd_dir:    [absolute path to the resolved BRD folder]
   > package:
   >   decisions:      [path to decisions.md]
@@ -1031,6 +1032,28 @@ produces when it read nothing. Missing account → re-dispatch once, with the sa
 first dispatch (under §10, `run_flags.enforced_model`), naming the omission; still
 missing → stop rather than package against a review that may not have happened:
 `BRD_PACKAGE_REVIEW_UNACCOUNTED: brd-package-reviewer returned no findings and no per-pass account — the review cannot be distinguished from a run that read nothing.`
+
+**Check the findings' words before anything is done with them.** Parts 7 and 9 quote a finding's
+`target`, `attack` and `what_would_settle_it` as the agent wrote them, so a token there that Phase
+6's scan or Phase 8's citation check stops on would stop the run after every finding had been
+disposed. Write those three fields of each finding, under a `## SR#<n>` heading, to `findings.md` in
+a directory of its own (`command mktemp -d -t brd-package-findings-XXXXXX`), with the Write tool, and
+run:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" findings "<that file>" --key <BRD-KEY> --source-dir "<the folder holding brd/source/>" --local-path "$SPECS_PATH" [--known-key <KEY>]… [--corpus "<file>"]…
+```
+
+`--source-dir` is as Phase 8's `place` call takes it; `--known-key` is each prerequisite's key and
+each key that phase's `citations` call gives as one; `--corpus` is `decisions.md`, `code-defect-log.md` and the landed copies of
+the inventory, the parent's defect log and the two files of findings, each that exists. `hits` names
+each such token under its finding. Where there is one, re-dispatch the agent once, with the same
+`model:`, the dispatch above and one line more, `reword: [that file's path, and each hit's finding,
+token and why]`; take from its reply those three fields of the findings it returns, everything else
+staying as the first reply gave it, and run the check once more. A finding that still has a hit is
+put at the gate with that said — *as worded, it stops the package if it is accepted or escalated* —
+and any exit other than 0 stops the run, naming its stderr. Then remove the directory, `command rm
+-rf -- "<the path mktemp printed>"`.
 
 Write `<BRD-dir>/self-review-<YYYYMMDD>.md` now, before any disposition is taken, holding the
 agent's findings verbatim with their classes, targets, attacks, `rests_on` lists and
@@ -1245,7 +1268,7 @@ their dispositions and each recorded correction — in `prior_reviews`; that age
 `prior_reviews` last, after its own passes are complete, which is exactly the ordering wanted here.
 **The corrections reach that pass through the review file, not through `package:`**, whose documents
 a `fixed` may not change — the review file being the one of them it may. Findings from that second
-pass are appended to the same dated review under ids continuing from the highest already in it, and
+pass have their words checked as Phase 3's were, are appended to the same dated review under ids continuing from the highest already in it, and
 take dispositions through this same phase. **Once, not until clean**: an unbounded loop trades the customer's review for the delivery
 team's, and the second pass exists to catch what a correction broke, not to reach an empty list. A
 finding from the second pass may itself be disposed `accepted-risk`, and it then travels to the
@@ -1574,7 +1597,9 @@ escalated findings under a sub-heading of their own:
   per question — its `<round>/<position>`, the proposal's answer, its line's text after the label up
   to ` — follows `, word for word, and the decision it follows named
   as its line names it, a bare id or another BRD's `<BRD-KEY> [VD#n]`, with that decision's
-  `statement` quoted from its register, a `|` inside a cell written `\|` — and then each of those
+  `statement` quoted from its register, a `|` inside a cell written `\|`, and each id another BRD's
+  statement cites with no key before it given that BRD's, `<BRD-KEY> [CD#n]`, since the number is
+  its register's and not this one's — and then each of those
   questions rendered in full, so one named for correction can be asked.
 - **`### 7.3 Other questions`** — every other held entry, under the fixed line *put each of these
   as an ordinary question*.

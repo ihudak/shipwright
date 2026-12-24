@@ -84,8 +84,8 @@ flowchart TD
     p10 --> p11["Phase 11 — Session maintenance, feedback & cost"]
 ```
 
-`brd-package-reviewer` is dispatched on Opus (frontmatter-pinned; no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one) for the adversarial pass, and once more when a `fixed`
-disposition changed the package the review was written against. `workflows-core:impl-maintenance` runs in the
+`brd-package-reviewer` is dispatched on Opus (frontmatter-pinned; no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one) for the adversarial pass, once more when a `fixed`
+disposition changed the package the review was written against, and after either pass to reword a finding whose words the package could not ship. `workflows-core:impl-maintenance` runs in the
 terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. No other subagent is dispatched.
 
 ## What it needs
@@ -403,6 +403,11 @@ mark on it.
   carries no `Reopened` paragraph. One left out is not a stop: the question is put without it, and
   the final report names it with the status its decision reads, the `Reopened` paragraph, why that
   decision could not be read, or its withdrawal.
+- **Phase 3 — the findings' words.** A finding you accept or escalate reaches the prompt as the reviewer
+  wrote it, so a token in it that the checks below stop on would stop the run after every finding had
+  been disposed. `scripts/bundle-scan.py findings` looks for one as soon as the review returns; the
+  reviewer is asked once to reword what it finds, and a finding that still holds one is shown at the
+  gate with that said.
 - **Phase 4 — the disposition gate.** No bundle is built while any `[SR#n]` is undisposed. The gate
   is keyed on **every finding carrying a non-`undisposed` value**, and on nothing else: the reviewer
   agent returns no severity and no PASS/BLOCK verdict by design, so the disposition is the only gate
