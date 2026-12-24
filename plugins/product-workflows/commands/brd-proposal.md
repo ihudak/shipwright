@@ -171,7 +171,7 @@ not work: a flag is a token, so `--redo` would arrive as the address.
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here.
 
 5. **Note whether this run is a revision**, last: whether `proposal.md` already exists in the
-   resolved folder. Where it does, Phase 6 treats it as the anchor (§8) unless `--redo` was given,
+   resolved folder. Where it does, Phase 6 treats it as the anchor (§8),
    Phase 8 archives it (§2), and §4's section 23 renders (§12). **A `proposal-brief.md` standing
    without a `proposal.md` makes no revision** — the anchor, the proposal archive and the changelog
    all need a prior proposal — and is archived by Phase 9, as any prior brief is, only where this run
@@ -812,8 +812,9 @@ This phase performs all of them; it does not re-express any of them.
 9. **Apply §8's stability rule** on a re-run, against the prior revision Phase 0 noted; §12's
    changelog then names the cause of every figure that moved — including a figure that moved only
    because a slice was re-priced beneath it, which is a cause and is named as one. **`--redo`
-   discards the anchor** — say so in the report when it was given, because a run that discarded the
-   anchor and a run that never had one are otherwise indistinguishable in the output.
+   frees every figure this phase works out and nothing else**: the ids, the archive and the changelog stand,
+   and each figure that moved for no other cause is listed as worked out again at the operator's word.
+   Say in the report that it was given.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -965,7 +966,7 @@ that file describes the archived revision and not this one.
      > Brief path: [absolute path to proposal-brief.md, or 'none — <the reason Phase 9 recorded>']
      > Profile path: [absolute path to proposal-profile.yml]
      > Readiness tier: [1 · Indicative | 2 · Grounded | 3 · Architected | 4 · Specified], capped by [the slice that set the minimum]
-     > Anchor revision: [absolute path to the archived prior revision, or 'none — first revision' or 'discarded by --redo']
+     > Anchor revision: [absolute path to the archived prior revision, with ' — --redo' after it where that flag was given, or 'none — first revision']
      > Sources: [absolute path of the landed copies' directory (Phase 5), or of the resolved folder on a specs tree that is no git repository]"
 
 3. **Triage before anything is edited.** Invoke `Skill(skill: "workflows-core:reference", args: "finding-triage re-review")`
@@ -1225,8 +1226,7 @@ umbrella `[WP#n]` set with each package's confidence grade, and every band that 
 default for its grade with its direction and recorded reason; **whether a rationale brief was rendered
 and, when it was not, which of the two reasons applied** — the tier, or `--no-brief` — and, where a
 prior brief is left standing beside a newly written umbrella, that it describes the archived revision
-and not this one; whether this run was a revision, the archived paths, and whether `--redo` discarded
-the anchor; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
+and not this one; whether this run was a revision, the archived paths, and whether `--redo` was given; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
 during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected,
 re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with the
 slices it affects; the pre-lint findings; the `proposal-reviewer` verdict with the triage line per

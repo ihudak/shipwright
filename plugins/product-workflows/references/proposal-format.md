@@ -13,10 +13,13 @@ rules a reviewer checks, in §14 what an umbrella run adds over a slice's own pr
 proposal is `commands/brd-proposal.md`, which rolls each slice's into the umbrella; no command of
 the build ladder opens one at all. The other targeted readers open only their own folder's:
 `commands/prd-proposal.md` and `commands/brd-proposal.md` each open the canonical `proposal.md` a
-prior run of theirs left there — §8's stability anchor, read in Phase 6 and archived only in the
-`proposal.md`-authoring phase that follows it, **Phase 7 in `/prd-proposal` and Phase 8 in
-`/brd-proposal`** (the two do not share the number: `/prd-proposal`'s Phase 8 authors the *brief*),
-which is what lets §12's changelog name the cause of every figure that moved, and `commands/brd-proposal.md` first reads its umbrella's `priced-against` record in Phase 2, to say whether it is still current (§15.5) — and the reviewer
+prior run of theirs left there — §8's stability anchor, read in Phase 4 by `/prd-proposal` and in Phase 6 by
+`/brd-proposal`, and archived only in the `proposal.md`-authoring phase, **Phase 7 in `/prd-proposal`
+and Phase 8 in `/brd-proposal`** (the two do not share the number: `/prd-proposal`'s Phase 8 authors the
+*brief*), which is what lets §12's changelog name the cause of every figure that moved, and each first
+reads that proposal's `priced-against` record: `commands/prd-proposal.md` in Phase 0, where it settles
+which copy, this one or the default branch's, is the anchor, and `commands/brd-proposal.md` in Phase 2,
+to say whether its umbrella is still current (§15.5) — and the reviewer
 above opens the `proposal.md` it is handed and refuses without it. **That own-folder read is why an
 umbrella's `proposal.md` is classed `advisory` rather than `unread`** in
 `workflows-core:phase-handoff` §4.0: a later run of the command that wrote it is a reader like any
@@ -51,7 +54,7 @@ proposal as a proposal is `/brd-proposal`, which gates on a slice's in order to 
 umbrella — a second proposal rather than a phase of the build. **Every other such read is an
 own-folder one, and §0 above is the census** (with the one prose-only scan and the one record-only read it names beside it): a
 later run of either producing command, opening the `proposal.md` it left there as §8's stability
-anchor (an umbrella's run first reading its `priced-against` record, in Phase 2), and `agents/proposal-reviewer.md` inside the run that wrote it. Do not restate that census
+anchor (first reading its `priced-against` record: a slice's run in Phase 0, an umbrella's in Phase 2), and `agents/proposal-reviewer.md` inside the run that wrote it. Do not restate that census
 here as "the one reader" — an unscoped form of this sentence stood on six surfaces against §0, and
 this is the sentence it was copied from. A proposal is a document a vendor sends a customer; it is
 not a phase and never a prerequisite for building anything.
@@ -80,6 +83,10 @@ file in `revisions/`**, whoever wrote it, the archive takes the first name not t
 `.md`. The new canonical records `revision_of:` naming the archived snapshot as actually written,
 suffix included.
 
+**The predecessor is the copy the customer has.** `/prd-proposal` asks which that is where the file on
+disk is not the default branch's (`commands/prd-proposal.md` Phase 0), and a draft nobody was sent is
+overwritten, never archived; `/brd-proposal` takes the file in its checkout.
+
 **An archived revision keeps the `priced-against` record it ended with** (§15): archiving is a move,
 never a re-render, so each revision still says which inputs it priced.
 
@@ -87,7 +94,8 @@ never a re-render, so each revision still says which inputs it priced.
 
 `[WP#n]` names a work package. `[ED#n]` names an estimate driver. Every hours figure, confidence
 grade, schedule row, acceptance clause and scope lever attaches to a `[WP#n]`; every driver row to an
-`[ED#n]`. Ids are contiguous, assigned once, and never renumbered within a revision chain.
+`[ED#n]`. Ids are contiguous, assigned once, and never renumbered within a revision chain. One
+whose subject is gone is marked `Withdrawn` in place (§4.1) and still counts in the series.
 
 **A re-estimate gate is a property of its `[WP#n]`, not a namespace of its own.** The family already
 carries fifteen bracketed namespaces, and a sixteenth earning its keep is a higher bar than a
@@ -315,7 +323,7 @@ property is load-bearing: sections 9 and 19 of §4 both rest on it, and a packag
 accepted on its own makes both of them false.
 
 **Two packages are always present:** a discovery-and-design package first, and a test/UAT/release
-package last. Where `EPIC-` folders exist under the resolved folder they seed the clustering of the
+package last — first and last in the order the document prints them, not by number. Where `EPIC-` folders exist under the resolved folder they seed the clustering of the
 middle packages; where they do not, nothing is missing and the document says nothing about it. Epics
 are never required.
 
@@ -381,8 +389,9 @@ independent reader can open on the specs repository's default branch (§15.1):
    misstates who carries it;
 3. a **confirmed code defect** — `[CDF#n]`, or a §7-confirmed finding from either other source.
 
-**A driver citing nothing from that set does not render at all.** The value of the rule is that it is
-mechanically checkable rather than a matter of authorial care.
+**A driver citing nothing from that set does not render at all**, save as a row marked `Withdrawn`
+(§4.1), which claims nothing. The value of the rule is that it is mechanically checkable rather than a
+matter of authorial care.
 
 **The narrowing is per-driver, not global: a driver making a claim about the code cites class 1**,
 because a decision cannot evidence a statement about a repository. Restricting the whole set to
@@ -402,7 +411,8 @@ baseline, the drivers' total, the rest with what it is, and the Expected total. 
 is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here that is not the
 run's own, so the bridge names it on a line of its own, added to the three:
 `Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`. The package's Low and High follow from its
-band. A re-run carries the correction forward with the package until the operator takes it back.
+band. A re-run, under `--redo` too, carries the
+correction forward with the package until the operator takes it back.
 
 **QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
 the document says which of the two it used** — a ratio silently replaced by a count is a change of basis
@@ -438,8 +448,9 @@ the proposal.
 **The stability rule, which is what makes a re-run safe.** A re-run always re-derives its inputs, but
 the prior revision is an **anchor**: a package's expected hours carry forward unchanged unless
 something feeding them changed, and where a figure moves the changelog (§12) names the cause. A figure
-that moved with no cited cause is a defect. `--redo` discards the anchor deliberately, for when the
-prior estimate is known to be wrong.
+that moved with no cited cause is a defect. `--redo` lifts this rule for one run, for when the prior
+estimate is known to be wrong: every figure may move, the ids stay, and the changelog lists each that
+did.
 
 ## 9. The range carries its own exclusions, and they are not the document's exclusions
 
@@ -496,7 +507,8 @@ a source artifact keeps that artifact's form, and one the proposal minted keeps 
 ## 12. The changelog section, and the classification that is its whole value
 
 Rendered on a revision only. One row per moved figure or changed section, each with a direction and a
-pointer to the section that now carries it, generated by diffing against the anchor.
+pointer to the section that now carries it, generated by diffing against the anchor, under
+`--redo` too.
 
 **Each row is classified, and the classification is computed rather than written:**
 
@@ -744,7 +756,7 @@ itself**, and no run enumerates the copies it reads.
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
-| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phase 11 |
+| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
 | `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High | `/prd-proposal` Phases 4 and 9 |
 
 `check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
@@ -797,8 +809,9 @@ branch holds counts, and a working copy no merge carried does not**: a re-run pr
 every caller passes `check` the default branch as `--ref`, and the record read is the one in the
 proposal the default branch holds — a slice re-priced on a branch nobody has merged is judged as the
 copy an umbrella rolls up. Only a check of a record its own run just stamped (the authoring phase),
-and `commands/brd-proposal.md` Phase 2's of the umbrella on disk, read the working copy's record,
-with `--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
+`commands/brd-proposal.md` Phase 2's of the umbrella on disk, and `commands/prd-proposal.md` Phase 4's
+of an anchor the default branch does not hold as it stands, read the working copy's record, with
+`--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
 rule decides, finding a proposal the default branch does not hold undecidable.
 
 **An umbrella is current** where `check --brd-key` returns `current: true` — which the script already
@@ -812,5 +825,5 @@ stop where the umbrella is current.
 
 **The readers**: `commands/brd-proposal.md` — each slice's record in Phase 2, as the one command
 reading another folder's proposal, and its own umbrella's, as an own-folder read — and
-`commands/prd-proposal.md`'s next-step offer, which reads a sibling's record and nothing else of it
-(§0).
+`commands/prd-proposal.md`: its own folder's in Phases 0 and 4, and, in its next-step offer, a sibling's,
+of which it reads nothing else (§0).

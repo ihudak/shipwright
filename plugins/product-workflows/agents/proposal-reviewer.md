@@ -47,8 +47,8 @@ Proposal path: <absolute path to proposal.md>
 Brief path: <absolute path to proposal-brief.md, or 'none — <the reason Phase 8 recorded>'>
 Profile path: <absolute path to proposal-profile.yml>
 Readiness tier: <tier>, capped by <what capped it>
-Anchor revision: <absolute path to the archived prior revision, or 'none — first revision', or
-                  'discarded by --redo'>
+Anchor revision: <absolute path to the archived prior revision, with ' — --redo' after it where that
+                  flag was given, or 'none — first revision'>
 Sources: <absolute path of the directory holding the copies of the inputs the run priced>
 ```
 
@@ -76,7 +76,8 @@ check 3 respectively, never refused.
 
 ## 1. Evidence
 
-Every `[ED#n]` row in §4 section 4 cites at least one identifier from §8's closed three-class set —
+Every `[ED#n]` row in §4 section 4, save one marked `Withdrawn` (§4.1), cites at least one identifier
+from §8's closed three-class set —
 a verified grounding finding (`[CG#n]`/`[DG#n]`), a frozen decision (`[VD#n]`/`[CD#n]`), or a
 confirmed code defect (`[CDF#n]`, or a §7-confirmed finding from either other source). **Resolve
 every citation against the record that owns its class rather than trusting that it exists**: open
@@ -142,11 +143,11 @@ A mismatch in any of the above is a **BLOCKER** unless this check itself names i
 ## 3. Stability
 
 No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision without a cause named in
-§4 section 23's changelog (§8's stability rule, §12's re-estimate/correction classification). Where
-an anchor revision was supplied and `--redo` was not given, diff every package's Expected hours and
-confidence grade against it; a moved figure with no changelog row naming it is a **BLOCKER**. Where
-`--redo` discarded the anchor, or none exists (a first revision), this check has nothing to compare
-against and is `N/A`, said as such rather than silently omitted.
+§4 section 23's changelog (§8's stability rule, §12's classification), and no `[WP#n]` or `[ED#n]`
+of the anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1).
+Diff every package's Expected hours and grade against the anchor; a moved figure with no changelog
+row, or an id lost or used again, is a **BLOCKER**. Where the line reads `--redo`, *worked out again
+at the operator's word* is cause enough. On a first revision this check is `N/A`, said as such.
 
 ## 4. Policy
 

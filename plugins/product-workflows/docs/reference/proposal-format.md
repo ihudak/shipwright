@@ -84,7 +84,7 @@ Requirements cluster by **delivery seam** — what can be built, tested and acce
 
 ## Re-running one, and what a revision owes
 
-A re-run archives the previous documents under `revisions/` and treats the prior figures as an **anchor**: a package's expected hours carry forward unless something feeding them changed, and where a figure moves the changelog names the cause. A figure that moved with no cited cause is a defect. `--redo` discards the anchor deliberately, for when the previous estimate is known to be wrong.
+A re-run archives the previous documents under `revisions/` and treats the prior figures as an **anchor**: a package's expected hours carry forward unless something feeding them changed, and where a figure moves the changelog names the cause. A figure that moved with no cited cause is a defect. `--redo` lifts this rule for one run, for when the previous estimate is known to be wrong: every figure may move, the ids stay, and the changelog lists each that did. A package or a driver that is gone keeps its row, marked `Withdrawn` with the reason, and its number is never used again.
 
 The changelog classifies each row, and the classification is the point:
 

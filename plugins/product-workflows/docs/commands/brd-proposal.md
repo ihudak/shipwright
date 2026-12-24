@@ -20,7 +20,7 @@ The three flags:
 
 - `--no-brief` — write `proposal.md` only, and skip the rationale brief that would otherwise render at tier 2 and above.
 - `--profile` — re-grill the shared proposal profile in full before rolling up, regardless of what is on disk.
-- `--redo` — discard the prior revision as an anchor and re-derive every umbrella figure from scratch, for when the previous programme estimate is known to be wrong.
+- `--redo` — work every umbrella figure out again, for when the previous programme estimate is known to be wrong. The prior revision is still archived, and the changelog lists every figure that moved.
 
 **There is no `--baseline`**, and its absence is a decision rather than a gap: a prior estimate reconciles against the slice that was estimated, not against the umbrella over it. Reconciliation stays on `/prd-proposal`, where the figures it argues with were computed.
 

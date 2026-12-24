@@ -37,8 +37,7 @@ waiting on this run and no readiness tier withholds permission to build. The one
 **another folder's** proposal *as a proposal* is the sibling umbrella
 `/product-workflows:brd-proposal`, which is a second proposal rather than a phase of the build;
 every other targeted read is an own-folder one — **a later run of this command**, which opens the
-`proposal.md` it left in this same folder as §8's stability anchor (Phase 0's revision note, Phase 6
-step 6), and `proposal-reviewer` inside the run that wrote it (Phase 9).
+`proposal.md` it left in this same folder as §8's stability anchor (Phases 0, 4 and 6), and `proposal-reviewer` inside the run that wrote it (Phase 9).
 `/product-workflows:brd-reconcile`'s stale cross-reference sweep also reads any proposal under the
 parent BRD that its listing reads, as ordinary prose, and never edits one — a stale reference in it goes to *what still
 needs a human*, fixed by re-running this command. One read is of the `priced-against` record alone:
@@ -390,11 +389,36 @@ rewrites both, so the reconciliation would be against a file that no longer says
 `PRD_PROPOSAL_BASELINE_UNREADABLE: --baseline named <path>, which cannot be read. Give a readable path or drop the flag — a reconciliation section written against a baseline nobody can open is worse than none.`
 Absent, §4's section 22 does not exist, is not a gap, and the document does not apologise for it.
 
-**Note whether this run is a revision**, last: whether `proposal.md` already exists in the resolved
-folder. Where it does, Phase 6 treats it as the anchor (§8) unless `--redo` was given, Phase 7
-archives it (§2), and §4's section 23 renders (§12). **A `proposal-brief.md` standing without a
-`proposal.md` makes no revision** — the anchor, the proposal archive and the changelog all need a
-prior proposal — and is archived by Phase 8, as any prior brief is, only where this run renders one.
+**Settle what this run revises**, last. The file on disk may be what the customer has, an abandoned draft
+or a hand edit, and only the first is owed a changelog (§12). On a specs tree that is no git repository a
+`proposal.md` in the folder is the anchor. On a git tree run:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --ref "<the commit step 6's land printed>"
+```
+
+- `working_copy` reads `same`, or it reads anything and the folder holds no `proposal.md`: the default
+  branch's copy is the anchor, and nothing is asked.
+- `working_copy` reads anything else, the folder holding one: that branch holds one version and this
+  checkout another. Ask which the customer has:
+  `choices: ["The one on the default branch", "The one in this checkout", "Neither — none of them was sent"]`
+- the result carries no `working_copy`, so the default branch holds none, and the folder holds one. Ask
+  the same:
+  `choices: ["The one in this checkout", "None — it was never sent"]`
+- neither holds one: a first revision, and nothing is asked.
+
+The question's own text gives, for each copy, its `date` and the expected hours it states, the default
+branch's read as Phase 4 reads it, so that they can be told apart, and says that this run overwrites the
+file in the checkout, which is archived only where the answer names it. The copy the answer names is
+**the anchor**: Phase 4 reads it before any id is given, Phase 7 archives it (§2), and §4's section 23
+renders (§12). On *Neither* and on *None* there is no anchor: this run writes a first revision, archives
+no `proposal.md` and overwrites the file. A typed answer is one of these, or the question is put again.
+`--redo` changes none of this: it frees the figures (§8). Any non-zero exit stops the run with
+`PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+**A `proposal-brief.md` where neither holds a `proposal.md` makes no revision** — the anchor, the
+proposal archive and the changelog all need a prior proposal — and is archived by Phase 8, as any prior
+brief is, only where this run renders one.
 
 `/prd-proposal` is **cwd-agnostic**: it reads the resolved folder and the profile, and opens no code
 repository at any point. Every commit any grounding finding cites was pinned by `/prd-ground`, and
@@ -616,8 +640,25 @@ and §4's section 4 says so outright.
 
 ## Phase 4 — Derive the work packages
 
-Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §7. Mint `[WP#n]` contiguously from the
-resolved folder's requirement set (§3) — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement) — and record for each package the delivery seam §7 clusters on —
+**Open the anchor first**, where Phase 0 settled one: from the folder, or, where it is the default branch's and the file on disk is another, or gone, with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null`,
+`<path>` the folder's path relative to `$SPECS_PATH`. **Keep its ids** (§3): a package or a driver that
+is still there keeps its own, a new one takes the next number after the highest the anchor holds, one
+marked `Withdrawn` counted, and one that is gone stays in its tables as `Withdrawn` with the cause
+(§4.1).
+
+**Then see what moved since it was priced.** Phase 0's `check` lists each input under `changed`, `added`
+or `removed`, for the copy the default branch holds; where the anchor is the file on disk and not that
+copy, run it again with `--working-copy`, and on a specs tree that is no git repository with neither
+`--ref` nor that option. A profile this run corrected (Phase 2) is a change too. For a changed input,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`
+prints it as it was priced, `<id>` standing beside its path in the anchor's record: set it beside the
+landed copy. A figure moves only where one of these changes feeds it, and that change is its cause in the
+changelog (§8, §12). Where the anchor carries no record, or git no longer holds the blob, say so and
+judge by the landed copies alone.
+
+Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §7. Give each package its `[WP#n]` (§3) from the
+resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement) — and record for each package the delivery seam §7 clusters on —
 what can be built, tested and accepted independently.
 
 1. **The two fixed packages** — a discovery-and-design package first and a test/UAT/release package
@@ -657,7 +698,7 @@ a rejection is a decision, and a reader of the final report is entitled to see w
 before the drivers. It renders as §4's section 3. Both this phase's tables take §4.1's form, and the
 bridge under the drivers takes §8's.
 
-Then mint `[ED#n]` contiguously. **Every driver cites evidence from §8's closed set of three classes**,
+Then give each driver its `[ED#n]` (§3), an anchor's own ids kept as Phase 4 says. **Every driver cites evidence from §8's closed set of three classes**,
 each resolving to a record an independent reader can open on the default branch — a verified
 grounding finding, a frozen decision, or a confirmed code defect. §8 is the authority for the three and for what each one
 may carry; do not re-express it.
@@ -665,7 +706,7 @@ may carry; do not re-express it.
 - **A driver citing nothing from that set does not render at all.** The value of the rule is that it
   is mechanically checkable rather than a matter of authorial care, so check it mechanically: for each
   candidate driver, resolve its citation against the landed copy of the record it names before writing the row, and drop
-  the row where it does not resolve. Report every dropped candidate by its intended subject, so a
+  the row where it does not resolve — one of the anchor's stays as `Withdrawn` with the cause (Phase 4). Report every dropped candidate by its intended subject, so a
   reader can tell a driver that was never written from one that was never thought of.
 - **The narrowing is per-driver, not global** (§8): a driver making a claim about **the code** cites
   class 1. §8 fixes which claims narrow to which class, and why the set is not narrowed globally.
@@ -702,10 +743,11 @@ review package and the proposal.
    gate is mandatory at Low; **the no-hours commitment is not**, and it belongs to a particular gate
    rather than to the grade (§8). Offer it per gate, never by default:
    `choices: ["Declare the gate only — a re-estimate promise", "Add the no-implementation-hours-before-the-gate commitment"]`
-6. **Apply §8's stability rule** on a re-run, against the prior revision Phase 0 noted; §12's
-   changelog then names the cause of every figure that moved. **`--redo` discards the anchor** — say
-   so in the report when it was given, because a run that discarded the anchor and a run that never
-   had one are otherwise indistinguishable in the output.
+6. **Apply §8's stability rule** on a revision: a figure nothing feeds a change into is the anchor's, and
+   §12's changelog names the cause of each that moved, one the operator corrects in step 7 having that
+   correction as its cause. **`--redo` frees every figure and nothing else**: the ids, the archive and
+   the changelog stand, and each figure that moved for no other cause is listed as worked out again at
+   the operator's word. Say in the report that it was given.
 7. **Show the hours once, before either document is written** (§8). Print the hours table, each package's
    grade with its reason, and the bridge, as they will stand in the document. Then ask:
    `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)"]`
@@ -719,8 +761,8 @@ review package and the proposal.
    follow from the package's band. The bridge holds one line for each corrected package, its hours
    counted from the run's own, and none once they are the run's own again. Show the rows that changed and
    ask again, until the hours are used. A typed answer is one of the two, or the question is put again.
-   On a re-run a correction the prior revision carries is in the table already, and its line of the
-   bridge says so.
+   On a re-run, under `--redo` too, a correction the prior revision carries is in the table already, and
+   its line of the bridge says so.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -734,7 +776,16 @@ traceability is relative links that resolve rather than names a reader must go a
 
 **Archive the predecessor before overwriting it**, exactly as §2 fixes it: the path under
 `revisions/`, the first free name it falls to wherever the dated one is taken, and the `revision_of:` the new canonical records are all §2's, and
-Phase 10 hands off the paths it produced.
+Phase 10 hands off the paths it produced. Where the anchor is the default branch's copy and the file on
+disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null > "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
+```
+
+The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
+opened and stop with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where there is no anchor, nothing is
+archived.
 
 **Render §4's twenty-three-row section set, in its order.** Two sections are conditional — section 22
 renders only under `--baseline`, section 23 only on a revision (§12) — and **every other section
@@ -808,9 +859,13 @@ figure the brief repeats matches the proposal.
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md` moves
 to `<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md` under §2's first-free rule.
-Archiving is tied to overwriting, so a run that renders no brief archives none. Where a prior brief is
-therefore left standing beside a newly written proposal, **say so plainly in the final report**: that
-file describes the archived revision and not this one.
+Archiving is tied to overwriting, so a run that renders no brief archives none. **It comes from where the
+anchor came from** (Phase 0): where that is the default branch's copy, the brief archived is the one that
+branch holds, written by Phase 7's command over `./<path>/proposal-brief.md`, and none where
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<the commit Phase 0 step 6's land printed>" -- "./<path>/proposal-brief.md" 2>/dev/null`
+prints nothing; and where an answer there left no anchor, the brief on disk was never sent either, and is
+overwritten and archived nowhere. Where a prior brief is left standing beside a newly written proposal,
+**say so plainly in the final report**: that file describes an earlier proposal and not this one.
 
 ---
 
@@ -865,7 +920,7 @@ file describes the archived revision and not this one.
      > Brief path: [absolute path to proposal-brief.md, or 'none — <the reason Phase 8 recorded>']
      > Profile path: [absolute path to proposal-profile.yml]
      > Readiness tier: [1 · Indicative | 2 · Grounded | 3 · Architected | 4 · Specified], capped by [what capped it]
-     > Anchor revision: [absolute path to the archived prior revision, or 'none — first revision' or 'discarded by --redo']
+     > Anchor revision: [absolute path to the archived prior revision, with ' — --redo' after it where that flag was given, or 'none — first revision']
      > Sources: [absolute path of the landed copies' directory (Phase 0 step 6), or of the resolved folder on a specs tree that is no git repository]"
 
 3. **Triage before anything is edited.** Invoke `Skill(skill: "workflows-core:reference", args: "finding-triage re-review")`
@@ -946,8 +1001,7 @@ rather than left to be inferred.** The one command that reads **another folder's
 proposal* is the sibling umbrella `/product-workflows:brd-proposal`, which gates on the
 `proposal.md` this run writes, so declining the handoff costs that command its start — which is what
 that array's parenthetical tells the operator. (A later run of **this** command reads the same file
-too, as §8's stability anchor, but that read is an own-folder one off the working tree and stops
-nothing, so it moves no class here; nor does `/product-workflows:brd-reconcile`'s stale
+too, as §8's stability anchor, but that read is an own-folder one and stops nothing, so it moves no class here; nor does `/product-workflows:brd-reconcile`'s stale
 cross-reference sweep, which reads it as prose, stops nothing and never edits it; nor does a sibling
 slice's run of this command, which reads only its `priced-against` record at its next-step offer
 and stops nothing.)
@@ -1134,8 +1188,9 @@ earlier one; every defect candidate
 confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
 what it came to; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
-newly written proposal, that it describes the archived revision and not this one; whether this run was
-a revision, the archived paths, and whether `--redo` discarded the anchor; **the `priced-against` record** — stamped, and every input Phase 7's `check` found moved during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the `--baseline` path where
+newly written proposal, that it describes an earlier proposal and not this one; whether this run was
+a revision, the archived paths, which copy was the anchor and whether the operator named it,
+and whether `--redo` was given; **the `priced-against` record** — stamped, and every input Phase 7's `check` found moved during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the `--baseline` path where
 one was given, cited as the operator gave it; the profile's `engagement_model` and whether the profile
 was read back, corrected, re-grilled, or grilled because none was on disk; the pre-lint findings; the `proposal-reviewer` verdict with
 the triage line per `workflows-core:finding-triage` § Reporting — the counts, survivors, unverified
