@@ -3598,8 +3598,9 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     """§2.5's push as the script runs it: a fetch of <default>, capped at FETCH_CAP, its exit and output never read --
     origin's <default> may have moved since the run's last fetch, and git, holding none of the commits origin names, would
     then send the whole history -- and push -u origin refs/heads/<branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
-    found it, its output read only through redact_text and its exit status the outcome -- (pushed, None) on 0;
-    (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
+    found it, its exit status the outcome -- (pushed, None) on 0; (failed, text.push-capped) where the cap ended it;
+    (refused, the first line holding _ACCESS's words, or that it is not shown) where all it printed holds them, read raw; what is
+    given back only through sb.said and redact_text; else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
     -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing more is fetched, or
     pulled, merged or pushed again (PH §1 rule 4). A signal that ends either (git_bounded raising, the harness
@@ -3640,12 +3641,14 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         return "pushed", None
     if p.returncode == 124:
         return "failed", lines.T["text.push-capped"]
-    said = [x.strip() for x in host.redact_text(b"\n".join((p.stderr or b"", p.stdout or b"")).decode(
-        "utf-8", "replace")).splitlines() if x.strip()]
+    raw = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
+    said = [x.strip() for x in host.redact_text(sb.said(p)).splitlines() if x.strip()]
+    # The outcome is read off all that was printed, save where a program could not even be run, which a shell words alike:
+    # there, off what may be shown, which holds no shell's line.
     access = next((x for x in said if _ACCESS.search(x)), None)
-    if access is not None:
-        return "refused", access
-    why = next((x for x in said if x.startswith("!") or x.lower().startswith(("error:", "fatal:"))), None)
+    if access or _ACCESS.search(raw) and not (getattr(p, "ran", None) and p.ran.ours):
+        return "refused", access or "access was refused; the words it came with can hold a command line, so they are not shown"
+    why = next((x for x in said if x.startswith("!")), None) or next((x for x in said if x.lower().startswith(("error:", "fatal:"))), None)
     return "failed", why or (said[0] if said else "git exited %d" % p.returncode)
 
 

@@ -314,6 +314,13 @@ jobs:
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
 
+      - name: Self-test the word on missing skill descriptions
+        # It reads, at the end of a turn, the list of skills Claude Code gave the model, and tells the
+        # user where descriptions are missing. Its failure modes are silent: the form where every
+        # description is gone read as a whole list, a user's own setting read as the fault, or the
+        # same message after every turn. It runs the hook too.
+        run: python3 plugins/workflows-core/scripts/skill-listing.py --selftest
+
       - name: Self-test the merge request a push opens
         # On a GitLab origin it pushes a branch so that the push opens the merge request. Its
         # failure modes are silent: another host taken for GitLab by its name, a title or a text

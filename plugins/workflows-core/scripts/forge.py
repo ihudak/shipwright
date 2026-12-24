@@ -389,18 +389,19 @@ def push_request(root, branch, target, title, body_file, draft=False):
     out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab"}
 
     def go(options):
-        """(git's exit status, or None where the call was ended; what it said)"""
+        """(git's exit status, or None where the call was ended; what it said, to be read; the same as it may be printed)"""
         try:
             r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", "refs/heads/" + branch, *[x for o in options for x in ("-o", o)])
         except core.NotRun as e:
-            return None, _line(str(e)) or "git push was ended"
-        said = (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace")
+            return None, _line(str(e)) or "git push was ended", None
         if r.returncode < 0:
-            return None, "git push ended by signal %d" % -r.returncode
-        return (None, "git push did not finish within %d s" % PUSH_CAP) if r.returncode == 124 else (r.returncode, said)
-    code, said = go(p["options"])
+            return None, "git push ended by signal %d" % -r.returncode, None
+        if r.returncode == 124:
+            return None, "git push did not finish within %d s" % PUSH_CAP, None
+        return r.returncode, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace"), core.sb.said(r)
+    code, said, shown = go(p["options"])
     if code and NO_OPTIONS in said:
-        code, said = go(())
+        code, said, shown = go(())
         if code == 0:
             got = answer(root, dict(p, draft=False), said, at)  # nothing asked for a draft, so nothing marked one
             note = got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"
@@ -416,9 +417,9 @@ def push_request(root, branch, target, title, body_file, draft=False):
         left = _request(root, at, branch, seen[1], p["known"])
         return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if left else _new(at, branch, target, p["title"]), request=left)
     if code:
-        lines = said.splitlines()
+        lines = shown.splitlines()
         return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
-                    or _line(said, "!", "error:", "fatal:") or "git exited %d" % code)
+                    or _line(shown, "!", "error:", "fatal:") or "git exited %d" % code)
     return dict(out, pushed=True, **{k: v for k, v in answer(root, p, said, at).items()})
 
 
@@ -717,6 +718,11 @@ def selftest():
         commit(r, "x/three")
         got = run("push", "--repo", r, "--branch", "x/three", "--target", "main", "--title", "T", "--body-file", body)
         check(got.get("pushed") is False and "not allowed" in (got.get("why") or "") and got.get("request") is None, "refused: %r" % got)
+        # the command that takes the push at origin is not there: git's words, and nothing of the command, which can hold a password
+        sh(r, "config", "remote.origin.receivepack", "no-such-program \\\nfatal: -k hunter2", env=env)
+        commit(r, "x/no")
+        got = run("push", "--repo", r, "--branch", "x/no", "--target", "main", "--title", "T", "--body-file", body)
+        check(got.get("pushed") is False and (got.get("why") or "").startswith("fatal: ") and "hunter2" not in repr(got), "a command line: %r" % got)
         # the clone's own ssh settings hold
         used = os.path.join(tmp, "own-ssh.log")
         with open(os.path.join(tmp, "own-ssh"), "w") as fh:
