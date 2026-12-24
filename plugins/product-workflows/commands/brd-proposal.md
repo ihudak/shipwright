@@ -804,34 +804,60 @@ stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 ---
 
-## Phase 6 — The roll-up and its three adjustments
+## Phase 6 — The roll-up
 
-Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14, which owns the umbrella's row set,
-**how §7's two always-present packages and its defect sweep read at programme altitude**, the three
-adjustments, the tier rule, the range rule and the de-duplication check with its disclosed limit.
-This phase performs all of them; it does not re-express any of them.
+Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14, which owns the umbrella's six
+rules, its tables, the tier rule and the range rule. This phase performs them; it does not
+re-express any of them.
 
-1. **Build the row set** — one row per included slice, carrying that slice's hours, its range, its
-   tier and its confidence, read from the landed copy of that slice's own `proposal.md` (Phase 5)
-   and **never re-derived** (§14).
-   A figure this run cannot read out of a slice proposal is a stop-shaped defect in that proposal,
-   not a number to reconstruct. **It is not this phase's to settle either**: excluding the slice here
-   would reverse the membership decision Phase 3 reserved to the operator and would reach the
-   coverage statement Phase 7 computes, so put the two outcomes to them, quoting what could not be
-   read and from where:
+**Open the anchor first**, on a revision: the `proposal.md` Phase 0 step 5 noted, read from the
+folder. **Keep its ids** (§3): a package of the umbrella's own that is still there keeps its
+`[WP#n]`, a new one takes the next number after the highest the anchor holds, one marked `Withdrawn`
+counted, and one that is gone stays in its tables as `Withdrawn` with the cause (§4.1). What moved
+since is what Phase 2's `check` of the umbrella listed.
+
+1. **The slices' lines** (§14 rule 1) — one for each included slice, copied from what `figures`
+   prints for its landed `proposal.md`, §4.1's decimal added, never worked out or rounded again:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md"
+   ```
+
+   `<the directory>` is the landed copies', or the BRD folder on a specs tree that is no git
+   repository. The walk has read the same figures. Where `readable` is false or a figure disagrees
+   here all the same, because the default branch moved since, **it is not this phase's to settle**:
+   excluding the slice here would reverse the membership decision Phase 3 reserved to the operator
+   and would reach the coverage statement Phase 7 computes, so put the two outcomes to them, quoting
+   the entries:
    `choices: ["Exclude it, and disclose the exclusion in the coverage statement", "End the run — re-price it with /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella"]`
-   The second answer ends the run on the same path Phase 3's three run-ending answers take: finish
+   The second answer ends the run on the same path Phase 3's run-ending answers take: finish
    nothing, write no artifact, name the slice in the report. The first is an exclusion like any
-   other, and Phase 3's rule applies to it unchanged — it is named in the final report and
-   enumerated in the coverage statement, together with the reason it was excluded here rather than
-   in the walk.
-2. **The umbrella's own work packages** — §7's two always-present packages read at programme altitude
-   (§14), and §14's first adjustment, the umbrella effort, beside them. §14 fixes which is which;
-   this step mints all of their `[WP#n]`s in the umbrella's own contiguous series (§3), grades each
-   one's confidence per §6 with a stated reason, and carries the drivers behind them as the
-   umbrella's own `[ED#n]`s under §8's closed evidence set. **A discovery-and-design package is
-   present here as it is in every proposal** (§7), and rendering §4 section 6 without one is the
-   defect this step exists to prevent.
+   other, and Phase 3's rule applies to it unchanged — it is named in the final report and in the
+   coverage statement, together with the reason it was excluded here rather than in the walk. Where
+   it leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3).
+
+   **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then
+   see, whatever a slice's currency, whether its line still holds hours for a requirement that is no
+   longer that slice's to build.** Take each row its landed `coverage-ledger.md` reads `rejected`,
+   in either spelling (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3),
+   `deferred-to`, `superseded-by` or `covered-by`, and each it reads `covered-here` that the
+   container's landed ledger does not give to that slice. Read the `prd.md` its proposal priced: the
+   landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under `changed` or
+   `removed`,
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`,
+   `<id>` standing beside `prd.md` in that proposal's record. Where a live story's `Traces to:` line
+   there carries the row, and that slice's proposal prices that story (§14 rule 2), the requirement
+   was priced before it went, and the note under the table names it, by id and words, says what
+   became of it, and that its hours are still in the line. Where no story there carries it, there is
+   nothing to note. Where that PRD holds no `Traces to:` line, the proposal carries no record, or
+   git no longer holds the blob, the note says of that slice, once, that this could not be told.
+2. **The umbrella's own work packages** — §14 rule 3's, in its order: running the programme, the
+   discovery and design across the slices, joining them, and testing them together with one release
+   across them, each saying what it rests on. Give each its `[WP#n]` in the umbrella's own
+   contiguous series (§3), an anchor's own ids kept, and a grade with its reason (§6), and no
+   `[ED#n]`. **None of them prices what a slice's line holds**: a slice's own discovery, test and
+   release stay there. **A discovery-and-design package is present here as it is in every proposal**
+   (§7), and rendering §4 section 6 without one is the defect this step exists to prevent.
 3. **The defect sweep, over the container and no further** (§14, §7). Sweep §7's three sources as
    they exist at *this* level — the container's own records, each from its landed copy — and confirm each candidate §7 marks as
    needing it, one at a time, quoting the record's own text so the operator rules on it rather than
@@ -839,19 +865,39 @@ This phase performs all of them; it does not re-express any of them.
    `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, or not the vendor's to repair"]`
    A confirmed defect takes its own `[WP#n]` and never renders in §4's section 18 (§7). **A slice's
    sources are not swept again** — §14 says why, and each slice's confirmed defects are already
-   priced inside its row. **Report what the sweep found either way**, including that it found
+   priced inside its line. **Report what the sweep found either way**, including that it found
    nothing, which is the ordinary outcome: a container normally holds no `grounding/`, no
    `code-defect-log.md` and no packaged self-review, because all three are slice-level artifacts.
-4. **De-duplication** — §14's second adjustment, and the one with an operator decision in it. Read
-   every included slice's `[ED#n]` table, in its landed `proposal.md`, index the evidence identifiers it cites, and flag every
-   identifier claimed by more than one included slice. Present each flag with both slices' driver rows
-   quoted verbatim, so the operator rules on the record rather than on a summary of it:
-   `choices: ["Genuinely two pieces of work — keep both", "One piece of work priced twice — deduct it; the umbrella names the deduction"]`
-   §14 fixes what a deduction is and what the document must disclose about the check's own limit;
-   render both.
-5. **Sequencing** — §14's third adjustment. Compute peak concurrency from the programme schedule,
-   taking slice order from `depends_on` in the frontmatter of each included slice's landed `prd.md`
-   (Phase 5).
+4. **Shared work** (§14 rule 4). Set the included slices' package rows and driver rows side by side,
+   from their landed proposals, and find each piece of work that two or more of them seem to build,
+   by what the rows say and never by their numbers: `[CG#3]` in two slices is two findings. A record
+   two of them cite by its qualified form, `<BRD-KEY>/<id>`, comes first, and with it a requirement
+   step 1 found priced in one slice that another included slice prices too. On a revision take a
+   ruling the anchor lists wherever §14 rule 4 lets it stand. For each group left, ask once, quoting
+   its rows whole with their hours, and saying what each answer takes off and what a ruling already
+   given takes off the same package:
+   `choices: ["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same (you'll be prompted for the hours and the reason)"]`
+   The hours are typed as §4.1 writes a figure; 0, and hours above the smallest row's, are asked for
+   again. Of two rows with equal hours the first slice's stays.
+
+   **No row gives up more than it holds**: where two groups together would take more off one
+   package, or off one driver's part of it, than its hours, name the package, its hours and both
+   groups, and ask which ruling stands, with one such option for each group that meets there:
+   `choices: ["<the first piece of work> comes off this package — the other group takes nothing off it", "<the second piece of work> comes off this package — the other group takes nothing off it"]`
+   What takes nothing off for that reason is listed as giving way (§14 rule 4).
+
+   Then take the lines from the script, one call for each slice something comes off, with one
+   `--deduct` for each line, and copy them, §4.1's decimal added:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md" --deduct '[WP#n]=<hours>' [--deduct '[WP#n]=<hours>']...
+   ```
+
+   Hours of a *Partly the same* that it calls too few to divide are asked for again; any other
+   non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where no group is found,
+   the document says that the run looked and found none.
+5. **Sequencing** (§14). Compute peak concurrency from the programme schedule, taking slice order
+   from `depends_on` in the frontmatter of each included slice's landed `prd.md` (Phase 5).
 6. **The umbrella's tier** is §14's minimum-and-print-the-mix rule; every package this phase minted
    of its own (steps 2 and 3) is capped by §5's ceiling for that minimum tier.
 7. **Re-estimate gates for the umbrella's own packages** — §4's section 8, derived here and not
@@ -864,41 +910,62 @@ This phase performs all of them; it does not re-express any of them.
    **At tier 1 the document-level gate is the umbrella's own** (§5, §14): its trigger is §5's — what
    capped each of them — applied per included slice whose tier set the minimum and named by key
    rather than left as "the slice", because the umbrella grades no folder of its own. A slice's own
-   gates stay inside that slice's row and are not restated here (§14) — this step declares gates only
+   gates stay inside that slice's line and are not restated here (§14) — this step declares gates only
    for the `[WP#n]`s steps 2 and 3 minted.
-8. **Sum the ranges and state them as summed** (§14).
-9. **Apply §8's stability rule** on a re-run, against the prior revision Phase 0 noted; §12's
+8. **Add it up** (§14 rule 5): its five tables, each total the sum of the figures as printed (§4.1),
+   worked out with `decimal`. The ranges are summed, and stated as summed.
+9. **Apply §8's stability rule** on a re-run, against the anchor; §12's
    changelog then names the cause of every figure that moved — including a figure that moved only
    because a slice was re-priced beneath it, which is a cause and is named as one. **`--redo`
    frees every figure this phase works out and nothing else**: the ids, the archive and the changelog stand,
    and each figure that moved for no other cause is listed as worked out again at the operator's word.
    Say in the report that it was given.
 
+   **A prior umbrella of an earlier release** (§4.1) holds drivers of its own, a check of finding
+   ids and a coverage proportion. Its `[WP#n]` go on. Its `[ED#n]` are gone, with one row of the
+   changelog that says the slices' largest drivers stand in their place. Where it called a
+   requirement priced that this run counts otherwise, or priced one release campaign over the
+   slices' own, that is a statement withdrawn: a **correction** (§12), in the customer's words.
+
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
 
 ---
 
-## Phase 7 — Coverage from the root ledger
+## Phase 7 — Coverage from the ledgers
 
-Execute §14's coverage statement over the landed copy of the resolved BRD's own `coverage-ledger.md`
-(Phase 5): classify every
-row into §14's four classes, reading each row's disposition per
-`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3, then state the proportion covered
-and enumerate the remainder by identifier. §14 owns what each class means and why the enumeration is
-by identifier rather than by slice name; this phase performs the classification and renders the
-result.
+Execute §14 rule 2 over the landed ledgers (Phase 5). Read the container's rows, then each named
+slice's:
 
-**Which slices count as included is this run's own input to that**, and it is the operator's
-decision rather than the ledger's: a row `covered-by` a slice the run excluded is unpriced however the
-ledger reads. Carry the membership list **as Phase 3 and Phase 6 step 1 left it** into the
-classification — a slice excluded at Phase 6 step 1, because its figures could not be read, is
-excluded here exactly as one the walk excluded, the list `--excluded` passes to Phase 8's `stamp` —
-and report the row counts per class beside the statement.
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory>" --ledger-only
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory>/<slice-dir>" --ledger-only
+```
+
+`<the directory>` is Phase 6 step 1's, and `<slice-dir>` the slice whose `brd-link.md` asserts the
+key the row names (Phase 2); a key none asserts is *not readable*. An exit of 2 is a ledger the
+script cannot split: read that file as it stands (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
+§2.3), and count what cannot be read there as *not readable*. Any other non-zero exit stops the run
+with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+For each `covered-here` row of an included slice, see that its landed `prd.md` holds it, with
+`grep -nE '^[[:space:]]*Traces to:'` once for each PRD and `grep -nF '[BR#n]'` for each row, on
+`<the directory>/<slice-dir>/prd.md`; a line under a story marked `Withdrawn` or `Superseded by`
+counts for nothing. Where a story carries it, see whether that slice's proposal prices it:
+`grep -nF` for the id of each story that carries the row, on
+`<the directory>/<slice-dir>/proposal.md`, each hit read in section 21 first, then in section 20
+(§14 rule 2).
+
+**Which slices are included is this run's own input to that**: the list as Phase 3 and Phase 6 step
+1 left it, the one `--excluded` passes to Phase 8's `stamp`. Check that the seven counts add up to N
+before writing them. Report the counts beside the statement, and each row counted *not yet placed*
+though its slice's ledger reads `covered-here`, by id: the slice's PRD and its ledger disagree.
+`/product-workflows:update-prd` on that slice brings the requirement into the PRD; the ledger's row
+moves only by a decision of the customer's that `/product-workflows:brd-reconcile` takes in.
 
 **Where the resolved folder holds no landed `coverage-ledger.md` at all** — a root ledger only the
 working tree holds has none, and its `Landed copy:` line names it — §14 says the document claims no
-proportion; say so in the report as well, so the operator knows the number was withheld rather than
+count; say so in the report as well, so the operator knows the counts were withheld rather than
 computed as zero.
 
 ---
@@ -922,21 +989,23 @@ that tier (§14), so a reader is never handed a programme number without being t
 evidence stands behind it (§2), and it carries the `engagement_model` from the profile.
 
 **Detail stays in the slice proposals**, and §14 fixes what that leaves the umbrella carrying: the
-row set, its own umbrella `[WP#n]`s and `[ED#n]`s, aggregated roles, one team, one schedule, the
-cross-slice dependency graph, and the coverage statement Phase 7 computed.
+slices' lines with their notes, its own `[WP#n]`s, what comes off, the list of shared work,
+aggregated roles, one team, one schedule, the cross-slice dependency graph, and the coverage
+statement Phase 7 computed.
 
 Three things the section list makes easy to get wrong at this altitude, each stated because §4 names
 them and this run executes them:
 
 - **Section 15 is not section 20** — §9 states what separates them and what conflating them costs.
-  At umbrella altitude section 15 additionally carries the de-duplication limit (§14) and every
+  At umbrella altitude section 15 additionally says what §14 rule 4 cannot find, and carries every
   slice-level condition that would move the programme band.
 - **Section 11's indicative schedule carries peak concurrency, never a sum of FTEs** (§4), which is
-  Phase 6's sequencing adjustment rendered.
-- **Section 21 cites a requirement in the form the source artifact carries it** (§11), because a
-  proposal is read by the **customer**, who wrote those identifiers in their own document in their
-  own form. The `[WP#n]` and `[ED#n]` namespaces this run mints are the plugin's own and stay
-  bracketed. A conversion in either direction is the defect the reviewer looks for.
+  Phase 6 step 5 rendered.
+- **Section 21 holds the coverage statement** (Phase 7) and cites a requirement with its words, in
+  the form its source carries (§11).
+
+**Both artifacts are written for the customer** (§11): no command, no `§`, none of the plugin's own words
+for its steps.
 
 **Attribute every decision to the side that made it** (§8): a `[VD#n]` is the delivery team's and a
 `[CD#n]` the customer's (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md`), so no
@@ -955,8 +1024,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS
 `--working-copy` reads the record from the `proposal.md` this run just stamped, which no merge has
 carried yet; every input, each included slice's own record among them, is still read as
 `<default-ref>` holds it. `--excluded` names every slice this run excluded — in the walk, and in Phase 6 step 1 where a slice's
-figures could not be read — and is omitted where it excluded none: it sets the marks Phase 5
-recorded, so a slice Phase 6 excluded is not recorded as included.
+figures could not be read — less one the record holds no line for (Phase 5), and is omitted where
+that leaves none: it sets the marks Phase 5 recorded, so a slice Phase 6 excluded is not recorded as
+included.
 The record holds the ids Phase 5 took, so where `check` lists any path `changed`, `added` or `removed`,
 an input moved while this run was rolling up — a slice re-priced, carved or removed, the
 root ledger, a defect source or the profile changed: name each path in the final report, and say that
@@ -979,7 +1049,9 @@ two reasons applied**, in the report — a brief withheld by the tier and a brie
 are different facts about the run.
 
 Otherwise write `<folder>/proposal-brief.md` from **the same resolved data set as the umbrella, never
-re-authored from it**, rendering §10's six-row section set. Row 3 does not render here (no
+re-authored from it**, rendering §10's six-row section set. Its first section argues from section
+4's lines: what the slices take at face value, what their drivers add, and each slice's largest. Row
+3 does not render here (no
 `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it included. **A
 spine-only brief is a defect, not a shorter brief** (§10): every item in rows 2–6 that the umbrella
 carries reaches the brief, and every figure the brief repeats matches the umbrella.

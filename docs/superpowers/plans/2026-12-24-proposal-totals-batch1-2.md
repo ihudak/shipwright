@@ -1072,39 +1072,49 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 
 **Interfaces:** Takes Tasks 9, 10, 11. Gives Task 13 the tables, the list of shared work and the counts to review and report.
 
-- [ ] **Step 1: The title and the head** of Phase 6: "## Phase 6 — The roll-up", in the diagram of the page too; "the umbrella's row set, **how §7's two always-present packages …**, the three adjustments, the tier rule, the range rule and the de-duplication check with its disclosed limit. This phase performs all of them" becomes "the umbrella's six rules, its tables, the tier rule and the range rule. This phase performs them".
+- [x] **Step 1: The title and the head** of Phase 6: "## Phase 6 — The roll-up", in the diagram of the page too; "the umbrella's row set, **how §7's two always-present packages …**, the three adjustments, the tier rule, the range rule and the de-duplication check with its disclosed limit. This phase performs all of them" becomes "the umbrella's six rules, its tables, the tier rule and the range rule. This phase performs them".
 
   The head of the phase then opens the anchor before any id is given (P10-11):
 
   > **Open the anchor first**, on a revision: the `proposal.md` Phase 0 step 5 noted, read from the folder. **Keep its ids** (§3): a package of the umbrella's own that is still there keeps its `[WP#n]`, a new one takes the next number after the highest the anchor holds, one marked `Withdrawn` counted, and one that is gone stays in its tables as `Withdrawn` with the cause (§4.1). What moved since is what Phase 2's `check` of the umbrella listed.
-- [ ] **Step 2: Step 1** becomes:
+- [x] **Step 2: Step 1** becomes:
 
-  > 1. **The slices' lines** (§14 rule 1) — one for each included slice, copied from what `figures` prints for its landed `proposal.md` (§4.1's decimal added), never worked out or rounded again:
+  > 1. **The slices' lines** (§14 rule 1) — one for each included slice, copied from what `figures` prints for its landed `proposal.md`, §4.1's decimal added, never worked out or rounded again:
   >
-  >    ```bash
-  >    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md"
-  >    ```
+  > ```bash
+  > python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md"
+  > ```
   >
-  >    `<the directory>` being the landed copies', or the BRD folder on a specs tree that is no git repository. The walk has read the same figures. Where `readable` is false or a figure disagrees here all the same, because the default branch moved since, put the two outcomes, quoting the entries:
-  >    `choices: ["Exclude it, and disclose the exclusion in the coverage statement", "End the run — re-price it with /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella"]`
-  >    *(the sentences on the two answers stay)* Where the first leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3).
-  >    **Beside a line whose slice Phase 2 found stale, note which inputs moved.**
-  >    **And for each row an included slice's landed ledger reads `rejected`, in either spelling (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), see whether that slice priced it**, whatever its currency. Read the `prd.md` its proposal priced: the landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under `changed` or `removed`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`, `<id>` standing beside `prd.md` in that proposal's record. Where a live story's `Traces to:` line there carries the row, and that slice's proposal prices that story (§14 rule 2), it was withdrawn or rejected after it was priced, and the note under the table says so, by id and words, and that its hours are still in the line. Where no story there carries it, there is nothing to note. Where that PRD holds no `Traces to:` line, the proposal carries no record, or git no longer holds the blob, the note says of that slice that this could not be told.
-- [ ] **Step 3: Steps 2 and 4.** Step 2: "§7's two always-present packages read at programme altitude (§14), and §14's first adjustment, the umbrella effort, beside them. §14 fixes which is which; this step mints all of their …" becomes "§14 rule 3's: running the programme, discovery and design across the slices, joining them, testing them together and one release across them, each saying what it rests on. Give each its `[WP#n]` in the umbrella's own series (§3), an anchor's own ids kept, and a grade with its reason (§6), and no `[ED#n]`. **None of them prices what a slice's line holds**: a slice's own discovery, test and release stay there." The sentence on a missing discovery-and-design package stays. Step 4 becomes:
+  > `<the directory>` is the landed copies', or the BRD folder on a specs tree that is no git repository. The walk has read the same figures. Where `readable` is false or a figure disagrees here all the same, because the default branch moved since, **it is not this phase's to settle**: excluding the slice here would reverse the membership decision Phase 3 reserved to the operator and would reach the coverage statement Phase 7 computes, so put the two outcomes to them, quoting the entries:
+  > `choices: ["Exclude it, and disclose the exclusion in the coverage statement", "End the run — re-price it with /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella"]`
+  > The second answer ends the run on the same path Phase 3's run-ending answers take: finish nothing, write no artifact, name the slice in the report. The first is an exclusion like any other, and Phase 3's rule applies to it unchanged — it is named in the final report and in the coverage statement, together with the reason it was excluded here rather than in the walk. Where it leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3).
+  >
+  > **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then see, whatever a slice's currency, whether its line still holds hours for a requirement that is no longer that slice's to build.** Take each row its landed `coverage-ledger.md` reads `rejected`, in either spelling (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), `deferred-to`, `superseded-by` or `covered-by`, and each it reads `covered-here` that the container's landed ledger does not give to that slice. Read the `prd.md` its proposal priced: the landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under `changed` or `removed`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`, `<id>` standing beside `prd.md` in that proposal's record. Where a live story's `Traces to:` line there carries the row, and that slice's proposal prices that story (§14 rule 2), the requirement was priced before it went, and the note under the table names it, by id and words, says what became of it, and that its hours are still in the line. Where no story there carries it, there is nothing to note. Where that PRD holds no `Traces to:` line, the proposal carries no record, or git no longer holds the blob, the note says of that slice, once, that this could not be told.
 
-  > 4. **Shared work** (§14 rule 4). Set the included slices' package rows and driver rows side by side, from their landed proposals, and find each piece of work that two or more of them seem to build, by what the rows say and never by their numbers: `[CG#3]` in two slices is two findings. A record two of them cite by its qualified form, `<BRD-KEY>/<id>`, comes first. On a revision take a ruling the prior one lists wherever every row of its group still reads so. For each group left, ask once, quoting its rows whole with their hours and saying what each answer takes off:
-  >    `choices: ["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same (you'll be prompted for the hours and the reason)"]`
-  >    Hours above the smallest row's are asked for again. **No row gives up more than it holds**: where two groups together would take more off one package, or off one driver's part of it, than its hours, name the package, its hours and both groups, and ask which ruling stands:
-  >    `choices: ["<the first piece of work> comes off — the other group takes nothing off", "<the second piece of work> comes off — the other group takes nothing off"]`, one such option for each group that meets there. The others are listed as giving way (§14 rule 4).
-  >    Then take the lines from the script, one call for each slice something comes off, with one `--deduct` for each line:
+- [x] **Step 3: Steps 2 and 4.** Step 2 becomes:
+
+  > 2. **The umbrella's own work packages** — §14 rule 3's, in its order: running the programme, the discovery and design across the slices, joining them, and testing them together with one release across them, each saying what it rests on. Give each its `[WP#n]` in the umbrella's own contiguous series (§3), an anchor's own ids kept, and a grade with its reason (§6), and no `[ED#n]`. **None of them prices what a slice's line holds**: a slice's own discovery, test and release stay there. **A discovery-and-design package is present here as it is in every proposal** (§7), and rendering §4 section 6 without one is the defect this step exists to prevent.
+
+  In step 3 "priced inside its row" reads "line", and in step 7 "inside that slice's row". Step 4 becomes:
+
+  > 4. **Shared work** (§14 rule 4). Set the included slices' package rows and driver rows side by side, from their landed proposals, and find each piece of work that two or more of them seem to build, by what the rows say and never by their numbers: `[CG#3]` in two slices is two findings. A record two of them cite by its qualified form, `<BRD-KEY>/<id>`, comes first, and with it a requirement step 1 found priced in one slice that another included slice prices too. On a revision take a ruling the anchor lists wherever §14 rule 4 lets it stand. For each group left, ask once, quoting its rows whole with their hours, and saying what each answer takes off and what a ruling already given takes off the same package:
+  > `choices: ["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same (you'll be prompted for the hours and the reason)"]`
+  > The hours are typed as §4.1 writes a figure; 0, and hours above the smallest row's, are asked for again. Of two rows with equal hours the first slice's stays.
   >
-  >    ```bash
-  >    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md" --deduct '[WP#n]=<hours>' [--deduct '[WP#n]=<hours>']...
-  >    ```
+  > **No row gives up more than it holds**: where two groups together would take more off one package, or off one driver's part of it, than its hours, name the package, its hours and both groups, and ask which ruling stands, with one such option for each group that meets there:
+  > `choices: ["<the first piece of work> comes off this package — the other group takes nothing off it", "<the second piece of work> comes off this package — the other group takes nothing off it"]`
+  > What takes nothing off for that reason is listed as giving way (§14 rule 4).
   >
-  >    Hours of a *Partly the same* that it calls too few to divide are asked for again; any other non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Of two rows with equal hours the first slice's stays. Where no group is found, the document says that the run looked and found none.
-- [ ] **Step 5: Steps 8 and 9.** Step 8: "**Add it up** (§14 rule 5): the five tables, each total with `decimal`, halves up; the ranges are summed, and stated as summed." Step 9 stands as Task 4a left it. **A prior umbrella of an earlier release** (§4.1) needs one paragraph there: "It holds drivers of its own, a check of finding ids and a coverage proportion. Its `[WP#n]` go on. Its `[ED#n]` are gone with a row of the changelog that says the slices' largest drivers stand in their place. Where it called a requirement priced that this run counts otherwise, or priced one release campaign over the slices' own, that is a statement withdrawn: a **correction** (§12), in the customer's words."
-- [ ] **Step 6: Phase 7**, titled "## Phase 7 — Coverage from the ledgers", its first paragraph and the second become:
+  > Then take the lines from the script, one call for each slice something comes off, with one `--deduct` for each line, and copy them, §4.1's decimal added:
+  >
+  > ```bash
+  > python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md" --deduct '[WP#n]=<hours>' [--deduct '[WP#n]=<hours>']...
+  > ```
+  >
+  > Hours of a *Partly the same* that it calls too few to divide are asked for again; any other non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where no group is found, the document says that the run looked and found none.
+- [x] **Step 4:** taken up in Step 3; step 5 opens "**Sequencing** (§14)." and reads the landed `prd.md`.
+- [x] **Step 5: Steps 8 and 9.** Step 8: "**Add it up** (§14 rule 5): its five tables, each total the sum of the figures as printed (§4.1), worked out with `decimal`. The ranges are summed, and stated as summed." Step 9 stands as Task 4a left it, "against the prior revision Phase 0 noted" reading "against the anchor". **A prior umbrella of an earlier release** (§4.1) needs one paragraph there: "It holds drivers of its own, a check of finding ids and a coverage proportion. Its `[WP#n]` go on. Its `[ED#n]` are gone with a row of the changelog that says the slices' largest drivers stand in their place. Where it called a requirement priced that this run counts otherwise, or priced one release campaign over the slices' own, that is a statement withdrawn: a **correction** (§12), in the customer's words."
+- [x] **Step 6: Phase 7**, titled "## Phase 7 — Coverage from the ledgers", its first paragraph and the second become:
 
   > Execute §14 rule 2 over the landed ledgers (Phase 5). Read the container's rows, then each named slice's:
   >
@@ -1113,14 +1123,18 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
   > python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory>/<slice-dir>" --ledger-only
   > ```
   >
-  > `<slice-dir>` is the slice whose `brd-link.md` asserts the key the row names (Phase 2); a key none asserts is *not readable*. An exit of 2 is a ledger the script cannot split: read that file as it stands (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), and count what cannot be read there as *not readable*. Any other non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). For each `covered-here` row of an included slice, see that its landed `prd.md` holds it, with `grep -nE '^[[:space:]]*Traces to:'` once for each PRD and `grep -nF '[BR#n]'` for each row, on `<the directory>/<slice-dir>/prd.md`. Where it does, see whether that slice's proposal prices it: `grep -nF` for the id of each story, or the open question's words, that carries the row, on `<the directory>/<slice-dir>/proposal.md`, each hit read in its section 20 or 21 (§14 rule 2).
+  > `<the directory>` is Phase 6 step 1's, and `<slice-dir>` the slice whose `brd-link.md` asserts the key the row names (Phase 2); a key none asserts is *not readable*. An exit of 2 is a ledger the script cannot split: read that file as it stands (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), and count what cannot be read there as *not readable*. Any other non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
   >
-  > **Which slices are included is this run's own input to that**: the list as Phase 3 and Phase 6 step 1 left it. Check that the seven counts add up to N before writing them. Report the counts beside the statement, and each row counted *not yet placed* though its slice's ledger reads `covered-here`, by id: the slice's PRD and its ledger disagree, and `/product-workflows:brd-split` or `/product-workflows:update-prd` on that slice settles it.
+  > For each `covered-here` row of an included slice, see that its landed `prd.md` holds it, with `grep -nE '^[[:space:]]*Traces to:'` once for each PRD and `grep -nF '[BR#n]'` for each row, on `<the directory>/<slice-dir>/prd.md`; a line under a story marked `Withdrawn` or `Superseded by` counts for nothing. Where a story carries it, see whether that slice's proposal prices it: `grep -nF` for the id of each story that carries the row, on `<the directory>/<slice-dir>/proposal.md`, each hit read in section 21 first, then in section 20 (§14 rule 2).
+  >
+  > **Which slices are included is this run's own input to that**: the list as Phase 3 and Phase 6 step 1 left it, the one `--excluded` passes to Phase 8's `stamp`. Check that the seven counts add up to N before writing them. Report the counts beside the statement, and each row counted *not yet placed* though its slice's ledger reads `covered-here`, by id: the slice's PRD and its ledger disagree. `/product-workflows:update-prd` on that slice brings the requirement into the PRD; the ledger's row moves only by a decision of the customer's that `/product-workflows:brd-reconcile` takes in.
+
+  The remedy is not `/brd-split`, as the reviewed text had it: no walk of its moves a row that reads `covered-here`.
 
   The last paragraph, on a folder with no landed root ledger, stays: "the document claims no proportion" reads "no count".
-- [ ] **Step 7: Phase 8.** "the row set, its own umbrella `[WP#n]`s and `[ED#n]`s" becomes "the slices' lines, its own `[WP#n]`s, what comes off, the list of shared work". The bullet on section 15: "the de-duplication limit (§14)" becomes "what §14 rule 4 cannot find". The bullet on section 21 becomes "**Section 21 holds the coverage statement** (Phase 7) and cites a requirement with its words, in the form its source carries (§11)." After it, "**Both artifacts are written for the customer** (§11)." `stamp`'s paragraph takes Task 11 Step 8's exception.
-- [ ] **Step 8: Phase 9** gains: "Its first section argues from section 4's lines: what the slices take at face value, what their drivers add, and each slice's largest." 
-- [ ] **Step 9: Trace both worked examples by hand from the shipped text**: the first in both walks, every table, 315 hours (226.2 to 487.7) and 247 (199.9 to 347.3), 13 requirements in both; the second, 185 hours (150.9 to 253.3) and 10 requirements. Each row of *A requirement withdrawn after its slice was priced*: its note, its counts and the same 185. Then:
+- [x] **Step 7: Phase 8.** "the row set, its own umbrella `[WP#n]`s and `[ED#n]`s" becomes "the slices' lines with their notes, its own `[WP#n]`s, what comes off, the list of shared work". The bullet on section 15: "the de-duplication limit (§14)" becomes "what §14 rule 4 cannot find". The bullet on section 21 becomes "**Section 21 holds the coverage statement** (Phase 7) and cites a requirement with its words, in the form its source carries (§11)." After it, "**Both artifacts are written for the customer** (§11): no command, no `§`, none of the plugin's own words for its steps." `stamp`'s paragraph takes Task 11 Step 8's exception.
+- [x] **Step 8: Phase 9** gains: "Its first section argues from section 4's lines: what the slices take at face value, what their drivers add, and each slice's largest."
+- [x] **Step 9: Trace both worked examples by hand from the shipped text**: the first in both walks, every table, 315 hours (226.2 to 487.7) and 247 (199.9 to 347.3), 13 requirements in both; the second, 185 hours (150.9 to 253.3) and 10 requirements. Each row of *A requirement withdrawn after its slice was priced*: its note, its counts and the same 185. Then:
 
   | State | Must happen |
   |---|---|
@@ -1138,14 +1152,18 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
   | [BR#4] named `not in this PRD`, no story carrying it | *not yet placed*, with the reason and its words; in the report too |
   | a story carries [BR#4], and such a line leaves a part of it out | priced, the part named under it |
   | [BR#4] on no line at all of a PRD with `Traces to:` lines | *not yet placed*, *its slice's PRD does not name it* |
-  | [BR#4] named by an open question alone, no story carrying it | priced, listed as work still to be settled |
+  | [BR#4] named by an open question alone, no story carrying it | *not priced*, the question its reason: no hours stand for it |
+  | [US#2] mapped to a package, and section 20 leaves out the paging of its list | priced, the part named under it |
+  | [BR#6] of the second example `deferred-to: ZETA-4-01` since it was priced | deferred; the note says that its hours are still in the line |
+  | ZETA-4-03's priced PRD traces [BR#5] too, which the container gives to ZETA-4-02 | priced, once; the note under ZETA-4-03, and the two rows proposed as one piece of work |
+  | one slice included | the design across slices, the joining and the common release at 0 hours, saying so: its own release is in its line |
   | [BR#5] traced by [US#2] alone, which ACME-9-02's section 20 names: `the bank's interface is not described yet` | *not priced*, with its words and that reason; 4 priced, 1 not priced, still 13; the total stays 315, since no hours were in it |
   | [BR#8] carried by two stories, one of them in that section 20 | priced, the part named under it |
   | [BR#5], left unpriced so, and then withdrawn by the customer | withdrawn, and no note: none of its hours are in the line |
   | the October BRD, slice 1 included, slice 2 without a PRD | 8 priced, each on a story's `Traces to:` line and in its proposal's section 21; 0 not priced; 3 withdrawn or rejected; 0 deferred; 8 in a slice left out; 0 not yet placed; 0 not readable: 19 |
 
   329 = 315 + 14.
-- [ ] **Step 10: Counts** in the command: "de-duplication" 7 to 4, Task 11 having taken one and Phase 13 and the Final report being Task 13's; "adjustment" re-read each; "who wrote those identifiers" 1 to 0; "four classes" 1 to 0. Checks, then commit: `feat(brd-proposal): a programme's total counts work once, and says of each requirement what became of it (P10-1 to 5, 15, CE2-1)`.
+- [x] **Step 10: Counts** in the command: "de-duplication" 7 to 4, Task 11 having taken one and Phase 13 and the Final report being Task 13's; "adjustment" re-read each; "who wrote those identifiers" 1 to 0; "four classes" 1 to 0. Checks, then commit: `feat(brd-proposal): a programme's total counts work once, and says of each requirement what became of it (P10-1 to 5, 15, CE2-1)`.
 
 ### Task 13: `/brd-proposal` from its review to the report, and the reviewer
 
