@@ -75,6 +75,20 @@ the output you parse.
 > / `pnpm self-hosted:lint` scripts (step 2). When `vale` is not installed, step 2 is the linter CI will
 > actually run, and abandoning it because step 1 was *detected* leaves the run with no repo linter at
 > all.
+>
+> **Step 2 never runs a command that writes.** Before it runs a space's `lint` command or a script, read
+> what that runs, down to each program: the script's own text, the `pre<script>` and `post<script>`
+> beside it, every script any of these calls, and every file of the repository any of them runs. Run it
+> only where you know each program to do nothing there but read and report — Vale, markdownlint, remark,
+> textlint, ESLint, `prettier --check`, a spelling or link checker — with nothing that has it fix or save
+> a file: no `--fix` or `--write`, no `--output` or redirect that names a file, and no setting of its
+> configuration, such as `fix: true` in a `.markdownlint-cli2.*` file. A cache of its own does not count.
+> **Where one writes, or you cannot tell** — a program you do not know, `lint-staged`, a file you cannot
+> follow to its end — do not run the command: record its rung `failed`, with a `reason` such as
+> `not run: docs:lint rewrites files (--fix)` or `not run: cannot tell whether docs:lint writes`, and
+> climb on. Of several scripts that match, take one that may run: a `lint:fix` beside a `lint:md` fails
+> nothing. Step 3's tool reads the same configuration, so a setting that turns fixing on fails that rung
+> the same way.
 
 1. **Vale via its configuration file** — if a file of one of the five names Vale reads its configuration from (`${CLAUDE_PLUGIN_ROOT}/references/toolchain-preflight.md` §2, source 2) exists in one of those directories — from `site_root` (where passed) up to `repo_root`, the nearest first — run `vale --output=JSON <files>` from the nearest directory holding one, in the form that same section gives for every Vale run in this plugin (**How this plugin runs Vale**), which the file found decides: one form where it sets `StylesPath` and another where it sets none. `.vale.ini` is only the commonest of the five, so a test for it alone misses a site whose configuration is `_vale.ini` and records that no linter is configured. Vale looks for its configuration in the directory it runs in and then in each directory above it, uses the first it finds — within one directory, the first of the five names in that section's order — and never looks beside the files. Run from the directory holding the site's configuration, it reads that one. Run from a directory outside that one's tree — the session's, say — it reads the first configuration at or above that directory instead, which may be another repository's; where there is none, it falls back to a configuration in the home directory — the first of the same five names — which neither form sets aside, and only where the home directory holds none either does it stop with `E100 [.vale.ini not found]`. **Either form reads the repository's configuration with no global Vale configuration and no `VALE_CONFIG_PATH`**, and keeps the styles that configuration reads: a configuration that sets no `StylesPath` keeps its synced packages and custom styles in Vale's default StylesPath, which `--no-global` alone would drop, failing this rung with `E100 … does not exist on StylesPath` on a configuration that lints. That default path is one directory for every such project on the machine, and the package configuration the latest `vale sync` into it wrote is read with it — that section states the limit, and says why each part of both forms is there. Parse the JSON into finding records. Set `primary_linter: vale`. **On non-zero exit / missing binary → record the attempt in `primary_attempts` and continue to step 2.**
 

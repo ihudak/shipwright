@@ -191,22 +191,11 @@ or an `eslintConfig` key in a `package.json`), the
 repository configures a linter that could not run: record the attempt in `a11y_attempt` and fall
 through to branch 2. Where none does, not detected.
 
-When detected, run the repo's own lint over the partition's reviewed files only. Prefer the repo's
-lint script when it accepts file arguments (the partition directory's `package.json` scripts named
-`lint`, `lint:js`, `lint:ts`, or `eslint`), selecting the package runner from the nearest lockfile
-at or above that directory (`pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`, `package-lock.json` /
-`npm-shrinkwrap.json` → `npm`, `bun.lockb` → `bun`) and running it as `<runner> run <script>`, with
-`--` before the arguments under `npm`. Hand the script ESLint's `--format json --output-file "<file>"`
-ahead of the partition's files, `<file>` a fresh path outside every repository (`command mktemp -t a11y-XXXXXX`
-names one, written `command mktemp "<scratchpad>/a11y-XXXXXX"` where your session names a scratchpad
-directory that exists), and **read the JSON from that file, never from standard output**: a runner can print a
-banner of its own there ahead of anything the script prints — `npm run` writes `> <script>` and the
-command line it runs — and a banner is not JSON. Remove the file once it is read, with
-`command rm -f -- "<file>"`, so an `rm` alias or function of the user's in the Bash tool's shell
-never keeps it — and remove it the same way once branch 1 gives up instead, on the two-minute
-timeout below and on any other failure that falls through to branch 2, where nothing ever reads it. Otherwise invoke
-the repo's already-installed ESLint directly — through Yarn, as above, under Plug'n'Play — whose
-standard output is ESLint's JSON alone:
+When detected, run the repo's already-installed ESLint directly — through Yarn, as above, under
+Plug'n'Play — over the partition's reviewed files only. **Never run a lint script of the repository's,
+whatever its text holds**: one can rewrite files, reviewed or not, by a `--fix` of its own, by another
+script it calls, or by a `prelint` the runner runs before it. ESLint called directly changes a file only
+where an option such as `--fix` tells it to, so add none to this call:
 
 ```bash
 (builtin cd '<the partition's directory>' >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --format json <the partition's files, each in single quotes>)
@@ -214,12 +203,8 @@ standard output is ESLint's JSON alone:
 
 `--no-install` is required: this step never installs anything, and `yarn run -B eslint` runs the
 ESLint the Plug'n'Play install already holds, installing none. Parse the JSON array
-(`filePath`, `messages[].ruleId`, `.line`, `.column`, `.message`, `.severity`), **keep only the
-entries whose `filePath` is one of the partition's reviewed files**, compared as the absolute paths
-ESLint prints and this step hands it, whatever else the lint covered — a lint script can lint more
-than the files it is handed, as `"eslint": "eslint src"` lints all of `src/` beside them, and a
-finding in a file outside the review is not this review's — then keep only their messages whose
-`ruleId` starts with `jsx-a11y/`, and map severity `2` → **Critical**, `1` → **Warning**.
+(`filePath`, `messages[].ruleId`, `.line`, `.column`, `.message`, `.severity`), keep only the
+messages whose `ruleId` starts with `jsx-a11y/`, and map severity `2` → **Critical**, `1` → **Warning**.
 Cap the run at 2 minutes — the Bash tool's own timeout, 120000 ms, never a `timeout` prefix, which
 macOS does not ship.
 
