@@ -4891,6 +4891,10 @@ def _planning(repo, head, **kw):
                             **({"merge_commit": OID} if head else {}), **kw))  # a plan an earlier check made has none
 
 
+# A patch of _settle's: session-branch.py's git takes nothing back of a move that broke off, as where its time was over.
+GAVE_UP = "m._sg().sb._took_back = lambda *args: ['a file could not be put back']\n"
+
+
 def _settle(tmp, *items, specs=None, said=None, **kw):
     """What settle did with a plan of <items>, off the plan it saved; its report goes into the list <said>."""
     path = os.path.join(tmp, "plan.json")
@@ -5985,10 +5989,11 @@ sb.git = git
 def group_settle_random(tmp):
     """after-merge.py settle in worlds nobody thought of, beside the rows of group_settle_folders: random trees of files, links,
     submodules and repositories, with files of the user's in every kind of place, on a branch, on main and in a linked
-    worktree, and a random tree on origin's main; in some a filter or a hook breaks the move off half way, and the user goes on
-    saving files while the run is at it and after. After the clean-up, and after each command it prints, run as printed, all
-    the user's files are there, but those that the line above the command names. A number is a world, the same on each run;
-    AFTER_MERGE_WORLDS has it make others: how many, or <first>-<last>."""
+    worktree, and a random tree on origin's main; in some a filter or a hook breaks the move off half way, of which git's work
+    is taken back in every third world alone, and the user goes on saving files while the run is at it and after. After the
+    clean-up, and after each command it prints, run as printed, all the user's files are there, but those that the line above
+    the command names. A number is a world, the same on each run; AFTER_MERGE_WORLDS has it make others: how many, or
+    <first>-<last>."""
     _tools(tmp)
     wanted = re.fullmatch(r"(?:(\d+)-)?(\d+)", os.environ.get("AFTER_MERGE_WORLDS") or "36")
     first, last = int(wanted.group(1) or 1), int(wanted.group(2))
@@ -6260,10 +6265,10 @@ def group_settle_random(tmp):
         was = mine(roots)
         tally["files of the user's"] += len(was)
         for turn in range(3):
-            said, patch, mid = [], None, saves.pop(n, None)
+            said, patch, mid = [], GAVE_UP if n % 3 != 1 else "", saves.pop(n, None)
             if mid:
                 mid = os.path.join(at, mid)
-                patch = "real = m._pull\ndef pull(*args):\n    with open(%r, 'w') as fh:\n        fh.write(%r)\n" \
+                patch += "real = m._pull\ndef pull(*args):\n    with open(%r, 'w') as fh:\n        fh.write(%r)\n" \
                         "    return real(*args)\nm._pull = pull" % (mid, "mine, meanwhile, in %d\n" % n)
             got = _settle(tmp, _planning(at, head, slug="acme/w%d" % n, loose=False), said=said, patch=patch)["repos"]
             if not got:
@@ -6814,8 +6819,7 @@ def group_foreign_refs(tmp):
 
 def group_settle_broken(tmp):
     """after-merge.py where a move is broken off half way: what is said of it, and each command it names, run as printed.
-    session-branch.py's git takes back what it can of it; GAVE_UP stands for where it can do nothing, its time being over, say,
-    so that all of it is left to those commands."""
+    session-branch.py's git takes back what it can of it; under GAVE_UP all of it is left to those commands."""
     _tools(tmp)
     allow, made = ("-c", "protocol.file.allow=always"), [0]
     lib = _repo(tmp, "lib")
@@ -6825,7 +6829,6 @@ def group_settle_broken(tmp):
     _commit(tmp, lib, "l.txt", "two\n")
     second = _out(tmp, lib, "rev-parse", "HEAD")
     breaks, locks = "nosuch", "touch .git/HEAD.lock; cat"
-    GAVE_UP = "m._sg().sb._took_back = lambda *args: ['a file could not be put back']"
 
     def world(on="main", many=8, smudge=breaks, more=0, mine=lambda repo: None, main=lambda repo: None):
         """(a checkout on <on>, the merged head): origin's main changes <many> files, two of odd names, and the submodule p,
