@@ -34,7 +34,7 @@ single Epic. Address an `EPIC-` folder to scope the check to one Epic
 
 Usage: `/ready <ADDRESS> [--claimed "<status>"] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
-**Ending early.** `/ready` never stops on a gate it records as a finding, but every stop it does take — Phase 0's `READY_BRD_NOT_SLICED` and its stop on a folder it cannot place, step 4's `ambiguous`, `misrooted` and `misnamed` stops, every stop of `branch-check`'s that ends this run (§6.2's, and §6.1's after its *Switch*), the *Cancel* of step 3's checkout warning and of Phase 2's `READY_FOCUS_NOT_FOUND` question, and Phase 4's plugin-gap halt on a reviewer run that returns no verdict — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 8's session cost (unless `--skip-costs`) and its terminal `commit-artifacts`, which prints the run's `Specs repo:` line after the stop message — with no Phase 5 report, no Phase 6 maintenance or feedback, no Phase 7 follow-ups and no resume pointer. A stop before the specs-repo preflight — on the address (none given, `invalid`, `ambiguous`, `misrooted`, `misnamed`, `absent`), on a run flag or at the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5) — takes the same tail, skipping only the preflight (`workflows-core:addressing` §3, that reference's §3). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. `emit-block` still fires at that halt, before it escalates, as the Invariants say. Phase 5's handoff *Cancel* is not a stop: on the handoff's consent choice it declines the handoff, `_readiness.md` stays written, and the run goes on through Phases 6–8; nor is a *cancel* at Phase 7's follow-up preview, which drops only what it names. **Every stop taken once Phase 0 step 1b has opened the run folder** — step 3's *Cancel*, `branch-check`'s stops, step 4's, Phase 2's *Cancel* and Phase 4's plugin-gap halt — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/dev-workflows:ready <the address as typed>`. A stop before step 1b prints no such line: there is no folder yet. The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run. These are the stop tails, and none of them is guarded: a stop keeps the folder, and the session that resumes and finishes the run runs its own tail. Of the stops taken once the folder is open, one takes no tail at all, `READY_RUN_TAKEN_OVER` (Phase 0 step 1b): no cost entry, no `commit-artifacts`, no `emit-block` and no `Run folder kept:` line. No stop of this command takes the tail a finished run takes, so `close-run` runs on a finished run alone (Phase 8).
+**Ending early.** `/ready` never stops on a gate it records as a finding, but every stop it does take — Phase 0's `READY_BRD_NOT_SLICED` and its stop on a folder it cannot place, step 4's `ambiguous`, `misrooted` and `misnamed` stops, every stop of `branch-check`'s that ends this run (§6.2's, and §6.1's after its *Switch*), the *Cancel* of step 3's checkout warning and of Phase 2's `READY_FOCUS_NOT_FOUND` question, and Phase 4's plugin-gap halt on a reviewer run that returns no verdict — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 8's session cost (unless `--skip-costs`) and its terminal `commit-artifacts`, which prints the run's `Specs repo:` line after the stop message — with no Phase 5 report, no Phase 6 maintenance or feedback, no Phase 7 follow-ups and no resume pointer. A stop before the specs-repo preflight — on the address (none given, `invalid`, `ambiguous`, `misrooted`, `misnamed`, `absent`), on a run flag or at the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5) — takes the same tail, skipping only the preflight (`workflows-core:addressing` §3, that reference's §3). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. `emit-block` still fires at that halt, before it escalates, as the Invariants say. Phase 5's handoff *Cancel* is not a stop: on the handoff's consent choice it declines the handoff, `_readiness.md` stays written, and the run goes on through Phases 6–8; nor is a *cancel* at Phase 7's follow-up preview, which drops only what it names. **Every stop taken once Phase 0 step 1b has opened the run folder** — step 3's *Cancel*, `branch-check`'s stops, step 4's, Phase 2's *Cancel* and Phase 4's plugin-gap halt — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/dev-workflows:ready` with its arguments as typed, `--claimed` and its value among them. A stop before step 1b prints no such line: there is no folder yet. The stop message, the `Run folder kept:` line where one prints, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it. These are the stop tails, and none of them is guarded: a stop keeps the folder, and the session that resumes and finishes the run runs its own tail. Of the stops taken once the folder is open, one takes no tail at all, `READY_RUN_TAKEN_OVER` (Phase 0 step 1b): no cost entry, no `commit-artifacts`, no `emit-block` and no `Run folder kept:` line. No stop of this command takes the tail a finished run takes, so `close-run` runs on a finished run alone (Phase 8).
 
 ---
 
@@ -161,7 +161,7 @@ step skips on it.
 
 **Record what the run reads.** From the preflight on, note each file under `$SPECS_PATH` that this run or an agent it dispatches reads — the session files `workflows-core:specs-repo-git` §2.1 names aside — as `inputs_read`, as it reads it, for the handoff contract, which takes it as a caller input. On a run that goes on from a record (step 1b), `inputs_read` starts as that record holds it — the snapshot's `inputs-read.txt`, or the reading's `record.md` — and each file this session reads after it is added.
 
-3. **Read from a clean specs-repo main — never a branch.** On a resumed run where a record stands, this step, *Check the branch the run stands on* and step 4 do not run (step 1b). The specs repo's `main` (or `master`) branch
+3. **Read from a clean specs-repo main — never a branch.** On a resumed run where a record stands, this step, *Check the branch the run stands on* and step 4 do not run (step 1b). The specs repo's default branch — `<default>`, as the preflight resolved it (`workflows-core:specs-repo-git` §3.2), `main` in most repositories —
    is the handoff surface for every artifact `/ready` judges (per `/design`'s Phase 0 rule). Check
    `git -C "$SPECS_PATH" branch --show-current` — never naming a branch whose name is outside
    `workflows-core:specs-repo-git` §3.2's safe class, tested as §3.2 tests one: such a HEAD counts as
@@ -189,16 +189,16 @@ step skips on it.
      folder step 1 resolved, where Phase 5 step 2 writes it. A run whose handoff was declined leaves
      it `??` or ` M` (Phase 6 step a), and it is the snapshot this run overwrites, never an input.
 
-   **A branch this run switched to.** On a resumed walk (step 1b) where fact `branch_check_switched` names the branch HEAD stands on, an earlier session's `branch-check` moved the checkout there on the operator's *Switch*, after this step had passed on a clean default branch, and the preflight kept it there: HEAD not being `main`/`master` is the run's own choice, never a reason to warn. Test the tree's dirtiness alone, as above, the two exceptions included.
+   **A branch this run switched to.** On a resumed walk (step 1b) where fact `branch_check_switched` names the branch HEAD stands on, an earlier session's `branch-check` moved the checkout there on the operator's *Switch*, after this step had passed on a clean default branch, and the preflight kept it there: HEAD not being `<default>` is the run's own choice, never a reason to warn. Test the tree's dirtiness alone, as above, the two exceptions included.
 
    Then:
-   - Not on `main`/`master` — save on that branch — or the tree is dirty → warn (a non-`main` or dirty checkout may show
+   - Not on `<default>` — save on that branch — or the preflight resolved none, or the tree is dirty → warn (such a checkout may show
      unmerged, in-flight artifacts as if they were the handed-off truth), naming each path that made
      it dirty, and ask:
-     `choices: ["I've switched to a clean main — re-check", "Proceed anyway on the current checkout (read-only; noted in the report)", "Cancel"]`
-     *I've switched to a clean main — re-check* takes this whole test again, the two exceptions
+     `choices: ["I've switched to a clean <default> — re-check", "Proceed anyway on the current checkout (read-only; noted in the report)", "Cancel"]`
+     *I've switched to a clean <default> — re-check* takes this whole test again, the two exceptions
      included, so a checkout whose only changes are those paths passes it.
-   - Clean `main`/`master` → proceed silently.
+   - Clean `<default>` → proceed silently.
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the folder step 1 resolved, with `prefix: ready`. **A stop of its §6.1 does not end this run** (§6.3): record its finding in the report as a readiness finding, capping the verdict at `PARTIAL` as a stopping row of Phase 1's gate does, and go on reading the checkout step 3 settled — save after its §6.2 *Switch*, which takes the run off that checkout, where a stop of §6.1 ends the run as it ends any producer's. A stop of its §6.2 ends the run here, as it ends any producer's.
 
@@ -406,10 +406,8 @@ printed. Carry forward:
   repository whose clone can read it, then a re-run — in the first of the two, the
   finding below naming as its repair the PRD's landing, worded as `workflows-core:phase-handoff`
   §4.4's *The first missing document* words a `prd.md` the default branch does not hold, in place of
-  `/product-workflows:update-prd`. The Phase 5 template's existing
-  alternative, `"derived (coarse) — PRD had no structured requirements"`, is for a PRD whose
-  requirements were *derived* coarsely; nothing derives anything here, so reusing it would assert a
-  derivation that never ran. Update the template to carry both.
+  `/product-workflows:update-prd`. The phrase is one of these three wherever the run gives it, the
+  reviewer's brief and both of Phase 5's templates among them.
 
   Then **carry a readiness finding, which caps the verdict exactly as an unmerged artifact and an
   over-claimed `--claimed` phase do**, through the mechanism this command already has for those. The
@@ -520,7 +518,8 @@ a note. Nothing this run reads shows *Post GA*'s shipped release, so no PRD is d
 **When `--claimed` was given** (Phase 0 step 1a), compare it against `derived_phase` and record any
 divergence as a readiness finding. A claim **above** the derived phase is the interesting one — work
 declared done that the artifacts do not support — and it caps the verdict exactly as an unmerged
-artifact does. A claim below is reported and does not cap: artifacts can legitimately run ahead of
+artifact does — save a claim `${CLAUDE_PLUGIN_ROOT}/references/workflow-states.md`'s *Rungs no artifact
+shows* calls not checkable, which is reported so and does not cap. A claim below is reported and does not cap: artifacts can legitimately run ahead of
 somebody's bookkeeping.
 
 
@@ -547,7 +546,7 @@ rung's "Expected artifacts" column, and mark each expected artifact present ✅,
 Phase 1's `require-on-main` check and Phase 2.5's `status: unmerged` handling — ⚠, carrying forward
 whichever ⚠ reason applies — for a spec or design, the one Phase 1 step 2 recorded, whose list is the
 authority on the reasons and is cited here rather than counted; for an ARD, Phase 2.5's "ARD authored,
-not handed off" — against Phase 1's inventory. So is each stale lineage link Phase 1 step 2a recorded as a ⚠, and each lineage check that failed to run, carried here against the document it names. A ⚠ artifact of any of those reasons is a finding for the reviewer's "Status consistency" dimension, at no less than MAJOR
+not handed off" — against Phase 1's inventory. So is each stale lineage link Phase 1 step 2a recorded as a ⚠, and each lineage check that failed to run, carried here against the document it names. **So is every other readiness finding this run recorded**, a ⚠ line each: `branch-check`'s §6.1 finding (Phase 0), each `EPIC-` folder refused by its name (Phase 1 step 2), and each finding on the default branch's copy of `prd.md` or of an `epic.md` (Phase 2) — the run's own findings, which Phase 5 lists apart; an empty `requirements[]` and a `--claimed` phase above the derived one are left out, since the reviewer raises each from its own line of the brief. A ⚠ artifact of any of those reasons, and each of those lines, is a finding for the reviewer's "Status consistency" dimension, at no less than MAJOR
 severity — it does not satisfy the status the way a merged ✅ does, but it is not a BLOCKER and never stops
 this run. This is the mechanical half of that dimension. **The optional rung is never ❌**: where the PRD is derived at *Delivery verified (optional)*, its one expected artifact is ✅; where the PRD is derived at *Implementation*, the checklist carries Phase 1 step 2b's `Delivery:` line beneath that rung as a note — no ✅, no ❌, no ⚠, and no finding. **Nor is *Release Preparation* ❌ for a PRD below it**: where the PRD is derived at *Release Preparation*, its two expected artifacts, Phase 1 step 2c's signals, are ✅; where it is derived at *Implementation* or *Delivery verified (optional)*, the checklist carries step 2c's `Release preparation:` line beneath that rung as a note — no ✅, no ❌, no ⚠, and no finding, since a PRD there is fully at its phase without documentation or a release note. **On a multi-component PRD** (Phase 1 step 2), *Ready for Implementation*'s *ARD with `## Contracts`* is ✅ only where Phase 2.5 returned `contracts` not null: an ARD without the section is ❌ for it, however present the file is.
 
@@ -600,7 +599,7 @@ this run. This is the mechanical half of that dimension. **The optional rung is 
    [Phase 5 step 4's ### Scope, ### Derived phase, ### Artifact inventory, ### Lineage, ### Requirement coverage, ### Contract coverage — where it prints one — and ### Repo availability sections, and the lines of its ### Assumptions & limitations section, as step 4 prints them, each path under the specs repository written @@SPECS_PATH@@/<its path relative to $SPECS_PATH>]
    ```
 
-   A later step that names one of these values — `<PRD-dir>`, `unit_folder`, `focus_key`, Phase 1 step 2's states, the coverage roll-up — reads it from this file on a run that goes on from the reading, each path resolved against `$SPECS_PATH`; the specs-repo rev Phase 5 stamps is `specs_rev`.
+   A later step that names one of these values — `<PRD-dir>`, `unit_folder`, `focus_key`, Phase 1 step 2's states, the coverage roll-up — reads it from this file on a run that goes on from the reading, each path resolved against `$SPECS_PATH`, and the run's own findings from `brief.md`'s `status_expectation`; the specs-repo rev Phase 5 stamps is `specs_rev`.
 5. **`brief.md`** — Phase 4's brief, written with `put <folder> 'scratch/p3-<c>/brief.md' --from -`: the lines of the block there from `Task description:` to the `read_scope:` line, each without its leading `> ` and without the closing quotation mark, each bracketed placeholder replaced by its value and nothing else changed, a line its bracket says to omit left out — save that each path under the specs repository is written `@@SPECS_PATH@@/<its path relative to $SPECS_PATH>`, `$SPECS_PATH` itself `@@SPECS_PATH@@`, and `workflow_states_rubric:` names the copy above, `<folder>/scratch/p3-<c>/workflow-states.md`, the run folder's own path.
 
 Where the run folder is unavailable, nothing is written here.
@@ -620,7 +619,7 @@ and a pointer to the rubric.
   > "Review readiness for this brief:
   >
   > Task description: [one paragraph: <PRD> [+ <EPIC>], the derived phase(s), what is being verified]
-  > requirements:            [paste the requirements[] array from Phase 2]
+  > requirements:            [paste the requirements[] array from Phase 2 — where it is empty, `[]`, then Phase 2's `not assessed — …` phrase for it, verbatim]
   > coverage_map:            [paste Phase 3(a)]
   > status_expectation:      [paste Phase 3(b), plus the workflow-states.md rubric reference]
   > repo_availability:       [paste Phase 3(c)]
@@ -669,8 +668,8 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 1. **Compose the readiness artifact.** Build the report content: a header stamping the run timestamp
    (ISO 8601 UTC), the specs-repo git rev (`git -C $SPECS_PATH rev-parse --short HEAD`), the derived
    phase(s) exactly as Phase 3(0) recorded them, Phase 1 step 2b's `Delivery:` line, step 2c's `Release preparation:` line, any `--claimed` value verbatim, the verdict, the coverage
-   roll-up (N/M requirements covered, P%, each ❌ gap requirement ID named), and the full Findings section
-   from Phase 4.
+   roll-up (N/M requirements covered, P%, each ❌ gap requirement ID named), the full Findings section
+   from Phase 4 and, apart from it, the run's own findings (Phase 3(b)). **The verdict is the reviewer's, capped by what the run found**: a `SUPPORTED` beside any ⚠ of Phase 3(b), or a claim Phase 3(0) says caps, is written `PARTIAL`, and any verdict on an empty `requirements[]` `NOT-SUPPORTED` (Phase 2).
 
    **The snapshot — where the run folder is open** (Phase 0 step 1b). The run timestamp is read once: `fact <folder> run_timestamp`, and where its `value` is `null`, `date -u +%Y-%m-%dT%H:%M:%SZ`, recorded with `fact <folder> run_timestamp --set '<its output>'`. The specs-repo rev is the reading's `specs_rev:` (Phase 3, *The reading*). Then write the snapshot, each file with `put <folder> 'scratch/p5/<name>' --from -` (`workflows-core:run-folder` §5), in this order:
    1. `readiness.md` — `_readiness.md` whole, exactly as step 2 writes it;
@@ -700,10 +699,13 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    - Verdict: SUPPORTED | PARTIAL | NOT-SUPPORTED
 
    ## Coverage roll-up
-   <N/M requirements covered (P%); each ❌ gap requirement ID, one per line>
+   <N/M requirements covered (P%); each ❌ gap requirement ID, one per line — or Phase 2's `not assessed — …` phrase>
 
    ## Findings
    <the readiness-reviewer's Findings section, verbatim, by dimension>
+
+   ### Recorded by this run
+   <the run's own findings (Phase 3(b)), one per line — omit this heading where there is none>
 
    ## Contract coverage
    <Phase 3(d)'s two tables — omit this section where it recorded N/A>
@@ -835,10 +837,13 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    [SUPPORTED | PARTIAL | NOT-SUPPORTED]
 
    ### Requirement coverage
-   [N/M covered (P%); list each ❌ gap requirement ID] — _or_ "derived (coarse) — PRD had no structured requirements" — _or_ "not assessed — PRD states no live requirements"
+   [N/M covered (P%); list each ❌ gap requirement ID] — _or_ Phase 2's phrase: "not assessed — PRD states no live requirements", "not assessed — prd.md not on the default branch" or "not assessed — prd.md on the default branch could not be read"
 
    ### Findings
    [readiness-reviewer's Findings section, by dimension]
+
+   #### Recorded by this run
+   [the run's own findings (Phase 3(b)), one per line] — _omit this heading where there is none_
 
    ### Contract coverage
    [Phase 3(d)'s two tables] — _omit this whole section where Phase 3(d) recorded N/A_
@@ -1014,7 +1019,7 @@ a code or docs repository, or the current working directory, where it is not the
 Terminal phase — runs AFTER the Phase 5 report is composed; NEVER interrupts an earlier phase. Persist
 the run's manual-step / out-of-scope follow-ups by invoking `Skill(skill: "workflows-core:reference", args: "followup-emission")` and executing its steps inline.
 
-1. **Collect** the qualifying follow-ups: the **named readiness gaps** from Phase 4's Findings that a
+1. **Collect** the qualifying follow-ups: the **named readiness gaps** from Phase 4's Findings and the run's own, each once, that a
    `PARTIAL` / `NOT-SUPPORTED` verdict surfaced (each gap → one follow-up: "resolve <gap>, see
    `_readiness.md`"), plus a standing **"update any declared status to match the artifacts (or vice versa)"**
    reminder whenever the verdict is not a clean `SUPPORTED` at the derived phase.
@@ -1123,7 +1128,7 @@ a code or docs repository, or the current working directory, where it is not the
 - the `emit-cost` phase (Phase 8) **ALWAYS runs** — unlike feedback, it never "writes nothing" — except under `run_flags.skip_costs`, where Phase 8 still runs but executes `skip-cost` in place of `emit-cost`, advancing the checkpoint and writing no cost entry, and except after a start `python3` cannot run, or any other stop that takes no tail (*Ending early*), which runs no Phase 8 at all
 - ALWAYS resolve one positional address (Phase 0) and stop when none is given
 - ALWAYS require `$SPECS_PATH` — stop naming it explicitly if unset (like `/design`)
-- ALWAYS read artifacts from the specs repo's clean **main** — never a branch; clean as Phase 0 step 3 tests it, where a session file in session-branch mode and this command's own `_readiness.md` are not dirt
+- ALWAYS read artifacts from the specs repo's clean **default branch** — never another branch; clean as Phase 0 step 3 tests it, where a session file in session-branch mode and this command's own `_readiness.md` are not dirt
 - ALWAYS pass the Phase 3(0) derived phase to `readiness-reviewer` with the artifacts that placed it there, plus any `--claimed` value verbatim — never inferred,
   never re-derived, and never as a `declared_status` field, which has no producer anywhere in this command
 - NEVER let the `Delivery:` line (Phase 1 step 2b) count against the run — it is a note, never a finding: the PRD folder's

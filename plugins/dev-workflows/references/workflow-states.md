@@ -69,6 +69,10 @@ changes for it, and an Epic, which can hold an `epic.md`, is read from `Open` as
 > `EPIC-` folder** (D6) and every one of them sits under a PRD folder. There is no `<EPIC-KEY>.md`
 > file — the folder carries the key, the filename carries the kind.
 
+## Rungs no artifact shows
+
+*In Review* and *Closed* on the Epic ladder, and *Post GA* on the PRD's, rest on a pull request, a merge or a release that no file `/ready` reads records, so `/ready` derives none of them. A `--claimed` value naming one is **not checkable** where the derived phase is the last rung before it that can be derived — *In Progress*, or *Release Preparation* — and caps nothing. Where the derived phase is lower, it is a claim above the derived phase like any other: the artifacts of a rung in between are missing.
+
 ## Readiness targets (for `/ready`)
 
 - **PRD** — "ready for AI-driven development" = the artifacts support the transition into **Ready for Implementation**.
