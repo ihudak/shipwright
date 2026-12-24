@@ -197,13 +197,19 @@ def _state(item, got=None):
 
 def _delete(item, got):
     """The command that deletes the branch of <item>, which leaves it first where the checkout stands on it; None where
-    another worktree has it, or settle offers none."""
-    if not got["command"] or got["at"] not in (None, item["repo_path"]):
+    another worktree has it, settle offers none, or git would remove a folder with it (_before_leaving)."""
+    if not got["command"] or got["at"] not in (None, item["repo_path"]) or got.get("first"):
         return None
     root = word(item["repo_path"])
-    away = "git -C %s switch %s%s && " % (
-        root, "--no-recurse-submodules " if got["alone"] else "", item["default"]) if got["at"] else ""
+    away = "" if not got["at"] else "git -C %s switch --detach && " % root if got.get("detach") else (
+        "git -C %s switch --no-overwrite-ignore %s%s && " % (  # else git switch writes over what git ignores
+            root, "--no-recurse-submodules " if got["alone"] else "", item["default"]))
     return "%sgit -C %s branch -D %s" % (away, root, item["branch"])
+
+
+def _before_leaving(item, got):
+    """What git would remove on the way off <item>'s branch, and what to do before; "" where nothing."""
+    return "; %s. Before you leave %s, %s" % (got["first"][0], item["branch"], got["first"][1]) if got.get("first") else ""
 
 
 def _unlike(item, got, gone):
@@ -217,7 +223,8 @@ def _unlike(item, got, gone):
                 n, *(("", "is") if n == 1 else ("s", "are")), default, it, gone, it, word(item["repo_path"]),
                 item["default_ref"], item["branch"], it, default,
                 ": " + delete if delete else ", delete %s here yourself" % item["branch"],
-                "" if got["at"] in (None, item["repo_path"]) else "; it is checked out at " + short(got["at"])))
+                _before_leaving(item, got) if got["at"] in (None, item["repo_path"]) else
+                "; it is checked out at " + short(got["at"])))
 
 
 def _done(item, got):
@@ -245,10 +252,11 @@ def _done(item, got):
                "git shows it merged but would not delete it")
         delete = _delete(item, got)
         return "kept %s: %s" % (it, why) + (
-            " \u2014 to delete it: " + delete if delete else "; it is checked out at " + short(got["at"]))
+            " \u2014 to delete it: " + delete if delete else
+            _before_leaving(item, got) or "; it is checked out at " + short(got["at"]))
     look = "" if not (item["loose"] and item["url"]) else (
         ". Where %s shows it merged with all your commits, or you no longer need them, delete %s here yourself" % (
-            item["url"], branch))
+            item["url"], branch) + _before_leaving(item, got))
     return "kept %s: %s%s" % (it, _tilde(got["kept"]), look)
 
 
@@ -309,7 +317,7 @@ def _repositories(plan):
         entry = next((e for e in (_entry(plan, i)[0] for i in items) if e), None)
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
-            lines += ["  To finish by hand, %sany file git ignores there going with the worktree:" % (
+            lines += ["  To finish by hand, %sall that git ignores there, a repository too, going with the worktree:" % (
                 "once nothing in its submodules is uncommitted or left to push, " if entry["submodules"] else "")] * bool(
                     entry["finish"])
             lines += ["    " + line for line in entry["finish"]]
