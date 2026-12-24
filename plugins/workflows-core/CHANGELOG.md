@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.151.0] — 2026-12-24
 
-With `dev-workflows` 4.82.0, `docs-workflows` 1.65.0, `product-workflows` 3.114.1 and `security-workflows` 0.15.5. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.82.0, `docs-workflows` 1.66.0, `product-workflows` 3.114.1 and `security-workflows` 0.15.5. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 

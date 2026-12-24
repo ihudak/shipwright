@@ -5,13 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.65.0] — 2026-12-24
+## [1.66.0] — 2026-12-24
 
 Install with `workflows-core` 1.151.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
+
+## [1.65.0] — 2026-12-24
+
+A pull request that should not be merged yet opens as a draft. It needs nothing from the other plugins' releases. It has not been run live, on GitHub or on GitLab.
+
+### Changed
+
+- **`/document` opens its pull request as a draft where a blocking problem is left**: a blocking finding you put off or accepted over the reviewer, one of your linter's, a build or page that still fails, or a gap that holds the release. Its first line says not to merge it, and why. You mark it ready yourself, with one click. Before, it was an ordinary pull request that anybody could merge.
+- **`/docs-write`, `/docs-verify`, `/docs-init` and `/docs-brand` do the same** where you accept a blocking finding over the reviewer; `/docs-write` and `/docs-verify` also where one of your linter's is left, and `/docs-init` where one of its checks still fails.
+- **Where such a run pushes to a branch whose pull request is open already, that one becomes a draft too**, also where somebody had marked it ready, and on GitHub a comment in your name says why. The question tells you before you push, and *Skip* leaves it alone.
+
+### Fixed
+
+- A run that finds your open pull request still a draft says so on GitHub. It named the link alone.
+- On GitHub, a pull request from a fork whose branch bears the same name is no longer taken for yours. The run named it as already open, and opened none.
 
 ## [1.64.0] — 2026-12-24
 
