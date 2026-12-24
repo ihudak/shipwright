@@ -1902,7 +1902,9 @@ def _row_line(lines, row, f):
                 t, v["<identity>"] = t[:t.index("to land the commits")] + remedy, f.get("identity")
             if f.get("record_kind") == "config" and 'rm "<record>"' in t:
                 t = _swap(t, 'rm "<record>"', T["app.record-unset"]).replace("<record>", T["app.record-key"])
-        here = 'git -C "<SPECS_PATH>" switch <branch>'
+        here = 'git -C "<SPECS_PATH>" switch --no-overwrite-ignore <branch>'
+        if "session-files-<YYYY-MM-DD>" in t and here not in t:
+            raise ValueError("render: %r is not in %r" % (here, row))
         if here in t:  # its last steps run in the worktree that has <branch> checked out, where that is another one
             elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
             if elsewhere is not None:

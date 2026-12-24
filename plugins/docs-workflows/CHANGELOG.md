@@ -11,7 +11,7 @@ With `workflows-core` 1.139.0; nothing breaks where one side lags.
 
 ### Fixed
 
-- `/document` and `/release-notes` print switches that keep a file the specs repository ignores, and a push names its branch in full, which git needs beside a tag of its name. HEAD's branch is read with `git branch --show-current`, which such a tag does not change.
+- The switches a run names for you, back to the branch you started on or onto a new one, and those `/document` and `/release-notes` print for the specs repository, keep a file the repository ignores: git refuses and names it, where it wrote over it without a word. A push names its branch in full, which git needs beside a tag of its name. HEAD's branch is read with `git branch --show-current`, which such a tag does not change.
 
 ## [1.61.3] — 2026-12-24
 

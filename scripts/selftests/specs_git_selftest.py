@@ -4263,7 +4263,7 @@ def selftest(groups=None):
         def refused_tail(branch, specs, record_text, clear, day):
             return ("to land the commits on local %s, put them on a branch of their own and open a pull request from it, "
                     "then move local %s back to origin's — one line, whose reset runs only once that branch is made and "
-                    "pushed: git -C \"%s\" branch --no-track session-files-%s %s && git -C \"%s\" push -u origin "
+                    "pushed: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u origin "
                     "session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; "
                     "where git refuses the switch or the reset, a change in the working tree being in its way, the commits "
                     "are on session-files-%s already: clear the way, then run git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" "
@@ -4484,7 +4484,7 @@ def selftest(groups=None):
 
         def named(row, name, what):
             got = _row_line(lines, row, nf)
-            check((" branch --no-track session-files-%s %s && " % (name, PLUGIN) in got
+            check((" branch --no-track session-files-%s refs/heads/%s && " % (name, PLUGIN) in got
                    and " push -u origin session-files-%s && " % name in got) or utc_day() != d,
                   "e_refused_name: %s (%r)" % (what, got))
 
@@ -9827,7 +9827,7 @@ def selftest(groups=None):
         def refused_tail(branch, specs, record_path, day):
             return ("to land the commits on local %s, put them on a branch of their own and open a pull request from it, "
                     "then move local %s back to origin's — one line, whose reset runs only once that branch is made and "
-                    "pushed: git -C \"%s\" branch --no-track session-files-%s %s && git -C \"%s\" push -u origin "
+                    "pushed: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u origin "
                     "session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; "
                     "where git refuses the switch or the reset, a change in the working tree being in its way, the commits "
                     "are on session-files-%s already: clear the way, then run git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" "
@@ -11157,6 +11157,46 @@ def selftest(groups=None):
         got = run_start(env, "/feedback")
         check(got.get("print") == [env_line(r.path)] and head(r) == head(o), "t_catch_up_ignored: and pulled once it is gone (%r)" % got)
 
+        # t_catch_up_autostash: with merge.autoStash set, git would stash a session file both sides changed, merge, and leave
+        # conflict markers and a stash entry, exit 0: the pull is refused, and the file, the index and the stash stand
+        r, env = world(tmp, "t-catch-up-autostash")
+        mine = "specifications/PRD-ACME-1-x/follow-ups.md"
+        r.write(mine, "- [ ] one\n")
+        r.commit_all("ACME-1 a follow-up")
+        r.git("push", "-q", "origin", "main")
+        o = clone(r, "t-catch-up-autostash-other")
+        o.write(mine, "- [ ] a teammate's\n")
+        o.commit_all("ACME-1 theirs")
+        o.git("push", "-q", "origin", "main")
+        r.write(mine, "- [ ] mine\n")
+        r.git("config", "merge.autoStash", "true")
+        with in_env(env):
+            sb.git(r.path, "fetch", "-q", "origin")
+            said = catch_up(r.path, "main", "origin/main")
+        check(said is not None and mine in said and stands_at(r, mine) == "- [ ] mine\n" and r.git("stash", "list") == ""
+              and r.git("status", "--porcelain").split() == ["M", mine],
+              "t_catch_up_autostash: a pull over a changed file under merge.autoStash (%r, %r, %r)"
+              % (said, stands_at(r, mine), r.git("status", "--porcelain")))
+
+        # t_catch_up_submodule: with submodule.recurse set, a pull brings a submodule along, as git pull does
+        inner = new_repo(tmp, "t-catch-up-sm-inner")
+        r, env = world(tmp, "t-catch-up-sm")
+        r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner.path, "sub")
+        r.commit_all("a submodule")
+        r.git("push", "-q", "origin", "main")
+        r.git("config", "submodule.recurse", "true")
+        inner.write("more.md", "more\n")
+        inner.commit_all("more")
+        o = clone(r, "t-catch-up-sm-other")
+        o.git("update-index", "--cacheinfo", "160000," + inner.git("rev-parse", "HEAD") + ",sub")
+        o.git("commit", "-q", "-m", "the submodule moves")
+        o.git("push", "-q", "origin", "main")
+        with in_env(dict(env, GIT_ALLOW_PROTOCOL="file")):
+            sb.git(r.path, "fetch", "-q", "origin")
+            said = catch_up(r.path, "main", "origin/main")
+        check(said is None and head(r) == head(o) and r.git("status", "--porcelain") == "",
+              "t_catch_up_submodule: a pull under submodule.recurse leaves the submodule behind (%r, %r)" % (said, r.git("status", "--porcelain")))
+
         # t_flush
         r, env = world(tmp, "t-flush")
         r.write(RESUME, "r\n")
@@ -11225,7 +11265,7 @@ def selftest(groups=None):
         want = [[env_line(p), "Specs preflight: %s not pushed — origin refused it (pre-receive hook declined), and this is "
                  "recorded so no later run pushes it; to land the commits on local %s, put them on a branch of their own and "
                  "open a pull request from it, then move local %s back to origin's — one line, whose reset runs only once "
-                 "that branch is made and pushed: git -C \"%s\" branch --no-track session-files-%s %s && git -C \"%s\" push -u "
+                 "that branch is made and pushed: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u "
                  "origin session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; where git "
                  "refuses the switch or the reset, a change in the working tree being in its way, the commits are on "
                  "session-files-%s already: clear the way, then run git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep "
@@ -18611,6 +18651,12 @@ def selftest(groups=None):
                     "--path=specifications/PRD-ACME-1-x/none.md", env=env)
             r.git("worktree", "remove", wt)
             free = rom(env, "--started", s, "--prefix", "spec")
+            r.git("switch", "-q", "main")
+            r.git("worktree", "add", "-q", "--force", wt, "main")
+            here = rom(env, "--started", s, "--prefix", "spec")
+            say("rom_default_held_here: HEAD on main itself, another worktree listed with it too: git refuses no switch there, so "
+                "the repair is offered and no line names it", (here.get("row") == "C" and here.get("default_held") == []
+                and (here.get("ask") or {}).get("kind") == "repair", repr(here)[:900]))
             say("rom_default_held: while another worktree has main, row C stops with no offer and each return names it", (
                 c.get("row") == "C" and c.get("stopped") is True and c.get("ask") is None and c.get("default_held") == [line]
                 and line in "\n".join(c.get("print") or []) and f.get("row") == "F" and f.get("default_held") == [line]
@@ -19133,19 +19179,46 @@ def selftest(groups=None):
         # where origin's main adds a file: the repair's pull refuses it and names it, the copy as it was
         def ignored_elsewhere():
             r, env, s = c_world("ignored-elsewhere")
-            o = clone(r, "rr-ignored-elsewhere-o")
+            o = clone(r, "rr-ignored-elsewhere-o2")
             o.write("notes/local.txt", "a teammate's\n")
             o.commit_all("NOISSUE notes")
             o.git("push", "-q", "origin", "main")
             r.write(".git/info/exclude", "local.txt\n")
             r.write("notes/local.txt", "mine\n")
+            stood = gate(env, "--started", s)
+            os.unlink(os.path.join(r.path, "notes/local.txt"))
             q = gate(env, "--started", s)
+            r.write("notes/local.txt", "mine\n")
             got = shell(on(q, "1"), env)
-            say("rr_ignored_elsewhere: an ignored file where origin's main adds one: the repair's pull refuses it, its "
+            say("rr_ignored_elsewhere_named: an ignored file where origin's main adds one, at the gate: row C′ names it, with its "
+                "commit, and offers no repair", (stood.get("row") == "C′" and stood.get("files") == ["notes/local.txt"]
+                and stood.get("ask") is None and any(" add -f -- " in c and "notes/local.txt" in c for c in stood.get("remedy") or []),
+                repr(stood)))
+            say("rr_ignored_elsewhere: one written after the question: the repair's pull refuses it, its "
                 "finding naming the file, whose content stands", (question(q) and got.get("repair") == "failed"
                 and stands_at(r, "notes/local.txt") == "mine\n" and "notes/local.txt" in str(got.get("finding")), repr((q.get("row"), got))))
 
         case("rr_ignored_elsewhere", ignored_elsewhere)
+
+        # rr_autostash: merge.autoStash set, and a file origin's main changed changed here after the question: the repair's
+        # pull is refused and names it, with no conflict left in it, nothing in the index and no stash entry
+        def autostash():
+            r, env, s = c_world("autostash")
+            o = clone(r, "rr-autostash-o2")
+            o.write("README.md", "a teammate's\n")
+            o.commit_all("NOISSUE readme")
+            o.git("push", "-q", "origin", "main")
+            q = gate(env, "--started", s)
+            r.git("config", "merge.autoStash", "true")
+            r.write("README.md", "mine\n")
+            got = shell(on(q, "1"), env)
+            say("rr_autostash: merge.autoStash set and a file both sides changed: the repair's pull is refused, the file, the "
+                "index and the stash as they stood", (question(q) and got.get("stopped") is True and got.get("repair") == "failed"
+                and stands_at(r, "README.md") == "mine\n" and r.git("stash", "list") == "" and "README.md" in str(got)
+                and r.git("diff", "--name-only", "--diff-filter=U") == "" and r.git("diff", "--cached", "--name-only") == "",
+                repr((q.get("row"), got, r.git("status", "--porcelain")))))
+
+        case("rr_autostash", autostash)
 
         # rr_no_origin: no origin, so the switch alone; no record, so nothing recorded
         def no_origin():
@@ -21479,12 +21552,12 @@ def selftest(groups=None):
             got = loc(env, "--key", "ACME-1")
             line = ren("loc.default", V(r))
             ok, why = is_loc(got, "default", PRD_DIR, printed=[line])
-            good, dst, why2 = in_copy(r, "default", ['git -C "%s" fetch origin && git -C "%s" merge --ff-only --no-overwrite-ignore origin/main' % (r.path, r.path)])
+            good, dst, why2 = in_copy(r, "default", ['git -C "%s" fetch origin "+refs/heads/main:refs/remotes/origin/main" && git -C "%s" merge --ff-only --no-overwrite-ignore refs/remotes/origin/main' % (r.path, r.path)])
             say("loc_default: on origin's main, not pulled: loc.default, fetched, and its pull brings the folder in",
                 (ok and good and holds(dst, PRD_MD) and not holds(r.path, PRD_MD), why + " / " + why2))
             say("loc_paste_quoting_default: the pull splits, the specs path one double-quoted word",
                 split_ok((got.get("print") or [""])[-1],
-                         ['git -C "%s" fetch origin && git -C "%s" merge --ff-only --no-overwrite-ignore origin/main' % (r.path, r.path)], r.path))
+                         ['git -C "%s" fetch origin "+refs/heads/main:refs/remotes/origin/main" && git -C "%s" merge --ff-only --no-overwrite-ignore refs/remotes/origin/main' % (r.path, r.path)], r.path))
 
         case("loc_default", default)
 
@@ -21535,7 +21608,7 @@ def selftest(groups=None):
                     sw = 'git -C "%s" switch --no-overwrite-ignore main' % r.path
                 line = ren("loc.default.switch", V(r, **{"<the switch>": lines.AsIs(sw)}))
                 ok, why = is_loc(got, "default", PRD_DIR, printed=[line])
-                pull = 'git -C "%s" fetch origin && git -C "%s" merge --ff-only --no-overwrite-ignore origin/main' % (r.path, r.path)
+                pull = 'git -C "%s" fetch origin "+refs/heads/main:refs/remotes/origin/main" && git -C "%s" merge --ff-only --no-overwrite-ignore refs/remotes/origin/main' % (r.path, r.path)
                 good, dst, why2 = in_copy(r, name, [sw, pull])
                 head = subprocess.run(["git", "-C", dst, "symbolic-ref", "--short", "HEAD"], stdout=subprocess.PIPE
                                       ).stdout.decode().strip() if good else None
@@ -21583,7 +21656,7 @@ def selftest(groups=None):
                     if gone:
                         prune = " && ".join(ren(t, V(r)) for t in ("rom.stop.switch.prune-dry", "rom.stop.switch.prune")
                                             ).replace('"%s"' % r.path, '"%s"' % cp)
-                        pull = 'git -C "%s" fetch origin && git -C "%s" merge --ff-only --no-overwrite-ignore origin/main' % (cp, cp)
+                        pull = 'git -C "%s" fetch origin "+refs/heads/main:refs/remotes/origin/main" && git -C "%s" merge --ff-only --no-overwrite-ignore refs/remotes/origin/main' % (cp, cp)
                         after = subprocess.run(["bash", "-c", " && ".join([prune, sw.replace(r.path, cp), pull])],
                                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
                     say("%s: loc.default.switch where another worktree %s main: %s above it%s" % (
@@ -24471,7 +24544,7 @@ exec '%s' "$@"
             say("hact_unreachable_row: origin unreachable: committed, nothing pushed, PH's line with the exact push to "
                 "run later, which a shell splits into git -C <SPECS_PATH> push -u origin <branch>",
                 (moved(got, OWN, "create", "head", row="unreachable") and p == [filled(UNREACHABLE, r, sha)] + beneath([NEW])
-                 and push_words(p[0]) == ["git", "-C", r.path, "push", "-u", "origin", OWN]
+                 and push_words(p[0]) == ["git", "-C", r.path, "push", "-u", "origin", "refs/heads/" + OWN]
                  and on_origin(r, OWN) is None and not [x for x in logged_for(r) if " push " in " %s " % x], repr(got)))
 
         case("hact_stage_push", stage_push)
@@ -24830,7 +24903,7 @@ exec '%s' "$@"
                         form, form.replace("_", " "), ", and the push it names its words" if words is not None else ""),
                     (shape(got) and got.get("row") == form.replace("_", "-") and clauses == want and ok
                      and (form == "pushed" or text.endswith(want[-1] + "."))
-                     and (words is None or words == ["git", "-C", r.path, "push", "-u", "origin", OWN]),
+                     and (words is None or words == ["git", "-C", r.path, "push", "-u", "origin", "refs/heads/" + OWN]),
                      repr((got, why, words))))
 
         case("hact_paste_quoting", paste_quoting)

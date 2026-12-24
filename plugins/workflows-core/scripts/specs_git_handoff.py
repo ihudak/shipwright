@@ -149,10 +149,9 @@ def _holds(host, root, ref, path, partial=False):
     return False
 
 
-def _listed(host, root, path, standard=False):
-    """Whether ls-files --others lists <path>: an untracked copy, an ignored one too unless <standard>."""
-    args = ["ls-files", "--others", "-z"] + (["--exclude-standard"] if standard else []) + ["--", _spec(path)]
-    return bool(host.sb.nul_list(host.sb.git(root, *args)))
+def _listed(host, root, path):
+    """Whether ls-files --others lists <path>: an untracked copy, an ignored one too."""
+    return bool(host.sb.nul_list(host.sb.git(root, "ls-files", "--others", "-z", "--", _spec(path))))
 
 
 def ignored(host, root, paths):
@@ -287,7 +286,7 @@ def _names(host, root, *args):
 
 def _blocking(host, root, default, ref, remote, mode):
     """§3.3 row C′'s dirt: the paths dirty here -- a change to a tracked one against HEAD, staged or not, and an
-    untracked one no ignore rule hides; in session-branch mode not the session files, which the repair lifts -- that
+    untracked one, one an ignore rule hides among them; in session-branch mode not the session files, which the repair lifts -- that
     the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
     overwrite. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
     there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
@@ -296,13 +295,12 @@ def _blocking(host, root, default, ref, remote, mode):
     # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
     # one and that refusal is reported
     dirty = (set(changed) - (set(unread) - staged)) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
-    if mode == "on":
-        dirty = {p for p in dirty if not host.sb.classify(p)}
     target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
     moves = _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD", target)
     if remote == "origin" and target != ref:
         moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
-    return sorted(dirty & moves)
+    blocks = dirty & moves | set(ignored(host, root, sorted(moves)))  # each move refuses an ignored file in its way too
+    return sorted(p for p in blocks if mode != "on" or not host.sb.classify(p))
 
 
 def _misrooted(host, root, rec, notice):
@@ -1265,7 +1263,10 @@ def _held(ctx, branch):
     compared whole, never a name read out of other text: ("held", its folder) for the first that carries no prunable
     line, git refusing a switch to <branch> while it does; else ("prunable", its folder) for the first that carries
     one, which git cannot find from here -- its folder gone, or on a path a mount moved -- and refuses the switch for
-    until git worktree prune drops it; else None."""
+    until git worktree prune drops it; else None. None where HEAD here is on <branch>: git refuses no switch onto the
+    branch the checkout stands on, whatever other worktree is listed with it, this one's own former place among them."""
+    if getattr(ctx, "head", None) == branch:
+        return None
     want = "refs/heads/" + branch
     found = [(folder, prunable) for folder, ref, prunable in _worktrees(ctx) if ref == want]
     live = [folder for folder, prunable in found if not prunable]
@@ -1432,8 +1433,7 @@ def _form_cprime(ctx, files):
                                                *[_spec(f) for f in files])))
     fix = []
     for f in files:
-        if (f in untracked and _listed(host, root, f, standard=True) and _holds(host, root, ref, f)
-                and _default_bytes(host, root, ref, f)):
+        if f in untracked and _holds(host, root, ref, f) and _default_bytes(host, root, ref, f):
             fix.append(_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)))
     every = {"<file>": files}
     fix += [_say(ctx, "rom.stop.cprime.commit.say"), _cmd(ctx, "rom.stop.cprime.add", every),
