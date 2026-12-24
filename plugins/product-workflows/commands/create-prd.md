@@ -514,9 +514,8 @@ Use `choices` arrays; 2–4 options, and never author an "Other" option — the 
    - **the BRD route present** → "author this slice's PRD" conflicts with "a PRD for this slice
      already exists here". `/update-prd` takes one address and refreshes the `prd.md` it finds
      there: it takes in the register's `product` records that changed since that PRD was written,
-     and reads no `prd-seed.md` its record does not name. Its reviewer is handed no requirement row
-     and no register yet, so a row or a customer's decision it passes over is not blocked there: say
-     so in the question, and that *Overwrite* is the answer whose review checks both. `/update-prd`
+     and reads no `prd-seed.md` its record does not name. Its review checks the result against the
+     requirement rows and the customer's decisions, as this command's does. `/update-prd`
      resolves the **same folder** this run did, which is why one address serves both.
      ```
      choices: ["Stop; refresh the existing <ADDRESS> PRD with /product-workflows:update-prd <ADDRESS> (Recommended)", "Overwrite <ADDRESS> as a fresh PRD authored from its requirement rows and register (archives the current one)", "Cancel"]
