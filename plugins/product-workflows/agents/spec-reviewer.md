@@ -57,7 +57,8 @@ The caller passes:
   `BLOCKER` (generalizes the paired-state-transition check from binary to N-ary).
 - **Orphaned/misplaced content, duplicates:** ambiguous ownership → `BLOCKER`; otherwise `MINOR`.
 - **Identifier integrity:** `[Uxx]` unique+contiguous doc-wide; `[ACxx]` per story; `[TCxx]` per AC,
-  superseded and withdrawn items counted; any cross-reference points at an existing ID. A heading
+  superseded and withdrawn items counted; any cross-reference points at an existing ID, save one after
+  the words `PRD-level specification`, which cites a file you are not given. A heading
   marker that is neither of `specification-format.md` § Identifier conventions' two forms → `MAJOR`; a
   `Superseded by` naming an ID that is not in the same scope → `BLOCKER`; one naming an item since superseded in turn is a chain, and valid.
 - **Live items only:** every traceability, coverage, contradiction and NFR check above reads live
@@ -81,7 +82,7 @@ The caller passes:
   its own text untouched — a new or changed item overrides, narrows or widens it, an exception to it
   was made or taken away, an ID it cites changed or was withdrawn, a term it uses was redefined —
   still live under its own ID → `BLOCKER`, save where its own text already states exactly what now holds, as when an exception to it is withdrawn; an
-  ID renumbered or reused, or a superseded or withdrawn item's text changed → `BLOCKER` — save its open-question lines, which an update ticks when it adopts or declines them (`specification-format.md` § Notes other commands write); `Version`
+  ID renumbered or reused, or a superseded or withdrawn item's text changed → `BLOCKER` — save its open-question lines, which an update ticks (`specification-format.md` § Notes other commands write); `Version`
   not one above the base's, or `Created`, `Author` or `Published` changed → `MAJOR`.
 
 - **Contract citation (conditional — only when `contracts` is provided; otherwise skip silently):** an acceptance criterion or test case whose behaviour spans two components names, in its own text, the `[AD#N]` interface row it crosses, so `/epics` can split it per side (`/specify` Phase 5) → a crossing criterion naming none → `MAJOR`; one naming an `[AD#N]` that is no row of `contracts` → `MAJOR`.
