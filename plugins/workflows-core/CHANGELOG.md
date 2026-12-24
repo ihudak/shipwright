@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.136.0] — 2026-12-24
+
+With `product-workflows` 3.109.0 and `dev-workflows` 4.77.3; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+
+### Changed
+
+- **Before a run says that something is not there, it asks `origin` which branches it has.** A run fetched the default branch alone, so a folder or a document on a branch a teammate had just pushed was reported as never written, and the stop named the command that writes it a second time. Now a stop on a folder it did not find, and a gate on a document that is not on the default branch, ask `origin`, fetch the branches your clone lacks and name the one that holds it. This costs one connection where your clone is up to date, 1.8 to 1.95 seconds over ssh to GitHub when measured, and a second one where it lacks a branch; a gate asks once a run for the documents no branch holds, again for one it stops on, and not at all where the document is on the default branch. The rule stands in one place, `addressing` §3, *When a run may say that something is not there*.
+- **A gate can stop where it went on before**: an optional document, an `ard.md` say, that stands on a branch pushed from another clone was read as never written, and is now named as a document waiting for its merge, as it always was where that branch had been fetched.
+- `specs-git.py locate` takes `--path=<path>`, which looks for a file rather than a key's folder, and `--create`, for a run that creates what it does not find. `docs-workflows`' two commands that stop on a folder with no `prd.md` do not use it yet.
+- A placement stop, on a folder from before the kind prefixes, looks on the other branches for its `prd.md` before it names `/create-prd`.
+
+### Fixed
+
+- **A branch deleted on `origin` without a merge is no longer named for merging.** Your clone keeps its ref of such a branch, so a stop asked for a pull request that could not be opened. It now says that `origin` has the branch no longer, and gives both ways on: the push that brings back the newest copy your clone holds, and the commands that delete it here, which are left out where your local branch holds commits `origin` never had. Nothing is pruned or deleted by a run.
+- **A branch that merely still holds a folder the default branch has removed is not named as holding it.** Any branch cut before the removal does, and merging one brings nothing back. The same goes for a branch that was squash-merged before the removal. In a shallow clone git often cannot tell, and the line says so.
+- A document that only a branch with an unusual name holds, one this plugin writes into no command, is no longer taken for missing: the gate names it by its commit.
+
+### Left
+
+- With no network, on a read-only specs mount and under a misplaced `$SPECS_PATH`, `origin` is not asked; the run says so and goes by what your clone holds.
+- `branch-check`'s question about an open branch of the same document still reads your clone's refs alone.
+
 ## [1.135.0] — 2026-12-24
 
 GIT-READ-CONFIG batch P-core, with `dev-workflows` 4.77.2, `product-workflows` 3.108.1, `docs-workflows` 1.60.1 and `security-workflows` 0.13.32, each for its copy of `git-read.py`. Nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and no `--filter`, what changes is where a message says something new.

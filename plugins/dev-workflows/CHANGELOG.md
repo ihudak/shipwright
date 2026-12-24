@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.77.3] — 2026-12-24
+
+With `workflows-core` 1.136.0; nothing breaks where one side lags.
+
+### Changed
+
+- **`/vuln` says when a key you gave names no folder.** It went on without the folder and said nothing, though the folder could stand on an unmerged branch. It now asks `origin` for its branches, prints where the folder is or that no branch holds one, says that nothing is read from a unit's folder for that CVE, and goes on.
+- `/design`, `/implement` and `/ready`, on a folder from before the kind prefixes that they cannot place, look for its `prd.md` on the other branches before they name `/create-prd`.
+
 ## [4.77.2] — 2026-12-24
 
 With `workflows-core` 1.135.0; nothing breaks where one side lags.

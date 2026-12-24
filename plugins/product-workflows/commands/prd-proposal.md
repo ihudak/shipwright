@@ -106,7 +106,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    This command creates no folder in the specs tree.
 
 3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`
-   and execute its `specs-preflight` entry point (§3) inline, before step 4's container refusal, step 4a's Epic refusal and step 5's gate — `require-on-main` performs no fetch of its own
+   and execute its `specs-preflight` entry point (§3) inline, before step 4's container refusal, step 4a's Epic refusal and step 5's gate — `require-on-main` fetches nothing for a path the default branch holds
    (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5
    notice; if it returns `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the
    terminal `commit-artifacts` step skips on it.

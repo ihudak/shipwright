@@ -61,7 +61,9 @@ answered "Finished or abandoned" for this record's run, and the stamp of the ans
 stop_protecting, given ended_by). gate_repaired lists the gated paths whose row C repair the run has made
 (workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
 switch: the gate offers no second repair of a path it holds, and a second --repair call for one is a usage error.
-gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
+origin_asked is null until a require-on-main of the run asks origin which branches it has, for a path the default
+branch does not hold (§3.2 there), then "answered", or "short" where origin did not answer or a plugin branch it named
+could not be fetched: it stands for the run, so no later one asks before it answers that no branch holds a path. gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
 *Switch*), each once, written once the switch went through from another branch: require-on-main's row B reads a
 branch it holds as the run's own (§3.3), the script having moved the run there. handoff_consent is {} until a
 handoff's consent step is prepared (workflows-core:phase-handoff §4.3): each handoff's
@@ -96,9 +98,9 @@ tail is {} until a call of specs-git.py's tail records a member of the run's tai
 member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
 as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
-parked, started_before, call_returned, tail, ask_ended_by, gate_repaired, gate_switched, handoff_consent and
+parked, started_before, call_returned, tail, ask_ended_by, gate_repaired, origin_asked, gate_switched, handoff_consent and
 handoff_branches: load gives each its default (call_returned true: returned; tail {}: no member called; ask_ended_by
-null: no question ended it; gate_repaired []: no path repaired; gate_switched []: no switch made; handoff_consent
+null: no question ended it; gate_repaired []: no path repaired; origin_asked null: not asked; gate_switched []: no switch made; handoff_consent
 {}: no consent step prepared; handoff_branches []: no handoff
 stands on a branch). held_changed holds
 the paths the held stage took out of their held entries as changed since they were held (specs-repo-git §3.2), which
@@ -179,6 +181,7 @@ FIELDS = {
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
     "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
+    "origin_asked": None,  # what came of a require-on-main of this run asking origin for its branches (§3.2 there)
     "gate_switched": [],  # the branches branch-check --switch moved this run onto (phase-handoff §6.2), each once
     "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, later, closed]}: §4.3
     "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)
@@ -269,7 +272,7 @@ def _read(target):
                            "command": None}
     # fields a record an earlier version wrote can lack, each taking its default
     for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail",
-                "ask_ended_by", "gate_repaired", "gate_switched", "handoff_consent", "handoff_branches"):
+                "ask_ended_by", "gate_repaired", "origin_asked", "gate_switched", "handoff_consent", "handoff_branches"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 

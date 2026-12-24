@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.109.0] — 2026-12-24
+
+With `workflows-core` 1.136.0; nothing breaks where one side lags. Beside an older one, a look that passes `--path` or `--create` is refused, and the run goes on without it, as before.
+
+### Changed
+
+- **`/idea`, `/create-prd` and `/brd-intake` create no second folder for a key.** Where the key's folder is not in your checkout, the command first asks `origin` for its branches and reads every branch. Where one holds the folder, it stops before it asks or writes anything (`IDEA_FOLDER_ELSEWHERE`, `CREATE_PRD_FOLDER_ELSEWHERE`, `BRD_INTAKE_FOLDER_ELSEWHERE`), says which branch and what brings it in, and names the two other ways on: delete a branch that holds nothing you want, or take another key. Until now it made the folder again, and once both were merged no command could resolve the key.
+- **`/create-prd` writes no second `prd.md` beside one on another branch.** On a folder that holds none it makes the same look, and stops with `CREATE_PRD_PRD_ELSEWHERE`. So a stop of any command that sends you to `/create-prd` can no longer lead to a second PRD.
+- With no network the three commands go on, under a line saying that `origin` did not answer.
+- `/create-ard` and `/specify`, on a folder from before the kind prefixes that they cannot place, look for its `prd.md` on the other branches before they name `/create-prd`.
+
 ## [3.108.1] — 2026-12-24
 
 With `workflows-core` 1.135.0; nothing breaks where one side lags.
