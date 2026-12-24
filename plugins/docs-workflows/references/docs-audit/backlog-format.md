@@ -194,7 +194,7 @@ Every figure in `coverage` is derived from the `units[]` table **in the same run
 
 ## 6. Where the file lives
 
-`docs-backlog.yml` lives at **`<top>/.dev-workflows/docs-backlog.yml`**, where `<top>` is the **git work-tree top level of the resolved docs repository** — what `git -C <resolved> rev-parse --show-toplevel` prints, or the resolved directory itself where it is in no git work tree. That is the one home `references/docs-profiles/docs-profile-schema.md` already pins for `docs-profile.yml` and for `/docs-serve`'s `docs-serve.state.json`, and this file joins them there rather than inventing a second rule.
+`docs-backlog.yml` lives at **`<top>/.dev-workflows/docs-backlog.yml`**, where `<top>` is the **git work-tree top level of the resolved docs repository** — what `git -C '<resolved>' rev-parse --show-toplevel` prints, or the resolved directory itself where it is in no git work tree. That is the one home `references/docs-profiles/docs-profile-schema.md` already pins for `docs-profile.yml` and for `/docs-serve`'s `docs-serve.state.json`, and this file joins them there rather than inventing a second rule.
 
 **The distinction matters exactly where the resolved directory is not the top level** — a `site/` beside the code, a `website/` in a monorepo. The backlog is at the top level in both cases, never beside the content root: **one repository has one backlog, however many content roots it publishes**, because the denominator is the product's surfaces and a product does not acquire a second set of them by publishing two sites.
 
