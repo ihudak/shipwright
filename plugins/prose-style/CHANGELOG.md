@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.10 — 2026-12-24
+
+### Security
+
+- **SECURITY: `/prose-review-pr`'s git reads run no program the repository's configuration names**: gpg for a signed commit, an external diff or a text converter. The two reads that could now carry the options that switch those off.
+
+### Fixed
+
+- A diff or a search git could not make is no longer taken for one with no changes.
+
+## 0.8.9 — 2026-12-24
+
+### Fixed
+
+- On a Mac, `/prose-review-pr` makes its temporary folder in the session's scratchpad, as on Linux.
+
 ## 0.8.8 — 2026-12-23
 
 ### Fixed

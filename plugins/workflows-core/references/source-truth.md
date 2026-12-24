@@ -592,11 +592,11 @@ Nothing shows the code lagging, so that choice draws no §7.6 marker and no
 
 1. Its header holds exactly one `- **At:**` line. A record with more than one has no instant.
 2. The value matches `^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`. A hand-typed, offset-form or truncated value does not, and is no instant.
-3. The value is a real UTC time: `python3 -c 'import sys,datetime; datetime.datetime.strptime(sys.argv[1],"%Y-%m-%dT%H:%M:%SZ")' "<At value>"` exits 0. A value such as `2026-11-12T25:00:00Z` matches the pattern and fails here.
+3. The value is a real UTC time: `python3 -I -X utf8 -c 'import sys,datetime; datetime.datetime.strptime(sys.argv[1],"%Y-%m-%dT%H:%M:%SZ")' "<At value>"` exits 0. A value such as `2026-11-12T25:00:00Z` matches the pattern and fails here.
 4. **The guard:** its date part is no more than one day from the record's `Run:` date. An `At:` is an instant only where
 
    ```
-   python3 -c 'import sys,datetime as d; print(abs((d.date.fromisoformat(sys.argv[1][:10])-d.date.fromisoformat(sys.argv[2])).days)>1)' "<At value>" "<Run: date>"
+   python3 -I -X utf8 -c 'import sys,datetime as d; print(abs((d.date.fromisoformat(sys.argv[1][:10])-d.date.fromisoformat(sys.argv[2])).days)>1)' "<At value>" "<Run: date>"
    ```
 
    prints `False`. Where it prints `True`, the `At:` is more than a day from its `Run:` date. Where either date is impossible — `2026-11-31`, `9999-99-99`, or a malformed `Run:` date — it fails and prints nothing. Wherever it prints anything but `False`, that `At:` is no instant. The guard drops a stale `At:` that a re-run by a `dev-workflows` older than 4.63.0, which does not know the line, kept beside the new `Run:` date it wrote. A stale `At:` within a day of that date passes it (*Which entries are open*, rule 1's limits). **The guard also drops a genuine `At:`.** `Run:` carries the day the run wrote the record, in its writer's zone, so a run whose `Run:` date falls more than a day after its start's date — one that ran across days — has no instant, and is ordered by its `Run:` date, with the limits *Which of two records is later* states, as every record was before `dev-workflows` 4.63.0.

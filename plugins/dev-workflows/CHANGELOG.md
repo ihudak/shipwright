@@ -5,13 +5,71 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.77.0] — 2026-12-24
+## [4.78.0] — 2026-12-24
 
-Install with `workflows-core` 1.133.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.135.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
+
+## [4.77.1] — 2026-12-24
+
+### Changed
+
+- **The diff a review reads is captured by a script, `scripts/review-diff.py`**, whose self-test compares it with plain git. Until now it was a program written out in `references/context-management.md`, which now states what the diff shows, what it cannot show and what a failure means. The script takes only the arguments the commands use, and removes its copy of the index also where a signal ends it.
+
+### Fixed
+
+- **A file git-lfs or another filter covers is no longer shown as changed only because a checkout wrote it in the same second as git's index.** Where nothing has written it since, the diff leaves it out.
+- **Where git cannot read one submodule, uncommitted changes in the others are still named.** One unreadable submodule left them all out.
+- **A submodule holding only new files is named where the configuration has git count them** (`diff.ignoreSubmodules=none`, or `ignore = none` for that submodule), as plain git marks it.
+- `/implement`'s list of changed files counts no added and no removed lines for a submodule changed inside, as plain git does; a list it could not make is said, never read as no file changed.
+- With the temporary directory inside the repository, the capture's own index copy no longer shows as a new file.
+
+## [4.77.0] — 2026-12-24
+
+GIT-READ-CONFIG, the prose of this plugin. Works with any `workflows-core` that carries the inert read (1.127.0 on); 1.134.0 documents the `changes` form the commands use.
+
+### Security
+
+- **SECURITY: the git reads the commands and agents spell run no program the repository's configuration names.** A plain `git status`, `git log`, `git diff` or `git diff-tree` in a repository that came with its own `.git/config` — an unpacked archive, a shared folder — runs its file-system monitor, filter, text converter, gpg or hook. `/conformance`, `/design`, `/fix`, `/implement`, `/ready`, `/upgrade` and `/vuln`, `code-writer`, `interface-designer` and the code handoff now make each such read through `scripts/git-read.py`, and say in one paragraph, *Git reads*, that a read of the run's own choosing goes the same way. Writes keep the repository's hooks and filters: a commit, a stash, the snapshot before a CVE or component and the revert to it.
+- **SECURITY: no message of git's about the specs repository is printed or left on screen.** In a partial clone of it, a read whose fetch failed printed `origin`'s URL, with any credential in it. Each such read now discards git's message, and the run says in its own words that git could not read the file.
+
+### Fixed
+
+- **An edit made in the second in which git last wrote its index, and which kept the file's size, no longer goes missing from the diff a review reads.** The copy of the index the capture works on had a newer time than the index, by which git tells such an edit.
+
+### Changed
+
+- **The diff a review reads has one capture**, *The review-diff capture* in `references/context-management.md`; until now fifteen places each carried a copy of the command. It shows the same files, new files and renames as before, over the whole repository, and names ahead of the diff what it cannot show: a submodule changed inside, and a file git-lfs or another filter covers, which is shown as it stands on disk. The agents that read the diff read those files themselves. A capture that fails stops the step in place of handing over an empty diff.
+- **A tree is no longer called clean, or a file unchanged or absent, because a read failed.** `/fix`, `/implement` and `/upgrade` stop where the changed paths cannot be read; the commit leaves the work uncommitted, saying so, where it has to name each path and cannot list them; `/ready` and `/conformance` tell a record or a document git could not read from one the default branch does not hold.
+- **A file git-lfs covers that was written since git last looked at it counts as changed** where a command tests the tree, though it may hold nothing new, since the test runs no filter. The run marks it as in doubt, and a `git status` of your own settles it.
+- `/fix`'s search for leftover probes reads new files too.
+## [4.76.6] — 2026-12-24
+
+With `workflows-core` 1.134.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL (`?private_token=…`) is no longer printed or kept** by `/implement`'s state file, by a run folder's record, or in the git messages the scripts quote; and the pull request of `/implement`, `/fix`, `/upgrade` and `/vuln` is no longer asked of a repository named with it. Where an origin of yours holds a token so, rotate it.
+
+## [4.76.5] — 2026-12-24
+
+With `workflows-core` 1.134.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a small Python program in `/conformance`, `/design`, `/implement`, `/ready` and the notes `/upgrade` reads no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
+
+### Changed
+
+- `git-read.py`, the shared script the prompt hook and the secret scan read git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+## [4.76.4] — 2026-12-24
+
+### Fixed
+
+- **On a Mac, the temporary files of `/implement`, `/fix`, `/design` and `/ready` land in the session's scratchpad**, as on Linux. macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place.
 
 ## [4.76.3] — 2026-12-23
 

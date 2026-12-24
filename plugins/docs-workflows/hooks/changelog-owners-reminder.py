@@ -31,13 +31,20 @@ system encoding is UTF-8 too: a path holding a character outside ASCII is compar
 the profile's roots, read as UTF-8, and opened by the bytes it names, whatever the
 locale -- on a Python older than 3.15, under a locale that is neither UTF-8 nor C or
 POSIX, the decoding alone would compare the right text and open the wrong file.
+
+Whether git holds the page and it was changed is asked through this plugin's
+scripts/git-read.py, loaded from beside this folder: no program the repository's
+configuration names runs, so no filter either. A page a filter covers counts as
+changed once it was written, as the tool call has just done; one that only the
+filter could tell from what git holds is reminded of too. Where git gives no answer,
+as with a git before 2.31 and a filter configured, the changelog is not looked at.
 """
 import sys
 import os
 import json
 import re
-import subprocess
 import datetime
+import importlib.util
 
 
 def _today():
@@ -199,21 +206,24 @@ def _owners_spaces(start):
     return []
 
 
+def _git_read():
+    """scripts/git-read.py of the plugin this file is in, never a module found by its name."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "git-read.py")
+    spec = importlib.util.spec_from_file_location("git_read", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _tracked_modified(path):
     """True only when git reports the file as tracked-and-modified (not new)."""
-    d = os.path.dirname(path) or "."
     try:
-        r = subprocess.run(
-            ["git", "-C", d, "status", "--porcelain", "--", path],
-            capture_output=True, text=True, timeout=10,
-        )
+        gr = _git_read()
+        read = gr.inert(os.path.dirname(path) or ".", timeout=2)  # a git call; about ten in all
+        listed, _ = gr.changes(read, path, untracked="no", timeout=2)
     except Exception:
         return False
-    if r.returncode != 0:
-        return False
-    st = r.stdout[:2] if r.stdout else ""
-    is_new = st == "??" or st.startswith("A")
-    return ("M" in st) and not is_new
+    return bool(listed) and "M" in listed[0][0] and listed[0][0][0] != "A"
 
 
 def main():
@@ -239,8 +249,8 @@ def main():
     fm = m.group(1) if m else ""
 
     issues = []
-    if _tracked_modified(path) and _first_changelog_date(fm) != _today():
-        have = _first_changelog_date(fm) or "none"
+    have = _first_changelog_date(fm) or "none"
+    if have != _today() and _tracked_modified(path):
         issues.append(
             "changelog: newest entry is %s, expected an entry dated %s"
             % (have, _today())

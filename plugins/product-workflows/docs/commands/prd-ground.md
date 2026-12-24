@@ -210,9 +210,13 @@ per repository — or, where a repository has more than 30 claims to answer, one
   Without it the run stops at its start, having written nothing, before any of the four runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
   `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat`, and a line-count check on anything
-  `status --porcelain` reports, **before any finding is written**. Any non-empty content diff stops
-  the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would cite an unidentifiable
-  snapshot. The stop names the repository, the commit, and the remedy: settle that working tree
+  `status --porcelain` reports, **before any finding is written**, each read in a way that runs no
+  program the clone's own git configuration names ([Environment](../reference/environment.md)). Any
+  non-empty content diff stops the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would
+  cite an unidentifiable snapshot. So does a file git-lfs or another filter covers that was written
+  since git last looked at it, even with the same content, since no filter is run: the stop says so,
+  and your own `git status` in that clone settles it. And so does a clone whose files git cannot
+  read, such as one made with `--filter` that never fetched them. The stop names the repository, the commit, and the remedy: settle that working tree
   (commit, stash, or check out a clean copy) and re-run, or commit the changes and re-run with
   `--rebaseline` if they are what you meant to ground (unavailable under `--no-code`, which names
   the plain re-run instead). The plugin never settles it for you — it mounts code repositories

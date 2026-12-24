@@ -33,13 +33,25 @@ A script's own arguments and settings are not checked. --ext-diff, --textconv an
 program, and so does a setting that gives a filter, a merge driver or a hook one. A -C or a --git-dir among the settings
 can read another repository, while the filters, merge drivers and hooks switched off are this one's.
 
-The command makes one of the reads in _READS and becomes git, so its output, exit code and signals are git's own. It
-refuses an argument that would switch a program back on, wherever it stands: --help, --ext-diff, --textconv, --filters,
+The command makes one of the reads in _READS and becomes git, so its output, exit code and signals are git's own, and so
+are git's messages: where the configuration holds a value git cannot read, one can quote it, a URL's credential
+included. A line that begins `git-read:` quotes none.
+
+It refuses an argument that would switch a program back on, wherever it stands: --help, --ext-diff, --textconv, --filters,
 --submodule=diff, --ignore-submodules=<other than all or dirty>, --no-ignore-submodules and, on status, -v, each by any
 abbreviation. A path so named is written ./--textconv, and a value to search for is attached to its option: grep
 -e--help, log -S--textconv, log --grep=--help. hash-object takes -t, -w, --stdin, --path, --no-filters and --literally,
 and no other option; where a filter applies to the path it is not run, since the id without the filter is not the one
 git records.
+
+One more read is the module's changes(), as a list to read:
+  git-read.py -C <repo> changes [--untracked-files=no|normal|all] [--] [<pathspec>...]
+      One line for each entry of a plain `status --porcelain`, a submodule changed inside among them, the untracked files
+      last; nothing where there is none:
+        XY "<path>"                 the two status letters, and the path from the work tree's top level as a JSON string
+        XY "<old>" -> "<new>"       in UTF-8, so that no name reads as two; a renamed or copied file has both
+      and after the path, on a line that is in doubt:  (in doubt: <what FILTERED says>)
+      Without --untracked-files, status.showUntrackedFiles decides, as for a plain status. Exit 0 where it was read.
 
 Exit codes: git's own where the read is made; 125 where nothing is read, with a line on stderr for each reason:
   git-read: usage: <why>
@@ -67,9 +79,9 @@ What an inert read answers otherwise than a plain one, most of it without an err
   - In status, diff, diff-files and diff-index, a submodule at another commit shows as changed even where the
     configuration ignores it, and changes inside one do not show. The caller's own --ignore-submodules=all still hides
     the submodule.
-    For a script, changes() gives a status that is right in each of these three, or raises: only a file written again
-    under a driver that changes content is still listed, and named as in doubt. One stored before the driver covered it,
-    which a plain status lists once it is touched, is not listed.
+    changes(), and the command's `changes`, give a status that is right in each of these three, or say that they made
+    none: only a file written again under a driver that changes content is still listed, and named as in doubt. One
+    stored before the driver covered it, which a plain status lists once it is touched, is not listed.
   - No signature is verified: what %G? and its like answer for a signed commit means nothing here.
   - log and show use the medium format, and a submodule's diff the short one, unless the caller asks for another.
   - rev-parse --git-path hooks names /dev/null, never the hooks directory, and under run() `git config` answers with the
@@ -428,8 +440,11 @@ def _answer(read, sub, *args, timeout, input=None):
 
 
 def _line(text):
-    """The first line of `text`, each character that does not print written as `?`."""
-    return "".join(c if c.isprintable() else "?" for c in text.split("\n", 1)[0])
+    """The first line of `text`, each character that does not print written as `?`, and each URL without what stands
+    before its host. git quotes a value or a key it cannot read, and either can be a URL that holds a credential:
+    remote.<url>.promisor, url.<base>.insteadOf. All from the first :// through the last @ goes, over the line breaks
+    too, since a credential can hold any character."""
+    return "".join(c if c.isprintable() else "?" for c in re.sub("://.*@", "://", text, flags=re.DOTALL).split("\n", 1)[0])
 
 
 # --- the command -----------------------------------------------------------------------------
@@ -493,12 +508,48 @@ def _attribute_paths(args):
     return operands if path is None else [path]
 
 
+def _quoted(path):
+    """The path as a JSON string, its bytes read as UTF-8 whatever the locale: each character that prints as it is, every
+    other one escaped, a byte that is no UTF-8 as the surrogate Python gives it."""
+    path = os.fsencode(path).decode("utf-8", "surrogateescape")
+    return "".join(c if c.isprintable() else json.dumps(c)[1:-1] for c in json.dumps(path, ensure_ascii=False))
+
+
+def _print_changes(repo, args):
+    """The command's `changes`: changes() on standard output, a line an entry. All of it is read before any is printed."""
+    untracked, pathspecs, rest = None, [], iter(args)
+    for arg in rest:
+        name, _, value = arg.partition("=")
+        if arg == "--":
+            pathspecs += rest
+        elif not arg.startswith("-"):
+            pathspecs.append(arg)
+        elif name == "--untracked-files" and value in ("no", "normal", "all"):
+            untracked = value
+        else:
+            raise _Usage("changes takes no %s here" % _line(arg))
+    listed, doubt = changes(inert(repo), *pathspecs, untracked=untracked)
+    # git's order: changes() has a submodule changed inside after the untracked files.
+    listed.sort(key=lambda entry: (entry[0] == "??", os.fsencode(entry[1][0])))
+    left = "".join("%s %s%s\n" % (xy, " -> ".join(map(_quoted, reversed(paths))),
+                                              " (in doubt: %s)" % FILTERED if paths[0] in doubt else "") for xy, paths in listed).encode()
+    try:
+        while left:
+            left = left[os.write(1, left):]
+    except OSError as e:
+        raise NotRun("standard output cannot be written: %s" % (e.strerror or e)) from None
+    return 0
+
+
 def main(args: list[str]) -> int:
-    """The command: becomes the git read, or returns NOT_READ with its reasons on stderr."""
+    """The command: becomes the git read, or prints what `changes` asks for; NOT_READ, its reasons on stderr, where it does
+    neither."""
     try:
         if len(args) < 3 or args[0] != "-C":
             raise _Usage("git-read.py -C <repo> <subcommand> [<arg>...]")
         repo, sub, rest = args[1], args[2], args[3:]
+        if sub == "changes":
+            return _print_changes(repo, rest)
         if sub not in _READS:
             raise _Usage("%s is not a read this command makes" % _line(sub))
         _check(sub, rest)
@@ -1371,6 +1422,92 @@ def _other_cases(lab):
         return _problem(absent.returncode == 1 and piped.stdout == b"%s blob 4\n" % blob.encode()
                         and ended.returncode == -signal.SIGPIPE and not ended.stdout, absent, piped, ended)
 
+    def told():
+        """`told`: one entry of each kind, under names a list could be misread by, and a submodule changed inside. The
+        name that is no UTF-8 stands in the index alone, which every file system lets it."""
+        lab.git(lab.tmp, "init", "-q", "told/sub")
+        lab.put("told/sub/f.txt", b"one\n")
+        lab.commit("told/sub", "one")
+        lab.git(lab.tmp, "init", "-q", "told")
+        for name in ("plain.txt", 'a "quoted" one', "two\n M lines", "gone.txt", "from.txt", "\u00e9.txt", "a.bin"):
+            lab.put("told/" + name, name.encode() * 9)
+        lab.put("told/.git/info/attributes", b"*.bin filter=up\n")
+        lab.git("told", "config", "filter.up.clean", "tr a-z A-Z")
+        lab.commit("told", "one")
+        lab.git("told", "config", "filter.up.clean", "mark-clean")
+        lab.git("told", "mv", "from.txt", "to -> there.txt")
+        for name in ("plain.txt", 'a "quoted" one', "two\n M lines", "\u00e9.txt", "sub/f.txt", "new/a.txt", "new/b.txt"):
+            lab.put("told/" + name, b"changed\n")
+        os.remove(lab.path("told/gone.txt"))
+        blob = lab.git("told", "hash-object", "-w", "--stdin", input=b"x").stdout.strip()
+        lab.git("told", "update-index", "--index-info", input=b"100644 %s\tbyte-\xff\n" % blob)
+
+    def cli_changes():
+        """The command's `changes` lists what a plain status lists, a line an entry, each line read back to the same
+        letters and paths; runs no program; and prints nothing for a clean tree and nothing for one it cannot read."""
+        told()
+        utf8, wrong = {**lab.env, "LC_ALL": "C.UTF-8"}, []
+
+        def back(line):
+            decode, paths = json.JSONDecoder().raw_decode, []
+            path, end = decode(line, 3)
+            paths.append(path)
+            if line[end:].startswith(" -> "):
+                path, end = decode(line, end + 4)
+                paths.insert(0, path)
+            return (line[:2], paths), line[end:]
+
+        def plain(*args):
+            raw = lab.git("told", "--no-optional-locks", "-c", "filter.up.clean=tr a-z A-Z", "status", "--porcelain", "-z", *args)
+            fields = iter(os.fsdecode(raw.stdout).split("\0"))
+            return [(f[:2], [f[3:]] + ([next(fields)] if "R" in f[:2] else [])) for f in fields if f]
+
+        whole, part = [(" M", ["a.bin"])], []
+        for asked, unsure in (((), whole), (("--untracked-files=all",), whole), (("--untracked-files=no",), whole),
+                              (("--untracked-files=normal", "--", "new", ":/plain.txt"), part), (("--untracked-files=all", "sub"), part),
+                              (("--", "no-such-path"), part), (("a.bin",), whole)):
+            want = plain(*asked)
+            lab.before("told")
+            got = lab.cli("-C", lab.path("told"), "changes", *asked, env=utf8)
+            lines = [back(line) for line in os.fsdecode(got.stdout).split("\n")[:-1]]
+            # Touched, the file under the filter is listed, in doubt; plain git runs the filter and does not list it.
+            if (got.returncode, got.stderr) != (0, b"") or [line for line, rest in lines if not rest] != want or lab.marks() \
+                    or [line for line, rest in lines if rest == " (in doubt: %s)" % FILTERED] != unsure or len(lines) != len(want + unsure):
+                wrong.append((asked, got, want))
+        # The list is UTF-8 whatever the locale, one that decodes no byte above 127 among them.
+        ascii_ = {**lab.env, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+        lists = [lab.cli("-C", lab.path("told"), "changes", env=env).stdout for env in (utf8, ascii_)]
+        if lists[0] != lists[1] or b"\xc3\xa9" not in lists[0]:
+            wrong.append(("another locale", lists))
+        quiet = lab.cli("-C", clean, "changes", "--untracked-files=all")
+        below = lab.cli("-C", lab.path("told/new"), "changes", "--untracked-files=no", env=utf8), lab.cli(
+            "-C", lab.path("told"), "changes", "--untracked-files=no", env=utf8)
+        full = [] if not os.path.exists("/dev/full") else [lab.start(
+            ["sh", "-c", '"$@" > /dev/full', "sh", sys.executable, os.path.abspath(__file__), "-C", lab.path("told"), "changes"]).returncode]
+        os.rename(lab.path("told/sub/.git"), lab.path("told/sub/was"))
+        lab.put("told/sub/.git", b"gitdir: nowhere\n")
+        for args in ((lab.path("told"), "changes"), (clean, "changes", ""), (lab.path("holder/laid-out"), "changes"), (lab.path("absent"), "changes"),
+                     *((clean, "changes", option) for option in ("-z", "--porcelain", "--untracked-files", "--untracked-files=some", "-uno", "--ignored"))):
+            got = lab.cli("-C", *args)
+            if (got.returncode, got.stdout) != (125, b"") or not got.stderr.startswith(b"git-read: "):
+                wrong.append((args, got))
+        return _problem(not wrong and (quiet.returncode, quiet.stdout, quiet.stderr) == (0, b"", b"") and below[0].stdout == below[1].stdout != b""
+                        and full in ([], [125]), wrong, quiet, below, full)
+
+    def no_credential_in_a_reason():
+        """git quotes the key or the value of a setting it cannot read. The reasons are the module's own, so they hold no
+        credential; the messages of the git the command has become are git's."""
+        url, seen = "https://user:s@cr et@example.invalid/r.git", []
+        for config, held in (('[remote "%s"]\n\tpromisor = maybe\n', url), ("[core]\n\tbare = %s\n", url),
+                             ("[core]\n\trepositoryFormatVersion = 0\n\tworktree = %s\n", url),
+                             ('[core]\n\tbare = "%s"\n', url.replace("cr ", "cr\\n"))):  # with a line break in it
+            lab.git(lab.tmp, "init", "-q", "odd-url")
+            lab.put("odd-url/.git/config", (config % held).encode())
+            seen.append(lab.cli("-C", lab.path("odd-url"), "changes"))
+            shutil.rmtree(lab.path("odd-url"))
+        return _problem(all(g.returncode == 125 and b"://example.invalid" in g.stderr and b"cr" not in g.stderr and b"user" not in g.stderr
+                            for g in seen), seen)
+
     cases = [(f.__name__, "", f) for f in (
         settings_ahead, starts_on_python_3_9, plain_answers, index_unwritten, index_written_by_diff, env_set,
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
@@ -1378,7 +1515,7 @@ def _other_cases(lab):
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
         changes_under_a_filter,
         rules_never_fetched, module_by_path, cli_hash_object, cli_refused, cli_accepted,
-        cli_becomes_git)]
+        cli_becomes_git, cli_changes, no_credential_in_a_reason)]
     return cases + [("filtered", "", filtered_paths),
                     ("two_codes_one_character", "no zh_TW locale here" if no_big5 else "", two_codes_one_character)]
 

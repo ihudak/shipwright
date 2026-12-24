@@ -5,32 +5,78 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.133.0] — 2026-12-24
+## [1.135.0] — 2026-12-24
 
-With `dev-workflows` 4.77.0, `docs-workflows` 1.60.0, `product-workflows` 3.106.3 and `security-workflows` 0.13.28. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.78.0, `docs-workflows` 1.60.0, `product-workflows` 3.108.1 and `security-workflows` 0.13.32. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
-- **`/workflows-core:after-merge` tidies up once you have merged the pull requests a workflow command opened.** Type it after a merge: without a key for everything recorded on this machine for the specs repository in use, or with a unit's key, such as `PRD-12-3`, for that unit and those under it. For each pull request it checks that it really merged. In each repository it then moves your default branch forward to origin's, switches the checkout to it where it stood on a merged branch, and deletes the merged branches on your machine. The report names the command to run next, the unit's checks that have not run (`/dev-workflows:conformance`, `/security-workflows:scan`) and its open resume pointers. A pull request that is still open holds up none of the others, and you can run the command as often as you like.
-- **What it never does.** It merges nothing, never rebases, resets, stashes or force-pushes, and deletes no branch on the hosting service. A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch, and a checkout with uncommitted changes to tracked files stays where it stands. So does one with a file that git-lfs or another filter covers and that was written again: the run does not run the filter, cannot tell whether the file changed, and names the `git status` that does. It writes into no submodule, also where you have set `submodule.recurse`: each stays as it stands, and the report then names those for which your default branch has another commit. Where your default branch now has something else in a submodule's place, for which git could remove what is yours there, the run stops and says how to go on. The one thing it can put on the hosting service is the clean-up pull request below, once you agree to it.
+- **`/workflows-core:after-merge` tidies up once you have merged the pull requests a workflow command opened.** Type it with no key for everything recorded on this machine for the specs repository in use, or with a unit's key, such as `PRD-12-3`, for that unit and those under it. It checks that each pull request really merged. In each repository it then moves your default branch forward to origin's, switches the checkout to it where that stood on a merged branch, and deletes the merged branches on your machine. The report names the command to run next, the checks that have not run (`/dev-workflows:conformance`, `/security-workflows:scan`) and the open resume pointers. A pull request that is still open holds up none of the others, and you can run the command as often as you like.
+- **It deletes no work that is not merged.** A branch stays where it holds work that is neither in the merged pull request nor on origin's default branch. A checkout stays where it stands while a tracked file has uncommitted changes, or may have: the run runs no filter such as git-lfs, so it names the `git status` that tells. It writes into no submodule, and stops where your default branch now has something else in a submodule's place, for which git could remove what is yours there.
+- **It never merges a pull request, never rebases, resets, stashes or force-pushes, and deletes no branch on the hosting service.** The one thing it can put there is the clean-up pull request below, once you agree to it.
 - **What it asks**: before it cleans up merged branches it has no record of, before it cleans up where it could not look at a unit's checks or resume pointers, and before it opens that pull request. Most runs ask nothing.
-- **Superseded resume pointers can be removed.** Nothing removed them until now. Where a folder of the work you merged holds 20 or more, `/workflows-core:after-merge` offers one pull request that deletes those and changes nothing else. A pointer that is still open always stays.
-- **Every command that pushes a branch for you to merge prints `After you merge, run /workflows-core:after-merge.`** near its end, and records the branch in a small file on your machine, under `~/.claude/dev-workflows/opened-prs/`: the checkout, the branch, the commit, the pull request, the command and its key. A record never holds origin's own address, and none goes into a repository. Where one cannot be made, the command says so in one line and goes on.
-- **A branch pushed before this release, or from another machine, has no record.** Where the run finds none it can check, it looks for merged branches in the specs repository, in the repository you stand in and in your documentation and architecture checkouts, and asks before it touches any. While a recorded pull request is left to check, it does not look: run it again once those are done, for a code branch from that code repository.
+- **Superseded resume pointers can be removed.** Nothing removed them until now. Where a folder of the work you merged holds 20 or more, the command offers one pull request that deletes those and changes nothing else. A pointer that is still open always stays.
+- **Every command that pushes a branch for you to merge prints `After you merge, run /workflows-core:after-merge.`** near its end, and records the branch in a small file on your machine, under `~/.claude/dev-workflows/opened-prs/`. The file never holds origin's own address, and none goes into a repository. Where it cannot be written, the command says so in one line and goes on.
+- **A branch pushed before this release, or from another machine, has no record.** Where the run finds no record it can check, it looks for merged branches in the specs repository, in the repository you stand in and in your documentation and architecture checkouts, and asks before it touches any. One recorded pull request is enough to keep it from looking: run it again once those are done, for a code branch from that code repository.
 
 ### What it can tell, and where
 
 - **GitHub**: `gh`, logged in to the host, says what became of each pull request. Where it does not answer, git's own tests decide, and the report says so.
 - **GitLab**: git alone, also where you have `glab`. It shows whether the work reached the default branch, and cannot tell an open merge request from a closed one. Run the command within two weeks of the merge: GitLab drops a merge request's last commit after 14 days, and one that was changed in review and then squashed can read as not merged from then on.
 - **Any other host**: git alone too, and no clean-up of resume pointers is offered.
-- **After a default branch was renamed on the host**, run `git remote set-head origin -a` in your clone first.
-- **In a partial clone** (`git clone --filter=…`) the run fetches no file the clone lacks: where git alone has to tell, squashed or rebased work can read as not merged, and the report gives the command that fetches what git needs.
+- **In a partial clone** (`git clone --filter=…`) the run fetches no file the clone lacks. Squashed or rebased work can read as not merged where git alone has to tell, and a merged branch with later commits can stay on any host. The report gives the command that fetches what git needs.
 - **With git older than 2.41**, squashed or rebased work is not recognised where the host cannot say that it merged: the branch stays.
 - The command's page, `docs/commands/after-merge.md`, has the other limits, each with the way out.
 
 ### Changed
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
+
+## [1.134.1] — 2026-12-24
+
+With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL is no longer printed or kept.** An origin such as `https://host/owner/repo.git?private_token=…` went whole through the rule that strips credentials, which knew the user part alone. So the token stood in the `Environment:` line, in session files, in a docs profile's recorded origins, in a run folder's record and in the git messages the scripts quote, and as part of the repository's name in a `gh` call, which then failed. Everything from the first `?` or `#` of such a URL now goes, and where an `@` follows it, all but the scheme. **Where an origin of yours holds a token so, rotate it**: a session file or a profile with it may have been committed.
+- A GitLab page for a new merge request keeps its query, which names the branch and holds no credential.
+
+## [1.134.0] — 2026-12-24
+
+GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.5, `product-workflows` 3.107.1, `docs-workflows` 1.59.3 and `security-workflows` 0.13.29; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
+
+### Added
+
+- **`git-read.py -C <repo> changes`, a `git status` that a command's text can act on without running a program the repository's configuration names** (`read-only-repos` §9). One line an entry, each path a JSON string, so that a name with a line break or a quote in it reads as one; a submodule changed inside is listed, and an unchanged git-lfs file is not; one that may hold nothing new is marked as in doubt; nothing is printed for a clean tree, and exit 125 says that the status was not read. No command uses it yet.
+
+### Changed
+
+- **A session file git-lfs or an encrypting filter covers is committed again where it stopped.** By the maintainer's decision, the one call that stores a session file for a landing on the default branch or for the session branch runs the filter, as `git add` does, and stores what `git add` stores. **A filter that does not run stops the call**, whether or not the configuration marks it required, and nothing is changed: `git add` by hand would store the file as it stands, which here would be committed and pushed with nobody looking. So does a filter that a file's attributes name and your clone does not define, as git-crypt's before it is unlocked. No read runs a filter, as before. Two versions of such a file are never merged, since what git holds is a pointer or an encrypted text; until now a merge of the session branch, or a replay after a rejected push, could join two pointers into one that names nothing. Nor is a file stored without the filter put on a branch whose attributes ask for it, as from a checkout that stands before the commit that adopted git-lfs. The run names the file and how to settle it. In session-branch mode, moves of your specs checkout still wait while such a file differs from the checked-out commit's.
+- **In a partial clone of the specs repository (`git clone --filter=…`), a run no longer stops each time a teammate changed the same session file.** The fetch it makes anyway also brings what its merges compare, within the same 60 seconds. Where that was not enough, the run says so and names the command, as before.
+- **A document a filter covers can be recorded as an input again**, where nothing wrote it since git last looked at it. Since 1.129.0 such a specs repository could record no lineage, which stopped the command. An edited one is still refused, and the message says to commit it.
+- The lines that promise that the next run commits a session file now say that it may say why it cannot.
+
+### Fixed
+
+- **SECURITY: a small Python program in five of the shared references no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
+- **SECURITY: a filter's command line, which can hold a password, is no longer printed** where the filter fails while a session file is committed.
+- **In session-branch mode, commits that origin refused are no longer said to be on the session branch while a file of theirs was left out of it.** The commands printed to drop those commits would have dropped the only copy of that file. This was so in any repository, with a filter or without.
+- **On a read-only mount of the specs repository, a merged branch is no longer taken for one still open.** Where only the last of the four tests finds the merge, as after a squash that took in one file more, `branch-merged` answered *not merged* there, since git could store nothing. It now keeps what the test writes in a temporary folder, on every clone. **A merge git could not make is no answer**: it used to read as *not merged*, and now the call says why it could not tell.
+- **The command that fetches what a partial clone lacks names a clone it can work in.** On a read-only mount, where the fetch can store nothing, the line now says to run it where the clone can be written.
+- **A message of `git-read.py`'s own shows no address's credential.** git quotes a setting it cannot read, and a remote named by its URL puts one there.
+
+### Left
+
+- git's own messages under `git-read.py`, once the command has become git, are git's: a setting git cannot read is still quoted whole there, as every git command in that repository does.
+## [1.133.0] — 2026-12-24
+
+### Added
+
+- **Standards from documents can be added to an architecture repository that is set up**, for `/product-workflows:init-architecture`: the planner counts the standards that stand there, writes none of them twice, and leaves out a rule that contradicts one or an accepted ADR, both sides quoted.
+
+### Fixed
+
+- **On a Mac, a run's temporary files land in the session's scratchpad.** macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place, so the files stood in your own temporary folder, and commands that check where such a folder lies could stop. The place is now given as a full path, which works on every system.
 
 ## [1.132.3] — 2026-12-23
 

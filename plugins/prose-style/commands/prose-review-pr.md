@@ -48,6 +48,14 @@ If no target is found, ask the user: "Please provide a PR number or source branc
 
 Run every git command with `git -C <repo_path>`.
 
+A plain `git log` or `git diff` can run a program the repository's configuration names: gpg, an
+external diff or a text conversion. The `log` below and step 7's `diff` carry the options that switch
+those off, so write them whenever either is written again; the other reads run none. A read that exits
+other than `0` was not made, which is never an empty answer: go on to the next form this step gives,
+and where no form is left, stop, saying that git could not read the changes. Never quote git's own
+message: in a partial clone a read fetches, and a fetch that fails can name the remote's URL, with any
+credential in it.
+
 **The default branch.** Every diff below that names the default branch writes it
 as `main`. Where the repository's is another, put its **name** in `main`'s place:
 `origin/<name>...origin/<branch>`, `<name>...<branch>`, `<name>...remotes/origin/<branch>`. Take
@@ -73,7 +81,7 @@ and check it against the form it goes into:
 
 ```bash
 # Look for the merge commit in ALL branches/tags
-git -C <repo_path> log --all --oneline --grep="Pull request #<NUMBER>:" | head -5
+git -C <repo_path> log --no-show-signature -5 --all --oneline --grep="Pull request #<NUMBER>:"
 ```
 
 Repositories that use GitHub's default merge subject line record it differently — if
@@ -191,7 +199,8 @@ and Vale runs wherever the session stands. For the
 same reason `mktemp`, `vale` and `rm` run as `command <name>` — an `rm -i` or `rm -I` alias would
 ask before removing the directory, be answered no from an empty standard input, and leave the
 directory behind — and `--` ends `rm`'s options. Where the session names a scratchpad directory that exists,
-the `mktemp -d` runs with `TMPDIR` set to it, so the directory lands there rather than in `/tmp`.
+the `mktemp -d` is written `command mktemp -d "<that directory>/dw-vale-XXXXXX"`, so the directory
+lands there rather than in `/tmp`.
 
 **This is the one definition of the form this plugin runs Vale in** — `/prose-review-docs` step 5
 cites it — **and every part of both forms is load-bearing** (Vale 3.21, measured, and read from
@@ -232,7 +241,7 @@ For each file with violations, get the actual diff hunks to show what changed:
 
 ```bash
 # The range step 2c recorded:
-git -C <repo_path> diff <range> -- <file>
+git -C <repo_path> diff --no-ext-diff --no-textconv --submodule=short <range> -- <file>
 ```
 
 This helps the user see violations in context of what was changed.

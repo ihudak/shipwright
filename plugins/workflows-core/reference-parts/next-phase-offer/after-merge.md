@@ -67,7 +67,7 @@ The step is the first command left that stands under no condition, or else the f
 
 | Recorded command | What follows, in this order |
 |---|---|
-| `/product-workflows:init-architecture` | `set ARCHITECTURE_REPO_PATH='<repo_path>' in your shell profile`; `where the specs repository holds an ARD:` `/product-workflows:harvest-decisions` there, then `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` in `<repo_path>` |
+| `/product-workflows:init-architecture` | `where it is not set yet:` `set ARCHITECTURE_REPO_PATH='<repo_path>' in your shell profile`; `where the specs repository holds an ARD:` `/product-workflows:harvest-decisions` there, then `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` in `<repo_path>` |
 | `/product-workflows:harvest-decisions` | `where there is an architecture repository, in it:` `/product-workflows:promote-decisions`, then `/product-workflows:apply-decisions` |
 | `/product-workflows:promote-decisions` | `/product-workflows:promote-decisions` again, which records what became of the ADRs, then `/product-workflows:apply-decisions`. Where `adr_here` is false: `/product-workflows:apply-decisions`, then `where an ADR pull request has been decided since that run:` `/product-workflows:promote-decisions` again |
 | `/product-workflows:apply-decisions` | `where it settled an ARD's review:` `/product-workflows:create-ard` for that ARD; `where it asked for an ADR:` `/product-workflows:promote-decisions`; `where it left rows out:` `/product-workflows:apply-decisions` again |

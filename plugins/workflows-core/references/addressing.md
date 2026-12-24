@@ -131,7 +131,7 @@ leading token, the highest top-level key is the one whose numeric segments, comp
 numbers, come last — a key read, never one built. Run it and print what it prints:
 
 ```bash
-python3 - "$SPECS_PATH" <<'EOF'
+python3 -I -X utf8 - "$SPECS_PATH" <<'EOF'
 import os, re, stat, sys, unicodedata
 KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")
 RESERVED = {"brd", "grounding", "interview", "dev-workflows", "design", "attachments", "revisions", "Doc screenshots"}
@@ -274,7 +274,7 @@ it holds no `..` — in regular-expression terms, matched whole:
 it as one single-quoted argument, never in a here-document, which a line of the name could end:
 
 ```
-python3 -I -c 'import os, sys, unicodedata as u
+python3 -I -X utf8 -c 'import os, sys, unicodedata as u
 def ok(a):
     try:
         n = os.fsencode(a).decode("utf-8")
@@ -798,7 +798,7 @@ the operator's path, single-quoted with each `'` in it written `'\''`; and `<KIN
 `epic`, or empty) last in `key` mode:
 
 ```bash
-python3 -I - "$SPECS_PATH" key '<KEY>' '<KIND>' <<'EOF'
+python3 -I -X utf8 - "$SPECS_PATH" key '<KEY>' '<KIND>' <<'EOF'
 import os, re, stat, sys, unicodedata
 RESERVED = {b"brd", b"grounding", b"interview", b"dev-workflows", b"design", b"attachments", b"revisions", b"Doc screenshots"}
 KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # §1's grammar

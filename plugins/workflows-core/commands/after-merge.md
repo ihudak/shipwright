@@ -36,7 +36,7 @@ Drop each token of the arguments that opens with `--`, and say `<token> is ignor
 TMPDIR='<scratchpad>' python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" check --key '<KEY>'
 ```
 
-Leave out `--key '<KEY>'` where there is no key, and `TMPDIR='<scratchpad>' ` where this session names no scratchpad directory that exists. The call moves nothing. It prints `plan`, the path of the file it keeps for the next calls, and `asks`, what to ask before anything is changed, which is often nothing.
+Leave out `--key '<KEY>'` where there is no key, and `TMPDIR='<scratchpad>' ` where this session names no scratchpad directory that exists: the variable places the script's own file, which Python makes there on every system, and no `mktemp` runs here. The call moves nothing. It prints `plan`, the path of the file it keeps for the next calls, and `asks`, what to ask before anything is changed, which is often nothing.
 
 **Load the question rules.** Before the first question of this run, Phase 3's included, load `escalation-rules core`, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`. A run that asks nothing needs none.
 

@@ -61,7 +61,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    *The source root*), and a document read through one would be whatever file it points at. Test the
    resolved source — its path made absolute as text, no link resolved — with a program handed it as
    one single-quoted argument, each `'` it holds written `'\''`,
-   `python3 -I -c 'import os, stat, sys; sys.exit(0 if stat.S_ISREG(os.lstat(sys.argv[1]).st_mode) else 1)' '<the resolved source>'`,
+   `python3 -I -X utf8 -c 'import os, stat, sys; sys.exit(0 if stat.S_ISREG(os.lstat(sys.argv[1]).st_mode) else 1)' '<the resolved source>'`,
    which exits 0 where it is a regular file and no link; on any other exit, **stop**:
    `BRD_INTAKE_SOURCE_NOT_A_FILE: the source is a symbolic link, or no regular file — this command captures a customer's document only as the file it is. Where it is a link, check that the file it points to is the customer's document, and re-run '/product-workflows:brd-intake <BRD-KEY> @<that file>'.`
 4. **Optional flags.** `--sort-existing <dir>` — if present, validate `<dir>` exists and carry it
@@ -504,16 +504,24 @@ following no symbolic link, decides every reset before it makes one, resets each
 file of its own, `command mktemp -t brd-intake-declared-XXXXXX` — the `deliverable_paths_file` Phase 7
 hands the handoff, to which this phase's copies are appended too (above). It writes there too each
 untracked file already under either folder that its walk read as a regular file, one an earlier
-intake copied and never handed off, read from `git status --porcelain -z --untracked-files=all` over
-the two folders, which it runs with an argument list — never a symbolic link its walk passed over.
+intake copied and never handed off, read from git's status over
+the two folders, each new file by itself, with every path in an argument list — never a symbolic link its walk passed over.
+**Each of its reads is `workflows-core:read-only-repos` §9's inert read**, made through this plugin's
+`git-read.py`, so none runs a program the repository's configuration names, git-lfs's filter among
+them. Where a filter covers a file whose mode was reset and never committed, the program cannot tell
+whether its content changed too, so it does not declare that file, and names it in `unsure`.
 Where `$SPECS_PATH` is no git repository it reads no git at all, as `workflows-core:specs-repo-git`
 §3.1 lets such a run go on, and still resets. Run it on every run, before copying anything: on a
 first intake neither folder exists yet, and it finds nothing.
 
 ```bash
-python3 -I - "$SPECS_PATH" "<BRD-dir>" "<the file mktemp printed>" <<'EOF'
-import json, os, stat, subprocess, sys, unicodedata
+python3 -I -X utf8 - "$SPECS_PATH" "<BRD-dir>" "<the file mktemp printed>" "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" <<'EOF'
+import importlib.util, json, os, stat, subprocess, sys, unicodedata
 specs, brd, out = (os.fsencode(a) for a in sys.argv[1:4])
+sys.dont_write_bytecode = True
+loaded = importlib.util.spec_from_file_location("git_read", sys.argv[4])
+reader = importlib.util.module_from_spec(loaded)
+loaded.loader.exec_module(reader)
 BIDI = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029")  # addressing section 3's printable value: no Cc, no U+2028 or U+2029, no bidirectional control
 def printable(b):
     try:
@@ -522,11 +530,14 @@ def printable(b):
         return False
 def shown(rel, label, kind, n):  # a path the report can print, else its place among its folder's entries of its kind
     return os.fsdecode(rel) if printable(rel) else {"folder": label, "kind": kind, "position": n}
-def git(*args):
+def git(*args):  # reads of where the repository is, which run no program
     try:
         return subprocess.run(["git", "-C", os.fsdecode(specs), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError:
         return None
+def stop(why):  # never git's own message, which can quote an address with a credential in it
+    sys.stderr.write("git could not read brd/source/ and brd/source-external/: " + why + "\n")
+    sys.exit(1)
 tops = [os.path.join(brd, b"brd", t) for t in (b"source", b"source-external")]
 # 1. Decide: walk both folders, following no symbolic link, and change nothing yet.
 regular, todo, skipped = set(), [], []
@@ -554,16 +565,21 @@ for top in tops:  # <BRD-dir> passed addressing's class test, so a top folder's 
                         todo.append((p, rel, shown(rel, label, kind, n)))
                 else:
                     skipped.append({"entry": shown(rel, label, kind, n), "reason": kind})
-untracked, leftover, repo = [], [], git("rev-parse", "--is-inside-work-tree")
+untracked, leftover, unsure, repo = [], [], [], git("rev-parse", "--is-inside-work-tree")
 if repo is not None and repo.returncode == 0 and repo.stdout.strip() == b"true":  # no repository: nothing to read
     spec = [":(literal)" + os.fsdecode(os.path.relpath(t, specs)) for t in tops]
-    r = git("status", "--porcelain", "-z", "--untracked-files=all", "--", *spec)
-    raw = git("diff", "--raw", "-z", "--no-renames", "--", *spec)
-    content = git("-c", "core.fileMode=false", "diff", "--name-only", "-z", "--no-renames", "--", *spec)
-    for got in (r, raw, content):
-        if got is None or got.returncode != 0:
-            sys.stderr.write("git: " + (got.stderr.decode("utf-8", "replace").strip()[:300] if got else "not found") + "\n")
-            sys.exit(1)
+    try:
+        read = reader.inert(os.fsdecode(specs))
+    except reader.NotRun as e:
+        stop(str(e))
+    def inert(sub, *args, settings=()):
+        got = reader.run(read, sub, *args, "--", *spec, settings=settings, capture_output=True)
+        if got.returncode != 0:
+            stop("its %s exited %d" % (sub, got.returncode))
+        return got
+    r = inert("status", "--porcelain", "-z", "--untracked-files=all")
+    raw = inert("diff", "--raw", "-z", "--no-renames")
+    content = inert("diff", "--name-only", "-z", "--no-renames", settings=("-c", "core.fileMode=false"))
     top = git("rev-parse", "--show-prefix").stdout.strip()  # SPECS_PATH below its repository's top: paths are relative to it
     def own(p):
         return p[len(top):] if top and p.startswith(top) else p
@@ -580,8 +596,13 @@ if repo is not None and repo.returncode == 0 and repo.stdout.strip() == b"true":
     fields = raw.stdout.split(b"\0")
     for k in range(0, len(fields) - 1, 2):  # :<old mode> <new mode> <old sha> <new sha> <status>, then the path
         meta, path = fields[k].split(), own(fields[k + 1])
-        if len(meta) == 5 and meta[0] != b":100644" and meta[1] == b"100644" and path in regular and path not in changed:
-            leftover.append(path)  # set to 0644 and changed in nothing else: an earlier run's reset, never committed
+        if len(meta) == 5 and meta[0] != b":100644" and meta[1] == b"100644" and path in regular:
+            (unsure if path in changed else leftover).append(path)  # set to 0644 and changed in nothing else: an earlier run's reset, never committed
+    try:  # of those that read as changed in content too, the ones a filter covers may not be: no filter ran
+        covered = set(reader.filtered(read, [os.fsdecode(p) for p in unsure]))
+    except reader.NotRun as e:
+        stop(str(e))
+    unsure = [p for p in unsure if os.fsdecode(p) in covered]
 # 2. Act, recording each path as it is changed, and write the record whatever stops the loop.
 declared, reset = untracked + leftover, []
 try:
@@ -596,7 +617,7 @@ try:
 finally:
     with open(out, "ab") as fh:
         fh.write(b"".join(p + b"\0" for p in declared))
-sys.stdout.buffer.write(json.dumps({"reset": reset, "untracked": len(untracked), "left_reset": [os.fsdecode(p) if printable(p) else "a path that is not a printable value" for p in leftover], "skipped": skipped, "repository": repo is not None and repo.returncode == 0}, ensure_ascii=False).encode("utf-8") + b"\n")
+sys.stdout.buffer.write(json.dumps({"reset": reset, "untracked": len(untracked), "left_reset": [os.fsdecode(p) if printable(p) else "a path that is not a printable value" for p in leftover], "unsure": [os.fsdecode(p) if printable(p) else "a path that is not a printable value" for p in unsure], "skipped": skipped, "repository": repo is not None and repo.returncode == 0}, ensure_ascii=False).encode("utf-8") + b"\n")
 EOF
 ```
 
@@ -605,10 +626,13 @@ where that path is not a printable value (`workflows-core:addressing` §3, *A pr
 folder, its kind and its place among that folder's entries of its kind, as `workflows-core:addressing`
 §2's *A file refused by its name* counts them, which is how the final report names it; `untracked`,
 how many untracked files it declared; `left_reset`, each file an earlier run reset that it declared;
+`unsure`, each file whose mode is no longer what git holds and whose content git-lfs or another
+filter covers, which it did not declare, since it cannot tell whether the content changed too;
 `skipped`, each symbolic link and each entry neither a file nor a folder it passed over, each folder
 it could not list or enter — never an empty one (§2, *A folder that cannot be listed is never an
 empty one*) — and each file it could not reset, named the same way; and `repository`, whether it
-read git. Name each `skipped` entry in the final report: a link under either folder is no file
+read git. Name each `unsure` file in the final report, saying that its mode was reset to `0644` and is not
+committed, and that the operator's own `git diff` shows whether anything else in it changed. Name each `skipped` entry in the final report: a link under either folder is no file
 `/brd-intake` writes, a folder it could not enter holds files it did not reset, and a file it could
 not reset keeps its mode. Any exit other than 0 stops the run, naming its stderr: it reads git before
 it resets anything, so a failure there changes no mode, and it writes each path it changed to the

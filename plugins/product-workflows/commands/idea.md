@@ -694,8 +694,8 @@ the next phase — **adapted to status**:
   not make: on `absent` it names the file without reading it and goes on down its idea ladder,
   which is what the falling-back array's parenthetical and the declined outcome line both warn of.
   **Save on a run that refined an `idea.md` the default branch already carries** (Phase 4's *Refine
-  the existing `idea.md`* path, tested by `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<its path>"`
-  before the offer): a declined edit of a merged copy meets `/create-prd`'s gate at the C rows, a
+  the existing `idea.md`* path, tested by `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<its path>" 2>/dev/null`
+  before the offer, an exit other than 0, which is a read git did not make, counting as one that prints it): a declined edit of a merged copy meets `/create-prd`'s gate at the C rows, a
   stop (`workflows-core:phase-handoff` §4.1, *Row F is the next phase's reading only where …*), so that run presents the
   **gated — stopping** array instead: `choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]`.
   Then on the first option execute `handoff-to-main` (§2) with all six of its required §2.9 inputs, and its optional `deliverable_paths_file` where Phase 4.5 copied or reused anything: `prefix: idea`;
