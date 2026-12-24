@@ -101,9 +101,9 @@ whose subject is gone is marked `Withdrawn` in place (§4.1) and still counts in
 carries fifteen bracketed namespaces, and a sixteenth earning its keep is a higher bar than a
 seventeenth being conceivable.
 
-**Both stay in the bracketed form** even though the requirements they cite do not (§11): they are the
-plugin's own identifiers, and nothing pastes a work-package label into a tracker. A mnemonic label for
-a package is carried as the package's **title**, never as its identifier.
+**Both stay in the bracketed form** (§11): they are the plugin's own identifiers, and nothing pastes a
+work-package label into a tracker. A mnemonic label for a package is carried as the package's **title**,
+never as its identifier.
 
 ## 4. `proposal.md` — the section set
 
@@ -116,7 +116,7 @@ tier, and a section with nothing to say says so rather than being omitted.
 
 | # | Section | Notes |
 |---|---|---|
-| 1 | Header block | tier, date, `revision_of` where one exists, the engagement model from the profile |
+| 1 | Header block | who it is from and for (the profile's `vendor.name` and `client.name`), tier, date, `revision_of` where one exists, the engagement model from the profile |
 | 2 | Scope | what is being estimated, in the customer's own terms |
 | 3 | The naive baseline | §8 — mandatory at every tier, and printed before the drivers, its table as §4.1 fixes it |
 | 4 | Cost drivers | the `[ED#n]` table, as §4.1 fixes it; at tier 1, in its place, an explicit statement that the drivers are **not known** — **and under the table, or under that statement, the bridge (§8)** |
@@ -136,13 +136,14 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 18 | Scope levers and priced options | shaped by `engagement_model` — the `[WP#n]`s that may be dropped, deferred or taken up, and what each does to the range. **This is the priced-options table §7's defect-package prohibition names**, and a defect-remediation package never renders in it |
 | 19 | Acceptance | per package, which is why a package must be independently acceptable |
 | 20 | Exclusions from scope | |
-| 21 | Traceability | requirement identifiers → `[WP#n]`, in the form §11 fixes. **Every live `[SM#n]` and `[SMC#n]` in a slice's `prd.md` is traced** — to the `[WP#n]` that delivers or measures it, or to section 20 as an exclusion — so a success measure the customer wrote is never silently left unpriced; an umbrella traces its slices, whose proposals carry this |
+| 21 | Traceability | opens with §11's key; requirement identifiers → `[WP#n]`, in the form §11 fixes. **Every live `[SM#n]` and `[SMC#n]` in a slice's `prd.md` is traced** — to the `[WP#n]` that delivers or measures it, or to section 20 as an exclusion — so a success measure the customer wrote is never silently left unpriced; an umbrella traces its slices, whose proposals carry this |
 | 22 | Reconciliation to a prior estimate | **conditional** — renders only under `--baseline`; absent is not a gap and is never apologised for |
 | 23 | Changelog | **conditional** — renders only on a revision; §12 |
 
-**After the last section that renders comes the `priced-against` record (§15)** — on a slice's
-proposal and an umbrella's alike. It is machine data in an HTML comment, not a section: it is counted
-against neither this set nor §10's, carries no prose, and is never reviewed for content.
+**The profile's `footer_note` stands above the `priced-against` record**, below the last section that
+renders. **After it comes that record (§15)** — on a slice's proposal and an umbrella's alike. It is
+machine data in an HTML comment, not a section: it is counted against neither this set nor §10's, carries
+no prose, and is never reviewed for content.
 
 ### 4.1 The tables a script adds up
 
@@ -241,20 +242,22 @@ this folder's own route**, and the two halves of tier 2 differ on exactly that:
 
 - **Grounding is missing — whether or not the register is missing with it.** The gate's trigger is
   grounding the folder, and it has a producer on either route: `commands/prd-ground.md` runs on
-  `route: idea` as readily as on a slice. **A folder missing both halves takes this bullet, not the
-  one below** — a fresh idea-route folder holding nothing but `prd.md` is that case and the ordinary
-  one — because grounding is the half a run on this folder's own route can actually supply, and the
-  bullet below presupposes it in its own first words. Naming grounding unconditionally would instead
-  write a trigger that has *already fired* into a proposal for a folder that command has run on,
-  which is reachable on either route.
-- **The folder is already ground and the register is the missing half.** On the BRD route the trigger
-  is settling the register, produced by `commands/brd-interview.md` and `commands/brd-reconcile.md` on
-  a slice. **On the idea route it has no producer at all, so no gate is written** — the document says
-  plainly that nothing available on this folder's route settles a register, and that the tier-1 ceiling
-  therefore stands. The idea-route limitation is **disclosed rather than mitigated** — the paragraph
-  below says so of the cap itself, and a gate is a mitigation. Writing one here would be the worse of
-  the two errors above: not a trigger that has already fired, but a customer-facing commitment to a
-  re-estimate no run on this route can ever honour.
+  `route: idea` as readily as on a slice. **A folder missing both halves takes this bullet, not the one
+  below** — a fresh idea-route folder holding nothing but `prd.md` is that case and the ordinary one —
+  because grounding is the half a run on this folder's own route can actually supply, and the bullet
+  below presupposes it in its own first words. Naming grounding unconditionally would instead write a
+  trigger that has *already fired* into a proposal for a folder that command has run on, which is
+  reachable on either route. To the customer it reads
+  `We estimate again once the code behind these requirements has been checked.`
+- **The folder is already ground and the register is the missing half.** On the BRD route the trigger is
+  settling the register, produced by `commands/brd-interview.md` and `commands/brd-reconcile.md` on a
+  slice, and reads `We estimate again once the open decisions are taken.` **On the idea route it has no
+  producer at all, so no gate is written** — the document says in its own words that no step planned here
+  records the decisions behind these requirements, so the estimate stays indicative. The idea-route
+  limitation is **disclosed rather than mitigated** — the paragraph below says so of the cap itself, and
+  a gate is a mitigation. Writing one here would be the worse of the two errors above: not a trigger that
+  has already fired, but a customer-facing commitment to a re-estimate no run on this route can ever
+  honour.
 
 The grade stays Low because Low is honest. **What does not ride on it is a prohibition** (§8).
 
@@ -341,8 +344,8 @@ near sufficient — `code-defect-log.md` has one writer and it records only defe
    adjudicated.
 2. **A verified grounding finding whose own text records a defect** rather than a capability.
    **Operator confirmation required.**
-3. **An `[SR#n]` self-review finding** in the packaged bundle, where one exists, naming a code defect
-   and dispositioned `accepted-risk` or `escalated-to-customer`. **Operator confirmation required.**
+3. **An `[SR#n]` self-review finding** in a `self-review-<YYYYMMDD>.md` of the folder, where one exists,
+   naming a code defect and dispositioned `accepted-risk` or `escalated-to-customer`. **Operator confirmation required.**
 
 **Both filters name the values they admit, because neither vocabulary has a value meaning
 *resolved*.** `code-defect-log-format.md` §4 fixes five dispositions and states that there is **no
@@ -379,15 +382,18 @@ that makes the real number legible — without it the driver table has no subjec
 **Every driver cites evidence from a closed set of three classes**, each resolving to something an
 independent reader can open on the specs repository's default branch (§15.1):
 
-1. a **verified grounding finding** — `[CG#n]` or `[DG#n]`, carrying the verifier outcome without
-   which `workflows-core:grounding-format` says it is not evidence, cited with the `file:line` the
-   finding itself records;
+1. a **verified grounding finding** — `[CG#n]` or `[DG#n]`, carrying a verifier outcome other than
+   `unprovable`: without one `workflows-core:grounding-format` says that it is not evidence, and
+   `unprovable` marks one the second check could not settle; cited with the `file:line` the finding
+   itself records;
 2. a **frozen decision** — `[VD#n]` or `[CD#n]` in the register, for the driver class that is *scope
    the customer added after the baseline*. **A decision is attributed to the side that made it,
    wherever either artifact names one**: a `[VD#n]` is the delivery team's, a `[CD#n]` the
    customer's (`references/decision-register-format.md`), and a sentence crediting the other side
    misstates who carries it;
-3. a **confirmed code defect** — `[CDF#n]`, or a §7-confirmed finding from either other source.
+3. a **confirmed code defect** — `[CDF#n]`, or a §7-confirmed finding from either other source. One from
+   a self-review is cited by its `[SR#n]` and the code's own `file:line`, never by that file's name:
+   `references/bundle-packaging.md` §1.1 keeps the file from the customer.
 
 **A driver citing nothing from that set does not render at all**, save as a row marked `Withdrawn`
 (§4.1), which claims nothing. The value of the rule is that it is mechanically checkable rather than a
@@ -439,11 +445,11 @@ gate**, where delivery genuinely should not begin before a trigger fires. Declar
 mandatory at Low; making the commitment is not, and a gate without one is a re-estimate promise rather
 than a stop.
 
-**Open items become dependencies automatically.** Open assumption records, unanswered customer
-questions from the interview round, and any code defect recorded as blocking render into section 13
-and into the brief's *what is needed before week 1* list. Derived from the register, never authored —
-so a question raised of the customer and not yet answered cannot vanish between the review package and
-the proposal.
+**Open items become dependencies automatically.** Open assumption records, each customer question whose
+last recorded state is *held for the customer*, and each `conditional` `[CDF#n]` with its `blocked_on`
+render into section 13 and into the brief's *what is needed before week 1* list. Derived from those
+records, never authored — so a question raised of the customer and not yet answered cannot vanish between
+the review package and the proposal.
 
 **The stability rule, which is what makes a re-run safe.** A re-run always re-derives its inputs, but
 the prior revision is an **anchor**: a package's expected hours carry forward unchanged unless
@@ -469,7 +475,8 @@ re-authored from it. **Its spine is the driver argument** — the naive baseline
 that, and what the largest single share of the estimate is owed to.
 
 **The spine is not the whole brief.** It also carries, in the customer's own terms and each derived
-rather than written fresh:
+rather than written fresh. Its header names the vendor and the client as the proposal's does, and it
+ends with the same footer note:
 
 | # | Section | Derived from |
 |---|---|---|
@@ -484,25 +491,41 @@ rather than written fresh:
 carries reaches the brief. A spine-only brief is a defect, not a shorter brief: the brief is the
 document that gets read first.
 
-## 11. Which form a requirement is cited in
+## 11. Written for the customer: plain words, and the form an id is cited in
 
-**A proposal cites a requirement in the form the source artifact carries it.** Most of what the
-plugin writes is read by the operator or pasted into a tracker, and what a customer does see of the
-rest — `commands/brd-package.md`'s bundle — arrives with a prompt that explains the plugin's own
-records to them (`references/bundle-packaging.md`); a proposal is read by the **customer** with no
-such prompt, who wrote those identifiers in their own document in their own form. Rendering the
-plugin's bracketed form to a reader who has never seen it makes the traceability section unusable to
-its only reader.
+**A proposal is read by a customer who holds none of the plugin's records and gets no prompt that
+explains them.** So neither artifact names a command, a plugin, one of its reference files, an
+environment variable or a `§`, the `priced-against` record aside, and neither speaks of the plugin's own
+steps in the plugin's words:
 
-**The two artifacts sit outside `workflows-core:pre-lint`'s *Auto-link collision* check, which is
-scoped to PRD, ARD, threat-model and Epic files, and that exclusion is deliberate rather than an oversight.** That
-check is an auto-link detector for documents that get pasted into a tracker, and these two are not —
-they are sent to a customer, as a document. Everything else `pre-lint` performs — its universal checks,
-identifier integrity, required-section presence — does run.
+| Not | But |
+|---|---|
+| the register is settled; it leaves nothing open | every decision is taken; none is open |
+| grounding, a grounding finding | we checked the requirement against the code; what we found there |
+| the defect sweep; there is no code-defect log | we looked for defects in the code, and found … |
+| round 1, question 26 | the question in its words |
+| this folder's route; the tier-1 ceiling | what is missing, and what it does to the range |
 
-**The `[WP#n]` and `[ED#n]` namespaces the proposal mints are the plugin's own and stay bracketed**
-(§3). **A conversion in either direction is the defect** the reviewer looks for: an identifier read from
-a source artifact keeps that artifact's form, and one the proposal minted keeps the bracketed form.
+The readiness tier stays by its name: the header says in one sentence what it means.
+
+**An id stands with its words.** Where a requirement, a decision or a finding is first cited, its words
+stand beside it; in a list of requirements every one has them. Section 21 opens with a key, one line for
+each kind of id the two artifacts cite: `[BR#n]` a requirement of your document, as we numbered it;
+`[US#n]` a story of what a user does, `[AC#n]` a test it must pass, and the other kinds of the PRD and
+the specification as those name them; `[CG#n]` something we found in the code, and `[DG#n]` in the
+designs, which a second reader checked; `[VD#n]` a decision of ours; `[CD#n]` a decision of yours;
+`[AS#n]` an assumption; `[CDF#n]` a defect in the code; `[SR#n]` a point our own review raised; `[AD#n]`
+an architecture decision; `[WP#n]` a work package; `[ED#n]` a reason for its hours.
+
+**A requirement is cited in the form its source carries it.** The ids of a PRD, an ARD, a specification
+or a coverage ledger are the plugin's, in brackets. Where the customer's own document numbers the
+requirement, its number stands beside ours, as that document writes it. **A conversion in either
+direction is the defect** the reviewer looks for. `[WP#n]` and `[ED#n]` stay bracketed (§3).
+
+**The two artifacts sit outside `workflows-core:pre-lint`'s *Auto-link collision* check**, which is
+scoped to PRD, ARD, threat-model and Epic files: that check protects documents pasted into a tracker, and
+these go to a customer. Everything else `pre-lint` performs — its universal checks, identifier integrity,
+required-section presence — does run.
 
 ## 12. The changelog section, and the classification that is its whole value
 

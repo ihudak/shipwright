@@ -62,7 +62,7 @@ The document prints a **naive baseline** first, at every tier: what the requirem
 
 **A driver that cites nothing from this closed set does not render at all:**
 
-1. a **verified grounding finding** — a `[CG#n]` or `[DG#n]` carrying its verifier outcome, cited with the `file:line` the finding itself records;
+1. a **verified grounding finding** — a `[CG#n]` or `[DG#n]` carrying its verifier outcome, one the second check could not settle left out, cited with the `file:line` the finding itself records;
 2. a **frozen decision** — a `[VD#n]` or `[CD#n]` in the register, for scope the customer added after the baseline. Wherever either document names one, a `[VD#n]` is credited to the delivery team and a `[CD#n]` to the customer, never the other way round;
 3. a **confirmed code defect** — a `[CDF#n]`, or a finding the run asked you to confirm.
 
@@ -78,7 +78,7 @@ Requirements cluster by **delivery seam** — what can be built, tested and acce
 
 `[WP#n]` names a work package and `[ED#n]` names a cost driver. Both are the plugin's own and stay in that bracketed form.
 
-**A requirement, though, is cited in the form its own source document carries it.** Most of what this plugin writes is read by you, and what a customer does see of the rest — [`/brd-package`](../commands/brd-package.md)'s bundle — arrives with a prompt that explains the plugin's own records to them; a proposal is read by the **customer** with no such prompt, who wrote those identifiers in their own document in their own notation. Rendering this plugin's bracketed form to a reader who has never seen it makes the traceability section unusable to its only reader. That is also why the two proposal artifacts sit outside the auto-link collision check the pre-lint applies to PRD, ARD, threat-model and Epic files — that check protects documents that get pasted into a tracker, and these are sent to a customer instead. Every other pre-lint check still runs.
+**A requirement is cited with its words**, in the form its own source carries it, and with the customer's own number beside ours where their document has one. The customer gets no prompt that explains this plugin's records, so the documents name no command and none of its own terms, and the traceability section opens with a key to the kinds of id. That is also why the two proposal artifacts sit outside the auto-link collision check the pre-lint applies to PRD, ARD, threat-model and Epic files — that check protects documents that get pasted into a tracker, and these are sent to a customer instead. Every other pre-lint check still runs.
 
 **Every live success measure is traced.** On a slice's proposal, each `[SM#n]` and `[SMC#n]` the PRD still carries appears in the traceability section against the work package that delivers or measures it, or among the exclusions from scope — a success measure the customer wrote is never left unpriced in silence.
 

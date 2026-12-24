@@ -623,14 +623,13 @@ against a trigger nobody has scheduled, the per-package gates §6 mandates still
 Both are §5's, and both are stated to the operator here so the shape of what they are about to receive
 is not a surprise at the end.
 
-**Resolve the gate's trigger from what this phase printed as the cap, and from the route** (§5's
-bullets, which own the rule — do not re-derive it here). Where **grounding** is missing, with or
-without the register missing beside it, the trigger is grounding the folder, on either route. Where
-the folder is **already ground** and the register is the missing half, the trigger is settling the
-register on the BRD route and has **no producer on the idea route** — so on that route no gate is
-written, and the document says instead that nothing available on this folder's route settles a
-register and the tier-1 ceiling stands. Print which of the three this run reached, so an operator
-can see whether a gate is coming.
+**Resolve the gate's trigger from what this phase printed as the cap, and from the route** (§5's bullets,
+which own the rule — do not re-derive it here). Where **grounding** is missing, with or without the
+register missing beside it, the trigger is grounding the folder, on either route. Where the folder is
+**already ground** and the register is the missing half, the trigger is settling the register on the BRD
+route and has **no producer on the idea route** — so on that route no gate is written, and the document
+says instead, in §5's words for the customer, that the estimate stays indicative. Print which of the
+three this run reached, so an operator can see whether a gate is coming.
 
 **An idea-route PRD caps at tier 1, and that is a truthful grade rather than a defect** (§5) — **the
 register is what caps it**, `/prd-ground` running on that route too and supplying the grounding half,
@@ -677,7 +676,7 @@ what can be built, tested and accepted independently.
    there rather than from here.
    **This phase's own job is the confirming**: take each candidate from a source §7 marks as needing
    it one at a time, quoting the finding's own text and its `file:line` so the operator rules on the
-   record rather than on a summary of it. **Quote any conflict beside it, in the same question**:
+   record rather than on a summary of it. A candidate whose outcome is `unprovable` is shown with that mark. **Quote any conflict beside it, in the same question**:
    before asking, read the candidate against the landed `prd.md`'s `## Scope` **Out of scope** list and every
    `status: decided` `[VD#n]`/`[CD#n]` in the landed `decisions.md`, and where the repair it would price falls
    out of scope or reverses what a decision settled, quote that line or record by its id — a
@@ -706,11 +705,13 @@ each resolving to a record an independent reader can open on the default branch 
 grounding finding, a frozen decision, or a confirmed code defect. §8 is the authority for the three and for what each one
 may carry; do not re-express it.
 
-- **A driver citing nothing from that set does not render at all.** The value of the rule is that it
-  is mechanically checkable rather than a matter of authorial care, so check it mechanically: for each
-  candidate driver, resolve its citation against the landed copy of the record it names before writing the row, and drop
-  the row where it does not resolve — one of the anchor's stays as `Withdrawn` with the cause (Phase 4). Report every dropped candidate by its intended subject, so a
-  reader can tell a driver that was never written from one that was never thought of.
+- **A driver citing nothing from that set does not render at all.** The value of the rule is that it is
+  mechanically checkable rather than a matter of authorial care, so check it mechanically: for each
+  candidate driver, resolve its citation against the landed copy of the record it names before writing
+  the row, and drop the row where it does not resolve — one of the anchor's stays as `Withdrawn` with the
+  cause (Phase 4). A grounding finding whose outcome is `unprovable` is no evidence (§8). Report every
+  dropped candidate by its intended subject, so a reader can tell a driver that was never written from
+  one that was never thought of.
 - **The narrowing is per-driver, not global** (§8): a driver making a claim about **the code** cites
   class 1. §8 fixes which claims narrow to which class, and why the set is not narrowed globally.
 - **At tier 1 the section states outright that the drivers are not known** (§4 section 4, §5). It is
@@ -718,10 +719,10 @@ may carry; do not re-express it.
   about why its number is what it is.
 
 **The open-items sweep runs here too, and its output is derived rather than authored** (§8). Open
-assumption records, unanswered customer questions from the interview round, and any code defect
-recorded as blocking, each read from its landed copy, render into §4's section 13 and into the brief's *what is needed before week 1*
-list (§10 row 5) — so a question raised of the customer and not yet answered cannot vanish between the
-review package and the proposal.
+assumption records, each customer question whose last recorded state is *held for the customer*, and each
+`conditional` `[CDF#n]` with its `blocked_on`, each read from its landed copy, render into §4's section
+13 and into the brief's *what is needed before week 1* list (§10 row 5) — so a question raised of the
+customer and not yet answered cannot vanish between the review package and the proposal.
 
 ---
 
@@ -798,15 +799,14 @@ block carries the readiness tier beside the date, so a reader is never handed a 
 told what grade of evidence stands behind it (§2), and it carries the `engagement_model` from the
 profile.
 
-**Section 8 is where the tier-1 document-level re-estimate gate renders** — §5 fixes it, Phase 3
-resolved its trigger and printed it, and until it renders here the run promises the operator a gate
-the customer's document never carries. Write it as a row in section 8's own table, naming the
-document where a per-package row names its `[WP#n]`, and **beside** those rows rather than in place
-of them: §6 makes a declared gate mandatory for every Low package, and Low is the ceiling every
-package sits at here (§5). Where §5's bullets write no document-level gate at all, section 8 says so
-in the terms Phase 3 printed — that nothing available on this folder's route settles a register, and
-that the tier-1 ceiling therefore stands. **Do not re-derive which case this run is in**: §5 owns
-the rule, Phase 3 resolved it, and this phase writes what that phase reached.
+**Section 8 is where the tier-1 document-level re-estimate gate renders** — §5 fixes it, Phase 3 resolved
+its trigger and printed it, and until it renders here the run promises the operator a gate the customer's
+document never carries. Write it as a row in section 8's own table, naming the document where a
+per-package row names its `[WP#n]`, and **beside** those rows rather than in place of them: §6 makes a
+declared gate mandatory for every Low package, and Low is the ceiling every package sits at here (§5).
+Where §5's bullets write no document-level gate at all, section 8 says so in §5's words for the customer.
+**Do not re-derive which case this run is in**: §5 owns the rule, Phase 3 resolved it, and this phase
+writes what that phase reached.
 
 Three things the section list makes easy to get wrong, each stated because §4 names them and this run
 executes them:
@@ -814,17 +814,17 @@ executes them:
 - **Section 15 is not section 20** — §9 states what separates them and what conflating them costs.
 - **Section 11's indicative schedule carries peak concurrency, never a sum of FTEs** (§4). Its weeks
   follow from the hours (§8).
-- **Section 21 cites a requirement in the form the source artifact carries it** (§11), because a
-  proposal is read by the **customer**, who wrote those identifiers in their own document in their own
-  form. The `[WP#n]` and `[ED#n]` namespaces this run mints are the plugin's own and stay bracketed. A
-  conversion in either direction is the defect the reviewer looks for. **Every live `[SM#n]` and
-  `[SMC#n]` in `prd.md` reaches it** (§4 section 21), mapped to the `[WP#n]` that delivers or
-  measures it or named in section 20 as excluded.
+- **Section 21 cites a requirement with its words, in the form its source carries** (§11), and opens with
+  §11's key. **Every live `[SM#n]` and `[SMC#n]` in `prd.md` reaches it** (§4 section 21), mapped to the
+  `[WP#n]` that delivers or measures it or named in section 20 as excluded.
 
 **Attribute every decision to the side that made it** (§8): a `[VD#n]` is the delivery team's and a
 `[CD#n]` the customer's (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md`), so no
 sentence credits the customer with a `[VD#n]` or the delivery team with a `[CD#n]`. Phase 9's
 pre-lint checks it over both artifacts.
+
+**Both artifacts are written for the customer** (§11): no command, no `§`, none of the plugin's own words
+for its steps.
 
 Write the whole file as prose that is never hard-wrapped (`workflows-core:prose-formatting`).
 
@@ -915,6 +915,20 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
    and `mismatches` are empty. This is no advisory finding: **the run does not go on to the review, nor
    hand off, while either holds an entry.** The call failing — any non-zero exit — stops the run with
    `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+   **What the customer must not meet is looked for here too** (§11):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<the resolved folder's absolute path>/proposal.md"
+   ```
+
+   with the brief's path after it where this run rendered one. Read the groups of six classes,
+   `slash-command`, `section-sign`, `reference-citation`, `plugin-root-path`, `agent-or-skill` and
+   `plugin-name`, whose `certain` is true, less those whose `lines` all lie in the `priced-against`
+   record: reword each sentence. Leave the other classes: a dependency numbered D3 reads there as a
+   decision row. It finds none of §11's words and no self-review's file name, so read both artifacts for
+   those as well. Advisory: where the call fails, say in the final report that the words were read and
+   not scanned. Run it again after the last inline edit.
 2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model):
 
    → Agent (subagent_type: "product-workflows:proposal-reviewer", model: `<review_model — §2 Opus chain, equal to proposal-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model

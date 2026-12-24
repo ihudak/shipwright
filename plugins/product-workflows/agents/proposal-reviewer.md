@@ -62,7 +62,10 @@ the run never priced. A relative link the proposal carries, such as section 21's
 `Sources:` exactly as it would beside the proposal. From `Sources:`, `Glob` for what the checks below
 need: `grounding/code-grounding.md`, `grounding/design-grounding.md`, `decisions.md`,
 `code-defect-log.md` (optional — a package whose decisions turn on no code defect legitimately has
-none), `prd.md`, and `coverage-ledger.md` at its root, which check 9 reads. **An input absent from
+none), `prd.md`, `ard.md`, `specification.md`, each
+`EPIC-*/epic.md` and `EPIC-*/specification.md`, `interview/round-<N>.md`,
+`interview/customer-questions.md`, each `self-review-<YYYYMMDD>.md`, and `coverage-ledger.md` at its
+root, which check 9 reads. **An input absent from
 `Sources:` is one the run did not price** — read it as missing, never look for it beside the
 proposal. **The ledger's presence is not
 what tells check 9 it applies** — a `PRD-` slice carries one of its own, written by `/brd-split` — so
@@ -81,8 +84,9 @@ from §8's closed three-class set —
 a verified grounding finding (`[CG#n]`/`[DG#n]`), a frozen decision (`[VD#n]`/`[CD#n]`), or a
 confirmed code defect (`[CDF#n]`, or a §7-confirmed finding from either other source). **Resolve
 every citation against the record that owns its class rather than trusting that it exists**: open
-the grounding file the id names and confirm it carries a verifier `outcome`
-(`workflows-core:grounding-format` §8 — a finding without one is not evidence). **Not its `verdict`:**
+the grounding file the id names and confirm it carries a verifier `outcome` other than
+`unprovable` (`workflows-core:grounding-format` §8 — a finding without one is not evidence, and
+`unprovable` marks one the second check could not settle). **Not its `verdict`:**
 that is a §2 field the grounder writes on every finding, so a check reading it passes an unverified
 finding as class-1 evidence, which is exactly what `workflows-core:grounding-format` §8 forbids;
 open `decisions.md`
@@ -208,10 +212,11 @@ brief renders at all (tier < 2, or `--no-brief` at tier ≥ 2), this check is `N
 
 ## 8. Completeness of obligations
 
-Every open `[AS#n]` assumption record, every `[C]` interview question the register still holds
-unanswered, and every code defect §7's sweep confirmed as blocking, reaches §4 section 13
-(Dependencies) — §8's open-items sweep is derived from the register rather than authored, so nothing
-open may be missing from it. An open item on record but absent from section 13 is a **BLOCKER**.
+Every open `[AS#n]` assumption record, every entry of `interview/customer-questions.md` whose
+question's last `- **State:**` line in its round record reads *held for the customer*, and every
+`conditional` `[CDF#n]` with its `blocked_on`, reaches §4 section 13 (Dependencies) — §8's
+open-items sweep is derived from those records rather than authored, so nothing open may be missing
+from it. An open item on record but absent from section 13 is a **BLOCKER**.
 
 ## 9. Coverage
 
@@ -246,6 +251,11 @@ or `Withdrawn` prices work nobody now asks for. An identifier converted in eithe
 plugin's own bracketed form is a **BLOCKER**. `[WP#n]` and `[ED#n]` are the plugin's own minted
 namespaces (§3) and this direction test does not apply to them: either one rendered in any form but
 the bracketed one is a **BLOCKER** on its own, regardless of what any source artifact does.
+
+**The customer can read it** (§11): a command, a plugin's name, a `§`, a reference file's name or
+the file name of a self-review in either artifact, outside the `priced-against` comment, is a
+**BLOCKER**; one of the words §11's table replaces, an id cited without its words where it first
+stands, or a key that leaves out a kind of id, is a **RECOMMENDATION**.
 
 **Every live success measure is traced** (§4 section 21): on a `PRD-` slice's proposal, every
 `[SM#n]` and `[SMC#n]` in `prd.md` not marked `Superseded by` or `Withdrawn` appears in section 21
