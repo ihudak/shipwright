@@ -26,7 +26,8 @@ Receive one upgrade plan with `status: READY`. The plan may be provided inline o
 On a read failure, follow the **read-failure contract** in
 `${CLAUDE_PLUGIN_ROOT}/references/context-management.md` — the upgrade plan is an *evidence* input:
 hard stop, return `status: BLOCKED` naming the unreadable path, and never re-plan the upgrade to
-reconstruct it.
+reconstruct it. The risk plan a request names in `risk_plan_file:` is a *context* input: one you cannot
+read counts as absent, and `notes` says so.
 
 > **Phase resume.** If the input includes `phase: verify-resume`, **skip
 > steps 1 and 2** — the changes are already applied and built from the prior
@@ -44,24 +45,28 @@ reconstruct it.
    what "Build failure" reverts to, and without it the only revert left would discard the user's own
    changes in any file this upgrade touches.
    Next check the plan still describes the tree: for every entry in the plan's `files`, read the file at
-   its `path` and find the version it pins for the component — it must be the plan's `from` — and, where it
-   pins a component a `related` entry names, that entry's `from`. A pin already at the plan's `to` (or the
-   `related` entry's) is not stale: an earlier component's `related` change in this batch applied it, so
-   leave it and say so in `notes`. An entry whose change creates the file, or adds what it does not hold
-   yet, pins nothing to compare. Any other file that pins another version, or no longer exists, returns
-   `status: BLOCKED` naming the file, the version the plan expected and the one the file holds (or that it
+   its `path`: it must hold the entry's `old:` text as it stands, compared as text, so a manifest's range is
+   no mismatch. One that holds the entry's `new:` text instead
+   is not stale: an earlier component's `related` change in this batch applied it, so
+   leave it and say so in `notes`. An entry whose `old:` is `null`, or missing, creates the file, or adds what it does not hold
+   yet, and has nothing to compare. Any other file, or one that no longer exists, returns
+   `status: BLOCKED` naming the file, the text the plan expected and what the file holds there (or that it
    is gone), and changes nothing: the plan was made against a tree this one is not, and applying it could
    downgrade what the tree already carries, or edit a line that no longer exists.
+   **Where the request carries `risk_plan_file:`**, the user approved that plan: read it, and take its steps, their
+   order and the files they name for this upgrade, the upgrade plan alone saying the versions. Take none of its
+   test runs, commits or questions, which are your caller's. Where the plan's `migration:` names a heading, read
+   it in `${CLAUDE_PLUGIN_ROOT}/references/upgrade/compatibility.md` and make that migration too.
    Then update every file listed in the plan's `files` array.
    For each related upgrade in `related`, apply those version changes too.
    Use ecosystem-appropriate commands (see `${CLAUDE_PLUGIN_ROOT}/references/upgrade/ecosystems.md`).
    They install without the new release's install-time code (`${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`): record what was skipped in
    `skipped_install_scripts:`, and where the request carries `allow_install_scripts:`, run that file's allow
-   step for exactly those packages before step 2.
+   step for exactly those packages before step 2. A line that file has you write in `notes`, `GIT-UNCHECKED: ` among them, goes there word for word.
 
 2. **Build** — Run the project build (compile only). On failure see "Build failure" below.
 
-3. **Verify** — Invoke `test-baseliner` in `verify` mode, passing the input handoff's `baseline_block` —
+3. **Verify** — **In a Python project, first see that the tests will run on the new version**: `'<that python>' -m pip show '<component>'`, `<that python>` as `install-time-code.md`'s *Into which Python* finds it, or `uv pip show` where uv keeps the project's environment. Where it still shows the old version, or there was no environment to install into, run no verify: return `status: TESTS_NOT_RUN`, `notes` naming the environment and the version it holds. A pass there would vouch for the old version. Otherwise invoke `test-baseliner` in `verify` mode, passing the input handoff's `baseline_block` —
    the whole `## Test Baseline` block, whose `### Suites` rows are what separate a suite that regressed from
    one that could not run at either end — and a `Project root:` line set to the input handoff's own `repo:` value, which is the
    root the orchestrator's capture scanned (`commands/upgrade.md` Phase 2 prep step 2 sends that same path).
@@ -78,8 +83,11 @@ reconstruct it.
    - `status: OK` → all green, proceed to step 4.
    - `status: PARTIAL` → proceed to step 4, recording the uncovered suites in `notes`. **Never revert on it:**
      a suite that could not run at either end is a fact about the environment, not evidence about this upgrade.
-   - `status: REGRESSIONS` → follow "Test regression" below. This is the one verify value that is evidence
-     about the upgrade, and the only one on which anything is reverted.
+   - `status: REGRESSIONS` → first take out each test the request's `known_failing:` lists: an earlier component
+     of this batch broke it, and the user kept that component. Write one line for each in `notes`,
+     `KNOWN-FAILING: <test> — <component>`. Where none is left, go on as on `OK`. Otherwise follow "Test
+     regression" below with the rest alone, in its `failing_tests` and its counts too. What is left is the one evidence
+     about the upgrade a verify gives, and the only one on which anything is reverted.
    - `status: RUN_FAILED` or `COMMAND_NOT_FOUND` → nothing was compared. **Do not revert**: reverting needs
      evidence the upgrade is bad, and this is evidence that the suites could not be run. Set
      `status: TESTS_NOT_RUN` with the report's reason in `notes` and return — the changes stay applied and
@@ -115,11 +123,11 @@ reconstruct it.
 ## Build failure
 
 1. Read the full error; attempt one automatic fix (wrong plugin version, incompatible config, removed API).
-   Running a dependency's install-time code by any route — dropping `--ignore-scripts`,
-   `--only-binary=:all:`, uv's `--no-build` or Composer's `--no-scripts` or `--no-plugins`, a rebuild, a `--no-binary` install, a configuration that enables scripts — is
+   Running a dependency's install-time code by any route — dropping `--ignore-scripts`, `--allow-git=none`,
+   `--only-binary=:all:` or pip's closing file, uv's `--no-build` or Composer's `--no-scripts` or `--no-plugins`, a rebuild, a `--no-binary` install, a configuration that enables scripts — is
    never one: a failure after such an install is what `skipped_install_scripts:` names for the user
    (`${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`). A package pip or uv refused for want
-   of a wheel is a build failure here, with that package in the list.
+   of a wheel, and a git dependency npm refused, is a build failure here, with that package in the list.
 2. If still failing: revert all changes for this component by running
    `${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §6.2's script from the request's `pre_edit_tree:`, then restore `node_modules` as `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`'s "After a revert" says,
    set `status: BUILD_FAILED`, and return what §6.2 says to return.
@@ -171,8 +179,8 @@ If the orchestrator passes a `model_routing` block (see
 - Record it in the output summary record.
 - If the block contains `gate_tests_on_review: true` (set by the orchestrator
   for SIGNIFICANT / HIGH-RISK upgrades), **stop after step 2 (Build)** and
-  return `status: AWAITING_REVIEW` with the list of files changed and the
-  build outcome. **Do NOT run `test-baseliner verify`.** The orchestrator will
+  return `status: AWAITING_REVIEW` with the list of files changed, the
+  build outcome, and `skipped_install_scripts:`, which no later call can give. **Do NOT run `test-baseliner verify`.** The orchestrator will
   perform an Opus code review, then re-invoke this agent with
   `phase: verify-resume` to run step 3 onward.
 - For SIMPLE / MODERATE classification (or no `model_routing` block), proceed

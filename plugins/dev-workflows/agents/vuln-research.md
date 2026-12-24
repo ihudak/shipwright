@@ -31,23 +31,24 @@ For each CVE in the input handoff:
    On failure: record `status: LOOKUP_FAILED` with the error, continue to next CVE.
 
 3. **Detect library** — Search the repo for the affected package (see `${CLAUDE_PLUGIN_ROOT}/references/fix-vuln/build-systems.md`): its manifests, and every lockfile *Resolving the dependency tree* there lists for the ecosystem, which name transitive dependencies as well as direct ones.
-   - Where the request's `dependency_tree_files:` carries a file for this ecosystem, the orchestrator has resolved the tree for you: read it. A library the tree holds is used, transitively where no manifest names it — record `introduced_by:`, the direct dependency the tree shows bringing it in, its `current_version` from the tree, and in `files` the manifest that declares that direct dependency, with the change *Transitive dependency strategy* there prefers. A library the tree does not hold is `NOT_IN_REPO`.
+   - Where the request's `dependency_tree_files:` carries a file for this ecosystem, the orchestrator has resolved the tree for you: read it. A library the tree holds is used, transitively where no manifest names it — record `introduced_by:`, the direct dependency the tree shows bringing it in, and in `files` the manifest that declares that direct dependency, with the change *Transitive dependency strategy* there prefers. A library the tree does not hold is `NOT_IN_REPO`.
    - Otherwise, where nothing names the library and the ecosystem pulls dependencies in transitively with no lockfile on file that would list it — wherever that section's table names a tree command for the case: Maven, Gradle without dependency locking, and .NET without `packages.lock.json` — record `status: NEEDS_TREE` with the ecosystem, and continue: an absence a grep cannot see is not an absence. The orchestrator resolves the tree and dispatches you again.
    - Otherwise, if not found: record `status: NOT_IN_REPO`, continue.
 
-4. **Current version** — Read the current pinned version from the detected build file(s), or, for a library `introduced_by:` another, from the tree.
+4. **Installed versions** — Read every version of the library that is installed: from the lockfile where the ecosystem keeps one, which can hold several copies at several versions, else from the tree, else the version the build file pins. A range in a manifest (`^4.17.11`) is no installed version: what it resolves to is, or, where nothing on file resolves it, the lowest version it admits. Record them all as `installed_versions:`.
 
-5. **Safe version** — Determine the minimum version that falls outside the vulnerable range:
-   - Check the package registry for the lowest available version ≥ the patched boundary.
-   - Prefer a patch bump; avoid a major version change unless no patch/minor fix exists.
+5. **Affected, and fixed?** — Hold each installed version against every range the record gives (`nvd-api.md`, *Deriving the safe version*), and record them all in `vulnerable_range:`.
+   - **None is inside a range** → `status: NOT_AFFECTED`, `error:` naming the installed versions and the ranges they lie outside.
+   - **One is inside, and no released version above it lies outside every range** → `status: NO_FIX`, `error:` saying that the library is used and still vulnerable, and that no fixed release exists.
+   - **Otherwise** `current_version:` is the vulnerable version the change moves — the direct dependency's where that one is vulnerable, else the copy another package brings in, which `introduced_by:` names — and `safe_version:` the lowest released version above it that lies outside every range, never one below `current_version`. A patch bump is preferred to a minor one, and a major one is taken only where no other exists.
 
-6. **Assemble output** — Produce one report entry per CVE (see `${CLAUDE_PLUGIN_ROOT}/references/handoff/vuln-research.md` output format).
+6. **Assemble output** — Produce one report entry per CVE (see `${CLAUDE_PLUGIN_ROOT}/references/handoff/vuln-research.md` output format). Each `files` entry carries `old:`, the text its change replaces, copied from the file as it stands, and `new:`, what replaces it; `old:` is `null` where the change adds what the file does not hold.
 
 ## Invariants
 
 - No files are written, no commands are run — research only.
 - Process all CVEs regardless of individual failures; never abort the whole batch.
-- If the NVD API is rate-limited or unavailable, wait up to 30 s with exponential back-off before marking `LOOKUP_FAILED`.
+- If the NVD API is rate-limited or unavailable, fetch once more before marking `LOOKUP_FAILED`.
 
 ## Model Routing
 
