@@ -109,6 +109,7 @@ compare prints:
                            "kind": "changed"|"gone"|"added", "then": <id>|null, "now": <id>|null,
                            "lines": <n>}...],
               and of a What's new page alone:
+              "title": <text>|null, "version": <version>|null,
               "drafts": [{"path": <path>, "what": "changed"|"new"|"gone", "from": <id>, "to": <id>}...],
               "own": <bool>|null}...]}
 
@@ -122,6 +123,9 @@ clones holds sources.json's, in its order, and then the specs repository's, the 
 not null. repo is the source's name, or the last segment of the specs repository's path, null where sources.json gives
 that a word, or its path is none. commit is today's, date that commit's own. why is sources.json's word, or bad-path,
 specs-misplaced, no-default, specs-no-default or no-answer found here, and then commit and date are null.
+
+title is the page's own, by its frontmatter, null where page() gives none (below); and version the one its surface's title
+gives, by whose drafts it is compared, null where that is none.
 
 pages holds those looked at in the order a run takes them, k from 1; page is the unit's page_path; indent is the spaces
 before the unit's status:, blocked whether the unit's blocked_by holds anything but [] or nothing, reason_line whether
@@ -184,7 +188,8 @@ page reads as unchanged; and so has one that the evidence names and that was ope
 version while one is it but for a date, a word or a v, whether or not it held a draft of it before.
 A limit, which --find has too: a folder there that is a link or a submodule is not entered, and is named nowhere. Another:
 a page whose surface was given another version's title since can read as unchanged, since it is compared by that version's
-drafts.
+drafts; report names such a page where its own title lacks that version (below), and no page whose title was changed with
+it, or that has none.
 
 causes holds every cause found, whatever the state. A page's own has entry, repo and path null: the word page() gives,
 or version. Either is the only cause of its page, whose evidence is then not looked at. An entry's holds its position
@@ -356,8 +361,11 @@ read is never listed as untouched where a change of it was not shown. The first 
 drafted What's new pages where there is one, and says that no page could be compared in full where every page is at
 not-compared or no-evidence, or there is none. The last of the counts is of stale_units, with the ids of the first 10,
 STALE_NAMED in the code, a What's new page's followed by (What's new), and how many more there are: a person has marked
-those pages and no command has corrected them yet. After the groups stand the pages past their review_by, or whose review_by
-is no date, wherever they are counted; and each repository in which a page has a change, shown or not, or a renamed
+those pages and no command has corrected them yet. After the groups stand, wherever they are counted, the What's new pages
+whose own title lacks the version they are compared by. The title gives it where the version's number, the version less a v
+that opens it before a digit, stands there as a token of its own, in any case, a v before it or none: with no letter, no
+digit and no . that a digit follows on either side. So 2.4 and 2.30 lack 2.3, and What's new in v2.3 does not. A page with
+no title is not named. Then the pages past their review_by, or whose review_by is no date, wherever they are counted; and each repository in which a page has a change, shown or not, or a renamed
 file, and the specs repository where a What's new page that differs is not own, with today's commit, whole, since a
 person sets the entries of such pages to it. After what the reader said, or that it gave no answer that holds, with its
 reason where it said that it could not work, stand the page's changed files, each with its repository, NAMED at most and
@@ -455,17 +463,18 @@ words' sentences being SAYS's:
                      cannot tell, since a filter driver covers it (below)
   page-uncommitted   git does not track the page, or it is not committed as it stands (below)
   page-id            its frontmatter holds no line unit: at column 0, or two, or one that is not this unit's id, as text
-Otherwise it gives {"why": None, "data", "blob", "evidence", "review_by", "images"}: data the page's bytes; blob the
-object id git gives those bytes, no filter applied; review_by the text of that key, the first where it is given twice,
-None where it is absent, null or empty; images the number of Markdown images, ![...](...) or ![...][...], and <img
+Otherwise it gives {"why": None, "data", "blob", "evidence", "review_by", "title", "images"}: data the page's bytes; blob
+the object id git gives those bytes, no filter applied; review_by the text of that key, the first where it is given twice,
+None where it is absent, null or empty; title that key's text too, None also where it is given twice, or where its value is
+no scalar on its line or runs on below it; images the number of Markdown images, ![...](...) or ![...][...], and <img
 tags the page's body holds outside fenced blocks; and evidence a list of {entry, kind, repo, path, ref} in the page's
 order, entry the entry's position from 1 and the others texts or None. A walkthrough entry is passed over, and counts
 in the positions. An entry out of form, or whose kind is none of code, artifact and walkthrough, has kind None and
 nothing else; no other test is made of an entry here. An evidence: that is given twice, or that holds anything but []
 on its own line, a flow list among them, is one such entry, at position 1; and so is a frontmatter with no evidence:
 key this program knows, where a line at column 0 opens with ?, &, !, *, << or a double-quoted key with a backslash in
-it, or any line holds a CR that does not end it, since the key may be there in that spelling. evidence and review_by
-are read in quotes too, a blank before the colon allowed.
+it, or any line holds a CR that does not end it, since the key may be there in that spelling. evidence, review_by
+and title are read in quotes too, a blank before the colon allowed.
 
 Whether a page, or the backlog, is committed as it stands is told without running a filter driver that covers it, as
 git-lfs's may. It is, where its bytes are the committed ones, or where nothing has written it since git last looked at
@@ -896,6 +905,7 @@ KINDS = ("code", "artifact", "walkthrough")  # evidence-contract.md section 2's 
 # blank before the colon allowed.
 UNIT_RE = re.compile(r"unit:(?=[ \t]|\Z)")
 REVIEW_BY_RE = re.compile(r"""(["']?)review_by\1[ \t]*:(?=[ \t]|\Z)""")
+TITLE_RE = re.compile(r"""(["']?)title\1[ \t]*:(?=[ \t]|\Z)""")
 EVIDENCE_RE = re.compile(r"""(["']?)evidence\1[ \t]*:(?=[ \t]|\Z)""")
 # A line at column 0 that can hold a key this program does not read: a ? key, an anchor, a tag, an alias, a merge, or a
 # double-quoted key with an escape in it.
@@ -1000,6 +1010,21 @@ def _front_values(front, key_re):
     return out
 
 
+def _title(front):
+    """The title a page's frontmatter gives, as text; None where it gives none, an empty one or a null, two, or one that
+    does not stand on its line alone, which is no word against the page."""
+    at = [k for k, line in enumerate(front) if TITLE_RE.match(line)]
+    if len(at) != 1 or next(iter(_said(front[at[0] + 1:])), "")[:1] in (" ", "\t"):
+        return None
+    try:
+        value = BL._value(0, front[at[0]], TITLE_RE.match(front[at[0]]).end())
+    except BL.Out:
+        return None
+    if not _readable(value) or value.kind == "empty" or (value.kind == "plain" and value.text in BL.NULL_WORDS):
+        return None
+    return BL._yaml_text(value.kind, value.text) or None
+
+
 def _images(body):
     """How many images the lines of a page's body hold outside fenced blocks."""
     fence, kept = None, []
@@ -1081,7 +1106,7 @@ def page(top, unit):
         return {"why": "page-id"}
     dates = [None if d in ("",) + BL.NULL_WORDS else d for d in _front_values(front, REVIEW_BY_RE)]
     return {"why": None, "data": data, "blob": blob, "evidence": _evidence(front),
-            "review_by": dates[0] if dates else None, "images": _images(body)}
+            "review_by": dates[0] if dates else None, "title": _title(front), "images": _images(body)}
 
 
 def _require_top(top, why_git=BL.WHY_NO_GIT, why_top=BL.WHY_NOT_TOP):
@@ -1840,6 +1865,14 @@ def _version(surface):
     return title if title is not None and BL.VERSION_RE.fullmatch(title) and title.lower() != BL.RN_UNRELEASED else None
 
 
+def _gives(title, version):
+    """Whether the title of a page gives `version`: its number (BL._rd_number), whatever case its letters have and with a v
+    before it or none, as a token of its own -- on either side no letter, no digit and no `.` that a digit follows."""
+    number = BL._rd_number(version)
+    alone = r"(?<![^\W_])(?<!\.)v?" if number[0].isdigit() else r"(?<![^\W_])"
+    return re.search(alone + re.escape(number) + r"(?![^\W_]|\.[0-9])", title, re.I) is not None
+
+
 def _release_row(row, got, version, repos):
     """The row of a What's new page of `version`, `row` its keys so far and `got` what page() gives for it."""
     repo, causes, entries, found = repos.get(None), [], [], None
@@ -1871,6 +1904,8 @@ def _page_row(top, unit, held, repos):
            "indent": unit["indent"], "blocked": unit["blocked"], "reason_line": unit["reason_line"],
            "images": got.get("images"), "review_by": got.get("review_by"), "blob": got.get("blob")}
     version = None if surface is None else _version(surface)
+    if surface is not None:
+        row.update(title=got.get("title"), version=version)
     if got["why"] is not None or (surface is not None and version is None):
         return dict(row, state="not-compared", causes=[_why(got["why"] or "version")], changed=[], **(
             {} if surface is None else {"drafts": [], "own": None}))
@@ -2274,6 +2309,9 @@ NONE_IN_FULL = "no page could be compared in full: "
 AGAIN = ("Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run; where "
          "its path is gone, correct path and ref together, to the path that holds that code now and its commit, and take the "
          "entry out only where nothing took its place")
+# The heading of the What's new pages whose own title gives another version than their surface's, or none.
+TITLED = ("What's new pages whose title lacks the version their drafts were compared by \u2014 where that version is the page's, "
+          "write it in the page's title; where it is not, put its surface's title in the backlog back")
 
 
 NAMED = 3  # the causes, and the changed files, that a page's line names; the others are counted there
@@ -2460,6 +2498,9 @@ def cmd_report(work):
             lines = [line for first, (row, _, _) in zip(lines, listed[key]) for line in (first, *(_marked(
                 row, row["drafts"][0], DIFFERS[row["drafts"][0]["what"]], len(row["drafts"]) - 1) if row["own"] else ()))]
         blocks.append(lines and [heading, *lines])
+    other = [on(row, "titled %s, compared by the drafts of %s" % (_shown(row["title"]), _shown(row["version"]))) for row in got[
+        "pages"] if row.get("title") and row.get("version") and not _gives(row["title"], row["version"])]
+    blocks.append(other and [TITLED, *_columns(other)])
     late = []
     for row in got["pages"]:
         due = row["review_by"]
@@ -4541,9 +4582,9 @@ def case_pages_drafted_release(tmp):
         ("U-1", "U-4"), "unchanged"), "each state")
 
 
-# A version's drafts that Prettier changes, and what Prettier 3.10.3 made of the page release-page wrote of them, below its
-# frontmatter: under each setting of proseWrap, with the two lines round the drafts, and without them, as an earlier
-# release wrote it. MARKER is the unchecked line, MARKER_BROKEN how "always" leaves it; an internal page's differs in
+# A version's drafts that Prettier changes, and what it made of the page release-page wrote of them, below its frontmatter:
+# under proseWrap's preserve, its default, and always, with the two lines round the drafts, and without them, as an earlier
+# release wrote it. 2.0.5, 2.8.8, 3.0.0 and 3.10.3 gave this text alike, at a first pass and at a second and a third. MARKER is the unchecked line, MARKER_BROKEN how "always" leaves it; an internal page's differs in
 # nothing but the visibility line above. FORMATTED_FRONT is its frontmatter, the same under both.
 MIXED = ("## Fixes\n\n* Fixed a,  with two spaces in it.\n* Fixed b, in a line that is long enough for a formatter to break it "
          "over two lines.\n\n| Setting | Value |\n|---|---|\n| retries | 3 |\n")
@@ -6090,6 +6131,9 @@ Not compared — this does not mean unchanged
 Compared in part — the rest is unchanged, or read and not touched
   U-024  docs/guides/track.md  no evidence from example-api, which its surface names
 
+What's new pages whose title lacks the version their drafts were compared by — where that version is the page's, write it in the page's title; where it is not, put its surface's title in the backlog back
+  U-023  docs/whats-new/v2/2.3.md  titled What's new in 2.2, compared by the drafts of 2.3
+
 Past its review date
   U-003  docs/explanation/pricing.md  review_by 2026-11-30
 
@@ -6137,7 +6181,8 @@ def case_report_form(tmp):
         (NOTES_A, "changed"), (NOTES_B, "new"))]
     rows += [("U-020", "docs/whats-new/v2/2.4.md", "drafts", [], [], {"drafts": drafts, "own": True, "priority": "3"}),
              ("U-023", "docs/whats-new/v2/2.3.md", "drafts", [], [], {
-                 "drafts": drafts[:1], "own": False, "priority": "3", "status": "drafted"})]
+                 "drafts": drafts[:1], "own": False, "priority": "3", "status": "drafted", "title": "What's new in 2.2",
+                 "version": "2.3"})]
     rows += [("U-1%d" % (k + 50), "docs/x.md", state, [], [], {}) for k, state in enumerate(
         ["unchanged"] * 9 + ["unchanged-last-fetched"] * 5 + ["no-evidence"] * 2)]
     pages = [_run_row(k, state, causes, changed, id=uid, page=path, **more)
@@ -6529,7 +6574,7 @@ def case_report_hostile_text(tmp):
         _put(work, "p1.json", json.dumps(dict(answer, unit=text)))
         _put(work, "p4.json", json.dumps(_untouched(answer["changes"][0]["says"], unit=text)))
         for page_row in got["pages"]:
-            page_row.update(id=text, page=text, priority=text, review_by=text, status="published")
+            page_row.update(id=text, page=text, priority=text, review_by=text, status="published", title=text, version="9.9")
         for clone in got["clones"] + [change for page_row in got["pages"] for change in page_row["changed"]]:
             clone["repo"] = text
         got.update(finished=4, branch=text, stale=1, stale_units=[{"id": text, "release": True}])
@@ -6562,6 +6607,44 @@ def case_report_hostile_text(tmp):
     for cause, said in zip(causes, ("diff --stat --find-copies-harder '%s' '%s' -- ':(literal)it'\\''s/%s'" % (
             OID_A, OID_B, "p" * 200),) * 2 + ("fetch --unshallow origin",)):
         _true("git -C '/w/it'\\''s %s' %s, " % ("c" * 200, said) in text, "%s: its command, whole" % cause["why"])
+
+
+def case_report_other_title(tmp):
+    """A What's new page is compared by its surface's title of today, so one whose own title gives another version is
+    named in a block of its own, beside the group or the count it stands in and whatever its state: a page of 2.4 or of
+    2.30 whose surface says 2.3. One whose title gives the version as a whole is not, whatever else that says and whichever
+    of the two has a v; nor is one with no title, or with one that cannot be read on its line, nor a page of another kind.
+    A title is a page's text: it stands on one line, and moves nothing."""
+    titles = {"2.4": True, "2.30": True, "12.3": True, "2.3.1": True, "1.2.3": True, "2.3rc1": True, "Release two": True,
+              "2.3": False, "What's new in 2.3": False, "v2.3": False, "Version 2.3.": False, "(V2.3)": False, "2.3-lts": False,
+              "2.4, after 2.3": False}
+    specs, then, _ = _specs(tmp, {NOTES_A: NOTES})
+    page = _news(specs, then, NOTES_A)
+    pages = {"U-%02d" % k: page.replace(b'title: "2.4"', ("title: " + BL._yaml_dq(title)).encode()) for k, title in enumerate(titles)}
+    others = ("title:", "title: null", "title: >-\n  2.4", "title: 2.4\n  and more", 'title: "2.4"\ntitle: "2.4"', "name: 2.4")
+    pages.update({"U-%d" % k: page.replace(b'title: "2.4"', text.encode()) for k, text in enumerate(others, 90)})
+    got, work = _kept(_whats_new(tmp, specs, {uid: data.replace(b"unit: U-1", b"unit: " + uid.encode()) for uid, data in pages.items()},
+                                 title='"2.3"'))
+    _eq([(row["title"], row["version"]) for row in got["pages"]], [(title, "2.3") for title in titles] + [(None, "2.3")] * len(others),
+        "each page's title and version")
+    head = "What's new pages whose title lacks the version their drafts were compared by"
+    _eq(_shown_pages(work)[head], [("U-%02d" % k, "titled %s, compared by the drafts of 2.3" % title)
+                                   for k, (title, said) in enumerate(titles.items()) if said], "each page named")
+    for surface, title, said in (('"2.4"', "What's new in 2.4", False), ("v2.4", "What's new in 2.4", False), ("v2.4", "2.5", True),
+                                 ("Spring-24", "The spring-24 release", False), ("Spring-24", "Offspring-24", True)):
+        here = tempfile.mkdtemp(dir=tmp)
+        one = page.replace(b'title: "2.4"', ("title: " + BL._yaml_dq(title)).encode())
+        _eq(head in _shown_pages(_kept(_whats_new(here, specs, {"U-1": one}, title=surface))[1]), said, "%s under %s" % (title, surface))
+    for state in ("drafts", "part", "not-compared", "no-evidence", "unchanged-last-fetched"):
+        row = _run_row(1, state, [_cause("no-clone")] if state == "not-compared" else [_cause("no-evidence-for", None)] if state == "part" else [],
+                       title="2.4", version="2.3", drafts=[{"path": NOTES_A, "what": "gone", "from": OID_A, "to": OID_B}], own=True)
+        _eq(_shown_pages(_by_hand(tmp, [row], [_run_clone("specs", None)]))[head], [("U-1", "titled 2.4, compared by the drafts of 2.3")], state)
+    odd = "a\x1b[2J\n\u2028  ``` \u202e" + "x" * 300
+    work = _by_hand(tmp, [_run_row(1, title=odd, version="2.3")])
+    _eq(_shown_pages(work)[head], [("U-1", "titled %s, compared by the drafts of 2.3" % _shown(odd))], "a hostile title")
+    text = _drawn(work)
+    _eq((text.count("\n"), ODD_RE.search(text.replace("\n", ""))), (_drawn(_by_hand(tmp, [
+        _run_row(1, title="a", version="2.3")])).count("\n"), None), "a hostile title adds no line and hides nothing")
 
 
 def case_report_review_dates(tmp):
@@ -7642,7 +7725,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_report_stale_named, case_report_mark_lines, case_report_states, case_report_commits,
          case_report_names_three, case_names_taken,
          case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
-         case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
+         case_report_other_title, case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
          case_planted_refactor, case_planted_comment, case_planted_corrected, case_planted_permission, case_planted_left,
          case_planted_order, case_planted_harmless, case_planted_report, case_agent_contract)
 
