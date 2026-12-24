@@ -26,10 +26,10 @@ The rule the family already states about identifiers applies unchanged to paths:
 The **signal-positive** form. It answers *"which existing docs repository am I working in?"* — so at every rung it is looking for evidence that a directory already is one.
 
 1. **The first positional token**, if the invocation carries one. Taken as given; the operator named it.
-2. **Else the current working directory**, *when it carries ≥ 1 signal from §3*.
+2. **Else the current working directory**, *when it carries ≥ 1 signal from §3* — asked about first where that is a script's name alone (below).
 3. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it carries ≥ 1 signal from §3*. In a container the docs clone is mounted here, which makes this the common fast path rather than the exotic one.
 4. **Else search each folder of `$REPOS_PATH`, one level deep** — the directories §7's listing gives — for a directory carrying ≥ 1 signal that passes `workflows-core:read-only-repos` §0's clone test: it holds a `.git`, which the listing tests before any git call names the directory, and `git -c safe.bareRepository=explicit -C '<dir>' rev-parse --show-toplevel` prints its resolved path, `<dir>` single-quoted, each `'` it holds written `'\''`. A directory that carries a signal and fails the test is no hit: a directory laid out as a git directory and committed inside another repository holds no `.git`, and every command run in the repository this ladder resolves runs git there. The listing is unbounded and so is the hit count, so the choice takes `workflows-core:epic-picker` *The cap*'s shape (`Skill(skill: "workflows-core:reference", args: "epic-picker")`) and never one option per hit, which `AskUserQuestion` rejects past four. Print every hit as prose first, one line each, its absolute path, in the listing's order, then:
-   - **One hit** — no picker: take it, with a one-line notice naming it as the only clone in the folders searched that carries a signal.
+   - **One hit** — no picker: take it, with a one-line notice naming it as the only clone in the folders searched that carries a signal — asked about first where that is a script's name alone (below).
    - **Two or three hits** — `choices: ["<hit-1>", "<hit-2>", "Cancel"]` or `choices: ["<hit-1>", "<hit-2>", "<hit-3>", "Cancel"]`, one row per hit.
    - **Four or more hits** — the first two plus the overflow row: `choices: ["<hit-1>", "<hit-2>", "Another directory (you'll be prompted for its name)", "Cancel"]`, the overflow row's `description` naming every hit the array leaves out — its absolute path, in the prose list's order, after `Not shown as an option:` — so each is named in the dialog whether or not the prose list was printed. Choosing the overflow row asks for the name in plain text; the answer, or a free-text answer to the array, is resolved against the hits — the array's and that description's, a hit's name or its path — and never parsed out of the text; one that names none of them is asked again, and *Cancel* or a blank answer there resolves nothing (below).
 
@@ -40,7 +40,15 @@ The **signal-positive** form. It answers *"which existing docs repository am I w
    ```
    *Enter the documentation repository's path* asks at once, in plain text, for an absolute path; a free-text answer to the array that is a path is taken the same way. The answer is **taken as given, as rung 1 takes a positional token** — rung 5 asks where to look and does not test what comes back — so long as it names an existing directory; a path that names none is asked for again. *Cancel*, or a blank answer, resolves nothing (below).
 
-**Where *Cancel* is chosen at rung 4 or rung 5, no repository is resolved, and the calling command takes its own stop route for that case** — the one its text states for a Cancel at this ladder (`/docs-audit` Phase 0 step 2 and `/docs-brand`'s stop route do), else its ordinary stop, its message `No documentation repository resolved.` A run handed its repository as rung 1 — as an `--inline` caller's contract requires of it — never reaches rung 4 or 5, so never meets this Cancel.
+**A script's name alone asks.** Where rung 2's directory, or rung 4's one hit, carries no signal but a script's name alone (§3), ask before taking it, the question's own text naming the directory and those scripts, and saying that nothing else there marks it as documentation:
+
+```
+choices: ["Use <the directory found>", "Use $DOCS_PATH — <path>", "Enter the documentation repository's path (you'll be prompted)", "Cancel"]
+```
+
+No row is marked `(Recommended)`. The second stands only where `${DOCS_PATH:-/workspace/docs}` passes rung 3's test, `<path>` being its value. **Nothing is asked where `$DOCS_PATH` is set and names a directory of the same repository**, `git -C '<dir>' rev-parse --show-toplevel` printing one path for both, so that a submodule or a clone inside the directory found counts as another: the variable says which repository holds the documentation. The answer is then `$DOCS_PATH` where it passes rung 3's test, as that rung would take it, and otherwise the directory found. *Use …* takes that directory as its rung would; *Enter the documentation repository's path* asks as rung 5 does; *Cancel* resolves nothing (next).
+
+**Where *Cancel* is chosen at rung 2, 4 or 5, no repository is resolved, and the calling command takes its own stop route for that case** — the one its text states for a Cancel at this ladder (`/docs-audit` Phase 0 step 2 and `/docs-brand`'s stop route do), else its ordinary stop, its message `No documentation repository resolved.` A run handed its repository as rung 1 — as an `--inline` caller's contract requires of it — never reaches rungs 2 to 5, so never meets this Cancel.
 
 Resolve the answer to an absolute path, and **print which rung answered**. A command that quietly works in an unexpected directory is expensive to unpick afterwards.
 
@@ -64,12 +72,12 @@ Resolve to absolute and print which rung answered, exactly as §1 does.
 
 ## 3. The signal set
 
-One list, tested by both entry points. **It is the docs-signal list `/document` Phase 0 step 2 applies, plus two entries — and both are differences in what the two accept, one at every rung and one at a single rung.** The in-repo `.dev-workflows/docs-profile.yml` is the narrow one: `/document` accepts it too, as an alternative to a signal at its `$DOCS_PATH` and `$REPOS_PATH` rungs, but not at its working-directory rung — so a working directory whose only signal is a profile resolves as a docs repository here and not at that rung there — and this list carries it as a signal because a profiled repository is a documentation repository however it builds. A profiled Sphinx repository carries none of the other entries below, and without this one `resolve-docs-repo`'s signal-tested rungs would pass over it and `/docs-init` would scaffold over it. **The difference at every rung is any `*/_content/` directory**, which this list accepts and `/document`'s does not, so a directory whose only signal is a `_content/` tree resolves as a docs repository here and not there. Both differences are recorded here rather than reconciled; closing either changes which directories `/document` adopts, which is a behaviour change to be made deliberately in `/document`, not by a sentence claiming the two already agree. A directory carries a signal when any of these is present:
+One list, tested by both entry points. **It is the docs-signal list `/document` Phase 0 step 2 applies, plus two entries, of which one is a difference in what the two accept.** The in-repo `.dev-workflows/docs-profile.yml` is none: `/document` accepts it too, in a signal's place, at each of its signal-tested rungs, and this list carries it as a signal because a profiled repository is a documentation repository however it builds. A profiled Sphinx repository carries none of the other entries below, and without this one `resolve-docs-repo`'s signal-tested rungs would pass over it and `/docs-init` would scaffold over it. **The difference is any `*/_content/` directory**, which this list accepts and `/document`'s does not, so a directory whose only signal is a `_content/` tree resolves as a docs repository here and not there. It is recorded here rather than reconciled; closing it changes which directories `/document` adopts, which is a behaviour change to be made deliberately in `/document`, not by a sentence claiming the two already agree. A directory carries a signal when any of these is present:
 
 - a `*:start`, `*:build`, `*:lint`, or `docs:*` script in `package.json`;
 - a `.docstack/` directory;
-- `mkdocs.yml`;
-- `docusaurus.config.js`;
+- `mkdocs.yml` or `mkdocs.yaml`;
+- `docusaurus.config` with any of its extensions, `.js`, `.ts`, `.mjs`, `.cjs`, `.mts` or `.cts`;
 - `antora.yml`;
 - a Vale configuration file, under any of the five names Vale reads one from — `.vale`, `_vale`, `vale.ini`, `.vale.ini` or `_vale.ini` (`${CLAUDE_PLUGIN_ROOT}/references/toolchain-preflight.md` §2, source 2, is where this plugin defines them) — since a site configured through any of them is linted by Vale all the same;
 - `DOCUMENTATION-GUIDELINES.md`;
@@ -79,7 +87,9 @@ One list, tested by both entry points. **It is the docs-signal list `/document` 
 
 **Signal-based, never keyed to a repository's name or its file layout.** A repository called `docs` with none of the above is not a docs repo, and one called `handbook` with `mkdocs.yml` is.
 
-The set is deliberately generous. A false positive costs a question; a false negative sends a command to the wrong directory, which costs a scaffold or an edit in a source tree.
+**A script's name alone** is the one signal that says little: a directory whose only signal is a `package.json` script matching `*:start`, `*:build` or `*:lint` that does not open with `docs:`, such as an application's `web:build`. §1 asks about it at rungs 2 and 4.
+
+The set is deliberately generous. A false positive costs a question where it is a script's name alone, and otherwise shows in the line that says which rung answered, and at `/docs-init` it costs a refusal; a false negative sends a command to the wrong directory, which costs a scaffold or an edit in a source tree.
 
 ---
 

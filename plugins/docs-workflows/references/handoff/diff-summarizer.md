@@ -75,7 +75,7 @@ repo_path:  <absolute path>
 prep:
   fetched:          true | false
   pulled:           true | false
-  refresh_note:     <e.g. "fetched 3 new refs" | "read-only mount; resolved at origin/main" | "tree was dirty, refresh skipped">
+  refresh_note:     <e.g. "fetched 3 new refs" | "read-only mount; resolved at origin/main" | "no refresh asked for">
   read_only:        true | false
   scanned_ref:      <ref name, e.g. "origin/main"; on a writable mount, the branch the prep left checked out — the default branch where it switched onto it, else the one it found — or HEAD's commit where HEAD is detached; this agent reads no working tree, so on a writable mount the field says only where HEAD stood>
   ref_committed_at: <ISO-8601 timestamp of the ref's newest commit>
@@ -109,7 +109,7 @@ aggregate_summary: |
 |---------------------|--------------------------------------------------------------------------------|
 | `OK`                | Every element resolved on its own ref; summaries complete.                     |
 | `REPO_MISSING`      | `repo_path` does not exist, holds no `.git` of its own, or is not a git repo; or, where `repo_url_slug` was given, its `origin` slug differs from it. |
-| `DIRTY_TREE`        | Working tree is dirty and refresh was requested, on a **writable** mount; orchestrator must escalate. A read-only mount never returns this. |
+| `DIRTY_TREE`        | Working tree is dirty and `refresh.pull` was requested, on a **writable** mount; orchestrator must escalate. A read-only mount never returns this. |
 | `REFRESH_BLOCKED`   | The fetch, the switch or the pull genuinely failed (auth, network, non-fast-forward, or a file in the way, such as one the clone ignores and its default branch tracks); `prep.refresh_note` gives the reason and names each such file; orchestrator escalates, its question giving that reason. A read-only mount is NOT a cause — resolution proceeds at `prep.scanned_ref` with `prep.read_only: true`. |
 | `NO_PRS_RESOLVED`   | None of the provided `refs` elements could be resolved; `unresolved_prs` lists all of them.|
 | `PARTIAL`           | Some elements resolved and some did not (both `per_pr` and `unresolved_prs` populated), **or** at least one element resolved only through the key-commit fallback, whose content correctness is reduced. |

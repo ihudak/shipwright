@@ -235,8 +235,9 @@ techniques, not by relying on a PR summary to have surfaced them.
 ### 4.2 `doc-planner` (use case A)
 
 The orchestrator passes `code_repos:` as an input — a list of
-`{slug, path}` records pointing to the local clones used by the
-diff-summarizer. When a spec is provided, the orchestrator also passes the
+`{slug, path, at, complete}` records, one per repository in scope, `path`
+being the files that hold the work the run read. How it is made, and which
+finding an entry can give, is `docs-workflows:key-discovery` §7's. When a spec is provided, the orchestrator also passes the
 spec directory. The claim's **intended** phrasing comes from the **spec when
 present, falling back to the PRD when absent.** doc-planner MUST:
 
@@ -256,9 +257,11 @@ present, falling back to the PRD when absent.** doc-planner MUST:
      verbatim. Do NOT pick a winner.
    - **`NOT_FOUND`** — the PRD or spec mentioned a behavior/UI element that has
      zero trace in the source. Implementation-gap candidate. Record the
-     intended phrasing and the locations checked.
+     intended phrasing and the locations checked, and, where the code has no
+     wording for the claim, `source_phrasing: "(not found)"`.
    - **`AMBIGUOUS`** — multiple plausible source matches with different
-     phrasing; verification can't pick one.
+     phrasing; verification can't pick one. Record each phrasing with its
+     location.
    In every case record `spec_phrasing` verbatim alongside `prd_phrasing`
    and `source_phrasing`. **When no spec was provided, record
    `spec_phrasing: "(no spec)"`** — behaviour is then unchanged (intended =
@@ -272,7 +275,8 @@ present, falling back to the PRD when absent.** doc-planner MUST:
 
 ### 4.3 `doc-reviewer` (use case A)
 
-The orchestrator also passes `code_repos:` to the reviewer. The reviewer
+The orchestrator also passes the same `code_repos:` to the reviewer, read by
+the same rule (§4.2). The reviewer
 runs the **Source-code accuracy** dimension: spot-check 3–5 user-visible
 claims per file against the source using §3 techniques. **Severity rule
 (updated v1.8.0):** a documented claim that does NOT appear in the source
@@ -406,6 +410,11 @@ since the three *for ALL* options act on every one, so they are named in the dia
 the table was printed (`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*); §7.3's
 question names each in turn.
 
+**"Document as actual (code) for ALL"** does not decide a row whose Code cell
+reads `(not verifiable)`, nor say which phrasing an `AMBIGUOUS` row takes: the
+run asks those rows one by one after it, the first by §7.7's array and the
+second for its phrasing alone (§7.3), and the option's `description` names them.
+
 (When no spec was provided, "Document as intended (spec)" uses the PRD
 phrasing — the original two-way behaviour.) **"Document as intended (spec)
 for ALL"** gives §7.3's warning once, for every discrepancy where the code
@@ -429,12 +438,17 @@ ask_user(
 (When no spec was provided, "Document as intended (spec)" uses the PRD
 phrasing.)
 
+**On "Document as actual (code)"**, an `AMBIGUOUS` row then asks in plain text
+which of the phrasings listed to write, and the row takes that one and its
+location. A row whose Code cell reads `(not found)` has none to write: the
+claim is left out, and the question says so.
+
 **On "Document as intended (spec)" where the code lags, warn at once**, before
 the next discrepancy: the code does not do what the published text will say,
 the bug-report draft (§7.5) records the defect, and the release — and the
 publication of what this run writes — must be held until it is fixed. The
 warning is repeated where the hold must be seen (§7.5, *A `document-as-spec`
-gap holds the release*). A row whose code could not be read takes §7.7's
+gap holds the release*). A row whose Code cell reads `(not verifiable)` takes §7.7's
 array in this one's place.
 
 ### 7.4 Record decisions
@@ -472,7 +486,8 @@ Pass this record to Phase 6.3 (writer). The writer:
   insert an intentional-discrepancy marker (see §7.6) at the start of the
   enclosing section.
 - For `document-as-code` decisions: use the source phrasing verbatim in the
-  docs.
+  docs; where it is `(not found)`, leave the claim out, since the code does
+  not have it.
 - For `skip-and-report` decisions: omit the claim from the docs entirely.
 
 ### 7.5 Emit the bug-report draft
@@ -510,7 +525,8 @@ team (or amend the PRD if the gap is intentional).
 - **Docs status**: <"described as intended (spec), awaiting implementation —
                     hold the release and the publication of these docs
                     until this defect is fixed"
-                    | "omitted from docs"
+                    | "omitted from docs" (a `skip-and-report` gap, and a
+                    `document-as-code` one whose source state is `(not found)`)
                     | "documented as shipped; the source ticket carries an
                     incorrect claim">
 - **Suggested action**: <for a `document-as-spec` / `skip-and-report` gap:
@@ -556,8 +572,8 @@ is present.
 ### 7.7 When source-verification is impossible
 
 If the orchestrator didn't pass `code_repos`, OR the code repos are
-empty/unreachable: doc-planner emits a single `verification_warnings`
-entry per user-visible claim with `finding: NOT_FOUND`,
+empty/unreachable, OR their files cannot decide a claim (§4.2): doc-planner emits a single `verification_warnings`
+entry per such claim with `finding: NOT_FOUND`,
 `technique: "no-source-evidence"`. The orchestrator presents the same
 §7.1 table (with the **Code** cell `"(not verifiable)"`, and the **Spec**
 cell `(no spec)` when no spec was provided) and the same §7.2 prompt.
@@ -570,7 +586,7 @@ nothing to write, so such a row's per-discrepancy question takes this array in
 ask_user(
   question: "Discrepancy #<n>: <claim>\n  - PRD: <prd_phrasing>\n  - Spec: <spec_phrasing>\n  - Code: (not verifiable)\n\nHow would you like to handle this one?",
   choices: [
-    "Document as intended (spec) (Recommended) — describe the agreed contract; the code could not be read, so no bug is drafted and nothing is held",
+    "Document as intended (spec) (Recommended) — describe the agreed contract; the code this run could read does not settle it, so no bug is drafted and nothing is held",
     "Skip & report — the docs leave this paragraph out; the bug-report draft still records the gap (drafts a bug)",
     "Cancel the whole run"]
 )
