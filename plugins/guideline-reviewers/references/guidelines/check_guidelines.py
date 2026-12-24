@@ -108,7 +108,7 @@ def line_of(content: str, index: int) -> int:
 
 def has_attribute(tag: str, name: str) -> bool:
     """Whether a tag has the attribute itself, not a word like it inside a value."""
-    return re.search(rf'(?<![\w-]){name}(?![\w-])', ATTR_VALUE_RE.sub('', tag)) is not None
+    return re.search(rf'(?<![\w=/.-]){name}(?![\w-])', ATTR_VALUE_RE.sub('', tag)) is not None
 
 
 def unread_tags(content: str) -> list[int]:
@@ -463,6 +463,8 @@ def get_checkers(guideline: Optional[str] = None) -> list[GuidelineChecker]:
 EXTENSIONS = {'.ts', '.tsx', '.js', '.jsx', '.json', '.vue', '.svelte', '.html'}
 # Left out below the path that is scanned, never in it.
 SKIP_DIRS = {'node_modules', 'dist', 'build', '.next', 'coverage', 'vendor', '__snapshots__'}
+# How many of the tags that could not be read the report names by line.
+UNREAD_NAMED = 20
 
 
 def scan_directory(path: str, checkers: list[GuidelineChecker]) -> tuple[list[Violation], int, list[str]]:
@@ -490,7 +492,10 @@ def scan_directory(path: str, checkers: list[GuidelineChecker]) -> tuple[list[Vi
         for checker in checkers:
             violations.extend(checker.check_file(str(filepath), content))
         if any(isinstance(checker, AccessibilityChecker) for checker in checkers):
-            unread.extend(f"{filepath}:{line_of(content, start)}" for start in unread_tags(content))
+            for start in unread_tags(content):
+                # A line number is counted from the top of the file: only for a tag that is named.
+                named = len(unread) < UNREAD_NAMED
+                unread.append(f"{filepath}:{line_of(content, start)}" if named else str(filepath))
 
     return violations, scanned, unread
 
@@ -500,9 +505,9 @@ def format_unread(unread: list[str]) -> str:
     if not unread:
         return ''
     count, their = (f'{len(unread)} tags', 'their') if len(unread) > 1 else ('1 tag', 'its')
-    more = f', and {len(unread) - 20} more' if len(unread) > 20 else ''
+    more = f', and {len(unread) - UNREAD_NAMED} more' if len(unread) > UNREAD_NAMED else ''
     return (f"{count} could not be read to {their} end and {'were' if len(unread) > 1 else 'was'} "
-            f"not checked: {', '.join(unread[:20])}{more}")
+            f"not checked: {', '.join(unread[:UNREAD_NAMED])}{more}")
 
 
 def format_violations(violations: list[Violation], output_format: str, scanned: int, unread: list[str]) -> str:
@@ -566,6 +571,8 @@ CASES = [
      '<img onError={(e) => { e.target.alt="x"; }} src={src} />', [('critical', 1)]),
     ('img: data-alt is not alt', 'accessibility', 'a.tsx',
      '<img data-alt="x" src={src} />', [('critical', 1)]),
+    ('img: an unquoted value that starts with alt', 'accessibility', 'a.html',
+     '<img src=alt.png>', [('critical', 1)]),
     ('icon button: the name is on the icon', 'accessibility', 'a.tsx',
      '<IconButton icon={<TrashIcon aria-label="Delete" />} />', []),
     ('div: a tag that never ends', 'accessibility', 'a.tsx',
@@ -632,6 +639,7 @@ SCANS = [
     ('tags that cannot be read are named',
      {'a.tsx': '<p onKeyDown={key}>\n<div onClick={() => {\n  // a } here\n  go(); }}>x</div>\n<IconButton<string> onClick={go} />'},
      '.', 0, 1, 'a.tsx:2, a.tsx:5'),
+    ('more of them than are named', {'a.tsx': '<div {\n' * 25}, '.', 0, 1, 'a.tsx:20, and 5 more'),
     ('one of them, beside a finding', {'a.tsx': NO_ALT + '<div {'}, '.', 1, 1, '1 tag could not be read'),
 ]
 

@@ -87,7 +87,8 @@
 #      all (OpenAPI.md: only for APIs exposed on the gateway), and whether
 #      `deprecated` must be set (API Versioning.md: only for a deprecated service
 #      version), both depend on facts outside the document.
-#   6. WEBHOOKS AND CALLBACKS. The rules on scopes and on response headers read the
+#   6. WEBHOOKS AND CALLBACKS. Every rule on an operation (`operationId`, `security`
+#      and scopes, request body, response codes, response headers) reads the
 #      operations under `paths` alone, not those under `webhooks` or `callbacks`.
 #
 # ------------------------------------------------------------------------------

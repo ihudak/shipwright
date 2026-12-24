@@ -114,7 +114,7 @@ The ruleset already encodes the RFC 2119 mapping (`error` ← MUST, `warn` ← S
 6. **Resource modelling and documentation adequacy.** Whether the resource decomposition, standard-vs-custom method choice, pagination and filtering design fit the guidelines; whether the descriptions that exist are actually informative; whether tags group operations logically rather than technically; whether documentation leaks internal concepts (`Swagger Documentation.md`).
 7. **IAM scope CORRECTNESS.** Spectral checks a scope's grammar, not its meaning. Verify each operation's scope as **IAM Scope Validation** in Pass 1 says.
 8. **Unauthenticated operations.** For each `security: []`, on an operation or on the document, whether the endpoint is meant to be public and its description says why (`Authentication.md` § Permission Scopes).
-9. **Webhooks and callbacks.** The rules on scopes and on response headers read the operations under `paths` alone: for one under `webhooks` or `callbacks`, check the form of both yourself.
+9. **Webhooks and callbacks.** Every rule on an operation reads those under `paths` alone. Check an operation under `webhooks` or `callbacks` yourself against each such item of the list above: `operationId`, `security` and the form of its scopes, request body, response codes and response headers.
 
 **For any other spec** — its partition's `lint_source` is `none`, or its repository's own ruleset does not hold those rules — none of the above is removed: Passes 1 and 2 check *everything* in the two lists for that spec, exactly as this agent did before the ruleset existed. The review is never silently narrower than the machine's absence made it.
 
@@ -276,7 +276,7 @@ Where the specs fall into more than one lint partition (Pass 0), the `lint_sourc
 
 **Mistakes (MUST violations)**: Missing required elements, version inconsistency, disallowed schema composition, proprietary HTTP status codes, missing operationId, incorrect IAM scope format, a name that breaks a **must** (such as the casing of a field, an enum value, a query or path parameter or an `operationId`). Every Spectral finding that step 4 keeps at severity `error` is a Mistake.
 
-**Improvements (SHOULD violations)**: A name that breaks a **should** (service and collection names among them), missing recommended response codes, suboptimal pagination, missing documentation elements. Every one it keeps at severity `warn`, `info` or `hint` is an Improvement.
+**Improvements (SHOULD violations)**: A name that breaks a **should** (service and collection names among them), missing recommended response codes, suboptimal pagination, missing documentation elements. Every Spectral finding at severity `warn`, `info` or `hint` is an Improvement.
 
 **Never report one defect twice.** A finding Spectral reported is not restated as a reasoned finding, and a reasoned finding is not attributed to a rule id it did not come from.
 

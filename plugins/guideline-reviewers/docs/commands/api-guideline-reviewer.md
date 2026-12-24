@@ -55,7 +55,7 @@ Left as shipped, a specification that sends `Acme-Tenant` and names its scheme `
 | Conditional requirements | Whether `x-gateway-url` or the `deprecated` field is required at all depends on facts outside the document. |
 | Resource modelling, documentation adequacy | Decomposition, method choice, whether a description actually informs. |
 | Unauthenticated operations | Whether the endpoint behind a `security: []` is meant to be public, and whether its description says why, is a judgement. |
-| Scopes and response headers of webhooks and callbacks | The rules on both read the operations under `paths` alone. |
+| Operations of webhooks and callbacks | The rules on an operation read those under `paths` alone. |
 | IAM scope **correctness** | Spectral checks a scope's grammar; whether its service, resource and action match the URL and HTTP method is a reading of the API. |
 
 ## What it produces
