@@ -225,8 +225,9 @@ identified, still carrying the reason it was withdrawn, and it is no longer requ
 1. **A new grounding finding** that bears on it — including a finding that supersedes one already in
    the decision's `evidence` list (`workflows-core:grounding-format` §3). A verifier's `contradict`
    on an on-file finding is recorded as a supersession (`workflows-core:grounding-format` §8), so it
-   reaches this cause like any other supersession, and so is a grounding run's move of an on-file
-   finding's horizon (`workflows-core:grounding-format` §5).
+   reaches this cause like any other supersession, and so are a grounding run's move of an on-file
+   finding's horizon (`workflows-core:grounding-format` §5) and its retiring of a finding on a
+   requirement a revised document reworded.
 2. **An incoming customer decision** that contradicts or constrains it.
 
 Nothing else. Not a later reader's discomfort, not a fresh idea, not a review pass that would have
@@ -290,7 +291,8 @@ decision the re-grounding moved*); and `commands/brd-reconcile.md` for a
 
 **Cause 1 has a command that observes it.** A `commands/prd-ground.md` `--rebaseline` pass marks
 every finding it replaces `verdict: SUPERSEDED`, and so does any `commands/prd-ground.md` run whose
-verifier contradicts an on-file finding, or whose horizon pass moves one's horizon, appending its
+verifier contradicts an on-file finding, whose horizon pass moves one's horizon, or that meets a
+requirement a revised document reworded, appending its
 successor; and `commands/brd-interview.md` (*A decision the re-grounding moved*) takes each
 `decided` record §6 did not hold, **any** one of whose `evidence` findings a run has superseded — a
 supersession replaces findings one at a time, so waiting for the whole list would leave the record
@@ -302,9 +304,11 @@ successors. The test is mechanical and the same for a `[VD#n]` and a `[CD#n]`: e
 finding in the record's `evidence` carries a `prior_verdict` — the verdict it carried, kept on it
 when it was superseded (`workflows-core:grounding-format` §2) — and has at least one successor, and
 every successor carries that verdict and the superseded finding's own `horizon`, which superseding
-leaves as it stood. A finding carrying no `prior_verdict`, superseded before the field existed,
+leaves as it stood, and no `unprovable` outcome that finding did not carry — on a requirement reworded
+since, that verdict being `CONFIRMED` besides. A finding carrying no `prior_verdict`, superseded before the field existed,
 confirms nothing, and nor does one no successor answers: "every successor" is not read as true of
-none. The horizon is compared, not required to be `current`, because a record §6 left `decided` may
+none. One superseded because its requirement was reworded, whose successor a later run still owes,
+reopens nothing: the record waits for it. The horizon is compared, not required to be `current`, because a record §6 left `decided` may
 rest on a `will-change` finding beside a `current` one, and a pass before the prerequisite ships
 re-grounds it `will-change` again — the ground as it stood. A successor that has moved from
 `will-change` to `current` does not confirm: the prerequisite shipped, and the premise the record

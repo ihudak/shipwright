@@ -10,7 +10,7 @@ Epic-level ARD goes deeper on that Epic's repos/areas.
 
 ## Altitude & scope
 
-- **PRD-level** (`/create-ard <PRD-KEY>`) — cross-cutting invariants + broad-but-shallow grounding across the affected repos.
+- **PRD-level** (`/create-ard <PRD-KEY>`) — cross-cutting invariants + broad-but-shallow grounding across the affected repos. A BRD-route slice's own ARD is one, authored and reviewed as such, though its frontmatter reads `scope: epic`.
 - **Epic-level** (`/create-ard <EPIC-KEY>` — one address; the Epic's key encodes its ancestry, so the PRD is the folder above it and is never typed beside it, D4) — deeper grounding on the Epic's repos/areas; **inherits the PRD-level ARD's `AD#N` read-only** and must not contradict them.
 - **Per-area** — a big Epic spanning separable areas in one repo (e.g. backend `server/` + frontend `ui/`) may split into `ard-<area>.md` beside the folder's `ard.md` (grill-decided).
 - **Multi-component** — a PRD-level ARD whose `components:` lists two or more `kind: code` components (`workflows-core:components` §3) also carries `## Contracts`: the interfaces between those components, fixed here so that the one-component Epics on either side fit together once each is implemented on its own.
@@ -23,19 +23,19 @@ Epic-level ARD goes deeper on that Epic's repos/areas.
 kind: ard                    # what this document is
 key: <KEY>                   # this folder's key — must match the folder name
 title: <PRD or Epic title> — ARD
-scope: prd | epic
+scope: prd | epic            # epic on a BRD-route slice's own ARD too, for its place under the parent BRD, not its altitude
 prd: <PRD-KEY — or, on a BRD-route slice's own ARD, the slice's parent BRD key (the route refuses a BRD- container); an Epic's ARD under a slice names the slice>
 epic: <EPIC-KEY | null — on a BRD-route slice's own ARD, the slice's own key>
 area: <name | null>
-status: draft | reviewed
+status: draft | reviewed     # draft until /create-ard Phase 6; then reviewed, save where the last review returned BLOCK on the ARD
 grounded_repos:
-  - <repo-slug @ absolute path>
+  - <repo-slug>              # never a path: a slug is the same in every clone
 components:                  # PRD level only — the components this PRD touches (workflows-core:components §5)
   - id: <repo-slug> | <repo-slug>:<path>
     kind: code | deploy      # optional; default code
     paths: [<path>, ...]     # optional; default the id's own path, or the whole repository for a bare slug
 inherits: <path to the PRD folder's ard.md | null — on a BRD-route slice's own ARD, the parent BRD folder's ard.md; an Epic's ARD under a slice inherits the slice's ard.md>
-derived_from: <path to the PRD file, canonical prd.md — or, in a BRD folder that holds no PRD, that folder's ard-seed.md>
+derived_from: <path to the PRD file, canonical prd.md — or, on a slice that holds none, to the ard-seed.md the run read, else to the slice's decisions.md, else null>
 upstreams:                   # the lineage record — written only by lineage.py (workflows-core:document-lineage §1): each input /create-ard read, by path and blob; never the Epic's specification.md or design.md
   - path: <relative to $SPECS_PATH>
     blob: <its git blob id>
@@ -45,6 +45,8 @@ accepted:                    # where /create-ard's upstream-check was answered P
 ```
 
 **`components:` is the known set every Epic target is resolved against.** The architect confirms it in `/create-ard` Phase 3, and it lists the components this PRD touches, never every module a repository has. Every entry's repository is in `grounded_repos` or is named under `## Open questions`. It is written by a PRD-level run only — on the BRD route, a slice's own `/create-ard <SLICE>`, whose ARD carries `scope: epic` (below) yet is its slice's PRD-level ARD — and an Epic's ARD carries none; the PRD-level ARD's set applies to its Epics. An ARD with no `components:` key — every ARD written before the key existed — supplies no set, and §3 then takes the set from an `/epics` run's confirmation or from the targets the PRD's Epics carry, where either exists (`workflows-core:components` §3).
+
+**`grounded_repos:` entries are slugs** (`workflows-core:components` §1). An ARD of an earlier release holds `<repo-slug> @ <absolute path>`: a reader takes the text before ` @ `, and the next run that writes the file writes the slug alone.
 
 **Unknown frontmatter keys are preserved.** Every command that rewrites this file keeps fields it does not recognise, in place and unmodified — the same rule `workflows-core:prd-format` states for a PRD, and for the same reason: a user's own field must survive a run that did not author it. `workitem_key` is the documented example, and it is reserved rather than special-cased.
 
@@ -56,11 +58,10 @@ than any narrower form; `ard-reviewer` applies exactly this and `commands/create
 exactly this. On a slice's own ARD the pairing is the one it always was: the source-owning BRD is
 `prd`, the slice is `epic`, because a slice sits where an Epic sits — one level down, inheriting its
 parent's `AD#N` read-only. On an Epic's ARD under a slice the slice is `prd` and the Epic is `epic`,
-as on any Epic-level ARD. `derived_from` names the PRD file when the folder
-holds one (the ordinary case, since this route is normally reached from
-`/create-prd` on the BRD route's own next-step offer) and the folder's `ard-seed.md` when it does not: the
-field records provenance, and naming a PRD path in a folder that holds no PRD would name a file that
-does not exist. No widening here reaches a **tracker** key — none of these fields is one.
+as on any Epic-level ARD. `derived_from` names the first of these that exists: the slice's PRD file;
+the `ard-seed.md` the run read, in the slice's folder or its parent BRD's; the slice's `decisions.md`;
+and it is `null` where there is none. The field records provenance, so it never names a file that does
+not exist. No widening here reaches a **tracker** key — none of these fields is one.
 
 ## Sections
 

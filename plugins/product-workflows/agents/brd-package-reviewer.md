@@ -236,7 +236,8 @@ carrying any of them comes back to you once to be reworded, and what is left the
   customer's own requirement, code, configuration or documents name is theirs, not the operator's,
   but write even that one by the record that quotes it — *the model `[BR#4]` names*, *the model
   `[CG#3]` finds configured* — never by its id: these three fields reach the prompt, where the scan
-  fires on every model id and no exemption reaches them;
+  fires on every model id and no exemption reaches them. Do the same with a `D30`, a file named as an
+  agent is, or a `$DOCS_PATH` of theirs: *the retention `[BR#4]` asks for*;
 - no working filename — `decisions.md`, `code-grounding.md` — since the bundle renames every
   document it carries, and its bundled filename is minted after this review: name a package
   document by what it is, *the decision register*, *the code-grounding findings*;

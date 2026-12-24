@@ -19,7 +19,7 @@ Scan the repo root (and common subdirectory structures) for these indicator file
 | `Dockerfile` / `*.dockerfile` | Container base image | Docker |
 | `.github/workflows/*.yml` | GitHub Actions | gh CLI / REST API |
 
-Multiple ecosystems can coexist. Detect all of them and handle each independently.
+Multiple ecosystems can coexist. Detect all of them and handle each independently, running each command below in the folder of the manifest it concerns. A name, a version or a path goes into a command as `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`'s *Names, versions and paths in a command* says: in single quotes, as written here.
 
 ---
 
@@ -29,7 +29,7 @@ Multiple ecosystems can coexist. Detect all of them and handle each independentl
 
 ```bash
 # Grep across all build files
-grep -r "<artifactId_or_groupId>" . --include="*.gradle" --include="*.gradle.kts" --include="gradle.properties" --include="libs.versions.toml"
+grep -r '<artifactId_or_groupId>' . --include='*.gradle' --include='*.gradle.kts' --include='gradle.properties' --include='libs.versions.toml'
 ```
 
 ### Version locations (priority order)
@@ -37,6 +37,8 @@ grep -r "<artifactId_or_groupId>" . --include="*.gradle" --include="*.gradle.kts
 1. `gradle/libs.versions.toml` — version catalog (`[versions]` table)
 2. `gradle.properties` — version variables (e.g. `springBootVersion=3.1.4`)
 3. Inline in `build.gradle` / `build.gradle.kts`
+
+A `gradle.lockfile` or a `gradle/verification-metadata.xml` refuses a new version until it moves too: `${CLAUDE_PLUGIN_ROOT}/references/fix-vuln/build-systems.md`, Gradle, *Update*.
 
 ### Upgrading Spring Boot (Gradle)
 
@@ -53,7 +55,8 @@ spring-boot = "3.3.11"
 ### Upgrading Gradle wrapper
 
 ```bash
-./gradlew wrapper --gradle-version=<target> --distribution-type=bin
+./gradlew wrapper --gradle-version='<target>' --distribution-type=bin   # updates gradle-wrapper.properties only
+./gradlew wrapper --gradle-version='<target>' --distribution-type=bin   # again: the jar and the scripts, by the new Gradle
 # Verify
 ./gradlew --version
 ```
@@ -61,17 +64,17 @@ spring-boot = "3.3.11"
 ### Query Maven Central for available versions
 
 ```
-GET https://search.maven.org/solrsearch/select?q=g:<groupId>+AND+a:<artifactId>&core=gav&rows=50&wt=json
+GET https://repo1.maven.org/maven2/<groupId, each . a />/<artifactId>/maven-metadata.xml
 ```
 
-Response: `.response.docs[].v` lists all versions. Filter to stable (no `-SNAPSHOT`, `-alpha`, `-beta`, `-rc`).
+Response: each `<version>` lists one. Filter to stable (no `-SNAPSHOT`, `-alpha`, `-beta`, `-rc`). Not `search.maven.org`, whose index lags behind the repository by whole releases.
 
 ### Build & test
 
 ```bash
 ./gradlew build -x test   # compile + assemble
 ./gradlew test             # run tests
-./gradlew :<module>:test   # single module
+./gradlew ':<module>:test'   # single module
 ```
 
 ---
@@ -115,14 +118,14 @@ Or the `spring-boot.version` property if using the BOM without a parent.
 
 ```bash
 grep '"<package>"' package.json
-npm ls <package> 2>/dev/null | head -5
+npm ls '<package>' 2>/dev/null | head -5
 ```
 
 ### Upgrading
 
 ```bash
-npm install --ignore-scripts <package>@<version>   # direct dependency
-npm install --ignore-scripts                       # refresh lock file
+npm install --ignore-scripts --allow-git=none '<package>@<version>'   # direct dependency; a workspace member's: --workspace '<member>' as well
+npm install --ignore-scripts --allow-git=none                         # refresh lock file
 ```
 
 For transitive overrides:
@@ -130,7 +133,7 @@ For transitive overrides:
 // package.json
 "overrides": { "<package>": "<version>" }
 ```
-then `npm install --ignore-scripts`.
+then `npm install --ignore-scripts --allow-git=none`. After every install that exits `0`, the check of its lockfile (`install-time-code.md`).
 
 ### Querying npm registry
 
@@ -158,7 +161,7 @@ npm run build   # if build script exists
 # line is the wrong one by hand too, and loudly: measured, it runs the ROOT's
 # own `scripts.test` and no workspace's, or exits 1 on
 # `npm error Missing script: "test"` where the root declares none. Run one
-# `CI=true npm test --if-present --workspace <name>` per workspace instead,
+# `CI=true npm test --if-present --workspace '<name>'` per workspace instead,
 # which is the division `test-baseliner` itself issues — where no `Makefile`
 # `test` target drives that runner. Where one does, the wrapper rule is asked
 # first, the agent folds rather than divides and runs `CI=true make test`, and
@@ -175,15 +178,15 @@ CI=true npm test
 ### Detecting a package
 
 ```bash
-grep -i "<package>" requirements.txt Pipfile pyproject.toml setup.cfg
+grep -i '<package>' requirements.txt Pipfile pyproject.toml setup.cfg
 ```
 
 ### Upgrading
 
-- **requirements.txt**: edit the pinned version, then `pip install --only-binary=:all: -r requirements.txt`
-- **poetry**: `poetry add <package>@<version>` or edit `pyproject.toml` then `poetry lock` (`poetry lock --no-update` on Poetry 1) then `poetry install` — Poetry installs unchanged, its source builds included (`install-time-code.md`: not yet covered, and why)
-- **uv** (a `uv.lock`): `uv add --no-build <package>==<version>`, or edit `pyproject.toml` then `uv lock --no-build` and `uv sync --no-build`; for the `pip` interface, `uv pip install --only-binary :all: -r requirements.txt`
-- **pipenv**: `PIP_ONLY_BINARY=:all: pipenv install <package>==<version>`
+- **requirements.txt**: edit the pinned version, then `'<that python>' -m pip install --only-binary=:all: -r requirements.txt -r '<closing file>'` — the interpreter that runs the project's tests, and the file that keeps source builds off (`install-time-code.md`)
+- **poetry**: `poetry add '<package>@<version>'` or edit `pyproject.toml` then `poetry lock` (`poetry lock --no-update` on Poetry 1) then `poetry install` — Poetry installs unchanged, its source builds included (`install-time-code.md`: not yet covered, and why)
+- **uv** (a `uv.lock`): `uv add --no-build '<package>==<version>'`, or edit `pyproject.toml` then `uv lock --no-build` and `uv sync --no-build`; for the `pip` interface, `uv pip install --python '<that python>' --only-binary :all: -r requirements.txt`; each only once the settings that name a source build are read (`install-time-code.md`)
+- **pipenv**: `PIP_ONLY_BINARY=:all: pipenv install '<package>==<version>'`
 
 ### Querying PyPI
 
@@ -207,13 +210,13 @@ python -m pytest tests/
 ### Detecting a module
 
 ```bash
-grep "<module>" go.mod
+grep '<module>' go.mod
 ```
 
 ### Upgrading
 
 ```bash
-go get <module>@<version>
+go get '<module>@<version>'
 go mod tidy
 ```
 
@@ -223,6 +226,7 @@ go mod tidy
 GET https://proxy.golang.org/<module>/@v/list   # all known versions
 GET https://proxy.golang.org/<module>/@latest   # latest
 ```
+Both answer for this module path alone, which is one major version: from v2 on, a major version is a path of its own, `<module>/v2`, `<module>/v3`. So after `latest` ask for the next paths too (`https://proxy.golang.org/<module without its suffix>/v<N+1>/@latest`, and on); a major version can be missing, so one not found does not say that a later one is. Moving to another major version changes every import path.
 
 ### Build & test
 
@@ -238,13 +242,13 @@ go test ./...
 ### Detecting a package
 
 ```bash
-grep -r "<PackageName>" . --include="*.csproj"
+grep -r '<PackageName>' . --include='*.csproj'
 ```
 
 ### Upgrading
 
 ```bash
-dotnet add package <PackageName> --version <version>
+dotnet add package '<PackageName>' --version '<version>'
 # Or edit <PackageReference Version="..."> directly
 ```
 
@@ -276,13 +280,13 @@ dotnet test
 ### Detecting a gem
 
 ```bash
-grep "<gem>" Gemfile Gemfile.lock
+grep '<gem>' Gemfile Gemfile.lock
 ```
 
 ### Upgrading
 
 ```bash
-bundle update <gem>
+bundle update '<gem>'
 # or edit Gemfile version constraint and run:
 bundle install
 ```
@@ -307,13 +311,13 @@ bundle exec rspec
 ### Detecting a crate
 
 ```bash
-grep "<crate>" Cargo.toml
+grep '<crate>' Cargo.toml
 ```
 
 ### Upgrading
 
 ```bash
-cargo update -p <crate> --precise <version>
+cargo update -p '<crate>' --precise '<version>'
 # Or edit Cargo.toml version field
 ```
 
@@ -339,7 +343,7 @@ cargo test
 
 ```bash
 grep -i '"<package>"' composer.json
-composer show <package> 2>/dev/null | head -5
+composer show '<package>' 2>/dev/null | head -5
 ```
 
 ### Upgrading
@@ -347,15 +351,15 @@ composer show <package> 2>/dev/null | head -5
 **Install without install-time code** (`${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`): every Composer install, update or require carries `--no-scripts --no-plugins`, and the agent names what it skipped.
 
 ```bash
-composer require --no-scripts --no-plugins <package>:<version>        # direct dependency, exact
-composer require --no-scripts --no-plugins "<package>:^<version>"     # allow patch/minor updates
-composer update --no-scripts --no-plugins <package>                   # update within constraint
+composer require --no-scripts --no-plugins '<package>:<version>'      # direct dependency, exact
+composer require --no-scripts --no-plugins '<package>:^<version>'     # allow patch/minor updates
+composer update --no-scripts --no-plugins '<package>'                 # update within constraint
 ```
 
 Or edit `composer.json` manually and run:
 
 ```bash
-composer update --no-scripts --no-plugins <package>
+composer update --no-scripts --no-plugins '<package>'
 ```
 
 ### Querying Packagist
@@ -394,8 +398,10 @@ For non-library images: `https://hub.docker.com/v2/repositories/<org>/<image>/ta
 ### Validation
 
 ```bash
-docker build -t test-image . --no-cache
+docker build -t '<a new tag, such as upgrade-check-<image>>' . --no-cache
 ```
+
+A build runs the `Dockerfile`'s own installs as they are written there, with whatever install-time code they run: `install-time-code.md` holds none of it back. Never tag it with a name the machine already uses (`docker image ls`).
 
 ---
 
@@ -413,9 +419,9 @@ Pattern: `uses: owner/repo@ref` or `uses: owner/repo/subdir@ref`
 ### Resolving latest release
 
 ```bash
-gh api repos/<owner>/<repo>/releases/latest --jq .tag_name
+gh api 'repos/<owner>/<repo>/releases/latest' --jq .tag_name
 # Falls back to:
-gh api repos/<owner>/<repo>/tags --jq '.[0].name'
+gh api 'repos/<owner>/<repo>/tags' --jq '.[0].name'
 ```
 
 Or via REST:
@@ -429,7 +435,7 @@ Replace `@oldref` with `@newref` in the workflow YAML file.
 
 If pinned to a SHA (`uses: actions/checkout@abc1234`), also update the SHA to the **commit** at the new tag:
 ```bash
-git ls-remote https://github.com/<owner>/<repo>.git 'refs/tags/<tag>' 'refs/tags/<tag>^{}' 2>/dev/null
+git ls-remote 'https://github.com/<owner>/<repo>.git' 'refs/tags/<tag>' 'refs/tags/<tag>^{}' 2>/dev/null
 ```
 Its standard error is discarded: a `url.<base>.insteadOf` setting can rewrite that URL into one carrying a credential, and where the server refuses it, git prints the credential it carries whole. What it prints on its standard output is ref lines alone; where it prints none, the call failed or the tag does not exist. Take the `refs/tags/<tag>^{}` line where it prints one: an annotated tag's own line carries the tag object's id, which is not a commit, and only the peeled `^{}` line carries the commit it points at. A lightweight tag prints only its own line, which is the commit.
 

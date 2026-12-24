@@ -56,10 +56,12 @@ schema is rendered out of its own file from the boundary that file declares, nev
 part above the boundary is where that file deliberately keeps its citations. Every part of the
 prompt is assembled from a named artifact rather than written fresh. The de-Obsidianising pass
 renders a copy and never edits a source. And the plugin-free scan runs last, over the *finished*
-text of the prompt, the note and every bundle document — a hit **stops the run and never sanitises**
+text of the prompt, the note and every bundle document, having run once before the review over the
+documents they are built from — a hit **stops the run and never sanitises**
 (inside the customer's own verbatim content, or a locator naming their own files and headings, it
-is reported for the operator to rule on instead, as is a model id your customer's requirement,
-code, configuration or documents name, where a grounding finding quotes it, and a model id inside a prerequisite's package,
+is reported for the operator to rule on instead, as is a model id, or another name of your customer's
+that reads like one of this family's own (the scan's entry under *Gates*), where a grounding finding quotes it from their requirement,
+code, configuration or documents, and a model id inside a prerequisite's package,
 which is never rewritten and so reaches your customer as written either way, is named in the final
 report and left), because a citation that reached the
 prompt reached it from a sentence that assumed a reader who has this plugin, and deleting four
@@ -231,7 +233,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
 - **`python3`** — for the bundled scripts, standard library only: `scripts/git-read.py`, which makes the
   run's reads of the specs repository from Phase 0 on, and `scripts/bundle-scan.py`, which checks the self-review's words in Phase 3, runs
-  the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
+  the plugin-free scan in Phases 0, 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
   nothing, before any of the three checks.
 
 ## What it produces
@@ -314,7 +316,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
-| 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, and every `out-of-scope` `[CDF#n]` |
+| 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, every `out-of-scope` `[CDF#n]`, and every picture nobody checked or no file holds |
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
 own weak points gets a review worth having; one that does not gets a rubber stamp. And a customer
@@ -390,6 +392,13 @@ mark on it.
   once its last check passes, so a build that stops leaves no directory for this gate to refuse. The next run that day overwrites a stopped
   run's files whole, never reads its self-review as a prior review, and says the disposition walk
   starts again.
+- **Phase 0 — the documents the package is built from.** Before the self-review, the plugin-free scan
+  (below) runs over them: the register, the inventory, the ledger, both defect logs, the question set,
+  the grounding files, the figures file and your customer's own files. Whatever in them would stop the
+  package, or that you would hold it over, is put to you here, before you have gone through a single
+  finding: a run that stops names every repair at once, and a ruling you give here is not asked for
+  again over the bundle. A captured file it cannot read stops the run here too, with `BRD_PACKAGE_NAME_REFUSED`
+  (*the copies*, below).
 - **Phase 0 — the customer block.** Part 7 opens with the `question-budget` reference's customer
   block, read in Phase 0 from between its two markers and from nowhere else in that reference, and
   the run stops there, before the self-review, with `BRD_PACKAGE_CUSTOMER_BLOCK_MISSING` where the
@@ -486,13 +495,13 @@ mark on it.
   under the capture is ever removed by a command, `/brd-intake`'s re-runs included. Names that differ
   only in case or Unicode normalisation are told apart as two, as a filesystem that folds them would
   open them as one.
-- **Phases 6, 7 and 8 — the plugin-free scan.** Run over the finished prompt, the finished note and
+- **Phases 0, 6, 7 and 8 — the plugin-free scan.** Run over the documents the package is built from, the finished prompt, the finished note and
   every bundle document, by `scripts/bundle-scan.py tokens`, so every run finds the same tokens: it
   reports each hit with its file, line and the span its position places it in — a captured file, an
   inventory or ledger `text` cell, an inventory row's anchor, a captured path and the heading path
   after it, a captured file's bundled name — and whether it sits in a prerequisite's file, and the run
   rules on the spans position cannot place, such as a transcription's quoted text. A hit stops the run with `BRD_PACKAGE_PROMPT_LEAK`, naming the token, where
-  it landed — a part of the prompt, the note, or a bundle document and its line — and the artifact it
+  it landed — a part of the prompt, the note, a bundle document and its line, or a document the package is built from and its line — and the artifact it
   came from. The scan stops on a model id too, which needs no plugin to read but, where it records
   what your tooling ran on, tells your customer which tooling produced the package: a grounding file
   an earlier `/prd-ground` run wrote can carry its tier line, and the stop's repair for such a model
@@ -502,7 +511,11 @@ mark on it.
   tell it from yours by the token, so where a grounding finding quotes it — in its claim, or beside
   the requirement or the path it comes from — it is put to you to rule on with the customer's other
   content below, and anywhere else the stop asks you to quote it beside that record, or to name the
-  model by it. Two exceptions. A
+  model by it. The same goes for three more names your customer's material can hold: one made of a D and a number,
+  as in *D30 retention*; <!-- docs-vocab-ok: a retention period as a customer writes it, no decision id --> a file named as one of this family's agents is, `docs/code-review.md`; and
+  `$DOCS_PATH`, `$REPOS_PATH` or `$SPECS_PATH` in their own scripts. A finding's evidence path counts as quoting
+  the first two; a variable there is this family's own, and stops the run, as does one the finding does not
+  show to be quoted from a file of theirs or searched for in their code. Two exceptions. A
   model id inside a prerequisite's package copied in is not a stop: that package is never
   rewritten, so its text reaches your customer as written whether or not it already has, and the
   run names each such hit in its final report — the bundled filename and line, *… which is never
@@ -511,25 +524,28 @@ mark on it.
   other class stops there as anywhere. And a hit inside the customer's own verbatim
   content (their captured files, and the parts of the transcription, the inventory, the coverage
   ledger and the register that quote them) or a locator naming their own files, headings and links,
-  in the positions where the bundle-packaging rules recognise one — and a model id in their naming a
+  in the positions where the bundle-packaging rules recognise one — and one of those four names in what a
   grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6` or `Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner
   cannot tell from this family's own: one after a folder of yours, such as
   `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
   exactly, one of this family's reference files, such as `references/api.json`; or, in a finding's
   evidence path, one naming none of this family's reference files or directories exactly, such as
-  `references/api-spec.md` — does not stop the run by itself;
+  `references/api-spec.md` — does not stop the run by itself, and neither does the path of a home folder;
   those rules define these sets once. In that content a section-sign reference or a decision id is the customer's own and the only fix would falsify it, so the
   hit is reported, grouped by file and token with a count, and put to the operator on one question per pass —
   ship it as the customer's own (recommended), or hold the package, which stops with
-  `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off — a model id the report shows there that
+  `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off. Where the report holds the path of a home folder, or of your specs
+  checkout, neither answer is recommended: it is most often yours, left by the conversion of your customer's document, with your login
+  name in it. The scan finds your own home folder anywhere, and another name's only where a link points to a file in it,
+  so a `/home/app` in your customer's text about their servers is no hit. A model id the report shows there that
   records what your own tooling ran on is yours, and so is such a name or path that a sentence of the
   package wrote: hold the package over it, and remove it by hand from the file it came from before the
   re-run. A command of this family's written as one — namespaced, hyphenated like `/brd-split`, or a
   one-word one a sentence of the package uses as a command, *run /specify next* — a `references/`
   path naming one of this family's reference files or directories exactly with nothing before it, or
   after one of this family's plugin folders or a version folder under one, as an installed copy lays
-  them out; the plugin's own name standing alone, a path variable of its or the id of one of its stops; the path
+  them out; the plugin's own name standing alone, a path variable of its outside what a finding quotes, or the id of one of its stops; the path
   `SPECS_PATH` holds, unless it is a single folder such as `/specs`, which a route of your customer's can equal; a bare `references/<name>.md`, an extension-less
   `references/<name>` or `references/` alone outside a finding's evidence path; and a path into one of this family's plugins still stop the run;
   any other leading-slash name, such as a `/health` route, is no hit at all; a hit an earlier ruling in the run

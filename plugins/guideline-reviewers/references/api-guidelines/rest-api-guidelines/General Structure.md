@@ -24,7 +24,7 @@ Splitting an API by audience is a *design* decision, not a deployment detail: an
 
 ## Services and APIs
 
-If a service hosts more than one API for the same audience, it **must** separate them using an _API identifier_. The API identifier **may** be omitted if the service provides only one such API. All service APIs **must** be [versioned](../rest-api-guidelines/API%20Versioning.md).
+If a service hosts more than one API for the same audience, it **must** separate them using an _API identifier_. The API identifier **may** be omitted if the service provides only one such API. Which service APIs **must** be versioned is set out in [API Versioning](../rest-api-guidelines/API%20Versioning.md#where-to-apply).
 
 Service-local URLs **should** follow this structure:
 ```
@@ -93,7 +93,7 @@ On the API gateway those two services are grouped into the namespace `storage`:
 ```
 https://api.example.com/storage/queries/v1/queries:execute
 https://api.example.com/storage/queries/v1/queries:validate
-https://api.example.com/storage/entity-model/v1/models
+https://api.example.com/storage/entity-model/v2/models
 
 https://api.example.com/storage/log-ingest/v2/logs
 https://api.example.com/storage/metric-ingest/v1/metrics
