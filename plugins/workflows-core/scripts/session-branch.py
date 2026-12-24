@@ -21,6 +21,8 @@ is asked of it is answered from what the index, or store_blob, recorded of the f
 status_records, worktree_blob, worktree_form, write_from); and two versions of such a file are never merged
 (filter_named). In a partial clone an object the clone lacks is never fetched by a read and
 never read as absent (partial, blob); a fetch made on purpose brings what the reads after it need (fetch).
+What git and its programs print is quoted without a command line the configuration had git run, since one can hold a
+password: git itself says which it ran in a call that is no read (_watched, without_commands).
 
   session-branch.py --specs <root> mode --default <name>
   session-branch.py --specs <root> sync --branch <b> --default-ref <ref>
@@ -307,61 +309,165 @@ QUOTE_CAP = 300  # characters of a git message a message of this script quotes
 _SYSTEM_ERROR = "|".join(re.escape(os.strerror(n)) for n in sorted(errno.errorcode))
 _NAMES_COMMAND = (
     re.compile(r"((?:external filter|subprocess|cannot exec) )'(.*)'()", re.DOTALL),
-    re.compile(r"(cannot (?:run|spawn|fork\(\) for) )(.*)(: (?:%s))" % _SYSTEM_ERROR, re.DOTALL),
-    re.compile(r"(cannot (?:run|spawn|fork\(\) for) )(?!.*: (?:%s))(.*)()" % _SYSTEM_ERROR, re.DOTALL),
+    re.compile(r"(cannot (?:run|spawn|fork\(\) for|start proxy) )(.*)(: (?:%s))" % _SYSTEM_ERROR, re.DOTALL),
+    re.compile(r"(cannot (?:run|spawn|fork\(\) for|start proxy) )(?!.*: (?:%s))(.*)()" % _SYSTEM_ERROR, re.DOTALL),
     re.compile(r"((?:error|fatal|warning): )(.*)( died of signal \d+)", re.DOTALL),
     re.compile(r"(waitpid for )(.*)( failed)", re.DOTALL),
     re.compile(r"(waitpid is confused \()(.*)(\))", re.DOTALL),
 )
-# The shell's own line about a command git had it run: it opens with that command, whole, over as many lines as it has.
-# Where a filter's program is missing, an older git, 2.43 among them, says nothing else that names the filter.
-_GITS = r"(?:fatal|error|warning|hint|remote): "
-_SHELL_LINE = re.compile(r"^(?!%s)(.*?): (?:line )?\d+: " % _GITS, re.MULTILINE)
-# A hook's path stands there in place of a command, and what a hook says is its author's to show.
-_HOOKS = ("applypatch-msg", "commit-msg", "post-applypatch", "post-checkout", "post-commit", "post-index-change", "post-merge",
-          "post-rewrite", "pre-applypatch", "pre-commit", "pre-merge-commit", "pre-push", "pre-rebase", "prepare-commit-msg",
-          "reference-transaction")
+_PLAIN = re.compile(r"[\w./+~-]+")  # one plain word: a program's name or its path, which holds no argument
+# What else git's own words can quote, besides a command: a URL, whose userinfo can hold any character, or an scp-like address.
+_ADDRESS = re.compile(r"[\w+.-]+://(?:.*@)?[^\s'@]*|[\w.-]+@[\w.-]+:[^\s']*", re.DOTALL)
+# Lines that open with none of git's words and can still be told from a shell's: ssh's two about a key, a push's refused ref.
+_TOLD_APART = re.compile(r"(?:\S+@\S+: )?Permission denied \([\w,-]+\)\.|Host key verification failed\.| ! \[[a-z ]+\] .*")
+_FILTER_FAILED = re.compile(r": (?:clean filter '[^']*'|smudge filter \S+) failed$")
+# Command lines that hold no secret, whole: the credential helper two forges' own clients set up, which nearly each https push
+# there runs, and git's own for the other end of a push or a fetch, whose path git prints itself.
+_NO_SECRET = re.compile(r"(?:[\w./+~-]*/)?(?:gh|glab) auth git-credential|git-(?:receive|upload)-pack '.*'", re.DOTALL)
+# The arguments git itself gives a program it starts with no shell to sign a commit: gpg's, ssh-keygen's.
+_GITS_ARGUMENTS = (["--status-fd=2", "-bsau"], ["-Y", "sign", "-n", "git"])
+# The `ran` of an inert read, which runs none of the programs the configuration named when it was built: a line that is not
+# git's own is some other program's, one named since.
+_INERT_READ = ((None, None, None),)
 
 
-def _names_command(text):
-    """Whether a line of <text> is the shell's about a command (_SHELL_LINE). Not one that opens with a hook's path, nor,
-    where nothing but git's words stands ahead of it, with one plain word or a file's path. With other lines ahead of it
-    the command may be those lines too, its last a plain word, as fi or done."""
-    for m in _SHELL_LINE.finditer(text):
-        ahead = text[:m.start()].rstrip("\n").rpartition("\n")[2]
-        alone = m.start() == 0 or re.match(_GITS, ahead)
-        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r"[\w./+-]+", m[1]) or os.path.isfile(m[1]))):
-            return True
-    return False
+def _words(line, root):
+    """The words of the command line <line> that no line may repeat: each one as it is written and as the shell reads it, and
+    each part of it a =, a :, a comma, an @ or an & ends, save its program's name, a single character, and a file of <root>
+    git put in quotes there, as for a filter's %f. None where the shell makes a word as it runs, from a $ or a backtick: any but the
+    arguments git gave the command and the user's home folder, which are no secret."""
+    if re.search(r"`|\$(?![@*0-9]|HOME\b|\{HOME\})", line):
+        return None
+    line = re.sub(r"'([^']+)'", lambda m: " " if os.path.lexists(os.path.join(root, m[1])) else m[0], line)
+    try:
+        read = shlex.split(line)
+    except ValueError:  # a quote left open
+        read = []
+    program, held = (read or line.split() or [""])[0], set()
+    for word in re.split(r"[\s'\"`;|&()<>{}\\]+", line) + read:
+        held.update((word, *(part.strip() for part in re.split(r"[=:,@&]", word))))
+    return {w for w in held if len(w) > 1 and re.search(r"\w", w) and not (w == program and _PLAIN.fullmatch(w))}
 
 
-def without_commands(text):
-    """<text>, what git printed, without the command of a filter it says failed, since a command line can hold a password:
-    of git's own messages, each of which opens with fatal:, error:, warning: or hint: at a line's start, the command one
-    names goes (_NAMES_COMMAND), over the lines it runs, save a name that is one plain word, as gpg or ssh; and what else
-    stands between two of them, or ahead of the first, goes whole, the shell's line that names the command among it. That
-    line alone says that a command is named too (_names_command)."""
+def _ran(told, root):
+    """The command lines the configuration had git run, from <told>, the events git wrote of one call: for each, (the line the
+    shell was given, which opens each message of the shell's about it, or None where git ran the program with no shell; what
+    of it is the configuration's; its _words). A program of one plain word holds nothing to hide and is left out, as is a
+    hook's file, whose words are its author's to show; a hook the configuration gives as a command line is one of them. The
+    programs a hook had its own git run are among them too. None where the events do not say."""
+    ran = []
+    try:
+        events = [json.loads(line) for line in told.decode("utf-8", "replace").split("\n") if line]
+        if not any(e["event"] == "start" for e in events):
+            return None
+        ssh = {e["argv"][0] for e in events if e.get("child_class") == "transport/ssh"}
+        for e in events:
+            if e["event"] != "child_start":
+                continue
+            argv, kind = e["argv"], e.get("child_class") or ""
+            if e["use_shell"]:
+                line = argv[0]  # git's own words around a credential helper's: the command it makes of a name, what it asks for
+                own = re.fullmatch(r"(?:git credential-)?(.*?)(?: (?:get|store|erase|capability))?", line, re.DOTALL)[1]
+            elif argv[0] == "git" or kind in ("hook", "dashed") or kind.startswith("transport/") or argv[1:3] == _GITS_ARGUMENTS[0] \
+                    or argv[1:5] == _GITS_ARGUMENTS[1] or argv[0] in ssh and argv[1:2] == ["-G"]:  # git asks an ssh for its settings first
+                continue
+            else:
+                line, own = None, shlex.join(argv)
+            if not (_PLAIN.fullmatch(own) or _NO_SECRET.fullmatch(own)):
+                ran.append((line, own, _words(own, root)))
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+    return tuple(ran)
+
+
+def _watched(run, env, root):
+    """<run>(<env>), a call of git at <root> that may run a program the configuration names; its CompletedProcess, given a
+    `ran`: what git says it ran in it (_ran), asked of git itself, from 2.22 on, by GIT_TRACE2_EVENT, which stands here for
+    the user's own target. git writes its events to a file in a folder only this user can read, gone once the call is over.
+    `ran` is None where no such file could be made or read. NESTING and BRIEF keep short what a file-system monitor git
+    starts in the call, which outlives it, goes on writing there."""
+    try:
+        folder = os.path.abspath(tempfile.mkdtemp(prefix="session-branch-"))
+    except OSError:
+        return run(env)
+    try:
+        events = os.path.join(folder, "ran")
+        r = run(dict(os.environ if env is None else env, GIT_TRACE2_EVENT=events, GIT_TRACE2_EVENT_NESTING="1", GIT_TRACE2_EVENT_BRIEF="1"))
+        with contextlib.suppress(OSError):
+            with open(events, "rb") as fh:
+                r.ran = _ran(fh.read(), root)
+        return r
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def without_commands(text, ran=None):
+    """<text>, what git and what it ran printed, without any command line the configuration has git run -- a filter's, a
+    credential helper's, an ssh command's -- since one can hold a password. No line is told by its shape: each shell words its
+    messages in its own way, and a hook's can read the same. <ran> says which command lines git ran in the call (_ran), and
+    - a line that holds one of them, whatever follows it, or repeats a word of one goes, a command of several lines with all
+      of its lines; the others, a hook's among them, stay;
+    - git's own lines, which open with fatal:, error:, warning:, hint: or remote:, stay, with '...' for a command they quote
+      (_NAMES_COMMAND), save a name that is one plain word, as gpg or ssh, and for each word of one;
+    - no line but git's own, and _TOLD_APART's, stays where git names a command that failed, where the shell made a word of one
+      as it ran, so that it is not known, and where <ran> is None: nobody said what ran. In that last case git's lines lose
+      whatever they quote that is neither one plain word nor an address, too."""
     def masked(m):
         return m[1] + (m[2] if re.fullmatch(r"[\w./+-]+", m[2]) and "filter" not in m[1] else "'...'") + m[3]
 
-    if not re.search(r"(?:clean|smudge) filter '", text) and not any(shape.search(text) for shape in _NAMES_COMMAND) \
-            and not _names_command(text):
+    def unknown(m):
+        plain = all(_PLAIN.fullmatch(x) or _ADDRESS.fullmatch(x) or x == "..." for x in m[0].split("'")[1::2])
+        return m[0] if plain or _ADDRESS.fullmatch(m[0][1:-1]) else "'...'"
+
+    text = text.replace("\0", " ")
+    for line in sorted({x for command in ran or () for x in command[:2] if x}, key=len, reverse=True):
+        text = text.replace(line, "\0")  # stands for a command line from here on
+    alone = ran is None or any(words is None for _, _, words in ran) or re.search(r"(?:clean|smudge) filter '", text) is not None \
+        or any(shape.search(text) for shape in _NAMES_COMMAND)
+    if not alone and not ran:
         return text
+    words = sorted({w for command in ran or () for w in command[2] or ()}, key=len, reverse=True)
+    repeats = re.compile(r"(?<!\w)(?:%s)(?!\w)" % "|".join(map(re.escape, words)) if words else r"(?!)")
     out = []
-    for said in re.split(r"^(?=(?:fatal|error|warning|hint): )", text, flags=re.MULTILINE)[1:]:
-        for shape in _NAMES_COMMAND:
-            said = shape.sub(masked, said)
-        out.append(said.split("\n")[0])
+    for n, said in enumerate(re.split(r"^(?=(?:fatal|error|warning|hint|remote): )", text, flags=re.MULTILINE)):
+        if n:  # git's own line, and what follows it up to the next
+            for shape in _NAMES_COMMAND:
+                said = shape.sub(masked, said)
+            if ran is None:
+                said = re.sub(r"'.*'", unknown, said, count=1, flags=re.DOTALL)
+            line, _, said = said.partition("\n")
+            opens, colon, line = line.partition(": ")
+            line = re.sub("'[^']*\0[^']*'|\0", "'...'", line)
+            if not _FILTER_FAILED.search(line):
+                line = repeats.sub("...", re.sub(r"'[^']*'", lambda m: "'...'" if repeats.search(m[0]) else m[0], line))
+            out.append(opens + colon + line)
+        out += [line for line in said.splitlines()
+                if (not alone or _TOLD_APART.fullmatch(line)) and "\0" not in line and not repeats.search(line)]
     return "\n".join(out)
 
 
-def quoted(said):
-    """<said>, what git printed (bytes or text) or git-read's reason, as a message of this script quotes it: the whole
-    text without the commands git quotes (without_commands), redacted (redact_text) and only then cut to QUOTE_CAP, so
-    no cut takes away the @ a credential is found by."""
+def said(r):
+    """What a git call <r> printed, its stderr and then its stdout, as text without the command lines git ran in it."""
+    err, out = ((x or b"").decode("utf-8", "replace") for x in (r.stderr, r.stdout))
+    return without_commands(err, getattr(r, "ran", None)) + "\n" + without_commands(out, ())
+
+
+def quoted(said, ran=None):
+    """<said>, what git printed, as a message of this script quotes it: a CompletedProcess, git's stderr with what git ran in
+    the call (its `ran`), or bytes or text with <ran>, () where no program can have spoken. The whole text without the
+    commands (without_commands), redacted (redact_text) and only then cut to QUOTE_CAP, so no cut takes away the @ a
+    credential is found by."""
+    if isinstance(said, subprocess.CompletedProcess):
+        said, ran = said.stderr, getattr(said, "ran", None)
     if isinstance(said, bytes):
         said = said.decode("utf-8", "replace")
-    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]
+    return redact_text(without_commands(said, ran)).strip()[:QUOTE_CAP]
+
+
+def _read_reason(e):
+    """git-read's reason <e>, as a message of this script quotes it. One can end with the first line git printed, and a line
+    that opens with none of git's words is another program's, one the configuration has named since the read was built."""
+    return quoted(re.sub(r"( exited \d+): (?!(?:fatal|error|warning|hint): ).*", r"\1", str(e), flags=re.DOTALL), ())
 
 
 class NotRun(Exception):
@@ -460,7 +566,7 @@ def _inert(root):
         try:
             _INERT[key] = git_read.inert(root)
         except git_read.NotRun as e:
-            raise NotRun(quoted(str(e))) from None
+            raise NotRun(_read_reason(e)) from None
     return _INERT[key]
 
 
@@ -480,6 +586,17 @@ def _command(root, args, env, settings):
         read = _inert(root)
         return git_read.argv(read, sub, *args[1:], settings=settings), {**read.env, **(env or {})}
     return ["git", "-C", root, *settings, *args], dict(os.environ, **env) if env else None
+
+
+def _called(root, args, env, full, run):
+    """<run>(<full>), the call `git <args>` at <root> as _command built it under <env>; its CompletedProcess, with the `ran`
+    without_commands reads: what git says it ran where the call may run a program (_watched); _INERT_READ for an inert read;
+    none for a plain call that only reads (_reads_only), whose words are git's own."""
+    if args[0] in READS or env and "GIT_INDEX_FILE" in env:
+        r = run(full)
+        r.ran = _INERT_READ
+        return r
+    return _watched(run, full, root) if args[0] == "ls-remote" or not _reads_only(args) else run(full)
 
 
 def fetch_note(root, args, r):
@@ -518,7 +635,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     try:
         for spelled in (("-c", "core.precomposeunicode=false"), ()) if twice else ((),):
             argv, full = _command(root, args, env, (*spelled, *settings))
-            r = subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=full)
+            r = _called(root, args, env, full, lambda e: subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e))
             _act_on_signal()  # one replay recorded while git ran is raised now that it has returned
             if r.returncode == 0 and (r.stdout or args[0] != "ls-tree"):
                 break
@@ -526,7 +643,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
         if _may_change(args, env):
             forget()
     if check and r.returncode != 0:
-        e = NotRun("git %s: %s%s" % (" ".join(args[:2]), quoted(r.stderr), fetch_note(root, args, r)))
+        e = NotRun("git %s: %s%s" % (" ".join(args[:2]), quoted(r), fetch_note(root, args, r)))
         e.result = r
         raise e
     return r
@@ -816,7 +933,7 @@ def filtered_paths(root, paths):
             for i in range(0, len(paths), 500):
                 out += git_read.filtered(read, paths[i:i + 500])
         except git_read.NotRun as e:
-            raise NotRun(quoted(str(e))) from None
+            raise NotRun(_read_reason(e)) from None
     return out
 
 
@@ -875,7 +992,7 @@ def refuse_undefined(root, paths):
         if name and name not in _inert(root).drivers:
             raise NotRun("%s: its attributes name a filter, %s, that this clone's configuration does not define, so it "
                          "would be stored as it stands; set that filter up here, as git lfs install or git-crypt unlock "
-                         "does, or take session files out of it in .gitattributes" % (path, quoted(name)))
+                         "does, or take session files out of it in .gitattributes" % (path, quoted(name, ())))
 
 
 class Filtered(NotRun):
@@ -969,7 +1086,7 @@ def status_records(root, *flags):
         try:
             listed, doubt = git_read.changes(read, untracked="all")
         except git_read.NotRun as e:
-            raise NotRun(quoted(str(e))) from None
+            raise NotRun(_read_reason(e)) from None
         return [Status("%s %s" % (xy, paths[0]), xy, paths[0], paths[1] if len(paths) > 1 else None,
                        not paths[0] or len(xy) != 2 or xy.strip(" ") == "" or any(c not in " MTADRCU?!" for c in xy),
                        paths[0] in doubt) for xy, paths in listed]
@@ -1182,14 +1299,15 @@ def store_blob(root, path):
         scratch = os.path.join(td, "index")
         if os.path.exists(index):
             shutil.copy2(index, scratch)
-        r = subprocess.run(git_read.argv(read, "add", "-f", "--", spec, settings=("-c", "core.quotePath=false", *_WHOLE_INDEX)),
-                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           env=dict(env, GIT_INDEX_FILE=scratch))
+        argv = git_read.argv(read, "add", "-f", "--", spec, settings=("-c", "core.quotePath=false", *_WHOLE_INDEX))
+        r = _watched(lambda env: subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env),
+                     dict(env, GIT_INDEX_FILE=scratch), root)
         _act_on_signal()
         if r.returncode != 0:
-            said = [line for line in without_commands(r.stderr.decode("utf-8", "replace")).splitlines() if line.startswith("fatal: ")]
+            said = [line for line in without_commands(r.stderr.decode("utf-8", "replace"), getattr(r, "ran", None)).splitlines()
+                    if line.startswith("fatal: ")]
             raise NotRun("%s: git add, which runs the filter that applies to it, could not store it: %s"
-                         % (path, quoted(said[-1]) if said else "exit %d" % r.returncode))
+                         % (path, quoted(said[-1], ()) if said else "exit %d" % r.returncode))
         entries = nul_list(git(root, "ls-files", "-s", "-z", "--", spec, env={"GIT_INDEX_FILE": scratch}))
     fields = entries[0].split("\t", 1)[0].split() if len(entries) == 1 else []
     if len(fields) != 3 or fields[2] != "0" or _bytes_of(root, path) != data:
@@ -1553,7 +1671,7 @@ def union_lines(root, path, base, ours, theirs):
                 fh.write(data)
         r = git(root, "merge-file", "-p", "--union", *names, check=False)
         if r.returncode < 0 or r.returncode > 127:
-            raise NotRun("merge-file %s: %s" % (path, quoted(r.stderr)))
+            raise NotRun("merge-file %s: %s" % (path, quoted(r)))
         return r.stdout
 
 
@@ -1806,7 +1924,7 @@ def sync(root, branch, default_ref):
                 check=False)
         out = nul_list(r)
         if r.returncode not in (0, 1) or not out:
-            raise NotRun("merge-tree: %s%s" % (quoted(r.stderr), fetch_note(root, ("merge-tree",), r)))
+            raise NotRun("merge-tree: %s%s" % (quoted(r), fetch_note(root, ("merge-tree",), r)))
         tree, refused = settle_merge(root, out[0], tip, c, out[1:] if r.returncode == 1 else [])
         if refused:  # no merge commit for this source; the next run tries again
             result["conflict"] = sorted(set(result["conflict"]) | set(refused))
@@ -2270,7 +2388,7 @@ def replay_commits(root, onto, commits, register_rebuild):
                     tip, c, check=False, settings=("-c", "core.attributesFile=" + block))
             out = nul_list(r)
             if r.returncode not in (0, 1) or not out:
-                raise NotRun("merge-tree: %s%s" % (quoted(r.stderr), fetch_note(root, ("merge-tree",), r)))
+                raise NotRun("merge-tree: %s%s" % (quoted(r), fetch_note(root, ("merge-tree",), r)))
             tree, conflicted = out[0], set(out[1:]) if r.returncode == 1 else set()
             ours, theirs = changed(p, tip), changed(p, c)
             both = sorted(ours & theirs)
@@ -2715,8 +2833,13 @@ def git_bounded(root, seconds, *args, bring=False, settings=()):
     started, and one recorded before git starts raises NotRun with git never started. One that comes as
     git exits by itself, before the loop looks again, is left recorded and git's own result returned:
     the call has run to its end, and a push that landed is never reported as not pushed. Returns a
-    CompletedProcess, its returncode 124 where the cap ended git."""
+    CompletedProcess, its returncode 124 where the cap ended git, with a `ran` as git()'s has one (_called)."""
     cmd, env = _bringing(root, args) if bring else _command(root, args, None, settings)
+    return _called(root, args, None, env, lambda e: _bounded(cmd, e, seconds, args))
+
+
+def _bounded(cmd, env, seconds, args):
+    """git_bounded's wait on <cmd>, its `git <args>`, under <env>."""
     mine = {}
     for s in _SIGNALS:
         try:
@@ -2866,7 +2989,7 @@ def _undo_partial(root, old, tip):
             r = git(root, "restore", "--source=" + old, "--worktree", "--ignore-skip-worktree-bits", "--",
                     ":(literal)" + path, check=False)
             if r.returncode != 0:
-                raise NotRun(quoted(r.stderr))
+                raise NotRun(quoted(r))
             # Many a git, Debian's and Ubuntu's among them, compares times by whole seconds: a file put back within the
             # second of the one its index entry records, with that one's size and inode, passes for it, and the refresh
             # that follows leaves the entry its old times, by which _stat_equal calls the file changed. Two seconds
@@ -3098,7 +3221,7 @@ def _porcelain_line(out, ref):
     for line in out.decode("utf-8", "surrogateescape").split("\n"):
         fields = line.split("\t")
         if len(fields) >= 3 and fields[1].rpartition(":")[2] == ref:
-            return "\t".join(fields[:2] + [quoted("\t".join(fields[2:]))])
+            return "\t".join(fields[:2] + [quoted("\t".join(fields[2:]), ())])
     return None
 
 
@@ -3240,7 +3363,7 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                 with _signals_held():  # a configuration write: a git killed midway leaves config.lock
                     r = git(root, "branch", "--set-upstream-to=origin/" + branch, branch, check=False)
                     if r.returncode != 0:
-                        lines = quoted(r.stderr).splitlines()
+                        lines = quoted(r).splitlines()
                         result["upstream_error"] = lines[0] if lines else "git branch exited %d" % r.returncode
             result["moves"] = _moves(recorded)
         except Exception as e:

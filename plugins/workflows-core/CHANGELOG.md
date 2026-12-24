@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.134.4] — 2026-12-24
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: the command line of a program your git configuration names, which can hold a password, is no longer printed or kept where that program fails.** Affected, from 1.25.0 on: anyone with a secret in such a command line, a filter's (`filter.<name>.clean`, `smudge` or `process`), a credential helper's, `core.sshCommand`, a file-system monitor's or the command that names a signing key. 1.134.0 and 1.134.3 said that this was closed for filters. It was not on a Mac, where a run still showed the whole line of a `filter.<name>.process` whose program does not start; nor, on any system, for the other programs. **What to do**: update. Where a run has shown you such a line, change that password, since the session's transcript holds it, and have the command read it from a file.
+- The scripts no longer tell a shell's message by how it is worded, which differs from shell to shell. They ask git which commands it ran (`GIT_TRACE2_EVENT`, for the calls that write or reach origin) and leave out each line that holds one of them or repeats a word of one. What a hook of yours says is still shown, with three exceptions: a line that repeats a word of such a command; every line of a hook where that command holds a variable of the shell's, since its words are then not known; and every line where git does not say what it ran, as before git 2.22 or with no temporary folder to write to. Where you send git's own trace events somewhere, these calls' events do not arrive there.
+
 ## [1.134.3] — 2026-12-24
 
 Known defects, batch K1, on its own; nothing breaks where one side lags.

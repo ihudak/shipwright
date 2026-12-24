@@ -31272,47 +31272,180 @@ exit 3
         check(got.get("unsettled") == [] and got.get("paths") == [fu, log], "i_filter_later: a store no commit followed hides the branch's version (%r)" % got)
         marked()
 
-        # what a filter's command line holds is not printed, over how many lines it runs
-        for key, command in (("clean", "no-such-program -pass pass:hunter2"), ("clean", "no-such-program 'a' -pass pass:hunter2 \\\n -k 'hunter2'"),
-                             ("process", "no-such-program -pass pass:hunter2")):
-            c.git("config", "filter.up." + key, command)
-            c.write(fu, "- [ ] one\n- [ ] %s\n" % key)
-            for call in (lambda: sb.commit(c.path, "session/aa", "origin/main", "m"), lambda: sb.store_blob(c.path, fu)):
-                said = went(call)
-                check("hunter2" not in repr(said) and any(words in said.get("stopped", "") for words in (
-                          "clean filter 'up' failed", "the remote end hung up unexpectedly")),  # an older git, 2.43 among them
-                      "i_filter_command: a filter's command line is printed (%r)" % said)
-            r = subprocess.run(["git", "-C", c.path, "-c", "filter.up.required=true", "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True) + _first_line(r) + sb.quoted(r.stderr),
-                  "i_filter_command_quoted: (%r, %r)" % (r.stderr, _first_line(r)))
+        # what a filter's command line holds is not printed, whatever shell /bin/sh is, however the program fails and over how
+        # many lines the command runs: by a run's own calls, and where git was run with nothing said of what it ran
+        noexec = os.path.join(base, "noexec")
+        with open(noexec, "w", encoding="utf-8") as fh:
+            fh.write("x\n")
+        ways = {"missing": "no-such-program -pass pass:hunter2", "lines": "no-such-program 'a' -pass pass:hunter2 \\\n -k 'hunter2'",
+                "no path": "/no/such/enc -pass pass:hunter2", "not executable": noexec + " -pass pass:hunter2",
+                "a directory": base + " -pass pass:hunter2", "a quote left open": "enc -pass 'pass:hunter2",
+                "a syntax error": "enc -pass pass:hunter2 | | x", "a block left open": "if true; then enc -k hunter2",
+                "a block": "if true\nthen no-such-program -k 'hunter2'\nfi", "colons and digits": "no-such-program -k 'a: 1: hunter2: line 3: x'",
+                "a line like git's": "no-such-program -k 'a\nfatal: hunter2'"}
+        for key in ("clean", "process"):
+            for how, command in ways.items():
+                c.git("config", "filter.up." + key, command)
+                c.write(fu, "- [ ] one\n- [ ] %s %s\n" % (key, how))
+                for call in (*((lambda: sb.commit(c.path, "session/aa", "origin/main", "m"),) if how in ("missing", "lines") else ()),
+                             lambda: sb.store_blob(c.path, fu)):
+                    said = went(call)
+                    check("hunter2" not in repr(said) and any(words in said.get("stopped", "") for words in (
+                              "clean filter 'up' failed", "the remote end hung up unexpectedly")),  # what git says of a process
+                          "i_filter_command: a filter's command line is printed (%s, %s: %r)" % (key, how, said))
+                r = sb.git(c.path, "add", "--", fu, check=False, settings=("-c", "filter.up.required=true"))
+                got = _first_line(r, error=True) + _first_line(r) + sb.quoted(r) + sb.said(r)
+                check(b"hunter2" in r.stderr and "hunter2" not in got and ("failed" in got or "hung up" in got),
+                      "i_filter_command_told: %s, %s (%r, %r)" % (key, how, r.stderr, got))
+                if "like git's" not in how:  # nobody can tell that one where nothing says what ran
+                    r = subprocess.run(["git", "-C", c.path, "-c", "filter.up.required=true", "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    got = _first_line(r, error=True) + _first_line(r) + sb.quoted(r) + sb.quoted(r.stderr) + sb.said(r)
+                    check(b"hunter2" in r.stderr and "hunter2" not in got, "i_filter_command_quoted: %s, %s (%r, %r)" % (key, how, r.stderr, got))
+            c.git("config", "--unset", "filter.up." + key)
+
+        # nor by a read built before the configuration named the filter, which runs it
+        for call in (lambda: sb.status_records(c.path), lambda: sb.git(c.path, "status")):
+            c.write(fu, "- [ ] one\n")
+            c.git("config", "filter.up.clean", "cat")
+            c.git("add", "--", fu)
+            sb.forget()
+            sb._inert(c.path)
+            c.git("config", "filter.up.process", "no-such-program -pass pass:hunter2")
+            c.write(fu, "- [ ] two\n")
+            said = went(call)
+            check(isinstance(said, dict) and "git status" in said["stopped"] and "hunter2" not in repr(said), "i_filter_command_read: %r" % said)
+            c.git("config", "--unset", "filter.up.process")
 
         # nor where a signal ended the filter, which git says in another message, alone or beside those; the number stays
         for key in ("clean", "process"):
-            for command in ("kill -9 $$; : --pass=hunter2", "exec 0<&-; kill -13 $$\n: --pass=hunter2"):
+            for command in ("kill -9 $$; : --pass=hunter2", "exec 0<&-; kill -13 $$\n: --pass=hunter2", "sh -c 'kill -9 $$; : hunter2'; exit 3"):
                 up, origin, c = covered("filter-killed-%s-%d" % (key, len(command)))
                 c.git("config", "--unset", "filter.up.clean")
                 c.git("config", "filter.up." + key, command)
                 c.write(fu, "- [ ] one\n" * 5000)
-                r = subprocess.run(["git", "-C", c.path, "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                said = sb.quoted(r.stderr) + repr(went(lambda: sb.store_blob(c.path, fu)))
+                r = sb.git(c.path, "add", "--", fu, check=False)
+                said = sb.quoted(r) + sb.quoted(r.stderr) + _first_line(r) + repr(went(lambda: sb.store_blob(c.path, fu)))
                 check("hunter2" not in said, "i_filter_killed: a filter's command line is printed (%r, %r)" % (r.stderr[-400:], said))
-        for text, want in (("error: enc -k x died of signal 9\n", "error: '...' died of signal 9"),
-                           ("error: cannot run enc -k x: No such file or directory\n", "error: cannot run '...': No such file or directory"),
-                           ("fatal: cannot exec 'enc -k x': Permission denied\n", "fatal: cannot exec '...': Permission denied"),
-                           ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", "error: cannot fork() for '...': Cannot allocate memory"),
-                           ("error: cannot spawn enc -k x\n", "error: cannot spawn '...'"), ("error: waitpid for enc -k x failed: No child processes\n",
-                           "error: waitpid for '...' failed: No child processes"), ("error: cannot run gpg: No such file or directory\nfatal: no\n",
-                           "error: cannot run gpg: No such file or directory\nfatal: no"), ("a: b\nfatal: none of these\n", "a: b\nfatal: none of these"),
-                           # the shell's own line, bash's and dash's, ahead of git's words or alone, over two lines; a hook's stays
-                           ("enc -k x: line 1: enc: command not found\nfatal: the remote end hung up unexpectedly\n",
-                            "fatal: the remote end hung up unexpectedly"), ("enc -k x: 1: enc: not found\n", ""),
-                           ("exit 1\n: enc -k x: line 2: enc: command not found\nfatal: no\n", "fatal: no"),
-                           ("if x; then enc -k x\nfi: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
-                           ("enc -k x\n: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
-                           ("fatal: a\nk=x\n/bin/enc: 2: enc: not found\nfatal: b\n", "fatal: a\nfatal: b"),
-                           ("Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n",) * 2,
-                           (me + ": 3: x\n",) * 2):
-            check(sb.quoted(text) == want.strip(), "i_filter_killed_words: %r, not %r" % (sb.quoted(text), want))
+
+        def told(*started, start=True):
+            """git's events of a call that ran <started>, each a command line for the shell or a child's own fields, as sb._ran reads them."""
+            events = [{"event": "start"}] if start else []
+            events += [{"event": "child_start", "child_class": "?", "use_shell": True, "argv": [x]} if isinstance(x, str) else
+                       {"event": "child_start", "child_class": "?", "use_shell": False, **x} for x in started]
+            return sb._ran("".join(json.dumps(e) + "\n" for e in events).encode("utf-8"), c.path)
+
+        # each shell of this machine, given a command as git gives it: its messages, among a hook's and git's own
+        hook_says = "Running lint\npre-commit: not today\n.git/hooks/pre-commit: eslint: command not found\n"
+        gits = "fatal: the remote end hung up unexpectedly"
+        shells = {path: options for name, *options in (("sh",), ("bash", "--posix"), ("dash",), ("zsh", "--emulate", "sh"), ("ksh",), ("mksh",), ("yash",),
+                                                       ("busybox", "sh")) for path in (shutil.which(name), "/bin/" + name) if path and os.path.exists(path)}
+        for path, options in shells.items():
+            for how, command in {**ways, "traced": "set -x; no-such-program -k hunter2", "a child killed": "sh -c 'kill -9 $$; : hunter2'; exit 3",
+                                 "a file to read": ": -k hunter2 < /no/such"}.items():
+                for more in ([], ["get"]):
+                    r = subprocess.run([path, *options, "-c", command + (' "$@"' if more else ""), command, *more], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    text = hook_says + r.stderr.decode("utf-8", "replace") + gits
+                    got, untold = sb.without_commands(text, told(command)), sb.without_commands(text)
+                    if "$" in command:  # a word the shell makes: what is a hook's cannot be told
+                        check(got == gits, "i_filter_shells_made: %s, %s (%r, %r)" % (path, how, text, got))
+                    else:
+                        check("hunter2" not in got and got.startswith(hook_says) and got.endswith("\n" + gits),
+                              "i_filter_shells: %s, %s (%r, %r)" % (path, how, text, got))
+                    if "like git's" not in how:
+                        check(untold == gits, "i_filter_shells_untold: %s, %s (%r, %r)" % (path, how, text, untold))
+
+        # what a shell this machine lacks says, by its own text, and git's messages that quote a command; with what git ran
+        enc = "enc -k 'a: 2: hunter2'"
+        for text, ran, want in (
+                ("error: enc -k x died of signal 9\n", None, "error: '...' died of signal 9"),
+                ("error: cannot run enc -k x: No such file or directory\n", None, "error: cannot run '...': No such file or directory"),
+                ("fatal: cannot exec 'enc -k x': Permission denied\n", None, "fatal: cannot exec '...': Permission denied"),
+                ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", None, "error: cannot fork() for '...': Cannot allocate memory"),
+                ("error: cannot spawn enc -k x\n", None, "error: cannot spawn '...'"),
+                ("error: waitpid for enc -k x failed: No child processes\n", None, "error: waitpid for '...' failed: No child processes"),
+                ("error: cannot run gpg: No such file or directory\nfatal: no\n",) + (None, "error: cannot run gpg: No such file or directory\nfatal: no"),
+                *((text, ran, want) for ran in (None, told(enc)) for text, want in (
+                    (enc + ": line 1: enc: not found\n" + gits, gits), (enc + ": enc: not found\n" + gits, gits),  # busybox ash, with and without the line
+                    (enc + ": 1: enc: not found\n" + gits, gits), (enc + "[1]: enc: inaccessible or not found\n" + gits, gits),  # dash, mksh
+                    (enc + ": line 0: syntax error: unterminated quoted string\n", ""),
+                    ("sh:1: parse error near `hunter2'\n" + gits, gits), ("+ enc -k 'a: 2: hunter2'\n" + gits, gits),  # zsh, any shell's trace
+                    ("enc: bad key: hunter2\n" + gits, gits),  # the program's own words, naming what it was given
+                    ("fatal: credential helper '!%s' told us to quit\n" % enc, "fatal: credential helper '...' told us to quit"),
+                    ("fatal: no\nenc -k 'a: 2: hunter2': enc: not found\nerror: b\n", "fatal: no\nerror: b"),
+                    ("git@example.invalid: Permission denied (publickey).\nfatal: no\n",) * 2, ("Host key verification failed.\nfatal: no\n",) * 2,
+                    (" ! [remote rejected] main -> main (no)\nerror: no\n",) * 2,
+                    ("fatal: unable to access 'https://example.invalid/x.git/': no\n",) * 2, ("fatal: bad revision 'main'\n",) * 2)),
+                ("lint: 3 errors\nfatal: a\n", None, "fatal: a"), ("fatal: path 'a b.md' is none\n", None, "fatal: path '...' is none"),
+                *((text, ran, text) for ran in ((), told(), told("enc -k hunter2")) for text in (
+                    "a: b\nfatal: none of these\n", "Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n", me + ": 3: x\n",
+                    "fatal: path 'a b.md' is none\n")),
+                ("line 2: hunter2 is what a hook says\n", (), "line 2: hunter2 is what a hook says"),
+                ("enc x: 1: enc: not found\nlint: 3 errors\nfatal: a\n", told("enc x"), "lint: 3 errors\nfatal: a"),
+                ("enc: a word of its own\nerror: external filter 'enc' failed 1\n", told("enc"), "error: external filter '...' failed 1"),
+                ("warning: gpg.ssh.defaultKeyCommand failed: no key for hunter2\n", told(enc), "warning: gpg.ssh.defaultKeyCommand failed: no key for ..."),
+                ("fatal: a.md: clean filter 'up' failed\n", told("git-enc clean -- %f"), "fatal: a.md: clean filter 'up' failed"),
+                ("%s: 1: not clean\nlint: %s\n" % (fu, fu), told("git-enc clean '%s'" % fu), "lint: " + fu)):  # the name git gave it is no secret
+            got = sb.quoted(text, ran)
+            check(got == want.strip(), "i_filter_killed_words: %r, not %r, of %r with %r" % (got, want, text, ran))
+
+        # what of git's events counts: each command line but a plain name, a hook's file, git itself and the arguments git gives
+        for started, want in ((("enc",), ()), (("/a/enc",), ()), (("git credential-store get",), ()), (("/a/gh auth git-credential get",), ()),
+                              (("git-receive-pack '/a/b c.git'",), ()),
+                              (({"argv": ["git", "gc"]}, {"argv": [".git/hooks/pre-push", "origin", "x"], "child_class": "hook"}), ()),
+                              (({"argv": ["ssh", "git@h", "git-receive-pack 'x'"], "child_class": "transport/ssh"}, {"argv": ["gpg", "--status-fd=2", "-bsau", "me"]}), ()),
+                              (("enc -k 7 get",), {"-k"}), (("git credential-cache --timeout=77 get",), {"--timeout=77", "--timeout", "77"}),
+                              (({"argv": ["enc", "-k", "hunter2"]},), {"-k", "hunter2"}), (("K=hunter2 enc",), {"K=hunter2", "hunter2", "enc"}),
+                              (("enc 'me:hunter2@h&7'",), {"me:hunter2@h&7", "me", "hunter2", "me:hunter2@h"}),
+                              (({"argv": ["lint -k hunter2"], "use_shell": True, "child_class": "hook"},), {"-k", "hunter2"}),
+                              (("enc 'ab'\"cd\"",), {"ab", "cd", "abcd"}), (("enc -k $K",), None), (("enc -k `k`",), None), (("enc -k ${HOMES}",), None),
+                              (("$HOME/enc -k 77 \"$@\" ${HOME}/x",), {"$HOME/enc", "-k", "77", "${HOME}/x", "HOME", "/x"}),
+                              (({"argv": ["enc", "-G", "hunter2"]},), {"-G", "hunter2"}),
+                              (({"argv": ["enc", "-G", "git@h"]}, {"argv": ["enc", "git@h", "git-upload-pack 'x'"], "child_class": "transport/ssh"}), ())):
+            got = told(*started)
+            check(got == want if want == () else got and got[0][2] == want, "i_command_events: %r of %r" % (got, started))
+        check(told("enc -k x", start=False) is None and told({"argv": None}) is None and sb._ran(b"{", c.path) is None and sb._ran(b"", c.path) is None,
+              "i_command_events: events that do not say what ran are read as saying that nothing did")
+
+        # a hook's words stay beside a command that fails in the same call, and where git does not say what ran they go
+        up, origin, c = covered("filter-hook")
+        hook(os.path.join(c.path, ".git", "hooks", "pre-commit"), "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n")
+        kept = tempfile.tempdir
+        for n, (monitor, shown) in enumerate(((None, True), ("no-such-monitor -k 'pass: hunter2'", True), ("no-such-monitor \\\n -k hunter2", True),
+                                              ("no-such-monitor -k \"$KEY\" hunter2", False), ("no-such-monitor -k hunter2", None))):
+            c.git("config", *(("--unset-all", "core.fsmonitor") if monitor is None else ("core.fsmonitor", monitor)))
+            folder = os.path.join(base, "trace-%d" % n)
+            if shown is not None:  # else no folder for git's events can be made
+                os.mkdir(folder)
+            tempfile.tempdir = folder
+            try:
+                r = sb.git(c.path, "commit", "--allow-empty", "-m", "x", check=False)
+            finally:
+                tempfile.tempdir = kept
+            got = [sb.quoted(r), sb.said(r), "\n".join([_first_line(r)])]
+            check((b"hunter2" in r.stderr) == (monitor is not None) and b"lint: 3 errors" in r.stderr and "hunter2" not in repr(got),
+                  "i_command_hook: a monitor's command line is printed (%r, %r)" % (r.stderr, got))
+            check(all(("lint: 3 errors" in x) == bool(shown) for x in got) and ("12: a: b" in got[0] and "no-such-lint" in got[0]) == bool(shown),
+                  "i_command_hook_says: with %r (%r, %r)" % (monitor, r.stderr, got))
+            check(shown is None or os.listdir(folder) == [], "i_command_events_gone: %r" % (shown is None or os.listdir(folder)))
+        c.git("config", "--unset-all", "core.fsmonitor")
+        os.unlink(os.path.join(c.path, ".git", "hooks", "pre-commit"))
+        c.git("config", "hook.lint.event", "pre-commit")
+        c.git("config", "hook.lint.command", "no-such-lint -k hunter2")  # git runs one from 2.54 on
+        got = sb.said(sb.git(c.path, "commit", "--allow-empty", "-m", "x", check=False))
+        check("hunter2" not in got, "i_command_hook_line: %r" % got)
+
+        # the handoff's push, over an ssh command of the user's: no command line for a refusal, and ssh's own words for one
+        gate, says = _load_module("specs_git_handoff"), os.path.join(base, "says.sh")
+        hook(says, "echo 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n")
+        c.git("config", "remote.origin.url", "ssh://git@example.invalid/x")
+        ctx = types.SimpleNamespace(host=_handoff_host(), sb=sb, lines=_flow()[1], root=c.path, default="main", lazy=None)
+        for command, want in ((noexec + " -k 'a: hunter2'", ("failed", "fatal: Could not read from remote repository.")),
+                              (says + " -k 'a: hunter2'", ("refused", "git@example.invalid: Permission denied (publickey).")),
+                              (says + " -k \"$KEY\" hunter2", ("refused", "git@example.invalid: Permission denied (publickey)."))):
+            c.git("config", "core.sshCommand", command)
+            got = gate._ha_push(ctx, "main")
+            check(got == want, "i_command_push: %r, not %r" % (got, want))
 
         # a local commit origin refused, over a filtered file: on the branch, and its remedy is safe to run
         up, origin, c = covered("filter-stranded")

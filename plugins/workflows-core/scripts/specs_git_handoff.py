@@ -2799,7 +2799,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     """§2.5's push as the script runs it: a fetch of <default>, capped at FETCH_CAP, its exit and output never read --
     origin's <default> may have moved since the run's last fetch, and git, holding none of the commits origin names, would
     then send the whole history -- and push -u origin <branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
-    found it, its output read only through redact_text and its exit status the outcome -- (pushed, None) on 0;
+    found it, its output read only through sb.said and redact_text and its exit status the outcome -- (pushed, None) on 0;
     (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
     -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing more is fetched, or
@@ -2837,8 +2837,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         return "pushed", None
     if p.returncode == 124:
         return "failed", lines.T["text.push-capped"]
-    said = [x.strip() for x in host.redact_text(b"\n".join((p.stderr or b"", p.stdout or b"")).decode(
-        "utf-8", "replace")).splitlines() if x.strip()]
+    said = [x.strip() for x in host.redact_text(sb.said(p)).splitlines() if x.strip()]
     access = next((x for x in said if _ACCESS.search(x)), None)
     if access is not None:
         return "refused", access

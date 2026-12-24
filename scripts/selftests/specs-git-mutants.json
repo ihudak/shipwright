@@ -627,8 +627,8 @@
     "id": "redact_url_first_line",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "             for line in redact_text(sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"))).splitlines() if line.strip()]",
-    "new": "             for line in sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if line.strip()]",
+    "old": "             for line in redact_text(sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"), ran)).splitlines() if line.strip()]",
+    "new": "             for line in sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"), ran).splitlines() if line.strip()]",
     "fails": "redact-url: git's first error line comes back redacted"
   },
   {
@@ -3779,7 +3779,7 @@
     "id": "quote_git_unredacted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r.stderr), fetch_note(root, args, r)))",
+    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r), fetch_note(root, args, r)))",
     "new": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300], fetch_note(root, args, r)))",
     "fails": "i_quote_branch_merged_plain:"
   },
@@ -3787,15 +3787,15 @@
     "id": "quote_cut_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
-    "new": "    return redact_text(without_commands(said).strip()[:QUOTE_CAP])",
+    "old": "    return redact_text(without_commands(said, ran)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(without_commands(said, ran).strip()[:QUOTE_CAP])",
     "fails": "i_quote_branch_merged_long:"
   },
   {
     "id": "quote_porcelain_raw",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            return \"\\t\".join(fields[:2] + [quoted(\"\\t\".join(fields[2:]))])",
+    "old": "            return \"\\t\".join(fields[:2] + [quoted(\"\\t\".join(fields[2:]), ())])",
     "new": "            return line",
     "fails": "i_quote_replay_push_plain:"
   },
@@ -4131,8 +4131,8 @@
     "id": "i_filter_plain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        r = subprocess.run(git_read.argv(read, \"add\", \"-f\", \"--\", spec, settings=(\"-c\", \"core.quotePath=false\", *_WHOLE_INDEX)),",
-    "new": "        r = subprocess.run([\"git\", \"-C\", root, \"add\", \"-f\", \"--\", spec],",
+    "old": "        argv = git_read.argv(read, \"add\", \"-f\", \"--\", spec, settings=(\"-c\", \"core.quotePath=false\", *_WHOLE_INDEX))",
+    "new": "        argv = [\"git\", \"-C\", root, \"add\", \"-f\", \"--\", spec]",
     "fails": "i_filter_only:"
   },
   {
@@ -4331,15 +4331,15 @@
     "id": "i_filter_command",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if not re.search(r\"(?:clean|smudge) filter '\", text) and not any(shape.search(text) for shape in _NAMES_COMMAND) \\",
-    "new": "    if True or False \\",
-    "fails": "i_filter_command_quoted:"
+    "old": "    alone = ran is None or any(words is None for _, _, words in ran) or re.search(r\"(?:clean|smudge) filter '\", text) is not None \\",
+    "new": "    alone = ran is not None and any(words is None for _, _, words in ran) or re.search(r\"(?:clean|smudge) filter '\", text) is not None \\",
+    "fails": "i_filter_shells_untold:"
   },
   {
     "id": "i_filter_command_git",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(without_commands(said)).strip()[:QUOTE_CAP]",
+    "old": "    return redact_text(without_commands(said, ran)).strip()[:QUOTE_CAP]",
     "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
     "fails": "i_filter_command_quoted:"
   },
@@ -4488,27 +4488,147 @@
     "fails": "owner-repo: https://usr7:FAKE#0000@git.example.com/acme/docs.git's"
   },
   {
-    "id": "i_filter_shell_line",
+    "id": "i_command_made",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            and not _names_command(text):",
-    "new": "            and True:",
-    "fails": "i_filter_killed_words:"
+    "old": "    if re.search(r\"`|\\$(?![@*0-9]|HOME\\b|\\{HOME\\})\", line):",
+    "new": "    if False:",
+    "fails": "i_filter_shells_made:"
   },
   {
-    "id": "i_filter_shell_line_hook",
+    "id": "i_command_named",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
-    "new": "        if not (alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
-    "fails": "i_filter_killed_words:"
+    "old": "        or any(shape.search(text) for shape in _NAMES_COMMAND)",
+    "new": "        or False",
+    "fails": "i_filter_killed_words: 'enc: a word of its own"
   },
   {
-    "id": "i_filter_shell_line_ahead",
+    "id": "i_command_whole",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        alone = m.start() == 0 or re.match(_GITS, ahead)",
-    "new": "        alone = True",
-    "fails": "i_filter_killed_words:"
+    "old": "        text = text.replace(line, \"\\0\")  # stands for a command line from here on",
+    "new": "        pass",
+    "fails": "i_filter_killed_words: 'enc x: 1"
+  },
+  {
+    "id": "i_command_repeats",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if (not alone or _TOLD_APART.fullmatch(line)) and \"\\0\" not in line and not repeats.search(line)]",
+    "new": "                if (not alone or _TOLD_APART.fullmatch(line)) and \"\\0\" not in line]",
+    "fails": "i_filter_killed_words: \"sh:1: parse error"
+  },
+  {
+    "id": "i_command_told_apart",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if (not alone or _TOLD_APART.fullmatch(line)) and \"\\0\" not in line and not repeats.search(line)]",
+    "new": "                if not alone and \"\\0\" not in line and not repeats.search(line)]",
+    "fails": "i_filter_killed_words: 'fatal: no', not 'git@example.invalid"
+  },
+  {
+    "id": "i_command_in_gits_line",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                line = repeats.sub(\"...\", re.sub(r\"'[^']*'\", lambda m: \"'...'\" if repeats.search(m[0]) else m[0], line))",
+    "new": "                pass",
+    "fails": "i_filter_killed_words: 'warning: gpg.ssh.defaultKeyCommand failed: no key for hunter2'"
+  },
+  {
+    "id": "i_command_gits_prefix",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            opens, colon, line = line.partition(\": \")",
+    "new": "            opens = colon = \"\"",
+    "fails": "i_filter_command:"
+  },
+  {
+    "id": "i_command_filter_failed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if not _FILTER_FAILED.search(line):",
+    "new": "            if True:",
+    "fails": "i_filter_killed_words: \"fatal: a.md: ... filter"
+  },
+  {
+    "id": "i_command_unknown_quote",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                said = re.sub(r\"'.*'\", unknown, said, count=1, flags=re.DOTALL)",
+    "new": "                pass",
+    "fails": "i_filter_killed_words: \"fatal: path 'a b.md' is none\""
+  },
+  {
+    "id": "i_command_path",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    line = re.sub(r\"'([^']+)'\", lambda m: \" \" if os.path.lexists(os.path.join(root, m[1])) else m[0], line)",
+    "new": "    line = line + \"\"",
+    "fails": "i_filter_killed_words: '', not 'lint:"
+  },
+  {
+    "id": "i_command_no_events",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not any(e[\"event\"] == \"start\" for e in events):",
+    "new": "        if False:",
+    "fails": "i_command_events: events that do not say"
+  },
+  {
+    "id": "i_command_hooks_file",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            elif argv[0] == \"git\" or kind in (\"hook\", \"dashed\") or kind.startswith(\"transport/\") or argv[1:3] == _GITS_ARGUMENTS[0] \\",
+    "new": "            elif argv[0] == \"git\" or kind in (\"dashed\",) or kind.startswith(\"transport/\") or argv[1:3] == _GITS_ARGUMENTS[0] \\",
+    "fails": "i_command_events: ("
+  },
+  {
+    "id": "i_command_read",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        r.ran = _INERT_READ",
+    "new": "        r.ran = ()",
+    "fails": "i_filter_command_read:"
+  },
+  {
+    "id": "i_command_read_reason",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return quoted(re.sub(r\"( exited \\d+): (?!(?:fatal|error|warning|hint): ).*\", r\"\\1\", str(e), flags=re.DOTALL), ())",
+    "new": "    return quoted(str(e), ())",
+    "fails": "i_filter_command_read:"
+  },
+  {
+    "id": "i_command_events_kept",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        shutil.rmtree(folder, ignore_errors=True)",
+    "new": "        pass",
+    "fails": "i_command_events_gone:"
+  },
+  {
+    "id": "i_command_unwatched",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                r.ran = _ran(fh.read(), root)",
+    "new": "                pass",
+    "fails": "i_command_hook_says:"
+  },
+  {
+    "id": "i_command_first_line",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    found = [line.strip() for stream, ran in ((r.stderr, getattr(r, \"ran\", None)), (r.stdout, ()))",
+    "new": "    found = [line.strip() for stream, ran in ((r.stderr, ()), (r.stdout, ()))",
+    "fails": "i_filter_command_quoted:"
+  },
+  {
+    "id": "i_command_push",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    said = [x.strip() for x in host.redact_text(sb.said(p)).splitlines() if x.strip()]",
+    "new": "    said = [x.strip() for x in host.redact_text((p.stderr or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if x.strip()]",
+    "fails": "i_command_push:"
   }
 ]
