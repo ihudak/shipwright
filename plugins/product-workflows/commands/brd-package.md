@@ -1010,9 +1010,38 @@ mechanically by the field rather than by reading — which is the whole point of
 ## Phase 3 — The adversarial self-review
 
 **Work out what the customer has settled first**, by *Part 6 — Review scope*'s rules (*Render the
-customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled,
-put as corrected or put again. The dispatch passes the first two as `settled`, and Part 6 renders this
-result and works out no second one.
+customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled or
+put as corrected, which the dispatch passes as `settled`, and each their latest word asks us to build.
+Part 6 renders this result and works out no second one.
+
+**Then find what we have answered them since.** For each requirement that a `decided` `[CD#n]`, their
+latest word on whether it is built, asks us to build:
+
+- **Its row reads `covered-here`: we build it.** A person set the row so, or
+  `/product-workflows:brd-reconcile` put it back. Where the record undid a rejection, a drop or a
+  deferral — it answered the question about the row's rejection, its `chosen` is `as the package states`,
+  or an earlier package's self-review names it `waiting` — this package says so, once: where a
+  `- **Asked for:**` line of an earlier package's self-review names the record `built`, the requirement is
+  put as any in scope.
+- **Its row reads anything else, and the latest such line naming that record reads `not built`**: we
+  have answered, and the line holds our reason. Each package puts it so until they agree or ask again;
+  a record in which they ask again is named by no line.
+- **Otherwise only the operator can say.** Ask once, over all of them, each shown by its id, its text,
+  the date and their words, the question saying that one we are to build is answered in
+  `coverage-ledger.md`: set its row to `covered-here` by hand, land it, and run this command again.
+
+  ```
+  choices: ["Still to be answered — name them as waiting for our answer (Recommended)", "We will still not build some of them (you'll be prompted for which, and for the reason the customer reads)"]
+  ```
+
+  A reason is held to the check *The disposition gate* holds an operator's words to. A free-text answer
+  naming a requirement and a reason is the second option's; any other is asked again. One not named
+  waits.
+
+An earlier package's self-review is one whose date has a `bundle-<YYYYMMDD>/` in the folder: a run that
+stopped before its bundle told nobody. Write what this package says of each into this run's self-review
+(below), above its findings, one line each, `- **Asked for:** [BR#6] — [CD#17] — waiting`, `— built` or
+`— not built: <our reason>`; one put as any in scope takes none.
 
 Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus chain
 (`review_model`, frontmatter-pinned, no override unless §10 enforces a model):
@@ -1029,7 +1058,7 @@ Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus
   >   defects:        [path to code-defect-log.md, or omit when the folder holds none]
   >   questions:      [path to interview/customer-questions.md, or omit when the folder holds none]
   >   prior_reviews:  [paths to every self-review-<YYYYMMDD>.md dated before this run's, or omit when none]
-  > settled:    [each [BR#n] Part 6 will list as settled or put as corrected, as "[BR#n] — dropped | agreed | corrected — [CD#n]", the record left out where none is on file; or none]"
+  > settled:    [each [BR#n] Part 6 will list as settled or put as corrected, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; or none]"
 
 Supply the package **exactly as the agent's own Inputs contract declares it**, and supply all of it:
 that agent refuses to run without `brd_dir`, `package.decisions` and `package.grounding`, returning
@@ -1083,7 +1112,7 @@ stops.
 
 Write `<BRD-dir>/self-review-<YYYYMMDD>.md` now, before any disposition is taken, holding the
 agent's findings verbatim with their classes, targets, attacks, `rests_on` lists and
-`what_would_settle_it` statements, plus the per-pass account, the model the pass actually ran on,
+`what_would_settle_it` statements, plus each `- **Asked for:**` line above them, the per-pass account, the model the pass actually ran on,
 and — when this is a re-package — which prior `[SR#n]` each finding restates.
 
 **The dated review owns the numbering, not the dispatch.** `[SR#n]` is scoped to one BRD *per dated
@@ -1465,16 +1494,16 @@ as an empty part does. **Whatever a part carries after one of these lists goes u
 sub-heading of its own** — part 9's accepted-risk findings among them — because a list runs to the
 next heading of its level or higher, and a record rendered as a `####` heading must not end it.
 
-**Five more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements you
-have already settled` (*Part 6 — Review scope*), part 7's three question
+**Six more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements waiting
+for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question
 sub-headings, which come before its `Open assumptions` list (*Part 7 — the decisions the customer
 must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
 its `Positions and assumptions that could still move` list (*Part 8 — what could still move*). A
-question carries no minted identifier, so there is no record set to compare its list with, and the
-settled requirements' list and the applied positions' are outside the closed scope relation 1 opens
+question carries no minted identifier, so there is no record set to compare its list with, and part 6's
+two lists and the applied positions' are outside the closed scope relation 1 opens
 with (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §7.2). Each keeps its sub-heading where it
-has nothing to list, and says `None` and why, as the six above do, save part 6's, which is left out:
-a first package has settled nothing.
+has nothing to list, and says `None` and why, as the six above do, save part 6's two, which are left
+out: a first package has settled nothing, and nothing in it waits.
 
 **Part 1 — Setup.** States, in this order: the one-line capability set the prompt assumes — *this
 prompt assumes an agent that can read files in a folder and search for a file by name; the pin check
@@ -1493,7 +1522,7 @@ session: **read the bundle, write exactly one new file, and modify nothing in th
 **Part 6 — Review scope.** State what this BRD is answerable for and what it is not, from the
 `disposition` column of `coverage-ledger.md`'s landed copy: the rows reading `covered-here`, `deferred-to`,
 `rejected` or `superseded-by` are this package's scope, less the rows the customer has settled
-(below), and a row reading `covered-by: <OTHER-KEY>` is **out of it**, as is every **orphan row** whatever it reads — a row for a `[BR#n]` this slice's
+and those that wait for our answer (below), and a row reading `covered-by: <OTHER-KEY>` is **out of it**, as is every **orphan row** whatever it reads — a row for a `[BR#n]` this slice's
 `claims:` no longer names, which carries the fate its parent's walk settled —
 `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1, which says why the orphan test
 alone reads `claims:`. Name those requirements and the BRD that holds each, in one line apiece, and
@@ -1528,49 +1557,71 @@ none, each line opens with the id and never cites the record. Each names a row t
 claims, never an orphan row:
 
 - **Dropped by them** — a row reading `rejected: <SLICE-KEY>/[CD#n]`, or `rejected: [DEF#n]` where the
-  parent's defect log resolves that entry `withdrawn`
-  (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), or a `superseded-by` row a
-  `- **Supersession:**` line of this slice ties to a record:
+  parent's defect log raised that entry on this very requirement and resolves it `withdrawn`
+  (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3; on a row the entry only names,
+  `withdrawn` says that they dropped the other one, `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §4),
+  or a `superseded-by` row a `- **Supersession:**` line of this slice ties to a record:
   `[BR#10] — you dropped this on 12 October 2026: "<their words>"`, or
   `[BR#7] — you chose [BR#6] in its place on …`, the successor qualified as `<PARENT-KEY> [BR#n]` where
   this slice does not claim it (above).
+- **Put off by them** — a row reading `deferred-to: <SLICE-KEY>` that a `decided` `[CD#n]` puts off: the
+  one a `- **Frozen:**` line names against it, or that answered a question on it or on a `[DEF#n]`
+  raised on it, its `statement` saying that it comes later:
+  `[BR#13] — you put this off on 12 October 2026: "<their words>"`. Where no record says so, we deferred
+  it, and it is put as any requirement in scope.
 - **Agreed not to be built** — any other `rejected` row, once they have accepted it:
   `[BR#6] — not built, as you agreed on 12 October 2026`. They have where a `decided` `[CD#n]` accepts
-  it — the one that answered the entry with its `- **Rejected row:** [BR#n]` line, or that the
-  `[DEF#n]` the row cites is `resolved-by` — or where a pass of this slice names it on an
-  `- **Agreed:**` line. Until then each package puts it to them, as one it will not build, and, where
-  a held entry's `- **Rejected row:**` line names it, names beside it that entry's question by its
-  `<round>/<position>`, so that the review asks about it there and not in section 4 too. Where their
-  latest word on it is a record asking for it to be built after all, it is put again, saying that they
-  asked for it and that nobody has answered them.
+  it — the one that answered the entry with its `- **Rejected row:** [BR#n]` line, that the `[DEF#n]`
+  the row cites is `resolved-by`, or that a `- **Frozen:**` line names against it — or where a pass of
+  this slice names it on an `- **Agreed:**` line. Until then each package puts it to them, as one it
+  will not build, and, where a held entry's `- **Rejected row:**` line names it, or, on an entry written
+  before 3.7.0, the one held entry whose question asks about its rejection, names beside it that entry's
+  question by its `<round>/<position>`, so that the review asks about it there and not in section 4 too.
 
-**A drop is listed only while it stands.** Where a `- **Frozen:**` line later than the drop names
-against that requirement a `decided` record whose `chosen` is `as the package states`, it is not listed
-but put again, saying that they asked for it back, with that record's date and words, and that nobody
-has answered them. Where records of the drop are on file and none reads `decided`, it is put as any
-requirement in scope.
+**Each is listed only while it is their latest word on whether the requirement is built**: the latest, by
+pass, of the `decided` records that say so, named against it on a `- **Frozen:**` line or given to a
+question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be
+built after all, it is not listed: it waits for our answer (next). Where records of a drop or a deferral
+are on file and none reads `decided`, it is put as any requirement in scope.
 
-**A requirement they corrected stays in scope and is put as corrected**: a row no drop names, where a
-`- **Frozen:**` line names against it a `decided` record whose `chosen` is `not as the package states`,
-or names a `decided` record that `amends` a `[DEF#n]` raised on it. It is stated in that record's
-`statement`, each of them where there are several, with "as you corrected it on <date>" and, for the
-first kind, their words.
+**A requirement they want and we do not build waits for our answer, and is not asked about.** Its row
+reads `rejected`, `superseded-by` or `deferred-to`, that latest word asks for it to be built, as the
+inventory words it or as they correct it, and *The adversarial self-review* found no answer of ours
+since. It stands under a sub-heading of its own, `### 6.<n> Requirements waiting for our answer`, left
+out where there is none: `[BR#6] — you asked for this on 12 October 2026: "<their words>"`. The list
+closes on one fixed line: *you asked for these, and we have still to answer you, so they need no row in
+your section 4; where you want to say more of one of them, give it a row marked* `corrected` *that says
+so.* Once we have answered, the scope statement says it, and the review asks about it as about any
+requirement there: `[BR#6] — in scope now, as you asked on 12 October 2026`, or
+`[BR#6] — you asked for this on 12 October 2026; we will still not build it: <our reason>`.
 
-**Where each stands.** The sub-heading is the part's last, after `Code defects we will repair`, and
-holds the list and one fixed line, nothing else: *your earlier answers settle these, so they need no
-row in your section 4; where you want one of these requirements after all, give it a row marked*
-`corrected` *that says so.* A requirement put again and one put as corrected stand in the scope
-statement, before both sub-headings, each on a line of its own that opens with its id.
+**A requirement they corrected stays in scope and is put as corrected**: a row that is none of the
+above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
+`not as the package states`, or names a `decided` record that `amends` a `[DEF#n]` raised on it. It is
+stated in that record's `statement`, each of them where there are several, with "as you corrected it on
+<date>" and, for the first kind, their words.
+
+**Where each stands.** The two sub-headings come after `Code defects we will repair`, the one on what
+the customer has settled last, and each holds its list and one fixed line, nothing else. The settled
+list's is: *your earlier answers settle these, so they need no row in your section 4; where you want one
+of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as
+corrected and one we have answered stand in the scope statement, before the sub-headings, each on a line
+of its own that opens with its id.
 
 **The record, its date and its words.** The record is the first that reads `decided` of the one the row
 cites, those the `by` of this slice's latest `- **Withdrawal:**` or `- **Supersession:**` line for the
-requirement names, and the `[CD#n]` whose `settles` names that `[DEF#n]`. The date is the review's, off
-the heading of the pass that froze the record, or, for a pass with no heading or no `- **Frozen:**`
-line, off the review its *The review* line names, the record found under its *What changed*; where
-neither says, the line gives no date. It is written in words, never as a file's name, which the
-citation check reports. Their words are the record's `argumentation` down to its first plugin paragraph
-(`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3), on the one line, each line break a
-space. A record taken `contract` gives neither a review's date nor a quotation: in place of
+requirement names, and the `[CD#n]` whose `settles` names that `[DEF#n]`; for any other line, it is
+the record that puts it off, accepts it, asks for it or corrects it. The date is the review's, off the
+heading of the latest pass whose `- **Frozen:**` line lists the record, since an answer may complete one
+or re-decide it in place, or, for a pass with no heading or no `- **Frozen:**` line, off the review its
+*The review* line names, the record found under its *What changed*; where neither says, the line gives no
+date. It is written in words, never as a file's name, which the citation check reports. Their words are
+the record's quoted reason, as `/product-workflows:brd-reconcile` reads it (its *Confirm every
+candidate*): what its `argumentation` closes on after the last paragraph the plugin wrote there
+(`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3), or the whole field where it holds none, on
+the one line, each line break a space, and a table row without its cell marks, its id and its marking,
+which the line says already; where it closes on such a paragraph, the line gives no quotation. A record
+taken `contract` gives neither a review's date nor a quotation: in place of
 `on <date>` its line reads `in your <document>[, <its version or date>]`, the first two members of its
 `contract_source`, the second left out where it is `""`. Where no record of a drop is on file, the line
 says that they dropped it and no more. One that only an `- **Agreed:**` line names has no record: its
@@ -3021,7 +3072,9 @@ the strategic ones and those put with a proposal, open
 withdrawn, by its question's `<round>/<position>`, with the decision it follows and why — the
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
-question, that its planned answer stood in — plugin-internal; every requirement part 6 rendered
+question, that its planned answer stood in — plugin-internal; every requirement part 6 names as waiting
+for our answer, with the record that asks for it and that its ledger row, set to `covered-here` by hand,
+or the next run's question answers it, and every one this package answers — plugin-internal; every requirement part 6 rendered
 without the customer's quotation, by its `[BR#n]`, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
 was taken, `Flagged code defects shipped: [CDF#n] (<record> › <what was found>), …`, naming every

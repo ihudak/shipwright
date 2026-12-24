@@ -265,8 +265,8 @@ consumer standing on a slice — `commands/brd-interview.md`'s question scope an
 decision an orphan row records is the parent's, and a slice that put it to the customer would put a
 question nobody on that slice is answerable for. A source-owning BRD holds no orphan row, so the
 test never reaches the trap above. From the rows so taken, `commands/brd-package.md`'s review scope
-leaves out those the customer has settled, which it lists and puts to nobody (its *Part 6 — Review
-scope*).
+leaves out those the customer has settled and those that wait for the delivery team's answer, which it
+lists and puts to nobody (its *Part 6 — Review scope*).
 
 **Deferring is itself an allocation.**
 `deferred-to: <this BRD>` discharges the gate exactly as the other four terminal dispositions do;

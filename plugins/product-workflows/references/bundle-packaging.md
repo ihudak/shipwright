@@ -1123,8 +1123,8 @@ inside the scope above**: it names records by id, filtered on their `disposition
 `code-defect-log.md`, which the bundle carries — the same slice of the same log the conditional and
 out-of-scope parts restate, and the delivery boundary itself. The requirements it names as another BRD's do carry
 ids, each `<PARENT-KEY> [BR#n]` (`commands/brd-package.md`'s part 6), and so do the ones it lists as
-settled by the customer or puts as corrected or again, each bare; none of these is inside this
-relation (§7.2). The decisions part is mostly the interview's own questions, which carry **no
+settled by the customer or as waiting for our answer, puts as corrected, or says we have answered them
+on, each bare; none of these is inside this relation (§7.2). The decisions part is mostly the interview's own questions, which carry **no
 minted identifier at all**, so only the assumption fraction of it is testable and the part as a
 whole is not — the escalated findings come from the self-review, outside the bundle, and are outside
 this relation for the accepted-risk findings' reason above. A part built from prose has no set to compare.
@@ -1222,10 +1222,10 @@ because that is a read failure wearing the shape of a discrepancy.
   the closed list §7.1 opens with and does not name it, so a row left off that list, or named there
   that the ledger does not put out of scope, is review's to catch — as is a wrong id there, since
   §6's relation 1 discharges a qualified one rather than resolving it.
-- **The review scope part's list of requirements the customer has settled, and the ones it puts as
-  corrected or again.** Each names a requirement this slice claims, from the ledger and from
-  reconciliation records the bundle does not carry, so one left off, or listed against a record that
-  does not say so, is review's to catch.
+- **The review scope part's lists of requirements the customer has settled and of those waiting for our
+  answer, and the ones it puts as corrected or answered.** Each names a requirement this slice claims,
+  from the ledger and from reconciliation records and self-reviews the bundle does not carry, so one
+  left off, or listed against a record that does not say so, is review's to catch.
 - **The what-could-still-move part's list of positions that follow another BRD's decision**
   (`commands/brd-package.md`'s part 8). It names records from the register the bundle carries, by
   their `applied_from`, but relation 1's closed scope does not name it, so a position left off it,

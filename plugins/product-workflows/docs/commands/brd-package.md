@@ -242,7 +242,7 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice, all s
 
 | Artifact | What it is | In the bundle? |
 |---|---|---|
-| `self-review-<date>.md` | The adversarial pass: every `[SR#n]` with its class, target, attack and disposition, plus the per-pass account | **no** — see below |
+| `self-review-<date>.md` | The adversarial pass: every `[SR#n]` with its class, target, attack and disposition, plus the per-pass account and each answer of yours to a requirement they want after all | **no** — see below |
 | `customer-review-prompt-<date>.md` | The self-contained prompt the customer pastes, in the fixed eleven-part order, with the review schema inlined | yes |
 | `bundle-<date>/` | Plain markdown and images, de-Obsidianised save the customer's own files, which go in byte for byte, plus a manifest and each prerequisite's own files | it *is* the bundle |
 | `customer-delivery-note-<date>.md` | The covering letter, under a 200-word ceiling | **no** — it is the email, not a package document |
@@ -310,19 +310,23 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
-| 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (a claim the parent withdrew), `<PARENT-KEY> [BR#n]`, and what the customer settled |
+| 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
 | 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
 | 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, and every `out-of-scope` `[CDF#n]` |
 
-**Part 6 asks nothing about a requirement your customer has settled.** One they dropped is listed with
-the date and their own words, or with the contract document that dropped it. One you rejected is put to
+**Part 6 asks nothing about a requirement your customer has settled.** One they dropped or put off is
+listed with the date and their own words, or with the contract document that did it. One you rejected is put to
 them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
 where there is one, and in section 4 where there is none. One they corrected is put as corrected, and their agent compares
-it with the correction. One they want after all is put again, saying that they asked for it, until your
-team has answered them. Where their words name a file or an id the package does not hold, and so could
+it with the correction. One they want after all is named as waiting for your team's answer, and nothing
+is asked about it. Before the review the run asks you once whether your team has answered any of these:
+where you still will not build one, you give the reason your customer reads, and the review asks them
+about it once. Where you will build one, set its row in the slice's `coverage-ledger.md` to
+`covered-here` by hand and land it: the next package says that it is in scope as they asked. The run
+keeps each answer in its self-review, so no later package asks you again. Where their words name a file or an id the package does not hold, and so could
 stop it, the line leaves the words out and the final report names it.
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
@@ -624,7 +628,7 @@ mark on it.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
-  BRD's, as settled by the customer, as corrected or again, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
+  BRD's, as settled by the customer, as corrected, or as waiting for your answer or answered, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
   range rather than naming each; a manifest writes filenames with or without the extension and names
   images only sometimes; and a delivery note abbreviates its commits, against a baselines document
   that records one entry per repository *per run* and so may hold the same commit twice; and a commit
