@@ -3005,7 +3005,7 @@ def _pulled(root, seconds, name):
     ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
     until = time.monotonic() + seconds
     try:
-        r = _git_bounded(root, seconds, "fetch", "origin", name if ref == name else "+%s:%s" % (name, ref))
+        r = _git_bounded(root, seconds, "fetch", "--no-tags", "origin", name if ref == name else "+%s:%s" % (name, ref))
         if r.returncode == 0:
             r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
                              "FETCH_HEAD" if ref == name else ref)
