@@ -38,7 +38,7 @@ behaviour, not the behaviour.
 
 **`--no-code` is a run mode, not a step skip.** It exists so a BRD whose code grounding is already verified can gain the design grounding it is missing — the state `/brd-split`'s design-presence gate reports — without re-deriving what is already on file. Under it, **`<BRD-dir>/grounding/code-grounding.md` is read-only for the whole run**: this invocation produces no `[CG#n]` at all, its finding set is the new `[DG#n]` only, and every `[CG#n]` already on file keeps the verdict, evidence and verifier outcome it carries — never renumbered by Phase 5, never re-dispatched by Phase 7, never rewritten by Phase 8. Phases 1 and 3 still run in full, because a class-4 `[DG#n]` is pinned to the commit of the `[CG#n]` it cites and Phase 7 re-derives it against that repository. Documentation grounding is off for this run, and so is the derivation matrix: Phase 8 appends both into that same read-only file. Four flag states are refused rather than reconciled, all in Phase 0 step 2.
 
-**Ending early.** Every stop this run takes once it has started — each Phase 0 stop but `PRD_GROUND_TYPED_ONLY` and a start `python3` cannot run (its `PRD_GROUND_*` stops, step 7a's lineage stops among them, a `RUN_FLAGS_*` stop, and every stop a shared reference's return leads it to take — an address stop, `branch-check`'s, a `require-on-main` gate's), the `$SPECS_PATH` and `$REPOS_PATH` *Cancel*s, Phase 1's *Cancel*s, Phase 3's typed *cancel* (an answer, not one of that phase's stops), every stop Phase 8 takes but `PRD_GROUND_RUN_TAKEN_OVER` (its lineage stamp's `PRD_GROUND_LINEAGE_FAILED`, say — a Phase 8 stop never takes Phase 11's route for a stop in Phase 3, 5 or 7, and the files Phase 8 wrote before it stay written and uncommitted, since the tail commits only the bookkeeping paths), and any other answer that ends the run — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. Two routes stand where a stop's own text names them: `PRD_GROUND_TYPED_ONLY` and `PRD_GROUND_RUN_TAKEN_OVER` take no tail at all (Phase 0 steps 0 and 10), the second in whichever phase it is taken — nor does a start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail — and any other stop in Phase 3, 5 or 7 comes to Phase 11, which states its members — `PRD_GROUND_DOC_EVIDENCE` among Phase 5's, taken where Phase 5 applies Phase 4.5's rule before its design pass. `emit-block` still fires wherever a stop's own text calls it, at the halt. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping and is written all the same — save on `PRD_GROUND_RUN_TAKEN_OVER` and a start `python3` cannot run, which write not even that. **Every stop taken once Phase 0 step 10 has opened the run folder** — Phase 1's *Cancel*s and every later stop, `PRD_GROUND_RUN_TAKEN_OVER` aside — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:prd-ground <KEY>` — its start-over form on `PRD_GROUND_WRITE_RECORD_LOST`, which a resume meets again (Phase 0 step 10). A stop before step 10 prints no such line: there is no folder yet. The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Phase 9's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the files stay written, and the run goes on through Phases 10 and 11.
+**Ending early.** Every stop this run takes once it has started — each Phase 0 stop but `PRD_GROUND_TYPED_ONLY` and a start `python3` cannot run (its `PRD_GROUND_*` stops, step 7a's lineage stops among them, a `RUN_FLAGS_*` stop, and every stop a shared reference's return leads it to take — an address stop, `branch-check`'s, a `require-on-main` gate's), the `$SPECS_PATH` and `$REPOS_PATH` *Cancel*s, Phase 1's *Cancel*s, Phase 3's typed *cancel* (an answer, not one of that phase's stops), every stop Phase 8 takes but `PRD_GROUND_RUN_TAKEN_OVER` (its lineage stamp's `PRD_GROUND_LINEAGE_FAILED`, say — a Phase 8 stop never takes Phase 11's route for a stop in Phase 3, 5 or 7, and the files Phase 8 wrote before it stay written and uncommitted, since the tail commits only the bookkeeping paths), and any other answer that ends the run — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. Two routes stand where a stop's own text names them: `PRD_GROUND_TYPED_ONLY` and `PRD_GROUND_RUN_TAKEN_OVER` take no tail at all (Phase 0 steps 0 and 10), the second in whichever phase it is taken — nor does a start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail — and any other stop in Phase 3, 5 or 7 comes to Phase 11, which states its members — `PRD_GROUND_DOC_EVIDENCE` among Phase 5's, taken where Phase 5 applies Phase 4.5's rule before its design pass. `emit-block` still fires wherever a stop's own text calls it, at the halt. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping and is written all the same — save on `PRD_GROUND_RUN_TAKEN_OVER` and a start `python3` cannot run, which write not even that. **Every stop taken once Phase 0 step 10 has opened the run folder** — Phase 1's *Cancel*s and every later stop, `PRD_GROUND_RUN_TAKEN_OVER` aside — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:prd-ground` with its arguments as typed, less `--from-split` and its value — its start-over form on `PRD_GROUND_WRITE_RECORD_LOST`, which a resume meets again (Phase 0 step 10). A stop before step 10 prints no such line: there is no folder yet. The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Phase 9's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the files stay written, and the run goes on through Phases 10 and 11.
 
 ---
 
@@ -687,7 +687,8 @@ behaviour, not the behaviour.
     = `grounding/code-grounding.md` where it is on disk, and `--accepted-from`
     `grounding/design-grounding.md` where it is — a PRD behind its idea would have this run verify
     claims the next `/product-workflows:update-prd` rewrites. Where `docs` is empty — step 6i
-    returned `unmanaged` — there is nothing to check, and the Final report says `Lineage: current`.
+    returned `unmanaged` — nothing is checked, and the Final report says
+    `Lineage: not checked — no specs repository`.
     **On `route: brd` nothing is checked**: the inventory is a top of the walk (`document-lineage`
     §4), and a re-intake that moves it resets every allocation, which is its own signal. Its error
     tokens are `PRD_GROUND_LINEAGE_FAILED` and `PRD_GROUND_UPSTREAM_STALE`.
@@ -947,7 +948,7 @@ behaviour, not the behaviour.
         (step 7). Go on to Phase 1: Phases 1 to 7 read the files as they stood before that
         session's Phase 8 and reuse what they saved, and Phase 8 writes again.
       - *Stop* — stop:
-        `PRD_GROUND_WRITE_INTERRUPTED: an earlier session of this run stopped while writing <KEY>'s findings into <the files>, which are left as they are now. Run '/product-workflows:prd-ground <KEY>' again and resume it to put them back and write them again.`
+        `PRD_GROUND_WRITE_INTERRUPTED: an earlier session of this run stopped while writing <KEY>'s findings into <the files>, which are left as they are now. Run '/product-workflows:prd-ground <KEY>' again with the flags this run was given, and resume it to put them back and write them again.`
         `run-stop-line` after it keeps the folder, and with it the copies.
 
     Where `run_folder` is `unavailable`, every step below that names the folder acts as it did
@@ -3846,7 +3847,7 @@ an ordinary run and leave the no-claim array below unreachable. **Neither Phase 
 the Final report supplies this number** — both state *finding* counts by verdict, which count the
 baselines and count one requirement claim once per finding that answered it — so count it here, from
 the findings Phase 8 wrote. This is where it earns a next step instead of sitting as a fact
-nobody acted on (this command never edits `prd.md` itself, design §7).
+nobody acted on (this command never edits `prd.md` itself).
 
 **`/create-ard <KEY>` and `/specify <KEY>` each carry `<merge-clause>`** — both re-gate the same
 `prd.md` this run's own Phase 0 already required on main (step 6i), so an operator who runs either
@@ -3876,7 +3877,7 @@ choices: ["Revise the PRD first — /product-workflows:update-prd <KEY> (PM) (Re
 
 **On `route: brd`, this run always stands on a slice** — step 5a refused a root, and *The
 no-`parent:` stop* every `route: brd` folder whose `brd-link.md` names no `parent:`, whatever step
-6's gates returned — so there is no level branch to take here. **Which of the six arrays below is presented** is settled by the two
+6's gates returned — so there is no level branch to take here. **Which of the eight arrays below is presented** is settled by the two
 tests that follow.
 
 **That offer carries two qualifying tests, and this run holds the answer to both.** **The
@@ -4318,7 +4319,7 @@ repositories resolved: every `[AC#n]`/`[FR#n]`/`[US#n]` claim ground came back a
 the like, as the run's own headline finding rather than a wall of `NOT-PROVABLE`/absent verdicts a
 reader has to add up themselves. This is worth having once, and a second run over the same greenfield
 folder — with nothing built in the interim — is exactly what stating it plainly here exists to
-prevent (design §9). Where at least one claim came back anything other than a verified absence, this
+prevent. Where at least one claim came back anything other than a verified absence, this
 line is simply omitted; a mixed result speaks for itself in the verdict counts already reported above.
 
 **On `route: brd`, reporting it can read ledgers beyond this slice's own.** This run always stands
