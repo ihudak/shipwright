@@ -113,6 +113,8 @@ Batch 2 is the largest. It changes the confirmation walk and the freeze of the r
 7. **For the changes the customer requires in section 12, does the run propose and the operator confirm the list once?** Recommended: yes.
 8. **Does `/update-prd` mark in the register which decisions it took into the PRD, as `/create-prd` does?** It would write the register for the first time. Recommended: yes. Without it, the list of decisions no document has used yet, which `/create-prd` and `/brd-interview` print, is wrong after any update that takes in a new decision or one decided again.
 
+**After the approval, 2026-12-24, 12:21**, the maintainer answered three questions the review of the plan raised. (a) "why would a declined requirement show up again for confirmation? Such behavior looks like a bug": a correction or a drop stands until the customer says that the requirement holds after all, and `/brd-package` lists a requirement the customer dropped, or agreed not to have built, and asks nothing about it. So the prompt does change, against *What this leaves alone*, and a corrected requirement is put as corrected, which answers the risk named above. (b) The reader runs on the Opus chain. (c) A customer's decision on a requirement that the PRD passes over blocks the PRD.
+
 ---
 
 # Annex: the exact rules
@@ -145,7 +147,7 @@ The pass's `- **Frozen:**` line names the target beside the record, as it names 
 
 - **A re-run over the same review, or a run that takes over a stopped one,** skips a target the line names already. A `missing` row cannot always be found by its place, since a prose review is drafted afresh on each run. There the operator is shown each record an earlier pass over this review froze for a missing row, and says whether this row is one of them.
 - **A later review's row on the same target** is compared with the latest record frozen for it, as a later answer to a question is today: the same again freezes nothing, a different one replaces it.
-- **Once such a record stands on a target, a later review's row on that target is returned whatever it says.** One that now agrees with the package is frozen `as the package states` and replaces the earlier record. Without this a rejection outlives the position it rejected.
+- **Once such a record stands on a `[VD#n]` and the team has taken that decision again, a later review's row on it is returned whatever it says.** One that now agrees with the package is frozen `as the package states` and replaces the earlier record. Without this a rejection outlives the position it rejected. On a requirement a later `confirmed` leaves a correction or a drop standing, since the package it answers ships the register; only words that the requirement holds after all take it back (the maintainer's answer of 2026-12-24, 12:21, below the questions).
 
 ### Joined answers
 
