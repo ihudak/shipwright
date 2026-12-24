@@ -887,7 +887,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     to *Render the customer prompt*'s part 7.
 11. **Fix the run's date.** One `<YYYYMMDD>` stamp, taken once, used for every artifact this run
     writes. If `bundle-<YYYYMMDD>/` already exists in the BRD folder, stop:
-    `BRD_PACKAGE_BUNDLE_EXISTS: <BRD-dir>/bundle-<YYYYMMDD>/ already exists — a dated bundle is never rewritten. Package on the next date; or, where it was never sent, move the directory out of the specs repository, with any archive of it beside it, <BRD-KEY>-bundle-<YYYYMMDD>.zip, and delete this date's self-review, prompt and delivery note beside it too, since a run reads them as its own once no bundle of this date stands.`
+    `BRD_PACKAGE_BUNDLE_EXISTS: <BRD-dir>/bundle-<YYYYMMDD>/ already exists — a dated bundle is never rewritten. Package on the next date; or, where it was never sent, move the directory out of the specs repository, with bundle-<YYYYMMDD>-archive/ beside it where there is one, or the <BRD-KEY>-bundle-<YYYYMMDD>.zip an earlier release left there, and delete this date's self-review, prompt and delivery note beside it too, since a run reads them as its own once no bundle of this date stands.`
     **A dated bundle is never rewritten** (`bundle-packaging.md` §5): rewriting it destroys the only
     evidence of what the reviewer of that date was looking at, and every claim in their returned
     review then silently re-points at a document they never saw. This command cannot tell whether
@@ -2835,17 +2835,22 @@ one artifact: a customer with repository access pulls it and needs nothing else,
 gets **one archive**. **It is made only where the archive is the route Phase 7 settled**
 — on the repository route the customer pulls the bundle itself once the handoff's pull request
 merges, and an archive of it would be a second copy nobody asked for.
-On the archive route, make it here, once the bundle stands in place; the delivery-route item names it (*Next steps*):
+On the archive route, make it here, once the bundle stands in place, in a folder of its own beside the bundle; the delivery-route item names it (*Next steps*):
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
+command mkdir -p -- "<BRD-dir>/bundle-<YYYYMMDD>-archive" && printf '*\n' > "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
 ```
 
-It holds the files rule 9 wrote to the set file and nothing else, whatever has come to stand in the folder since, and
-no name in it reaches a shell. `archive` is the path it was written to — the next free name where that one is taken —
+**That folder's `.gitignore` hides all it holds, itself among it, and is written before the archive.** Beside the bundle
+the archive would be an uncommitted file no step commits, and `workflows-core:specs-repo-git` §3.3's G1 would end the
+preflight of every later run in that repository on it: a merged branch is then not left and the default branch not
+brought up to date, so the next command can stop on a branch behind it, and the notice's *Fix* commits the archive.
+
+The archive holds the files rule 9 wrote to the set file and nothing else, whatever has come to stand in the bundle's
+folder since, and no name in it reaches a shell. `archive` is the path it was written to — the next free name where that one is taken —
 and `files` how many it holds. The run makes it, and prints no command for the operator to make it with, since one
-run later would pack whatever the folder holds by then. No step commits it, and a hidden `.part` file beside it is
-what a killed call left, which nothing sends. Where the call exits other than 0, none was made. Print the first line of
+run later would pack whatever the bundle's folder holds by then. No step commits it, no handoff declares it or its folder, and a
+hidden `.part` file beside it is what a killed call left, which nothing sends. Where the call exits other than 0, none was made. Print the first line of
 its stderr and ask, a free-text answer read onto one of the two or asked again:
 
 ```
@@ -2874,7 +2879,7 @@ on HEAD's branch (§2.2's *The move asks first*), a question no consent step ask
 
 The handoff takes `prefix: brd` (§2.9's table, where `brd` is the prefix every `/brd-*` command
 shares), `feature_folder` as resolved in the *Resolve inputs and gate the decided BRD* phase,
-`deliverable_paths` = every file this run wrote under `<BRD-dir>` but the bundle's
+`deliverable_paths` = every file this run wrote under `<BRD-dir>` but the bundle's and the archive's folder's
 (`self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md`,
 `customer-delivery-note-<YYYYMMDD>.md`, and `brd-link.md` when this run added a prerequisite to it),
 `deliverable_paths_file` = every file under `bundle-<YYYYMMDD>/`, listed by the scanner — `python3
@@ -2981,7 +2986,7 @@ The item states the route the *Render the delivery note* phase settled and why; 
 no address for the specs repository, that it gives none, why — *its origin is a path, or a name, that only this machine
 knows*, or *its origin could not be read* — and that the operator tells the customer where to pull it from; on the archive
 route, the archive *Assemble the bundle*'s `pack` call made, by its absolute path, and how many files it holds, and, where a name in it holds a `\`, `:`, `?`, `*`,
-`"`, `<`, `>` or `|`, that Windows cannot unpack that file, naming it; on the repository route,
+`"`, `<`, `>` or `|`, that Windows cannot unpack that file, naming it, and that git ignores the folder it stands in, so it is never committed and holds no later run up, and that folder can be deleted once the archive is sent; on the repository route,
 that no archive was made because the customer pulls the committed bundle — so its
 absence is never read as a step that failed — and the
 condition the *Handoff* phase settled — the branch and the pull request whose merge the note waits

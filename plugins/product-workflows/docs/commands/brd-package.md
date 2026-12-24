@@ -296,9 +296,12 @@ before it offers to send it, the branch and pull request the handoff pushed and 
 true once that pull request merges — or, where nothing was pushed, what must happen first, and
 where the handoff declared a path and staged nothing for it, that the note is not true for that file
 on any outcome; the *Send it* next step waits on the same condition, and names it under its own label in the prompt. On the archive route
-the run makes the archive itself, `<BRD-KEY>-bundle-<date>.zip` in the slice's folder, and prints its path and how many files it
+the run makes the archive itself, `<BRD-KEY>-bundle-<date>.zip`, and prints its path and how many files it
 holds: the files the last check passed, and nothing that has come to stand beside them since. It is made
-only on that route, and no step commits it. **The prompt itself
+only on that route, in a folder of its own beside the bundle, `bundle-<date>-archive/`, which git ignores: no step
+commits it, and no later run stops on it as a file nobody has committed. Delete that folder once the
+archive is sent. An archive that an earlier release left beside a bundle is not hidden: move it out of the
+specs repository. **The prompt itself
 names no route** — it is handed on to a reader the run cannot see, and a path is correct exactly
 once, so only the delivery note names where the bundle is.
 
