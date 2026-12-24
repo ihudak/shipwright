@@ -25,8 +25,8 @@ repo_path:     <absolute path — every [CG#n] batch, the repository all of its 
                 against; omitted on a [DG#n] batch, where each class-4 finding carries its own>
 frame_set_dir: <absolute path to the exported frame set — every [DG#n] batch; omitted on a [CG#n] batch>
 inventory_paths: <every [DG#n] batch: the claim-list files' absolute paths, in order — together every
-                requirement row the caller claims, id and text, a BR#n on the BRD route, an
-                AC#n/FR#n/US#n on the idea route. These are the claim-list files design-grounder
+                requirement row the caller claims, id and text, a [BR#n] on the BRD route, an
+                [AC#n]/[FR#n]/[US#n] on the idea route. These are the claim-list files design-grounder
                 was handed; a [DG#n] is a reconciliation between the frame set and this claim list,
                 and cannot be re-derived against only one side of it>
 findings:      <the batch, in the shape the mode below gives>

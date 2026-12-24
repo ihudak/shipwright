@@ -1722,7 +1722,8 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   the first file its first 100 claims, the next file the next 100, and so on, the last the rest, so
   294 claims make three files, of 100, 100 and 94. At about 220 bytes a claim, 100 claims are about
   22,000 bytes, and 44,000 at twice that rate. A file holds each of its claims as the
-  `code-grounder` block below writes one under `claims:` — its `  - id:   <id>` line, then its
+  `code-grounder` block below writes one under `claims:` — its `  - id:   <id>` line, `<id>`
+  bracketed as its source writes it (`[BR#1]`), then its
   `    text: <text>` line, each line break its text holds (a `<br>` Phase 0 step 8 decoded, say)
   going on to a line of its own indented six spaces, or written as an empty line, with no indent,
   where that line of the text is empty — and nothing else. Its name is
@@ -2171,8 +2172,8 @@ unavailable, nothing is recorded, and the cut is held for the session. Dispatch 
   > "repo_path: [resolved absolute path from Phase 1]
   > commit:    [Phase 3 pinned commit for this repo]
   > claims:
-  >   - id:   [the requirement id as its claim-list file holds it (*Bounded parts*, above) — BR#n
-  >            on route: brd, AC#n/FR#n/US#n on route: idea]
+  >   - id:   [the requirement id as its claim-list file holds it (*Bounded parts*, above) — [BR#n]
+  >            on route: brd, [AC#n]/[FR#n]/[US#n] on route: idea]
   >     text: [its requirement text, as that file holds it]
   >   [… every claim of this dispatch's chunk (above), in claim-list order]
   > refresh:
@@ -2676,7 +2677,7 @@ Phase 5, *Phase 7's set and batches*).
   >   [… every claim-list file, in their order]
   > findings:
   >   - id:        [the finding's stable number, CG#n or DG#n]
-  >     claim:     [the requirement premise as the finding recorded it — a BR#n on route: brd, an AC#n/FR#n/US#n on route: idea]
+  >     claim:     [the requirement premise as the finding recorded it — a [BR#n] on route: brd, an [AC#n]/[FR#n]/[US#n] on route: idea]
   >     class:     [1-4 — DG#n only, omit for CG#n]
   >     commit:    [the finding's pinned commit — every CG#n and every class-4 DG#n; omit only for a class-1/2/3 DG#n]
   >     repo_path: [class-4 DG#n only — the repository the CG#n it cites is pinned against; omit on every other finding]
@@ -3195,7 +3196,7 @@ but the same agents write both:
    rewords a hit. Where this run creates a file, its opening lines say what the
    file holds — never which command or agent wrote it, or at which tier, and no pinned commit,
    which `grounding/baselines.md` records; a run that appends to a file leaves its opening
-   lines as they stand. A run's heading in `design-grounding.md` is its date. The note saying design
+   lines as they stand. A run's heading in `design-grounding.md` is `## <YYYY-MM-DD>`, its date (`workflows-core:grounding-format` §2.4). The note saying design
    grounding was skipped gives its reason in plain words; the derivation matrix's lead-in names its
    classes by what each means; and the documentation divergences and every note this run adds to a
    block — a pre-rewrite verdict (Phase 7), a supersession (below) — say what happened, never which
@@ -3287,6 +3288,8 @@ but the same agents write both:
    - **An unchecked entry** — one the script could not check, its `why` saying which: the entry, or its finding, not built as the manifest defines; no repository of the run pinned at the finding's commit, or none there that git can read, with the programs its configuration names switched off, and that holds the commit; a git that could not run, answer in time, or list or read the path, or that stopped answering in time on that clone earlier in the part, which the script then asks no more; the part's eight minutes run out before the script reached the entry; a symbolic link or a submodule at the commit, or a path inside or beyond one; cited lines in a file the commit holds as a Git LFS pointer or passes through a filter at checkout, whose lines there may not be the file's, or whose filter is not known, since a partial clone lacks an attributes file above it; a frame set that is no directory, is a link or cannot be read, or a link in it; or a read of the place that failed — is written as it stands, and so is every entry a check that did not match back leaves unchecked (above); the Final report names each as not checked, by finding id and its `path`, or by its position where the script printed no `path`.
 
    **Exit 4 refused a part above 65,536 bytes**, checking nothing in it: cut it in two between findings, half its findings in each, and run each; a part of one finding refused so is written unchecked, each entry as it stands, and the Final report names it as not checked. **Exit 3 refused the part**, which is this run's own input: rebuild it from the blocks by the rules above and run it once more; a second refusal is met as any other non-zero exit. **Any other non-zero exit** — exit 2, or 128 or more where a signal killed `python3` — and a call that comes back with no exit status at all, the Bash tool having stopped it at its `timeout`, checked nothing the run can read in that part: its entries are written as they would be without the check, and the Final report carries `Evidence citations not checked: <the part's finding ids>: <the line the script or the shell printed, or "the check did not finish in time">`. Every other part's result stands. **No miss, and no exit, stops the run**: a resumed run builds the same manifest from its saved results and would meet the same stop, which only *Start over* would clear.
+
+**First make the folder the writes go into**: `mkdir -p "<BRD-dir>/grounding"`.
 
 **Every write below copies the staged parts** (*Stage what this phase writes*, above), as *Bounded
 parts* (Phase 5, *Phase 8's writes, one part or one block at a time*) says: each grounding file is
