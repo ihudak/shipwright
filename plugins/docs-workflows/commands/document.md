@@ -429,7 +429,8 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
      ```
      choices: ["Proceed — the run uses the in-memory profile; I'll merge the profile PR separately", "Cancel — merge the profile PR first, then re-run"]
      ```
-   Skip this check for `profile_source: built-in` (no profile file) and `generated` (the inline profiling branch is adopted by Phase 6.2, so the profile rides the single docs branch — a base check would false-fire).
+   **For `profile_source: built-in`**, where the write context is one this guard reads for, the same read asks nothing: this checkout holds no profile, so a line printed is a profile the default branch holds and this checkout lacks. Print, and repeat under Phase 9's `### Assumptions & limitations`: `Profile: this run uses the built-in profile, though <base> holds .dev-workflows/docs-profile.yml, which this checkout lacks, being behind it or on another branch. To write by your team's profile: cancel at the plan, git -C '<docs_repo_path>' switch --no-overwrite-ignore '<base>' && git -C '<docs_repo_path>' merge --ff-only --no-overwrite-ignore '<base-ref>', then run again.` — without the `merge` where `<base-ref>` is the local branch. Where the read prints nothing here, take it once more after Phase 6.2 step 1's pull, wherever that step runs, and print the line then, `run again: this run has brought the checkout up to date` in place of the commands.
+   Skip this check for `profile_source: generated` (the inline profiling branch is adopted by Phase 6.2, so the profile rides the single docs branch — a base check would false-fire).
 
 5. **Specs (additive).** Use the `specs` files step 1 found in the resolved
    folder. `specs: []` is fine —
