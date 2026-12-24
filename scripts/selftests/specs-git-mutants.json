@@ -5475,8 +5475,8 @@
     "id": "bcheck_bc_switch_apart_lift",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                   remedy=[] if runs else ([lift.text] if lift else []) + cmds + [merge],",
-    "new": "                   remedy=[] if runs else cmds + [merge],",
+    "old": "                   remedy=([lift.text] if lift else []) + cmds + [merge],",
+    "new": "                   remedy=cmds + [merge],",
     "fails": "bc_switch_apart: apart-sb:"
   },
   {
@@ -5555,8 +5555,8 @@
     "id": "bcheck_bc_switch_between_words",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"<the copies>\": lines.AsIs(words) if words else None})",
-    "new": "\"<the copies>\": None})",
+    "old": "\"<the copies>\": lines.AsIs(words) if words else None}) + \" \" + rerun",
+    "new": "\"<the copies>\": None}) + \" \" + rerun",
     "fails": "bc_switch_between: an ignored copy"
   },
   {
@@ -5630,13 +5630,5 @@
     "old": "\"refs/remotes/origin/\" + branch, ours, was, check=False)",
     "new": "\"refs/remotes/origin/\" + branch, \"refs/heads/\" + branch, check=False)",
     "fails": "bc_ask_pushed: a commit made"
-  },
-  {
-    "id": "bcheck_bc_switch_apart_midrun",
-    "group": "bcheck",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    ctx.head = ctx.values[\"<branch>\"]",
-    "new": "    pass",
-    "fails": "bc_switch_apart: another run"
   }
 ]

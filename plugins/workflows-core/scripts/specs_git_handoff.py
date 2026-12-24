@@ -2214,9 +2214,8 @@ def _bc_apart(ctx, merged, lead, switched):
     first in session-branch mode; then what has to go out of that merge's way first: the commit of each ignored copy the
     pull it names would write over (_bc_warn), since a person's own does that without a word, and bc.apart.dirty for the
     other files that stand uncommitted at a path it writes, bc.apart.unread where these cannot be read, or, where git
-    stopped for another reason, bc.apart.cause; then bc.apart.way's merge -- or, where another run of the session is open
-    on that branch, bc.midrun.merge for each in place of all of it, naming nothing to run; then the re-run clause, printed
-    under <lead>. Made after the switch, so no read it makes ends the call."""
+    stopped for another reason, bc.apart.cause; then the re-run clause, printed under <lead>. Made after the switch, so
+    no read it makes ends the call."""
     lines, host = ctx.lines, ctx.host
     each, words, cmds, lift = not merged, "", [], _lift(ctx)
     try:
@@ -2238,16 +2237,11 @@ def _bc_apart(ctx, merged, lead, switched):
            else _refused_over(ctx, merged))
     merge = _render(ctx, "rom.stop.d.pull")
     rerun = _render(ctx, "rom.stop.rerun")
-    ctx.head = ctx.values["<branch>"]
-    runs = _others_open(ctx)
-    way = "".join(" " + _render(ctx, "bc.midrun.merge", {
-        "<command>": rec.get("command"), "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None})
-        for _, rec in runs) or _render(ctx, "bc.apart.way", {
-            "<the merge>": lines.AsIs(merge), "<the lift>": lines.AsIs(lift.text) if lift else None,
-            "<the copies>": lines.AsIs(words) if words else None})
-    text = _render(ctx, "bc.apart", {"<the reason>": why}) + way + " " + rerun
+    text = _render(ctx, "bc.apart", {"<the reason>": why, "<the merge>": lines.AsIs(merge),
+                                     "<the lift>": lines.AsIs(lift.text) if lift else None,
+                                     "<the copies>": lines.AsIs(words) if words else None}) + " " + rerun
     return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched,
-                   remedy=[] if runs else ([lift.text] if lift else []) + cmds + [merge],
+                   remedy=([lift.text] if lift else []) + cmds + [merge],
                    print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
 
 
