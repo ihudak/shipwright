@@ -76,13 +76,13 @@ A PRD folder can be there without its `prd.md` while the PRD stands somewhere el
 |---|---|
 | In the last commit of the branch you stand on: the file was deleted here, and the deletion never committed | The command that restores it. |
 | On the default branch, and not in your checkout | The commands that bring your checkout up to date; or, where a commit of yours that was never pushed deleted the file, the command that brings the default branch's copy back. |
-| On your own default branch, never pushed, while you stand on another | The command that switches to it. |
-| On another branch, in your clone or on `origin`, whoever made it | The branch, with its open pull request where `gh` finds one: merge it first; where your clone alone holds it, the command that pushes it too. |
+| On your own default branch, never pushed, while you stand on another | The command that switches to it, then the ones that land it. |
+| On another branch, in your clone or on `origin`, whoever made it | The branch, with its open pull request where `gh` finds one: merge it first; where your clone alone holds it, the command that pushes it too. Of several, it names the PRD's own. |
 | Nowhere | `/product-workflows:create-prd`, or what a BRD-route slice needs first (*Synopsis*, above). |
 
 **Where the default branch once held the PRD**, and it is now nowhere, the stop first names the commit that removed or moved it. Look at that commit before you write anything: where the folder only moved, bring your checkout up to date and write no PRD; where the removal was a mistake, revert it.
 
-**An old copy does not count.** A branch that has been merged is passed over, and so is one that only carries the copy it was cut with after the default branch removed it. Where `origin` had a branch and has it no longer, the stop says that your clone holds the last copy it knows of, and gives the commands to push that branch again or to delete it.
+**An old copy does not count.** A branch that has been merged is passed over, and so is one that only carries the copy it was cut with after the default branch removed it. Where `origin` had a branch and has it no longer, the stop says that your clone holds the last copy it knows of, and gives the commands to push that branch again or to delete it. Where a commit of yours removed the PRD from your copy of a branch and `origin`'s copy still holds it, the stop also says that a push of yours would take it off there too, and gives the commands that bring the file back.
 
 **The stop says so where it cannot tell.** In a partial clone (one made with `--filter`), or where the default branch could not be read, git may be unable to say whether a commit holds the file. The stop then names what git could not read and the commands that fetch it, and does not name `/create-prd`. Where git cannot read the default branch's history, the stop still names `/create-prd`, and tells you to look at that history first.
 
