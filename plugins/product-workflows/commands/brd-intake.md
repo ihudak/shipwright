@@ -212,7 +212,9 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
      never against the copy on disk (Phase 2); every `[DEF#n]` the defect log holds, with its reason
      and its resolution (Phase 4); the transcription of every image whose bytes are unchanged
      (Phase 2.5); every account the operator gave for a section or an image holding no row,
-     where the section's file or the image is unchanged and it still holds none; every row a
+     where the section's file or the image is unchanged and it still holds none, save one given for
+     an image nobody had read and this run reads (Phase 2.5), and one that opens `not checked`, asked
+     about again (Phase 3); every row a
      quote of the operator's added, which no read returns and which the run reports in its own
      words rather than as one it failed to re-extract (Phase 3); and every `restates` note the
      inventory holds whose two rows the new read still finds repeating each other (Phase 4);
@@ -290,7 +292,8 @@ Show, and confirm before writing anything:
   read-only: it copies nothing, writes nothing and dispatches nothing. Show what it found: how many
   linked files of each kind — **markdown**, **image**, **other** — inside the document's own directory
   and outside it, and every target it could not resolve, with its reason (`url`, `unreadable`, or
-  `ambiguous` with every candidate). Name by path every file outside the directory and every *other*
+  `ambiguous` with every candidate) and whether it is a picture's (`linked-sources.md` §4). Name by
+  path every file outside the directory and every *other*
   file. This is the list Phase 2 copies from, so the operator consents to exactly what is about to be
   copied out of their filesystem.
 - Whether `--sort-existing <dir>` is in play, and its resolved directory.
@@ -308,7 +311,48 @@ all — it is the route's first command and consumes no prior phase's deliverabl
 resolving here, in the ordinary confirmation step, already puts the one consent-bearing step ahead
 of every write and every dispatch.
 
-**Where the walk reached any file outside the document's own directory, ask first** — the answer
+**First, where a file the walk opened names a folder of the machine it was converted on, ask about
+it.** Such a file becomes part of a record no command edits, and goes to the customer as it stands, so
+now is the one time to take the path out. Look for it in two places:
+- a home folder's path, or a `file:` address a link holds, in the document and in each markdown file the walk
+  reached. Hand the scanner their absolute paths, the document's first, one to a line, on its stdin as
+  `linked-sources.md` §3 says:
+
+  ```
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" home-paths <<'PATHS_EOF'
+  <absolute path>
+  PATHS_EOF
+  ```
+
+  It prints `groups`, each a `file`, the `token` it found and the `lines` it stands on. It reads this machine's
+  home folder and login name itself and finds them anywhere; another name's home folder it finds only where a link
+  points to a file in it, since a sentence on the customer's own servers names `/home/app` too
+  (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.2). Any exit other than 0 stops the run, naming its
+  stderr;
+- a link whose target as written is an absolute path that the walk resolved to a file: a conversion told to write
+  its pictures to a full path leaves one, and it is a folder of this machine.
+
+Where there is either, ask, the question's own text naming each folder, the file it stands in and its lines, and
+saying that the specs repository would hold it for good, that the customer would read it in the package, and that a home folder
+names a person, and that one the customer's own document holds — a link to a share of theirs, a server's `/home/ubuntu` where the operator's login name is the same — is theirs, stays after a new conversion, and is answered with *Go on*:
+
+```
+choices: ["Stop and convert it again — this run ends here, having written nothing<recommended>", "Go on — these paths stay in the record and in the customer's package"]
+```
+
+**`<recommended>` is ` (Recommended)` only where the run knows whose each path is**: every one named stands in a
+link the walk resolved to a file, so the folder is on this machine. Otherwise it is the empty string, the two answers
+are as good as each other, and the question says that no answer is recommended, since the path may be the customer's.
+**The run never recommends changing the customer's own words.**
+
+*Stop and convert* ends the run with nothing written, printing beneath its message the `pandoc` line
+`BRD_INTAKE_UNREAD_ATTACHMENTS` prints (below), its `-o` naming the file the path stands in, one line for each such file:
+`BRD_INTAKE_MACHINE_PATHS: <each folder, with its file and lines> names a folder of the machine the document was converted on, which would go to the customer with it. Convert it again so that every link is relative to the markdown file. For a Word document, the command beneath this message, run in that file's own folder, does so. It writes over that file: keep any correction you made in it. Where one of yours stands in a sentence, take it out by hand; never one the customer wrote. Then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
+*Go on* records in the final report each folder and file as left in at the operator's word; every package cut from this BRD asks about a home
+folder's path again. **A typed answer** is acted on as the option it expresses, and asked again where it expresses
+neither. Where there is neither kind of path, nothing is asked.
+
+**Where the walk reached any file outside the document's own directory, ask next** — the answer
 decides the set the next question is asked over:
 
 ```
@@ -340,34 +384,44 @@ file's links to files outside the directory. A link sitting inside an excluded f
 because the file holding it is not copied. *Stop* ends the run with nothing written. Where nothing
 lies outside the directory, this question is not asked, and every file the walk reached is taken.
 
-**Where the taken set holds an *other* file — neither markdown nor an image — ask next, and put the
-reason beside the question**, because this is the one array in this command whose recommended option
-ends the run: such a file is copied and never read — Phase 2.5 reads images and Phase 3 markdown,
-and no later command of the route opens it — so an obligation stated inside it enters the
-folder unseen and stays there, and converting it first is the one check that catches that.
+**Where the taken set holds an *other* file — neither markdown nor an image — or the document, or a
+markdown file of that set, refers to a picture this run cannot read, ask next, and put the
+reason beside the question**, because this is an array whose recommended option
+ends the run. Such a picture is one whose link resolved to no file, whatever the reason
+(`linked-sources.md` §4): one a conversion never wrote out, one embedded in the text, one on the
+web. Neither is ever read — an *other* file is copied, but Phase 2.5 reads images and Phase 3
+markdown, and no later command of the route opens it; the picture is not even copied — so an
+obligation stated inside either reaches no requirement, and converting the file, or writing the
+picture out as a file, is the one check that catches that.
 **Taking the recommendation therefore costs this run**: it ends having written nothing, and the
 operator who means to capture today answers *Proceed*, whose substance is recorded. Say both where
-the question is put, not only here, and name every such file by path in the question's own text,
-since both options turn on them.
+the question is put, not only here, and name every such file by path, and every such picture by its
+target as the walk records it and the file that links it, in the question's own text,
+since the options turn on them. Where it names a picture, say there too that every package cut from
+this BRD names it to the customer as one we could not read, and asks what it requires
+(`commands/brd-package.md`, *Part 11*), whichever way of going on is taken.
 
 ```
-choices: ["Stop and convert them first — this run ends here, having written nothing (Recommended)", "Proceed — none of them carries an obligation (recorded)", "Use a different key or path (you'll be prompted)"]
+choices: ["Stop and convert or write them out first — this run ends here, having written nothing (Recommended)", "Proceed — none of them carries an obligation (recorded)", "Proceed — nobody has checked them (recorded as not checked)", "Use a different key or path (you'll be prompted)"]
 ```
 
 *Stop and convert* ends the run with nothing written:
-`BRD_INTAKE_UNREAD_ATTACHMENTS: <k> linked file(s) are neither markdown nor an image and would be copied but never read: <paths>. Convert each (markdown for a document, PNG for a picture), check the conversion against the original, replace the link to the original, in the file that links it, with a link to the converted file, and re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
-`<k>` is how many *other* files the taken set holds, and `<paths>` names each of them.
+`BRD_INTAKE_UNREAD_ATTACHMENTS: this run would leave part of the document unread. <what is unread>Then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
+`<what is unread>` is each of these two that applies, in this order, a space after it:
+- `<k> linked file(s) are neither markdown nor an image and would be copied but never read: <paths>. Convert each (markdown for a document, PNG for a picture), check the conversion against the original, and replace the link to the original, in the file that links it, with a link to the converted file.` — `<k>` how many *other* files the taken set holds, `<paths>` each of them;
+- `<p> picture(s) the text refers to are in no file this run can read: <targets>. Write each out as an image file and link it from its place in the text, or, where two files bear its name, link the one meant by its path. For a Word document, the command beneath this message, run in the folder of the markdown file this run was given, does both. It writes over that file: keep any correction you made in it.` — `<p>` how many such pictures, `<targets>` each as the question named it. Print beneath the message, on a line of its own, `pandoc '<document>.docx' -t gfm --extract-media=. -o '<the markdown file this run was given>'`, `<document>` left as it stands and that file by its name, each `'` in it written `'\''`.
+
 It is an operator halt, not a plugin gap, so `emit-block` does not fire — Phase 9 makes the same call
 for every Phase 0 stop. **Converting is the operator's checked step for the same reason Phase 0 step 3
 refuses to convert the document**: an unchecked conversion would silently become part of the record —
 which is the half of the reason above that outlives the choice, and why the marker sits where it does.
-*Proceed* copies them, reads none of them, and records the answer's substance in the final report —
-*none of them carries an obligation*, not the option's label — exactly as Phase 3's *"They hold no
-obligation"* answer is recorded. **A typed answer** — the harness's free-text option, which no array
+Either *Proceed* copies the files, reads none of them, and records the answer's substance in the final report —
+*none of them carries an obligation*, or *not checked*, not the option's label — exactly as Phase 3's
+answers are recorded. **A typed answer** — the harness's free-text option, which no array
 can decline (`workflows-core:escalation-rules` §0) — **is acted on as the option it expresses**, and
-recorded in the operator's own words where it is *Proceed*'s; where it expresses none of the three,
-the question is asked again. It is never taken for any option by default. Where the taken set holds
-no *other* file, this question is not asked.
+recorded in the operator's own words where it is a *Proceed*'s; where it expresses none of the four,
+the question is asked again. It is never taken for any option by default. Where there is neither
+such a file nor such a picture, this question is not asked.
 
 **Then, in every case**, confirm the run:
 
@@ -668,8 +722,9 @@ document's copy stays where it is, since nothing under `brd/source/` is removed 
 parent test (`commands/brd-split.md` Phase 0 step 9), each subdirectory's name held to
 `workflows-core:addressing` §2's class before its `brd-link.md` is read and one outside it that may be a slice named by its position, with its remedy, in place of a slice (`workflows-core:addressing` §4.1) — whose `source:` names a document other than
 the one this run copies — the earlier one the inventory's `document:` records, or one before it —
-in the final report: its rows keep resolving against that kept copy, and any re-cut of it is
-`/product-workflows:brd-split`'s, since this command never writes a slice (Phase 0 step 7).
+in the final report: its rows keep resolving against that kept copy until
+`/product-workflows:brd-split` next reconciles it, which gives it the new wording and the new
+`source:`, since this command never writes a slice (Phase 0 step 7).
 `brd/source-external/` is never replaced — collision rule 1 re-uses an identical file and rules 2–3
 give a changed one a new name beside the old (`brd-format.md` §1.1) — so a file there is unchanged
 against its map entry wherever it has one.
@@ -801,7 +856,14 @@ reading it did (`brd-format.md` §1.2).
    response: at most ten more for one failed batch, and an image that breaks its reader takes no other
    with it. One with no entry after that is recorded `no — unreadable, reading it failed`, the Final
    report names it, and the run goes on: **no image stops the run**.
-3. **Write `<BRD-dir>/brd/brd-figures.md`** per `brd-format.md` §1.2: one section per image Phase 2
+3. **First take out the accounts this reading outdates.** Where this run read an image whose section
+   on file reads `Read: no`, remove that image's entry from `brd/brd-inventory.md`'s `accounts:` map,
+   where it holds one, with the Edit tool — and the `accounts:` line where it was the last —
+   changing nothing else there. The account was given for a picture nobody had read, and only that
+   `Read: no` line says so, which the write below replaces: in this order, wherever the run ends,
+   the picture is asked about by the run that next reaches Phase 3's questions.
+
+   **Then write `<BRD-dir>/brd/brd-figures.md`** per `brd-format.md` §1.2: one section per image Phase 2
    copied, in capture order — re-used transcriptions verbatim, new ones from the agent's return in
    the *Text*, *Annotations* and *Flow* forms §1.2 fixes, an image returned `read: false`, or whose reading failed, with its
    reason and no transcription. Write *Linked from* afresh for every image Phase 2 copied, re-used
@@ -909,8 +971,7 @@ Act on the result's `status`:
   file this run did not capture, kept as it stands; and the `accounts:` map holding the account of
   every section and image the coverage step recorded or carried (below), and every entry already on
   file for an item in a file this run did not capture, kept as it stands — **less every entry for an
-  item in a file Phase 2 recorded replaced, or for an image this run read for the first time, that
-  this run did not ask afresh**, the drop
+  item in a file Phase 2 recorded replaced that this run did not ask afresh**, the drop
   `brd-format.md` §2 makes on every write of the map. **Write the `quoted:` list with them**
   (`brd-format.md` §2): every `[BR#n]` already on that list, kept, plus the id of each row the
   coverage step minted from a quoted span this run — nothing is ever dropped from it, and a row it
@@ -1164,8 +1225,7 @@ Act on the result's `status`:
      branch holds first**, as the write above writes them — on a first intake numbered as the read
      returned them, since no row has been added yet, and with the `accounts:` map on file kept but
      for the drop every write of it makes, every entry for an item in a file Phase 2 recorded replaced,
-     whose new bytes this `captured:` map records, or for an image this run read for the first time
-     (`brd-format.md` §2), since no account has been asked yet, and with the `quoted:` list on file kept whole — this stop is taken before
+     whose new bytes this `captured:` map records (`brd-format.md` §2), since no account has been asked yet, and with the `quoted:` list on file kept whole — this stop is taken before
      the coverage step, so no quote has been given to add to it and nothing is ever dropped from it
      (`brd-format.md` §2) — because the remedy is a hand correction in that file, which a stop that
      wrote nothing would leave nobody able to make:
@@ -1186,8 +1246,8 @@ Act on the result's `status`:
   each section or image whose key the inventory's `accounts:` map holds (`brd-format.md` §2), where
   Phase 2 recorded its file **unchanged** — the file a section sits in, the document judged against
   `document:`, or the image itself. Such an item's account is **carried** as it stands, and it is not
-  asked about again — save an image this run read for the first time, its section having recorded a
-  failed read: its entry is dropped, and it is asked about afresh; an item in a file recorded
+  asked about again, save one that opens `not checked`, which is asked about again in the same form,
+  what it says shown beside it; an item in a file recorded
   **replaced** has its entry dropped and is asked about
   afresh — §2's carry rule and drop, the account read off the map alone: an image's *Rows* line shows an account
   and is never read back as one. Where nothing is left, nothing is asked. Otherwise put one question
@@ -1308,11 +1368,13 @@ choices: ["They hold no obligation — record that (Recommended)", "Quote the se
 choices: ["They hold no obligation — record that", "Quote the sentence that binds (you'll be prompted)", "Cancel"]
 ```
 
-  An image that was not read has no transcription to quote from, so its question leaves the second
-  option out:
+  **An image that was not read is asked about as one nobody has looked at.** Its question says that
+  this run read nothing in it, tells the operator to open it before answering, and marks no option,
+  since only somebody who has looked can say what it holds. It has no transcription to quote from,
+  so *Not checked* stands in the second option's place:
 
 ```
-choices: ["They hold no obligation — record that (Recommended)", "Cancel"]
+choices: ["They hold no obligation — record that", "Not checked — record that", "Cancel"]
 ```
 
   Once the item holds a row a quote added, its question takes a third form, the rows it holds shown
@@ -1331,6 +1393,10 @@ choices: ["Finished with this item — the rows shown are all it binds", "Quote 
 
   - ***They hold no obligation*** records the item's account in the answer's substance, never the
     option's label — *they hold no obligation*.
+  - ***Not checked*** records the account `not checked`, and the run goes on: this run's report and
+    each slice's package then name the picture as one not checked, and each later intake asks about
+    it again (`brd-format.md` §2). Say in the option's `description` that a copy of the picture the run can
+    read, and a re-run, are what turn an obligation in it into a row.
   - ***Quote the sentence that binds***, and ***Quote another***, ask in plain text for one span
     stating **one** obligation — a sentence, or the clause of one that states it — and show beside
     the ask what the span is checked against: the section's own text as the source writes it, the
@@ -1413,6 +1479,9 @@ choices: ["Finished with this item — the rows shown are all it binds", "Quote 
     (`workflows-core:escalation-rules` §0) — is acted on as the option it expresses: a span is taken
     as a quote and checked as above; words to the effect that the item holds no obligation, where it
     holds no row, are recorded as its account, in the operator's own words; words to the effect that
+    nobody has looked at an image that was not read, or that it does hold something, are recorded as
+    `not checked — <those words>` — and an image's question says that what is typed there stands beside
+    the picture in a file the customer receives; words to the effect that
     it is finished, where it holds one, finish it; a *Cancel* cancels. Anything else is asked again,
     and no answer is ever taken for an option by default.
   - ***Cancel*** ends the run before this phase writes anything.
@@ -2225,11 +2294,11 @@ each, and all three commands refuse the container itself
 row is refused by every downstream command on the route, and `/product-workflows:brd-split`'s walk
 takes only a ledger's `unallocated` rows (`coverage-ledger-format.md` §4), so offering either where
 there is nothing for it would name a run that stops on its own Phase 0 or does nothing — the offer
-`Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane, exists to prevent. **Its sibling re-cut does walk rows with a
+`Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane, exists to prevent. **Its re-cut does walk rows with a
 fate** — on a root whose every row is allocated, given an instruction
-(`coverage-ledger-format.md` §3.2) — and is not offered either: it moves a row only where the slice
-holding it has recorded in its own ledger that it will not build it, which this command never reads,
-and nothing this run did bears on that — it writes no slice, and wherever it rewrites this ledger it
+(`coverage-ledger-format.md` §3.2) — and is not offered either: it moves a row only where this BRD
+deferred it, or the slice holding it recorded in its own ledger, which this command never reads, that
+it will not build it, and nothing this run did bears on that — it writes no slice, and wherever it rewrites this ledger it
 leaves no row allocated.
 
 **One or more `[BR#n]` rows, at least one still `unallocated` — the ordinary case, since this run
@@ -2306,7 +2375,7 @@ non-markdown source, a `--budget` outside 5 to 50, a run record lost, another do
 (`BRD_INTAKE_EPIC_LEVEL`) or to a folder that is not a BRD at all (`BRD_INTAKE_NOT_A_BRD`), and an
 unset `$SPECS_PATH` are all environment / user halts, never a plugin
 capability gap, so `emit-block` never fires from this command's own Phase 0. Nor does Phase 1's
-`BRD_INTAKE_UNREAD_ATTACHMENTS`: linked files the operator must convert first are an operator halt,
+`BRD_INTAKE_MACHINE_PATHS` or `BRD_INTAKE_UNREAD_ATTACHMENTS`: a document, files and pictures the operator must convert or write out first are an operator halt,
 as Phase 1 says where it stops; nor Phase 2's `BRD_INTAKE_DOCUMENT_NOT_COPIED`, which the operator
 cures; nor Phase 4's `BRD_INTAKE_WALK_STOPPED`, the operator's own choice
 between sittings. Phase 3's `BRD_INTAKE_DISPATCH_FAILED` does fire it, as its own text says; Phase 4's planner failing twice stops nothing, and fires none. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
@@ -2376,8 +2445,8 @@ Report: the BRD folder + source path, and, where fact `source-kept` is set, that
 a resume was not read, or, where this run could not compare it, that it was not compared (Phase 0
 step 7); how many files were copied beside the source — inside its
 directory and into `brd/source-external/` — and, per `brd/brd-link-log.md`, every link the copy did
-not capture with its reason (Phase 2), with Phase 1's answers and any *other* file the operator
-accounted for; on a re-run, every file Phase 2 recorded **replaced**, saying where one is so for
+not capture with its reason (Phase 2), with Phase 1's answers, each folder of a machine left in the text by its file, and any *other* file, and any picture
+in no file, the operator accounted for; on a re-run, every file Phase 2 recorded **replaced**, saying where one is so for
 want of a `captured:` record, and where one is so although its copy already stood
 with those bytes, because an earlier run copied it and reconciled no row against it; every file
 Phase 2's mode reset changed to `0644`, named as **reset**, never as replaced; and each slice
@@ -2387,7 +2456,8 @@ the next run over this folder sends again; **how many of the images this run cap
 no transcription at all — every one it dispatched that came back `read: false` or not at all, and every section it
 re-used whose *Read* line still records a failed read — each with the reason on record**, since a
 re-used one counts under `reused` and appears in `not read` on no run after the first, so the counts
-line alone would say a run read everything it has; and how many sections on file carry the *Not
+line alone would say a run read everything it has; by path each image this run captured whose account
+opens *not checked*, so that any requirement it states is in no row; and how many sections on file carry the *Not
 captured by the current run* marker (Phase 2.5); how many linked markdown files were read beside the
 document (Phase 3); on a re-run, the reconciliation — ids preserved, every id minted by `[BR#n]`
 with its text, each text change old → new, each answer to the same-or-new question, and each row

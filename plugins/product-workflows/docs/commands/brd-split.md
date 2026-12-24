@@ -467,8 +467,7 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   either ledger, and no ledger row is ever deleted.
 - `slices.md` — written in a fixed layout: frontmatter
   `kind: slices` and `key:`, then one heading per block type in a fixed order — structural only:
-  no script parses it, [`/brd-package`](brd-package.md) reads the slice keys under `## Slices`, and
-  every other reader reads the blocks as prose. A file with no such frontmatter is left in its own layout by every in-place edit
+  no script parses it, and every reader reads the blocks as prose. A file with no such frontmatter is left in its own layout by every in-place edit
   and only rewritten in this layout by
   a full run. One block per slice that stands (its key, its folder,
   and the rationale that grouped its rows: what in the instruction placed it), and one block per row
