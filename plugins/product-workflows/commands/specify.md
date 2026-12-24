@@ -287,8 +287,8 @@ nothing in the checkout — its `locate` call asks `origin` for its branches its
 
    **Deciding it on the resolved folder alone was a silent contract loss, and the plugin recommends the
    address that triggered it.** `/epics` ends by offering `/product-workflows:specify <EPIC>`; taken on a
-   slice-derived Epic, that run skipped the whole BRD-route block — the implementation-altitude `[VD#n]`
-   and `[CD#n]` the customer signed did not constrain the spec, the freeze rule did not apply, and every
+   slice-derived Epic, that run skipped the whole BRD-route block — the register's implementation-altitude
+   `[VD#n]` and `[CD#n]` did not constrain the spec, the freeze rule did not apply, and every
    one of those decisions stayed `consumed_by: none` forever. The same Epic reached through
    `/specify <SLICE-KEY>` and the picker kept all of it. `workflows-core:prd-format` forbids implementation detail in
    the PRD, so the parent `prd.md` carries none of it and nothing else recovers the loss.
@@ -1262,9 +1262,9 @@ or `DEPENDENCY` row is an open question with its prerequisite named. Naming the 
 naming a physical column is not licence to write a table name into a user story.
 
 **The grill may fill anything the seed does not settle. It may not reopen a `[VD#n]` or a `[CD#n]`**
-(D3). Those decisions arrive carrying customer sign-off in writing, and a grill that re-litigates one
-manufactures a contradiction between this specification and a document the customer has already agreed
-to. Three things make that a guarantee rather than an instruction:
+(D3). Those decisions are the delivery team's or the customer's own, on a record the customer reads,
+and a grill that re-litigates one manufactures a contradiction between this specification and that
+record. Three things make that a guarantee rather than an instruction:
 
 1. **The question set is a subtraction, not a sweep.** Phase 2's partition already sorted the register
    into inputs, terminal records and gaps; the grill's questions come from the gaps and from what

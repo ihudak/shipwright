@@ -830,8 +830,8 @@ hard to reverse, surprising without context, the result of a real trade-off — 
 which of the two happened is part of the consumption report (Phase 6).
 
 **The grill may fill anything the seed does not settle. It may not reopen a `[VD#n]` or a `[CD#n]`**
-(D3). Those decisions arrive carrying customer sign-off in writing, and a grill that re-litigates one
-manufactures a contradiction between this ARD and a document the customer has already agreed to.
+(D3). Those decisions are the delivery team's or the customer's own, on a record the customer reads,
+and a grill that re-litigates one manufactures a contradiction between this ARD and that record.
 Three things make that a guarantee rather than an instruction:
 
 1. **The question set is a subtraction, not a sweep.** Phase 2's partition already sorted the register
