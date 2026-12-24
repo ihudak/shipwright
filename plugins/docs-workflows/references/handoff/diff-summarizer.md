@@ -45,7 +45,7 @@ records an entry's refs as `repo` / `branch` / `base` / `commit` / `pushed` — 
 `at:` instant and any `accepted:` lineage links, are no refs — and records no URL, no host, no PR id,
 so there is no host to route on and no forge to ask. The diff is taken directly
 (git's `diff '<branch_to>...<branch_from>'`, by the inert read the agent's own file gives, `branch_from` accepted as a commit sha, the
-form both callers hand, `branch_to` read as `origin/<branch_to>` wherever the local branch is absent
+form both callers hand, `branch_to` read as `refs/remotes/origin/<branch_to>` wherever the local branch is absent
 or an ancestor of it) — except where `branch_from` has already landed on `branch_to`, which empties that range:
 the agent then reads the merge that landed it (`<landing>^1...<branch_from>`), or, where a
 fast-forward left no merge and `branch_from` is a single commit, that commit's own change. Where
