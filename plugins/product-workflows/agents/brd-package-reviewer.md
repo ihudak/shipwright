@@ -135,7 +135,7 @@ deliberately, in this order, and record the class on every finding.
    right, and it is far cheaper to lose it here. A `[VD#n]` reading `decided` whose `argumentation` carries
    a `Reopened` paragraph naming a `[CD#n]` that rejects it is put back to the customer by the prompt itself
    until they have answered, beside their words and with our reason: that they rejected it is no finding, and a reason that does not
-   answer what they wrote is one.
+   answer what they wrote is one. The same holds of a `[VD#n]` that answers a requirement they asked for with `still not built`, and of one that reads `the finding stands`: that they asked, or disputed it, is no finding, and a reason that does not answer what they wrote is one.
 
 6. **An argumentation that asserts a defect nothing holds.** For every `[VD#n]`, `[CD#n]` and
    `[AS#n]`, read the `argumentation` for a claim that a defect in the code **is recorded**, has been

@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.153.0] — 2026-12-24
+## [1.154.0] — 2026-12-24
 
-Known defects, batch K9. Install with `product-workflows` 3.115.2, `dev-workflows` 4.83.1 and `docs-workflows` 1.66.1; nothing breaks where one side lags. None of it has been run live.
+Known defects, batch K9. Install with `product-workflows` 3.116.1, `dev-workflows` 4.83.1 and `docs-workflows` 1.66.1; nothing breaks where one side lags. None of it has been run live.
 
 ### Security
 
@@ -28,6 +28,21 @@ Known defects, batch K9. Install with `product-workflows` 3.115.2, `dev-workflow
 - The free name a stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
 - **A session file that a run commits by hand is named at its end**, in session-branch mode, where the script runs that end and said that there was nothing to commit.
 - `adr-drafter` says what becomes of a link or an `[AD#n]` inside a team Rule it copies into an organisation ADR: the link's words alone, and in place of the number what that decision requires, or a gap for the architect to fill where the number can mean another ARD's decision.
+
+## [1.153.0] — 2026-12-24
+
+Install with `product-workflows` 3.116.0. None of it has been run live.
+
+### Changed
+
+- **Your answer that a disputed finding stands makes no PRD, ARD or specification read as out of date**: it asks nothing of them. Your other answers to the customer do, as any decision at that document's level.
+- The next steps after a review name the interview round that answers a disputed finding or a requirement the customer still wants, and put `/update-prd` first where the slice has its PRD.
+- The list of questions whose typed answer is read as one of the options, or asked once more, holds the two answers to the customer.
+- A stop on a slice with nothing to build names `/brd-interview` where the customer's latest decision asks for one of its requirements.
+
+### Fixed
+
+- The status line no longer writes `write error: Broken pipe` where `jq` is missing or its input is no JSON.
 
 ## [1.152.0] — 2026-12-24
 

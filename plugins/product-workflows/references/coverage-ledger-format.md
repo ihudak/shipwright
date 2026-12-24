@@ -140,10 +140,9 @@ nothing ever would, and the slice could never be ground in its own right: `/prd-
 gates on that ledger. `/brd-split` is also the only command holding both the parent's rows and the
 allocation that says which of them the slice claims.
 
-**Two commands allocate or settle a row once the ledger exists, and they write different subsets.**
+**Two commands allocate or settle a row once the ledger exists, and they write different subsets; a third sets one row on the team's own answer (below).**
 `/brd-split` walks every `unallocated` row to a terminal disposition (§4), and it is the only command
-that may write `covered-here` or `covered-by` — save the `covered-here` `commands/brd-reconcile.md`
-puts back (below), a value that walk wrote: allocation — which BRD builds a requirement — is that
+that may write `covered-here` or `covered-by` — save the `covered-here` `commands/brd-reconcile.md` puts back, a value that walk wrote, and the one `commands/brd-interview.md` sets (both below): allocation — which BRD builds a requirement — is that
 walk and nothing else. `commands/brd-reconcile.md` moves a row to `deferred-to`, `rejected` or
 `superseded-by` when a `decided` `[CD#n]` settles the requirement's fate differently, and puts back a
 row its own recorded withdrawal rejected (below); it never
@@ -155,10 +154,9 @@ rewrites that BRD's ledger with every row `unallocated`, and only once the opera
 exactly that (`commands/brd-intake.md` Phase 0 step 7, which names each disposition it discards). It
 writes no slice's ledger, so no row of a slice's ever moves back.
 
-**A row a slice's ledger reads `rejected` is never rewritten, save by one put-back.** No command
-reverses a `rejected` disposition there: `/brd-intake` writes no slice's ledger (above), `/brd-split`'s walk takes only `unallocated` rows and its
+**A row a slice's ledger reads `rejected` is never rewritten, save by a put-back and by the team's own answer.** No other command reverses a `rejected` disposition there: `/brd-intake` writes no slice's ledger (above), `/brd-split`'s walk takes only `unallocated` rows and its
 re-cut only a deferred one (§3.2), and `commands/brd-reconcile.md`'s *Update the coverage
-ledger* writes nothing over one, whatever the answer. **The one exception** is
+ledger* writes nothing over one, whatever the answer. **The first exception** is
 `commands/brd-reconcile.md`'s *Put back a withdrawal no answer still stands on*: a row reading exactly
 the `rejected` value that command's own recorded withdrawal wrote — its `- **Withdrawal:**` line in
 the slice's reconciliation record — is put back to the value it held before that withdrawal, where no
@@ -166,7 +164,7 @@ answer the withdrawal rested on still stands. That value is `covered-here`, `def
 BRD>` or `superseded-by: [BR#n]`, never `covered-by` and never `unallocated`, so the put-back allocates
 nothing anew; the row goes back first, before any of its defects is written `open`, so the citation
 that tells a customer's withdrawal from the delivery side's rejection stays true (above). A
-`rejected` row the delivery side wrote, or one no recorded withdrawal wrote, is never put back.
+`rejected` row the delivery side wrote, or one no recorded withdrawal wrote, is never put back. **The second is `commands/brd-interview.md`'s**: where the customer asks for a requirement whose row reads `rejected`, `superseded-by` or `deferred-to`, and the team decides to build it, that run's *Handoff* sets the row to `covered-here`. It allocates nothing anew, since the slice claims the row already.
 
 **A slice's ledger is walked by `/brd-split` like any other.** The one-level cap stops that run
 from creating children below the slice; it does not stop it from allocating the slice's own rows
@@ -294,7 +292,7 @@ the ledger's job is to record a requirement's fate, not to force every requireme
 
 **What A keeps.** A's `claims:` entry and its copied `brd/brd-inventory.md` row are withdrawn together, exactly as for any row a walk moves off `covered-by: <A>` — that is the withdrawal `commands/brd-split.md` Phase 4 Step 3 already performs, over a set that walk has to widen to reach this row. **The behaviour is existing; the input set was widened to reach it.** Step 3 visits two kinds of row: rows that were `unallocated` when Phase 0 read the ledger, and — on the re-cut path — the candidate rows Step 2R re-pointed, which were never `unallocated` that run; a re-cut row is therefore in its set (`commands/brd-split.md` Phase 4 Step 3), and the widening is the command's, not a new rule of this file's. What the withdrawal produces is what makes A's row an **orphan row** — the second of the three routes §2 names. **A's ledger row is never deleted** (§2). **A's grounding findings and its decision register are not touched.** A ground the row before deferring it, so a `[CG#n]` or `[DG#n]` in A's grounding files may cite a `[BR#n]` A no longer owns. Those findings cannot move — a finding's id is contiguous within its prefix and is assigned once — and they cannot be inherited either, because `workflows-core:grounding-format` §8 holds a finding carried in from an earlier run to be unverified by definition. So B re-derives against the same pins rather than inheriting, at the cost of one row's grounding. A's decisions stay, and stay true, for the same reason: a `[VD#n]` or a frozen `[CD#n]` taken about deferring this row records *A's refusal to build it*, which the re-cut does not disturb. What a run surfaces about those decisions is `commands/brd-split.md`'s to state; what this file fixes is that neither file is edited.
 
-**The receiver has not been interviewed.** B is a sibling under the same parent — never a child of A, and never A itself — that holds no `decisions.md` carrying a `[VD#n]` or `[CD#n]` record and no `interview/round-*.md`, on disk or on the specs repository's default branch, either copy disqualifying — a record `references/decision-register-format.md` §8 calls a torn write counting for nothing here, as it counts for nothing anywhere: it decided nothing, and no conversation was recorded as started. `references/decision-register-format.md` §4 admits exactly two causes for reopening a decision, a new grounding finding or an incoming customer decision, and adding scope to a slice is neither; a register that exists and holds decisions is therefore closed to this, and the two-part test is the cheapest honest reading of "the customer conversation about B has not started". **This eligibility test is the re-cut's alone.** It says nothing about which children an ordinary walk may write `covered-by` against, and widening it there is out of scope: that walk allocates rows carrying no fate yet, which is a different act from moving one that already carries a fate, and the eligibility test exists only to license the second.
+**The receiver has not been interviewed.** B is a sibling under the same parent — never a child of A, and never A itself — that holds no `decisions.md` carrying a `[VD#n]` or `[CD#n]` record and no `interview/round-*.md`, on disk or on the specs repository's default branch, either copy disqualifying — a record `references/decision-register-format.md` §8 calls a torn write counting for nothing here, as it counts for nothing anywhere: it decided nothing, and no conversation was recorded as started. `references/decision-register-format.md` §4 names the only causes for reopening a decision, and adding scope to a slice is none of them; a register that exists and holds decisions is therefore closed to this, and the two-part test is the cheapest honest reading of "the customer conversation about B has not started". **This eligibility test is the re-cut's alone.** It says nothing about which children an ordinary walk may write `covered-by` against, and widening it there is out of scope: that walk allocates rows carrying no fate yet, which is a different act from moving one that already carries a fate, and the eligibility test exists only to license the second.
 
 **Where the receiver is later removed.** A child left standing while claiming nothing is resolved by removal or kept against a recorded reason (`commands/brd-split.md` Phase 4.5). Where the child removed is one a re-cut pointed at, the parent's row takes `deferred-to: <PARENT-KEY>` — which on the parent's own ledger is §3's `deferred-to: <this BRD>`, a live obligation of the parent, kept and not built now — and every other child whose ledger reads `covered-by: <that removed child>` for the same `[BR#n]`, A among them, takes `covered-by: <PARENT-KEY>`. **Neither is a new mapping.** Both are §3's own orphan-table row for a parent's deferral, quoted from that table rather than adapted: left column `deferred-to: <the parent>` — a live obligation of the parent — and right column `covered-by: <PARENT-KEY>`. The row goes **not** back to A, which recorded that it will not build it, and **not** to `unallocated`, which `/brd-split` never writes onto a row already carrying a fate (§3).
 
@@ -813,8 +811,7 @@ row, bare (the keep-or-remove run) where it holds none, and neither, reporting t
 path, where it cannot be read; and, for a ledger missing or unreadable while `claims:` names rows,
 the file by path and `/prd-ground <SLICE-KEY>` in prose as the run whose stop names the repair (the
 converse paragraph above) — and where none exists, say so. **The non-empty
-`CREATE_PRD_BRD_NOT_ELIGIBLE` branch is the one that must never be offered into**: it names no
-command by design, so an offer that sends the operator there hands them a stop with no way out, and
+`CREATE_PRD_BRD_NOT_ELIGIBLE` branch is the one that must never be offered into**: it names no command by design, save `/product-workflows:brd-interview <SLICE-KEY>` where the customer's latest `decided` word asks to have one of these requirements built, which that run puts to the team, so an offer that sends the operator there hands them a stop with no way out, and
 nothing in this plugin moves a slice's `deferred-to`, `rejected` or `superseded-by` row back to
 `unallocated` (§3).
 

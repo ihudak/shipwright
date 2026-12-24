@@ -182,16 +182,12 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   learns a third was owed. A round record outside that set, which no gate covers, is read only as
   the default branch holds it, with a `Landed copy:` line for one your working tree holds alone or
   differently; on a specs tree that is no git repository the folder's own records are read.
-- **No code-defect flag shipped unasked.** Where the folder holds **code-defect-log.md**, any
+- **Nothing your customer left for you ships unanswered without your word.** Three things are listed, each where no interview round has answered it, and you are asked once: a finding their review disputes, a requirement they want and you do not build, and a flagged code defect. Stop with `BRD_PACKAGE_FLAGGED_DEFECTS` and run [`/brd-interview`](brd-interview.md), which opens a round for them, or ship anyway, with each named in the final report — the customer sees nothing of it but the requirement, which part 6 lists as waiting for your answer. Where a round is still open on questions held for the customer, the run recommends shipping instead: no round can put these to you until the customer has answered. The answer is not remembered: the next run asks again while one stays unanswered. The code defects are read so: where the folder holds **code-defect-log.md**, any
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
   is in the folder, not gated on the default branch — may flag one of its entries for a human: the
   reconciliation moved a decision the entry rests on, or, in this slice's own record, the customer's
-  review disputes the entry, and a reconciliation may not rewrite it. Each flag no interview
-  round has answered is listed, and you are asked once: stop with `BRD_PACKAGE_FLAGGED_DEFECTS` and
-  run [`/brd-interview`](brd-interview.md), which opens a round for the flags, or ship anyway, with
-  the flags named in the final report and nowhere the customer sees. The answer is not remembered;
-  the next run asks again while a flag stays unanswered. A reconciliation record that cannot be read
+  review disputes the entry, and a reconciliation may not rewrite it. A reconciliation record that cannot be read
   stops with `BRD_PACKAGE_RECONCILIATION_UNREADABLE`; so does one of this slice's own, whether or not
   it holds a code-defect log, since what the customer has settled is read there. The round record whose answer clears a flag,
   unlike the reconciliation records, is gated on the default branch: a round that only answered flags
@@ -320,22 +316,20 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
 | 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
-| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set; each decision of yours they rejected and you have decided again since; every open `[AS#n]`; every escalated `[SR#n]` |
+| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` set; decisions of yours they rejected and you decided again since; your answer on findings they disputed; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
 | 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, every `out-of-scope` `[CDF#n]`, and every picture nobody checked or no file holds |
 
 **Part 6 asks nothing about a requirement your customer has settled.** One they dropped or put off is
-listed with the date and their own words, or with the contract document that did it. One you rejected is put to
-them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
+listed with the date and their own words, or with the contract document that did it. One you rejected, or deferred or replaced and answered *still not built*, is put to them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
 where there is one, and in section 4 where there is none. One they corrected is put as corrected, and their agent compares
 it with the correction. One they want after all is named as waiting for your team's answer, and nothing
-is asked about it. Where you will build one, run the command that [`/brd-reconcile`](brd-reconcile.md)
-printed for it — on the same review again it prints it once more — which sets its row in the slice's
-`coverage-ledger.md` to `covered-here`, and land that file: the next package puts it in scope, as
-they asked. Where you will not, tell them: no file records that yet, so each package names it as waiting
-until they agree. Where their words name a file or an id the package does not hold, and so could
+is asked about it yet: the next [`/brd-interview`](brd-interview.md) round asks you. Built, it is in scope in the next
+package, as they asked. Still not built, the next package gives them your reason and asks for their word in
+section 4: `confirmed` if they agree, `corrected` if they still want it, and why. Each package asks again until they
+answer, and the PRD waits for it. Where their words name a file or an id the package does not hold, and so could
 stop it, the line leaves the words out and the final report names it.
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
@@ -382,8 +376,11 @@ Each stands beside their own words and the date, with the decision as it now rea
 kept or as changed, and asks one thing: whether they accept it, answered in the review's section 6. One
 you kept is put in each package until they answer, and so is one you changed that gives them less than they asked, or
 may: the item then closes on *It does not give you:* and what that is. One changed so that it
-gives all they asked is put once. One they have accepted since is not listed. Read the reason `/brd-interview` recorded
-as the customer will: it goes to them as it stands.
+gives all they asked is put once. One they have accepted since is not listed. Read the reason `/brd-interview` recorded as the customer will: it goes to them as it stands.
+
+**Part 7 tells them, once, what you decided on each finding they disputed**: that you hold to it, and why, or that they
+are right, with what holds instead, and that what rested on it is decided again, or is being decided. It asks nothing of them. It is told in
+each package until their review of one that tells it has been taken in.
 
 **Part 8 also names every position applied from another BRD's decision** — a sibling slice's or a
 prerequisite's — because it moves if that decision moves. The customer is told so and asked for no
@@ -551,8 +548,8 @@ mark on it.
   rewritten — left as packaged* — and packages on, never asking you to rule on it, even where it sits
   in the customer's own content or naming; every
   other class stops there as anywhere. And a hit inside the customer's own verbatim
-  content (their captured files, and the parts of the transcription, the inventory, the coverage
-  ledger and the register that quote them) or a locator naming their own files, headings and links,
+  content (their captured files, the parts of the transcription, the inventory, the coverage
+  ledger and the register that quote them, and what part 7 quotes of a finding they disputed) or a locator naming their own files, headings and links,
   in the positions where the bundle-packaging rules recognise one — and one of those five in what a
   grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6` or `Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner
@@ -661,7 +658,7 @@ mark on it.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
-  BRD's, as settled by the customer, as corrected, or as waiting for your answer, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
+  BRD's, as settled by the customer, as corrected, as still not built, or as waiting for your answer, and the findings they disputed, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
   range rather than naming each; a manifest writes filenames with or without the extension and names
   images only sometimes; and a delivery note abbreviates its commits, against a baselines document
   that records one entry per repository *per run* and so may hold the same commit twice; and a commit
@@ -699,8 +696,7 @@ A run that stops — at any gate or check above, on a refusal under *What it nee
   it, or finds its question has stopped applying — or records, with `--contract`, an answer the customer already gave in a contract document; once a package has carried a question, no later
   interview answer re-tags it.
 - **It changes no ledger disposition.** The final report's ledger line reports where allocation
-  stands; allocation itself is `/brd-split`'s walk. Two other runs may move a row afterwards, and
-  neither is this one: [`/brd-reconcile`](brd-reconcile.md) freezes a customer decision that settles
+  stands; allocation itself is `/brd-split`'s walk. Three other runs may move a row afterwards: [`/brd-interview`](brd-interview.md) sets the row of a requirement you decide to build after all, [`/brd-reconcile`](brd-reconcile.md) freezes a customer decision that settles
   it differently, or puts back a row a withdrawal it recorded rejected, once no answer that
   withdrawal rested on still stands, and a [`/brd-split`](brd-split.md) **re-cut** on the parent re-points a row this
   BRD's own walk sent to `deferred-to: <itself>` onto a sibling that will build it — writing

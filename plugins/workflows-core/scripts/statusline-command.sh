@@ -48,10 +48,11 @@ _dsp_clean() {
 # text), loses its trailing line feeds as a command substitution took them, and loses
 # U+001F, the separator the fields are joined on, so no value can shift the fields. Every
 # field ends in the separator, so the last one's trailing line feeds are kept by
-# nothing the substitution strips. With no jq, or on input that is no JSON, the output
+# nothing the substitution strips. The write is silent, since a jq that stops reading early,
+# or the stand-in, which reads nothing, breaks the pipe. With no jq, or on input that is no JSON, the output
 # is empty and every field is empty. The fields are split by parameter expansion: a
 # here-string writes a temporary file on bash before 5.1.
-_json_fields=$(printf '%s' "$input" | jq -r '
+_json_fields=$(printf '%s' "$input" 2>/dev/null | jq -r '
   def f(e): ([try (e) catch empty] | first // "")
     | (if type == "string" then . else tostring end)
     | gsub("\u001f"; "") | sub("\n+\\z"; "");
@@ -921,7 +922,7 @@ if [ "${WORKFLOWS_STATUSLINE_PLAN_USAGE:-}" = "1" ]; then
         _creds=$(cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json" 2>/dev/null)
       fi
       # skip an expired token: Claude Code refreshes it, this script never does
-      _tok=$(printf '%s' "$_creds" | jq -r --argjson now "$(date +%s)" '
+      _tok=$(printf '%s' "$_creds" 2>/dev/null | jq -r --argjson now "$(date +%s)" '
         .claudeAiOauth | select(.accessToken != null)
         | select((.expiresAt // 0) == 0 or (.expiresAt / 1000) > $now) | .accessToken' 2>/dev/null)
       [ -z "$_tok" ] && exit 0

@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.115.2] — 2026-12-24
+## [3.116.1] — 2026-12-24
 
-Known defects, batch K9, with `workflows-core` 1.153.0; nothing breaks where one side lags. Not run live.
+Known defects, batch K9, with `workflows-core` 1.154.0; nothing breaks where one side lags. Not run live.
 
 ### Security
 
@@ -17,6 +17,41 @@ Known defects, batch K9, with `workflows-core` 1.153.0; nothing breaks where one
 
 - **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.
 - `/specify` and `/brd-proposal`: the free name their stop gives for a rescue branch is one `origin` does not hold either.
+
+## [3.116.0] — 2026-12-24
+
+Install with `workflows-core` 1.153.0, **on every machine that shares a specs repository**: an older `/brd-interview` does not ask what a newer `/brd-reconcile` leaves for your team, and the PRD then stays on hold. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories. The ids in brackets are explained in `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+**Where your customer disputes one of your findings, or still wants a requirement you turned down, your team is now asked, and the customer is told the answer.** `/brd-reconcile` names the point, the next `/brd-interview` round puts it to you, and the next `/brd-package` says what you decided and why. Merge each command's pull request before the next. For a review you took in with an earlier release, run `/brd-reconcile` on the same review once more, so that the findings it disputes are put to you too.
+
+### Changed
+
+- **`/brd-interview` puts to you each finding your customer disputes**, with their words and their date, once however many reviews dispute it. Either the finding stands, and you say why, or they are right, and every decision that rested on it is taken again in the next round (P6-4). Best run `/prd-ground` before that round: it derives the finding again without reading their words.
+- **It also puts to you each requirement you turned down, put off or replaced and they still want**: build it, or still not, with your reason, which the customer is told. *Build it* sets the requirement's row in the coverage ledger, in the same pull request as the decision and without `/brd-split`'s walk; the question says what that leaves unchecked. Once that is merged, the next round asks what is still open on the requirement.
+- **You can take a *still not* back** while the customer still wants the requirement: `/brd-interview <SLICE> --round <N>`, the round that said it, with the cause that you build it after all. `/brd-reconcile` prints the command.
+- **The next `/brd-package` gives the customer your reason for not building, and asks for their word.** It also tells them, once, your answer on each finding they disputed, with their words beside it, and whether what rested on it has been decided again. A section sign, or a name such as D30, in those words does not stop the package: you are asked whether to ship them.
+- **Before a package ships with one of these points unanswered, you are asked**, as for a disputed code defect. While a round waits for the customer's answers, shipping is what the run recommends, since the interview can open no round for the point before they are in.
+- **The PRD waits until the customer answers.** One word, `confirmed`, on a requirement you say you will not build ends the matter, whatever its row in the ledger reads; silence does not. After two packages without their agreement, and with nothing else open, `/brd-reconcile` prints the command that goes on without it, in one line with any decision they keep refusing.
+- **On a slice that has its PRD, the first step `/brd-reconcile` offers once nothing is open is `/update-prd`, recommended**; so does an interview that leaves nothing for the customer. It was a line of text above a question that offered other commands.
+- **`/create-prd` and `/update-prd` name a requirement your customer wants and you will not build as an open question**, with their decision and yours. Once they agree, the next update takes the line out.
+- **`/update-prd` asks before it writes a change of yours that wants a requirement the ledger says you do not build.** It recommends to leave it out, and names the run that decides it.
+- `/create-ard` and `/specify` cite a finding you told the customer does not hold only with what holds instead, and `/prd-proposal` no longer prices on it.
+- Where a slice has nothing left to build and the customer asks for one of its requirements, `/create-prd`, `/create-ard` and `/specify` name `/brd-interview`.
+- `/brd-reconcile` no longer asks you whether a grounding run upheld a disputed finding, and prints no ledger command for a requirement they want: the interview does both. It still asks so about the derivation matrix.
+
+### Fixed
+
+- Where a customer keeps refusing a decision and the slice has a PRD, `/brd-reconcile` says how to go on.
+- `/brd-reconcile`'s offer of another interview round says to merge its pull request first. From a checkout without that merge, the round saw nothing of the review.
+
+## [3.115.2] — 2026-12-24
+
+Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`/epics` on one Epic proposes only the requirements that fit that Epic.** It used to offer that Epic every requirement no Epic of the whole PRD covered, more than sixty at a time, and many of them were work for another repository or another Epic. Whoever took the offer waited while the run tried, failed and came back with a shorter list. Now the run reads every such requirement against two tests before it shows its plan: does the Epic's component build it, and does the Epic's goal, scope or stories hold it? The plan lists the ones that fit, each with the reason, and the others by the Epic they belong to. Approving the plan settles both lists, and you are not asked about the others again.
+- **The question about a requirement the draft left out recommends one answer, with the reason.** Where the requirement fits no Epic of the run, assigning it is not offered. A requirement you add yourself is refused where another component builds it, and the run says which Epic takes it.
 
 ## [3.115.1] — 2026-12-24
 
