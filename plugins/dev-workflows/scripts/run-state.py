@@ -1450,7 +1450,7 @@ def selftest():
         repo = os.path.join(tmp, "r [x] q")
         subprocess.run(["git", "init", "-q", repo], check=True)
         subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t",
-                        "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify",
+                        "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "commit", "-q", "--no-verify",
                         "--allow-empty", "-m", "x"], check=True)
         f = state_path(repo)
         here = os.path.dirname(f)

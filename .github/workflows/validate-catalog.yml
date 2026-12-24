@@ -421,6 +421,11 @@ jobs:
         # it started left running. This runs it on tests made for it, and none of the shipped ones.
         run: python3 scripts/selftests/run-shipped.py --selftest
 
+      - name: No self-test leaves git's own clean-up running beside it
+        # A recent git starts it after a commit and does not wait for it. Its lock file comes and goes while a
+        # self-test deletes, copies or lists the repository, which then fails now and again: one run of many.
+        run: python3 scripts/selftests/run-shipped.py --check
+
       - name: Self-test the acli drift check
         # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
         # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are
