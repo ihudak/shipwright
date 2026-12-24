@@ -186,14 +186,21 @@ separate idea is a separate key: say so, and name
 
 Classify what is left of `$ARGUMENTS` once **the Phase 0 key token — or the `@<path>` address, and any bare token step 1 dropped as the same address — and every recognised flag with its value** are removed (`--deep`, `--no-docs`, `--docs <path>` with its value, and `--ground-code` with its optional comma-separated repo value), by precedence. Remove them all before classifying: an unstripped flag lands inside the `prompt` branch's raw idea text and is handed to `idea-reader` as if the user had written it; an unstripped key does the same on every prompt run, and turns a correct `<KEY> @<file>` invocation into prose, on a run with nothing wrong. The token after `--ground-code` is its value **only** when it contains no whitespace and every comma-separated part matches a top-level directory basename under `${REPOS_PATH:-/workspace}`; otherwise the flag is bare and the token is idea text — strip only the flag itself. **A leading `@` marks a file, and the path is the text after it**: that path, never the `@`, is what rule 1 tests and what Phase 2 hands `idea-reader`.
 
-1. An existing `.md` or `.markdown` path, written `@<path>` or bare → **markdown** (a community post is just a
+1. An existing path ending in a **source suffix**, `.md` or `.markdown`, written `@<path>` or bare → **markdown** (a community post is just a
    markdown file — the reader tags it `community-post`; an existing `idea.md` passed back for
    re-refinement is detected here too). **The path is tested, and the file opened, as
    `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3 says, never by a command built from it**:
    made absolute as text, a leading `~/` expanded, it is handed with its own directory to that
-   section's program, whose exit 0 alone is an existing file. **A path that holds a line break is
+   section's program, whose exit 0 is an existing file. **Its exit 3 is a symbolic link the operator
+   typed, and where the Read tool opens it, it is this run's source all the same**: the resolution
+   line says that the path is a symbolic link, so this run reads the note and copies it nowhere, and
+   that giving the path of the file itself gets it copied too. **A path that holds a line break is
    handed to no program and names nothing**, since a line of it could end a here-document.
 2. Otherwise → **prompt** (the argument text is the raw idea).
+
+**Words beside an `@<path>` that names a markdown file** do not make it another path: the file is the
+source, and the words are the operator's own statement about it, which the resolution line quotes and
+Phase 3 counts as settled, ahead of `stated_scope`.
 
 **No idea at all is not a prompt.** Where nothing is left once the key and every recognised flag are removed, or what is left is only unfilled placeholders such as `<idea>` or `<source>` copied from a synopsis, no source was given. **On a *Refine* (Phase 0) the brief is then the idea, and this run has no new source**: ask for none, skip Phase 1.5 and Phase 2's readers, take the problem, the outcome and the capability themes from the brief wherever a later phase takes them from the digest, add no `sources` entry, and copy nothing in Phase 4.5, whose step 3 still runs. **On any other run there is no idea to refine**: ask for it in one question in prose — the idea as text, or a path to a markdown file — before the source is classified, and classify the answer by the precedence above. Never grill a placeholder as though it were the idea.
 
@@ -206,13 +213,13 @@ types to disambiguate.
 
 **Confirm the classification — conditionally.** Per `workflows-core:escalation-rules` ("When a choice list fires"), a list is shown only where the answer genuinely varies. One case here does, Case B; the rest do not.
 
-**B — the argument is path-like but names no markdown file**: nothing is there, or what is there is no `.md` or `.markdown` file, or is a symbolic link, which this run follows nowhere. An argument is path-like where it starts with `@`, `/`, `~/`, `./` or `../`; names a file that exists; ends in `.md` or `.markdown`; holds a `/` and ends in another file extension (a dot, then letters and digits, a letter among them); or holds no whitespace and either contains `/` or ends in such an extension. So *Support CI/CD pipelines* is prose, and `My Vault/notes/dark mode.md` is a path. Without this gate it falls through precedence rule 2 to **prompt** and the path string itself becomes the raw idea text — a mistyped path, or a PDF's name, silently ingested as prose. Say which of the three it is, naming the path, then ask:
+**B — the argument is path-like but names no markdown file**: nothing is there, or what is there has no source suffix. An argument is path-like where it starts with `@`, `/`, `~/`, `./` or `../`; names a file that exists; ends in a source suffix; or holds no whitespace and either contains `/` or ends in any file extension. So *Support CI/CD pipelines for Node.js* is prose, and `My Vault/notes/dark mode.md` is a path. Without this gate it falls through precedence rule 2 to **prompt** and the path string itself becomes the raw idea text — a mistyped path, or a PDF's name, silently ingested as prose. Say which of the two it is, naming the path, then ask:
 ```
 choices: ["Re-enter the path (you'll be prompted) (Recommended)", "Read the argument as a prompt — the literal text is the idea", "Cancel"]
 ```
 *Re-enter the path* asks for the path in plain text and classifies the answer again, from precedence rule 1.
 
-**Everything else** — a markdown path that resolves, and plain prose — is unambiguous. State the resolution in one line that invites correction and **proceed without waiting**; the list would have one plausible answer. (A dedicated `--as prompt|markdown|prd` override is future work — this inline confirmation covers a mis-detection.)
+**Everything else** — a markdown path that resolves, and plain prose — is unambiguous. State the resolution in one line that invites correction — for prose, the idea as this run reads it, with each flag, and its value, that was taken from between its words — and **proceed without waiting**; the list would have one plausible answer. (A dedicated `--as prompt|markdown|prd` override is future work — this inline confirmation covers a mis-detection.)
 
 **Resolve documentation grounding here, before the run's real work.** Run `resolve-docs-grounding idea` per `Skill(skill: "workflows-core:reference", args: "docs-grounding resolve-docs-grounding")` — its step 3.5 index prompt included — and show the `docs grounding:` line from what it returns, in the form that reference fixes — `ON <root> (retrieval: …)` or `OFF (<reason>)` — verbatim, including any index-build, staleness, or shadowing clause it carries (off switch: --no-docs). It runs here and nowhere later because step 3.5 asks its one-time index question before any of the run's real work, and Phase 1.5's walk and Phase 2's readers are that work. This is the run's one resolution (`workflows-core:docs-grounding`, *Invariants*): Phase 2.5 dispatches on the state it returns and resolves nothing again.
 
@@ -493,11 +500,11 @@ resolved — or, where it returned `absent`, the one this write creates (**Path*
   what removes the question.
 - **`## Prior art`:** write the section per `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md` when the
   source is a `prd` the user supplied — its Phase 2 `tracked` block (key, status, summary), which
-  appears there **and** in `sources:`. Omit the section entirely otherwise. **Nothing discovers prior
+  appears there **and** in `sources:`. Omit the section entirely otherwise, save one an earlier run wrote (below). **Nothing discovers prior
   art any more**; what the user hands over is the only prior art there is.
 - **`## Feasibility grounding`:** write the section per
   `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md` when Phase 2.6 ran **and** returned at least one
-  finding; omit it entirely otherwise. Head it with each grounded repo as `<repo>@<scanned_ref> (<commit>)` — `<commit>` the short form of `git -C <path> rev-parse <scanned_ref>`, read when the scan returned, and `, with uncommitted changes` after it where the working tree it read carried any (`workflows-core:read-only-repos` §7); give
+  finding; omit it entirely otherwise, save one an earlier run wrote (below). Head it with each grounded repo as `<repo>@<scanned_ref> (<commit>)` — `<commit>` the short form of `git -C <path> rev-parse <scanned_ref>`, read when the scan returned, and `, with uncommitted changes` after it where the working tree it read carried any (`workflows-core:read-only-repos` §7); give
   every bullet a repo-qualified `<repo>/<path>:<line>` citation (the first entry of that evidence's
   `lines`, or `<repo>/<path>` when it has none); write a **Reframing** line only when a finding
   contradicted the idea's premise. A theme still inconclusive after round 2 becomes a

@@ -52,7 +52,7 @@ Usage: `/update-prd <KEY> [<what should change>] [@transcript-or-notes ...] [--n
    **Present but unreadable → stop before any write.** A `prd.md` that exists but cannot be read is
    no base to refresh and no file Phase 3 could archive, so stop here, before the grill:
    ```
-   UPDATE_PRD_BASE_UNREADABLE: <feature-folder>/prd.md exists but cannot be read (<error>). /update-prd refreshes the PRD it reads as its base and never overwrites one it has not archived. Make the file readable, then re-run '/product-workflows:update-prd <ADDRESS>'.
+   UPDATE_PRD_BASE_UNREADABLE: <feature-folder>/prd.md exists but cannot be read (<error>). /update-prd refreshes the PRD it reads as its base and never overwrites one it has not archived. Make the file readable, then re-run '/product-workflows:update-prd <ADDRESS>' with the other arguments this run was given.
    ```
    **Absent, on a `PRD-` folder carrying a `brd-link.md` that names no `parent:`, or an unprefixed
    one carrying one beside neither `coverage-ledger.md` nor `brd/brd-inventory.md`, → the
@@ -200,7 +200,7 @@ Where Phase 0 step 5 discovered `grounding/code-grounding.md` and/or `grounding/
 
 **Archive the base before the first write.** Immediately before this run's first write to `<feature-folder>/prd.md` — ordinarily the first edit below, and wherever it falls — copy the current `prd.md`, the base Phase 2 read, to `<feature-folder>/revisions/<KEY>_<slug>_<YYYYMMDD>.md`. **`<slug>`** is the resolved folder's own name less its `<KIND>-<KEY>-` prefix (`workflows-core:addressing` §2), or less `<KEY>-` on a legacy unprefixed folder (§5) — the key is one this run already holds, so this strips a known string rather than parsing one — and where nothing remains the name is `<KEY>_<YYYYMMDD>.md`. **Where that name is already taken by any file in `revisions/`**, whoever wrote it, use the first name not taken of that name with `-2`, `-3`, and so on inserted before `.md` — which holds for both name forms, so an empty slug gives `<KEY>_<YYYYMMDD>-2.md`. The archive is taken **once per run**: every later write in this run — Phase 3.5's and 3.6's inline fixes, Phase 4's BLOCKER fixes, Phase 5's frontmatter — is a write to this run's own draft and archives nothing. **Where the copy fails**, stop before writing anything, naming the path and the error:
 ```
-UPDATE_PRD_ARCHIVE_FAILED: could not archive <feature-folder>/prd.md to <archive path> (<error>). Nothing was written — /update-prd never overwrites a PRD it has not archived. Make the file readable and revisions/ writable, then re-run '/product-workflows:update-prd <ADDRESS>'.
+UPDATE_PRD_ARCHIVE_FAILED: could not archive <feature-folder>/prd.md to <archive path> (<error>). Nothing was written — /update-prd never overwrites a PRD it has not archived. Make the file readable and revisions/ writable, then re-run '/product-workflows:update-prd <ADDRESS>' with the other arguments this run was given.
 ```
 `/product-workflows:create-prd` archives an existing `prd.md` it is about to overwrite by this same rule, and cites it here.
 

@@ -105,7 +105,7 @@ belong in **Feasibility grounding** (Section 7).
 
 `## Prior art` — an existing PRD the operator supplied that this idea covers, continues, parallels, or
 rewrites. **Write it when the source is a `prd` the user supplied; omit it entirely
-otherwise.** One bullet per entry, in the one shape below.
+otherwise, save one an earlier run wrote.** One bullet per entry, in the one shape below.
 
 **There is one shape, because there is one producer.** Nothing discovers prior art: the operator
 hands over a PRD as the source, `idea-reader` tags it `provenance: prd` off its own `kind: prd`
@@ -133,7 +133,7 @@ the idea arrived, `## Prior art` answers what it must stay consistent with.
 
 `## Feasibility grounding` — what the code says today about whether this idea is needed and how large it
 is. **Write it when code grounding ran *and* returned at least one finding; omit it entirely
-otherwise** — a grounded run that found nothing writes no empty section and no "nothing found" line.
+otherwise, save one an earlier run wrote** — a grounded run that found nothing writes no empty section and no "nothing found" line.
 **This is `code-scanner`'s scoping sweep, never a `[CG#n]` finding and never verified** — the verified
 pass over this same PRD's `[AC#n]`/`[FR#n]`/`[US#n]` rows is `/prd-ground`, run later and separately,
 and the two are not to be confused: a scan answers *what capability exists for this theme?*, grounding
@@ -307,7 +307,8 @@ is free, and rules 2–4 settle a name that is already taken:
 
 4. **An edited file refreshes its own older copy.** Where the candidate name is taken and the content
    differs, the older copy is *overwritten* and no suffix is minted in two cases. **A copy belongs to
-   one file**, so both are settled last, after every file that rule 1 or a free name settles, and
+   one file**, so both are settled last, after every file that rule 1 or a free name settles, each file
+   tested once more just before its own copy, since every copy changes what the next test finds; and
    neither holds where the copy is another file's too: a `sources:` entry with another `ref` names it,
    or this run re-used it for another file (rule 1).
    - **The source itself**, where a `sources:` entry whose `ref` is this source's carries a
@@ -318,8 +319,9 @@ is free, and rules 2–4 settle a name that is already taken:
      carries a `ref` carries this run's; no other file of this run's copy set has that basename; no
      `_NN` twin of it stands in the destination — the program below then gives `_01`; and the older
      copy of the file it is linked `from` still holds the same `target`. That older copy is the
-     source's `vendored:`, or a page's copy at its basename; read it with the Read tool, before the
-     first refresh. The copy at the candidate name is then this file's.
+     source's `vendored:`, or, for a page, the copy at its basename where this run re-used it for that
+     page or refreshes it for that page by this rule; the target is one of its links, whole and as
+     written. Read it with the Read tool, before the first refresh. The copy at the candidate name is then this file's.
 
    A vendored copy mirrors a source; it is not a version history, and git holds the previous bytes
    once a run committed them. **Report every refresh with the full path of the file the copy now
