@@ -438,8 +438,12 @@ where it has none.
 **A command printed for a folder an `@<path>` named carries that `@<path>`, as typed**, in place of the
 key its text gives, `<KEY>`, `<BRD-KEY>` or `<SLICE-KEY>`: in a stop, an option, a report and a
 `Run folder kept:` line, for the run's own command and for another of the family's alike. The path is the
-way through a key two folders assert, and the key would stop the next run `ambiguous`. A command on another
-folder keeps that folder's key, and a branch, a commit subject and a document's fields hold the key.
+way through a key two folders assert, and the key would stop the next run `ambiguous`. A command's text that
+makes the key the run's in every later step and stop speaks of a message's words, never of a command it
+prints. Where the printed command is to be run from another directory, as `/dev-workflows:implement`'s from
+the code repository, the path is written absolute. A command on another folder keeps that folder's key; and a
+branch, a commit subject, a document's fields, and a command written into a file, a commit or a pull request,
+which others read, hold the key.
 
 **Every `path` a record carries is in §2's class, each component of it below `$SPECS_PATH`** — save
 an `@<path>` that lies below it in neither form (*The path's class*, below). The resolution program
