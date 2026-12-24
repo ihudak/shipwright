@@ -420,7 +420,9 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   question source would ask, where none is on file**: as the single header line `# Decision register: <BRD-KEY>`
   wherever no round recorded a decision, so `/brd-package` finds the register it gates on.
 - `interview/round-<N>.md` — the round's append-only record: every question in the order it was
-  written, its tag, on a question that puts a decision on file again that decision on its own
+  written, its tag, on every `[V]` and `[C]` the findings it carries, each with its verdict, on a
+  line labelled `- **Findings:**`, which a later run reads back when it puts a deferred question
+  again, on a question that puts a decision on file again that decision on its own
   line labelled `- **Re-puts:**`, whatever the tag, and on every other `[V]` the same line reading
   `none`, written by the write that first records the question as `[V]` — its first write, or the
   one recording a re-tag from `[G]` or a rewrite out of *untagged* — so a deferred `[V]` whose
@@ -482,7 +484,8 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   defect raised, or a rejected row's question carrying the defect it cites — the `[DEF#n]` it asks
   about, alone on its own line labelled `- **Requirement defect:**`, which `/brd-reconcile` copies
   into the `settles` field of the `[CD#n]` that answers it and every slice reads to know the defect
-  is asked; and, where that defect sits on a row drawn from an image, the image's path relative to
+  is asked — one line for each, a question merged into this one bringing its own, as it brings its
+  rejected row's; and, where that defect sits on a row drawn from an image, the image's path relative to
   `brd/` on the next line, labelled `- **Defect image:**`, which
   [`/brd-package`](brd-package.md) renders so the customer can find the picture; and, for a question
   putting a `[CD#n]` again — one the will-change rule held, one this command reopened because a
@@ -498,8 +501,9 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   decision and proposes nothing again, a line labelled `- **Proposal withdrawn:**` beneath it; where
   one shows the question was yours to
   decide all along, it carries a line labelled `- **Re-tagged:**` with the cause, and is no question
-  for the customer any more — no package renders it. An entry a package has already carried is
-  never changed: its proposal, or its withdrawal, goes into its round's record alone. A strategic
+  for the customer any more — no package renders it. An entry a package has already carried keeps
+  its question as the customer holds it: its proposal, or its withdrawal, goes into its round's record alone, and only a
+  requirement defect it turns out to ask about is added to it. A strategic
   question for the customer carries, with its options, a line labelled `- **Why we ask:**`, one
   labelled `- **Covers:**` naming the held questions its answer decides, and a
   `- **Proposed answer:**` line giving the answer the plan recommends and why, which a proposal one
@@ -635,7 +639,11 @@ option is picked.
   already determines is recorded as applied. Never across a tag, never a question a package has
   already carried to the customer, never a question that puts a decision on file again, and never a
   held `[C]` whose entry is already written, which the next package would carry whatever was
-  recorded here.
+  recorded here. A question merged into another leaves it every requirement defect and rejected row
+  it asked about, so the one answer settles them all. And a question a requirement defect or a
+  rejected row raised is never dropped as changing nothing, since only the customer can answer it: it
+  is dropped only where a question a package has carried asks it already, and its defects then go onto
+  that question's entry.
 - **Phase 5 — a re-tag needs a cause.** A `[G]` grounding cannot settle is re-tagged only against a
   named `NOT-PROVABLE` finding or an `unprovable` verifier outcome — naming every finding on it that
   could not settle it, where several repositories each hold one — and never while another
