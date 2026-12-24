@@ -967,8 +967,8 @@ surface whose id is the text of its surface: and whose kind is release -- the en
 no surface or two of that id, surfaces: a top-level key twice, or the surface's kind absent, given twice or not
 release, each refusing it. Each value is compared as its text as a one-line scalar -- a plain one's own, a quoted
 one's with its quotes and escapes read. A surface is read only as an item of the block sequence directly under the
-top-level surfaces:, opening with "- " and a key, its keys those at that key's column, so one written as a flow
-mapping has no kind or title here. The entry's type and audience, each in --status's class, and its visibility,
+top-level surfaces:, opening with "- " and a key, its keys those at that key's column, or written as a flow mapping on
+its line, its keys that mapping's own. The entry's type and audience, each in --status's class, and its visibility,
 public or internal, are what the page carries; one absent, given as a block or a flow collection, or outside its class
 is exit 2. It refuses version where --version is not, whole, the title of that release surface -- the title absent,
 given twice or not a one-line scalar among the causes. Then it refuses place: for a unit whose visibility is internal, a
@@ -1861,8 +1861,9 @@ class _Entry:
 
 class _Shape:
     """The backlog read: its schema_version, its unit entries and its lines' texts; surfaces, release-page's
-    read of the surfaces table -- an _Entry for each block-mapping item directly under the one top-level surfaces:,
-    its keys at the item's key column, each given twice held as None, its id left None -- or None where surfaces: is
+    read of the surfaces table -- an _Entry for each item directly under the one top-level surfaces: that is a mapping,
+    in block form, its keys at the item's key column, or on one line (_flow_pairs), its values' places then those in
+    that mapping's text; each key given twice held as None, its id left None -- or None where surfaces: is
     a top-level key more than once; and tops, (line, key) for each top-level key."""
     __slots__ = ("schema_version", "entries", "texts", "surfaces", "tops")
 
@@ -1928,9 +1929,13 @@ def _flow(n, line, j):
       a `- `, or a `:` with no space after it -- is out of shape (unclosed-quote), since one family opens a quoted
       scalar there and the other does not;
     - a `#` outside a plain scalar, or after a space, opens a comment, which leaves the collection open
-      (unclosed-flow); an anchor, an alias or a tag where a token starts is out of shape.
+      (unclosed-flow); an anchor, an alias or a tag where a token starts is out of shape;
+    - once an item is whole -- its scalar ended, or its quote or bracket closed -- a `,`, a `:` where it has none yet, or
+      the closing bracket follows, and no item is empty, else no family reads the collection (trailing, once it is
+      closed: a line out of shape for another reason keeps that one).
     """
-    stack, i, plain = [], j, False
+    stack, i, plain, loose = [], j, False, False
+    items = [[False, False, False]]  # one for each open bracket, last: whether its item is whole, has its `:`, holds anything
     while i < len(line):
         c = line[i]
         if c == " ":
@@ -1944,7 +1949,7 @@ def _flow(n, line, j):
             if not (c in ",[]{}" or (c == ":" and (i + 1 == len(line) or line[i + 1] in " ,[]{}"))):
                 i += 1
                 continue
-            plain = False  # the scalar ends here, and c is read as the token it opens
+            plain, items[-1][0] = False, True  # the scalar ends here, and c is read as the token it opens
         if c in "&*!":
             raise Out(n, {"&": "anchor", "*": "alias", "!": "tag"}[c])
         if c in "'\"":
@@ -1956,23 +1961,34 @@ def _flow(n, line, j):
             end = _quoted(line, i)
             if end is None:
                 raise Out(n, "unclosed-quote")
-            i = end
-            continue
-        if c in "[{":
-            stack.append(c)
-            i += 1
+            i, items[-1][0], items[-1][2] = end, True, True
             continue
         if c in "]}":
             if not stack or CLOSER[stack.pop()] != c:
                 raise Out(n, "unclosed-flow")
-            i += 1
+            items.pop()
+            i, items[-1][0] = i + 1, True
             if not stack:
+                if loose:
+                    raise Out(n, "trailing")
                 return i
             continue
-        if c in ",:" or (c == "-" and (i + 1 == len(line) or line[i + 1] == " ")):  # a token of its own
-            i += 1
+        if c == ",":
+            loose = loose or not items[-1][2]
+            i, items[-1] = i + 1, [False, False, False]
             continue
-        i, plain = i + 1, True
+        if c == ":":  # a token of its own; one against text, its item not whole, is that text's first character
+            if items[-1][0] or i + 1 == len(line) or line[i + 1] in " ,[]{}":
+                loose, items[-1][0], items[-1][1] = loose or items[-1][1], False, True
+            i, items[-1][2] = i + 1, True
+            continue
+        loose, items[-1][2] = loose or items[-1][0], True
+        if c in "[{":
+            stack.append(c)
+            items.append([False, False, False])
+        elif c != "-" or line[i + 1:i + 2] not in ("", " "):  # a `-` before a space is a token of its own
+            plain = True
+        i += 1
     # Prettier spreads a collection by ending the line at the bracket that opens it, and writes no comment after one.
     raise Out(n, "unclosed-flow", formatter=i == len(line) and line.rstrip(" ")[-1] in "[{")
 
@@ -2136,6 +2152,12 @@ class _Reader:
             raise Out(n, "entry-opener")
         if got[0] == "value":
             top.last = _Item(n, None, got[1])
+            pairs = _flow_pairs(got[1].text, True) if top.role == "surfaces" and got[1].kind == "flow" else None
+            if pairs is not None:  # a surface on one line
+                self.surfaces.append(_Entry(n, None))
+                keys = self.surfaces[-1].keys
+                for key, value in pairs:
+                    keys[key] = None if key in keys else _Item(n, key, value)
             return
         key, value, col = got[1], got[2], got[3]
         top.last = _Item(n, None, None, inner=col)
@@ -4104,10 +4126,11 @@ def _empty_seq(value):
     return value.kind == "empty" or (value.kind == "flow" and value.text[0] == "[" and not value.text[1:-1].strip(" "))
 
 
-def _flow_pairs(text):
+def _flow_pairs(text, nested=False):
     """[(key, _Value)] of a flow mapping `_flow` admitted, one level deep: `{}`, or `{ key: value, ... }`, each key in
-    the key grammar followed by `: ` and each value empty, a quoted scalar or a plain one that opens with no indicator;
-    None where it holds anything else -- a nested collection, an entry that is no `key: value`, a trailing comma."""
+    the key grammar followed by `: ` and each value empty, a quoted scalar or a plain one that opens with no indicator,
+    or, with `nested`, a collection, given whole; None where it holds anything else -- an entry that is no `key: value`,
+    a trailing comma."""
     if not (text.startswith("{") and text.endswith("}")):
         return None
     end, pairs = len(text) - 1, []
@@ -4132,6 +4155,10 @@ def _flow_pairs(text):
             if k is None or k > end:
                 return None
             value = _Value("squote" if c == "'" else "dquote", j, k, text[j:k])
+            j = k
+        elif nested and c in "[{":
+            k = _flow(0, text, j)
+            value = _Value("flow", j, k, text[j:k])
             j = k
         elif c in "[]{}#%@`|>&*!," or (c in "-?:" and (j + 1 == end or text[j + 1] == " ")):
             return None
@@ -10230,6 +10257,24 @@ def case_flow_question_out(tmp):
         _out(tmp, MINI.replace("    roles: [customer]\n", line), 5, "key", name)
     _eq(_shape(tmp, MINI.replace("    title: \"Place an order\"\n", "    title: what? 'yes'\n"), "block"), _ok(),
         "a ? outside a flow collection")
+
+
+def case_flow_items_out(tmp):
+    """E9-6: a flow collection whose items no comma parts, or that holds an empty item, or an entry with two `:`, is no
+    YAML, and is out of shape (trailing). What YAML reads stays in: a trailing comma, a key with no value, a quoted key
+    with its `:` against the value, and a pair alone in a sequence. A line out for another reason keeps that
+    reason."""
+    for k, (value, reason) in enumerate((
+            ("{ repo: app path: src/a.ts }", "trailing"), ("{ tutorial: \"0/0\" how-to: \"0/1\" }", "trailing"),
+            ("[customer,, admin]", "trailing"), ("[, a]", "trailing"), ("{ a: 1,, b: 2 }", "trailing"),
+            ("{ a: b: c }", "trailing"), ("[a: b: c]", "trailing"), ("[\"a\" b]", "trailing"), ("[[a] b]", "trailing"),
+            ("[[a] [b]]", "trailing"), ("{ a: { b: 1 } c: 2 }", "trailing"), ("[ , ]", "trailing"), ("[{ a: 1 }, , b]", "trailing"),
+            ("[\"a\" \"b\"]", "unclosed-quote"), ("[a,, b", "unclosed-flow"), ("[a,, &x]", "anchor"))):
+        _out(tmp, MINI.replace("    roles: [customer]\n", "    roles: %s\n" % value), 5, reason, "out%d" % k)
+    for k, value in enumerate((
+            "[a, b, ]", "{ a: 1, }", "{ a, b: 2 }", "{ \"a\":1, 'b': 2 }", "[a: b, c]", "[a b, c d]", "[]", "{ }",
+            "[[a], [b, c]]", "{ a: [1, 2], b: { c: 3 } }", "[{ a: 1 }, { b: }]", "[x:y, a#b, http://x.y/z]", "[ [], {} ]")):
+        _eq(_shape(tmp, MINI.replace("    roles: [customer]\n", "    roles: %s\n" % value), "in%d" % k), _ok(), value)
 
 
 def case_flow_multiline_out(tmp):
@@ -23903,6 +23948,23 @@ def case_release_page_hash_refused(tmp):
     _eq(_rp_ok(top, "U-1", page, "1.0", body)["created_dirs"], ["docs/whats-new/v9"], "then the page is written")
 
 
+def case_release_page_surface_on_one_line(tmp):
+    """E9-12: a release surface a hand wrote as a flow mapping on its line, its lists in it, is read as one in block form
+    is: the page is written, and a version, a kind and an id that is not its own are refused for what they are."""
+    for k, (title, word) in enumerate((("\"2.4\"", None), ("'2.4'", None), ("2.4", None), ("\"2.5\"", "version"),
+                                       ("\"2.4\", kind: task", "unit"), ("[2.4]", "version"))):
+        units = _rp_units(("U-1", '"2.4"', "public"))
+        at, end = units.index("  - id: S-U-1\n"), units.index("units:\n")
+        units = units[:at] + ("  - { id: S-U-1, kind: release, title: %s, roles: [customer, admin], evidence: "
+                              "[{ repo: specs, path: %s }], volatility: medium }   # by hand\n" % (title, RD_A)) + units[end:]
+        top = _nav_repo(tmp, {"docs/whats-new/index.md": RP_NONE, BACKLOG_PATH: units}, "docs%d" % k)
+        _eq(_check(top)["shape"], "ok", title)
+        if word is None:
+            _rp_ok(top, "U-1", "docs/whats-new/2.4.md", "2.4", _rp_body(tmp))
+        else:
+            _rp_refused(top, word, "U-1", "docs/whats-new/2.4.md", "2.4", _rp_body(tmp))
+
+
 def case_release_page_exclusive(tmp):
     """R12: an entry at --page -- a file, or a link naming nothing -- refuses exists, the entry as it was; a page
     path through a symbolic-link directory, under a --root that is a link or absent, or through a file refuses
@@ -24252,7 +24314,7 @@ def case_utf8_restart(tmp):
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unprotected_named, case_formatter_form_told,
          case_formatter_stops_pinned, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
-         case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
+         case_flow_items_out, case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
          case_anchor_alias_tag_tab_out, case_control_out, case_encoding_out, case_key_out, case_second_id_out,
          case_duplicate_status_out, case_column0_entries_out, case_nbsp_indent_out, case_trailing_text_out,
          case_status_missing_out, case_status_flow_out, case_document_start_line_one_only,
@@ -24376,7 +24438,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_release_drafts_separator, case_release_drafts_file_refused, case_release_drafts_absent,
          case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
-         case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
+         case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_surface_on_one_line, case_release_page_exclusive,
          case_release_page_yaml_quoting, case_release_page_argv_utf8, case_inline_programs_utf8,
          case_utf8_restart)
 

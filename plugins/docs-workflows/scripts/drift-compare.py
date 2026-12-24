@@ -3043,7 +3043,7 @@ def case_backlog_blocks(tmp):
         {"id": "again", "kind": None, "evidence": None},
         {"id": "first", "kind": None, "evidence": [{"repo": "c", "path": "z.py"}]}))], "surfaces")
     row = "  - id: a\n    kind: task\n"
-    for text, want in ((row, 1), (row + "  - { id: b, kind: task }\n", None), (row + "  - b\n", None),
+    for text, want in ((row, 1), (row + "  - { id: b, kind: task }\n", 2), (row + "  - b\n", None),
                        ("  id: a\n  kind: task\n", None)):
         got = held(surfaces=text)["surfaces"]
         _eq(got if got is None else len(got), want, "surfaces: %r" % text)
@@ -3055,7 +3055,7 @@ def case_backlog_blocks(tmp):
         _eq(backlog(top)["surfaces"], want, text)
     for text, want in (("[]", []), ("[ a, 'b c' , \"d\" ]  # in order", ["a", "b c", "d"]), ("null", []), ("", []),
                        ("[a, null]", ["a"]), ("\n      - a   # the first\n\n      - \"b\"\n", ["a", "b"]),
-                       ("a", None), ("{ a: b }", None), ("[a, [b]]", None), ("[a: b]", None), ("[a, , b]", None),
+                       ("a", None), ("{ a: b }", None), ("[a, [b]]", None), ("[a: b]", None),
                        ('["a\\q"]', None), ("\n      - { a: b }", None), ("\n      - a: b", None),
                        ("\n      a: b", None), ("\n      - a\n      - [b]", None)):
         _eq(held(unit="    journey: %s\n" % text)["units"][0]["journey"], want, "journey: %r" % text)
