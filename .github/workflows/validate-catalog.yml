@@ -193,6 +193,12 @@ jobs:
         # Fixtures are built at run time in a temporary repository.
         run: python3 plugins/dev-workflows/scripts/run-state.py --selftest
 
+      - name: Self-test the review-diff capture
+        # /implement, /fix, /upgrade and /vuln hand a review the run's uncommitted work through this script. Its failure
+        # mode is silent: a file, a submodule or an edit it leaves out is never reviewed, and an empty diff reads as no
+        # change. Fixtures are built at run time, and each is compared with plain git's own diff.
+        run: python3 plugins/dev-workflows/scripts/review-diff.py --selftest
+
       - name: Self-test the design pieces reader
         # /implement splits its review by the design's pieces, and /design checks the design's section, whoever wrote it, through this script.
         run: python3 plugins/dev-workflows/scripts/pieces.py --selftest

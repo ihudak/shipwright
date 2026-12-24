@@ -13,6 +13,20 @@ Install with `workflows-core` 1.135.0. Beside an older one your code is committe
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
 
+## [4.77.1] — 2026-12-24
+
+### Changed
+
+- **The diff a review reads is captured by a script, `scripts/review-diff.py`**, whose self-test compares it with plain git. Until now it was a program written out in `references/context-management.md`, which now states what the diff shows, what it cannot show and what a failure means. The script takes only the arguments the commands use, and removes its copy of the index also where a signal ends it.
+
+### Fixed
+
+- **A file git-lfs or another filter covers is no longer shown as changed only because a checkout wrote it in the same second as git's index.** Where nothing has written it since, the diff leaves it out.
+- **Where git cannot read one submodule, uncommitted changes in the others are still named.** One unreadable submodule left them all out.
+- **A submodule holding only new files is named where the configuration has git count them** (`diff.ignoreSubmodules=none`, or `ignore = none` for that submodule), as plain git marks it.
+- `/implement`'s list of changed files counts no added and no removed lines for a submodule changed inside, as plain git does; a list it could not make is said, never read as no file changed.
+- With the temporary directory inside the repository, the capture's own index copy no longer shows as a new file.
+
 ## [4.77.0] — 2026-12-24
 
 GIT-READ-CONFIG, the prose of this plugin. Works with any `workflows-core` that carries the inert read (1.127.0 on); 1.134.0 documents the `changes` form the commands use.

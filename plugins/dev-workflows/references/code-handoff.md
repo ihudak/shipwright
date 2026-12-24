@@ -607,7 +607,7 @@ The files this machinery hands on lie in the run folder (`${CLAUDE_PLUGIN_ROOT}/
 - **The claims file** is the writer's receipt — the `main/results/` file `run-writer` named for the dispatch whose return the review checks, which holds that whole return. The review names it and attaches it by that path; nothing is copied.
 - **Each review's diff** is `scratch/<unit>-a<n>/review-<k>.diff`, `<k>` counting the attempt's reviews from `1`, so a re-review's capture never overwrites the one the first review read. A resumed run that finds it reads it and captures nothing again: by then the tree may hold `review-fixer`'s edits, which the capture predates.
 - **The tree read that records `pre_existing_dirty`** (§2.2), taken before the first edit, is kept once, and a resumed run reads it back and never reads the tree for it again: the tree then holds the run's own work. As the caller changes the set — a path a commit retires (§2.2), a fingerprint a revert re-takes (§6.3) — it writes the set as it then stands with `put`, to one path of its own, and a resumed run reads it from there. A later tree read — before the next unit, or a test of the tree — is taken where it is read, and may be written directly under `scratch/`.
-- **A file made and read within one step stays a `mktemp` file** — the diff capture's index copy, §6.1's and §6.2's, §2.3's commit message, §2.7's pull-request body — and is removed as those sections say.
+- **A file made and read within one step stays a `mktemp` file** — §6.1's and §6.2's index copy, §2.3's commit message, §2.7's pull-request body — and is removed as those sections say.
 
 ### 7.8 `test-baseliner` and `code-review`
 
