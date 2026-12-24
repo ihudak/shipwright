@@ -111,7 +111,7 @@ flowchart TD
 
 - **a tool the profile's commands need is missing**, at the start: cancel, which it recommends, or go on, when a page whose build needs that tool cannot be committed;
 - **no place was found for the page**: type its path, or cancel; a batch drops the unit instead;
-- **a file in the documentation repository has changes you have not committed**: stash them and go on, go on with them, or cancel. Going on puts your own change to a navigation file the page's entry goes into in that unit's commit;
+- **a file in the documentation repository has changes you have not committed**, a walkthrough or a capture's record aside, which stays as it stands and is named in the report: stash them and go on, go on with them, or cancel. Going on puts your own change to a navigation file the page's entry goes into in that unit's commit;
 - **a code repository is missing, has uncommitted changes, or cannot be fetched**: clone it or give its path, stash its changes, or skip it, when the page's claims on it are marked. *Continue with current local state* reads its default branch from what your clone holds of `origin`, never your checkout;
 - **a read-only clone was last fetched more than two weeks ago**, or stands ahead of what it fetched: go on, or cancel;
 - **style violations are left**: go on to the review, fix them yourself, or cancel;
