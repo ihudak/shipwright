@@ -3004,8 +3004,8 @@ def _pulled(root, seconds, name):
     leave its conflict in the file, exit 0; the setting, which an older git ignores where it refuses --no-autostash, has it
     refuse that as well. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
     come between the two; a plain one is merged as FETCH_HEAD has it. No tag comes along, as none comes with `git pull origin
-    <name>`: one named like the branch would stand here from then on. The submodules come along as _submodules_along says; the
-    caller names each that did not (submodules_behind). The CompletedProcess of the half that ended it."""
+    <name>`: one named like the branch would stand here from then on. The submodules come along as _submodules_along says,
+    and the caller names each that did not, which behind lists. The CompletedProcess of the half that ended it."""
     ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
     until, stood = time.monotonic() + seconds, rev(root, "HEAD")
     try:
@@ -3014,56 +3014,87 @@ def _pulled(root, seconds, name):
             r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
                              "FETCH_HEAD" if ref == name else ref, settings=("-c", "merge.autoStash=false"))
         if r.returncode == 0:
-            _submodules_along(root, stood, until)
+            r.behind = _submodules_along(root, stood, until)
     except NotRun as e:
         raise NotRun(re.sub("^git (?:fetch|merge|submodule) ", "git pull ", str(e))) from None
     return r
 
 
 def _submodules_along(root, old, until):
-    """After a pull that brought HEAD from commit <old> here: the submodules submodules_behind names are checked out at
-    their new commit, as git's own pull does then, by `submodule update`, until the time <until> -- save one that did not
-    stand where <old> has it, that holds a file an ignore rule hides, which that call would write over without a word and
-    takes no option to keep, or a submodule of its own, whose files no read here shows. What it leaves, one git refuses
-    or cannot fetch among them, is no failure of the pull."""
-    bring = []
-    for p, there, was in _submodules_behind(root, old, "HEAD"):
-        try:
-            hidden = nul_list(git(there, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"))
-            if rev(there, "HEAD") == was and not hidden and not os.path.lexists(os.path.join(there, ".gitmodules")):
-                bring.append(":(top,literal)" + p)
-        except NotRun:
-            pass
-    if bring:
-        _git_bounded(root, max(0.0, until - time.monotonic()), "submodule", "update", "--checkout", "--", *bring)
+    """After a pull that brought HEAD from commit <old> here, where submodule.recurse is set: each submodule HEAD names
+    at another commit than <old> does, or that is new at its path, is checked out at that commit by `submodule update`,
+    until the time <until>, as git's own pull does then -- save one that would lose something by it (_loses), since that
+    call writes over a file an ignore rule hides without a word and takes no option that keeps it. The paths left behind,
+    from the top level: those, and each git did not bring, which is no failure of the pull."""
+    bring, new, left = [], {}, []
+    for p, there, was, now in _submodules_moved(root, old, "HEAD"):
+        if not os.path.lexists(os.path.join(there, ".git")):
+            if was is None:  # not one that was there before and that nobody checked out
+                new[p] = there
+        elif _head_of(there) != now:
+            (left if _loses(there, was, now) else bring).append(p)
+    if bring or new:
+        r = _git_bounded(root, max(0.0, until - time.monotonic()), "submodule", "update", "--recursive", "--checkout", "--",
+                         *(":(top,literal)" + p for p in [*bring, *new]))
+        behind = set(submodules_behind(root, old, "HEAD"))
+        left += [p for p in [*bring, *new] if p in behind]
+        left += [p for p in new if r.returncode != 0 and not os.path.lexists(os.path.join(new[p], ".git"))]
+    return sorted(left)
+
+
+def _loses(there, was, now):
+    """Whether a checkout of commit <now> in the submodule at <there>, which its repository's last commit has at <was>,
+    can lose something no ref or commit of that repository keeps in place: it stands elsewhere, at a commit somebody made
+    or chose; a file an ignore rule hides stands where <now> has a file or a folder; or it has submodules of its own,
+    whose files no read here shows. True too where a read fails, or <now> is not there to be read beside a hidden file."""
+    try:
+        if _head_of(there) != was or os.path.lexists(os.path.join(there, ".gitmodules")):
+            return True
+        hidden = nul_list(git(there, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"))
+        if not hidden:
+            return False
+        if rev(there, now) is None:
+            return True
+        files = set(nul_list(git(there, "ls-tree", "-r", "-z", "--name-only", now)))
+    except NotRun:
+        return True
+
+    def above(path):
+        while "/" in path:
+            path = path.rpartition("/")[0]
+            yield path
+    folders = {d for f in files for d in above(f)}
+    return any(h in files or h in folders or not files.isdisjoint(above(h)) for h in hidden)
 
 
 def submodules_behind(root, old, new):
     """The submodules checked out here, by their paths from the top level, that commit <new> names at another commit than
     <old> does, and that do not stand at <new>'s: those a move of the checkout from <old> to <new> leaves behind. []
-    unless submodule.recurse is set: git's own pull and switch bring them along only then. One whose commit cannot be
-    read counts as behind."""
-    return [p for p, _, _ in _submodules_behind(root, old, new)]
+    unless submodule.recurse is set: git's own pull and switch bring them along only then."""
+    return [p for p, there, _, now in _submodules_moved(root, old, new)
+            if os.path.lexists(os.path.join(there, ".git")) and _head_of(there) != now]
 
 
-def _submodules_behind(root, old, new):
-    """submodules_behind's, each as (its path, where it stands on disk, <old>'s commit of it)."""
+def _submodules_moved(root, old, new):
+    """[(path, where it stands on disk, <old>'s commit of it, None for one new there, <new>'s)] of the submodules commit
+    <new> names otherwise than <old> does, whatever their `ignore` setting; [] unless submodule.recurse is set."""
     if not old or config(root, "submodule.recurse", as_bool=True) != "true":
         return []
-    raw = nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", old, new))
+    raw = nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", "--ignore-submodules=none", old, new))
     top, out = text(git(root, "rev-parse", "--show-toplevel")), []
     for entry, p in zip(raw[::2], raw[1::2]):
-        before, after, was_at, now_at = entry.split(" ")[:4]
-        there = os.path.join(top, p)
-        if (before, after) != (":160000", "160000") or not os.path.lexists(os.path.join(there, ".git")):
-            continue
-        try:
-            stands = rev(there, "HEAD")
-        except NotRun:
-            stands = None
-        if stands != now_at:
-            out.append((p, there, was_at))
+        before, after, was, now = entry.split(" ")[:4]
+        if after == "160000":
+            out.append((p, os.path.join(top, p), was if before == ":160000" else None, now))
     return out
+
+
+def _head_of(there):
+    """The commit the repository at <there> stands at, or None where it cannot be read."""
+    try:
+        return rev(there, "HEAD")
+    except NotRun:
+        return None
 
 
 def _git_bounded(root, seconds, *args, bring=False, settings=()):

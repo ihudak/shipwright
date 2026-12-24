@@ -27,8 +27,9 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   changes(read, *pathspecs, untracked=None, timeout=None)  what a plain status lists there, as ([(XY, paths)], the paths
       FILTERED is true of), a submodule changed inside among it. Raises NotRun.
   FILTERED                             what to say beside each of those paths
-  inside(read, paths, timeout=None)    {path: id} for each path changes() lists that is a submodule: another id is another
-      state of what it holds uncommitted, which its one record does not tell. Raises NotRun.
+  inside(read, paths, untracked=None, timeout=None)  {path: id} for each path changes() lists that is a submodule, under the
+      same `untracked`: another id is another state of what it holds uncommitted, which its one record does not tell. It
+      ends in "?" where FILTERED is true of a file in it. Raises NotRun.
   FIXED, ENV                           what every read carries
   NotRun                               no inert read can be made; str() is the reason, one printable line
 A script's own arguments and settings are not checked. --ext-diff, --textconv and the others the command refuses run the
@@ -423,11 +424,13 @@ def _in_submodule(path):
         raise NotRun(_line("in the submodule %s: %s" % (path, e))) from None
 
 
-def inside(read: Inert, paths: Sequence[str], timeout: "float | None" = None) -> dict[str, str]:
+def inside(read: Inert, paths: Sequence[str], untracked: "str | None" = None, timeout: "float | None" = None) -> dict[str, str]:
     """For each of the paths, spelled as changes() spells them, that is a submodule git's status looks into: one id for
-    the commit it stands at, what changes() lists in it, every untracked file by itself, and what each of those files
-    holds, a submodule of its own by its id. The ids of two reads differ where anything in it changed in between, which
-    the submodule's one record shows only the first time. A mode alone shows as its record does. NotRun as changes()."""
+    the commit it stands at, what its index holds otherwise than that commit, what changes() lists in it, every untracked
+    file by itself, and what each of those files holds, a submodule of its own by its id. `untracked` is the value the
+    paths were listed under. The ids of two reads differ where any of that changed in between, which the submodule's one
+    record shows only the first time; an id ends in "?" where one of those files is in doubt, listed perhaps only since
+    it was written again. NotRun as changes()."""
     top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
     folders = [p for p in paths if os.path.lexists(os.path.join(top.repo, p, ".git"))]
     if not folders:
@@ -435,15 +438,17 @@ def inside(read: Inert, paths: Sequence[str], timeout: "float | None" = None) ->
     listed = _answer(top, "ls-files", "-s", "-z", "--", *(":(top,literal)" + p.rstrip("/") for p in folders), timeout=timeout)
     links = [entry.partition("\t")[2] for entry in listed.split("\0") if entry.startswith("160000 ")]
     out = {}
-    for path, sub, env, new in _asked(top, links, None, *_ignore_settings(top, timeout), timeout) if links else ():
+    for path, sub, env, new in _asked(top, links, untracked, *_ignore_settings(top, timeout), timeout) if links else ():
         with _in_submodule(path):
             own = inert(sub, env, timeout)
-            records, _ = changes(own, timeout=timeout, untracked="all" if new else "no")
-            below = inside(own, [p for _, both in records for p in both], timeout)
+            how = "all" if new else "no"
+            records, doubt = changes(own, timeout=timeout, untracked=how)
+            below = inside(own, [p for _, both in records for p in both], how if untracked else None, timeout)
             base = _answer(own, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n")
         head = run(own, "rev-parse", "-q", "--verify", "HEAD", capture_output=True, timeout=timeout).stdout  # b"" with no commit
-        told = [head, [(xy, [(p, below.get(p) or _held(os.path.join(base, p))) for p in both]) for xy, both in records]]
-        out[path] = hashlib.sha256(ascii(told).encode()).hexdigest()
+        index = run(own, "diff-index", "--cached", "--raw", "-z", "--no-abbrev", "HEAD", capture_output=True, timeout=timeout).stdout
+        told = [head, index, [(xy, [(p, below.get(p) or _held(os.path.join(base, p))) for p in both]) for xy, both in records]]
+        out[path] = hashlib.sha256(ascii(told).encode()).hexdigest() + "?" * bool(doubt or any(v.endswith("?") for v in below.values()))
     return out
 
 
@@ -1276,7 +1281,7 @@ def _other_cases(lab):
         def told(paths=("outer", "f.txt", "gone")):
             lab.before("nest")
             read = inert(nest, lab.env)
-            return sorted(changes(read, untracked="all")[0]), inside(read, paths), lab.marks()
+            return sorted(changes(read, untracked="all")[0]), inside(read, paths, "all"), lab.marks()
         records, first, ran = told()
         wrong = [] if set(first) == {"outer"} and not ran and told() == (records, first, []) else [(records, first, ran)]
         for state, change in (
@@ -1286,12 +1291,28 @@ def _other_cases(lab):
                 ("a link in place of a file", lambda: (os.remove(outer + "/new/b"), os.symlink("a", outer + "/new/b"))),
                 ("a link to elsewhere", lambda: (os.remove(outer + "/new/b"), os.symlink("../f.txt", outer + "/new/b"))),
                 ("a change staged", lambda: lab.git("nest/outer", "add", "new/a")),
+                ("a file staged and changed since", lambda: lab.put("nest/outer/new/a", b"a2\n")),
+                ("another content of it staged, the file as it was", lambda: lab.git("nest/outer", "update-index", "--cacheinfo",
+                                                                                    "100644,%s,new/a" % lab.id("nest/outer", "HEAD:g.txt"))),
                 ("a commit made in it", lambda: lab.git("nest/outer", "commit", "-q", "-m", "a", "new/a"))):
             change()
             now, ids, ran = told()
             if now != records or ids == first or set(ids) != {"outer"} or ran:
                 wrong.append((state, now, ids, ran))
             first = ids
+        lab.git("nest", "config", "status.showUntrackedFiles", "no")
+        lab.put("nest/outer/new/c", b"c\n")
+        now, ids, ran = told()
+        lab.git("nest", "config", "--unset", "status.showUntrackedFiles")
+        if ids == first or ran or any(v.endswith("?") for v in ids.values()):
+            wrong.append(("a new file, under the setting that hides one and a caller that lists it", ids, ran))
+        lab.git("nest/outer/inner", "config", "filter.sub.clean", "tr a-z A-Z")
+        os.utime(outer + "/inner/f.txt", (5, 5))
+        lab.git("nest/outer/inner", "commit", "-q", "-m", "filtered", "f.txt")
+        os.utime(outer + "/inner/f.txt", (6, 6))
+        now, ids, ran = told()
+        if not ids["outer"].endswith("?") or ran:
+            wrong.append(("a file a filter covers written again in one of its own", ids, ran))
         lab.put("nest/other/.git/HEAD", b"ref: refs/heads/main\n")
         lab.git("nest", "config", "submodule.s.ignore", "dirty")
         if told()[1] or told(("other", "f.txt"))[1]:

@@ -62,7 +62,7 @@ stop_protecting, given ended_by). gate_repaired lists the gated paths whose row 
 (workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
 switch: the gate offers no second repair of a path it holds, and a second --repair call for one is a usage error.
 origin_asked is null until a read of the run asks origin which branches it has -- a require-on-main, for a path the
-default branch does not hold (§3.2 there), or a producer's branch-check (§6.2 there) -- then "answered", or "short" where origin did not answer or a plugin branch it named
+default branch does not hold (§3.2 there), a producer's branch-check (§6.2 there), or ask-origin (addressing §3) -- then "answered", or "short" where origin did not answer or a plugin branch it named
 could not be fetched: it stands for the run, so no later one asks before it answers that no branch holds a path, or that none is open. gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
 *Switch*), each once, written once the switch went through from another branch: require-on-main's row B reads a
 branch it holds as the run's own (§3.3), the script having moved the run there. handoff_consent is {} until a

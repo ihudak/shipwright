@@ -19,7 +19,7 @@ onto it, asking first where another run of the session is open on HEAD's branch 
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
 next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
-line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, open-runs, ignored, locate and handoff,
+line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, open-runs, ask-origin, ignored, locate and handoff,
 and where a start that is not its run's first, or a start's replay of HEAD's branch, reaches a move
 (_moving_question), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without
 this module still runs its primitives and every first start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
@@ -956,7 +956,7 @@ def _moves(ctx):
     line, redacted; or "diverged" where the pull failed, its cap aside, and the local <default> holds commits
     <default-ref> lacks (merge-base --is-ancestor exits 1, a read of refs, never of git's words, whatever git's reason),
     which no fast-forward can bring level. A submodule the pull did not bring along
-    (sb.submodules_behind) is named in ctx.notes. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
+    is named in ctx.notes. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
     ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
     already stood on."""
     host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
@@ -977,7 +977,6 @@ def _moves(ctx):
         ctx.switched = before != default
         if origin:
             named = "refs/heads/" + default if known else default  # in full: origin can hold a tag of the plain name
-            stood = sb.rev(root, "HEAD")
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", named)
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
@@ -987,11 +986,8 @@ def _moves(ctx):
                 if ahead.returncode == 1:
                     return "diverged", _refused_over(ctx, p), False
                 return "pull", _refused_over(ctx, p), True
-            with _no_lazy_fetch():
-                left = sb.submodules_behind(root, stood, "HEAD")
-            if left:
-                ctx.notes.append(lines.fill("pre.submodules", {"<default>": default, "<path list>": lines.shown_list(left),
-                                                               "<SPECS_PATH>": root}))
+            if getattr(p, "behind", []):
+                ctx.notes.append(host.submodules_line(root, default, p.behind))
         return None
 
     with _as_called(ctx):
@@ -2126,7 +2122,7 @@ def _bc_brought(ctx, branch):
     """The lines after a fast-forward that went through (_bc_merge)."""
     out = [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})]
     if ctx.subs:
-        out.append(_render(ctx, "bc.submodules", {"<path list>": ctx.lines.shown_list(ctx.subs)}))
+        out.append(_render(ctx, "bc.submodules", {"<path list>": [ctx.lines.shown_list(ctx.subs), ctx.lines.pathspecs(ctx.subs)]}))
     return out
 
 

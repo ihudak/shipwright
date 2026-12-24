@@ -25,7 +25,8 @@ compare prints {"paths": [{"path", "before_xy", "after_xy", "before_fp", "after_
 before_xy is null where the path had no record before; clean_before is "no record before and HEAD holds
 it"; created is "no record before, HEAD does not hold it, a record after"; changed is "the record, the
 fingerprint or, for a submodule, the id inside gives differs". A path with no record on either side is not
-listed. An entry of a path either snapshot has a note for holds it too, as "note".
+listed. An entry of a submodule holds "submodule", true, too; and one of a path either snapshot has a note for, or of a
+submodule changed further that holds a file in doubt, holds it as "note".
 
 Path bytes are decoded with surrogateescape and printed as UTF-8, a lone surrogate as a \\udcXX escape.
 Exit codes: 0 done; 2 cannot run (not a git work tree, bad arguments, an unreadable or malformed
@@ -43,6 +44,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+
+# Beside a submodule that reads as changed further where one of its files is in doubt.
+IN_DOUBT = "a filter driver applies to a file in it and was not run, so it can read as changed though its content did not change"
 
 
 class CannotRun(Exception):
@@ -123,7 +128,7 @@ def read_tree(gr, read, directory, path):
             # Not cat-file -e, which wants the object itself: a partial clone may not have fetched a file's content, and
             # a submodule's commit is not in this repository. A tree HEAD lacks here has failed the status already.
             in_head[p] = git("rev-parse", "--verify", "-q", "HEAD:./" + p).returncode == 0
-    inside = {relative(p): v for p, v in gr.inside(read, [p for _, paths in changes for p in paths]).items()}
+    inside = {relative(p): v for p, v in gr.inside(read, [p for _, paths in changes for p in paths], "all").items()}
     return {"dir": directory, "top": text(top.stdout).rstrip("\n"), "prefix": prefix,
             "records": records, "fingerprints": fps, "inside": inside, "in_head": in_head, "notes": {relative(p): gr.FILTERED for p in sorted(doubt)}}
 
@@ -145,13 +150,17 @@ def compare(before, after):
     paths = []
     for p in sorted(set(bx) | set(ax)):
         b_xy, a_xy = bx.get(p), ax.get(p)
+        further = p in bi and p in ai and bi[p] != ai[p]
+        if further and (bi[p] + ai[p]).count("?"):
+            notes.setdefault(p, IN_DOUBT)
         head = before["in_head"].get(p, after["in_head"].get(p, False))
         paths.append({
             "path": p, "before_xy": b_xy, "after_xy": a_xy,
             "before_fp": bf.get(p), "after_fp": af.get(p), "in_head": head,
-            "changed": b_xy != a_xy or bf.get(p) != af.get(p) or p in bi and p in ai and bi[p] != ai[p],
+            "changed": b_xy != a_xy or bf.get(p) != af.get(p) or further,
             "clean_before": b_xy is None and head,
             "created": b_xy is None and not head and a_xy is not None,
+            **({"submodule": True} if p in bi or p in ai else {}),
             **({"note": notes[p]} if p in notes else {}),
         })
     return {"paths": paths}
@@ -449,7 +458,7 @@ def selftest():
                 return [], ()
 
             @staticmethod
-            def inside(read, paths):
+            def inside(read, paths, untracked):
                 return {}
         _, names = ran(lambda: read_tree(Plain, evil, evil, None))
         check("each program runs under plain git", names == ["clean", "fsmonitor", "post-index-change", "sub-clean"], names)
@@ -472,6 +481,22 @@ def selftest():
         check("a submodule changed further", (e["changed"], "note" in e, e["before_fp"], e["after_fp"]) == (True, False, "-", "-"), e)
         e = compare({k: v for k, v in s.items() if k != "inside"}, a)["paths"][0]
         check("an earlier release's snapshot says nothing of it", not e["changed"] and "note" not in e, e)
+        sh(evil, "config", "status.showUntrackedFiles", "no")
+        b = snapshot(evil)
+        put(inner, "new.txt", b"newest\n")
+        a = snapshot(evil)
+        e = compare(b, a)["paths"][0]
+        check("whatever status.showUntrackedFiles says", e["changed"] and e["submodule"] and "note" not in e, e)
+        sh(evil, "config", "--unset", "status.showUntrackedFiles")
+        sh(inner, "config", "filter.evil.clean", "tr a-z A-Z")
+        os.utime(os.path.join(inner, "big.bin"), (3, 3))
+        sh(inner, "commit", "-q", "-m", "filtered", "big.bin")
+        a = snapshot(evil)
+        os.utime(os.path.join(inner, "big.bin"), (4, 4))
+        e = compare(a, snapshot(evil))["paths"][0]
+        check("a file in doubt in it says so", e["changed"] and e.get("note") == IN_DOUBT, e)
+        sh(inner, "config", "filter.evil.clean", "cat")
+        sh(inner, "reset", "-q", "--hard", "HEAD~1")
         os.remove(os.path.join(inner, "new.txt"))
 
         # A file a filter changes, written again with what it held: listed, with a note that says why it can be.

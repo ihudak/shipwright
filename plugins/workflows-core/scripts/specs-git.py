@@ -1645,20 +1645,25 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 def _pull_line(root, default):
     """`pull --ff-only --no-rebase origin refs/heads/<default>`, made by its two halves (sb._pulled), capped at 60 s,
     standing on <default>: None where it succeeded, or pre.submodules where a submodule did not come along
-    (sb.submodules_behind); else its pre.pull-failed line -- in its parenthesis git's first error
+    (submodules_line); else its pre.pull-failed line -- in its parenthesis git's first error
     line, with the files in its way (_switch_refused), an ignored one included, or the capped pull's words.
     The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
     where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
     known = sb.rev(root, "refs/remotes/origin/" + default)
-    stood = sb.rev(root, "HEAD")
     p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
     lines = _load_module("specs_git_lines")
     if p.returncode == 0:
-        left = sb.submodules_behind(root, stood, "HEAD")
-        return lines.fill("pre.submodules", {"<default>": default, "<path list>": lines.shown_list(left),
-                                             "<SPECS_PATH>": root}) if left else None
+        left = getattr(p, "behind", [])
+        return submodules_line(root, default, left) if left else None
     why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
+
+
+def submodules_line(root, default, left):
+    """specs-repo-git §3.4's line on the submodules at <left>, which a pull of <default> did not bring along."""
+    lines = _load_module("specs_git_lines")
+    return lines.fill("pre.submodules", {"<default>": default, "<SPECS_PATH>": root,
+                                         "<path list>": [lines.shown_list(left), lines.pathspecs(left)]})
 
 
 def _switch_refused(root, r):
@@ -3536,7 +3541,8 @@ def _g1_fix_lists(specs, paths):
     embedded: each path status lists as a directory (?? <dir>/), which --untracked-files=all does only for a repository
     of its own inside the specs repository -- staged and committed by no part of the line, since a commit would record
     only a link to its commit. staged, for update-index: the rest, save a path the working tree holds as a folder and
-    the index does not hold, which update-index refuses and which holds nothing of its own to stage. committed: those
+    the index does not hold, which update-index refuses and which holds nothing of its own to stage, and a submodule
+    checked out here, which can stand behind the commit the index names, a pull having left it: staged, it would go back. committed: those
     of them the working tree holds as a file, or holds nothing at and HEAD holds, so the commit's every pathspec matches
     what the index or HEAD knows once update-index has run, and names no folder, which the commit would try to read as a
     repository: a path neither holds -- the new name of a rename since deleted (RD), a staged file since deleted (AD) --
@@ -3547,11 +3553,12 @@ def _g1_fix_lists(specs, paths):
     if not os.path.isdir(specs):
         return rest, list(rest), embedded
     head = sb.git(specs, "ls-tree", "-r", "-z", "--name-only", "HEAD", check=False)
-    index = sb.git(specs, "ls-files", "-z", check=False)
+    index = sb.git(specs, "ls-files", "-s", "-z", check=False)
     if head.returncode != 0 or index.returncode != 0:
         return rest, list(rest), embedded
     in_head = set(head.stdout.decode("utf-8", "surrogateescape").split("\0"))
-    in_index = set(index.stdout.decode("utf-8", "surrogateescape").split("\0"))
+    in_index = {p for mode, _, p in (e.partition("\t") for e in index.stdout.decode("utf-8", "surrogateescape").split("\0"))
+                if not mode.startswith("160000 ")}
     staged, committed = [], []
     for p in rest:
         full = os.path.join(os.fsencode(specs), os.fsencode(p))
@@ -3568,7 +3575,7 @@ def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     writes it, comma-separated (shown_list); on the Fix line's update-index each path _g1_fix_lists stages, as it
     stands, shell-quoted (shell_paths), and on its commit each it commits as a :(literal) pathspec (pathspecs), a path
     that is not a printable value in $'…' quoting. Where none is left to commit, the Fix is g1.index-only.fix; where
-    none is left to stage, every path a repository of its own, g1.by-hand.fix; where any is one, the Found is
+    none is left to stage, every path a repository of its own or a submodule, g1.by-hand.fix; where any is one, the Found is
     g1.embedded.found, naming it. Where <in_progress> names a merge's, cherry-pick's or revert's marker, or an unmerged
     path (session-branch.py's _in_progress), its Found, Not done, Fix and If ignored are the g1.in-progress.* texts, each
     on its one line: git commits no paths of the user's choosing during one, so the block gives no commit. Where
@@ -6438,6 +6445,7 @@ def _handoff_host():
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
                                  key_re=KEY_RE, handoff_diff=handoff_diff, handoff_stage=handoff_stage,
                                  handoff_commit=handoff_commit, forge=lambda: _load_module("forge"),
+                                 submodules_line=submodules_line,
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 

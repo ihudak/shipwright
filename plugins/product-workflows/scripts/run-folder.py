@@ -910,10 +910,11 @@ def load_git_read():
 
 
 def submodule_id(top, rel):
-    """A space and the id of what the submodule at <rel> holds uncommitted, or "" for a repository that is none."""
+    """A space and the id of what the submodule at <rel> holds uncommitted, a "?" at its end where a file in it is in
+    doubt, or "" for a repository that is none."""
     gr, cap = load_git_read(), GIT_TIMEOUT * 6
     try:
-        found = gr.inside(gr.inert(top, timeout=cap), [rel], timeout=cap)
+        found = gr.inside(gr.inert(top, timeout=cap), [rel], "all", timeout=cap)
     except gr.NotRun as e:
         raise CannotRun("cannot read %s: %s" % (top, e))
     return "".join(" " + v for v in found.values())
@@ -929,7 +930,8 @@ def snapshot_scope(top, scope):
     except gr.NotRun as e:
         raise CannotRun("cannot read %s: %s" % (top, e))
     paths = sorted({p for _, listed in records for p in listed})
-    return {p: hash_path(top, p) for p in paths}, {p: gr.FILTERED for p in sorted(doubt)}
+    held = {p: hash_path(top, p) for p in paths}
+    return held, {p: gr.FILTERED for p in paths if p in doubt or held[p].endswith("?")}
 
 
 def writer_states(run, tree_key):
@@ -2640,6 +2642,16 @@ def selftest():
             expect(o["action"] == "interrupted" and [(c["path"], c["before"]) for c in o["left"]] == [("sub", now)], (rc, o, err))
             rc, d, err = cli(["done", f, "w3", "--from", "-"], home, stdin=b"r")
             expect(rc == 0 and list(run_json(f)["writers"]["w3"]["wrote"]) == ["sub"], (rc, d, err))
+            # One with a file a filter covers, written again with what it held, says why it can read as changed.
+            edit(sub, ".gitattributes", "*.bin filter=up\n")
+            git(sub, "config", "filter.up.clean", "tr a-z A-Z")
+            edit(sub, "x.bin", "x\n")
+            git(sub, "add", ".gitattributes", "x.bin")
+            git(sub, "commit", "-q", "-m", "x")
+            wr(home, f, "w4", tree, af, mkfile("brief four"))
+            os.utime(os.path.join(sub, "x.bin"), (2, 2))
+            rc, o, err = wr(home, f, "w4", tree, af, mkfile("brief four"))
+            expect([(c["path"], "note" in c) for c in o.get("left", [])] == [("sub", True)], (rc, o, err))
 
         @case("writer-filtered-note")
         def _():
