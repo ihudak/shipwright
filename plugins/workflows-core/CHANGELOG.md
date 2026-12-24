@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.138.0] — 2026-12-24
+## [1.139.0] — 2026-12-24
 
-With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.1 and `security-workflows` 0.13.35. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.1 and `security-workflows` 0.14.1. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -33,6 +33,19 @@ With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
 - **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the new skill that records a branch.
+
+## [1.138.0] — 2026-12-24
+
+Update `security-workflows` to 0.14.0 with this release, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: the text of a pull request in the specs repository is written to its file with the Write tool**, for every command that opens one. It quotes documents other people wrote, and a line of it could end the shell text that wrote the file, so that the lines after it ran as commands (HEREDOC).
+
+### Changed
+
+- **The security register's format says when a person's decision still stands**: only where git shows the very code that was judged, what guards it and, for a false positive, the line named as evidence. It says how the other places Claude Security lists under a finding, one ID at two places and both names of a whole-repository scan are read, and when a closure is only proposed. A decision's record gains `upheld`, a false positive in `register.json` gains `evidence_commit` (S1-1, S1-3, CE1-1, review of S1).
+- The register's format says that a weakness number of another form than `CWE-<digits>` is shown as unknown, and which file names a verifying scan leaves to a scan of the whole repository (final review).
 
 ## [1.137.0] — 2026-12-24
 

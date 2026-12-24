@@ -2402,6 +2402,8 @@ def cmd_prune(args):
 
 _SCAN = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 /security-workflows:scan\b")  # that command's step 7.3
 SCANS = ("scan", "import")  # the kinds that record a scan of a unit's work; a verify reads the files of findings alone
+FULL_SCAN = ("scan.full", "scan")  # a scan's mode, by Claude Security's name now and before: register.py's two lists
+CHANGE_SCAN = ("scan.changes", "scan.commit", "changes", "commit")
 STEPS = 50  # a branch's commits read to tell whether another commit holds its work
 TRACKED = "refs/remotes/origin/"
 OFFLINE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}  # the second is not known to every git 2.43
@@ -2629,9 +2631,11 @@ def _ran_on(sg, root, built, merge, checked):
 
 
 def _scan_folder(text):
-    """The folder of the scan a run record of the security register recorded, or None."""
+    """The folder of the scan a run record of the security register recorded, or None: kept_in's where it has one, since
+    folder is then a sentence for an older register.py (security-register-format §2)."""
     try:
-        folder = json.loads(text)["scan"]["folder"]
+        scan = json.loads(text)["scan"]
+        folder = scan["kept_in"] if "kept_in" in scan else scan["folder"]
     except (ValueError, KeyError, TypeError, RecursionError):
         return None
     return folder if isinstance(folder, str) else None
@@ -2640,16 +2644,16 @@ def _scan_folder(text):
 def _recorded_scan(text, ours, ran, noted):
     """[<ran>'s answer] for a run record of the security register (security-register-format §2), or [] where it says
     nothing of the unit, whose key <ours> knows and whose _security.md names the scan folders <noted>. A change scan
-    read what its commit has and its base has not."""
+    read what its commit has and its base has not; what one of a mode not known here read cannot be told."""
     try:
         record = json.loads(text)
         kind, unit, scan = record["kind"], record["unit"], record["scan"]
         if kind not in SCANS:
             return []
         said, own = ran(scan["commit"]), isinstance(unit, str) and ours(unit) or _scan_folder(text) in noted
-        if scan["mode"] == "scan":
+        if scan["mode"] not in CHANGE_SCAN:
             scope = [part.rstrip("/") for part in scan["scope"]]
-            whole = not scope or "" in scope or "." in scope
+            whole = scan["mode"] in FULL_SCAN and (not scope or "" in scope or "." in scope)
             return [said if whole or not said else None]
         base = ran(scan["base"]) if said and scan["base"] else None
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
@@ -7968,9 +7972,9 @@ def _at(commit):
     return _checked("api at origin/main @ " + commit)
 
 
-def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None, folder="another"):
-    return json.dumps({"seq": 1, "kind": kind, "unit": unit, "scan": commit and {
-        "folder": folder, "commit": commit, "mode": mode, "scope": list(scope), "base": base}})
+def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None, folder="another", **more):
+    return json.dumps({"seq": 1, "kind": kind, "unit": unit, "scan": commit and dict(
+        more, folder=folder, commit=commit, mode=mode, scope=list(scope), base=base)})
 
 
 def group_next(tmp):
@@ -8026,12 +8030,18 @@ def group_next(tmp):
              _run(t.review, unit="PRD-12-33", mode="changes", base=before), "run"),
             ("not where its base holds it", _run(t.review, unit="PRD-12-4", mode="changes", base=impl), "not-run"),
             ("nor on a commit not here", _run("0" * 40, unit="PRD-12", mode="changes", base=before), "not-run"),
-            ("and one with no base leaves it unknown", _run(t.review, unit="PRD-12-4", mode="changes"), "unknown")):
+            ("and one with no base leaves it unknown", _run(t.review, unit="PRD-12-4", mode="changes"), "unknown"),
+            ("a whole scan by its newer name counts, on the default branch too", _run(impl, mode="scan.full", base=impl), "run"),
+            ("one of part does not", _run(impl, unit="PRD-12-3", mode="scan.full", scope=["src"]), "unknown"),
+            ("a change scan by its newer name is one", _run(t.review, unit="PRD-12-4", mode="scan.changes", base=impl), "not-run"),
+            ("and one of a kind not known here leaves it unknown", _run(impl, unit="PRD-12-3", mode="scan.new"), "unknown")):
         check(nxt(more={runs: run, "security/api/runs/old.json/x": "a folder is no record"})[1] == want, name)
     same = "20261210T090000Z-0123abc"
     for name, run, want in (
             ("the run record of the scan a block names decides: a scoped import is unknown",
              _run(impl, "import", "PRD-12-3", scope=["src"], folder=same), "unknown"),
+            ("one that names its folder apart does too", _run(impl, "import", "PRD-12-3", scope=["src"], folder="a sentence",
+                                                              kept_in=same), "unknown"),
             ("a whole one counts", _run(impl, "import", "PRD-12-3", folder=same), "run"),
             ("so does a change scan recorded under another key", _run(t.review, unit="OLD-3", mode="changes",
                                                                       folder=same), "run"),
