@@ -55,7 +55,8 @@ Service names **must** be URL-safe strings. They are used for internal service n
 
 ## Field Values
 
-- Enum values **must** be single words in _UPPER_SNAKE_CASE_. This includes enums used in query parameters.
+- Enum values **must** be in _UPPER_SNAKE_CASE_. This includes enums used in query parameters.
+    - **Exception**: values that another section fixes in another form keep that form: `errorCode` and the `operations` of a `resourceContext` ([Common Schemas](../rest-api-guidelines/Common%20Schemas.md)), and the values of a context header ([API Context Information](../rest-api-guidelines/API%20Context%20Information.md)).
 
 ## Query Parameters
 
@@ -125,7 +126,7 @@ If an error status code is returned, the response **should** contain an error en
 | 401 - Unauthorized          | The request was rejected because the client needs to be authenticated first.                                                                                                                                                                                                              |
 | 403 - Forbidden	            | The request was rejected because the (authenticated) client did not have the necessary permissions. See [Error Response Format](../rest-api-guidelines/Common%20Schemas.md#error-response-format) for the required details in the error response.                                          |
 | 404 - Not Found	            | The requested resource was not found (it never existed).                                                                                                                                                                                                                                  |
-| 409 - Conflict	             | The write operation failed because a conflict was detected by the ["optimistic locking"](../rest-api-guidelines/Conflicts%20and%20Locking.md#optimistic-locking) strategy.                                                                                                                |
+| 409 - Conflict	             | The write operation failed because a conflict was detected by optimistic locking through a `version` field ([mechanism B](../rest-api-guidelines/Conflicts%20and%20Locking.md#mechanism-b--a-version-field)).                                                                                                               |
 | 410 - Gone                  | The requested resource was not found although it existed some time ago.                                                                                                                                                                                                                   |
 | 412 - Precondition Failed   | A conditional request (`If-Match`) was rejected because the precondition did not hold ([RFC 9110, Section 13](https://www.rfc-editor.org/rfc/rfc9110.html#section-13)).                                                                                                                   |
 | 429 - Too Many Requests     | 	The client sent too many requests in a given time span (see [Rate Limiting and Throttling](../rest-api-guidelines/Design%20Patterns.md#rate-limiting-and-throttling)).                                                                                                                    |

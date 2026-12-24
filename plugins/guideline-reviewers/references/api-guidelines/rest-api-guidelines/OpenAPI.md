@@ -145,8 +145,8 @@ components:
         clientCredentials:
           tokenUrl: https://sso.example.com/oauth2/token   ## placeholder, replaced per environment
           scopes:                                          ## scope naming: see the permission guidelines
-            example:widgets:read: Read widgets
-            example:widgets:write: Create or update widgets
+            widget-registry:widgets:read: Read widgets
+            widget-registry:widgets:write: Create or update widgets
 ```
 
 - The document **must** declare exactly one OAuth 2.0 security scheme.
