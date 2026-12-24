@@ -3019,41 +3019,57 @@
     "id": "rom_stop_rom_midrun_bprime_after",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = list(form()) if row == \"B′\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "old": "    fix = list(runs)",
+    "new": "    fix = [] if row == \"B′\" else list(runs)",
     "fails": "rom_midrun_bprime_after:"
   },
   {
     "id": "rom_stop_rom_midrun_cprime_before",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = list(form()) if row == \"C′\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "old": "    fix = list(runs)",
+    "new": "    fix = [] if row == \"C′\" else list(runs)",
     "fails": "rom_midrun_cprime_before:"
   },
   {
     "id": "rom_stop_rom_midrun_cprime_after",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.default,",
+    "old": "    return [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "new": "    return [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.default,",
     "fails": "rom_midrun_cprime_after:"
   },
   {
     "id": "rom_stop_rom_midrun_c_before",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = list(form()) if row == \"C\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "old": "    fix = list(runs)",
+    "new": "    fix = [] if row == \"C\" else list(runs)",
     "fails": "rom_midrun_c_before:"
   },
   {
     "id": "rom_stop_rom_midrun_two_runs",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "               for _, rec in runs]",
-    "new": "               for _, rec in runs[:1]]",
+    "old": "            for _, rec in _others_open(ctx)]",
+    "new": "            for _, rec in _others_open(ctx)[:1]]",
     "fails": "rom_midrun_two_runs:"
+  },
+  {
+    "id": "rom_open_runs_passing_row",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        runs = [] if row == \"H\" else _midrun_lines(ctx)  # H's gate failed before HEAD was read",
+    "new": "        runs = [] if row == \"H\" or on_main is not None else _midrun_lines(ctx)",
+    "fails": "rom_open_runs:"
+  },
+  {
+    "id": "open_runs_own_record",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ctx = types.SimpleNamespace(host=host, lines=host.lines, root=root, command=command, started=started, top=g[\"top\"],",
+    "new": "    ctx = types.SimpleNamespace(host=host, lines=host.lines, root=root, command=command, started=None, top=g[\"top\"],",
+    "fails": "open_runs_call:"
   },
   {
     "id": "rom_stop_rom_midrun_other_branch",

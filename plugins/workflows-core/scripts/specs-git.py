@@ -36,6 +36,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
                [--no-repair | --repair | --repair-declined] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs "<value>" branch-check --command /<name> [--started <stamp>] --folder=<f>... [--prefix <pfx>]
                [--reuse-later] [--misrooted-stdin] [--ended <stamp>]... [--switch <branch>, with --prefix]
+  specs-git.py --specs "<value>" open-runs --command /<name> [--started <stamp>]
   specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
   specs-git.py --specs "<value>" locate --command /<name> (--key <K> [--kind brd|prd|epic] | --path=<p>)
                [--create] [--started <stamp>] [--no-fetch] [--misrooted-stdin]
@@ -129,7 +130,7 @@ carries -- or, where the disk refused that record, naming no call there, its rea
 status and gh pr create with the run's --title and --body-file, and the one line of §4.1's row it reaches, the
 clauses act recorded in it. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
-primitives above: specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, handoff, and where a
+primitives above: specs_git_handoff.py only for require-on-main, branch-check, open-runs, ignored, locate, handoff, and where a
 start that is not its run's first reaches a move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
@@ -6435,6 +6436,28 @@ def branch_check_cli(a):
                                 notice, a.ended)
 
 
+def open_runs_cli(a):
+    """The open-runs subcommand (phase-handoff §4.4's *A stop or a landing a caller words itself*): its flags checked,
+    then specs_git_handoff.open_runs, whose JSON it returns. Before anything is read, each is a usage error: a --command
+    outside /<name>; a --started that is no started stamp; and a call with no --started where the session holds a record
+    of --command, which would read the run's own record as another's. With no session id it does not run (exit 2): the
+    test needs the session's records, so the run makes it by hand."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    if a.started is not None and not state.STARTED_RE.fullmatch(a.started):
+        raise NotRun("usage: --started takes a started stamp start returned, got %s" % a.started)
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        raise NotRun("no session id: make this read by hand, from workflows-core:phase-handoff §4.4")
+    if a.started is None and state.mine(session, a.command):
+        raise NotRun("usage: --started is required where this session holds a record of %s: pass the started field of "
+                     "the JSON your run's start call printed; a run whose start ran by hand makes this read by hand, "
+                     "from workflows-core:phase-handoff §4.4" % a.command)
+    return _load_module("specs_git_handoff").open_runs(_handoff_host(), a.specs, a.command, a.started)
+
+
 def ignored_cli(a):
     """The ignored subcommand (phase-handoff §4.4, *An ignored copy before a switch, a merge or a pull*): its paths --
     each --path=, then each NUL-terminated entry of each --paths-from file (_declared) -- each normalised
@@ -6672,8 +6695,8 @@ class Parser(argparse.ArgumentParser):
 def main():
     ap = Parser(description="The deterministic git primitives of specs-repo-git and phase-handoff.")
     ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, start, end, tail, "
-                                    "require-on-main, branch-check, locate and handoff, SPECS_PATH as set, empty where "
-                                    "it is unset")
+                                    "require-on-main, branch-check, open-runs, locate and handoff, SPECS_PATH as set, "
+                                    "empty where it is unset")
     ap.add_argument("--selftest", action="store_true", help="run the selftest, which the repository keeps under scripts/selftests, and exit")
     ap.add_argument("--group", action="append", metavar="NAME", help="with --selftest: run only this group; repeatable")
     sub = ap.add_subparsers(dest="cmd")
@@ -6776,6 +6799,9 @@ def main():
     p.add_argument("--switch")
     p.add_argument("--misrooted-stdin", action="store_true")
     p.add_argument("--ended", action="append", default=[])
+    p = sub.add_parser("open-runs")
+    p.add_argument("--command", required=True)
+    p.add_argument("--started")
     p = sub.add_parser("ignored")
     p.add_argument("--path", action="append", default=[])
     p.add_argument("--paths-from", action="append", default=[])
@@ -6899,6 +6925,11 @@ def main():
             if a.specs is None:
                 raise NotRun("usage: branch-check needs --specs, empty where SPECS_PATH is unset")
             print(json.dumps(branch_check_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "open-runs":  # the --specs exception, as branch-check's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: open-runs needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(open_runs_cli(a), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "locate":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:

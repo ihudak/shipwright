@@ -16185,7 +16185,7 @@ def selftest(groups=None):
         REFINED = BODY + "\nRefined on main.\n"
         KEYS = ("ACME-1-01",)
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair"}
+                      "print", "ask", "repair", "open_runs"}
         git_bin = shutil.which("git")
 
         def case(name, fn):
@@ -17042,7 +17042,7 @@ def selftest(groups=None):
         HU = "notes/it's $(touch pwned) `touch pwned2` \"q\" u.md"
         W = "<writable path>"
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair"}
+                      "print", "ask", "repair", "open_runs"}
         SB_SCRIPT = os.path.join(HERE, "session-branch.py")
         root_user = os.geteuid() == 0  # root writes a 0555 directory: no mount can be shown read-only here
 
@@ -17116,7 +17116,9 @@ def selftest(groups=None):
             ok = (got.get("_rc") == 0 and got.get("row") == row and got.get("stopped") is True
                   and got.get("on_main") is None and {k for k in got if not k.startswith("_")} == FIELDS_OUT
                   and got.get("finding") == finding and got.get("print") == p and got.get("remedy") == remedy
-                  and got.get("rerun") == rerun)
+                  and got.get("rerun") == rerun
+                  and got.get("open_runs") == [ren(tid, dict(v, **extra)) for kind, tid, extra, _ in items
+                                               if tid == "rom.midrun"])
             if ok:
                 return True, ""
             gp = got.get("print") or []
@@ -18414,6 +18416,50 @@ def selftest(groups=None):
 
         case("rom_midrun", midrun_rows)
 
+        # open_runs (§4.4's *A stop or a landing a caller words itself*): the mid-run line of each run open on HEAD's
+        # branch, on a return that does not stop too -- rows A, F and, with none, H -- since what follows it is the
+        # caller's own stop; and the open-runs call reads the same apart from a gate, never the run's own record, and
+        # writes nothing
+        def open_runs_rows():
+            def opens(env, *args, command="/specify"):
+                return cli("--specs", env["SPECS_PATH"], "open-runs", "--command", command, *args, env=env)
+
+            r, env = rworld("or-rows")
+            other_key(r)
+            own_seed(env, branch="prd/B-2-y")
+            s = backdate(env, "/specify", 300)
+            none = rom(env, "--started", s, "--prefix", "spec")
+            alone_ = opens(env, "--started", s)
+            seed(env, "/feedback", branch="prd/B-2-y", keys=["ACME-1"])
+            line = lines.fill(PT["rom.midrun"], {"<command>": "/feedback", "<branch>": "prd/B-2-y", "<keys>": "ACME-1"})
+            first = session_files(env)
+            a = rom(env, "--started", s, "--prefix", "spec")
+            f = cli("--specs", env["SPECS_PATH"], "require-on-main", "--command", "/specify", "--started", s,
+                    "--path=specifications/PRD-ACME-1-x/none.md", env=env)
+            apart = opens(env, "--started", s)
+            say("rom_open_runs: a return that passes and one that finds nothing each hold the open run's line, and none "
+                "where no run is open", (
+                    none.get("row") == "A" and none.get("open_runs") == [] and a.get("row") == "A"
+                    and a.get("on_main") == "pass" and a.get("open_runs") == [line] and a.get("print") == []
+                    and f.get("row") == "F" and f.get("on_main") == "absent" and f.get("open_runs") == [line],
+                    repr((none, a, f))[:900]))
+            say("open_runs_call: the open-runs call reads the same line, never the run's own record, and writes nothing", (
+                alone_.get("open_runs") == [] and apart.get("open_runs") == [line] and set(apart) - {
+                    "_raw", "_rc", "_err"} == {"open_runs"} and session_files(env) == first,
+                repr((alone_, apart))[:900]))
+            bare_ = opens(env)
+            nosession = opens(dict(env, CLAUDE_CODE_SESSION_ID=""), "--started", s)
+            nowhere = opens(dict(env, SPECS_PATH=tmp), "--started", s)
+            unset = opens(dict(env, SPECS_PATH=""), "--started", s)
+            say("open_runs_refused: with the run's own record in the session and no --started it is a usage error, with no "
+                "session id it does not run, and where no repository stands it names none", (
+                    one_not_run_line(bare_) and "(usage: --started is required" in bare_["_err"]
+                    and one_not_run_line(nosession) and "no session id" in nosession["_err"]
+                    and nowhere.get("open_runs") == [] and unset.get("open_runs") == [],
+                    repr((bare_, nosession, nowhere, unset))[:900]))
+
+        case("rom_open_runs", open_runs_rows)
+
         # D15 (L7): the ignored copy's read, before every switch, merge or pull a stop names -- WARNS, the rom.stop.
         # templates whose commands are one, computed from the pins (never listed); for each, a state that reaches its
         # row with a copy of the gated path an ignore rule hides, and the line that opens its Fix:
@@ -18726,7 +18772,7 @@ def selftest(groups=None):
         GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
         SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair"}
+                      "print", "ask", "repair", "open_runs"}
         SB_SCRIPT = os.path.join(HERE, "session-branch.py")
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
             srg = fh.read()
@@ -30338,7 +30384,7 @@ exit 3
         # as set, "${SPECS_PATH-}", for the subcommands it names, else the top level, "$SPECS_PATH"), and reads no JSON
         # field its entry point does not return; and the section names no option of no parser -- as k_skill_options holds
         # the start's and the end's
-        GATE_ENTRIES = ("require-on-main", "branch-check", "locate", "ignored")
+        GATE_ENTRIES = ("require-on-main", "branch-check", "locate", "open-runs", "ignored")
         gate_opts = {e: accepted(e)[2] - {"--help"} for e in GATE_ENTRIES}
         wide = cli("--help", env={"COLUMNS": "1000"}).get("_stdout", "")
         as_set = re.search(r"for ([a-z, -]+?), SPECS_PATH as set", " ".join(wide.split()))
@@ -30347,6 +30393,7 @@ exit 3
         gate_keys = {"require-on-main": set(handoff_mod.require_on_main(_handoff_host(), "", "/k-gate", "a.md", [], None)),
                      "branch-check": set(handoff_mod.branch_check(_handoff_host(), "", "/k-gate", ["a"], None)),
                      "locate": set(handoff_mod.locate(_handoff_host(), "", "/k-gate", "A-1")),
+                     "open-runs": set(handoff_mod.open_runs(_handoff_host(), "", "/k-gate", None)),
                      "ignored": {"ignored"}}
         # A backticked name in a subsection's JSON paragraph is a field its entry point returns, a field of an ask, or
         # a value one of them takes (§3.7's on_main and repair, locate's where, --kind's), or an entry point's name
@@ -30394,7 +30441,8 @@ exit 3
             return problems
 
         got = gate_problems(skill)
-        check(all(gate_opts[e] for e in GATE_ENTRIES) and {"require-on-main", "branch-check", "locate"} <= as_set
+        check(all(gate_opts[e] for e in GATE_ENTRIES)
+              and {"require-on-main", "branch-check", "locate", "open-runs"} <= as_set
               and "ignored" not in as_set and all(gate_keys[e] for e in GATE_ENTRIES) and got == [],
               "k_gate_sections: the Gates section names each entry point and every option of its parser, and none they "
               "lack (%r, %r)" % (sorted(as_set), got))
@@ -30412,10 +30460,33 @@ exit 3
                  "ignored makes its call with --specs"),
                 ("a field no gate returns", skill.replace(gsec, gsec.replace("`switched`", "`switched_to`")),
                  "branch-check reads switched_to"),
-                ("the opening line", skill.replace("`locate` or `ignored`", "or `ignored`", 1), "opening line names no `locate`")):
+                ("the opening line", skill.replace("`locate`, `open-runs` or `ignored`", "`open-runs` or `ignored`", 1), "opening line names no `locate`")):
             got = gate_problems(text)
             check(text != skill and any(want in p for p in got),
                   "k_gate_sections: a Gates section off its parsers fails (%s: %r)" % (label, got))
+
+        # k_open_runs (§4.4's *A stop or a landing a caller words itself*): the line a run writes by hand where the
+        # open-runs call does not serve it is the one the gate prints, and the rule that a text of the caller's names
+        # nothing to do is in the skill, which every command that writes in the specs repository reads at its start,
+        # and in both files a caller's landing is worded from
+        def open_runs_problems(text, parts):
+            sub = text.split("\n### `open-runs`\n", 1)[-1].split("\n### ", 1)[0]
+            got_ = [] if "`%s`" % _flow()[1].PH_T["rom.midrun"] in sub else ["the open-runs section holds no mid-run line"]
+            if "take the place of every command for the specs checkout" not in sub:
+                got_.append("the open-runs section does not say what the lines replace")
+            return got_ + ["%s does not hold the rule" % n for n, body in sorted(parts.items())
+                           if "**A stop or a landing a caller words itself names nothing to do" not in body]
+
+        stop_files = {}
+        for n in ("stops.md", "stops-missing.md"):
+            with open(os.path.join(HERE, "..", "skills", "specs-git", n), encoding="utf-8") as fh:
+                stop_files[n] = fh.read()
+        got = open_runs_problems(skill, stop_files)
+        check(got == [], "k_open_runs: a caller's own stop names nothing to do under an open run, in the skill and in "
+                         "the files it words a landing from (%r)" % got)
+        got = open_runs_problems(skill.replace("so nothing is named here to run", "so nothing is named"),
+                                 dict(stop_files, **{"stops.md": ""}))
+        check(len(got) == 2, "k_open_runs: the line off the gate's, or a file without the rule, fails (%r)" % got)
 
         # k_b78_exit_rules (B78, as merged): every exit of a call other than 0, 2 and the harness's timeout keeps B78's
         # outcome -- the next and declined sentences that send it to *Where python3 cannot run the script*, the reason
