@@ -1,0 +1,43 @@
+name: Linux self-tests
+
+# The plugins run on a person's own machine, and validate-catalog.yml runs on one fixed Ubuntu, with a newer git than any
+# of these systems has by itself. This runs the self-test of every script a plugin ships on each Linux system they
+# support, with that system's own git, bash and Python: on 2026-12-24 a test failed on Python 3.13 and 3.14 alone, and
+# three with git 2.43 alone. macos.yml does the same on macOS.
+#
+# Every night, since it is several times the work of a pull request's checks, and on a pull request that touches what it
+# runs by itself. The oldest system comes first: no script may need a newer tool than it has. A system is added or dropped
+# here and in the architecture repository's STD-PLAT-001 together.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/selftests/in-distro.sh"
+      - ".github/workflows/linux.yml"
+  schedule:
+    - cron: "43 2 * * *"  # 02:43 UTC: off the full hour, when scheduled runs queue
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftests:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false  # one system's failure says nothing about the others
+      matrix:
+        image: ["ubuntu:24.04", "ubuntu:26.04", "opensuse/tumbleweed"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run the self-tests on ${{ matrix.image }}
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" "${{ matrix.image }}" bash /src/scripts/selftests/in-distro.sh
