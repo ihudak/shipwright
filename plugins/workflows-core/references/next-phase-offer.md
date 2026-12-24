@@ -331,8 +331,8 @@ array carries every option.
     one that is nowhere being no gap on a slice that passed the tests. Then:
     - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no branch this plugin hands off — the
       condition holds, and all three are named, save `/product-workflows:create-prd` where the file is
-      on `<default-ref>`, in whose place the offering run names `/product-workflows:update-prd <SLICE-KEY>`
-      in prose, with `<merge-clause>`, since that run reads the register and the ledger as `<default-ref>`
+      on `<default-ref>`, in whose place it offers `/product-workflows:update-prd <SLICE-KEY>`
+      first, recommended, with `<merge-clause>`, since that run reads the register and the ledger as `<default-ref>`
       holds them;
       `/product-workflows:create-prd` counts the file as found and opens on its existing-PRD question, whose
       recommended answer stops for `/product-workflows:update-prd`, as it does beside an unlanded one.

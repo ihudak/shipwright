@@ -1018,7 +1018,7 @@ open-questions heading under its story or its criterion, so a gap written at the
 the neighbouring criterion's. Placing them there is also what keeps the header's `- **Open questions**: N` count honest.
 **A `decided` record whose `chosen` is `the finding stands` or `still not built`
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1) decides nothing to build**: it is read
-for context, and is no input, no statement of the specification and no entry in a list of what is unconsumed; a requirement we answered `still not built` is out of scope, and one we answered `build it` is in. **A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
+for context, and is no input, no statement of the specification and no entry in a list of what is unconsumed; neither answer sets the scope: a requirement is in it where its ledger row reads `covered-here`, and out of it otherwise. **A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
 the record that replaced that one, or one whose `statement` names the `[VD#n]` and whose `chosen` is
 `not as the package states` — is no input on its own.** While that
 `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided it again, and the

@@ -122,7 +122,7 @@ them is.
    someone" has no route through this command.
 5. **Every prompt this command raises is enumerated, and only two of them carry questions from the
    question set.** They are: the `SPECS_PATH` escalation in *Resolve inputs and gate the grounded
-   BRD*, with the plain-text question its *Set SPECS_PATH* opens; the round re-open cause prompt in *Resolve the round*; the `[V]` queue, with the "why" prompt that follows an answer carrying no reason — on *the customer is right* it asks first what holds instead — and the plain-text question its defer entry
+   BRD*, with the plain-text question its *Set SPECS_PATH* opens; the round re-open cause prompt in *Resolve the round*, with the plain-text question for a requirement's id where the cause names none; the `[V]` queue, with the "why" prompt that follows an answer carrying no reason — on *the customer is right* it asks first what holds instead — and the plain-text question its defer entry
    opens; the tail table's question, with the plain-text question its *Let me name the exceptions*
    opens; the code-defect question a sitting's plan raises on a `[V]` this run closes — after its
    answer where it is put singly, after the end-of-sitting list where it closed without being put
@@ -1937,7 +1937,7 @@ only `open` and `decided` records.
 One whose question has no terminal disposition is in flight, and nothing raises it again. Any other makes a new round askable, is raised in the round this run opens, and waits for one, reported, where this run works an open round, as a reopened decision does (above). A row taken here raises nothing under the bullets on a `rejected` and a `deferred-to` row. The question:
 - **carries a line of its own in the round record**, `- **Answers the customer:** [CG#4] — <record> › <review file>`, the flag's own, one such line for each flag the question answers, the latest review's last, or `- **Answers the customer:** [BR#6] — [CD#8]`, the word it answers;
 - **puts our earlier answer again, where there is one**: where the last counted question whose line names the same requirement, or the same finding or one it replaced, left a `[VD#n]` that reads `decided` or `reopened`, its `- **Re-puts:**` line names that record;
-- **shows the customer's words with their date**, read as `commands/brd-package.md`'s part 6 reads them, a finding's off each such hit line and the heading of the pass that holds it. On a finding: the finding as it now reads, or each that replaced it (*A superseded finding's successors*), or that none on file does, with its evidence; where one replaced it, that both answers are about the finding they disputed: *the customer is right* where the new one says what they say, *the finding stands* only where it repeats the disputed one; and by id each `decided` record whose `evidence` names either, which *the customer is right* reopens, less one that rests only on a replacement that says what they say, a `[CD#n]` among them being one the customer is then asked again — save a record a question of this round puts again, which is named as answered after this one and is not reopened by it. Where the answer it puts again reads `the customer is right`, it names too, by id and with the same exception, each that *the finding stands* would reopen (`decision-register-format.md` §4, the third cause). On a requirement: its text; what its row reads and what stands behind that; each finding on it with its verdict, or that none is on file and `/product-workflows:prd-ground <BRD-KEY>` is the run to make before the PRD; that *Build it* sets its row to `covered-here` with this round, and that `/product-workflows:brd-split`'s walk, which allocates every other row, is not run for it: that walk also refuses a slice where a frame set has no design finding, and this run does not look; and that *still not built* is told to the customer with its reason, and holds the PRD until they answer;
+- **shows the customer's words with their date**, read as `commands/brd-package.md`'s part 6 reads them, a finding's off each such hit line and the heading of the pass that holds it. On a finding: the finding as it now reads, or each that replaced it (*A superseded finding's successors*), or that none on file does, with its evidence; where one replaced it, that both answers are about the finding they disputed: *the customer is right* where the new one says what they say, *the finding stands* only where it repeats the disputed one; and by id each `decided` record whose `evidence` names either, which *the customer is right* reopens, less one that rests only on a replacement that says what they say, a `[CD#n]` among them being one the customer is then asked again — save a record a question of this round puts again and has not answered yet, which is named as answered after this one and is not reopened by it. Where the answer it puts again reads `the customer is right`, it names too, by id and with the same exception, each that *the finding stands* would reopen (`decision-register-format.md` §4, the third cause). On a requirement: its text; what its row reads and what stands behind that; each finding on it with its verdict, or that none is on file and `/product-workflows:prd-ground <BRD-KEY>` is the run to make before the PRD; that *Build it* sets its row to `covered-here` with this round, and that `/product-workflows:brd-split`'s walk, which allocates every other row, is not run for it: that walk also refuses a slice where a frame set has no design finding, and this run does not look; and that *still not built* is told to the customer with its reason, and holds the PRD until they answer;
 - **offers its pair and the deferral**, and says that no option is safe to recommend: whether a finding holds against the customer's word, and what we build, is the team's call alone. On a finding, then on a requirement:
 
 ```
@@ -4380,7 +4380,7 @@ final report as `scratch/p10/report.md` once it ends; a resumed run that reaches
 fact first — each `[DEF#n]` it names this run wrote, though its entry no longer reads `open` and so
 is no candidate now — and counts them among what it wrote and hands off.
 
-**Second, set the row of each requirement the team decided to build**: one for each `- **Row:**` line of a counted round record whose `[VD#n]` reads `decided` and whose row the folder's `coverage-ledger.md` still reads as `<old>`. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger '<BRD-dir>/coverage-ledger.md' --expect '<old>' <<< '{"[BR#6]": "covered-here"}'`, each `'` in a value written `'\''`. On a git tree make it only where the ledger holds no uncommitted change but rows such a line set: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- "./<path>" 2>/dev/null` prints nothing for it, or the same script's `diff -U0 HEAD -- "./<path>"` shows no other changed line. Where it holds one, git could not make the read, or the call exits other than 0, nothing is written, and the final report prints the call, filled in, for a person to run and land: the PRD stays held until the row reads so. Where it holds one beside a row an earlier run set, this phase does not hand the file off, since that change is not this command's, and the final report names it for a person to land.
+**Second, set the row of each requirement the team decided to build**: one for each `- **Row:**` line of a counted round record whose `[VD#n]` reads `decided` and whose row the folder's `coverage-ledger.md` still reads as `<old>`; and one for each `[VD#n]` that reads `decided` and `build it` whose question carries no such line, as a release before this one answers it, where the row of the requirement it names reads `rejected`, `deferred-to` or `superseded-by`, `<old>` then what the row reads now. Set either only where their latest word still asks for the requirement: a customer who has agreed since that it is not built is not overruled by our answer to an earlier word. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger '<BRD-dir>/coverage-ledger.md' --expect '<old>' <<< '{"[BR#6]": "covered-here"}'`, each `'` in a value written `'\''`. On a git tree make it only where the ledger holds no uncommitted change but rows such a line set: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- "./<path>" 2>/dev/null` prints nothing for it, or the same script's `diff -U0 HEAD -- "./<path>"` shows no other changed line. Where it holds one, git could not make the read, or the call exits other than 0, nothing is written, and the final report prints the call, filled in, for a person to run and land: the PRD stays held until the row reads so. Where it holds one beside a row an earlier run set, this phase does not hand the file off, since that change is not this command's, and the final report names it for a person to land.
 
 Then invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and **execute §4.3 in
 full rather than its array alone**: run §2.1's push-target probe first, and print the one line §4.3 puts immediately above the array where one applies —
@@ -4436,7 +4436,7 @@ removed a torn write from it or completed an earlier run's re-disposition in it 
 re-dispositioned still wrote the file, and leaving it out of the set would hand off a round record
 naming a disposition no ref carries — and also wherever
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- "<its path>" 2>/dev/null` prints a line for it, or git could not read it there, the handoff reading its state again, since an earlier run that completed a re-disposition in step 9 and
-stopped before its own handoff left it so, and `coverage-ledger.md` where it holds an uncommitted row this phase's second step sets, whichever run set it, and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision) — and, outside `<BRD-dir>`, the parent's
+stopped before its own handoff left it so, and `coverage-ledger.md` where it holds an uncommitted row this phase's second step sets, whichever run set it, save where that step leaves the file for a person, and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision) — and, outside `<BRD-dir>`, the parent's
 `brd/brd-defect-log.md` where this phase's first step wrote a resolution into it, declared beside
 the rest as `/product-workflows:brd-reconcile`'s second handoff declares the same log,
 `title: <BRD-KEY> Record round <N> interview decisions`, `inputs_read` = the files the *Resolve
@@ -4658,7 +4658,7 @@ as an option, since it stops on this slice by design — as the run whose stop t
 interrupted before the ledger was written from a file lost or damaged after it, and names the repair
 for each, as §5.2 requires (it is not an empty gate set).
 
-The routes below, with `Stop here`, do not fit in the prompt's four slots where all three authoring
+The routes below, with `Stop here`, do not fit in the prompt's four slots where three authoring
 routes stand, so apply the *overflow rule* of `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the
 *PM — the BRD-to-PRD route* lane: print every route in prose, in the order below, and, wherever a question is put, put in the question's own text one line saying the list is
 longer than the prompt, naming each route the array leaves out, and that anything on it is reachable by typing it into the free-text option.
@@ -4666,7 +4666,7 @@ Leave out of both the prose and the array each route whose condition does not ho
 beside the list: the three authoring lines where the slice is not PRD-eligible — where its ledger was read and `claims:` names rows, saying what each claimed row resolved to and that no command makes the slice eligible (§5.2's non-empty row) — or where *The landed
 condition* does not hold, printing what that condition prints in their place; the PRD line alone
 where the slice is PRD-eligible and *The landed condition* holds on a `prd.md` the slice holds,
-printing in its place the line the array for that state gives, below; and, where the ledger cannot
+the update's standing in its place, below; and, where the ledger cannot
 be read or `claims:` names no row, the three and the re-ground line, whose run stops on this slice
 too. The array carries the forward routes first, as
 `/product-workflows:brd-reconcile`'s does, and keeps the lateral move — interviewing another BRD —
@@ -4694,12 +4694,12 @@ default branch, or in the folder where that condition reads the folder's own fil
 that is no git repository, or in a slice folder outside the work tree of the repository `$SPECS_PATH` stands in — the PRD line is left out of
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
-Print beside the list `<BRD-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <BRD-KEY>' <merge-clause>.`,
-and present the forward routes left, which fit beside `Stop here` with the re-ground pass among
-them:
+**That run stands in its place, first in both and recommended**, since it is the step that takes what this slice has decided into the PRD, and what the other
+two would be built on: in the prose, `• Update this slice's PRD — /product-workflows:update-prd <BRD-KEY> <merge-clause>   (PM)`.
+The re-ground pass is then in the prose alone, as where all three authoring routes stand:
 
 ```
-choices: ["Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>", "Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause> (a changed finding is what can make a new round askable)"]
+choices: ["Update this slice's PRD — /product-workflows:update-prd <BRD-KEY> (PM) (Recommended) <merge-clause>, which takes these decisions into it", "Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>"]
 ```
 
 Where it is PRD-eligible and *The landed condition* does not hold — the slice's `prd.md` written and
@@ -4746,18 +4746,19 @@ holds none, and neither, that ledger reported by path and why none is named, whe
 choices: ["Stop here — what is named above waits for the next round", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (puts what is named above)", "Interview another BRD or slice"]
 ```
 
-**Seven of the eight lists carry no `(Recommended)` marker, each saying so in its question's own text, and that omission is deliberate**, per
+**Six of the eight lists carry no `(Recommended)` marker, each saying so in its question's own text, and that omission is deliberate**, per
 the `When no option is safe to recommend` guidance in
 `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`: on both of `yes`'s, `rounds-unsettled`,
 `nothing-to-review` and its reopened-record list, which one is right depends entirely on what this round left behind.
-**`defects-unasked` is the exception and is well-formed rather than an inconsistency**: its list is
+**The `nothing-to-review` list shown beside a landed PRD carries one**: its marked step takes what was decided into the document the other two are built on.
+**`defects-unasked` is the other exception and is well-formed rather than an inconsistency**: its list is
 shown only in its own state, and in it the marked step is the single one every path out goes through
 — the re-open that asks questions only the customer can answer — which is precisely the first bullet
 of that reference's `The (Recommended) marker is unconditional` section, where the condition gates
 the prompt and the marker is therefore a plain one. What the gate above decides is only **whether
 `/brd-package` appears at all**; it never promotes an option to recommended. A BRD both content
 gates pass is ready to package; one either content gate refuses is not — which is why it is not
-shown the option rather than shown it with a caveat. The `nothing-to-review` lists carry no marker
+shown the option rather than shown it with a caveat. The other `nothing-to-review` lists carry no marker
 for the same reason and one of their own: stopping there is a legitimate, finished outcome, and
 marking a grounding pass "recommended" would imply this BRD is unfinished when it is not, while
 marking the PRD "recommended" would decide for the operator which of the authoring commands offered
@@ -4800,7 +4801,7 @@ going on to `/product-workflows:brd-package <BRD-KEY>`? Both stay in the PM lane
 (`workflows-core:session-hygiene` §2's *Same role* bullet) → run **`/compact`**. Moving to a different BRD or slice? → run **`/clear`**.
 **Where the `nothing-to-review` list offers the authoring ladder, it spans roles, so print both
 branches** (`workflows-core:session-hygiene` §2's *Next options span both* bullet): authoring this slice's PRD yourself as PM
-(`/product-workflows:create-prd <BRD-KEY>`, or, where this phase prints `/product-workflows:update-prd <BRD-KEY>` in that route's place, revising it)? → run **`/compact`**. Handing on to PA
+(`/product-workflows:create-prd <BRD-KEY>`, or, where this phase offers `/product-workflows:update-prd <BRD-KEY>` in that route's place, revising it)? → run **`/compact`**. Handing on to PA
 (`/product-workflows:create-ard <BRD-KEY>`) or PE (`/product-workflows:specify <BRD-KEY>`), even
 when the same person does it? → run **`/clear`**; those runs read the slice folder from the specs
 repo, not from this session. Where it offers none of the three, print neither branch, since each

@@ -653,6 +653,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
      choices: ["Ship anyway — name them in the Final report; the team is asked once the customer has answered (Recommended)", "Stop — build no package now"]
      ```
 
+     **Stop** there prints the same message, its remedy reading `no interview round can open for them until the customer has answered the questions round <N> holds: re-run this command and ship, or wait for their answer`.
+
      **Stop** → stop; nothing has been written, so there is nothing to hand off:
      `BRD_PACKAGE_FLAGGED_DEFECTS: <BRD-KEY> holds <n> point(s) that a reconciliation left for the team and no interview round has answered — run '/product-workflows:brd-interview <BRD-KEY>', which opens a round for them where every round is closed, merge its handoff, then re-run this command.`
      **Ship anyway** → carry them to the Final report's *Shipped unanswered* line and go on. The answer is not recorded anywhere: the next run of this command reads the records again and asks again while one stays unanswered, since this command writes neither the log
@@ -1565,7 +1567,7 @@ claims, never an orphan row:
   question by its `<round>/<position>`, so that the review asks about it there and not in section 4 too.
 
 **Each is listed only while it is their latest word on whether the requirement is built**: the latest, by
-pass, of the `decided` records that say so, named against it on a `- **Frozen:**` line or given to a
+pass, of the `decided` records that say so, named on a `- **Frozen:**` line against it, or against our `build it` or `still not built` on it, as a release before this one froze it, or given to a
 question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be built after all, it is not listed: it waits for our answer, or stands with it (next). Where records of a drop or a deferral
 are on file and none reads `decided`, it is put as any requirement in scope.
 
@@ -1750,8 +1752,7 @@ Each keeps its sub-heading where it has nothing to list, and says `None` and why
 
 **A decision of ours they rejected, and we have decided again since, is put back to them**, under
 `### 7.<n> Decisions of ours you did not accept, and what we have decided since`, directly after 7.3 and left
-out where there is none: each `[VD#n]` whose latest record rejects it, and that the team has decided again
-since. Its latest record is read off the `- **Frozen:**` lines of this slice's reconciliation records that
+out where there is none: each `[VD#n]` whose latest record rejects it, and that the team has decided again since, save one of the pair `build it` / `still not built`, whose requirement part 6 puts. Its latest record is read off the `- **Frozen:**` lines of this slice's reconciliation records that
 name it, as what they answer or after `rejects`, less what a later pass names as not written; the team has
 decided it again where it reads `decided`, since a rejection never leaves it so. One they have accepted since is not among them: the acceptance is its latest record. One item each,
 opening with the id, never citing their record, and giving its `statement` word for word as the register
@@ -1780,7 +1781,7 @@ review answers, one whose prompt lists it there with its `statement` as it now r
 gives all they asked: `/product-workflows:brd-reconcile`'s hold and `/product-workflows:brd-interview` read
 the line, or its absence, in the prompt.
 
-**A finding they disputed, and we have answered, is told to them once**, under `### 7.<n> Findings you disputed, and our answer`, directly after those decisions and left out where there is none: one item for each `[VD#n]` by which a question of a counted round record, an `- **Answers the customer:**` line of it naming a `[CG#n]` or `[DG#n]`, answered them, that reads `decided`, that they have not accepted, that is not among those decisions, and that no pass of this slice's reconciliation records is over a review of a package whose prompt lists it there in the words this package would give it. The question is the last one that decided that record, and the item opens with the id the last of its lines names: `[CG#4], <what the finding says, in one short clause> — you disputed this on 12 October 2026: "<their words>". We hold to it: <our reason>`, or `… You are right: <what holds instead>.`, either followed, where the answer reopened a record, whose `Reopened` paragraph names that `[VD#n]`, by `What rested on it is decided again.` once none of them reads `reopened`, and until then by `What rested on it is being decided again.` Their words are off the latest hit line that question answers, without its opening `the customer: ` and, for a table row, without its cell marks, its id and its marking, the date and the check by *Part 6 — Review scope*'s rules; our reason is what the `[VD#n]`'s `argumentation` says, and what holds instead what its `statement` says. The list closes on one fixed line: *Nothing is asked of you here. Where you see it otherwise, say so by its id, in your section 5, or 6 for a design finding.*
+**A finding they disputed, and we have answered, is told to them once**, under `### 7.<n> Findings you disputed, and our answer`, directly after those decisions and left out where there is none: one item for each `[VD#n]` by which a question of a counted round record, an `- **Answers the customer:**` line of it naming a `[CG#n]` or `[DG#n]`, answered them, that reads `decided`, that they have not accepted, that no record of theirs has rejected, since those decisions are told above, and that no pass of this slice's reconciliation records is over a review of a package whose prompt lists it there with the same answer, the same reason or the same *what holds instead*, word for word, and the same sentence on what rested on it. The question is the last one that decided that record, and the item opens with the id the last of its lines names: `[CG#4], <what the finding says, in one short clause> — you disputed this on 12 October 2026: "<their words>". We hold to it: <our reason>`, or `… You are right: <what holds instead>.`, either followed, where the answer reopened a record, whose `Reopened` paragraph names that `[VD#n]`, by `What rested on it is decided again.` once none of them reads `reopened`, and until then by `What rested on it is being decided again.` Their words are off the latest hit line that question answers, without its opening `the customer: ` and, for a table row, without its cell marks, its id and its marking, the date and the check by *Part 6 — Review scope*'s rules; our reason is what the `[VD#n]`'s `argumentation` says, and what holds instead what its `statement` says. The list closes on one fixed line: *Nothing is asked of you here. Where you see it otherwise, say so by its id, in your section 5, or 6 for a design finding.*
 
 **A held `[C]`'s proposal is read from its round record, never from its entry**: the last of its
 `- **Proposed answer:**` and `- **Proposal withdrawn:**` lines at the question's address in

@@ -1277,7 +1277,7 @@ Dispatch `customer-review-reader` **once**, at `reader_model`:
   >   self_review: [path to the landed copy (Phase 0 step 7b) of the self-review of the package this review answers, resolved below — omitted where it cannot be determined, or where the default branch holds none]
   >   inventory:   [path to the landed copy (Phase 0 step 7b) of brd/brd-inventory.md; omitted where the default branch holds none]
   >   source:      [path to the landed copy (Phase 0 step 7b) of the customer's document the inventory's source: names; omitted where it names none, the default branch holds none, or the file cannot be read]
-  >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder that name it, as what they answer or after rejects, less what a later pass names as not written — rejects it, and that the team has decided again since: it reads decided; and each [BR#n] that part 6 of the resolved package's prompt says we will still not build, none where the package is undetermined or on a --sent run; or none]
+  >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder that name it, as what they answer or after rejects, less what a later pass names as not written — rejects it, and that the team has decided again since: it reads decided, save one of the pair build it / still not built; and each [BR#n] that part 6 of the resolved package's prompt says we will still not build, none where the package is undetermined or on a --sent run; or none]
   > mode: [auto, or free-text where --free-text was given]"
 
 **Resolve the self-review of the package this review answers, before the dispatch.** An `[SR#n]` is
@@ -2678,7 +2678,7 @@ Then, in the same phase and from the same confirmed set:
    to another answer rejects: the record frozen for that answer reopens it, without a judgement of
    whether the two disagree.
 
-   **Our answer to their word on a requirement is not reopened by a later word on it** — a `[VD#n]` of the pair `build it` / `still not built`, which answered the word a round record's `- **Answers the customer:**` line names. Where the later word drops what that record builds, puts it off or replaces it with another requirement, the record is `superseded` by it. Any other leaves it as it stands: one that agrees needs nothing more of it, and one that asks again is a word no round has answered, which `/product-workflows:brd-interview` puts to the team with that record. A row that rejects such a record in the review's section 6 is a word on the requirement, and is frozen against the `[BR#n]` (*Ingest the review*).
+   **Our answer to their word on a requirement is not reopened by a later word on it** — a `[VD#n]` of the pair `build it` / `still not built`, which answered the word a round record's `- **Answers the customer:**` line names. Where the later word drops what that record builds, puts it off or replaces it with another requirement, the record is `superseded` by it. So is one that reads `build it` and whose row is not set yet, by a word that agrees that the requirement is not built. Any other leaves it as it stands: one that agrees with it needs nothing more of it, and one that asks again is a word no round has answered, which `/product-workflows:brd-interview` puts to the team with that record. A row that rejects such a record in the review's section 6 is a word on the requirement, and is frozen against the `[BR#n]` (*Ingest the review*).
 
    **The customer's own word on a requirement does not put an earlier answer of theirs to them again.**
    Where the new record stands on a `[BR#n]`, or answers a question by dropping a requirement, each earlier
@@ -2725,8 +2725,7 @@ Then, in the same phase and from the same confirmed set:
    - **`reopened`** — a `decided` record `/product-workflows:brd-interview` reopened because a
      re-grounding superseded a finding of its `evidence` and the successors did not confirm it; one
      reopened before any question put it — by step 3 of an earlier run of this command, by another
-     BRD's propagation sweep, or by a `/product-workflows:brd-interview` run that stopped before
-     writing its question — whose question that command's *A decision reopened elsewhere* put; or
+     BRD's propagation sweep, or by a `/product-workflows:brd-interview` run that stopped before writing its question, or whose answer says that a finding the customer disputes does not hold — whose question that command's *A decision reopened elsewhere* put; or
      one a propagation sweep reopened since the question was put → **re-decided in place**, minting
      no id:
      `statement`, `options_considered`, `chosen`, `evidence` (the answered entry's
@@ -3066,7 +3065,7 @@ way:**
 |---|---|
 | `open` | only back over `withdrawn`, by *Put back a withdrawal no answer still stands on* (below): the defect is on a `- **Withdrawal:**` line of this slice's, no answer that withdrawal rested on still stands, and the cell still reads `withdrawn`. Never over any other resolution, and reading an answer only to read a reverted or unread ground again |
 | `customer-amended <SLICE-KEY> <date>` | the `- **Frozen:**` entry of a record this run froze or adopted `amends` the defect: the review supplies corrected text for the requirement it was raised against, and the operator said that the text answers it. `<SLICE-KEY>` is this run's own slice, whose returned review holds the text, and the `<date>` is the **review's**, not this run's — the amendment is the customer's act |
-| `withdrawn` | the customer withdrew the requirement the defect was raised against — every `open` defect raised against it, whether or not the withdrawing `[CD#n]`'s `settles` names it: a requirement no longer asked for leaves nothing for its defect to be about |
+| `withdrawn` | the customer withdrew the requirement the defect was raised against — every `open` defect raised against it, whether or not the withdrawing `[CD#n]`'s `settles` names it: a requirement no longer asked for leaves nothing for its defect to be about. A `confirmed` that agrees with our `still not built` is no withdrawal: it resolves no defect and takes no `- **Withdrawal:**` line, save on a row that reads `covered-here` by now |
 | `resolved-by: <SLICE-KEY>/[CD#n]` | a `[CD#n]` this run froze, completed from `open` or re-decided in place, and did not leave `open`, `settles` the defect, the defect is still `open`, and neither row above applies — the customer said which reading they meant. The `[CD#n]` named is the one whose `settles` names the defect, never one that merely looks related, and `<SLICE-KEY>` is this run's own slice |
 
 **`resolved-by` and `customer-amended` are always written qualified, with this slice's key** —
@@ -4845,8 +4844,7 @@ this phase offers.
   printed beside the list says to land the file first — save on a draft, for which that condition prints no
   landing and names `/product-workflows:create-prd <SLICE-KEY>` in prose, whose first question starts it
   again. For the same reason `/create-prd` alone is
-  left out where the condition holds on a `prd.md` the slice holds, `/product-workflows:update-prd
-  <SLICE-KEY>` named in prose in its place (below). Neither `/create-ard` nor `/specify` consults
+  left out where the condition holds on a `prd.md` the slice holds, `/product-workflows:update-prd <SLICE-KEY>` offered in its place (below). Neither `/create-ard` nor `/specify` consults
   a tracker, and what each
   reads outside the specs tree — code through `$REPOS_PATH`, documentation through `$DOCS_PATH` — is resolved by that run itself, not
   a condition this command can test for the operator. What each needs beyond the two conditions is this
@@ -4930,11 +4928,12 @@ default branch, or in the folder where that condition reads the folder's own fil
 that is no git repository, or in a slice folder outside the work tree of the repository `$SPECS_PATH` stands in — the PRD line is left out of
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
-Print beside the list `<SLICE-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <SLICE-KEY>' <merge-clause>.`,
-and present:
+**That run stands in its place, first in both and recommended**, since it is the step that takes this review into the PRD, and what the
+other two would be built on: in the prose, `• Update this slice's PRD — /product-workflows:update-prd <SLICE-KEY> <merge-clause>   (PM)`.
+Present:
 
 ```
-choices: ["Stop here — the decisions are frozen and both sweeps are recorded", "Author this slice's architecture — /product-workflows:create-ard <SLICE-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <SLICE-KEY> (PE) <merge-clause>"]
+choices: ["Update this slice's PRD — /product-workflows:update-prd <SLICE-KEY> (PM) (Recommended) <merge-clause>, which takes this review into it", "Stop here — the decisions are frozen and both sweeps are recorded", "Author this slice's architecture — /product-workflows:create-ard <SLICE-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <SLICE-KEY> (PE) <merge-clause>"]
 ```
 
 **Where it fails them, or they cannot be read, or *The landed condition* does not hold, put no
@@ -5009,7 +5008,7 @@ List every re-entry whose trigger fired as prose, each beside the trigger that f
 
 ```
 Where this run can go next:
-  • Work another round      — /product-workflows:brd-interview <BRD-KEY><round-flag>        (<trigger, with the id>)
+  • Work another round      — /product-workflows:brd-interview <BRD-KEY><round-flag> <merge-clause>  (<trigger, with the id>)
   • Package again           — /product-workflows:brd-package <BRD-KEY> <merge-clause>   (<trigger, with the id>)
   • Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>  (<trigger, with the id>)
   • Sweep a dependent       — /product-workflows:brd-reconcile <BRD-KEY> @<review-file> <merge-clause>  (<trigger, with the id>)
@@ -5032,14 +5031,14 @@ stands in double quotes.
 **A decision the customer goes on refusing** has no line of its own in the list. Where no trigger fired but the first or the
 last, over a `[VD#n]` that two or more `[CD#n]` of the register, whatever their `status`, each reject
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), and, where it fired beside them, the one on a requirement, over requirements alone that two packages have shown them as *Two packages, and still no agreement* says (below), and this slice passes its ledger tests
-(above) and holds no finished `prd.md`, print beside the list:
-`You and the customer have now disagreed on <[VD#n], …> more than once, and each package asks them again. To go on without their agreement, type /product-workflows:create-prd <SLICE-KEY> <merge-clause>: the PRD names the disagreement by both ids and settles it for neither side.`
+(above), print beside the list:
+`You and the customer have now disagreed on <[VD#n], …> more than once, and each package asks them again. To go on without their agreement, type /product-workflows:create-prd <SLICE-KEY> <merge-clause>: the PRD names the disagreement by both ids and settles it for neither side.` — `/product-workflows:update-prd <SLICE-KEY> <merge-clause>` in place of that command where the slice holds a finished `prd.md`.
 
 **A requirement they want and the ledger does not build** has no line of its own. Print for each `[BR#n]` their words
 and what the row reads, then one of these lines:
 
-- no counted round record answers their latest word on it → `'/product-workflows:brd-interview <BRD-KEY>' puts it to the team: to build it, or still not.`
-- one answers it `still not built` → `We answered this: still not built. The next package ('/product-workflows:brd-package <BRD-KEY>') gives them the reason and asks for their word. Their agreement, in its review or in a written reply, ends the hold; their silence does not.` and, where the round `<N>` that answered it is closed, `To build it after all: '/product-workflows:brd-interview <BRD-KEY> --round <N>'`.
+- no counted round record answers their latest word on it → `'/product-workflows:brd-interview <BRD-KEY>' puts it to the team: to build it, or still not.` Where a round is open only on questions held for the customer, print in its place `The team is asked once the package's answers close round <N>: '/product-workflows:brd-package <BRD-KEY>' first.`
+- one answers it `still not built` → `We answered this: still not built. The next package ('/product-workflows:brd-package <BRD-KEY>') gives them the reason and asks for their word. Their agreement, in its review or in a written reply, ends the hold; their silence does not.` and, where the round `<N>` that answered it is closed, `To build it after all: '/product-workflows:brd-interview <BRD-KEY> --round <N>', and give as the cause that <[BR#n]> is built after all`.
 - one answers it `build it`, and the row reads otherwise → `We decided to build it, and its row does not say so yet: '/product-workflows:brd-interview <BRD-KEY>' sets it, or prints the call that does.`
 
 **Two packages, and still no agreement.** Where every requirement this trigger fired on takes the second of these lines, two passes of this folder are over reviews of two packages whose prompts each say `We will still not build it:` of it, no other trigger fired but the first or the last, over a `[VD#n]` two or more `[CD#n]` each reject (above), and this slice passes its ledger tests (above), print beside the list: `Two packages have given the customer our reason for not building <[BR#n], …>, and they have not agreed. To go on without their agreement, type /product-workflows:create-prd <SLICE-KEY> <merge-clause>: the PRD names the requirement, their word and our answer, and builds nothing of it.` — `/product-workflows:update-prd <SLICE-KEY> <merge-clause>` in place of that command where the slice holds a finished `prd.md`.
@@ -5051,7 +5050,7 @@ In contract mode that text names `--contract @<the contract-answer record>` in p
 *Ending early* says so.
 
 ```
-choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the reopened decision, the flagged code defect or finding, the requirement they still want, or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]
+choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag> <merge-clause>, for the reopened decision, the flagged code defect or finding, the requirement they still want, or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]
 ```
 
 **Where no option but *Stop here* survives, put no question**: print the list, then that option's words
@@ -5153,21 +5152,21 @@ run's *Handoff* phase lands — so each would stop on a register this run wrote 
 and an offer that did not say so would send the operator into that stop unwarned. This run emits two
 `Phase handoff:` lines, and the clause resolves from the *Handoff* phase's — the one reporting the
 artifact those gates target — never from the canonicalised review's
-(`workflows-core:next-phase-offer`, *where a run emitted more than one*). **The line that names
-`/product-workflows:update-prd` carries it too**: that run stops on neither file, and reads the register
+(`workflows-core:next-phase-offer`, *where a run emitted more than one*). **The option and the line that name
+`/product-workflows:update-prd` carry it too**: that run stops on neither file, and reads the register
 and the ledger as the default branch holds them, so before the merge it takes in nothing of this
-review. **What the clause does not cover** is each command's other gate: `/create-prd`'s on `idea.md`, a file no `/brd-*` command writes
+review. **So does *Work another round***: `/product-workflows:brd-interview` reads this slice's register and records where the checkout holds them, so from one that lacks this run's handoff it sees neither a flag nor a reopened record. **What the clause does not cover** is each command's other gate: `/create-prd`'s on `idea.md`, a file no `/brd-*` command writes
 and one the BRD route resolves no ladder for, and `/create-ard`'s and `/specify`'s on `prd.md`, a
 file this run does not write either — the same derivation this phase applies to
 `/product-workflows:prd-proposal`'s offer — so neither of those adds a wait the clause could name.
 The second is *The landed condition*'s to read instead (`Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`):
 an option it does not hold for is dropped, not given a wait.
 
-**No option carries a `(Recommended)` marker, and that omission is deliberate**, per the
+**No option but the update of a landed PRD (above) carries a `(Recommended)` marker, and that omission is deliberate**, per the
 `When no option is safe to recommend` guidance in
 `workflows-core:escalation-rules`: which one is right depends entirely on what
 this reconciliation left behind, and the reason is stated here, beside the list, rather than folded
-into a conditional marker the orchestrator would then have to evaluate. **An option whose condition
+into a conditional marker the orchestrator would then have to evaluate. The update's marker is plain: its array is shown in that one state alone. **An option whose condition
 does not hold is dropped, never annotated** — the three advance options on a failed or unreadable
 ledger test or where *The landed condition* does not hold, and each
 re-entry option whose trigger did not fire — which is what keeps the list honourable
@@ -5235,7 +5234,7 @@ slice, or handing on to PA (`/product-workflows:create-ard <SLICE-KEY>`) or PE
 **`/clear`**; those runs read the reconciled folder from the specs repo, not from this session.
 Name each of `/product-workflows:create-prd`, `/product-workflows:create-ard` and
 `/product-workflows:specify` here only where the list above offers it, since this guidance names no
-run that list left out — and, where this phase prints `/product-workflows:update-prd <SLICE-KEY>` in `/create-prd`'s place, name that run in the PM branch instead, revising this slice's PRD yourself. Guidance only — nothing is auto-run.
+run that list left out — and, where this phase offers `/product-workflows:update-prd <SLICE-KEY>` in `/create-prd`'s place, name that run in the PM branch instead, revising this slice's PRD yourself. Guidance only — nothing is auto-run.
 
 ---
 
