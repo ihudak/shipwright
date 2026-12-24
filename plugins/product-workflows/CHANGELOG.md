@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.111.1] — 2026-12-24
+
+With `workflows-core` 1.144.0; nothing breaks where one side lags.
+
+### Changed
+
+- The pages on session cost and session feedback say that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
 ## [3.111.0] — 2026-12-24
 
 Install with `workflows-core` 1.143.0 and `dev-workflows` 4.79.0, on every machine that shares your specs repository. The route from a customer's BRD to the Epics, and the architecture commands. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "design A" are explained too.

@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.144.0] — 2026-12-24
+
+Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
+
+### Changed
+
+- **A run that stands on its own open branch sees what was pushed to it since.** The branch check asks `origin` for that branch too, once a run, and brings yours up to `origin`'s copy where a fast-forward does it. It says so in one line and asks nothing. Until now the run worked on the older document, and its push was refused at the end. Where each copy holds commits the other lacks, or git would write over a file of yours, the run stops before its work and names what to do; where `origin` does not answer, it goes on from yours and says so. It asks first only where another command of the session is open on that branch. A re-run waits one connection longer, about 2 seconds, or two in a partial clone.
+- **A command that ends while another one you typed later is still open there moves nothing under it.** It commits its session files, pulls nothing and pushes nothing, and its `Specs repo:` line names the open command. The commit goes out with the next push of that branch: the open command's own end, where it commits there too, or a later start. Where `origin` refused that branch before, the line says that nothing pushes it. Until now that end could bring a colleague's commits into the files under the open command. In session-branch mode the push goes to your session branch, as before.
+- **Looking up one section of `phase-handoff` reads that section and not the whole file.** The generated files name each section's lines, `scripts/reference-parts.py` keeps them right, and a lookup reads about 12,000 bytes for §3.2 where it read 271,000, or 500,000 outside the phase that runs the gate. A run that executes an entry point by hand still reads its file whole. The request says which it is: a second word names an entry point.
+
+### Fixed
+
+- **An open branch of the same document under a suffix is found although the plain name is free.** Where `spec/<KEY>-<slug>` was merged and is gone, and `spec/<KEY>-<slug>-2` is open, a run now asks about `-2`, and its handoff joins that pull request. It opened a second one beside it before. Past a free name only a branch counts that changed something under the document's folder and that `origin` still has, so somebody's `…-2025` is left alone. The handoff's line then says that it used the open branch, not that the plain name was taken.
+- **The branch check names a submodule its update leaves behind**, where `submodule.recurse` is set, with the command that brings it up. It ran without a word before. The run does not make that call itself, since git writes over an ignored file in the submodule there.
+
 ## [1.143.0] — 2026-12-24
 
 With `product-workflows` 3.111.0, `dev-workflows` 4.79.0 and `security-workflows` 0.15.0: install the four together, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "design A" are explained too.
