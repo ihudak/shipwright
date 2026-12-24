@@ -442,7 +442,8 @@ notes: |
 - NEVER raise a finding against the `<!-- priced-against … -->` comment that ends a proposal, nor
   count it against §4's or §10's section set. It is machine data the producing command writes and
   checks through its bundled script (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15),
-  not a section and not prose.
+  not a section and not prose. Nor against `draft: true` in either frontmatter: the run takes that line
+  out once this review has ended (§4 there).
 
 **Vendor neutrality binds this file as it binds every other:** any example inside it is invented,
 and no figure, identifier, organisation, product or repository name from a real proposal appears.

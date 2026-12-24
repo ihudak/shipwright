@@ -135,8 +135,14 @@ never as its identifier.
 ## 4. `proposal.md` — the section set
 
 `proposal.md` opens with frontmatter: `kind: proposal`, `key`, `title`, `date`,
-`readiness_tier: <n> · <name>`, `engagement_model`, and `revision_of`, `none` on a first revision.
-`proposal-brief.md` opens with the same, `kind: proposal-brief`.
+`readiness_tier: <n> · <name>`, `engagement_model`, `revision_of`, `none` on a first revision, and
+`draft: true`. `proposal-brief.md` opens with the same lines, its own `kind: proposal-brief`.
+
+**`draft: true` stands in both until the review has ended**, so that a file left by a run that was cut
+off, or that stopped, says of itself that it is not finished. The run takes the line out of each once
+its last review is settled and before it hands off (`commands/prd-proposal.md` Phase 10,
+`commands/brd-proposal.md` Phase 11), and that is no edit after the verdict. **A draft is never
+current** (§15.5). A person who has read one and lets it stand takes the line out by hand.
 
 The sections, in this order. Two sections are conditional and are marked; every other section renders at every
 tier, and a section with nothing to say says so rather than being omitted.
@@ -1014,9 +1020,11 @@ itself**, and no run enumerates the copies it reads.
 | `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 0, 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
 | `coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]` | counts each requirement of the container's ledger by §14 rule 2, over the copies `land` wrote under `<dir>`, every slice there that `--excluded` does not name being included, and finds rule 1's notes, by the `prd.md` each slice's record names; prints `ledger`, `n`, `replaced`, the seven `counts`; `rows`, each with its count and reason, the stories that carry it and the packages that price them, its parts left out and its open questions; `slices`, each with its title, how many requirements count as priced in it and its `notes`; and under `undecided` each requirement a file in another form leaves open, with `why` | `/brd-proposal` Phase 6 step 1, and again where a slice is left out after it |
 
-`check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
-umbrella's adding the `included` and `excluded` slices its record names, `stale_slices` (each included
-slice whose own record reads stale, with why — which also makes `current` false) and
+`check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths, and with
+`draft: true` where the frontmatter reads so (§4), which makes `current` false by itself and stands
+beside `basis: none` too — an umbrella's adding the `included` and `excluded` slices its record names,
+`stale_slices` (each included slice whose own record reads stale or that is a draft, with why — which
+also makes `current` false) and
 `unrecorded_slices` (each included slice whose proposal carries no readable record) and
 `unverifiable_slices` (each included slice's own `unverifiable`), and on a slice's, `unverifiable` where
 its baseline cannot be compared here — or `basis: none` with
@@ -1060,7 +1068,8 @@ would claim the run priced content it may only partly have seen.
 ### 15.5 What current means
 
 **A slice's proposal is current** where `check` returns `basis: content` and `current: true`, and
-**stale** where it returns `current: false`, each path it lists being why. **What the default
+**stale** where it returns `current: false`, each path it lists being why, or its `draft: true`: the run
+that wrote it ended before its review did (§4), whatever has moved since. **What the default
 branch holds counts, and a working copy no merge carried does not**: a re-run prices what landed, so
 every caller passes `check` the default branch as `--ref`, and the record read is the one in the
 proposal the default branch holds — a slice re-priced on a branch nobody has merged is judged as the
@@ -1078,9 +1087,9 @@ counting as not current. A slice whose own inputs moved needs re-pricing, and so
 that included it, which is why no included slice's `prd.md` sits in the umbrella's set; an excluded
 slice holding no proposal is the opposite case, watched through its own inputs (§15.1), because
 nothing else would show it becoming estimable. `commands/brd-proposal.md` Phase 2 runs this test before the walk and offers to
-stop where the umbrella is current; `commands/prd-proposal.md` Phase 0 does the same for a slice's or an
-idea-route proposal that is current, whose tables add up (§4.1) and whose ranges are no narrower than
-their grades allow (§6).
+stop where the umbrella is current and its tables add up (§14); `commands/prd-proposal.md` Phase 0 does
+the same for a slice's or an idea-route proposal that is current, whose tables add up (§4.1) and whose
+ranges are no narrower than their grades allow (§6).
 
 **The readers**: `commands/brd-proposal.md` — each slice's record in Phase 2, as the one command
 reading another folder's proposal, and its own umbrella's, as an own-folder read — and
