@@ -4,7 +4,7 @@ same two reads of the self-review's findings (findings), the bundle's copies (pl
 landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
-                        [--captured-path PATH]... [--local-path DIR]... [--record FILE]
+                        [--captured-path PATH]... [--local-path DIR]... [--record FILE] [--source-dir DIR]
   bundle-scan.py findings <file> --key KEY --source-dir DIR [--corpus FILE]... [--known-key KEY]...
                         [--local-path DIR]...
   bundle-scan.py citations <bundle-dir> --key KEY [--prereq-key KEY]... [--copied-key KEY]...
@@ -127,6 +127,11 @@ and the caller rules on the rest:
                   path, citation, command or agent name there, which a customer's heading is taken
                   never to hold, and which is placed as if no tail were there
   none            none of these
+
+--source-dir reads the working documents a bundle is rendered from, before anything is built: DIR/brd holds the
+capture, whose files the script finds itself -- each markdown file read whole as a captured-file, by its path relative
+to brd/, and every path of it a --captured-path -- and a frontmatter block that opens a file given is not read, since
+the rendered copy loses it.
 
 and prerequisite: true where the file's name begins with a --prereq-key key and "-". An inventory
 or ledger text hit carries image_row: true where the row's source_anchor names an image before its
@@ -608,12 +613,26 @@ def _document(name, full, captured):
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=()):
+def _headless(text):
+    """The text with a frontmatter block that opens it blanked, every line keeping its number."""
+    lines = text.split("\n")
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() == "---"), 0) if lines[0].rstrip() == "---" else 0
+    return "\n".join([""] * (end + 1) + lines[end + 1:]) if end else text
+
+
+def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None):
     pats = _patterns(family() if fam is None else fam, local_paths)
-    files = _files(paths)
+    captured, captured_paths = set(captured), list(captured_paths)
+    files = [(name, full, captured, source_dir is not None) for name, full in _files(paths)]
+    if source_dir is not None:
+        brd = os.path.join(os.path.abspath(source_dir), "brd")
+        held, _ = _captured(brd)
+        captured_paths += held
+        files += [(n, os.path.join(brd, n), {os.path.basename(n)}, False) for n in held if n.lower().endswith(DOC_EXT)]
     hits, omitted = [], 0
-    for name, full in files:
-        h, o = scan_text(name, _document(name, full, captured), pats, list(prereq_keys), set(captured), list(captured_paths))
+    for name, full, own, headless in files:
+        text = _document(name, full, own)
+        h, o = scan_text(name, _headless(text) if headless else text, pats, list(prereq_keys), own, captured_paths)
         hits.extend(h)
         omitted += o
     groups, index = [], {}
@@ -3294,6 +3313,57 @@ def findings_selftest(check):
               ("brd-reader", False, "none")])
 
 
+def sources_selftest(check):
+    """tokens --source-dir: the working documents a bundle is rendered from, scanned before anything is built."""
+    with tempfile.TemporaryDirectory() as t:
+        brd, sl = os.path.join(t, "brd"), os.path.join(t, "slice")
+        for d in (os.path.join(brd, "source", "my notes"), os.path.join(brd, "source-external"), os.path.join(sl, "grounding")):
+            os.makedirs(d)
+        for path, data in (
+                (os.path.join(brd, "source", "orders.md"), "---\ntool: D9\n---\n\nShow D30 retention.\n".encode()),
+                (os.path.join(brd, "source", "my notes", "decisions.md"), "Their /brd-split.\n".encode("utf-16")),
+                (os.path.join(brd, "source-external", "pic.png"), b"\x89PNG D8"),
+                (os.path.join(sl, "decisions.md"), "statement: see \u00a7 3, not source/orders.md \u203a \u00a7 2.\n".encode()),
+                (os.path.join(sl, "open.md"), b"---\nD5\n"),
+                (os.path.join(sl, "grounding", "code-grounding.md"),
+                 b"---\nwritten_by: /brd-package\n---\n\nGround on claude-opus-5-5.\n\n---\nD6\n---\n")):
+            with open(path, "wb") as fh:
+                fh.write(data)
+
+        def call(*args):
+            out, err = io.StringIO(), io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["tokens", *args])
+            except SystemExit as e:
+                code = e.code
+            return code, json.loads(out.getvalue() or "{}"), err.getvalue()
+
+        code, r, _ = call(os.path.join(sl, "decisions.md"), os.path.join(sl, "open.md"), os.path.join(sl, "grounding"),
+                       "--source-dir", t)
+        hits = [(g["file"], g["lines"], g["token"], g["span"]) for g in r.get("groups", [])]
+        ours = [h for h in hits if not h[0].startswith("source")]
+        check("sources: the capture is read by the scanner itself, whole and in any encoding, each file by its path, its own "
+              "frontmatter with it (%r)" % (hits,),
+              code == 0 and [h for h in hits if h[0].startswith("source")] == [
+                  ("source/my notes/decisions.md", [1], "/brd-split", "captured-file"),
+                  ("source/orders.md", [2], "D9", "captured-file"), ("source/orders.md", [5], "D30", "captured-file")])
+        check("sources: a working document that bears a captured file's name is no captured file, and a captured path in it "
+              "is a locator whose own section is no hit",
+              [h for h in ours if h[0] == "decisions.md"] == [("decisions.md", [1], SECTION, "none")]
+              and r.get("omitted_locator_sections") == 1)
+        check("sources: a working document's opening frontmatter, which its rendered copy loses, is not read, and every line "
+              "keeps its number; one that never closes, or stands lower, is read",
+              [h for h in ours if h[0] != "decisions.md"] == [
+                  ("open.md", [2], "D5", "none"), ("code-grounding.md", [5], "claude-opus-5-5", "none"),
+                  ("code-grounding.md", [8], "D6", "none")])
+        code, r, _ = call(os.path.join(sl, "grounding"))
+        check("sources: without it a bundle's file is read whole, as before",
+              code == 0 and [g["token"] for g in r["groups"]] == ["/brd-package", "claude-opus-5-5", "D6"])
+        code, r, err = call(os.path.join(sl, "decisions.md"), "--source-dir", sl)
+        check("sources: a folder that holds no capture is refused (exit 2)", code == 2 and r == {} and "no brd/source/" in err)
+
+
 def landed_selftest(check):
     """landed: a prerequisite's package as a ref holds it, against the checkout's copy, in the states a checkout is in."""
     with tempfile.TemporaryDirectory() as t:
@@ -3679,6 +3749,7 @@ def selftest():
     sets_selftest(check)
     place_selftest(check)
     findings_selftest(check)
+    sources_selftest(check)
     landed_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1
@@ -3695,6 +3766,7 @@ def main(argv=None):
     t.add_argument("--captured-path", action="append", default=[])
     t.add_argument("--local-path", action="append", default=[])
     t.add_argument("--record")
+    t.add_argument("--source-dir")
     la = sub.add_parser("landed")
     la.add_argument("folder")
     la.add_argument("--key", required=True)
@@ -3790,7 +3862,7 @@ def main(argv=None):
         else:
             cap, cap_paths, _, _ = _from_record(a.record)
             result = scan(a.paths, a.prereq_key, a.captured + cap, a.captured_path + cap_paths,
-                          local_paths=a.local_path)
+                          local_paths=a.local_path, source_dir=a.source_dir)
     except Refused as e:
         print("bundle-scan.py: " + str(e), file=sys.stderr)
         return 2
