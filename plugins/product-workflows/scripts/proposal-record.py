@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""proposal-record.py — which version of each input an effort proposal priced.
+"""proposal-record.py — which version of each input an effort proposal priced, and what its tables add up to.
 
   proposal-record.py record --specs <root> --folder <folder> [--baseline <file>] [--brd-key <KEY> --included <dirs> [--excluded <dirs>]] [--ref <ref>]
   proposal-record.py stamp --proposal <proposal.md> --record <file> [--excluded <dir>[,<dir>...]]
   proposal-record.py check --specs <root> --proposal <proposal.md> [--brd-key <KEY>] [--ref <ref> [--working-copy]]
   proposal-record.py land --specs <root> --folder <folder> [--brd-key <KEY> --included <dirs> [--excluded <dirs>]] --ref <ref> --into <dir>
   proposal-record.py slices --specs <root> --folder <BRD folder> --brd-key <KEY> [--ref <ref>]
+  proposal-record.py figures --proposal <proposal.md> [--specs <root> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']...
   proposal-record.py --selftest
 
 record: prints the priced-against record of the inputs -- a slice's input set, or with --brd-key an
@@ -20,7 +21,9 @@ recorded but never compared (check lists it as "unverifiable").
 stamp: makes the record block in <file> the last thing in <proposal.md>, replacing a record that
 already ends it, removing any other record block (whole or damaged) so none hides the author's text,
 and preserving every other byte; --excluded re-marks which slices of an umbrella's record are
-excluded; prints {"written": true} or {"written": false}.
+excluded; prints {"written": true} or {"written": false}. The proposal is written whole to a temporary
+file beside it, which then replaces it, so a write that is cut off leaves it as it was; one that
+somebody edits meanwhile is left as they made it, and stamp cannot run.
 check: parses the record <proposal.md> ends with and compares it with the inputs; prints
 {"basis": "content", "current", "changed", "added", "removed"} -- an umbrella's adding "included",
 "excluded", "stale_slices" (each included slice whose own record reads stale, with why) and
@@ -46,6 +49,33 @@ where an input would be whose path names no file under the folder on every syste
 slices: settles the slices of the BRD folder the working tree holds -- the ones brd-proposal's walk
 walks -- against those the ref's commit holds, landing and recording nothing, and prints {"commit",
 "slices"}, the working tree's; one only the commit holds cannot run ("slices not checked out:").
+figures: adds up the tables of a slice's proposal and writes nothing. It reads the tier from the
+frontmatter's readiness_tier, and five tables, each found by its header row, outside code blocks and
+comments, one of each in the document, its last row opening with **Total** (the plugin's proposal-format
+reference, section 4.1): baseline, drivers (not at tier 1, where no driver is known), hours, grades and
+weeks. A figure is digits with one decimal at most; any other form is not read, never guessed at. With
+--ref the proposal is the one the commit holds at its path. It prints
+  "readable": true where the tier, baseline, drivers, hours and grades were read; weeks does not count;
+  "unread": [{"table", "why"}], table one of proposal (the commit holds none), tier, baseline, drivers,
+    hours, grades, weeks, and why what is not in the form, with its line;
+  "mismatches": [{"table", "row", "column", "printed", "computed", "what"}]: row the [WP#n], the [ED#n],
+    the week, or Total; column the header of the cell at fault; printed what stands there; computed the
+    figure it ought to be, or null where no figure settles it; what the disagreement in words. A total is
+    the sum of the figures as printed above it; a Low, a High or a range end is the package's Expected by
+    its band, a half up, at the precision it is printed in; an FTE, with --hours-per-week, is the role's
+    hours by the week's, to two decimals;
+  "deviations": [{"row", "grade", "side", "band", "default", "narrower_than_allowed"}], each side, low or
+    high, of a band that is not its grade's default, narrower_than_allowed being narrower than the default
+    of the grade one step above, for High than its own;
+  "tier": 1 to 4; "roles" {<role>: hours}, "expected", "low", "high" and "by_grade" ("High 45, Medium 75"):
+    the sums of the packages' rows as printed; "baseline"; "drivers", their total, and "largest_driver"
+    {"id", "hours"}, of equals the lowest number, both null at tier 1;
+  "deductions", with --deduct alone: [{"from", "roles", "expected", "low", "high"}], for each option in
+    its order what those hours of the package are in the package's own proportion, the role with the most
+    hours in it taking what the rounding leaves; the options that name one package take no more than it holds.
+Each figure it works out is a string of one decimal at most, a 0 there dropped, and an FTE's of two; a
+field whose table could not be read is null. A --deduct it cannot answer -- a package withdrawn or not
+there, no hours or more than the package holds, hours or grades it could not read -- cannot run.
 
 --ref: the folder's inputs are those the commit the ref names holds, each identified by its blob id
 there and enumerated by the same rules as on disk; a symlink at the commit is no input, since nothing
@@ -70,11 +100,15 @@ run. Of such a file the id is the one the index holds, where nothing wrote the f
 looked at it; any other cannot be identified, and record and check cannot run. A baseline outside the
 specs root is identified by its content with no filter applied; nothing compares that id.
 
-Exit 0: it ran -- a stale or recordless proposal is a result. Exit 2: it could not run; the cause is
+Exit 0: it ran -- a stale or recordless proposal is a result, and so is one whose figures disagree or
+cannot be read. Exit 2: it could not run; the cause is
 on stderr.
 """
 
 import argparse
+import collections
+import contextlib
+import decimal
 import errno
 import functools
 import hashlib
@@ -115,12 +149,12 @@ def _read(path):
         raise Unrunnable("cannot read %s: %s" % (path, e.strerror))
 
 
+# ---- self-test ----
+
 def _write_text(path, text):
     with open(path, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
 
-
-# ---- self-test ----
 
 def _git(cwd, *args):
     if args[0] in ("config", "init"):
@@ -564,25 +598,23 @@ def case_stamp_sets_the_excluded_marks(tmp):
 
 
 def case_failures_exit_2_never_a_traceback(tmp):
-    import contextlib
-    import errno
     import io
     specs, folder = _slice(tmp)
     prop = os.path.join(folder, "proposal.md")
     rec = os.path.join(tmp, "rec.txt")
     _put(rec, record(specs, folder, None, []))
-    real = globals()["_write_text"]
+    real = globals()["_write_whole"]
 
-    def refuse(path, text):
+    def refuse(path, was, text):
         raise PermissionError(13, "Permission denied", path)
 
-    globals()["_write_text"] = refuse
+    globals()["_write_whole"] = refuse
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = main(["stamp", "--proposal", prop, "--record", rec])
     finally:
-        globals()["_write_text"] = real
+        globals()["_write_whole"] = real
     assert code == 2 and "proposal-record:" in err.getvalue(), (code, err.getvalue())
     try:
         fd = os.open(os.path.join(folder, "grounding").encode() + b"/\xff.md", os.O_WRONLY | os.O_CREAT, 0o644)
@@ -1657,6 +1689,607 @@ def case_a_repository_git_does_not_read_is_not_taken_for_none(tmp):
         _open.cache_clear()
 
 
+# -- figures: the worked examples, as a proposal holds them --
+
+SLICE_A = """---
+kind: proposal
+key: ACME-9-01
+readiness_tier: 3 · Architected
+---
+
+# Invoice intake
+
+## 3. The naive baseline
+
+| Requirement | Face-value reading | Hours |
+|---|---|---|
+| Refuse a second copy of an invoice | compare the number | 5 |
+| Show why a copy was refused | one message | 3 |
+| The intake screens | one form | 4 |
+| Testing | try it once | 2 |
+| **Total** | | **14** |
+
+## 4. Cost drivers
+
+| Driver | What it is | Evidence | Packages and hours | Hours |
+|---|---|---|---|---|
+| [ED#1] | **Copies are not found today** | [CG#5] (`intake/check.py:40-52`) | [WP#2] 18, [WP#4] 4 | 22 |
+| [ED#2] | **A reason on every refusal** | [CD#1] | [WP#3] 9 | 9 |
+| **Total** | | | | **31** |
+
+| | Hours |
+|---|---|
+| Naive baseline | 14 |
+
+## 6. Hours by package and role
+
+| Package | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|
+| [WP#1] Discovery and design | 10 | 6 | 4 | 20 | 16.0 | 28.0 |
+| [WP#2] Duplicate check and rules | 4 | 34 | 7 | 45 | 38.3 | 58.5 |
+| [WP#3] Intake screens | 2 | 21 | 7 | 30 | 24.0 | 48.0 |
+| [WP#4] Test, UAT and release | 5 | 8 | 12 | 25 | 20.0 | 35.0 |
+| **Total** | **21** | **69** | **30** | **120** | **98.3** | **169.5** |
+
+## 7. Confidence and range
+
+| Package | Confidence | Band | Range (hours) | Reason |
+|---|---|---|---|---|
+| [WP#1] | Medium | −20 % / +40 % | 16.0 – 28.0 | No decision covers it |
+| [WP#2] | High | −15 % / +30 % | 38.3 – 58.5 | [AD#1] covers it |
+| [WP#3] | Medium | −20 % / +60 % | 24.0 – 48.0 | Widened above: no design of the screens exists |
+| [WP#4] | Medium | −20 % / +40 % | 20.0 – 35.0 | One environment is assumed |
+| **Total** | | | **98.3 – 169.5** | Each total is the sum of its column |
+
+## 11. Indicative schedule
+
+| Week | Packages | TL | BE | QA | Hours |
+|---|---|---|---|---|---|
+| 1 | [WP#1] | 10 (0.25 FTE) | 6 (0.15 FTE) | 4 (0.10 FTE) | 20 |
+| 2 | [WP#2] | 4 (0.10 FTE) | 34 (0.85 FTE) | 7 (0.18 FTE) | 45 |
+| 3 | [WP#3] | 2 (0.05 FTE) | 21 (0.53 FTE) | 7 (0.18 FTE) | 30 |
+| 4 | [WP#4] | 5 (0.13 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 25 |
+| **Total** | | **21** | **69** | **30** | **120** |
+"""
+
+# the other slices as the worked examples give them in short: tier, baseline, the drivers and their total, the packages
+SLICE_B = (2, 11, [("[ED#1]", "Copies of an invoice are paid twice today", "[WP#2] 14", 14),
+                   ("[ED#2]", "Two people approve", "[WP#3] 6, [WP#5] 2", 8), ("[ED#3]", "The customer approves by post", None, None)], 22, """
+[WP#1] Discovery and design | Medium | 8 | 4 | 3 | 15 | 12.0 | 21.0
+[WP#2] Payment run with the duplicate check | Medium | 5 | 27 | 6 | 38 | 30.4 | 53.2
+[WP#3] Approval | Medium | 2 | 14 | 5 | 21 | 16.8 | 29.4
+[WP#4] Withdrawn
+[WP#5] Test, UAT and release | Medium | 4 | 7 | 11 | 22 | 17.6 | 30.8
+Total | 19 | 52 | 25 | 96 | 76.8 | 134.4""")
+SLICE_C = (1, 9, None, None, """
+[WP#1] Discovery and design | Low | 6 | 5 | 2 | 13 | 7.2 | 23.4
+[WP#2] Report and export | Low | 3 | 20 | 6 | 29 | 16.0 | 52.2
+[WP#3] Test, UAT and release | Low | 3 | 4 | 8 | 15 | 8.3 | 27.0
+Total | 12 | 29 | 16 | 57 | 31.5 | 102.6""")
+SLICE_S1 = (4, 12, [("[ED#1]", "One export job", "[WP#2] 15", 15), ("[ED#2]", "Old lists are converted", "[WP#4] 4, [WP#5] 2", 6)], 21, """
+[WP#1] Discovery and design | Medium | 4 | 3 | 2 | 9 | 7.2 | 12.6
+[WP#2] Export job and lists | High | 2 | 18 | 5 | 25 | 21.3 | 32.5
+[WP#3] Withdrawn
+[WP#4] Conversion, time-boxed | High | 1 | 7 | 0 | 8 | 8.0 | 8.0
+[WP#6] Help text, which the customer writes | Medium | 0 | 0 | 0 | 0 | 0.0 | 0.0
+[WP#5] Test, UAT and release | Medium | 2 | 3 | 6 | 11 | 8.8 | 15.4
+Total | 9 | 31 | 13 | 53 | 45.3 | 68.5""")
+SLICE_S2 = (2, 16, [("[ED#1]", "The same export job", "[WP#2] 12", 12), ("[ED#2]", "Large archives", "[WP#3] 5", 5)], 17, """
+[WP#1] Discovery and design | Medium | 4 | 3 | 3 | 10 | 8.0 | 14.0
+[WP#2] Export job and archives | Medium | 3 | 24 | 6 | 33 | 26.4 | 46.2
+[WP#3] Test, UAT and release | Medium | 4 | 8 | 10 | 22 | 17.6 | 30.8
+Total | 11 | 35 | 19 | 65 | 52.0 | 91.0""")
+SLICE_S3 = (2, 10, [("[ED#1]", "The portal has no sign-in", "[WP#2] 8", 8)], 8, """
+[WP#1] Discovery and design | Medium | 3 | 2 | 2 | 7 | 5.6 | 9.8
+[WP#2] Portal screens | Medium | 2 | 16 | 2 | 20 | 16.0 | 28.0
+[WP#3] Test, UAT and release | Medium | 3 | 4 | 6 | 13 | 10.4 | 18.2
+Total | 8 | 22 | 10 | 40 | 32.0 | 56.0""")
+SLICE_S3_AGAIN = SLICE_S3[:4] + ("""
+[WP#1] Discovery and design | Medium | 3 | 2 | 2 | 7 | 5.6 | 9.8
+[WP#2] Portal screens | Medium | 2 | 22 | 2 | 26 | 20.8 | 36.4
+[WP#3] Test, UAT and release | Medium | 3 | 4 | 6 | 13 | 10.4 | 18.2
+Total | 8 | 28 | 10 | 46 | 36.8 | 64.4""",)
+
+
+def _slice_text(short, bands=(), roles=("TL", "BE", "QA")):
+    """A slice given in short, written as slice A is: the five tables, one week for each package, at 40 hours a week."""
+    tier, baseline, drivers, their_total, packages = short
+    names = {1: "Indicative", 2: "Grounded", 3: "Architected", 4: "Specified"}
+    usual = {"High": "−15 % / +30 %", "Medium": "−20 % / +40 %", "Low": "−45 % / +80 %"}
+    out = ["---", "kind: proposal", "readiness_tier: %d · %s" % (tier, names[tier]), "---"]
+
+    def table(header, *rows):
+        out.append("")
+        for row in (header, ["---"] * len(header)) + rows:
+            out.append("|%s|" % "|".join(" %s " % cell if cell != "" else " " for cell in row))
+
+    def share(hours):  # of a week of 40 hours, in hundredths, halves up, in whole numbers
+        return "%s (%d.%02d FTE)" % ((hours,) + divmod((200 * int(hours) + 40) // 80, 100))
+
+    rows = [line.split(" | ") for line in packages.strip().split("\n")]
+    n, total = len(roles), rows.pop()[1:]
+    live, bold = [row for row in rows if row[1:]], ["**%s**" % cell for cell in total]
+    table(["Requirement", "Face-value reading", "Hours"], ["All of it", "as it reads", baseline], ["**Total**", "", "**%d**" % baseline])
+    if drivers is not None:
+        table(["Driver", "What it is", "Evidence", "Packages and hours", "Hours"],
+              *[[who, what, "[CG#1]", parts, hours] if parts else [who + " Withdrawn", what, "", "", ""] for who, what, parts, hours in drivers],
+              ["**Total**", "", "", "", "**%d**" % their_total])
+    table(["Package", *roles, "Expected", "Low", "High"], *[row[:1] + (row[2:] or [""] * (n + 3)) for row in rows], ["**Total**"] + bold)
+    table(["Package", "Confidence", "Band", "Range (hours)", "Reason"],
+          *[[row[0][:6], row[1], dict(bands).get(row[0][:6], usual[row[1]]), "%s – %s" % (row[n + 3], row[n + 4]), "as section 6 says"] if row[1:]
+            else [row[0][:6], "Withdrawn", "", "", "the customer dropped it"] for row in rows],
+          ["**Total**", "", "", "**%s – %s**" % (total[n + 1], total[n + 2]), ""])
+    table(["Week", "Packages", *roles, "Hours"],
+          *[[week, row[0][:6]] + [share(hours) for hours in row[2:n + 2]] + [row[n + 2]] for week, row in enumerate(live, 1)],
+          ["**Total**", ""] + bold[:n + 1])
+    return "\n".join(out) + "\n"
+
+
+def _figures(tmp, text, **kw):
+    prop = os.path.join(tmp, "proposal.md")
+    _put(prop, text)
+    return figures(prop, **kw)
+
+
+def _swap(text, *pairs):
+    for old, new in pairs:
+        assert text.count(old) == 1, ("the fixture holds it %d times" % text.count(old), old)
+        text = text.replace(old, new)
+    return text
+
+
+def _disagree(got):
+    assert all(m["what"] for m in got["mismatches"]), got["mismatches"]
+    return [(m["table"], m["row"], m["column"], m["printed"], m["computed"]) for m in got["mismatches"]]
+
+
+def _clean(got):
+    assert got["readable"] is True and got["unread"] == [] and got["mismatches"] == [], got
+    return got
+
+
+def _unread(got, readable=False):
+    """{table: why} of what could not be read, once none of it is given as a figure."""
+    fields = {"tier": ["tier"], "baseline": ["baseline"], "drivers": ["drivers", "largest_driver"], "weeks": [],
+              "hours": ["roles", "expected", "low", "high", "by_grade"], "grades": ["by_grade"]}
+    assert got["readable"] is readable, got
+    for entry in got["unread"]:
+        assert set(entry) == {"table", "why"} and all(got[name] is None for name in fields[entry["table"]]), got
+    assert len({entry["table"] for entry in got["unread"]}) == len(got["unread"]), got
+    return {entry["table"]: entry["why"] for entry in got["unread"]}
+
+
+def _line_of(text, part):
+    return "line %d" % (text[:text.index(part)].count("\n") + 1)
+
+
+def case_figures_adds_up_the_first_example_slice(tmp):
+    got = _clean(_figures(tmp, SLICE_A, hours_per_week="40"))
+    assert got == {"readable": True, "unread": [], "mismatches": [],
+                   "deviations": [{"row": "[WP#3]", "grade": "Medium", "side": "high", "band": "60", "default": "40", "narrower_than_allowed": False}],
+                   "tier": 3, "roles": {"TL": "21", "BE": "69", "QA": "30"}, "expected": "120", "low": "98.3", "high": "169.5",
+                   "by_grade": "High 45, Medium 75", "baseline": "14", "drivers": "31", "largest_driver": {"id": "[ED#1]", "hours": "22"}}, got
+    assert list(got["roles"]) == ["TL", "BE", "QA"]
+
+
+def case_figures_adds_up_the_other_example_slices(tmp):
+    for short, roles, sums, grades, baseline, drivers, largest, tier in (
+            (SLICE_B, "19 52 25", "96 76.8 134.4", "Medium 96", "11", "22", ("[ED#1]", "14"), 2),
+            (SLICE_C, "12 29 16", "57 31.5 102.6", "Low 57", "9", None, None, 1),
+            (SLICE_S2, "11 35 19", "65 52 91", "Medium 65", "16", "17", ("[ED#1]", "12"), 2),
+            (SLICE_S3, "8 22 10", "40 32 56", "Medium 40", "10", "8", ("[ED#1]", "8"), 2),
+            (SLICE_S3_AGAIN, "8 28 10", "46 36.8 64.4", "Medium 46", "10", "8", ("[ED#1]", "8"), 2)):
+        got = _clean(_figures(tmp, _slice_text(short), hours_per_week="40"))
+        assert (" ".join(got["roles"].values()), " ".join((got["expected"], got["low"], got["high"]))) == (roles, sums), got
+        assert (got["by_grade"], got["baseline"], got["drivers"], got["tier"], got["deviations"]) == (grades, baseline, drivers, tier, []), got
+        assert got["largest_driver"] == (largest and {"id": largest[0], "hours": largest[1]}), got
+
+
+def case_figures_reads_a_time_box_a_package_of_no_hours_and_one_that_is_gone(tmp):
+    text = _slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"})
+    got = _clean(_figures(tmp, text, hours_per_week="40"))
+    assert got["roles"] == {"TL": "9", "BE": "31", "QA": "13"} and (got["expected"], got["low"], got["high"]) == ("53", "45.3", "68.5"), got
+    assert (got["by_grade"], got["drivers"], got["largest_driver"]) == ("High 33, Medium 20", "21", {"id": "[ED#1]", "hours": "15"}), got
+    assert got["deviations"] == [{"row": "[WP#4]", "grade": "High", "side": side, "band": "0", "default": default, "narrower_than_allowed": True}
+                                 for side, default in (("low", "15"), ("high", "30"))], got
+    got = _clean(_figures(tmp, _swap(text, ("| [WP#6] | Medium | −20 % / +40 % |", "| [WP#6] | Low | −45 % / +80 % |"))))
+    assert got["by_grade"] == "High 33, Medium 20, Low 0", got
+
+
+def case_figures_rounds_a_half_up_and_adds_what_is_printed(tmp):
+    # 45 hours at -15 % is 38.25, which prints 38.3; the total is the sum of what is printed
+    got = _figures(tmp, _swap(SLICE_A, ("45 | 38.3 |", "45 | 38.2 |"), ("| 38.3 – 58.5 |", "| 38.2 – 58.5 |")))
+    assert got["readable"] is True and sorted(_disagree(got)) == [
+        ("grades", "Total", "Range (hours)", "98.3", "98.2"), ("grades", "[WP#2]", "Range (hours)", "38.2", "38.3"),
+        ("hours", "Total", "Low", "98.3", "98.2")], got["mismatches"]
+    # 57 hours at -45 % would print 31.4; the lows printed above it add to 31.5
+    text = _slice_text(SLICE_C)
+    got = _figures(tmp, _swap(text, ("**31.5** |", "**31.4** |"), ("**31.5 –", "**31.4 –")))
+    assert sorted(_disagree(got)) == [("grades", "Total", "Range (hours)", "31.4", "31.5"), ("hours", "Total", "Low", "31.4", "31.5")], got["mismatches"]
+    # ranges in whole hours, as an earlier release printed them: 30.4 as 30, 53.2 as 53, and a half up, 58.5 as 59
+    text = _swap(_slice_text(SLICE_B), ("38 | 30.4 | 53.2 |", "38 | 30 | 53 |"), ("30.4 – 53.2", "30 – 53"),
+                 ("**76.8** | **134.4**", "**76.4** | **134.2**"), ("**76.8 – 134.4**", "**76.4 – 134.2**"))
+    assert _clean(_figures(tmp, text))["low"] == "76.4"
+    text = _swap(SLICE_A, ("38.3 | 58.5 |", "38.3 | 59 |"), ("38.3 – 58.5", "38.3 – 59"), ("**169.5** |\n\n## 7", "**170** |\n\n## 7"), ("– 169.5**", "– 170**"))
+    assert _clean(_figures(tmp, text))["high"] == "170"
+    got = _figures(tmp, text.replace("59 |", "58 |").replace("170**", "169**"))
+    assert _disagree(got) == [("grades", "[WP#2]", "Range (hours)", "58", "59")], got["mismatches"]
+
+
+def case_figures_names_the_one_figure_that_is_wrong(tmp):
+    b = _slice_text(SLICE_B)
+    for name, text, want, words in (
+        ("a role column's total", _swap(SLICE_A, ("**21** | **69** | **30** | **120** | **98.3**", "**21** | **68** | **30** | **120** | **98.3**")),
+         ("hours", "Total", "BE", "68", "69"), "69"),
+        ("a package's roles", _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 35 | 7 | 45 |"), ("**69** | **30** | **120** | **98.3**", "**70** | **30** | **120** | **98.3**"),
+                                    ("34 (0.85 FTE) | 7 (0.18 FTE) | 45 |", "35 (0.88 FTE) | 7 (0.18 FTE) | 46 |"),
+                                    ("| **Total** | | **21** | **69** | **30** | **120** |", "| **Total** | | **21** | **70** | **30** | **121** |")),
+         ("hours", "[WP#2]", "Expected", "45", "46"), "roles"),
+        ("a driver's parts", _swap(SLICE_A, ("[WP#2] 18, [WP#4] 4 |", "[WP#2] 18, [WP#4] 3 |")), ("drivers", "[ED#1]", "Hours", "22", "21"), "21"),
+        ("the drivers' total", _swap(SLICE_A, ("**31** |", "**30** |")), ("drivers", "Total", "Hours", "30", "31"), "31"),
+        ("the baseline's total", _swap(SLICE_A, ("**14** |", "**15** |")), ("baseline", "Total", "Hours", "15", "14"), "14"),
+        ("a driver on a package that is gone", _swap(b, ("[WP#3] 6, [WP#5] 2", "[WP#3] 6, [WP#4] 2")),
+         ("drivers", "[ED#2]", "Packages and hours", "[WP#4] 2", None), "withdrawn"),
+        ("a driver on no package", _swap(b, ("[WP#3] 6, [WP#5] 2", "[WP#3] 6, [WP#7] 2")), ("drivers", "[ED#2]", "Packages and hours", "[WP#7] 2", None), "no package"),
+        ("drivers above their package", _swap(SLICE_A, ("| [WP#3] 9 | 9 |", "| [WP#3] 31 | 31 |"), ("**31** |", "**53** |")),
+         ("drivers", "[WP#3]", "Packages and hours", "31", None), "holds 30"),
+        ("a week's roles", _swap(SLICE_A, ("7 (0.18 FTE) | 30 |", "7 (0.18 FTE) | 31 |"), ("**30** | **120** |\n", "**30** | **121** |\n")),
+         ("weeks", "3", "Hours", "31", "30"), "roles"),
+        ("the weeks against the hours", _swap(SLICE_A, ("| 5 (0.13 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 25 |", "| 6 (0.15 FTE) | 8 (0.20 FTE) | 12 (0.30 FTE) | 26 |"),
+                                              ("| **Total** | | **21** | **69** | **30** | **120** |", "| **Total** | | **22** | **69** | **30** | **121** |")),
+         ("weeks", "Total", "TL", "22", None), "21"),
+        ("the weeks' total", _swap(SLICE_A, ("| **Total** | | **21** | **69** | **30** | **120** |", "| **Total** | | **22** | **69** | **30** | **120** |")),
+         ("weeks", "Total", "TL", "22", "21"), "21"),
+        ("an FTE", _swap(SLICE_A, ("7 (0.18 FTE) | 45 |", "7 (0.17 FTE) | 45 |")), ("weeks", "2", "QA", "0.17", "0.18"), "40"),
+        ("an FTE of one tenth", _swap(SLICE_A, ("4 (0.10 FTE) | 20 |", "4 (0.11 FTE) | 20 |")), ("weeks", "1", "QA", "0.11", "0.10"), "40"),
+        ("a Low in the hours table alone", _swap(SLICE_A, ("45 | 38.3 |", "45 | 38.2 |"), ("**98.3** |", "**98.2** |")), ("hours", "[WP#2]", "Low", "38.2", "38.3"), "38.3"),
+        ("a range in the grades alone", _swap(SLICE_A, ("| 38.3 – 58.5 |", "| 38.3 – 58.4 |"), ("– 169.5**", "– 169.4**")),
+         ("grades", "[WP#2]", "Range (hours)", "58.4", "58.5"), "58.5"),
+        ("whole hours in one table alone", _swap(SLICE_A, ("45 | 38.3 |", "45 | 38 |"), ("**98.3** |", "**98** |")), ("hours", "[WP#2]", "Low", "38", "38.3"), "38.3"),
+        ("a package without a grade", _swap(SLICE_A, ("| [WP#4] | Medium | −20 % / +40 % | 20.0 – 35.0 | One environment is assumed |\n", ""), ("**98.3 – 169.5**", "**78.3 – 134.5**")),
+         ("grades", "[WP#4]", "Package", None, None), "hours table"),
+        ("a grade without a package", _swap(SLICE_A, ("| **Total** | | | **98.3 –", "| [WP#5] | Low | −45 % / +80 % | 0.0 – 0.0 | none |\n| **Total** | | | **98.3 –")),
+         ("hours", "[WP#5]", "Package", None, None), "grades"),
+        ("a package gone from one table alone", _swap(b, ("| [WP#4] | Withdrawn | | | the customer dropped it |", "| [WP#4] | Low | −45 % / +80 % | 0.0 – 0.0 | none |")),
+         ("grades", "[WP#4]", "Confidence", "Low", None), "withdrawn"),
+    ):
+        got = _figures(tmp, text, hours_per_week="40")
+        assert got["readable"] is True and got["unread"] == [] and _disagree(got) == [want], (name, got["unread"], got["mismatches"])
+        assert words in got["mismatches"][0]["what"], (name, got["mismatches"])
+        if want[2] == "Package":
+            assert got["by_grade"] is None, ("a sum that leaves a package out was given", name, got["by_grade"])
+    assert _figures(tmp, _swap(SLICE_A, ("7 (0.18 FTE) | 45 |", "7 (0.17 FTE) | 45 |")))["mismatches"] == [], "an FTE rests on the profile's week"
+
+
+def case_figures_tells_a_range_out_of_order_where_no_band_settles_it(tmp):
+    text = _swap(SLICE_A, ("45 | 38.3 | 58.5 |", "45 | 46.3 | 44.5 |"), ("**98.3** | **169.5** |", "**106.3** | **155.5** |"),
+                 ("| Package | Confidence | Band |", "| Package | Trust | Band |"))
+    got = _figures(tmp, text)
+    assert _disagree(got) == [("hours", "[WP#2]", "Low", "46.3", None), ("hours", "[WP#2]", "High", "44.5", None)], got["mismatches"]
+    why = _unread(got)
+    assert list(why) == ["grades"] and "| Package | Confidence | Band | Range (hours) | Reason |" in why["grades"], why
+
+
+def case_figures_reads_each_side_of_a_band_by_itself(tmp):
+    for grade, band, low, high, want in (
+        ("Medium", "−10 % / +60 %", "90.0", "160.0", [("low", "10", "20", True), ("high", "60", "40", False)]),
+        ("Medium", "−15 % / +30 %", "85.0", "130.0", [("low", "15", "20", False), ("high", "30", "40", False)]),
+        ("Low", "−20 % / +80 %", "80.0", "180.0", [("low", "20", "45", False)]),
+        ("Low", "−15 % / +80 %", "85.0", "180.0", [("low", "15", "45", True)]),
+        ("High", "−15 % / +25 %", "85.0", "125.0", [("high", "25", "30", True)]),
+        ("High", "-15 % / +30 %", "85.0", "130.0", []),
+        ("High", "−12.5 % / +30 %", "87.5", "130.0", [("low", "12.5", "15", True)]),
+    ):
+        got = _figures(tmp, _slice_text((2, 1, [], 0, "[WP#1] All of it | %s | 100 | 0 | 0 | 100 | %s | %s\nTotal | 100 | 0 | 0 | 100 | %s | %s"
+                                         % (grade, low, high, low, high)), bands={"[WP#1]": band}))
+        assert [(d["side"], d["band"], d["default"], d["narrower_than_allowed"]) for d in _clean(got)["deviations"]] == want, (grade, band, got)
+        assert all(d["row"] == "[WP#1]" and d["grade"] == grade for d in got["deviations"]), got
+    assert got["largest_driver"] is None and got["drivers"] == "0", ("no driver at all is a total of 0", got)
+
+
+def case_figures_names_each_table_it_cannot_read(tmp):
+    october = _swap(SLICE_A, ("| **Total** | | | | **31** |", "| | **All drivers** | | | **31** |"))
+    baseline = SLICE_A[SLICE_A.index("| Requirement |"):SLICE_A.index("## 4.")]
+    hours = SLICE_A[SLICE_A.index("| Package | TL |"):SLICE_A.index("## 7.")]
+    row = "| [WP#2] Duplicate check and rules | 4 | 34 | 7 | 45 | 38.3 | 58.5 |"
+    for name, text, table, words in (
+        ("a total row that is not marked", october, "drivers", [_line_of(october, "| | **All drivers**"), "[ED#n]", "**Total**"]),
+        ("no such table", SLICE_A.replace(baseline, ""), "baseline", ["| Requirement | Face-value reading | Hours |"]),
+        ("two of them", SLICE_A.replace("## 7.", hours + "## 7."), "hours", ["2 tables", _line_of(SLICE_A, "| Package | TL |")]),
+        ("two under one heading", _swap(SLICE_A, ("## 4.", baseline + "\n## 4.")), "baseline", ["2 tables"]),
+        ("a cell too many", _swap(SLICE_A, (row, row + " 1 |")), "hours", [_line_of(SLICE_A, row), "8 cells", "7"]),
+        ("a cell too few", _swap(SLICE_A, (row, row.replace(" 7 |", ""))), "hours", [_line_of(SLICE_A, row), "6 cells", "7"]),
+        ("a bar in the text", _swap(SLICE_A, (row, row.replace("check and", "check | and"))), "hours", ["8 cells"]),
+        ("a bar that a page takes for the end of a cell", _swap(SLICE_A, (row, row.replace("check and", "check|and"))), "hours", [_line_of(SLICE_A, row), "no backslash"]),
+        ("the same behind two backslashes", _swap(SLICE_A, ("| [CD#1] |", "| a\\\\|b |")), "drivers", ["no backslash"]),
+        ("a header that goes on after its last bar", _swap(SLICE_A, ("reading | Hours |\n", "reading | Hours | Notes\n")), "baseline", ["separator"]),
+        ("a last bar missing", _swap(SLICE_A, (row, row[:-2])), "hours", [_line_of(SLICE_A, row), "does not end with"]),
+        ("a first bar missing", _swap(SLICE_A, ("| [WP#4] Test", "[WP#4] Test")), "hours", ["does not open with"]),
+        ("a first bar missing under the total", _swap(SLICE_A, ("**169.5** |\n\n## 7", "**169.5** |\n[WP#5] More | 1 | 0 | 0 | 1 | 0.8 | 1.4 |\n\n## 7")), "hours", ["does not open with"]),
+        ("a row under the total", _swap(SLICE_A, ("**169.5** |\n\n## 7", "**169.5** |\n| [WP#5] More | 1 | 0 | 0 | 1 | 0.8 | 1.4 |\n\n## 7")), "hours", ["under the total"]),
+        ("no total row", _swap(SLICE_A, ("| **Total** | | **14** |\n", "")), "baseline", ["**Total**"]),
+        ("a total in no bold", _swap(SLICE_A, ("| **Total** | | **14** |", "| Total | | 14 |")), "baseline", ["**Total**"]),
+        ("nothing above the total", _swap(SLICE_A, (baseline, "| Requirement | Face-value reading | Hours |\n|---|---|---|\n| **Total** | | **0** |\n\n")), "baseline", ["no row"]),
+        ("a package twice", _swap(SLICE_A, ("| [WP#3] Intake", "| [WP#2] Intake")), "hours", ["[WP#2]", "twice"]),
+        ("two packages in one row", _swap(SLICE_A, ("| [WP#3] Intake screens", "| [WP#3], [WP#5] Intake screens")), "hours", ["[WP#n]"]),
+        ("a role twice", _swap(SLICE_A, ("| Package | TL | BE |", "| Package | TL | TL |")), "hours", ["TL", "twice"]),
+        ("a package that is gone and has hours", _swap(SLICE_A, ("[WP#3] Intake screens", "[WP#3] Withdrawn")), "hours", ["[WP#3]", "Withdrawn"]),
+        ("a grade that is none", _swap(SLICE_A, ("| [WP#2] | High |", "| [WP#2] | Very high |")), "grades", ["Confidence", "Very high"]),
+        ("a band of one figure", _swap(SLICE_A, ("−15 % / +30 %", "±15 %")), "grades", ["Band", "−20 % / +40 %"]),
+        ("a band below nothing", _swap(SLICE_A, ("−15 % / +30 %", "−115 % / +30 %")), "grades", ["Band"]),
+        ("a grade of the whole", _swap(SLICE_A, ("| **Total** | | | **98.3 –", "| **Total** | Medium | | **98.3 –")), "grades", ["Confidence", "Medium"]),
+        ("a range of one figure", _swap(SLICE_A, ("| 38.3 – 58.5 |", "| 38.3 |")), "grades", ["Range (hours)"]),
+        ("a driver's part in words", _swap(SLICE_A, ("[WP#2] 18, [WP#4] 4", "[WP#2] 18 and [WP#4] 4")), "drivers", ["Packages and hours", "[WP#2] 18, [WP#4] 4"]),
+        ("a driver's part twice", _swap(SLICE_A, ("[WP#2] 18, [WP#4] 4", "[WP#2] 18, [WP#2] 4")), "drivers", ["[WP#2]", "twice"]),
+        ("a table in a code fence", _swap(SLICE_A, (baseline, "```\n" + baseline + "```\n")), "baseline", ["code block", "line 12"]),
+        ("a table in a comment", _swap(SLICE_A, (baseline, "<!--\n" + baseline + "-->\n")), "baseline", ["comment"]),
+        ("no separator line", _swap(SLICE_A, ("Hours |\n|---|---|---|\n| Refuse", "Hours |\n| Refuse")), "baseline", ["separator"]),
+        ("a separator that is too short", _swap(SLICE_A, ("Hours |\n|---|---|---|\n| Refuse", "Hours |\n|---|---|\n| Refuse")), "baseline", ["separator"]),
+        ("a header written otherwise", _swap(SLICE_A, ("| Face-value reading |", "| Face value reading |")), "baseline", ["comes near", "Face value reading"]),
+        ("a role in small letters", _swap(SLICE_A, ("| Package | TL | BE |", "| Package | Tl | BE |")), "hours", ["comes near", "capitals"]),
+        ("a header holding what does not show", _swap(SLICE_A, ("| Face-value reading |", "| Face-value\u200b reading |")), "baseline", ["U+200B"]),
+    ):
+        why = _unread(_figures(tmp, text))
+        assert list(why) == [table], (name, why)
+        for word in words:
+            assert word in why[table], (name, word, why)
+
+
+def case_figures_takes_a_figure_in_its_one_form_alone(tmp):
+    for cell in ("12h", "45 h", "1,200", "1 200", "1.200", "45,0", "-45", "−45", "+45", "45.25", "45.", ".5", "045", "4e1", "~45", "45\u200b", "4\u200b5",
+                 "\u00a045", "45\u00a0", "٤٥", "４５", "**45", "** 45 **", "`45`", "45 <!-- 40 -->", "forty-five", "", "9999999", "4\r5", "45\u2028", "NaN", "Infinity"):
+        text = _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 | %s |" % cell if cell else "| 4 | 34 | 7 | |"))
+        got = _figures(tmp, text)
+        why = _unread(got)
+        assert list(why) == ["hours"] and _line_of(SLICE_A, "| [WP#2] Dup") in why["hours"] and "Expected" in why["hours"], (cell, why)
+        assert not any(unicodedata.category(c)[0] == "C" or c in "\u2028\u00a0" for c in why["hours"]), (cell, why)
+        assert got["mismatches"] == [] and got["baseline"] == "14" and got["tier"] == 3, (cell, got)
+    for cell, code in (("45\u200b", "U+200B"), ("45\u00a0", "U+00A0"), ("4\r5", "U+000D")):
+        assert code in _unread(_figures(tmp, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 | %s |" % cell))))["hours"], code
+    for cell in ("**45**", "  45  ", "45.0", "\t45 "):
+        assert _clean(_figures(tmp, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 |%s|" % (" " + cell + " ")))))["expected"] == "120", cell
+
+
+def case_figures_without_the_weeks_is_readable(tmp):
+    for old, new in (("| Week | Packages |", "| Weeks | Packages |"), ("10 (0.25 FTE)", "10"), ("10 (0.25 FTE)", "10 (25 %)"), ("| 1 | [WP#1] |", "| first | [WP#1] |"),
+                     ("| Week | Packages | TL | BE | QA |", "| Week | Packages | TL | BE | FE |")):
+        got = _figures(tmp, _swap(SLICE_A, (old, new)), hours_per_week="40")
+        assert list(_unread(got, readable=True)) == ["weeks"] and got["mismatches"] == [] and got["expected"] == "120", (new, got)
+    # a role with nothing in a week may read 0 alone
+    text = _swap(_slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"}), ("7 (0.18 FTE) | 0 (0.00 FTE) | 8 |", "7 (0.18 FTE) | 0 | 8 |"))
+    _clean(_figures(tmp, text, hours_per_week="40"))
+
+
+def case_figures_reads_a_hyphen_for_a_minus_or_a_dash(tmp):
+    text = SLICE_A.replace("−", "-").replace(" – ", " - ")
+    assert "−" not in text and "–" not in text and _figures(tmp, text) == _figures(tmp, SLICE_A)
+    _clean(_figures(tmp, text))
+
+
+def case_figures_reads_a_cell_whole_and_passes_over_what_is_no_table(tmp):
+    hours = SLICE_A[SLICE_A.index("| Package | TL |"):SLICE_A.index("## 7.")]
+    want = _clean(_figures(tmp, SLICE_A))
+    for name, text in (
+        ("an escaped bar", _swap(SLICE_A, ("| [CD#1] |", "| [CD#1], which reads a \\| b |"))),
+        ("a backslash and a bar", _swap(SLICE_A, ("| [CD#1] |", "| [CD#1], a\\\\\\|b |"))),
+        ("a backslash at the end", _swap(SLICE_A, ("| [CD#1] |", "| C:\\reports\\ |"))),
+        ("a fence", _swap(SLICE_A, ("## 7.", "```markdown\n" + hours + "```\n\n## 7."))),
+        ("a fence of tildes that holds backticks", _swap(SLICE_A, ("## 7.", "~~~~\n```\n~~~\n" + hours + "~~~~~\n\n## 7."))),
+        ("an indented block", _swap(SLICE_A, ("## 7.", "    " + hours.strip().replace("\n", "\n    ") + "\n\n## 7."))),
+        ("a comment", _swap(SLICE_A, ("## 7.", "<!-- the first draft\n\n" + hours + "-->\n\n## 7."))),
+        ("the frontmatter", _swap(SLICE_A, ("kind: proposal\n", "kind: proposal\nnote: |\n  " + hours.strip().replace("\n", "\n  ") + "\n"))),
+        ("another table that names packages", _swap(SLICE_A, ("## 7.", "| Package | Accepted when |\n|---|---|\n| [WP#1] | it is |\n\n## 7."))),
+        ("line ends of Windows", SLICE_A.replace("\n", "\r\n")),
+        ("a byte-order mark", "\ufeff" + SLICE_A),
+        ("no line end at the end", SLICE_A.rstrip("\n")),
+        ("a record", SLICE_A + "\n" + OPEN + "\nprd.md " + "0" * 40 + "\n" + CLOSE + "\n"),
+    ):
+        assert _figures(tmp, text) == want, (name, _figures(tmp, text))
+
+
+def case_figures_reads_the_tier_of_the_frontmatter_alone(tmp):
+    line = "readiness_tier: 3 · Architected\n"
+    for value in ("3", '"3 · Architected"', "'3 · Architected'", "3 · Architected   # as section 1 says"):
+        assert _clean(_figures(tmp, _swap(SLICE_A, (line, "readiness_tier: %s\n" % value))))["tier"] == 3, value
+    for text in ("", "readiness_tier:\n", "readiness_tier: 5 · Specified\n", "readiness_tier: 3 · Grounded\n", "readiness_tier: Architected\n", "readiness_tier: 3.5\n",
+                 "readiness_tier: ３\n", line + "readiness_tier: 2 · Grounded\n", "  " + line, "readiness_tier: '3 · Architected\n"):
+        why = _unread(_figures(tmp, _swap(SLICE_A, (line, text))))
+        assert list(why) == ["tier"] and "readiness_tier" in why["tier"], (text, why)
+    body = SLICE_A.split("---\n", 2)[2]
+    for text in (body, "\n" + SLICE_A, SLICE_A.replace("---\n\n# Inv", "\n# Inv")):
+        assert "frontmatter" in _unread(_figures(tmp, text))["tier"], text[:80]
+    # with no tier, nothing says that a table of drivers which is not there need not be
+    assert sorted(_unread(_figures(tmp, _swap(_slice_text(SLICE_C), ("readiness_tier: 1 · Indicative\n", ""))))) == ["drivers", "tier"]
+    # tier 1 has no table of drivers; one that stands there says what the tier denies
+    got = _figures(tmp, _swap(SLICE_A, (line, "readiness_tier: 1 · Indicative\n")))
+    assert got["readable"] is True and got["drivers"] is None and got["largest_driver"] is None, got
+    assert _disagree(got) == [("drivers", "Total", "Hours", "31", None)] and "tier 1" in got["mismatches"][0]["what"], got["mismatches"]
+
+
+def case_figures_names_the_largest_driver_by_the_lowest_number_of_equals(tmp):
+    text = _swap(SLICE_A, ("| [ED#1] | **Copies", "| [ED#10] | **Copies"), ("| [WP#3] 9 | 9 |", "| [WP#3] 22 | 22 |"), ("**31** |", "**44** |"))
+    assert _clean(_figures(tmp, text))["largest_driver"] == {"id": "[ED#2]", "hours": "22"}
+
+
+def case_figures_says_what_comes_off_a_package(tmp):
+    b, c, s2 = _slice_text(SLICE_B), _slice_text(SLICE_C), _slice_text(SLICE_S2)
+
+    def off(text, *asked):
+        got = _figures(tmp, text, deduct=list(asked))
+        return [(d["from"],) + tuple(d["roles"].values()) + (d["expected"], d["low"], d["high"]) for d in got["deductions"]]
+
+    assert "deductions" not in _figures(tmp, b)
+    assert off(b, "[WP#2]=14") == [("[WP#2]", "1.8", "10", "2.2", "14", "11.2", "19.6")], off(b, "[WP#2]=14")
+    assert off(c, "[WP#2]=6") == [("[WP#2]", "0.6", "4.2", "1.2", "6", "3.3", "10.8")], off(c, "[WP#2]=6")
+    assert off(s2, "[WP#2]=12") == [("[WP#2]", "1.1", "8.7", "2.2", "12", "9.6", "16.8")], off(s2, "[WP#2]=12")
+    assert off(b, "[WP#3]=21") == [("[WP#3]", "2", "14", "5", "21", "16.8", "29.4")], off(b, "[WP#3]=21")
+    assert off(b, "[WP#3]=6") == [("[WP#3]", "0.6", "4", "1.4", "6", "4.8", "8.4")], off(b, "[WP#3]=6")
+    assert off(b, "[WP#2]=14", "[WP#3]=6") == off(b, "[WP#2]=14") + off(b, "[WP#3]=6")
+    assert off(b, "[WP#3]=6", "[WP#2]=14", "[WP#3]=15") == off(b, "[WP#3]=6") + off(b, "[WP#2]=14") + off(b, "[WP#3]=15"), "in the order asked"
+    # of two roles with the most hours the first takes what the rounding leaves: 0.05 and 0.05 of 0.1
+    even = _slice_text((2, 1, [], 0, "[WP#1] All of it | Medium | 5 | 5 | 0 | 10 | 8.0 | 14.0\nTotal | 5 | 5 | 0 | 10 | 8.0 | 14.0"))
+    assert off(even, "[WP#1]=0.5") == [("[WP#1]", "0.2", "0.3", "0", "0.5", "0.4", "0.7")], off(even, "[WP#1]=0.5")
+    for text, asked, words in (
+        (b, ["[WP#3]=21", "[WP#3]=6"], "[WP#3] holds 21 hours, and 27 would come off it"), (b, ["[WP#3]=21.1"], "[WP#3] holds 21 hours, and 21.1 would come off it"),
+        (b, ["[WP#4]=1"], "withdrawn"), (b, ["[WP#9]=1"], "no package"), (b, ["[WP#2]=0"], "0 hours"), (b, ["[WP#2]=0.0"], "0 hours"),
+        (_slice_text(SLICE_S1), ["[WP#6]=1"], "[WP#6] holds 0 hours"), (b, ["[WP#2]"], "'[WP#n]=<hours>'"), (b, ["WP#2=4"], "'[WP#n]=<hours>'"), (b, ["[WP#2]=-4"], "'[WP#n]=<hours>'"),
+        (b, ["[WP#2]=4,5"], "'[WP#n]=<hours>'"), (b, [""], "'[WP#n]=<hours>'"), (b, ["[WP#2]=1\n2"], "'[WP#n]=<hours>'"),
+        (_swap(b, ("| 38 | 30.4", "| 38h | 30.4")), ["[WP#2]=14"], "hours table cannot be read"), (b.replace("| Confidence |", "| Trust |"), ["[WP#2]=14"], "grades table cannot be read"),
+    ):
+        assert "\n" not in _refused(lambda: _figures(tmp, text, deduct=asked), words), asked
+    # hours too few to divide: four roles alike, 0.05 of 0.2 each, would print three of 0.1 and leave the first less than nothing
+    four = _slice_text((2, 1, [], 0, "[WP#1] All of it | Medium | 5 | 5 | 5 | 5 | 20 | 16.0 | 28.0\nTotal | 5 | 5 | 5 | 5 | 20 | 16.0 | 28.0"),
+                       roles=("TL", "BE", "FE", "QA"))
+    assert off(four, "[WP#1]=2") == [("[WP#1]", "0.5", "0.5", "0.5", "0.5", "2", "1.6", "2.8")], off(four, "[WP#1]=2")
+    _refused(lambda: _figures(tmp, four, deduct=["[WP#1]=0.2"]), "too few")
+
+
+def case_figures_of_the_slices_make_the_two_worked_programmes(tmp):
+    # each slice's line and the programme's own packages, less what is shared: the totals the examples were worked out to by hand
+    for slices_in, own, off, want in (
+        ((SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C)), "30 19 13 62 34.1 111.6", ((1, "[WP#2]=14"), (2, "[WP#2]=6")), "79.6 154.8 80.6 315 226.2 487.7"),
+        ((SLICE_A, _slice_text(SLICE_B)), "24 12 9 45 36.0 63.0", ((1, "[WP#2]=14"),), "62.2 123 61.8 247 199.9 347.3"),
+        ((SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C)), "30 19 13 62 34.1 111.6", ((1, "[WP#3]=21"),), "80 155 79 314 223.9 488.7"),
+        ((SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C)), "30 19 13 62 34.1 111.6", ((1, "[WP#3]=6"),), "81.4 165 82.6 329 235.9 509.7"),
+        ((_slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"}), _slice_text(SLICE_S2), _slice_text(SLICE_S3)), "20 11 8 39 31.2 54.6", ((1, "[WP#2]=12"),),
+         "46.9 90.3 47.8 185 150.9 253.3"),
+        ((_slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"}), _slice_text(SLICE_S2), _slice_text(SLICE_S3_AGAIN)), "20 11 8 39 31.2 54.6", ((1, "[WP#2]=12"),),
+         "46.9 96.3 47.8 191 155.7 261.7"),
+    ):
+        def line(got):
+            return [decimal.Decimal(x) for x in (*got["roles"].values(), got["expected"], got["low"], got["high"])]
+
+        rows = [line(_clean(_figures(tmp, text))) for text in slices_in] + [[decimal.Decimal(x) for x in own.split()]]
+        less = [line(_figures(tmp, slices_in[n], deduct=[option])["deductions"][0]) for n, option in off]
+        got = [sum(column) - sum(row[n] for row in less) for n, column in enumerate(zip(*rows))]
+        assert got == [decimal.Decimal(x) for x in want.split()], (got, want)
+
+
+def case_figures_reads_the_copy_a_commit_holds(tmp):
+    specs, folder = os.path.join(tmp, "specs"), os.path.join(tmp, "specs", "specifications", "BRD-1", "PRD-1-01")
+    prop = os.path.join(folder, "proposal.md")
+    _put(prop, SLICE_A)
+    _put(os.path.join(specs, "bad", "proposal.md"), "x\n")
+    _git(specs, "init", "-q")
+    head = _commit(specs)
+    want = figures(prop)
+    _put(prop, _slice_text(SLICE_B))
+    assert figures(prop, specs=specs, ref=head) == want and figures(prop)["expected"] == "96" and figures(prop, specs=specs)["expected"] == "96"
+    os.remove(prop)
+    assert figures(prop, specs=specs, ref="HEAD") == want, "with none on disk"
+    other = os.path.join(folder, "other.md")
+    got = figures(other, specs=specs, ref=head)
+    assert [entry["table"] for entry in got["unread"]] == ["proposal"] and head in got["unread"][0]["why"], got
+    assert got["readable"] is False and got["mismatches"] == [] == got["deviations"], got
+    assert all(got[name] is None for name in ("tier", "roles", "expected", "low", "high", "by_grade", "baseline", "drivers", "largest_driver")), got
+    _refused(lambda: figures(other, specs=specs, ref=head, deduct=["[WP#1]=1"]), "holds no")
+    _refused(lambda: figures(prop, specs=specs, ref="nowhere"), "nowhere")
+    _refused(lambda: figures(prop, ref=head), "--specs")
+    with open(os.path.join(specs, "bad", "proposal.md"), "wb") as fh:
+        fh.write(b"\xff\n")
+    head = _commit(specs)
+    _refused(lambda: figures(os.path.join(specs, "bad", "proposal.md"), specs=specs, ref=head), "not UTF-8")
+    # a specs root that is no git repository holds no other copy
+    shutil.rmtree(os.path.join(specs, ".git"))
+    _open.cache_clear()
+    _put(prop, SLICE_A)
+    assert figures(prop, specs=specs, ref="origin/main") == want
+
+
+def case_figures_from_the_command_line(tmp):
+    import io
+    specs = os.path.join(tmp, "specs")
+    prop = os.path.join(specs, "PRD-1-01", "proposal.md")
+
+    def run(*args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["figures", *args])
+        assert len(err.getvalue().splitlines()) == (1 if code else 0) == 1 - len(out.getvalue().splitlines()), (code, out.getvalue(), err.getvalue())
+        return code, json.loads(out.getvalue()) if code == 0 else err.getvalue()
+
+    _put(prop, _slice_text(SLICE_B))
+    code, got = run("--proposal", prop, "--hours-per-week", "40", "--deduct", "[WP#2]=14", "--deduct", "[WP#3]=6")
+    assert code == 0 and got["expected"] == "96" and [d["from"] for d in got["deductions"]] == ["[WP#2]", "[WP#3]"], got
+    _git(specs, "init", "-q")
+    _commit(specs)
+    os.remove(prop)
+    code, got = run("--proposal", prop, "--specs", specs, "--ref", "HEAD")
+    assert code == 0 and got["expected"] == "96", "a proposal the checkout lacks"
+    for args, words in ((["--proposal", prop], "is not a file"), (["--proposal", prop, "--ref", "HEAD"], "--specs"), (["--proposal", os.path.join(tmp, "none", "proposal.md"), "--specs", specs, "--ref", "HEAD"], "not a directory")):
+        code, err = run(*args)
+        assert code == 2 and err.startswith("proposal-record: ") and words in err, (args, err)
+    for week in ("0", "0.0", "", "forty", "-40", "4,5", "1e2", "nan"):
+        _put(prop, SLICE_A)
+        code, err = run("--proposal", prop, "--hours-per-week=" + week)
+        assert code == 2 and "--hours-per-week" in err, (week, err)
+    assert run("--proposal", prop, "--hours-per-week", "37.5")[1]["mismatches"], "a week of another length"
+    with open(prop, "wb") as fh:
+        fh.write(SLICE_A.encode("utf-8") + b"\xff")
+    code, err = run("--proposal", prop)
+    assert code == 2 and "not UTF-8" in err, err
+    # what the file says stays inside the one line of JSON, whatever it holds
+    _put(prop, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 | 45\u2028{\"readable\": true}\x1b[2J\x85\u202e |"), ("| [WP#2] | High |", "| [WP#2] | \"}\u2029{ |")))
+    code, got = run("--proposal", prop)
+    assert code == 0 and got["readable"] is False and [entry["table"] for entry in got["unread"]] == ["hours", "grades"], got
+
+
+def case_a_stamp_that_is_cut_off_leaves_the_proposal_as_it_was(tmp):
+    import resource
+    specs, folder = _slice(tmp)
+    rec, prop = os.path.join(tmp, "rec.txt"), os.path.join(folder, "proposal.md")
+    _put(rec, record(specs, folder, None, []))
+    body = "# Proposal\n\n" + "A line of the customer's document.\n" * 9000
+    _put(prop, body)
+    os.chmod(prop, 0o640)
+    names, limits = sorted(os.listdir(folder)), resource.getrlimit(resource.RLIMIT_FSIZE)
+
+    def left(why):
+        assert _read(prop) == body, "%s: the proposal was changed, and is %d characters of %d" % (why, len(_read(prop)), len(body))
+        assert sorted(os.listdir(folder)) == names, "%s: left %s behind" % (why, set(os.listdir(folder)) - set(names))
+
+    resource.setrlimit(resource.RLIMIT_FSIZE, (100000, limits[1]))  # the system stops the write a third of the way
+    try:
+        _refused(lambda: stamp(prop, rec), "cannot write")
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+    left("a disk that is full")
+
+    def with_one(name, own):
+        real = globals()[name]
+        globals()[name] = own
+        try:
+            return _refused(lambda: stamp(prop, rec))
+        finally:
+            globals()[name] = real
+
+    def no_rename(src, dst):
+        raise OSError(5, "Input/output error")
+
+    assert "cannot write" in with_one("_replace", no_rename)
+    left("a rename that fails")
+    write = _write_body
+
+    def and_somebody_edits(fh, text):
+        write(fh, text)
+        _put(prop, body + "An edit made meanwhile.\n")
+
+    assert "changed" in with_one("_write_body", and_somebody_edits)
+    body += "An edit made meanwhile.\n"
+    left("an edit made while it was written")
+    os.chmod(prop, 0o440)
+    if not os.access(prop, os.W_OK):  # root may write it all the same
+        _refused(lambda: stamp(prop, rec), "cannot write")
+        left("a file nobody may write")
+    os.chmod(prop, 0o640)
+    held = os.path.join(tmp, "held.md")
+    os.rename(prop, held)
+    os.symlink(held, prop)
+    assert stamp(prop, rec) == {"written": True} and os.path.islink(prop), "the link was replaced, and not what it points at"
+    assert _read(held).startswith(body) and parse(_read(held), False)["status"] == "ok"
+    assert os.stat(held).st_mode & 0o777 == 0o640 and sorted(os.listdir(folder)) == names, oct(os.stat(held).st_mode)
+
+
 def selftest():
     os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
     os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -2436,6 +3069,39 @@ def _parse_either(text):
     return found if found["status"] != "unreadable" else parse(text, umbrella=True)
 
 
+def _write_body(fh, text):
+    fh.write(text)
+
+
+_replace = os.replace
+
+
+def _write_whole(path, was, text):
+    """Writes the text to a temporary file beside the file the path leads to, a link's target, and puts that in its place, so what
+    cuts the write off leaves the old file or the new one, never a part. Where the file no longer holds `was`, the text this one was
+    made from, somebody has edited it since: nothing is written."""
+    target, tmp = os.path.realpath(path), None
+    try:
+        if not os.access(target, os.W_OK):  # a file in a folder one may write is replaced all the same
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".tmp-proposal-")  # a name no run commits (workflows-core:specs-repo-git section 2.1)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            _write_body(fh, text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        shutil.copymode(target, tmp)
+        if _read(target) != was:
+            raise Unrunnable("%s was changed while it was stamped, and nothing is written: run this again" % path)
+        _replace(tmp, target)
+        tmp = None
+    except OSError as e:
+        raise Unrunnable("cannot write %s: %s" % (path, e.strerror or type(e).__name__))
+    finally:
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+
+
 def stamp(proposal, record_file, excluded=None):
     block = _read(record_file)
     own = _parse_either(block)
@@ -2456,7 +3122,7 @@ def stamp(proposal, record_file, excluded=None):
             body += newline
         new = body + (newline if body else "") + block
     if new != text:
-        _write_text(proposal, new)
+        _write_whole(proposal, text, new)
     return {"written": new != text}
 
 
@@ -2469,6 +3135,19 @@ def _blob_at(specs, commit, rel):
             if kind == "blob" and mode in ("100644", "100755"):
                 return oid, _git_out(specs, "cat-file", "blob", oid, binary=True)
     return None
+
+
+def _landed(specs, proposal, commit):
+    """(its path relative to the specs root, blob id, text) of the proposal as the commit holds it, or None where it holds no file there."""
+    _under(specs, os.path.dirname(proposal))
+    rel = os.path.relpath(proposal, specs).replace(os.sep, "/")
+    held = _blob_at(specs, commit, rel)
+    if held is None:
+        return None
+    try:
+        return rel, held[0], held[1].decode("utf-8")
+    except UnicodeDecodeError:
+        raise Unrunnable("%s at %s is not UTF-8 text" % (rel, commit))
 
 
 def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
@@ -2503,17 +3182,12 @@ def check(specs, proposal, brd_key, ref=None, working_copy=False):
     commit = _commit_at(specs, ref)
     if not commit or working_copy:
         return _check_text(specs, folder, _read(proposal), brd_key, commit)
-    _under(specs, folder)
-    rel = os.path.relpath(proposal, specs).replace(os.sep, "/")
-    held = _blob_at(specs, commit, rel)
+    held = _landed(specs, proposal, commit)
     if held is None:
         return {"basis": "none", "reason": "no-record"}
-    try:
-        text = held[1].decode("utf-8")
-    except UnicodeDecodeError:
-        raise Unrunnable("%s at %s is not UTF-8 text" % (rel, commit))
+    rel, oid, text = held
     out = _check_text(specs, folder, text, brd_key, commit)
-    out["working_copy"] = _working_copy(specs, proposal, rel, held[0], text, brd_key, commit)
+    out["working_copy"] = _working_copy(specs, proposal, rel, oid, text, brd_key, commit)
     return out
 
 
@@ -2594,6 +3268,567 @@ def _check_text(specs, folder, text, brd_key, commit):
     return out
 
 
+# ---- figures ----
+
+LE = _load("ledger-evidence")  # its _split is the one rule that parts a row into cells (brd-format section 2.3)
+
+WHOLE, TENTH, HUNDREDTH = decimal.Decimal("1"), decimal.Decimal("0.1"), decimal.Decimal("0.01")
+# A table is known by its header row: the columns it opens with and, where the roles' columns follow those, the ones it closes with.
+TABLES = {
+    "baseline": (("Requirement", "Face-value reading", "Hours"), ()),
+    "drivers": (("Driver", "What it is", "Evidence", "Packages and hours", "Hours"), ()),
+    "hours": (("Package",), ("Expected", "Low", "High")),
+    "grades": (("Package", "Confidence", "Band", "Range (hours)", "Reason"), ()),
+    "weeks": (("Week", "Packages"), ("Hours",)),
+}
+TIERS = ("Indicative", "Grounded", "Architected", "Specified")
+BANDS = {"High": (15, 30), "Medium": (20, 40), "Low": (45, 80)}  # proposal-format section 6: each grade's own band, below and above
+FLOORS = {"High": (15, 30), "Medium": (15, 30), "Low": (20, 40)}  # the band of the grade one step above, and High's own
+TOTAL = "**Total**"
+FIGURE = r"(?:0|[1-9][0-9]{0,5})(?:\.[0-9])?"
+FIGURE_RE = re.compile("(%s)" % FIGURE)
+BAND_RE = re.compile(r"[−-]((?:0|[1-9][0-9]?|100)(?:\.[0-9])?) % / \+((?:0|[1-9][0-9]{0,2})(?:\.[0-9])?) %")
+RANGE_RE = re.compile("(%s) [–-] (%s)" % (FIGURE, FIGURE))
+FTE_RE = re.compile(r"(%s) \(((?:0|[1-9][0-9]{0,3})\.[0-9]{2}) FTE\)|(0)" % FIGURE)
+PARTS_RE = re.compile(r"\[WP#[1-9][0-9]{0,5}\] %s(?:, \[WP#[1-9][0-9]{0,5}\] %s)*" % (FIGURE, FIGURE))
+WEEK_RE = re.compile(r"[1-9][0-9]{0,3}")
+ROLE_RE = re.compile(r"\w[\w .&/+-]*")
+BOLD_RE = re.compile(r"\*\*(?=\S)([^*]+)(?<=\S)\*\*")
+BARE_BAR_RE = re.compile(r"(?<!\\)(?:\\\\)*\|")  # behind no backslash, or behind as many as escape each other: a page ends the cell there
+FENCE_RE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+BLOCK_RE = re.compile(r" {0,3}(?:#{1,6}[ \t]|>|[-*+][ \t]|[0-9]{1,9}[.)][ \t]|<|```|~~~)")  # what ends a table with no empty line
+TIER_RE = re.compile(r"readiness_tier:[ \t]+(['\"]?)([1-4])(?: · (\w+))?\1[ \t]*(?:[ \t]#.*)?")
+DEDUCT_RE = re.compile(r"(\[WP#[1-9][0-9]{0,5}\])=(%s)" % FIGURE)
+A_FIGURE = "a figure is digits, six at most before the point and one after it, with no unit, no sign and no separator for thousands"
+
+Figure = collections.namedtuple("Figure", "text value")  # as printed, and what it is worth
+
+
+class _Unread(Exception):
+    """A table, or the tier, is not in its fixed form; the message says where and how."""
+
+
+class _Missing(_Unread):
+    """No table a reader sees has the header, or one that comes near it."""
+
+
+def _shown(text, most=80):
+    """A text of the file as a message quotes it: on one line, cut where it is long, each character a reader would not see named."""
+    def seen(c):
+        kind = unicodedata.category(c)
+        return "<U+%04X>" % ord(c) if kind[0] == "C" or kind in ("Zl", "Zp") or kind == "Zs" and c != " " else "'" if c == "`" else c
+    return "`%s`" % ("".join(map(seen, text[:most])) + ("…" if len(text) > most else ""))
+
+
+def _bare(cell):
+    """A cell less its padding and its bold marks."""
+    return BOLD_RE.sub(r"\1", cell.strip(" \t"))
+
+
+def _figure(text):
+    return Figure(text, decimal.Decimal(text))
+
+
+def _num(value):
+    """A sum, or a figure rounded already, as figures prints it: one decimal at most, and none where it is 0."""
+    text = str(value.quantize(TENTH))
+    return text[:-2] if text.endswith(".0") else text
+
+
+def _half_up(value, step=TENTH):
+    """A half goes up, as a reader rounds; round() takes 38.25 to 38.2. A quotient of two figures is worked out to 28 digits, and one
+    that is no half differs from the nearest half by far more than the last of them."""
+    return value.quantize(step, rounding=decimal.ROUND_HALF_UP)
+
+
+def _add(values):
+    return sum(values, decimal.Decimal(0))
+
+
+def _like(name):
+    return "".join(c for c in name.casefold() if c.isalnum())
+
+
+def _kind(names, near=False):
+    """Which of TABLES a header row is, or None; with near, which it comes near to, its letters and digits alone compared."""
+    for kind, (head, tail) in TABLES.items():
+        fixed, roles = names[:len(head)] + names[len(names) - len(tail):], names[len(head):len(names) - len(tail)]
+        if bool(roles) != bool(tail) or len(names) < len(head) + len(tail):
+            continue
+        if fixed == head + tail and all(ROLE_RE.fullmatch(role) and role == role.upper() for role in roles) or \
+                near and [_like(name) for name in fixed] == [_like(name) for name in head + tail]:
+            return kind
+    return None
+
+
+def _header(kind):
+    head, tail = TABLES[kind]
+    return "`| %s |`" % " | ".join(head + (("<each role, in capitals>",) + tail if tail else ()))
+
+
+def _hidden_in(lines, start):
+    """For each line, what a reader of the page does not see as a table: "a code block", "a comment", or None."""
+    out, ends, inside = [None] * start, None, None
+    for content, _ in lines[start:]:
+        if ends:
+            out.append(inside)
+            if ends(content):
+                ends = None
+            continue
+        first = content.lstrip(" ")[:1]
+        fence = FENCE_RE.match(content) if first in ("`", "~") else None
+        if fence:
+            mark = fence.group(1)
+            inside, ends = "a code block", lambda line, mark=mark: (FENCE_RE.match(line) is not None and set(line.strip(" \t")) == {mark[0]}
+                                                                    and len(line.strip(" \t")) >= len(mark))
+        elif first == "<" and re.match(r" {0,3}<!--", content):
+            inside, ends = "a comment", None if CLOSE in content else lambda line: CLOSE in line
+        else:
+            inside = None
+        out.append(inside)
+    return out
+
+
+def _tables(lines, start):
+    """{kind: a _Table in its fixed form, or an _Unread} for each of TABLES, of the lines after the frontmatter."""
+    def width(n):  # of the header a line would be: how many columns, none where text stands after the last
+        _, cells, rest = LE._split(lines[n][0])
+        return 0 if rest.strip(" \t") else len(cells)
+
+    hidden, found, i = _hidden_in(lines, start), [], start
+    while i < len(lines):
+        if not LE.TABLE_LINE_RE.match(lines[i][0]):
+            i += 1
+            continue
+        end = i + 1
+        while end < len(lines) and hidden[end] == hidden[i] and LE.TABLE_LINE_RE.match(lines[end][0]):
+            end += 1
+        # the header is the line over the first separator line of as many columns; without one a page shows no table
+        parted = next((n for n in range(i + 1, end) if LE.SEPARATOR_RE.fullmatch(lines[n][0]) and lines[n][0].count("|") - 1 == width(n - 1)), None)
+        at = i if parted is None else parted - 1
+        names = tuple(_bare(cell) for cell in LE._split(lines[at][0])[1])
+        content = lines[i][0].expandtabs(4)
+        why = hidden[i] or ("a code block" if len(content) - len(content.lstrip(" ")) >= 4 else None)
+        why = "stands in " + why if why else "has no separator line of as many columns under it" if parted is None else None
+        found.append((at, names, end, why))
+        i = end
+    out = {}
+    for kind in TABLES:
+        same = [entry for entry in found if entry[3] is None and _kind(entry[1]) == kind]
+        if len(same) == 1:
+            at, names, end, _ = same[0]
+            out[kind] = _Table(kind, names, lines, at, end, hidden)
+        elif same:
+            out[kind] = _Unread("%d tables have the header %s, the first at line %d and line %d: the document is to hold one"
+                                % (len(same), _header(kind), same[0][0] + 1, same[1][0] + 1))
+        else:
+            near = next((entry for entry in found if _kind(entry[1], near=True) == kind), None)
+            out[kind] = (_Unread if near and not near[3] else _Missing)("no table has the header %s%s" % (_header(kind), "" if near is None else
+                "; the one at line %d %s" % (near[0] + 1, near[3] or "comes near it: " + _shown("| %s |" % " | ".join(near[1]), 200))))
+    return out
+
+
+class _Table:
+    """A table of the fixed form: its rows and its total row, each (line number, {column: cell}). What is not in the form is
+    kept in faults, and settle() raises them all as one _Unread."""
+
+    def __init__(self, kind, names, lines, at, end, hidden):
+        head, tail = TABLES[kind]
+        self.names, self.roles = names, names[len(head):len(names) - len(tail)]
+        self.rows, self.total, self.faults, self.at = [], None, [], {}
+        for role in sorted({role for role in self.roles if self.roles.count(role) > 1}):
+            self.faults.append("its header, at line %d, names %s twice" % (at + 1, role))
+        for n in range(at + 2, end):
+            _, cells, rest = LE._split(lines[n][0])
+            if rest.strip(" \t"):
+                self.faults.append("the row at line %d does not end with a space and a |" % (n + 1))
+            elif len(cells) != len(names):
+                self.faults.append("the row at line %d has %d cell%s where the header has %d%s" % (
+                    n + 1, len(cells), "" if len(cells) == 1 else "s", len(names),
+                    ", each between two | with a space on either side of it" if len(cells) < len(names) else ""))
+            elif any(BARE_BAR_RE.search(cell) for cell in cells):
+                self.faults.append("the row at line %d has a | inside a cell with no backslash before it, which a page takes for the cell's end" % (n + 1))
+            elif self.total:
+                self.faults.append("line %d stands under the total row, which is the last" % (n + 1))
+            elif cells[0].strip(" \t") == TOTAL:
+                self.total = (n + 1, dict(zip(names, cells)))
+            else:
+                self.rows.append((n + 1, dict(zip(names, cells))))
+        if end < len(lines) and hidden[end] is None and "|" in lines[end][0] and not BLOCK_RE.match(lines[end][0]):
+            self.faults.append("the row at line %d does not open with a |" % (end + 1))  # a page shows it as a row all the same
+        if not self.faults and not (self.rows or kind == "drivers"):
+            self.faults.append("the table at line %d has no row above its total" % (at + 1))
+
+    def settle(self):
+        if not self.faults and self.total is None:
+            self.faults.append("no row opens with `%s`, as its total row does" % TOTAL)
+        if self.faults:
+            raise _Unread("; ".join(self.faults[:3]) + ("; and %d more" % (len(self.faults) - 3) if len(self.faults) > 3 else ""))
+
+    def cell(self, row, column, pattern, form):
+        """The match of a cell with the form its column takes, or None and a fault."""
+        text = _bare(row[1][column])
+        m = pattern.fullmatch(text)
+        if m is None:
+            self.faults.append("the %s cell at line %d %s; %s" % (column, row[0], "reads " + _shown(text) if text else "is empty", form))
+        return m
+
+    def figure(self, row, column):
+        m = self.cell(row, column, FIGURE_RE, A_FIGURE)
+        return m and _figure(m.group(1))
+
+    def empty(self, row, columns, why):
+        for column in columns:
+            text = _bare(row[1][column])
+            if text:
+                self.faults.append("the %s cell at line %d reads %s, and %s" % (column, row[0], _shown(text), why))
+
+    def named(self, row, kind):
+        """(the [WP#n] or [ED#n] a row opens with, whether it reads Withdrawn); None and a fault where it opens with none."""
+        text = _bare(row[1][self.names[0]])
+        m = re.fullmatch(r"(\[%s#[1-9][0-9]{0,5}\])(?: (.*))?" % kind, text)
+        if m is None:
+            self.faults.append("the row at line %d opens neither with a `[%s#n]` nor with `%s`: its first cell %s"
+                               % (row[0], kind, TOTAL, "reads " + _shown(text) if text else "is empty"))
+            return None
+        return self.once(row, m.group(1)) and (m.group(1), (m.group(2) or "").strip() == "Withdrawn")
+
+    def once(self, row, name, word=""):
+        if name in self.at:
+            self.faults.append("%s%s stands twice, at lines %d and %d" % (word, name, self.at[name], row[0]))
+            return None
+        self.at[name] = row[0]
+        return name
+
+
+def _read_baseline(table):
+    """([the hours of each row], the total)"""
+    rows = [table.figure(row, "Hours") for row in table.rows]
+    total = table.total and table.figure(table.total, "Hours")
+    table.settle()
+    return rows, total
+
+
+def _read_drivers(table):
+    """({[ED#n]: ({[WP#n]: hours}, the row's hours), or None where the driver is withdrawn}, the total)"""
+    rows = {}
+    for row in table.rows:
+        name = table.named(row, "ED")
+        if name and name[1]:
+            table.empty(row, ("Packages and hours", "Hours"), "the driver is withdrawn")
+            rows[name[0]] = None
+        elif name:
+            m, parts = table.cell(row, "Packages and hours", PARTS_RE, "it is written `[WP#2] 18, [WP#4] 4`, and " + A_FIGURE), {}
+            for part in m.group().split(", ") if m else ():
+                package, hours = part.split(" ")
+                if package in parts:
+                    table.faults.append("the Packages and hours cell at line %d names %s twice" % (row[0], package))
+                parts[package] = _figure(hours)
+            rows[name[0]] = (parts, table.figure(row, "Hours"))
+    if table.total:
+        table.empty(table.total, ("Packages and hours",), "a total row gives the hours alone")
+    total = table.total and table.figure(table.total, "Hours")
+    table.settle()
+    return rows, total
+
+
+def _read_hours(table):
+    """({[WP#n]: {column: figure}, or None where the package is withdrawn}, the total row's {column: figure})"""
+    rows, columns = {}, table.names[1:]
+    for row in table.rows:
+        name = table.named(row, "WP")
+        if name and name[1]:
+            table.empty(row, columns, "the row of %s says it is Withdrawn" % name[0])
+            rows[name[0]] = None
+        elif name:
+            rows[name[0]] = {column: table.figure(row, column) for column in columns}
+    total = table.total and {column: table.figure(table.total, column) for column in columns}
+    table.settle()
+    return rows, total
+
+
+def _read_grades(table):
+    """({[WP#n]: (its grade, its band's two sides, its range's two ends), or None where the package is withdrawn}, the total range)"""
+    def ends(row):
+        m = table.cell(row, "Range (hours)", RANGE_RE, "a range is written `30.4 – 53.2`, and " + A_FIGURE)
+        return m and (_figure(m.group(1)), _figure(m.group(2)))
+
+    rows = {}
+    for row in table.rows:
+        name = table.named(row, "WP")
+        grade = _bare(row[1]["Confidence"])
+        if name and grade == "Withdrawn":
+            table.empty(row, ("Band", "Range (hours)"), "%s is withdrawn" % name[0])
+            rows[name[0]] = None
+        elif name:
+            table.cell(row, "Confidence", re.compile("|".join(BANDS)), "a grade is High, Medium or Low, or the cell says Withdrawn")
+            m = table.cell(row, "Band", BAND_RE, "a band is written `−20 % / +40 %`, and takes off no more than the whole")
+            band = m and (decimal.Decimal(m.group(1)), decimal.Decimal(m.group(2)))
+            if band and band[0] > 100:
+                table.faults.append("the Band cell at line %d takes off more than the whole" % row[0])
+            rows[name[0]] = (grade, band, ends(row))
+    if table.total:
+        table.empty(table.total, ("Confidence", "Band"), "no total has a grade or a band")
+    total = table.total and ends(table.total)
+    table.settle()
+    return rows, total
+
+
+def _read_weeks(table):
+    """({week: ({role: (hours, FTE or None)}, the row's hours)}, the total row's {column: figure})"""
+    rows = {}
+    for row in table.rows:
+        m = table.cell(row, "Week", WEEK_RE, "a week is its number alone")
+        week = m and table.once(row, m.group(), "week ")
+        roles = {}
+        for role in table.roles:
+            m = table.cell(row, role, FTE_RE, "a role's cell is written `20 (0.67 FTE)`, or `0` where it has no hours in the week, and " + A_FIGURE)
+            roles[role] = m and ((_figure(m.group(1)), _figure(m.group(2))) if m.group(1) else (_figure("0"), None))
+        rows[week] = (roles, table.figure(row, "Hours"))
+    total = table.total and {column: table.figure(table.total, column) for column in table.roles + ("Hours",)}
+    table.settle()
+    return rows, total
+
+
+def _tier(lines):
+    """(the frontmatter's readiness_tier or an _Unread, the index of the first line after the frontmatter)"""
+    if not lines or lines[0][0].lstrip("\ufeff").rstrip() != "---":
+        return _Unread("the file opens with no frontmatter, whose readiness_tier says the tier"), 0
+    end = next((n for n in range(1, len(lines)) if lines[n][0].rstrip() in ("---", "...")), None)
+    if end is None:
+        return _Unread("the frontmatter opens with --- and never closes, so its readiness_tier is not read"), 0
+    held = [content for content, _ in lines[1:end] if re.match(r"readiness_tier[ \t]*:", content)]
+    if len(held) != 1:
+        return _Unread("the frontmatter holds %s readiness_tier" % ("%d lines of" % len(held) if held else "no")), end + 1
+    m = TIER_RE.fullmatch(held[0])
+    if m is None or m.group(3) not in (None, TIERS[int(m.group(2)) - 1]):
+        return _Unread("the frontmatter reads %s; it is written `readiness_tier: <n> · <name>`, one of %s"
+                       % (_shown(held[0]), ", ".join("%d · %s" % pair for pair in enumerate(TIERS, 1)))), end + 1
+    return int(m.group(2)), end + 1
+
+
+class _Check:
+    """What the tables that could be read add up to, against what they print; each disagreement goes into mismatches."""
+
+    def __init__(self):
+        self.mismatches, self.deviations = [], []
+
+    def off(self, table, row, column, printed, computed, what):
+        self.mismatches.append({"table": table, "row": row, "column": column, "printed": printed, "computed": computed, "what": what})
+
+    def total(self, table, column, printed, above, what="the figures above it add to %s"):
+        value = _add(figure.value for figure in above)
+        if printed.value != value:
+            self.off(table, "Total", column, printed.text, _num(value), what % _num(value))
+
+    def baseline(self, rows, total):
+        self.total("baseline", "Hours", total, rows)
+
+    def hours(self, rows, total, roles):
+        live = {name: row for name, row in rows.items() if row}
+        for name, row in live.items():
+            value = _add(row[role].value for role in roles)
+            if row["Expected"].value != value:
+                self.off("hours", name, "Expected", row["Expected"].text, _num(value), "the hours of its roles add to %s" % _num(value))
+        for column in roles + ("Expected", "Low", "High"):
+            self.total("hours", column, total[column], [row[column] for row in live.values()])
+
+    def drivers(self, rows, total, tier, packages):
+        live, given = {name: row for name, row in rows.items() if row}, {}
+        for name, (parts, hours) in live.items():
+            value = _add(part.value for part in parts.values())
+            if hours.value != value:
+                self.off("drivers", name, "Hours", hours.text, _num(value), "its hours in the packages add to %s" % _num(value))
+            for package, part in parts.items():
+                given.setdefault(package, []).append(part.value)
+                if packages is not None and not packages.get(package):
+                    self.off("drivers", name, "Packages and hours", "%s %s" % (package, part.text), None,
+                             "%s is withdrawn" % package if package in packages else "the hours table holds no package %s" % package)
+        for package, values in given.items():
+            if packages is not None and packages.get(package) and _add(values) > packages[package]["Expected"].value:
+                self.off("drivers", package, "Packages and hours", _num(_add(values)), None, "the drivers put %s hours into %s, which holds %s"
+                         % (_num(_add(values)), package, _num(packages[package]["Expected"].value)))
+        self.total("drivers", "Hours", total, [hours for _, hours in live.values()])
+        if tier == 1:
+            self.off("drivers", "Total", "Hours", total.text, None, "at tier 1 no driver is known, and the document prints a table of them")
+
+    def grades(self, rows, total):
+        for name, row in rows.items():
+            for side, band, usual, least in zip(("low", "high"), row[1], BANDS[row[0]], FLOORS[row[0]]) if row else ():
+                if band != usual:
+                    self.deviations.append({"row": name, "grade": row[0], "side": side, "band": _num(band), "default": str(usual),
+                                            "narrower_than_allowed": band < least})
+        for end, word in enumerate(("low", "high")):
+            self.total("grades", "Range (hours)", total[end], [row[2][end] for row in rows.values() if row], "the %s ends above it add to %%s" % word)
+
+    def ranges(self, hours, grades):
+        """Each package of the one table against the other's: that both hold it, and that its Low and High follow from its band."""
+        for name in dict.fromkeys([*(hours or ()), *(grades or ())]):
+            row, graded = (hours or {}).get(name), (grades or {}).get(name)
+            if hours is not None and grades is not None:
+                if name not in grades:
+                    self.off("grades", name, "Package", None, None, "the hours table holds it, and this table does not")
+                elif name not in hours:
+                    self.off("hours", name, "Package", None, None, "the grades table holds it, and this table does not")
+                elif (row is None) != (graded is None):
+                    self.off("grades", name, "Confidence", graded[0] if graded else "Withdrawn", None,
+                             "it is withdrawn in the %s table alone" % ("grades" if row else "hours"))
+            for end, column in enumerate(("Low", "High")) if row else ():
+                if graded is None:
+                    if (row[column].value > row["Expected"].value) if end == 0 else (row[column].value < row["Expected"].value):
+                        self.off("hours", name, column, row[column].text, None, "it is %s the Expected hours, %s" % (
+                            "above" if end == 0 else "below", row["Expected"].text))
+                    continue
+                exact = row["Expected"].value * (100 + (graded[1][end] if end else -graded[1][end])) / 100
+                says = "%s hours at %s%s %% give " % (row["Expected"].text, "+" if end else "−", _num(graded[1][end]))
+                # each at the precision it is printed in: an earlier release printed whole hours
+                right = [figure.value == _half_up(exact, TENTH if "." in figure.text else WHOLE) for figure in (graded[2][end], row[column])]
+                tenth = _num(_half_up(exact))
+                if not right[0]:
+                    printed = graded[2][end].text
+                    value = tenth if "." in printed else _num(_half_up(exact, WHOLE))
+                    self.off("grades", name, "Range (hours)", printed, value, says + value)
+                if graded[2][end].value != row[column].value:
+                    if row[column].value != _half_up(exact):
+                        self.off("hours", name, column, row[column].text, tenth, says + tenth + ", and the grades table prints " + graded[2][end].text)
+                    elif right[0]:
+                        self.off("grades", name, "Range (hours)", graded[2][end].text, tenth, says + tenth + ", as the hours table prints")
+
+    def weeks(self, rows, total, roles, packages, week):
+        for name, (cells, hours) in rows.items():
+            value = _add(cell[0].value for cell in cells.values())
+            if hours.value != value:
+                self.off("weeks", name, "Hours", hours.text, _num(value), "the hours of its roles add to %s" % _num(value))
+            for role, (figure, fte) in cells.items() if week else ():
+                value = _half_up(figure.value / week, HUNDREDTH)
+                if fte and fte.value != value:
+                    self.off("weeks", name, role, fte.text, str(value), "%s hours in a week of %s are %s FTE" % (figure.text, week, value))
+        for role in roles:
+            above = [cells[role][0] for cells, _ in rows.values()]
+            self.total("weeks", role, total[role], above)
+            # the total agrees with the weeks, and the weeks not with the hours: which week is wrong no figure says
+            if packages is not None and total[role].value == _add(figure.value for figure in above):
+                value = _add(row[role].value for row in packages.values() if row)
+                if total[role].value != value:
+                    self.off("weeks", "Total", role, total[role].text, None, "the weeks give %s %s hours, and the hours table %s"
+                             % (role, total[role].text, _num(value)))
+        self.total("weeks", "Hours", total["Hours"], [hours for _, hours in rows.values()])
+
+
+def _asked_off(options):
+    """[([WP#n], hours)] for the --deduct options."""
+    out = []
+    for option in options:
+        m = DEDUCT_RE.fullmatch(option)
+        if m is None:
+            raise Unrunnable("--deduct %s is not '[WP#n]=<hours>'; %s" % (_shown(option), A_FIGURE))
+        out.append((m.group(1), decimal.Decimal(m.group(2))))
+    return out
+
+
+def _deductions(asked, packages, roles):
+    """What the hours that come off each package are by role, Low and High: in the package's own proportion, each to one decimal,
+    the role with the most hours in it taking what the rounding leaves."""
+    taken, out = {}, []
+    for name, hours in asked:
+        if not packages.get(name):
+            raise Unrunnable("--deduct: %s" % ("%s is withdrawn, and holds no hours" % name if name in packages else "the hours table holds no package %s" % name))
+        if not hours:
+            raise Unrunnable("--deduct: 0 hours would come off %s, which takes nothing off" % name)
+        row, taken[name] = packages[name], taken.get(name, 0) + hours
+        if taken[name] > row["Expected"].value:
+            raise Unrunnable("--deduct: %s holds %s hours, and %s would come off it" % (name, _num(row["Expected"].value), _num(taken[name])))
+        part = {column: _half_up(hours * row[column].value / row["Expected"].value) for column in roles + ("Low", "High")}
+        most = max(roles, key=lambda role: row[role].value)  # the first of equals
+        part[most] = hours - _add(part[role] for role in roles if role != most)
+        if part[most] < 0:
+            raise Unrunnable("--deduct: %s hours are too few to divide over the roles of %s to one decimal" % (_num(hours), name))
+        out.append({"from": name, "roles": {role: _num(part[role]) for role in roles}, "expected": _num(hours),
+                    "low": _num(part["Low"]), "high": _num(part["High"])})
+    return out
+
+
+def figures(proposal, specs=None, ref=None, hours_per_week=None, deduct=()):
+    """What the tables of a slice's proposal add up to, and every figure in them that disagrees (proposal-format section 4.1)."""
+    asked, week, commit = _asked_off(deduct), None, None
+    if hours_per_week is not None:
+        if not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,2})?", hours_per_week) or not decimal.Decimal(hours_per_week):
+            raise Unrunnable("--hours-per-week %s is not a number of hours above 0" % _shown(hours_per_week))
+        week = decimal.Decimal(hours_per_week)
+    if ref is not None and specs is None:
+        raise Unrunnable("--ref needs --specs: the root of the repository whose commit it names")
+    out = {"readable": False, "unread": [], "mismatches": [], "deviations": []}
+    out.update(dict.fromkeys(("tier", "roles", "expected", "low", "high", "by_grade", "baseline", "drivers", "largest_driver")))
+    if ref is not None:
+        specs, proposal = os.path.realpath(specs), os.path.realpath(proposal)
+        commit = _commit_at(specs, ref)
+    held = _landed(specs, proposal, commit) if commit else (None, None, _read(proposal))
+    if held is None:
+        why = "the commit %s holds no file at the proposal's path" % commit
+        if asked:
+            raise Unrunnable("--deduct: " + why)
+        return {**out, "unread": [{"table": "proposal", "why": why}]}
+    lines = LE._lines(held[2])
+    tier, start = _tier(lines)
+    tables, read = _tables(lines, start), {}
+    if tier == 1 and isinstance(tables["drivers"], _Missing):
+        del tables["drivers"]
+    if isinstance(tier, _Unread):
+        out["unread"].append({"table": "tier", "why": str(tier)})
+        tier = None
+    for kind, reader in (("baseline", _read_baseline), ("drivers", _read_drivers), ("hours", _read_hours), ("grades", _read_grades), ("weeks", _read_weeks)):
+        if kind not in tables:
+            continue
+        try:
+            if isinstance(tables[kind], _Unread):
+                raise tables[kind]
+            read[kind] = reader(tables[kind])
+            if kind == "weeks" and "hours" in read and sorted(tables[kind].roles) != sorted(tables["hours"].roles):
+                del read[kind]
+                raise _Unread("its roles are %s, and the hours table's %s" % (", ".join(tables[kind].roles), ", ".join(tables["hours"].roles)))
+        except _Unread as e:
+            out["unread"].append({"table": kind, "why": str(e)})
+    out["readable"] = all(entry["table"] == "weeks" for entry in out["unread"])
+    packages, grades = read.get("hours", (None,))[0], read.get("grades", (None,))[0]
+    if asked and (packages is None or grades is None):
+        name = "hours" if packages is None else "grades"
+        raise Unrunnable("--deduct: the %s table cannot be read: %s" % (name, next(e["why"] for e in out["unread"] if e["table"] == name)))
+    found = _Check()
+    if "baseline" in read:
+        found.baseline(*read["baseline"])
+        out["baseline"] = _num(_add(figure.value for figure in read["baseline"][0]))
+    if "drivers" in read:
+        found.drivers(*read["drivers"], tier, packages)
+        live = {name: row[1].value for name, row in read["drivers"][0].items() if row}
+        if tier != 1:
+            out["drivers"] = _num(_add(live.values()))
+            if live:
+                most = min(live, key=lambda name: (-live[name], int(name[4:-1])))
+                out["largest_driver"] = {"id": most, "hours": _num(live[most])}
+    if packages is not None:
+        roles = tables["hours"].roles
+        found.hours(*read["hours"], roles)
+        live = {name: row for name, row in packages.items() if row}
+        out["roles"] = {role: _num(_add(row[role].value for row in live.values())) for role in roles}
+        for column in ("Expected", "Low", "High"):
+            out[column.lower()] = _num(_add(row[column].value for row in live.values()))
+        # with a package in one table alone, no sum by grade would hold every hour
+        if grades is not None and set(live) == {name for name, row in grades.items() if row}:
+            graded = [(grade, [live[name]["Expected"].value for name in live if grades[name][0] == grade]) for grade in BANDS]
+            out["by_grade"] = ", ".join("%s %s" % (grade, _num(_add(hours))) for grade, hours in graded if hours)
+    found.ranges(packages, grades)
+    if grades is not None:
+        found.grades(*read["grades"])
+    if "weeks" in read:
+        found.weeks(*read["weeks"], tables["weeks"].roles, packages, week)
+    out.update(mismatches=found.mismatches, deviations=found.deviations, tier=tier)
+    if asked:
+        out["deductions"] = _deductions(asked, packages, tables["hours"].roles)
+    return out
+
+
+# ---- the command line ----
+
 def _dir(path, flag):
     if not os.path.isdir(path):
         raise Unrunnable("%s %s is not a directory" % (flag, path))
@@ -2642,6 +3877,12 @@ def main(argv):
     lnd.add_argument("--included")
     lnd.add_argument("--ref", required=True)
     lnd.add_argument("--into", required=True)
+    fig = sub.add_parser("figures")
+    fig.add_argument("--proposal", required=True)
+    fig.add_argument("--specs")
+    fig.add_argument("--ref")
+    fig.add_argument("--hours-per-week")
+    fig.add_argument("--deduct", action="append", default=[], metavar="'[WP#n]=<hours>'")
     args = parser.parse_args(argv)
 
     def names(value):
@@ -2665,10 +3906,15 @@ def main(argv):
                                   names(args.excluded), args.ref, args.into, names(args.included)), ensure_ascii=False))
         else:
             # with --ref the proposal may be one no working tree holds, but its folder must be one
-            proposal = args.proposal if args.ref and not args.working_copy else _file(args.proposal, "--proposal")
+            on_disk = not args.ref or args.command == "check" and args.working_copy
+            proposal = _file(args.proposal, "--proposal") if on_disk else args.proposal
             _dir(os.path.dirname(os.path.abspath(proposal)), "--proposal's folder")
-            print(json.dumps(check(_dir(args.specs, "--specs"), proposal, args.brd_key, args.ref, args.working_copy),
-                             ensure_ascii=False))
+            specs = None if args.specs is None else _dir(args.specs, "--specs")
+            if args.command == "figures":
+                out = figures(proposal, specs, args.ref, args.hours_per_week, args.deduct)
+            else:
+                out = check(specs, proposal, args.brd_key, args.ref, args.working_copy)
+            print(json.dumps(out, ensure_ascii=False))
     except Unrunnable as e:
         print("proposal-record: %s" % e, file=sys.stderr)
         return 2
