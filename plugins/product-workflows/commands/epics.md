@@ -737,7 +737,7 @@ For each repo in the batch:
   > "Scan this repo for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 4>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster"; left out for a path the person named>
   > capability_themes:
   >   [paste the themes array from the folder read, plus any PRD-goal-derived themes]
   > context: |
@@ -758,7 +758,7 @@ Handle per-repo status after the batch returns:
   ```
   choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]
   ```
-- `REFRESH_BLOCKED` — escalate:
+- `REFRESH_BLOCKED` — escalate per the `Refresh blocked` rule in `workflows-core:escalation-rules`, which says what each choice does, the question's own text naming the repository and giving the reason in `prep.refresh_note`:
   ```
   choices: ["Continue with current local state", "Skip this repo", "Cancel"]
   ```
