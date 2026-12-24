@@ -1790,7 +1790,8 @@ accept what we have decided since? Answer it in your section 6, by its id: write
 want instead, and why.*
 
 **One changed so that it gives all they asked is put once**: it is left out where a pass of this slice's
-reconciliation records, later than the one that froze their latest rejection of it, names, as the package its
+reconciliation records, later than the one that froze their latest rejection of it, and over a review of a
+package built after the one that rejection answered, names, as the package its
 review answers, one whose prompt lists it there with its `statement` as it now reads, as changed, and with no
 `It does not give you:`. Any other is put in each package until they answer it. This part alone judges what
 gives all they asked: `/product-workflows:brd-reconcile`'s hold and `/product-workflows:brd-interview` read

@@ -690,8 +690,9 @@ assumed. A `will-change` finding is not deleted once its prerequisite ships and 
 — it stays as a true record of what the pinned commit showed; what changes is that a *later*
 finding supersedes it (§3, `SUPERSEDED`) — at a *later* commit once the code has caught up, or at
 the same commit where a grounding run's horizon pass sees the naming decision ship. **A naming decision
-nobody builds is met as one that has shipped**: where the prerequisite's customer has dropped
-or put off every requirement it was taken on, it moves no code, the horizon pass supersedes the finding
+nobody builds is met as one that has shipped**: where the prerequisite's customer has since dropped or put
+off every requirement it was taken on, and neither they nor the team decided it with that word in view, it
+moves no code, the horizon pass supersedes the finding
 with one that reads `current`, or that names another decision which does overturn it, and every rule of
 this route that waits for the decision to ship waits no longer. Where they want the requirement after
 all, a later pass sets `will-change` again.
