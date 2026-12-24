@@ -12,8 +12,9 @@ folders outside its own that link to it, the deviations recorded against it ther
 other groups it superseded, its promotion keys, and whether it is a candidate; and, for each
 organisation artifact the team side names in a deviation, every place that names it: an open entry of an
 ARD's Open questions, never a ticked one, or a design's deviation line. With --arch, only what the
-architecture repository holds at <arch-ref> is one, under the id it goes by there; without it, whatever
-a link names by something that looks like an id. Nothing under security/ is read: the findings registers and the scan reports copied there are scanner-written text,
+architecture repository holds at <arch-ref> is one, under the id it goes by there and with its path, and a
+link that fits two of them is a problem and counts for neither; without it, whatever a link names by
+something that looks like an id. Nothing under security/ is read: the findings registers and the scan reports copied there are scanner-written text,
 never a spec artifact, so no line of theirs counts as a link, a deviation or friction.
 --reconcile: the promotion keys each record should carry, given the `Origin: team decisions …` lines
 of the ADRs at <arch-ref> (only the lines naming <specs-name>, when it is given), the records marked
@@ -61,14 +62,13 @@ NEEDS_ADR = ("proposed", "accepted", "rejected", "covered")
 NEEDS_NOTE = ("declined",)
 ART_ID = r"(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?:-\w+)*|\d{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)"  # ADR-0004, STD-API-001, ADR-0007-use-postgres, 0005-use-outbox
 CATALOGS = ("index.yaml", "index.json", "catalog.yaml")
-CATALOG_ID_RE = re.compile(r"""(?m)(?:^|[\s{,-])["']?id["']?\s*:\s*["']?([A-Za-z0-9][\w.-]*)""")  # of an entry, in YAML or JSON
+CATALOG_ID_RE = re.compile(r"""(?m)(?:^|[\s{,-])["']?id["']?[ \t]*:[ \t]*(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"',{}\[\]#][^,}#\r\n]*?)[ \t]*(?=[,}#\r\n]|$))""")  # of an entry, in YAML or JSON
 RECORD_ID_FULL = re.compile("^%s$" % H.RECORD_ID)
 PROMOTED_TO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")  # an ADR's or standard's id, or its file stem
 RECORD_IDS = re.compile(r"(?<![\w-])(%s)(?![\w-])" % H.RECORD_ID)
 LINK_RE = re.compile(r"\]\(<?([^)\s>]*?)architecture/decisions/(%s)\.md>?\)" % H.RECORD_ID)
-ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(" % (H.RECORD_ID, ART_ID))
-DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(" % (H.RECORD_ID, ART_ID))
-OPEN_Q_RE = re.compile(r"^##\s+(?:\d+\.\s*)?Open questions\s*$", re.I)
+ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
+DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
 ITEM_RE = re.compile(r"^(\s*)[-*]\s+(?:\[([ xX]?)\]\s)?")
 KEY_LINE_RE = re.compile(r"^([A-Za-z_][\w-]*):")
 ADR_DIRS = ("decisions/", "adr/", "adrs/", "docs/adr/", "docs/adrs/", "docs/decisions/", "docs/architecture/decisions/")
@@ -111,19 +111,20 @@ def items_under(body, heading):
 
 
 def open_questions(lines):
-    """(line, text) of each open item of an ARD's Open questions: a ticked one is settled, with what is listed under it, save
-    an item there with a box of its own."""
-    on, ticked, code = False, None, H.fenced(lines)[0]
-    for i, ln in enumerate(lines, 1):
-        if H.TOP_HEADING_RE.match(ln) and i - 1 not in code:
-            on, ticked = bool(OPEN_Q_RE.match(ln)), None
-        m = ITEM_RE.match(ln) if on else None
+    """(line, text) of each open item of an ARD's Open questions, comments and code blocks left out: a ticked one is settled,
+    with what is listed under it, save an item there with a box of its own."""
+    o, on, ticked = H.outline(lines), False, None
+    for i, ln in enumerate(o.lines):
+        h = o.heads.get(i, "")
+        if h.startswith(("# ", "## ")):
+            on, ticked = h.startswith("## ") and H.heading(h) == "open questions", None
+        m = ITEM_RE.match(ln) if on and not h and i not in o.code else None
         if not m:
             continue
         if m.group(2) is not None or ticked is None or len(m.group(1)) <= ticked:
             ticked = len(m.group(1)) if m.group(2) in ("x", "X") else None
         if ticked is None:
-            yield i, ln
+            yield i + 1, ln
 
 
 def load_records(root, sha, files):
@@ -153,45 +154,85 @@ def load_records(root, sha, files):
     return recs
 
 
-def artifact_names(arch, arch_ref):
-    """{name: id} of what the architecture repository holds: each artifact by its id and its file's stem, and each id of its
-    catalog, which can list what no Markdown file holds."""
+def catalog_ids(text):
+    """Each id an index.yaml, index.json or catalog.yaml gives, whole: one can hold a space or a `/`."""
+    return [next(g for g in m.groups() if g) for m in CATALOG_ID_RE.finditer(text)]
+
+
+def adr_number(base):
+    """The number an ADR's file opens with, `0005-x.md` and `ADR-0005-x.md` alike, or None."""
+    m = re.match(r"(?:ADR-)?0*(\d+)(?=\D|$)", base, re.I)
+    return int(m.group(1)) if m else None
+
+
+def _loose(name):
+    """A name as it is compared once no artifact is called just that: in capitals, no number with a zero before it."""
+    return re.sub(r"(?<![^-])0+(?=\d)", "", name).upper()
+
+
+def artifact_finder(arch, arch_ref):
+    """find(word, target): the artifacts, (id, path), of the architecture repository a link may name, by its first word or by
+    where it leads. The word is one's id or its file's stem, with more behind it or not; else its number, however that is
+    written. Where both say something, only what both say counts, if there is such a one. One that no Markdown file holds is
+    known by its id in the catalog, with no path."""
     sha = H.resolve(arch, arch_ref)
-    names = {}
+    called, loosely, listed, held = {}, {}, set(), []
     for p in H.list_files(arch, sha):
         base = p.rsplit("/", 1)[-1]
         if p in CATALOGS:
-            names.update({i: i for i in CATALOG_ID_RE.findall(H.read(arch, sha, p)) if i not in names})
-        elif base.endswith(".md"):
-            aid = artifact_id(H.fm_blocks(H.split_frontmatter(H.read(arch, sha, p))[0])[1], base)
-            names.update({base[:-3]: aid, aid: aid})
-    return names
+            listed |= set(catalog_ids(H.read(arch, sha, p)))
+        elif base.endswith(".md") and base.lower() not in ("readme.md", "index.md"):
+            hit = (artifact_id(H.fm_blocks(H.split_frontmatter(H.read(arch, sha, p))[0])[1], base), p)
+            held.append(hit)
+            for name in (hit[0], base[:-3]):
+                called.setdefault(name, set()).add(hit)
+            short, number = re.match(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*?-\d+(?![^-])", base[:-3]), adr_number(base) if p.startswith(ADR_DIRS) else None
+            for name in [hit[0]] + ([short.group(0)] if short else []) + (["ADR-%d" % number] if number is not None else []):
+                loosely.setdefault(_loose(name), set()).add(hit)
+
+    def find(word, target):
+        parts = word.split("-")
+        names = ["-".join(parts[:k]) for k in range(len(parts), 1, -1)]
+        said = next((called[n] for n in names if n in called), None) or next(
+            (loosely[n] for n in map(_loose, names + (["ADR-" + parts[0]] if parts[0].isdigit() else [])) if n in loosely), set())
+        at = "/" + re.sub(r"(?i)(\.md)?$", ".md", re.split(r"[?#]", target)[0], count=1)
+        base = at.rsplit("/", 1)[-1]
+        leads = {h for h in held if at.endswith("/" + h[1])} or {h for h in held if h[1].rsplit("/", 1)[-1] == base and re.search(r"\d", base)}
+        return sorted(said & leads or said | leads) or [(n, None) for n in names if n in listed][:1]
+    return find
 
 
-def _artifact(word, recs, names):
-    """The id a link names by <word>, or None where <names>, the architecture repository's, does not hold it."""
-    if word in recs or RECORD_ID_FULL.match(word):
-        return word
-    return names.get(word) if names is not None else re.sub(r"^([A-Z]+-\d+)-.*$", r"\1", word)
-
-
-def _note(aid, entry, recs, own, elsewhere, artifacts):
-    if aid in recs:
-        if entry["folder"] != own[aid]:
-            elsewhere[aid].append(entry)
-    elif not RECORD_ID_FULL.match(aid):
-        artifacts.setdefault(aid, []).append(entry)
+def _note(aid, entry, own, elsewhere):
+    if aid in own and entry["folder"] != own[aid]:
+        elsewhere[aid].append(entry)
 
 
 def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
-    names = artifact_names(arch, arch_ref) if arch else None
+    find = artifact_finder(arch, arch_ref) if arch else None
     sha = H.resolve(root, ref)
     files = H.list_files(root, sha)
     recs = load_records(root, sha, files)
     own = {rid: folder_of(r["source"], layout) for rid, r in recs.items()}
     cited = {rid: set() for rid in recs}
     elsewhere = {rid: [] for rid in recs}
-    artifacts = {}
+    artifacts, problems = {}, []
+
+    def note(links, entry):
+        """What the links of one line name: a record of the team, or an artifact, each once."""
+        seen = set()
+        for word, target in links:
+            if word in recs or RECORD_ID_FULL.match(word):
+                seen.add((word, None, True))
+                continue
+            hits = find(word, target) if find else [(re.sub(r"^([A-Z]+-\d+)-.*$", r"\1", word), None)]
+            if len(hits) > 1:
+                problems.append(H.problem("ambiguous-reference", entry["file"], entry["line"], "`%s` may name %s: it is counted for none of them" % (word, " or ".join(p for _, p in hits))))
+            seen.update((i, p, False) for i, p in hits if len(hits) == 1)
+        for i, p, ours in sorted(seen, key=str):
+            if ours:
+                _note(i, entry, own, elsewhere)
+            else:
+                artifacts.setdefault((i, p), []).append(entry)
     for p in sorted(files):
         if not p.endswith(".md") or p.startswith(H.KB + "/") or p.startswith(SECURITY) or H.excluded(p):
             continue
@@ -203,15 +244,11 @@ def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
                 if rid in recs and here and here != own[rid]:
                     cited[rid].add(here)
             m = DEVIATION_RE.match(ln)
-            aid = _artifact(m.group(1), recs, names) if m else None
-            if aid:
-                _note(aid, {"file": p, "line": i, "kind": "design-deviation", "folder": here},
-                      recs, own, elsewhere, artifacts)
+            if m:
+                note([m.groups()], {"file": p, "line": i, "kind": "design-deviation", "folder": here})
         if is_ard(p, layout):
             for i, ln in open_questions(lines):
-                for aid in sorted({_artifact(w, recs, names) for w in ART_LINK_RE.findall(ln)} - {None}):
-                    _note(aid, {"file": p, "line": i, "kind": "ard-open-question", "folder": here},
-                          recs, own, elsewhere, artifacts)
+                note(ART_LINK_RE.findall(ln), {"file": p, "line": i, "kind": "ard-open-question", "folder": here})
     records = []
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
@@ -226,9 +263,9 @@ def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
                                          if o["superseded_by"] == rid and o["group"] != r["group"]), key=H.natural),
             "promotion": r["promotion"], "promoted_to": r["promoted_to"], "promotion_note": r["promotion_note"],
             "candidate": candidate})
-    arts = [{"id": a, "friction": e, "folders": sorted({x["folder"] for x in e if x["folder"]})}
-            for a, e in sorted(artifacts.items(), key=lambda kv: H.natural(kv[0]))]
-    return {"sha": sha, "layout": layout, "records": records, "artifacts": arts,
+    arts = [{"id": a, "path": at, "friction": e, "folders": sorted({x["folder"] for x in e if x["folder"]})}
+            for (a, at), e in sorted(artifacts.items(), key=lambda kv: (H.natural(kv[0][0]), kv[0][1] or ""))]
+    return {"sha": sha, "layout": layout, "records": records, "artifacts": arts, "problems": problems,
             "candidates": sum(1 for r in records if r["candidate"])}
 
 
@@ -392,8 +429,10 @@ def mark(root, plan_path, check=False):
         if not RECORD_ID_FULL.fullmatch(rid):
             raise Abort("%r is not a record id" % rid)
         path = os.path.join(root, DECISIONS + rid + ".md")
-        if not os.path.realpath(path).startswith(base + os.sep) or not os.path.isfile(path):
+        if not os.path.isfile(path):
             raise Abort("no record %s in the working tree" % rid)
+        if not os.path.realpath(path).startswith(base + os.sep):
+            raise Abort("%s is reached through a link, and nothing is written through one" % rid)
         if keys is not None:
             check_keys(rid, keys)
         with open(path, encoding="utf-8", newline="") as fh:
@@ -436,7 +475,7 @@ def selftest():
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(body)
         git(tmp, "add", "-A")
-        git(tmp, "commit", "-q", "-m", message)
+        git(tmp, "commit", "-q", "--allow-empty", "-m", message)
 
     def snapshot(tmp, message):
         git(tmp, "add", "-A")
@@ -721,7 +760,9 @@ def selftest():
             ("what is listed under a ticked entry goes with it, save one with a box of its own", "- [x] A\n  - B\n  - [ ] C\n    - D\n- E\n", ["C", "D", "E"]),
             ("a link called x is no tick", "- [x](https://example.invalid) A\n", ["A"]),
             ("a # in a code block ends no section", "- [ ] A\n\n  ```sh\n# a comment\n  ```\n\n- [ ] B\n", ["A", "B"]),
-            ("one left open hides nothing", "- [ ] A\n\n```sh\n# a comment\n\n- [ ] B\n", ["A", "B"])):
+            ("one left open hides nothing", "- [ ] A\n\n```sh\n# a comment\n\n- [ ] B\n", ["A", "B"]),
+            ("nor does a # in a comment", "- [ ] A\n\n<!-- was:\n# old\n-->\n\n- [ ] B\n", ["A", "B"]),
+            ("an entry that is commented out, or a sample in a block, is none", "- [ ] A\n<!--\n- [ ] B\n-->\n\n```md\n- [ ] C\n```\n\n- [ ] D <!-- so far -->\n", ["A", "D"])):
         got = [ln.rstrip()[-1] for _, ln in open_questions(("# T\n\n- Z\n\n## Open questions\n\n%s\n## Deferred\n\n- Z\n" % lines).split("\n"))]
         check(got == want, "%s: %s" % (what, got))
     with tempfile.TemporaryDirectory() as tmp:
@@ -747,6 +788,36 @@ def selftest():
               "without it, an id is read off the link, a slug behind it left out: %s" % arts)
         check(cli("--specs", tmp, "--ref", "HEAD", "--signals", "--arch", arch).returncode == 2, "--signals takes --arch and --arch-ref together")
 
+        # ---- an ADR is named by its id, its file or its number, in the words of a link or by where it leads; two are neither
+        def named(files, links):
+            for old in os.listdir(os.path.join(arch, "docs", "adr")):
+                os.remove(os.path.join(arch, "docs", "adr", old))
+            commit(arch, {"docs/adr/" + name: body for name, body in files.items()}, "adrs")
+            commit(tmp, {billing + "ACME-7_ARD.md": ard("Billing", [ad(1, "Billing ledger")], open_questions="".join("- [ ] Departs from [%s](%s)\n" % x for x in links)),
+                         search + "design.md": "".join("- Architecture deviation: [%s](%s) — why\n" % x for x in links)}, "links")
+            s = signals(tmp, "HEAD", arch=arch, arch_ref="HEAD")
+            return {(a["id"], a["path"]): (len(a["folders"]), len(a["friction"])) for a in s["artifacts"]}, [p["detail"] for p in s["problems"]]
+        plain, at = "# Use Postgres\n", "https://example.invalid/blob/main/docs/adr/"
+        for name, word, aid in (("0007-use-postgres.md", "ADR-0007 Use Postgres", "0007-use-postgres"), ("0007-use-postgres.md", "ADR-7 Use Postgres", "0007-use-postgres"),
+                                ("adr-0007-use-postgres.md", "ADR-0007 Use Postgres", "adr-0007"), ("ADR-0007-use-postgres.md", "ADR-7 Use Postgres", "ADR-0007"),
+                                ("ADR-0007-use-v1.2-api.md", "ADR-0007-use-v1.2-api", "ADR-0007"), ("ADR-0007-use-postgres.md", "ADR-0007-use-mysql Use MySQL", "ADR-0007")):
+            for target in (at + name, "https://example.invalid/wiki/7", at + name + "#decision"):
+                got = named({name: plain, "README.md": "---\nid: ADR-0007\n---\n# Decisions\n"}, [(word, target)])
+                check(got == ({(aid, "docs/adr/" + name): (2, 2)}, []), "[%s](%s) is %s: %s" % (word, target, name, got))
+        twins = {"ADR-0002-queues.md": "---\nid: ADR-0002\n---\n# Queues\n", "ADR-0002-cursors.md": "---\nid: ADR-0002\n---\n# Cursors\n"}
+        got = named(twins, [("ADR-0002 Queues", "https://example.invalid/wiki/2")])
+        check(got[0] == {} and len(got[1]) == 2 and "docs/adr/ADR-0002-cursors.md" in got[1][0] and "docs/adr/ADR-0002-queues.md" in got[1][0],
+              "a number two ADRs have is a problem, and counts for neither: %s" % (got,))
+        got = named(twins, [("ADR-0002 Queues", at + "ADR-0002-queues.md")])
+        check(got == ({("ADR-0002", "docs/adr/ADR-0002-queues.md"): (2, 2)}, []), "where the link leads tells two apart: %s" % (got,))
+        got = named({"0007-a.md": plain, "0008-b.md": plain}, [("ADR-0007 A", at + "0008-b.md")])
+        check(got[0] == {} and len(got[1]) == 2, "a link that says one ADR and leads to another is a problem, and counts for neither: %s" % (got,))
+        got = named({"ADR-0007-a.md": plain, "0007-b.md": plain}, [("ADR-0007 A", "https://example.invalid/wiki/7")])
+        check(got == ({("ADR-0007", "docs/adr/ADR-0007-a.md"): (2, 2)}, []), "one that is called just that comes before one that shares its number: %s" % (got,))
+        for body, want in (('artifacts:\n  - id: "Data Radar"   # ours\n  - {type: radar, id: platform/radar, path: x}\n  - id:\n    type: x\n', ["Data Radar", "platform/radar"]),
+                           ('{"artifacts": [{"id": "REF.1.2", "path": "x"}, {"path": "y", "id": "RADAR"}]}', ["REF.1.2", "RADAR"]), ("- id: 'Größe-1'\n- id: ADR-0001\r\n", ["Größe-1", "ADR-0001"])):
+            check(catalog_ids(body) == want, "the ids of a catalog, whole: %s" % catalog_ids(body))
+
         # ---- the name on an Origin line is the whole of the repository's
         for n, (line, name, found) in enumerate((("My Specs", "My Specs", True), ("My Specs.", "My Specs", True), ("My Specs; ACME-55-AD9", "My Specs", True), ("specs ACME-55-AD9 mirror", "specs", True),
                                                  ("specs.github", "specs", False), ("specs.github", "specs.github", True), ("specs-old", "specs", False), ("My Specsheet", "My Specs", False))):
@@ -760,7 +831,9 @@ def selftest():
         os.symlink(outside, os.path.join(tmp, H.KB))
         before = text(os.path.join(outside, "decisions", "ACME-7-AD1.md"))
         r = run_mark(tmp, {"ACME-7-AD1": {"promotion": "declined", "promotion_note": "x"}})
-        check(r.returncode == 2 and text(os.path.join(outside, "decisions", "ACME-7-AD1.md")) == before, "--mark through a link: %r" % ((r.returncode, r.stdout),))
+        check(r.returncode == 2 and b"through a link" in r.stderr and text(os.path.join(outside, "decisions", "ACME-7-AD1.md")) == before, "--mark through a link: %r" % ((r.returncode, r.stdout, r.stderr),))
+        r = run_mark(tmp, {"ACME-7-AD99": {"promotion": "declined", "promotion_note": "x"}})
+        check(r.returncode == 2 and b"no record ACME-7-AD99" in r.stderr, "--mark on no record: %r" % r.stderr)
 
     # ---- the prd layout ----------------------------------------------------------------
     with tempfile.TemporaryDirectory() as tmp:

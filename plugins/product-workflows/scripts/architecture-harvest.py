@@ -30,6 +30,7 @@ error). --selftest builds its fixtures in temporary repositories at run time.
 """
 
 import argparse
+import collections
 import contextlib
 import functools
 import importlib.util
@@ -62,10 +63,9 @@ HEADING_RE = re.compile(r"^###\s+\[AD[#-](\d+)\]:\s*(.*?)\s*$")
 HEADING_ANY_RE = re.compile(r"^###\s+\[AD")
 HEADING_NOCOLON_RE = re.compile(r"^###\s+\[AD[#-]\d+\](?!:)")
 HEADING_NOBRACKET_RE = re.compile(r"^###\s+AD[#-]\d+")
-SECTION_RE = re.compile(r"^##\s+(?:\d+\.\s*)?Architecture decisions\s*$", re.I)
-TOP_HEADING_RE = re.compile(r"^#{1,2}\s")
+HEAD_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*$")
 FENCE_RE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$")
-OPEN_FENCE = "a code block opened here is never closed: what follows it, down to the next decision or section, is read as code"
+SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and no text
 # the sections of an ARD, the ard-format reference's
 ARD_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inherited invariants", "Inherited threats", "Cross-repo / component approach", "Contracts", "Stack & invariants",
                 "Edge cases & risks", "Open questions", "Deferred")
@@ -405,11 +405,17 @@ def discover_prd(root, sha, files, present):
 # --- parsing -----------------------------------------------------------------------------
 
 def parse_fields(body):
-    fields = {"Supersedes": []}
-    found = list(LABEL_RE.finditer(body))
+    """The fields of a decision, each as it is written, but for a comment before or behind it; a label in a code block or a
+    comment is none."""
+    fields, lines = {"Supersedes": []}, body.split("\n")
+    o = outline(lines)
+    found = list(LABEL_RE.finditer("\n".join(o.bare)))
+    shown = "\n".join(ln if i in o.code else o.bare[i] for i, ln in enumerate(lines))
     for i, m in enumerate(found):
         end = found[i + 1].start() if i + 1 < len(found) else len(body)
-        value = re.sub(r"\s*·\s*$", "", body[m.end():end].strip()).strip()
+        text = shown[m.end():end]
+        at = m.end() + len(text) - len(text.lstrip())
+        value = re.sub(r"\s*·\s*$", "", body[at:at + len(text.strip())]).strip()
         value = re.sub(r"\n\s*[-*+]$", "", value).strip()  # the next field's bullet marker, in bullet-form fields
         if m.group(1) == "Supersedes":
             fields["Supersedes"].append(value)
@@ -434,7 +440,7 @@ def validate(n, f):
 def heading(text):
     """A heading's name as it is compared: no number before it, no emphasis, no words in brackets after it, `&` and `and`
     one word, no spaces round a `/`, and in lower case."""
-    text = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", re.sub(r"[*_`]", "", text.strip().strip("#").strip()))
+    text = re.sub(r"^\d+(?:\.\d+)*(?:[.)]\s*|\s+)", "", re.sub(r"[*_`]", "", text.strip().strip("#").strip()))
     text = re.sub(r"\s*\([^)]*\)\s*$", "", text).rstrip(": ")
     return " ".join(re.sub(r"\s*/\s*", "/", re.sub(r"\s*&\s*", " and ", text)).lower().split())
 
@@ -446,26 +452,123 @@ def fence(line):
     return re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(m.group(1)[0]), len(m.group(1)))) if m and not (m.group(1)[0] == "`" and "`" in m.group(2)) else None
 
 
-def fenced(lines):
-    """(the indexes of an ARD's lines that stand in a code block, where a `#` starts no heading; those of the lines that open
-    one never closed). A block ends before the next decision and before the next of the ARD's own sections: one that would
-    run over it was left open, and must not take in what stands below."""
-    names, code, left, i = {heading(s) for s in ARD_SECTIONS}, set(), [], 0
-    while i < len(lines):
-        close = fence(lines[i])
-        i += 1
-        if not close:
-            continue
-        at = i
-        while i < len(lines) and not close.match(lines[i]) and not (
-                HEADING_ANY_RE.match(lines[i]) or HEADING_NOBRACKET_RE.match(lines[i]) or lines[i].startswith("## ") and heading(lines[i]) in names):
-            i += 1
-        if i < len(lines) and close.match(lines[i]):
-            i += 1
+def _comments(line, inside=False):
+    """([(from, to)] of the comments on a line, whether the last runs on past it), read from <inside> one or not. A `<!--`
+    in an inline code span opens none."""
+    spans, at = [], 0
+    while True:
+        if not inside:
+            rest = line[at:]
+            quoted_ = [m.span() for m in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", rest)]
+            start = next((m.start() for m in re.finditer("<!--", rest) if not any(a <= m.start() < b for a, b in quoted_)), None)
+            if start is None:
+                return spans, False
+            at += start
+        end = line.find("-->", at)
+        spans.append((at, len(line) if end < 0 else end + 3))
+        if end < 0:
+            return spans, True
+        at, inside = end + 3, False
+
+
+def _head(line):
+    """The heading a line is where it stands outside every block and comment, `## Contracts`, or None: up to three spaces before
+    it, a comment on it left out."""
+    if not HEAD_RE.match(line):
+        return None
+    for a, b in reversed(_comments(line)[0]):
+        line = line[:a] + line[b:]
+    m = HEAD_RE.match(line)
+    return "%s %s" % m.groups() if m else None
+
+
+def _own(head, names):
+    """Whether a heading is a decision's, however its number is written, or a section's of <names>."""
+    return bool(HEADING_ANY_RE.match(head) or HEADING_NOBRACKET_RE.match(head)) or head.startswith("## ") and heading(head) in names
+
+
+def _end(lines, i):
+    """(what line <i> opens, "code block" or "comment", the index of the line that closes it), either None."""
+    close = fence(lines[i])
+    if close:
+        return "code block", next((k for k in range(i + 1, len(lines)) if close.match(lines[k])), None)
+    on = _comments(lines[i])[1]
+    for k in range(i + 1, len(lines)) if on else ():
+        if not _comments(lines[k], True)[1]:
+            return "comment", k
+    return ("comment", None) if on else (None, None)
+
+
+def _claimed(lines, i, what, end):
+    """Whether what closes at <end> was opened below <i>, which was then left open: another fence there that the same line
+    closes, or another `<!--`, which no comment holds."""
+    if what == "comment":
+        inside = [lines[i][_comments(lines[i])[0][-1][0] + 4:]] + [ln.split("-->", 1)[0] for ln in lines[i + 1:end + 1]]
+        return any("<!--" in ln for ln in inside)
+    k = i + 1
+    while k < end:
+        close = fence(lines[k])
+        k = next((n + 1 for n in range(k + 1, len(lines)) if close.match(lines[n])), k + 1) if close else k + 1
+        if close and k == end + 1:
+            return True
+    return False
+
+
+Outline = collections.namedtuple("Outline", "lines bare code heads open held")
+
+
+def outline(lines):
+    """What of a Markdown file stands in a code block or a comment, and its headings: the one reading of every script here that
+    reads an ARD. A line is a heading only outside both.
+    lines: each line with its comments taken out, SKIP for one that held nothing else. bare: each at its full length, with
+    blanks for a block and a comment. code: the indexes of the lines of a block, but for an opening one on a list item's own
+    line. heads: {index: heading}. open: (index, what) of each block and comment left open. held: (index, index of the line
+    that opens it, what, heading) of each heading of the ARD's own that is none, since it stands in a block, or, a decision's,
+    in a comment.
+    A block or a comment that would run over a heading of the ARD's own either holds it or was left open above it, and the
+    file does not say which. It was left open where nothing closes it, or where what does belongs to a later one; otherwise
+    that reading is taken which leaves fewer open, and, of two as good, the one that reads the heading. One left open reaches
+    to that heading, and opens nothing but that: a `#` in it starts no heading, and the rest is text."""
+    n, names = len(lines), {heading(s) for s in ARD_SECTIONS + ("Decision", "Decision Outcome")}
+    own = {i: h for i, h in ((i, _head(ln)) for i, ln in enumerate(lines)) if h and _own(h, names)}
+    ends, cost, stop = {}, [0] * (n + 1), [n] * (n + 1)  # read from the last line up: how many are left open from each line on
+    for i in range(n - 1, -1, -1):
+        what, end = _end(lines, i)
+        cost[i] = cost[i + 1]
+        if what:
+            if end is not None and end >= stop[i + 1] and (_claimed(lines, i, what, end) or cost[end + 1] > cost[stop[i + 1]]):
+                end = None
+            ends[i] = (what, end)
+            cost[i] = cost[end + 1] if end is not None else 1 + cost[stop[i + 1]]
+        stop[i] = i if i in own else stop[i + 1]
+    out, bare, code, heads, left, held = list(lines), list(lines), set(), {}, [], []
+    i = run = 0  # run: where the one left open last reaches to
+    while i < n:
+        what, end = ends.get(i, (None, None))
+        free, last = i >= run, i
+        if what and end is not None and (free or end < run):
+            last = end
+            held += [(k, i, what, own[k]) for k in range(i + 1, end + 1) if k in own and (what == "code block" or not own[k].startswith("## "))]
+        elif what and free:
+            left.append((i, what))
+            run = stop[i + 1]
+        if what == "code block" and last > i:
+            item = 1 if re.match(r"^\s*(?:[-*+]|\d+[.)])\s", lines[i]) else 0
+            code.update(range(i + item, last + 1))
+            for k in range(i + item, last + 1):
+                bare[k] = " " * len(lines[k])
         else:
-            left.append(at - 1)
-        code.update(range(at, i))
-    return code, left
+            if free and _head(lines[i]):
+                heads[i] = _head(lines[i])
+            inside = False
+            for k in range(i, last + 1):
+                spans, inside = _comments(lines[k], inside)
+                for a, b in reversed(spans[:-1] if inside and last == i else spans):  # one left open is text
+                    out[k], bare[k] = out[k][:a] + out[k][b:], bare[k][:a] + " " * (b - a) + bare[k][b:]
+                if out[k] != lines[k]:
+                    out[k] = (out[k] if lines[k][:1].isspace() else out[k].lstrip()) if out[k].strip() else SKIP
+        i = last + 1
+    return Outline(out, bare, code, heads, left, held)
 
 
 def parse_ard(text, path):
@@ -473,43 +576,55 @@ def parse_ard(text, path):
     offset = len(text.split("\n")) - len(lines)
     _, blocks = fm_blocks(fm)
     title = fm_scalar(blocks, "title", strip_comment=False)
+    o = outline(lines)
     if not title:
-        title = next((ln[2:].strip() for ln in lines if ln.startswith("# ")), os.path.basename(path))
-    code, left = fenced(lines)
-    problems, raw, in_section, cur, found = [problem("unparseable", path, offset + 1 + n, OPEN_FENCE) for n in left], [], False, None, False
-    for i, ln in enumerate(lines, offset + 1):
-        if i - offset - 1 in code:
+        title = next((h[2:] for _, h in sorted(o.heads.items()) if h.startswith("# ")), os.path.basename(path))
+    problems, unread, vague = [], set(), False
+
+    def tell(i, detail, head=None):  # head: a decision's that is there and not read
+        nonlocal vague
+        problems.append(problem("unparseable", path, offset + 1 + i, detail))
+        m = head and re.match(r"### \[?AD[#-](\d+)", head)
+        unread.update({int(m.group(1))} if m else ())
+        vague = vague or bool(head and not m)
+
+    for i, what in o.open:
+        tell(i, "a %s opened here is not closed before the next decision or section: what stands between them is read as part of it" % what)
+    for i, at, what, h in o.held:
+        code = what == "code block"  # what is commented out is gone from the ARD, and may be on purpose
+        tell(i, "`%s` stands in the %s opened at line %d, and is not read: close the %s above it where it should be" % (h, what, offset + 1 + at, what), h if code and h.startswith("### ") else None)
+    raw, in_section, found, cur, ended, outside, sections = [], False, False, None, None, [], {heading(s) for s in ARD_SECTIONS}
+    for i, ln in enumerate(lines):
+        h = o.heads.get(i, "")
+        level = h.find(" ")
+        if not 0 < level < 4:
             if cur is not None:
                 cur["body"].append(ln)
+            elif ended and (i in o.code or o.bare[i].strip()):  # what stood below the heading was the decision's, or nobody's
+                tell(ended[0], "`%s` ends [AD#%d] here and is no heading of the ARD's own: what stands below it, to the next decision or section, is not read" % ended[1:])
+                ended = None
             continue
-        if TOP_HEADING_RE.match(ln):
-            if cur:
-                raw.append(cur)
-                cur = None
-            in_section = bool(SECTION_RE.match(ln))
+        was, cur = cur, None
+        if level < 3:
+            in_section = level == 2 and heading(h) == "architecture decisions"
             found = found or in_section
-            continue
-        if not in_section:
-            continue
-        if ln.startswith("### "):
-            if cur:
-                raw.append(cur)
-                cur = None
-            m = HEADING_RE.match(ln)
-            if m:
-                cur = {"n": int(m.group(1)), "title": m.group(2), "line": i, "body": []}
-            elif HEADING_NOCOLON_RE.match(ln):
-                problems.append(problem("unparseable", path, i, "a decision heading with no colon after its number — write `### [AD#N]: <title>`"))
-            elif HEADING_NOBRACKET_RE.match(ln):
-                problems.append(problem("unparseable", path, i, "a decision heading without brackets — write `### [AD#N]: <title>`"))
-            elif HEADING_ANY_RE.match(ln):
-                problems.append(problem("unparseable", path, i, "a decision heading with no number"))
-            continue
-        if cur is not None:
-            cur["body"].append(ln)
-    if cur:
-        raw.append(cur)
+        elif _own(h, ()) and not in_section:
+            outside.append((i, h))
+        elif HEADING_RE.match(h):
+            m = HEADING_RE.match(h)
+            cur = {"n": int(m.group(1)), "title": m.group(2), "line": offset + 1 + i, "body": []}
+            raw.append(cur)
+        elif HEADING_NOCOLON_RE.match(h):
+            tell(i, "a decision heading with no colon after its number — write `### [AD#N]: <title>`", h)
+        elif HEADING_NOBRACKET_RE.match(h):
+            tell(i, "a decision heading without brackets — write `### [AD#N]: <title>`", h)
+        elif HEADING_ANY_RE.match(h):
+            tell(i, "a decision heading with no number", h)
+        ended = None if _own(h, sections) else (i, h, was["n"]) if was else ended
+    for i, h in outside if found else ():
+        tell(i, "`%s` stands outside `## Architecture decisions`, and is not read" % h, h)
     if not found:
+        vague = True
         problems.append(problem("unparseable", path, 0, "no `## Architecture decisions` section"))
     counts = {}
     for d in raw:
@@ -520,6 +635,7 @@ def parse_ard(text, path):
             if d["n"] in seen:
                 problems.append(problem("unparseable", path, d["line"], "[AD#%d] appears twice in this ARD" % d["n"]))
             seen.add(d["n"])
+            unread.add(d["n"])
             continue
         f = parse_fields("\n".join(d["body"]))
         bad = validate(d["n"], f)
@@ -529,10 +645,11 @@ def parse_ard(text, path):
                 bad = "[AD#%d]'s **Superseded by:** names [AD#%d], which this ARD does not hold" % (d["n"], m_)
         if bad:
             problems.append(problem("unparseable", path, d["line"], bad))
+            unread.add(d["n"])
             continue
         d["fields"] = f
         decisions.append(d)
-    return {"title": title, "blocks": blocks, "decisions": decisions, "numbers": {d["n"] for d in raw}}, problems
+    return {"title": title, "blocks": blocks, "decisions": decisions, "numbers": {d["n"] for d in raw}, "unread": unread, "vague": vague}, sorted(problems, key=lambda p: p["line"])
 
 
 # --- rendering ---------------------------------------------------------------------------
@@ -625,6 +742,12 @@ def resolve_citation(n, entry, group_ard, parsed):
         if len(hits) > 1:
             return None, True
     return (group_ard, False) if has(group_ard) else (None, False)
+
+
+def _told(rid, src, parsed, problems):
+    """Whether a problem of its ARD says already why a record's decision was not read there."""
+    info, n = parsed.get(src), re.search(r"-AD(\d+)$", rid)
+    return bool(info["vague"] or n and int(n.group(1)) in info["unread"]) if info else any(p["file"] == src for p in problems)
 
 
 def harvest(root, ref, layout="vi", write=False):
@@ -782,7 +905,7 @@ def harvest(root, ref, layout="vi", write=False):
         if src not in present:
             problems.append(problem("source-missing", decisions_dir + rid + ".md", 0,
                                     "its source %s is not on this ref; the record is kept unchanged" % src))
-        elif not any(pr["file"] == src for pr in problems):
+        elif not _told(rid, src, parsed, problems):
             problems.append(problem("decision-missing", decisions_dir + rid + ".md", 0,
                                     "its decision is no longer in %s; the record is kept unchanged" % src))
         entries.append({"id": rid, "title": fm_scalar(b, "title", strip_comment=False) or rid,
@@ -1179,14 +1302,65 @@ def selftest():
         one = next((d["fields"] for d in got["decisions"] if d["n"] == 1), {})
         check([d["n"] for d in got["decisions"]] == [1, 2, 3] and "Nothing else is added" in one.get("Rule", "") and one.get("Alternatives") == "B — lost.",
               "%s: every decision is read whole: %s" % (what, [(d["n"], d["fields"]) for d in got["decisions"]]))
-        check([p["line"] for p in bad] == lines and all(p["kind"] == "unparseable" and p["detail"] == OPEN_FENCE for p in bad),
+        check([p["line"] for p in bad] == lines and all(p["kind"] == "unparseable" and "code block opened here is not closed" in p["detail"] for p in bad),
               "%s: reported at %s: %s" % (what, lines, bad))
+
+    # a line is a heading only outside a code block and a comment, and a decision that is cut or not read is always named:
+    # (what, the ARD, the decisions read, the text of each line a problem names and words of its detail)
+    two = "**Rule:** Two holds.\n"
+    for what, text_, read_, said in (
+            ("a comment with a heading of each depth in it", shaped("<!-- was:\n# old\n## Old\n### keys\n-->"), (1, 2, 3), ()),
+            ("a comment on one line", shaped("<!-- # old --> and <!-- ## Contracts -->\n<!-- ### [AD#9]: Old -->"), (1, 2, 3), ()),
+            ("a comment that opens and ends inside a line", shaped("so <!-- was\n# old\n--> it is"), (1, 2, 3), ()),
+            ("a comment that opens where another ends", shaped("<!-- a\n# x\n--> b <!-- c\n# y\n-->"), (1, 2, 3), ()),
+            ("a fence in a comment, and a block below it", shaped("<!--\n```yaml\n-->\n\n```\n# real\n```"), (1, 2, 3), ()),
+            ("a comment in a code block", shaped("```html\n<!--\n# x\n```"), (1, 2, 3), ()),
+            ("a comment's marks in inline code", shaped("written `<!--`", second=two + "\nand `-->` ends it\n"), (1, 2, 3), ()),
+            ("a comment behind a heading", shaped("plain").replace("## Architecture decisions", "## Architecture decisions <!-- keep -->").replace("]: Two", "]: Two <!-- so\n# far -->"), (1, 2, 3), ()),
+            ("a decision commented out", shaped("plain").replace("### [AD#2]: Two\n\n" + two, "<!--\n### [AD#2]: Two\n\n" + two + "-->\n"), (1, 3), (("### [AD#2]: Two", "stands in the comment opened at line"),)),
+            ("a comment never closed", shaped("<!-- never"), (1, 2, 3), (("<!-- never", "a comment opened here is not closed"),)),
+            ("a comment left open above a whole one", shaped("<!-- never", third="**Rule:** Three holds. <!-- x -->\n"), (1, 2, 3), (("<!-- never", "a comment opened here is not closed"),)),
+            ("a closed block that holds headings of the ARD's own", shaped("```md\n### [AD#7]: Sample\n\n**Rule:** x\n\n## Contracts\n```"), (1, 2, 3),
+             (("### [AD#7]: Sample", "stands in the code block opened at line 17"), ("## Contracts", "stands in the code block opened at line 17"))),
+            ("the same, with a block left open further down", shaped("```md\n### [AD#7]: Sample\n```", third="**Rule:** Three.\n\n```sh\nls\n"), (1, 2, 3),
+             (("### [AD#7]: Sample", "stands in the code block opened at line 17"), ("```sh", "a code block opened here is not closed"))),
+            ("a longer fence round a block and a decision's heading", shaped("````md\n```yaml\na: 1\n```\n### [AD#7]: Sample\n````"), (1, 2, 3), (("### [AD#7]: Sample", "stands in the code block"),)),
+            ("a block left open above a bare one", shaped(broken, third=rule % "```\n# x\n```"), (1, 2, 3), (("```yaml", "a code block opened here is not closed"),)),
+            ("a shape with no fence round it", shaped("plain\n\n# outbox row\nid: uuid"), (1,),
+             (("# outbox row", "ends [AD#1] here"), ("### [AD#2]: Two", "stands outside"), ("### [AD#3]: Three", "stands outside"))),
+            ("a heading inside a decision", shaped("plain", second=two + "\n### An aside\n\n**Alternatives:** lost.\n"), (1, 2, 3), (("### An aside", "ends [AD#2] here"),)),
+            ("a heading that groups the decisions", shaped("plain", second=two + "\n### Storage\n"), (1, 2, 3), ()),
+            ("a decision in another section", shaped("plain").replace("None.", "### [AD#4]: Late\n\n**Rule:** x\n"), (1, 2, 3), (("### [AD#4]: Late", "stands outside"),)),
+            ("a heading one space in", shaped("plain").replace("### [AD#2]", " ### [AD#2]"), (1, 2, 3), ()),
+            ("a field's name in a block or a comment", shaped("```md\n**Alternatives:** x\n```\n<!-- **Withdrawn:** y -->"), (1, 2, 3), ()),
+            ("the section with no space behind its number, below a block left open", shaped("plain").replace("Why.", broken).replace("## Architecture", "## 3.Architecture"), (1, 2, 3),
+             (("```yaml", "a code block opened here is not closed"),)),
+            ("the same with a tab", shaped("plain").replace("Why.", broken).replace("## Architecture", "##\tArchitecture"), (1, 2, 3), (("```yaml", "a code block opened here is not closed"),))):
+        for end in ("\n", "\r\n"):
+            got, bad = parse_ard(text_.replace("\n", end), "ard.md")
+            one = next((d["fields"] for d in got["decisions"] if d["n"] == 1), {})
+            check(tuple(d["n"] for d in got["decisions"]) == read_ and (1 not in read_ or read_ == (1,) or "Nothing else is added" in one.get("Rule", "") and one.get("Alternatives") == "B — lost.")
+                  and "Withdrawn" not in one, "%s: read %s: %s" % (what, read_, [(d["n"], d["fields"]) for d in got["decisions"]]))
+            where = [(text_.split("\n")[p["line"] - 1].strip(), p["detail"]) for p in bad]
+            check(len(where) == len(said) and all(ln == a and b in why for (ln, why), (a, b) in zip(where, said)), "%s: said %s: %s" % (what, said, where))
+        two_ = next((d["title"] for d in got["decisions"] if d["n"] == 2), "Two")
+        check(two_ == "Two", "%s: a comment is no part of a title: %r" % (what, two_))
     with tempfile.TemporaryDirectory() as tmp:
         init(tmp)
         commit(tmp, {"specifications/ACME-3-x/ACME-3_ARD.md": shaped(closed)}, "a block")
         p = harvest(tmp, "HEAD", "vi", write=True)
         check(p["create"] == ["ACME-3-AD1", "ACME-3-AD2", "ACME-3-AD3"] and not p["problems"] and closed in prec_text(tmp, "ACME-3-AD1"),
               "a decision with a code block has a whole record, and those below it have theirs: %s" % p)
+        # a record whose decision is gone is said to be, whatever else its ARD is told; one that is there and not read is not
+        for what, body, gone in (("gone, a block left open above it", shaped(broken).replace("### [AD#2]: Two\n\n" + two, ""), ["ACME-3-AD2"]),
+                                 ("commented out", shaped(closed).replace("### [AD#2]: Two\n\n" + two, "<!--\n### [AD#2]: Two\n-->\n"), ["ACME-3-AD2"]),
+                                 ("moved to another section", shaped(closed).replace("### [AD#2]: Two\n\n" + two, "").replace("None.", "### [AD#2]: Two\n\n" + two), []),
+                                 ("below a heading that ends the section", shaped("plain\n\n# outbox row\nid: uuid"), []),
+                                 ("with no Rule", shaped(closed, second="Two holds.\n"), [])):
+            commit(tmp, {"specifications/ACME-3-x/ACME-3_ARD.md": body}, what)
+            p = harvest(tmp, "HEAD", "vi")
+            got = [x["file"].rsplit("/", 1)[-1][:-3] for x in p["problems"] if x["kind"] == "decision-missing"]
+            check(got == gone and p["problems"] and "ACME-3-AD2" in p["kept"], "%s: %s: %s" % (what, gone, p["problems"]))
 
     # ---- a linked architecture/ is never written through --------------------------------
     for linked in (KB, KB + "/decisions"):
