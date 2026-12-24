@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.81.1] — 2026-12-24
 
-Known defects, batch K9, with `workflows-core` 1.150.0; nothing breaks where one side lags. Not run live.
+Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one side lags. Not run live.
 
 ### Fixed
 

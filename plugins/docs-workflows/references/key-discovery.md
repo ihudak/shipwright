@@ -12,7 +12,7 @@ In Phase 3's diff-source step, or, on a `/document` run whose implementation rec
 kd=$(command mktemp) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/key-discovery.py" scan --scope head --probe \
   --key '<token>' --key '<token>' … --repo '<clone>' --repo '<clone>' … \
   --exclude '<specs repository>' --docs-root '<the documentation root>' --docs-content '<content path>' … [--docs-named] \
-  --owner-of '<clone not picked>' … > "$kd"; echo "exit=$? out=$kd"
+  --owner-of '<clone not picked>' … >| "$kd"; echo "exit=$? out=$kd"
 ```
 
 Each token is its own `--key`, single-quoted, each `'` in it written `'\''`. So is every other value of these blocks and of the `git -C` calls below: each clone, the specs repository, the documentation root, each content path and the base. A `workitem_key` that is empty, is a list or a mapping, begins with `-`, or holds whitespace or a `"` is not passed, since the script refuses the whole scan for one: that folder gives its key alone, and, save where the value is empty, the run prints `Scan tokens: <path>'s workitem_key is not one plain token, so <KEY> is that folder's one token.` Each repository the scan covers — those `implementation.md` names, resolved through the map, or, when it names none, every clone in the map, one per slug — the clone the user chose for the slug, where `/document` Phase 4 step 5 recorded one, else by Phase 4's preference (a basename ending `-repo`, then `_repo` or `_fast`, then the alphabetically last) — is its own `--repo`; every other clone the map holds goes as `--owner-of`, so every GitHub owner a clone under `$REPOS_PATH` belongs to is searched, although only the scanned clones are read.
@@ -46,6 +46,7 @@ glob    **/_snippets/**
 glob    **/mkdocs.yml
 glob    **/mkdocs.yaml
 glob    **/mkdocs.*.yml
+glob    **/mkdocs.*.yaml
 glob    **/docusaurus.config.[jt]s
 glob    **/docusaurus.config.[cm]js
 glob    **/docusaurus.config.[cm]ts
@@ -55,6 +56,7 @@ glob    **/sidebars.[cm]ts
 glob    **/.vitepress/config.*
 glob    **/_category_.json
 glob    **/_category_.yml
+glob    **/_category_.yaml
 glob    **/antora.yml
 glob    **/nav.adoc
 glob    **/.pages

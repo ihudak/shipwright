@@ -271,7 +271,12 @@ example:
 7 files reached (source + 6): markdown by depth — depth 1: 3, depth 2: 1; images: 1; unresolved: 1; other: 1.
 ```
 
-Where it reached past any of them, **print the counts line all the same** — the Final report reports
+**Where an unresolved link is a picture's** (`linked-sources.md` §4) — one a conversion never wrote out,
+one embedded in the text, one on the web — print one line beneath the counts line, asking nothing, each
+picture by its `target` and the file that links it, ten at most, then `and <m> more`:
+`Pictures in no file this run can read: <target> (in <file>), … — nothing they show reaches the idea. Say in the interview what one that matters shows, or stop here, write it out as an image file, link it, and run this command again.`
+
+Where the walk reached past any of those three bounds, **print the counts line all the same** — the Final report reports
 the walk in both branches, and this is where it comes from — then find the set that is past a bound:
 the union of every markdown file deeper than 2 (the depth bound is on pages, never on images), the
 markdown files after the twelfth in the walk's order (the source counted first — so this ordering
@@ -907,7 +912,7 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 
 Report: the `idea.md` path + `status` (refined / draft with N open clarifications); the source type, or that a *Refine* had no new source, and
 `sources`; the count of `[NEEDS CLARIFICATION]` items and Assumptions; the source-stated scope boundaries (`stated_scope`) and any the grill reversed, with the user's reason; any source-detection correction
-or broken links; **what the source read cost and what it left** — Phase 1.5's walk (how many files
+or broken links; every picture Phase 1.5 found in no file it could read, those past its line's ten included; **what the source read cost and what it left** — Phase 1.5's walk (how many files
 it reached, at which depths, and the operator's answer where one was asked), every
 `wikilinks_not_followed` entry with its `excluded` reason, how many linked images were transcribed,
 every image left with `read: false` and why, and beside them the `notes` Phase 2 collected from

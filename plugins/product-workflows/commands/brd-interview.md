@@ -1738,7 +1738,7 @@ that as a test that did not pass.
   prerequisite ships re-grounds the second as `will-change` again — the ground as it stood, which
   confirms. The pass after it ships writes that successor `current`, a horizon the finding did not
   carry, so the record is reopened then: the move from `will-change` to `current` is the
-  prerequisite's shipping, or its customer's dropping what it would have built, and the premise the record was decided on has changed. **The test is the
+  prerequisite's shipping, or its customer's or the delivery side's dropping what it would have built, and the premise the record was decided on has changed. **The test is the
   same for a `[VD#n]` and a `[CD#n]`**, and
   it reads the grounding files alone: `prior_verdict` is the verdict the finding carried when it was
   superseded, which the superseding run writes into the block (`workflows-core:grounding-format` §2),
@@ -4053,6 +4053,13 @@ record, whichever round that is:
   `- **Blocked-on:** <round>/<position>, …` (`decision-register-format.md` §9), which *Resolve the
   round* reads (*A deferred `[V]` whose wait is over*) and `/product-workflows:brd-package`'s rounds
   gate reads too.
+
+**A `[V]` of the worked round that would be left with no state** — the run had no registry, or lost it,
+before the question was put, or the question is in the skip set, and its record on file gives it no
+state either — is written `- **State:** deferred — no answer recorded: <the run had no question registry |
+the question registry refused it twice>`, with no `- **Blocked-on:**` line. So the next run that works
+the round puts it, and `/product-workflows:brd-package`'s rounds gate names it. The registry holds no
+such deferral, so an account that counts the question counts it `open`.
 
 **Every held `[C]` an answer reached** (*Hold every `[C]`*, *A held `[C]` an answer reaches*) gets
 the lines that section fixes, at its own address in its own round's record, whichever round that

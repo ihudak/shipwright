@@ -5,14 +5,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.113.1] — 2026-12-24
+## [3.114.1] — 2026-12-24
 
-Known defects, batch K9, with `workflows-core` 1.150.0; nothing breaks where one side lags. Not run live.
+Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one side lags. Not run live.
 
 ### Fixed
 
 - **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.
 - `/specify` and `/brd-proposal`: the free name their stop gives for a rescue branch is one `origin` does not hold either.
+
+## [3.114.0] — 2026-12-24
+
+Install with `workflows-core` 1.150.0, **on every machine that harvests one specs repository**. Small known defects, most of them on the way from a customer's document to a PRD. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories.
+
+### Changed
+
+- **`/brd-package` asks you about a section sign in your customer's own words**, as in a requirement that cites a law by its section, where a finding quotes it. It stopped before, and nothing could be done about it. In a sentence of the package's own it still stops.
+- **`/create-prd` tells you when a finished PRD stands beside a half-written one.** It asks `origin` for its branches and names each other unmerged `prd/` branch that holds one; it then recommends no answer. If the half was committed over a finished PRD, *Start again* archives both and keeps the finished one's requirement ids. To use the PRD on the other branch, cancel, move the draft out of the folder, then merge that branch.
+- `/brd-intake --sort-existing` asks before it writes over seed files, also where the inventory holds no requirement yet.
+- `/idea` names the pictures your source refers to and no file holds, before the interview.
+
+### Fixed
+
+- **A path with a space, typed without quotes, is named as the problem** by `/brd-intake`, `/create-prd` and `/brd-reconcile`. They spoke of the key before.
+- **The next `/prd-ground` of a slice takes back a `will-change` mark** set by a decision on a requirement that your team has since rejected or put off, in the prerequisite or in the document it was cut from.
+- `/brd-interview` records a question it could not put as deferred, so the next run puts it and `/brd-package` names it.
+- After a customer's second refusal of one decision, `/brd-reconcile` says how to go on without their agreement.
+- `/create-prd`, on a slice of a customer's document, searches your documentation by the slice's requirements, not only by its decisions.
+- `/prd-ground --no-design` names the design findings that still answer a requirement's old wording.
+- `/brd-split` names the documents that cite a slice it offers to remove, also in a specs folder without git. It also renews a slice's note on repeated requirements when only the parent's changed.
+- `/harvest-decisions` no longer counts a departure quoted in a code block or a comment. **The first harvest after the update rewrites one line of `architecture/README.md`**; an older release on another machine writes the old line back.
 
 ## [3.113.0] — 2026-12-24
 

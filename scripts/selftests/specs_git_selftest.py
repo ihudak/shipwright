@@ -35560,11 +35560,12 @@ exit 3
                 sb._inert(r.path)
                 r.git("config", "filter.up.process", "no-such -k hunter2")
                 r.write(fu, "two\n")
-                try:
-                    said = repr(read())
+                try:  # git gives up on the read, or, where its shell is dash, goes on without the filter: what a run shows of either
+                    got = read()
+                    said, met = sb.said(got) if isinstance(got, subprocess.CompletedProcess) else repr(got), True
                 except NotRun as e:
-                    said = str(e)
-                check("git status" in said and "hunter2" not in said, "leak_read: %r" % said)
+                    said, met = str(e), "git status" in str(e)
+                check(met and "hunter2" not in said, "leak_read: %r" % said)
                 r.git("config", "--unset", "filter.up.process")
                 r.git("reset", "-q", "--hard")
             os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"  # git's own switch: a repository of another user's
@@ -35751,6 +35752,8 @@ exit 3
             no_login, plain_ssh = [("credential.helper", "")], [("core.sshCommand", "ssh")]
             lint = "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n"
             commit_gpg = commit + ("-S",)
+            # one failure, two reports: git ends where the shell is bash, and goes on without the filter where it is dash (Debian, Ubuntu)
+            no_start = ("fatal: the remote end hung up unexpectedly", "error: could not read greeting from subprocess")
             SEEN = [  # (what fails, what is made ready, settings, the call, the words)
                 ("a hook that refuses", lambda: hook(r, lint), [], commit, ("lint: 3 errors", "12: a: b", "no-such-lint")),
                 ("a hook that says error:", lambda: hook(r, "echo 'error: 3 problems'\nexit 1\n"), [], commit, ("error: 3 problems",)),
@@ -35794,9 +35797,9 @@ exit 3
                 ("https, a helper that is not there", nothing, [("credential.helper", "!no-such-helper -k hunter2")], ("ls-remote", http_ + "x.git"),
                  ("credential helper", "not found", "no-such-helper", "fatal: could not read Username for")),
                 ("a filter that is not there", changed, [("filter.up.process", "git-lfs-x filter-process")], ("add", "--", "a.md"),
-                 ("filter", "not found", "git-lfs-x", "fatal: the remote end hung up unexpectedly")),
+                 ("filter", "not found", "git-lfs-x", no_start)),
                 ("a filter that cannot be run", changed, [("filter.up.process", os.path.join(bin_, "noexec") + " -k hunter2")], ("add", "--", "a.md"),
-                 ("filter", "could not be run", os.path.join(bin_, "noexec"), "fatal: the remote end hung up unexpectedly")),
+                 ("filter", "could not be run", os.path.join(bin_, "noexec"), no_start)),
                 ("a required filter", changed, [("filter.up.clean", "no-such-filter"), ("filter.up.required", "true")], ("add", "--", "a.md"),
                  ("no-such-filter", "fatal: a.md: clean filter 'up' failed")),
                 ("an ssh that is not there", nothing, [("core.sshCommand", "no-such-ssh -i \"$KEY\"")], ("ls-remote", ssh_),
@@ -35829,7 +35832,7 @@ exit 3
                         os.unlink(os.path.join(r.path, ".git", *left))
                 r.git("reset", "-q", "--hard")
                 got = sb.said(done)
-                missing = [x for x in words if x not in got]
+                missing = [x for x in words if not any(y in got for y in ((x,) if isinstance(x, str) else x))]
                 check(not missing and "hunter2" not in shown(done) and getattr(done, "ran", None) is not None, "leak_seen: %s: %r not shown in %r, of %r" % (what, missing, got, done.stderr))
             by_hand()
             calls(world("leak calls")[0])

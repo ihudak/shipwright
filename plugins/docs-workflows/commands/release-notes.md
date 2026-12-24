@@ -1150,11 +1150,14 @@ NEVER interrupts an earlier phase. Persist the run's manual-step follow-ups by
 invoking `Skill(skill: "workflows-core:reference", args: "followup-emission")` and executing its steps inline.
 
 1. **Collect** the qualifying follow-ups: the mandatory manual publish step
-   ("paste this release-notes draft wherever your release notes are published")
-   and any implementation-gap signals surfaced during the run.
+   ("paste this release-notes draft wherever your release notes are published"),
+   its line naming the draft by its place, `release-notes.md, under <version |
+   Unreleased> → <section>`, and any implementation-gap signals surfaced during the run.
 2. **Filter** them with the reference's §6 qualifying predicate.
 3. **Resolve** the write target via the §2 ladder using `key` and `source`;
-   render + place tasks and verbose notes per §1–§3; dedupe per §5. The task
+   render + place tasks and verbose notes per §1–§3; dedupe per §5, the publish
+   step's file in its stable key being that whole place: a task for another
+   version's draft, or another section's, never stands for this one's. The task
    references the draft file written in Phase 8 rather than duplicating it.
 4. **Preview + confirm** per §7 (`approve-all | Select some (you'll be prompted for the row numbers) | cancel`), then write.
 
