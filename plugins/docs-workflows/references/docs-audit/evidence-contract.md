@@ -100,7 +100,7 @@ captures:
 
 `target` is a string where the action names a location (`navigate`), and an object identifying an element otherwise — `{ label: "Add item" }` in the example. **`expect.kind` is deliberately not closed**, because what a step asserts depends on what the page shows; a driver that meets a kind it does not implement records the step `blocked` with the kind named (§5), which is the honest outcome and not a failure of the walkthrough.
 
-**`unstated`**, alone in an `expect`, says that the account a capture was composed from names nothing that followed the step's act. It is no word for a page, and a person walking the step answers `confirmed` where the act was taken.
+**`unstated`**, alone in an `expect`, stands on a last click, where the page, or the account a capture was composed from, says nothing of what follows. It is no word for a page. A person walking the step presses the control, and answers `confirmed` where it did what the page is for and `blocked` where it did not.
 
 `captures[].slot` names a placeholder the writer leaves in the page, which the image a person took fills — placed by `/docs-verify`'s walk, or by `/docs-capture` before the page is drafted. **Where that image then lives is a profile field, not a law** — `images.policy` in `references/docs-profiles/docs-profile-schema.md` — and nothing about the slot changes with it.
 
