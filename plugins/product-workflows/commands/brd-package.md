@@ -1493,11 +1493,11 @@ citable in the customer's copy, which is exactly why they are inlined:
 
 ```
 git -C "<repo>" rev-parse HEAD
-git -C "<repo>" diff --ignore-cr-at-eol --stat
+git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD
 git -C "<repo>" status --porcelain
 ```
 
-Write the block into the customer's copy with the commands alone and no trailing `#` comment: a customer pastes it into a shell, and zsh, macOS's default, treats `#` as an ordinary word unless its `interactivecomments` option is on, so a comment there reaches the command as arguments and an apostrophe in it leaves a quote open. What each command is for goes in prose beside the block, keyed to the command: `rev-parse HEAD` must print <the commit this package cites>, substituted; `diff --ignore-cr-at-eol --stat` must print nothing; and any entry `status --porcelain` prints needs a line-count comparison.
+Write the block into the customer's copy with the commands alone and no trailing `#` comment: a customer pastes it into a shell, and zsh, macOS's default, treats `#` as an ordinary word unless its `interactivecomments` option is on, so a comment there reaches the command as arguments and an apostrophe in it leaves a quote open. What each command is for goes in prose beside the block, keyed to the command: `rev-parse HEAD` must print <the commit this package cites>, substituted; `diff --ignore-cr-at-eol --stat HEAD` must print nothing; and any entry `status --porcelain` prints needs a line-count comparison, save an untracked one, marked `??`.
 
 State what each is for and what a mismatch means, and ask for the result in the review's section 1.
 At the Partial and Documents-only tiers the block is still printed, marked as unrunnable at this
