@@ -101,11 +101,12 @@ Signed in as a customer, with the catalog seeded.
 1. Open Orders and click New order.
    ![The empty order form](01-new-order.png)
 2. Click Add item, and type 2 in Quantity.
-3. Click Save.
+3. Click Save. The order shows with its number.
 ![The saved order, with its number](03-saved.png)
 ```
 
 - **Steps** are the lines opening with a number and `.` or `)` — `1.` or `1)` — at most three spaces in, then a space and some text. They are read in the order they stand in the file: a number that disagrees with its place, as when every step is written `1.`, is reported, never re-ordered. A `capture.md` with no such line, or with more than 200 of them, is refused before the consent.
+- **Close the account with what the last click showed**, as step 3 above does. Where it ends on the click, the walkthrough keeps the click and states nothing of what followed, and the question that shows you every step says so.
 - **A step runs** to the line before the next step, or to a line at the left margin that neither opens a step nor carries on the step's text directly under it. Indented lines, blank lines and nested lists inside a step are its own. A line at the left margin directly under a step's line — the image line under step 3 above — is part of that step, as Markdown reads it; a heading, a `---` rule, or any line at the left margin after a blank line ends the step.
 - **Lines before the first step** say what held before you started — signed in as whom, with what data — and the composer reads them for that. A line after a step has ended that opens no step is reported as one no step expresses.
 - **A screenshot** is referenced as `![what it shows]` followed at once by `(file-name.png)`, a title in quotes after the name allowed. The text in the brackets may not hold `[` or `]`, nor the name `(` or `)`: a reference written so is not read as one. The name must be a file in the same folder, written exactly, ending in `png`, `jpg`, `jpeg`, `gif`, `webp` or `svg` — `Shot.PNG` counts, as a `png`. The text in the brackets is what the walkthrough says the screenshot shows; where it is blank, the step's own first line is, its number and any screenshot on it set aside — so no file name and no screenshot markup reaches the walkthrough — and where that leaves nothing, as on a step whose first line holds only the screenshot, the screenshot is not taken. The screenshot follows the last walkthrough step written for its step; where no walkthrough step expresses that step — a step whose line holds nothing but the screenshot among them — it is not taken, and the steps question — the one that shows you every step before the walkthrough is written — says so. So never open a step with its screenshot alone: write the step's words on its first line, as each step above does. A name holding `/`, `..`, `?`, `#` or `:` is refused, so no reference reaches outside the folder; under object storage or a CDN, a reference may instead be the `https://` address of an image you have already uploaded.
@@ -119,7 +120,7 @@ With no `capture.md`, the folder holds the screenshots numbered in the order you
 
 ```markdown
 01. The Orders list; I click New order.
-02. The empty order form; I click Add item and type 2 in Quantity.
+02. The empty order form; I click Add item, type 2 in Quantity and click Save.
 03. The saved order, with its number.
 ```
 
