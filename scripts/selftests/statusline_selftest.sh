@@ -436,6 +436,13 @@ check "ct: without jq no account is drawn"                    '! has "👤"'
 check "ct: without jq nothing reaches stderr"                 '[ ! -e "$work/nojq/jq" ] && [ -z "$ERR" ]'
 render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq" ANTHROPIC_API_KEY=x
 check "ct: without jq a route variable still draws the account" 'has "👤 API key$" && [ -z "$ERR" ]'
+# more than a pipe holds, and SIGPIPE ignored as on GitHub's runner: whoever stops reading early is always met
+_plain="$PLAIN"; PLAIN="{\"pad\":\"$(printf '%0200000d' 0)\"}"; trap '' PIPE
+render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq"
+check "ct: without jq a long input puts nothing on stderr"    '[ -z "$ERR" ]'
+PLAIN="not json $PLAIN"; render_id s_current
+check "ct: a long input that is no JSON puts no write error on stderr" 'case "$ERR" in *"write error"*|*"Broken pipe"*) false ;; esac'
+trap - PIPE; PLAIN="$_plain"
 rm -f "$work/ran"; render_id sr_upd PATH="$work/idbin:$work/bin:$work/nojq"
 check "sr: without jq nothing runs, and nothing reaches stderr" '[ ! -e "$work/ran" ] && [ -z "$ERR" ]'
 export DEV_CONTAINER_MODE=open AI_MACHINE_NAME=leak
