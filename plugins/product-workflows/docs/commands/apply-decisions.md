@@ -35,7 +35,7 @@ flowchart TD
     handoff -.->|"merged"| ledger
 ```
 
-1. **What is waiting.** A bundled script reads both repositories on their default branches and lists each accepted ADR, each live team decision and each statement of an ARD's rule-bearing sections — *Stack & invariants*, *Contracts*, *Cross-repo / component approach*, *Edge cases & risks* — that `applied.yaml` holds no outcome for. It adds the ARDs' open architecture reviews, every place a chapter still cites a decision that has been superseded, withdrawn or turned down — by its id, its number or a link to its file — and every entry of `applied.yaml` whose decision is gone. A decision its ARD has withdrawn, replaced or reworded since the last harvest is not offered: the run names it and suggests harvesting first. It also names a heading in an ARD that it does not know, since nothing under such a heading is read, and an ADR that still says it is accepted though another has replaced it.
+1. **What is waiting.** A bundled script reads both repositories on their default branches and lists each accepted ADR, each live team decision and each statement of an ARD's rule-bearing sections — *Stack & invariants*, *Contracts*, *Cross-repo / component approach*, *Edge cases & risks* — that `applied.yaml` holds no outcome for. It adds the ARDs' open architecture reviews, every place a chapter still cites a decision that has been superseded, withdrawn or turned down — by its id, its number or a link to its file — and every entry of `applied.yaml` whose decision is gone. A decision its ARD has withdrawn, replaced or reworded since the last harvest is not offered: the run names it and suggests harvesting first. One that its ARD comments out or no longer holds is still offered, since its record stays live, and the run says so: give it **Withdrawn:** in the ARD and harvest again to retire it. It also names a heading in an ARD that it does not know, since nothing under such a heading is read, and an ADR that still says it is accepted though another has replaced it.
 2. **Plan.** `workflows-core:chapter-planner` (Opus, read-only) reads the whole repository and proposes, for each decision, the exact text to change and where, with its source — or says why nothing has to change. Where the code repositories are cloned under `$REPOS_PATH`, it also looks whether a rule is built yet, so that a chapter can say what is still missing. Decisions that concern one team alone are gathered in one row, which names each team decision in it.
 3. **Conflicts and reviews.** Where a decision breaks a standard, or an ARD asks to depart from one, you decide: change the standard, add an exception with its reason and its end, or refuse. Against an accepted ADR, you can ask for one that supersedes it: the decision then waits, and comes back to you once that ADR is accepted, or once it is turned down; against the radar, you can move a technology to another ring, add it, or refuse it.
 4. **Approve.** You answer the list by number: apply, change, not needed with a reason, or nothing at all, which leaves the row for the next run. Then you see every edit in full, with the text it takes out where it takes any, and the branch it will go on, before **Go ahead**.
@@ -46,12 +46,12 @@ flowchart TD
 
 ## What it needs
 
-- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Its checkout must be clean, on its default branch and level with origin. A completed run returns it to that branch.
+- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and level with origin. A completed run returns it to that branch.
 - **`$SPECS_PATH`**, read on its default branch. With no team knowledge base there, the run works from the ADRs and from the ARDs' statements and reviews, and names the ARD decisions it leaves out.
 - **`python3`** — what is waiting is found by the bundled script `scripts/architecture-apply.py`. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
 - **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it. The run's other git calls are plain ones.
 - **`$REPOS_PATH`** (optional): code clones, to tell what is built from what is not.
-- **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself.
+- **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch, for you to merge.
 
 ## What it produces
 
@@ -65,7 +65,7 @@ It writes nothing in the specs repository but the session's own feedback.
 ## Gates
 
 Each of these stops the run before anything is written:
-- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, which [`/init-architecture`](init-architecture.md) sets up, or one it cannot write; a dirty clone, or one off its default branch, ahead of origin or behind it, stops it too;
+- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, which [`/init-architecture`](init-architecture.md) sets up, or one it cannot write; a folder of a larger repository, a dirty clone, or one off its default branch, ahead of origin or behind it, stops it too;
 - `APPLY_NEEDS_SPECS_PATH` — `$SPECS_PATH` is unset;
 - `APPLY_LEDGER_UNREADABLE` — a line of `applied.yaml` cannot be read;
 - `APPLY_RUN_PENDING` — an earlier run's branch, here or on origin, is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;
