@@ -65,7 +65,7 @@ are never re-adjudicated here. A finding is not evidence until independently re-
 different agent (`workflows-core:grounding-format` §8), and this command
 re-derives nothing — a finding it wrote would be an unverified opinion wearing a `[CG#n]`.
 
-**Ending early.** Every stop this run takes — each `BRD_RECONCILE_*` stop, from Phase 0's (step 7a's lineage stops `BRD_RECONCILE_LINEAGE_FAILED` and `BRD_RECONCILE_UPSTREAM_STALE` among them) and contract mode's (*Contract mode*: its gate's and its walk's, `BRD_RECONCILE_CONTRACT_NONE` among them) to Phase 10's `BRD_RECONCILE_DEPENDENT_NAME` and `BRD_RECONCILE_UNSWEPT`, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0's *None of these — stop* and its *Cancel*s at steps 6a, 6b and 6c, an aborted Phase 4 walk, and an aborted contract-mode walk — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 15's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_RECONCILE_READER_CONTRACT`'s, which Phase 15's capture-at-block rule names. Where a stop or answer writes nothing, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written stays uncommitted, save the review Phase 2's handoff already committed — the contract-answer record, in contract mode: the tail commits only the bookkeeping paths. The stop message, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after a handoff's first option was recorded as its answer and before that handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. The *Cancel* of either handoff consent choice — Phase 2's, on the returned review, and Phase 13's — is not one of these: it declines that handoff, and the run goes on.
+**Ending early.** Every stop this run takes — each `BRD_RECONCILE_*` stop, from Phase 0's (step 7a's lineage stops `BRD_RECONCILE_LINEAGE_FAILED` and `BRD_RECONCILE_UPSTREAM_STALE` among them) and contract mode's (*Contract mode*: its gate's and its walk's, `BRD_RECONCILE_CONTRACT_NONE` among them) to Phase 10's `BRD_RECONCILE_DEPENDENT_NAME` and `BRD_RECONCILE_UNSWEPT`, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0's *None of these — stop* and its *Cancel*s at steps 6a, 6b and 6c, Phase 3's *Stop — keep them*, an aborted Phase 4 walk, and an aborted contract-mode walk — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 15's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_RECONCILE_READER_CONTRACT`'s, which Phase 15's capture-at-block rule names. Where a stop or answer writes nothing, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written stays uncommitted, save the review Phase 2's handoff already committed — the contract-answer record, in contract mode: the tail commits only the bookkeeping paths. **Every stop taken while the run folder is open** — from Phase 3's opening of it to Phase 5's closing — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>`. **Every re-run this run names, in a stop or a step, carries the flags of the run it takes up**, whether or not its own words spell them: for this run's own review, `@<canonical copy>` once Phase 2 has written it, with the `--sent` paths and the `--free-text` this run was given, save a flag the message says to drop; for a walk kept in the run folder, those its `summary.args` holds; and for a pass on file, another slice's among them, `--free-text` where that pass's `- **Mode:**` line reads `free-text`. Three stops do otherwise with the folder: `BRD_RECONCILE_WALK_WAITING` leaves it as it is, with no `run-stop-line`, since this run did not take it up; `BRD_RECONCILE_EMPTY_DIGEST`, which a resume would only meet again, removes the folder, which holds no answer where the digest holds no decision — `discard <folder>`, whatever it exits, then `run_folder: unavailable` — and prints no such line; and `BRD_RECONCILE_RUN_TAKEN_OVER` takes no tail at all (*Ingest the review*, *Taken over*). The stop message, the `Run folder kept:` line where one prints, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after a handoff's first option was recorded as its answer and before that handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. The *Cancel* of either handoff consent choice — Phase 2's, on the returned review, and Phase 13's — is not one of these: it declines that handoff, and the run goes on.
 
 ---
 
@@ -89,13 +89,18 @@ them is.
 3. **Confirmation runs to completion, over the whole candidate set, before the freeze phase opens.**
    The *Freeze the customer decisions* phase reads the confirmed set and nothing else, and no phase
    after it may add to that set. A candidate that never reached the operator is not a decision that
-   was skipped; it is a run that stopped, and the *Confirm every candidate* phase's gate says so.
-4. **Every candidate is put one at a time, with its verbatim quotation, and there is no bulk
-   confirmation** — save one group the review itself draws: an answer, and the answers the
+   was skipped; it is a run that stopped, and the *Confirm every candidate* phase's gate says so. An
+   answer given in an earlier session of a walk that was cut off counts only where what was shown is
+   the same, byte for byte (*Confirm every candidate*, *The walk is kept as it goes*).
+4. **Every candidate is a question of its own, with its verbatim quotation and its own answer, and
+   there is no bulk confirmation.** Up to four of them stand on one screen, and never two that bear
+   on one another (*Confirm every candidate*, *What shares a screen*) — save one group the review
+   itself draws: an answer, and the answers the
    reviewer's agent applied from it, which the customer was shown together and the operator sees
    together, each with its own quotation (*Confirm every candidate*, *An answer and the answers
    applied from it*). The picker carries no "confirm the rest" entry, and that omission is required
-   rather than merely permitted: batching is what turns a confirmation into a formality, and the
+   rather than merely permitted: one answer given for several is what turns a confirmation into a
+   formality, and the
    quotation is the entire mechanism — it is what lets a human check the agent's reading in one
    glance against the customer's own sentence.
 5. **A reason nobody gave is never supplied.** `argumentation` is mandatory
@@ -1047,7 +1052,7 @@ choices: ["Record another answer from a contract document", "That is all — fre
 `BRD_RECONCILE_CONTRACT_NONE: no contract-document answer was confirmed — nothing was frozen or written.`
 A free-text answer is normalised into one of the two, or the question is asked again — save a typed `cancel`, which aborts the walk (below). No option is marked `(Recommended)`, and the question's own text says so: whether another document answers a question still held is the operator's to know.
 
-**Aborting the walk stops the run with nothing written**, whatever it confirmed — `cancel`, typed in answer to any question of the walk, of the re-read form or of the offer of a record no pass names: at step 1 or the plain-text questions of steps 2 and 3 it is the answer; on an array it is the free-text answer, the one the arrays' normalising does not read as an option. Each of those questions says so in its own text, so the way out is in the dialog wherever it is needed. Nothing is written until the walk ends, so the confirmations are lost with the session, as *Confirm every candidate*'s *Aborting the walk* says of a review's:
+**Aborting the walk stops the run with nothing written**, whatever it confirmed — `cancel`, typed in answer to any question of the walk, of the re-read form or of the offer of a record no pass names: at step 1 or the plain-text questions of steps 2 and 3 it is the answer; on an array it is the free-text answer, the one the arrays' normalising does not read as an option. Each of those questions says so in its own text, so the way out is in the dialog wherever it is needed. Nothing is written until the walk ends, and this walk keeps no run folder, so the confirmations are lost with the session:
 `BRD_RECONCILE_CONTRACT_ABORTED: the walk was cancelled — nothing was frozen or written, and the answers confirmed in it are not kept. Re-run '/product-workflows:brd-reconcile <BRD-KEY> --contract' to record them.`
 On a `@<record>` run the stop is, in its place:
 `BRD_RECONCILE_CONTRACT_ABORTED: the walk was cancelled — nothing was frozen or written, and <record>'s entries stay in it as they were. Re-run '/product-workflows:brd-reconcile <BRD-KEY> --contract @<record>' to put them again.`
@@ -1271,7 +1276,7 @@ Dispatch `customer-review-reader` **once**, at `reader_model`:
   >   self_review: [path to the landed copy (Phase 0 step 7b) of the self-review of the package this review answers, resolved below — omitted where it cannot be determined, or where the default branch holds none]
   >   inventory:   [path to the landed copy (Phase 0 step 7b) of brd/brd-inventory.md; omitted where the default branch holds none]
   >   source:      [path to the landed copy (Phase 0 step 7b) of the customer's document the inventory's source: names; omitted where it names none, the default branch holds none, or the file cannot be read]
-  >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder, less what a later pass names as not written — the team has decided it again since: it reads decided, a Reopened paragraph of its argumentation naming that record; or none]
+  >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder that name it, as what they answer or after rejects, less what a later pass names as not written — the team has decided it again since: it reads decided, a Reopened paragraph of its argumentation naming that record; or none]
   > mode: [auto, or free-text where --free-text was given]"
 
 **Resolve the self-review of the package this review answers, before the dispatch.** An `[SR#n]` is
@@ -1358,6 +1363,51 @@ dated the package's own date counts as after it, though it may have come before.
 package stays undetermined**, no prompt says what was proposed: each held `[C]` whose round record
 carries a `- **Proposed answer:** … — follows` line is noted as one whose proposal cannot be read.
 A `--sent` run reads no prompt and notes nothing.
+
+**Open the run folder now, the last step before the dispatch.** It keeps the review as the reader read it and every answer of the walk, so that a run cut off goes on where it stopped. Execute `open-run` (`Skill(skill: "workflows-core:reference", args: "run-folder open-run")`) with `--command product-workflows.brd-reconcile`; `--key <BRD-KEY>`; `--specs "$SPECS_PATH"`; no `--workdir`, since the run works the same from any directory; and `--args '<the arguments>'` — every token of `$ARGUMENTS` as typed, run flags included, save the address Phase 0 step 1 read and a key it dropped as that address typed twice, in their order, joined by single spaces. The run carries `run_folder` from here to the end of the freeze, and `run_resumed` where it resumed (`workflows-core:run-folder` §2). Log this phase and the next as each begins, `phase <folder> 3` once the folder is open, then `phase <folder> 4`. Before it opens, a resumed run is a re-run like any other: Phase 2 finds the review's copy byte-identical and goes on from it. **Three things are this command's own**:
+
+- **The digest is kept as a file, not as a saved dispatch**: this command makes no `run-dispatch` and runs no `changed-agents`, so a plugin updated between two sessions does not read the review again.
+- **It does not run `close-run`.** *Freeze the customer decisions* closes the folder itself, once this run's pass reads `frozen`: from there the pass on file is what a re-run adopts, so no later phase reads the folder or is guarded by it.
+- **The digest is good only for what it was read from**, which `scratch/p3/read.txt` lists, one line each: the SHA-256 of the review's canonical copy, under its name, and of the self-review, the inventory and the customer's document, each where the dispatch hands it over. Those are the files the reader reads that this run never writes; what has changed in the register or the question set shows question by question (*Confirm every candidate*, *The walk is kept as it goes*).
+
+This prints that listing, an argument left out for a file the dispatch omits:
+
+```bash
+python3 -I -X utf8 -c 'import hashlib, sys
+for given in sys.argv[1:]:
+    name, _, path = given.partition("=")
+    print(name, hashlib.sha256(open(path, "rb").read()).hexdigest())' 'review <the canonical copy, by name>=<its path>' 'self-review=<its landed copy>' 'inventory=<its landed copy>' 'source=<its landed copy>'
+```
+
+**On `unfinished`, compare that folder's `scratch/p3/read.txt` with the listing as it prints now, before `open-run`'s question.** `<k>` below is how many of the entries `answers <folder> --match p4-` returns have an id of `p4-` and a number alone, and `<total>` the number of lines in its `scratch/p4/walk.md`.
+
+- **The two are the same, or the folder holds none** → `open-run`'s question, which takes this line: `It holds <k> of <total> answers of the walk over <review>. The review is not read again. Resuming goes on after them, and asks one again only where something on file that it names has changed since; to answer one again yourself, start over.` — or, where `<k>` is 0, `It holds no answer yet.` *Start over* deletes the answers, and the walk begins at its first question.
+- **They differ, or this run is given `--free-text` and the digest kept reads `mode: schema`, and `<k>` is 0** → the walk starts over and nothing is asked, since no answer is lost: print `The walk begun <summary.started> starts over: <why>.`
+- **They differ so, and `<k>` is not 0** → **no kept answer is deleted without the operator's word.** Ask in place of `open-run`'s question, the question's own text giving `<k>`, `<why>` with its way on, and `open-run`'s line on another session where `summary.other_session` is true:
+
+```
+choices: ["Start the walk over — its <k> kept answers are deleted", "Stop — keep them"]
+```
+
+No option is marked `(Recommended)`, and the question's own text says so: only the operator knows whether those answers are still wanted. A typed answer that is neither is asked again. *Stop* ends the run, that folder left as it is: `BRD_RECONCILE_WALK_WAITING: a walk over <its review> is kept, with <k> answers, and this run left it alone: <why>. <its way on>`
+
+`<why>`, and its way on, by what differs:
+- its review is another file, which stands in this slice's folder with the hash listed, and no pass on file is over it: `it is a walk over <the other review>, which is not finished` — `Finish it with '/product-workflows:brd-reconcile <BRD-KEY> @<that file's path>', then run this command again.`
+- its review is another file otherwise: `it is a walk over <the other review>, which <record> has reconciled since`, or `which no longer stands in the folder as it was read` — `Its answers can be used no more.`
+- the review's bytes: `<review> is not the file it was read from: its bytes have changed since` — `Put the file back as it was to go on with it.`
+- the self-review: `it was matched against another self-review: that file has changed on the default branch, or another package was picked` — `Where another was picked, run this command again and pick the first.`
+- the inventory, or the customer's document: `the inventory` or `the customer's document` `it was matched against has changed on the default branch` — `Its answers can be used no more.`
+- `--free-text`: `the review was read by its sections, and this run is given --free-text` — `Run this command again without --free-text to go on with it.` The other way round is no difference: a walk read with `--free-text` and taken up without it goes on as it was read.
+
+**The walk starts over** by `discard <folder>`, then `open` again, as `open-run`'s *Start over* does.
+
+**On a run that resumed, `scratch/p3/digest.md` is the reader's return, and the reader is not dispatched**, nor are the two statuses below tested; the run goes on at *Record what the digest says*. Where that file does not stand, the reader is dispatched as on a new run. **After the dispatch**, with a return whose `status` is `OK`, run `put <folder> 'scratch/p3/read.txt' --from -`, the listing above piped into it, then write the return with the Write tool to `<folder>/scratch/p3/digest.part`, since it holds the customer's words and they go into no command — whole and unchanged, save each section's `content` in schema mode, which is the review's own text and is read in the canonical copy — and then run `put <folder> 'scratch/p3/digest.md' --from '<folder>/scratch/p3/digest.part'`, so that a file cut off half-way is never read as the digest.
+
+**Taken over.** Wherever a call of the script exits 9 from here on, or a call that only reads exits 2 with `run folder no longer exists` (`workflows-core:run-folder` §2), stop at once: `BRD_RECONCILE_RUN_TAKEN_OVER: another session (<id>) took this walk over — stopping here.` `<id>` is the session the script's stderr line names; where that line says the folder was removed, or no longer exists, print `BRD_RECONCILE_RUN_TAKEN_OVER: another session started this walk over or finished it — stopping here.` instead. Before the freeze this run has written nothing but the review's copy and, on a `--sent` run, the sent material. The stop takes no tail at all: no maintenance, feedback, cost entry or `commit-artifacts`, no `emit-block`, no `Run folder kept:` line and no Final report.
+
+**Who sees the folder, and what it holds.** It lies on this machine alone, unless the directory it is kept in is shared between machines, outside every repository, readable by this user only, and nothing in it is ever committed. So a second person, or the same one on another machine, finds no walk begun and answers every question from the first; what two people share is what is committed — the review's copy, and a pass once it is frozen and its handoff merged. **It holds the customer's words where they did not lie before**: the digest and the questions quote the review, and the entries on file beside them. They go with the folder: at the end of the freeze, at *Start over*, or, for a walk nobody takes up again, 30 days after its last write, removed by the next run of any command that keeps one. To remove them sooner, delete the folder a stop names.
+
+Where `run_folder` is `unavailable`, every step that names the folder acts as it did without one: nothing is kept, and a walk cut short starts again from its first question.
 
 Supply the inputs **exactly as that agent's own Inputs contract declares them**. It refuses to run
 without `review_path`, returning `status: INPUT_MISSING`, and returns `status: REVIEW_MISSING` when
@@ -1449,15 +1499,17 @@ answer it names (*An answer and the answers applied from it*).
 
 **In contract mode this phase does not run**: *Contract mode*'s walk confirms every answer, one at a time and beside its passage, before it is recorded, and applies this phase's same-review and interrupted-pass rules as that section says; this phase's gate has nothing to count there. **Nor does its re-affirmation test**: the walk refuses a correction whose `chosen`, passage and `contract_source` are the replaced record's own, so every answer it confirms against a live record is a new answer — one that changes only where the passage came from included — and *Freeze the customer decisions* mints it.
 
-**No `[CD#n]` is written while any decision the digest returned is unconfirmed.** Present each one to
-the operator, **one at a time, never batched** — save a group of answers applied from one answer,
+**No `[CD#n]` is written while any decision the digest returned is unconfirmed.** Put each one to
+the operator as **a question of its own**, up to four on one screen (*What shares a screen*, below) —
+save a group of answers applied from one answer,
 put as *An answer and the answers applied from it* (below) sets out — with:
 
 - the statement as it would be registered, and the answer;
 - every row that gives it, each quoted **verbatim** with its section — always, in both modes; where they
   do not fit the question (`workflows-core:escalation-rules`, *A question's own text has a limit*), that
   rule's second way is taken and never its first, since one decision is one question: the rows stand whole
-  in a file of a `command mktemp -d -t brd-reconcile-rows-XXXXXX` directory, written with the Write tool
+  in a file, `<folder>/scratch/p4/<n>-rows.md` where the run folder is open, so that the question names the
+  same path in a later session, and otherwise one of a `command mktemp -d -t brd-reconcile-rows-XXXXXX` directory, written with the Write tool
   and removed after the answer, and are printed whole above the question, which gives the file's path and, for each row, its
   section and opening words, and says that they are shortened there and stand whole above it;
 - what it answers: one of the six kinds above, or `unmatched`, and, where no row of it cites that id,
@@ -1499,9 +1551,63 @@ put as *An answer and the answers applied from it* (below) sets out — with:
 - in both modes, every `conflict` flag, naming what each other decision it pulls against answers; in
   free-text mode, the agent's own `confidence`.
 
-**Say first how many there are.** Before the first question print how many decisions the walk will
-put, by what they answer, and number each one `<n> of <total>`: nothing is kept of a walk cut
-short (*Aborting the walk*, below).
+**What shares a screen.** A screen is one `AskUserQuestion` call, of one to four questions, each with its own facts, its own quotation, its own options and its own answer. The walk goes in target order (*Resolve the defects the review settled*) — the questions by round and position, so requirement by requirement as the package put them, then the assumptions, the findings, and the customer's own word on a requirement, on a position and on what is missing — with every `unmatched` answer after them, in the review's order, and a group at its root's place. Each screen takes the first decision not yet answered, then the next ones in that order, up to four in all, passing over one that stands alone, and one that bears on a decision already on the screen or on an earlier one still to be answered. A screen of fewer than four is an ordinary one, never filled with a decision that has to wait.
+
+**Two decisions bear on one another** where any of these holds, and in doubt they do:
+- they share a target, a live record or a chain (*Every target resolves to its question's live record*, below);
+- either names the other in `conflict` or `cites`, a row of either cites what the other answers, or rows of both cite one finding;
+- the *Confirm* of one reopens or replaces a record of ours, or changes what a requirement asks for or whether it is built — corrected, extended, put off, dropped, wanted again, or added as missing — and that of the other does so too on the same one, or its question asks about it, or a row of it names it.
+
+**Three stand alone on their screen**: a group; a missing requirement whose first question is whether an earlier review brought it (below), its second question then sharing a screen as any other does; and a decision whose rows do not fit its question, since they are printed whole above it.
+
+**One that waited is composed only once what it bears on is answered**, so its facts give that answer as it was taken, *Reject* and *Ask the customer* included.
+
+**An answer decides its own question and no other on the screen.** Once the call returns, take the answers one by one in the walk's order, and with each what it calls for, before the next screen: the plain-text question an option announces, then the pickers and tests below that follow a *Confirm* or a *Correct it*. Each such question opens with the number and the target of the decision it is for, `8 of 26, 1/15:`, and every question's `header` is its target (`1/15`, `[SR#2]`, `missing 1`, `unmatched`, and for a group its root's). So *Reject* or *Ask the customer* on one leaves the others as they were given; a free-text answer that lands on no option puts that one question again, on a screen of its own; and a typed `cancel` aborts the walk (below), no answer of that screen counting, since a person who stops has not said that the rest of it stands. **A question that comes back with no answer — left out, skipped, or marked as no preference — is unanswered**: it is never read as *Confirm* or as any other option and never passed over, nothing is recorded for it, and it is put again on the next screen, the others standing. **Where an answer changes what another question of the same screen said** — a corrected row that drops a requirement, a re-point onto what another answers — that other one is put again on a screen of its own, saying what has moved, unless the conflicting-answer picker (below) takes the pair.
+
+**Say first how many there are.** Before the first screen print how many decisions the walk will
+put, by what they answer, that they come up to four to a screen, each answered on its own, and that a
+typed `cancel` stops the walk, keeping the answers of the screens before it and none of its own screen's —
+or, where no run folder is open, keeping none.
+Number each one `<n> of <total>` at the head of its question, `<n>` its place in the walk's order:
+a screen showing 5, 6, 7 and 9 has passed over 8, which comes later. A group is put once, so it takes
+one number and counts as one. On a run that resumed the walk, say
+also how many of them were answered earlier and are kept.
+
+**The walk is kept as it goes**, where the run folder is open (*Ingest the review*). Each call below that writes there and exits 9 stops the run (*Taken over*, there).
+
+1. **Its order.** Before the first screen, `put <folder> 'scratch/p4/walk.md' --from -`: one line for each decision the walk puts, `<n> <target> — bears on <n>, <n>`, or `— bears on none`. A resumed run that finds the file takes the order, the numbers and the total from it, so a question keeps its number; a decision that a rule below now skips is passed over under its number. A decision the file does not list — a row the count in *Ingest the review* finds only now — is added at its end with the next number, and the new total is said.
+2. **Each question, whole, as it is asked** — its text, then its `choices:` array — written with the Write tool to `<folder>/scratch/p4/<n>.md`, once `log <folder> 'screen of <n>, <n>, …'` has passed. It names every record, requirement and defect it rests on by its id, and every question by `<round>/<position>`. **Its shown text is that file, and after it each entry on file that it names**, as this program prints them, run with its output written to `<folder>/scratch/p4/<n>.shown`:
+
+```bash
+python3 -I -X utf8 - '<folder>/scratch/p4/<n>.md' '<file>' '<file>' … <<'EOF'
+import os, re, sys
+IDS = r"\[(?:BR|DEF|VD|CD|AS)#\d+\]"
+def read(path):
+    with open(path, encoding="utf-8", errors="surrogateescape") as fh:
+        return fh.read()
+asked = read(sys.argv[1])
+names = set(re.findall(IDS + r"|\b\d+/\d+[a-z]?\b", asked))
+print(asked)
+for path in sys.argv[2:]:
+    file = os.path.basename(path)
+    of = re.fullmatch(r"round-(\d+)\.md", file)
+    opens = "## |### " if of else {"customer-questions.md": "## ", "decisions.md": "id: "}.get(file, r"\| ")  # what an entry of this file opens with: a question, a record, a table's row
+    for entry in re.split(r"(?m)^(?=%s)" % opens, read(path)):
+        q = re.match(r"### (\d+[a-z]?)\. ", entry) if of else re.match(r"## Round (\d+), question (\d+[a-z]?)\b", entry)
+        if entry.startswith("#") and not q:
+            continue  # no question stands under this heading
+        own = {of.group(1) + "/" + q.group(1) if of else q.group(1) + "/" + q.group(2)} if q else set()
+        if names & (own | set(re.findall(IDS, entry))):
+            print("--- on file: " + file)
+            print(entry.rstrip("\n"))
+EOF
+```
+
+   Each `<file>` is one on file: `coverage-ledger.md`, the parent's `brd/brd-defect-log.md`, `decisions.md`, `interview/customer-questions.md`, every `interview/round-<N>.md`, and the landed copy of each other BRD's `decisions.md` the question names a decision of. So an answer is bound to what the operator read and to what stood on file under it. Where the program exits other than 0, the question is asked, and its answer is not recorded.
+3. **Each answer, as soon as its screen is settled.** Every question of the walk is a recorded question (`Skill(skill: "workflows-core:reference", args: "run-folder run-gate")`), gate `p4-<n>`, `--shown '<folder>/scratch/p4/<n>.shown'`: take that entry point's step 1 for each question of the screen, `log` those with no answer, and ask them in one call. Then settle the screen before anything of it is recorded: what each answer calls for, and which answers change what another question of the screen said. Only then `gate-record`, in the walk's order, each answer that stands, with what it called for, as the option it is, or is normalised into, or as `re-pointed onto <target>`. What an answer calls for is a recorded question too, gate `p4-<n>-why`, `-row`, `-reason`, `-defects`, `-which` or `-pair` by what it asks, its shown text being `<n>.shown`, the option taken and that question as asked. A corrected row holds the customer's words, so it is written with the Write tool to `<n>-row.md`, and that name is the answer recorded. A decision re-pointed is put again as `<n>-2` in every name here, then `<n>-3`; a group's member has its own questions under `<n>-<member>`, its address with `.` for `/` (`6-1.9`, `6-1.9-reason`); and a missing requirement's first question, whether it was taken in before, is `<n>-taken`. **Never recorded**: a typed `cancel`, with every other answer of its screen, a question that came back with no answer, and one that is put again. So a session that is lost loses at most the screen it was on.
+4. **On a run that resumed**, go through the walk's order. Where `scratch/p4/<n>.md` stands, run the program again over the files as they are now, its output written to `<n>.now` beside it, and `run-gate`'s step 1 with `--shown` on that file. **An answer it returns stands and is not asked again** — save where a fact the run works out afresh in each session, the target's live record (below) or the basis of a proposal (*Read what the package proposed*), is no longer the one its text gives. There, and with no answer, compose the question again: take the kept text, change in it only what no longer holds or is missing, and leave every other byte; then the program and step 1 once more, and where it still returns none, ask it, `<n>.now` taking the place of `<n>.shown`. Where it had an answer, say first that it is asked again, and which entry has changed since, as `diff` of those two files shows it. **A question that bears on one asked again in this session is composed again too**, once that one is answered, and its answer kept only by the same test. A screen is then formed from what is left to put.
+
+**Nothing is frozen on part of a walk**: the gate that closes this phase counts every decision, whichever session answered it.
 
 **An `[AS#n]` row the review's section 8 marks `accepted` maps to `as assumed`, a contingent
 mark beside the marking included**: the schema puts that mark beside `accepted`, never in its place
@@ -1602,12 +1708,15 @@ Every other question of the walk says so in its own text, since no array lists i
 supplies a free-text option, so an abort is reachable without spending one of the four slots
 (`workflows-core:escalation-rules` §0). No `[CD#n]`
 exists until the *Freeze the customer decisions* phase runs, so an aborted walk has written nothing
-to the register and the confirmations taken in it are lost with the session. What survives is what
-was on disk before: the canonicalised review, committed if its handoff was accepted. A re-run reads
-it again and re-offers every candidate — which is exactly why the resume rule below keys on the
-`[CD#n]` records **on file** rather than on anything this phase held in memory:
-`BRD_RECONCILE_WALK_ABORTED: the walk was cancelled — nothing was frozen by this run, and the answers confirmed in it are not kept. The returned review stays at <canonical copy>. Re-run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' to walk it again.`
-`<canonical copy>` is the path of the copy the *Canonicalise the returned review* phase wrote, never
+to the register. **Where the run folder is open, every answer of the screens before it is kept**, and a
+re-run on this review offers to go on after them (*The walk is kept as it goes*); where it is not, they
+are lost with the session, and a re-run re-offers every candidate. The specs repository holds what was
+there before, the canonicalised review, committed if its handoff was accepted, and nothing of the walk —
+which is exactly why the resume rule below keys on the
+`[CD#n]` records **on file** rather than on anything this phase held:
+`BRD_RECONCILE_WALK_ABORTED: the walk was cancelled — nothing was frozen by this run, and <kept>. The returned review stays at <canonical copy>. Re-run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' to <go on with it | walk it again>.`
+`<kept>` is `its <k> answers are kept on this machine for 30 days`, `<k>` counted as *Ingest the review* counts them, or,
+where there is none or no run folder is open, `no answer given in it is kept`, and the message ends to match. `<canonical copy>` is the path of the copy the *Canonicalise the returned review* phase wrote, never
 the path the review arrived on: that phase may have moved the customer's committed file, which a run
 naming no file would look for. The command ends with the `--sent` paths and the `--free-text` this
 run was given, each path that holds a space in double quotes, as Phase 0 step 2 reads one.
@@ -1809,7 +1918,7 @@ unfinished pass this phase meets is one — and there can be more than one, wher
 that adopted one stopped too. Its `- **Frozen:**` list is that pass's list for the same-review rule
 above — no candidate it names is offered again, and the chain starts that name an earlier record's
 list (an answer frozen `open`, an `[SR#n]`'s answer) find their records on it, less what a later
-pass names as not written (the same-review rule above). **A listed entry was not written** where `decisions.md` does not carry the id, or, for a record
+pass names as not written (the same-review rule above). **Nor is a decision offered again that one of its `- **Not frozen:**` lines holds**, its rows being the ones the line quotes, whitespace collapsed: it is reported as *already answered*, with the line's fate, and that fate, words and reason are this run's from here on, in the freeze, in every later phase, in the reports and in *Next steps*. One held with a source this run puts again is put with it. Where the review was read as free text, its rows can be cut otherwise on a second reading: a decision that matches no line is put, each line left unmatched shown beside it. A pass with no such line was opened by an earlier release or froze every decision put. **A listed entry was not written** where `decisions.md` does not carry the id, or, for a record
 listed as completed from `open`, where it still reads `open` for want of its reason, or, for a record
 listed as re-decided in place, where it still reads `reopened` — a re-decided record is always
 written `decided` or `open`: the run
@@ -1909,7 +2018,7 @@ the earliest record frozen against the target:
   way. A `--sent` run resolves no
   `[SR#n]` at all (*Resolve inputs and gate the sent package*, step 8);
 - **a `[BR#n]` or a `[VD#n]`**: every `[CD#n]` an earlier pass's `- **Frozen:**` line names against
-  that id, less what a later pass names as not written, in the order they were frozen. These are its
+  that id, as what it answers and never after `rejects`, less what a later pass names as not written, in the order they were frozen. These are its
   chain, never the `[VD#n]` itself, and the last is its live record — or none is, where no pass names
   one or the last reads `withdrawn`, since the customer's word is about the requirement or the
   position, which still stands. **A `[BR#n]` that a question's `- **Rejected row:**` line names
@@ -2186,7 +2295,7 @@ strategic question, so no later strategic question covers it again (`/product-wo
 *Plan the sittings*).
 
 **The gate.** Any decision in the digest still unconfirmed when this phase would end → stop. A
-candidate the same-review rule skips, as already reconciled, declined already or answered since, is disposed and
+candidate the same-review rule skips, as already reconciled, already answered, declined already or answered since, is disposed and
 does not count; one
 the operator confirmed and the re-affirmation test then recorded is confirmed, a group member held
 takes ask-the-customer, and one whose live
@@ -2198,7 +2307,20 @@ earlier and that asks about no other requirement and has no record of its own, o
 
 ## Phase 5 — Freeze the customer decisions as `[CD#n]`
 
-**Open this run's pass first, before this phase writes anything else.** Append to
+**Settle first, then look once more, then open the pass**, nothing standing between the look and the pass.
+
+**Settle what this phase will write, writing nothing**: the lines of the pass, and every outcome of steps 2 and 3 below, taken from what the run folder holds where it is open — `answers <folder> --match p4-`, each `<n>.md` and each `<n>-row.md` — never from memory, save an answer that could not be recorded.
+
+**Look once more, right before the first write.** Where the run folder is open, `phase <folder> 5`: an exit 9 stops the run (*Ingest the review*, *Taken over*). Then, in either mode, read every `reconciliation-<YYYYMMDD>.md` in this folder again. A pass over this run's file that this run did not find in Phase 0 was opened by another run since, which has frozen these answers or is freezing them, and freezing them again would give one question two decisions. Stop, with nothing written:
+`BRD_RECONCILE_FROZEN_MEANWHILE: <record> now holds a pass over <file> that another run opened after this one began — this run froze nothing. Once that run has ended, re-run '/product-workflows:brd-reconcile <BRD-KEY> @<file>', adding --contract where that file is a contract-answer record: it goes on from that pass.`
+
+**In the same look, after a walk, read the register again, with every other file that holds an entry a question names**: step 4 of *The walk is kept as it goes*, over every answer of the walk — or, where no run folder is open or an answer could not be recorded, each entry an answered question names, read again and held against what its question said. **An answer that no longer stands stops the freeze**: something it rests on changed while the walk went on. Say which entries changed, and how; put those questions again, and no other, as *Confirm every candidate* puts them; then settle and look again.
+
+**Then open the pass** (below). Once its opening lines are on file, and before anything else this phase writes, `log <folder> 'pass open'` where the run folder is open: an exit 9 stops this run too, its pass on file with nothing frozen under it, which the next run over this file adopts.
+
+So of two sessions on one machine at most one goes on to write a record. **What this does not reach**: nothing locks the specs repository, so a register that another session or a hand edits in the moments after that look is met by no test here, and a run in another checkout, or on another machine, is not seen at all; its records meet this run's where the two pull requests merge.
+
+**Open this run's pass, before this phase writes anything else.** Append to
 `<BRD-dir>/reconciliation-<YYYYMMDD>.md`, this run's date, creating it where absent, this run's pass
 heading (*Write the reconciliation record*) naming the canonicalised review — the contract-answer record, in contract mode — and beneath it these
 lines. Where this run adopts an unfinished pass (*Confirm every candidate*, *A pass an interrupted
@@ -2213,10 +2335,10 @@ position, an `[AS#n]`, an `[SR#n]` with the self-review file named, a `[BR#n]`, 
 `missing <n>` by its place in this review — and, for one frozen taken `applied`, `applied from` and the
 record it follows, and, where the operator was asked which defects a corrected text answers, `amends`
 and each `[DEF#n]` named, or `amends none` (*Confirm every candidate*, *The defects a corrected text
-answers*) — `[CD#12] — [BR#4], amends [DEF#2], [DEF#5]` — entries separated by `; `; new ids assigned now by the `id` row below —
+answers*) — `[CD#12] — [BR#4], amends [DEF#2], [DEF#5]`; and, where a row joined to an answer rejects a `[VD#n]`, `rejects` and that id, `[CD#6] — 1/9, rejects [VD#4]` — entries separated by `; `; new ids assigned now by the `id` row below —
 each source's before the ids of the records applied from it, and the new records later written in
 the order of their ids, so a freeze cut off part-way leaves no gap in the sequence (§1) — or
-`none`. Then `- **Effects:**`, listing every write steps 2 and 3 below are about to
+`none`. Then one `- **Not frozen:**` line for each decision the walk put that this phase freezes nothing from, none in contract mode: `- **Not frozen:** <target> — <fate> — "<its rows, quoted whole, each line break written as a space>" — <the reason the operator typed, or none>`. `<target>` is written as on the `- **Frozen:**` line, or reads `unmatched`. `<fate>` is one of `declined by the customer`, `rejected`, `sent back to the customer`, `recorded for a human`, `set aside for [CD#n]`, `set aside`, `held with <round>/<position>` and `re-affirms [CD#n]`. The first two slots are read by position. The line holds the customer's words, so it is written with the Write or the Edit tool. Then `- **Effects:**`, listing every write steps 2 and 3 below are about to
 make on a record already in the register, each with the status the record holds once the catch-up
 below, where there is one, is applied, and every `[CD#n]` that causes it — `[AS#3] open → superseded by [CD#7]`,
 `[CD#2] decided → superseded by [CD#5]`, `[VD#4] decided → reopened by [CD#5], [CD#6]` — and every
@@ -2237,7 +2359,7 @@ point a re-run reads**: it lands before the register,
 the round records and every later phase's writes, so a run that stops anywhere after it leaves its
 freezes findable by the same-review rule and its pass adoptable (*Confirm every candidate*, *A pass
 an interrupted run left is adopted*). Once this phase's last write lands, set the line to
-`- **Status:** frozen`; *Write the reconciliation record* finishes the pass. **Five later phases
+`- **Status:** frozen`; *Write the reconciliation record* finishes the pass. **Then close the run folder**, where it is open: `close <folder>` removes it with the digest and the answers, and the run carries `run_folder: unavailable` from here on. An exit 9 there stops the run too, its message adding `The answers are frozen, under a pass <record> holds; re-run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' to finish it.` Any other exit prints `NOTE: run folder not removed (<the script's stderr line>); a later run of any command removes it 30 days after its last write.`, and the run goes on. A run that lost its folder on the way (`workflows-core:run-folder` §2) calls `close <lost_folder>` once here and says nothing of it. **Five later phases
 append to the open pass as they go**, each line written once and never edited: *Apply the required
 corrections* a `- **Correction <n>:**` line for each row it disposes and an `- **Upheld:**` line for each
 challenge answered, and *The propagation sweep* a
@@ -3518,6 +3640,8 @@ puts back before this phase runs (its *Put back a withdrawal no answer still sta
 | `rejected: <SLICE-KEY>/[CD#n]` | a `[CD#n]` withdrew it and the previous phase wrote no entry `withdrawn` for it — no defect still `open` was raised on the requirement, since that phase resolves every such one `withdrawn` for a record that did not leave it `open`, whatever the answer's `settles` names — citing that decision, qualified by this slice's key exactly as `resolved-by` is (`coverage-ledger-format.md` §3) |
 | `superseded-by: [BR#n]` | a `[CD#n]` replaced it with another requirement — a `[BR#n]` of the parent's inventory, which this slice need not claim or hold a row for, so a sibling slice's row qualifies (`coverage-ledger-format.md` §3) |
 
+**Each move is written by the script, never by an edit of the run's own**, one call a row, since `--expect` takes one value: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger "<BRD-dir>/coverage-ledger.md" --expect "<what the row reads now>"`, one JSON object, `{"<[BR#n]>": "<the disposition>"}`, on its standard input. Its exits are read as *Put back a withdrawal no answer still stands on* reads them: any but `0` wrote nothing, so that row keeps what it reads, and it goes under *what still needs a human* with the disposition it was to take and the script's stderr line. A row that already reads its disposition needs no call.
+
 **A row this ledger already reads `rejected` is never rewritten here**, whatever the answer
 (`coverage-ledger-format.md` §3): the
 *Resolve the defects the review settled* phase says why, and what happens instead to a row no
@@ -4411,7 +4535,7 @@ changed, why, which ids, and what still needs a human:
   and the record it was copied from, with whether the assumption's row in the review's section 8
   marks the acceptance contingent — a mark that changes nothing written; and where a `[CD#n]`
   answers an assumption carrying `conditional_on`, or re-decides a record carrying one, without
-  copying it, that value beside the `[CD#n]`'s own or beside its absence; every candidate rejected, with *declined by the customer* and their words where they refused to answer, or else the operator's reason, and every one sent back to the customer, with its reason — a group member held because its source was not frozen as the review gives it among them, with that source (*Confirm every candidate*, *An answer and the answers applied from it*); every candidate
+  copying it, that value beside the `[CD#n]`'s own or beside its absence; every candidate rejected, with *declined by the customer* and their words where they refused to answer, or else the operator's reason, and every one sent back to the customer, with its reason — a group member held because its source was not frozen as the review gives it among them, with that source (*Confirm every candidate*, *An answer and the answers applied from it*) — the `- **Not frozen:**` lines under this pass, and under each pass it adopts, are that list, and it is not written again; every candidate
   skipped as
   *already reconciled* by the same-review rule, with the record in its chain that pass wrote and,
   where it is no longer the live record, the successor or withdrawal since; every candidate recorded
@@ -4502,7 +4626,7 @@ changed, why, which ids, and what still needs a human:
   withdrew, with the customer's words; and each held entry with a record of its own whose requirement
   was withdrawn, with that record; every ledger row two of this run's
   records would have moved differently, with the row, every record set aside and the disposition
-  each would have written (*Update the coverage ledger*); every
+  each would have written, and every row the script refused to write, with the disposition it was to take and the script's line (*Update the coverage ledger*); every
   question the review did not answer, in **all three** of the id shapes the package put to it, so
   an escalated `[SR#n]` the customer passed over is not lost
   behind the `[C]` questions that were — in contract mode, which reads no review, the count of questions the walk admitted and left as they stand instead, for the next package to put; every candidate not frozen that no item below names; every correction deferred, and
@@ -4745,7 +4869,7 @@ this phase offers.
 **Advance and re-entry are two lists, not one, and they are mutually exclusive.** Resolve `advance_ready` first, from what **this run actually left behind**, and present exactly one
 of the two arrays below.
 
-**`advance_ready: no` where any of these is true**, all but the last of which is a fact this run holds, or
+**`advance_ready: no` where any of these is true**, all but the last two of which is a fact this run holds, or
 reads off the files as it leaves them, rather than a judgement:
 
 | Trigger | Why it blocks advancing |
@@ -4760,10 +4884,11 @@ reads off the files as it leaves them, rather than a judgement:
 | the operator **sent back** a row on a `[BR#n]`, a `[VD#n]` or a requirement already taken in | no question holds it, so no package asks again; the customer's written reply settles it, taken in by this command |
 | a requirement the customer calls missing was **recorded for a human** | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
 | section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no pass opened after the first over this review is over one that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
-| a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest) | the PRD is authored from the register, so it would build what the ledger says we do not; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
+| a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest), or whose row this run was to move and the script refused (*Update the coverage ledger*) | the PRD is authored from the register, so it would build what the ledger says we do not, or what the customer dropped; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
+| a decision of ours the customer **rejected and the team has decided again since** waits for their answer: a `[VD#n]` that the dispatch's `standing` (*Ingest the review*) names once this run's own pass is counted too — save one whose new position meets the rejection (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`; in doubt it does not), from the time a pass in this folder is over a review of a package whose prompt lists it, with its `statement` as it now reads, under *Decisions of ours you rejected, and what we have decided since* | both records read `decided`, so a document authored now would build on a position the customer refused and has not answered. The next package (`/product-workflows:brd-package <BRD-KEY>`) lists it for their word: accepted, their later record ends it; refused again, it reads `reopened`, the first trigger; and where the team gave them what they asked, one package that shows it is enough, whether or not they speak of it |
 
-**What a later run sees of these.** One over any file reads the reopened records, the held questions,
-the open rounds, the flags and the ledger as they then stand. The rest it meets again only over the same
+**What a later run sees of these.** One over any file reads the reopened records, the decisions rejected and
+decided again, the held questions, the open rounds, the flags and the ledger as they then stand. The rest it meets again only over the same
 review: over another file it does not know of them, and `/product-workflows:create-prd` typed by hand is
 stopped by nothing. So, beside either list, name each earlier pass over another file whose record holds a
 challenged finding, an answer or a row sent back, a missing requirement recorded for a human, a `not-approved` verdict
@@ -4790,7 +4915,7 @@ decided, the propagation sweep reaches it by that field when the prerequisite's 
 it is named in *what still needs a human* alone.
 
 None true → `advance_ready: yes`. Each re-entry option below is **also** conditioned on its own
-trigger — *Work another round*'s the first, the sixth or the seventh, *Package again*'s the second or the fifth — and dropped where that trigger did not fire, exactly as the three advance options are dropped
+trigger — *Work another round*'s the first, the sixth or the seventh, *Package again*'s the second, the fifth or the last — and dropped where that trigger did not fire, exactly as the three advance options are dropped
 where the slice fails its ledger tests — so the second array is typically two or three options long.
 
 **`advance_ready: yes` — the route is finished with this slice and crosses into the PRD
@@ -4914,6 +5039,7 @@ dependent*'s, end with the `--free-text` this run was given.
 
 **A requirement they want and the ledger does not build** has no line. Print for each `[BR#n]` their words
 and what the row reads, then: `To build it: in <the slice's folder>/coverage-ledger.md, set this row's disposition to covered-here by hand, commit it and land it on <default>, then run this command on the same review again. To leave it out: ask them to say so in writing, then '/product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text'.`
+For a row the script refused, print in its place: `In <the slice's folder>/coverage-ledger.md, set this row's disposition to <what it was to take> by hand, commit it and land it on <default>, then run this command on the same review again.`
 
 ```
 choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the reopened decision, the flagged code defect or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]
@@ -5076,7 +5202,7 @@ the customer is over among them — is settled by `/product-workflows:brd-interv
 a reopened decision, and a flagged code defect, by another interview round,
 once every round is closed; a row sent back, and a `not-approved` verdict or a blocker, by the customer's written
 reply, taken in by this command; a missing requirement recorded for a human, by this command on the same
-review; a requirement the customer wants and the ledger does not build, by a person — and once a flag is answered or
+review; a requirement the customer wants and the ledger does not build, by a person; a decision they rejected and the team has decided again, by their word on it in a review of the next package — and once a flag is answered or
 such a row set, this command run again on the same review makes the offer, where nothing else holds it; a record the sweep reopened in a dependent, by that dependent's own
 interview round; a
 challenged finding is settled by a grounding pass that changes it, or, where the pass upholds it, by the
