@@ -585,8 +585,9 @@ a line `# prettier-ignore` (walk-mend, below), and each line ending in \n. It ho
 where --from takes from the record, the record -- exit 3, record-absent, record-form and record-step, tested in that
 order (below) -- and the walkthrough's name last. It makes walkthroughs where it is absent, mode 0777 less the umask,
 and creates the file exclusively: a new file beside it, mode 0666 less the umask, written and synced, then linked to the
-walkthrough's name -- which fails where any entry has that name -- and removed. It prints {"created": true, "steps":
-[<n>...]}.
+walkthrough's name -- which fails where any entry has that name -- and removed; or, where the file system makes no hard
+link, created under that name, exclusively too, and removed again where its write fails. It prints {"created": true,
+"steps": [<n>...]}.
 
 walk-append appends the steps of --from, a JSON object holding steps alone, each a full step -- action, target and
 expect -- held as walk-new holds one: a record_step is walk-new's alone, and walk-append refuses it, exit 2, as it
@@ -5687,9 +5688,15 @@ def _write_walk(top, wid, data, mode, expect, place=WALK_PLACE):
             os.close(dfd)
 
 
+# What os.link raises where the file system makes no hard link here, as exFAT and some shared folders make none.
+NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV")
+                         if hasattr(errno, name))
+
+
 def _create_walk(top, wid, data, place=WALK_PLACE):
     """Create the walkthrough, or the record, holding `data`, exclusively: a new file beside it, mode 0666 less the
-    umask, written and synced, linked to its name -- which fails where any entry has that name -- then removed. Makes
+    umask, written and synced, linked to its name -- which fails where any entry has that name -- then removed; or,
+    where the file system makes no hard link (NO_HARD_LINK), created under its name by _create_at instead. Makes
     the place's directory where it is absent. False where the name is taken; NotRun where it cannot write."""
     dfd = _open_dir(top)
     tmpname = wfd = None
@@ -5708,6 +5715,13 @@ def _create_walk(top, wid, data, place=WALK_PLACE):
             os.link(tmpname, wid + ".yml", src_dir_fd=wfd, dst_dir_fd=wfd, follow_symlinks=False)
         except FileExistsError:
             return False
+        except OSError as e:
+            if e.errno not in NO_HARD_LINK:
+                raise
+            try:
+                _create_at(wfd, wid + ".yml", data, 0o666, place.why_write)
+            except FileExistsError:
+                return False
         _IO["writes"] += 1
         _READS.clear()
         with contextlib.suppress(OSError):

@@ -4382,6 +4382,43 @@ def case_walk_new_canonical(tmp):
     _true(_prot("preconditions: []\nsteps:\n") in _wget(top, "U-002").decode("utf-8"), "preconditions: []")
 
 
+def case_walk_new_no_hard_link(tmp):
+    """On a file system that makes no hard link, exFAT or some shared folders, walk-new creates the walkthrough
+    exclusively instead: created, its bytes the canonical file's, nothing left beside it, whichever error the link
+    gives; a second one is refused, exists, and so is a file another hand placed before the create, which stands. A
+    link failing otherwise is exit 2, nothing written, and so is a write of that create that fails."""
+    top = os.path.join(tmp, "top")
+    os.makedirs(os.path.join(top, BACKLOG_DIR))
+    src = _json_file(tmp, NEW_SPEC)
+    folder = os.path.join(top, BACKLOG_DIR, WALK_DIR)
+
+    def new(wid, link):
+        return _with("link", link, lambda: _wcall("walk-new", top, "--from", src, wid=wid), module=os)
+    for k, code in enumerate(sorted(NO_HARD_LINK), 1):
+        wid = "U-00%d" % k
+        got, out, err = new(wid, _link_raising(code))
+        _eq((got, err), (0, ""), errno.errorcode[code])
+        _eq(_obj(out), {"created": True, "steps": [1, 2, 3]})
+        _eq(_wget(top, wid).decode("utf-8"), NEW_TEXT.replace("U-001", wid, 1), "the canonical file")
+        _eq(_obj(new(wid, _link_raising(code))[1]), {"refused": "exists", "line": None, "reason": None})
+    names = ["U-00%d.yml" % k for k in range(1, len(NO_HARD_LINK) + 1)]
+    _eq(sorted(os.listdir(folder)), names, "no file left beside them")
+
+    def place():
+        with open(os.path.join(folder, "U-009.yml"), "wb") as fh:
+            fh.write(b"theirs\n")
+    got, out, err = new("U-009", _link_raising(errno.EPERM, place))
+    _eq((got, _obj(out)), (3, {"refused": "exists", "line": None, "reason": None}), "another hand's file")
+    _eq(_wget(top, "U-009"), b"theirs\n", "it stands")
+    os.unlink(os.path.join(folder, "U-009.yml"))
+    _eq(new("U-009", _link_raising(errno.EIO))[0], 2, "a link failing otherwise")
+
+    def failing(fd, data):
+        raise OSError(errno.ENOSPC, "no space")
+    _eq(_with("_rd_write", failing, lambda: new("U-009", _link_raising(errno.EPERM)))[0], 2, "the write failing")
+    _eq(sorted(os.listdir(folder)), names, "nothing left")
+
+
 def case_walk_new_from_refused(tmp):
     """A --from file outside its class -- a sixth verb, a line break, a string above 500 characters, an expect with
     no kind, a key outside its class or one YAML reads as no string, an extra key, no step, above 200 steps, a unit
@@ -8517,6 +8554,44 @@ def _link_raising(code, before=None):
     return link
 
 
+def _place_in(top, rel, copy, state, link=None):
+    """The image program's place, run in this process from backlog-run.md's bytes, os.link replaced by `link` where one
+    is given: its exit."""
+    real, argv = os.link, sys.argv
+    try:
+        os.link, sys.argv = link or real, ["-c", "place", top, rel, copy, state]
+        exec(compile(_image_program(), BR_PATH, "exec"), {"__name__": "__main__"})
+    except SystemExit as e:
+        return e.code
+    finally:
+        os.link, sys.argv = real, argv
+
+
+def case_image_place_link_fallback(tmp):
+    """place puts a new image at its path, making the folders on the way: linked there, or, where the file system
+    makes no hard link, created there exclusively instead. Exit 0, the copy's bytes at the path, nothing left beside it.
+    A file another hand placed before the create stands, exit 1; and a link failing otherwise places nothing, exit 1."""
+    copy = os.path.join(tmp, "img-1")
+    with open(copy, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" * 9000)  # more than one block
+    for k, code in enumerate([None] + sorted(NO_HARD_LINK)):
+        top = os.path.join(tmp, "top-%d" % k)
+        os.makedirs(top)
+        what = "a link" if code is None else errno.errorcode[code]
+        _eq(_place_in(top, "docs/assets/U-1/a.png", copy, "absent", None if code is None else _link_raising(code)), 0, what)
+        folder = os.path.join(top, "docs", "assets", "U-1")
+        _eq((_bytes_of(os.path.join(folder, "a.png")), os.listdir(folder)), (_bytes_of(copy), ["a.png"]), what)
+    theirs = os.path.join(folder, "b.png")
+
+    def hand():
+        with open(theirs, "wb") as fh:
+            fh.write(b"theirs")
+    _eq(_place_in(top, "docs/assets/U-1/b.png", copy, "absent", _link_raising(errno.EPERM, hand)), 1, "another hand's")
+    _eq((_bytes_of(theirs), sorted(os.listdir(folder))), (b"theirs", ["a.png", "b.png"]), "it stands")
+    _eq(_place_in(top, "docs/assets/U-1/c.png", copy, "absent", _link_raising(errno.EIO)), 1, "a link failing otherwise")
+    _eq(sorted(os.listdir(folder)), ["a.png", "b.png"], "nothing placed")
+
+
 def _save_left(folder):
     """The folder's names besides its screenshots, in order."""
     return sorted(n for n in os.listdir(folder) if n not in SHOTS)
@@ -8619,7 +8694,7 @@ def case_image_save_hash_mismatch(tmp):
 def case_image_save_link_fallback(tmp):
     """Where the file system takes no hard link, save creates notes.md exclusively instead. Run in this process from
     backlog-run.md's bytes, os.link raising EPERM, EOPNOTSUPP, ENOTSUP -- EOPNOTSUPP's value on Linux, its own on
-    macOS -- or EXDEV: saved, exit 0, the bytes equal, no .dc-notes- file left. A notes.md placed meanwhile, before
+    macOS --, ENOSYS or EXDEV: saved, exit 0, the bytes equal, no .dc-notes- file left. A notes.md placed meanwhile, before
     the create: exists, exit 1, its bytes unchanged. After a good link, a temporary file already gone when save
     removes it is no failure: saved. The read-back made to see other bytes -- another writer renaming a file over
     notes.md after the fallback's create, and after a real link -- exits 3, printing nothing, notes.md left as it
@@ -8640,7 +8715,7 @@ def case_image_save_link_fallback(tmp):
         return _save_fixture(sub)
 
     for name, code in (("EPERM", errno.EPERM), ("EOPNOTSUPP", errno.EOPNOTSUPP), ("ENOTSUP", errno.ENOTSUP),
-                       ("EXDEV", errno.EXDEV)):
+                       ("ENOSYS", errno.ENOSYS), ("EXDEV", errno.EXDEV)):
         folder, draft, devino, digest = fixture()
         _eq(_save_in(folder, draft, devino, digest, link=_link_raising(code)), (0, "saved\n"), name)
         _eq(_bytes_of(os.path.join(folder, "notes.md")), _bytes_of(draft), "the bytes equal")
