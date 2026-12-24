@@ -235,8 +235,9 @@ techniques, not by relying on a PR summary to have surfaced them.
 ### 4.2 `doc-planner` (use case A)
 
 The orchestrator passes `code_repos:` as an input — a list of
-`{slug, path}` records pointing to the local clones used by the
-diff-summarizer. When a spec is provided, the orchestrator also passes the
+`{slug, path, at, complete}` records, one per repository in scope, `path`
+being the files that hold the work the run read. How it is made, and which
+finding an entry can give, is `docs-workflows:key-discovery` §7's. When a spec is provided, the orchestrator also passes the
 spec directory. The claim's **intended** phrasing comes from the **spec when
 present, falling back to the PRD when absent.** doc-planner MUST:
 
@@ -272,7 +273,8 @@ present, falling back to the PRD when absent.** doc-planner MUST:
 
 ### 4.3 `doc-reviewer` (use case A)
 
-The orchestrator also passes `code_repos:` to the reviewer. The reviewer
+The orchestrator also passes the same `code_repos:` to the reviewer, read by
+the same rule (§4.2). The reviewer
 runs the **Source-code accuracy** dimension: spot-check 3–5 user-visible
 claims per file against the source using §3 techniques. **Severity rule
 (updated v1.8.0):** a documented claim that does NOT appear in the source
@@ -556,8 +558,8 @@ is present.
 ### 7.7 When source-verification is impossible
 
 If the orchestrator didn't pass `code_repos`, OR the code repos are
-empty/unreachable: doc-planner emits a single `verification_warnings`
-entry per user-visible claim with `finding: NOT_FOUND`,
+empty/unreachable, OR their files cannot decide a claim (§4.2): doc-planner emits a single `verification_warnings`
+entry per such claim with `finding: NOT_FOUND`,
 `technique: "no-source-evidence"`. The orchestrator presents the same
 §7.1 table (with the **Code** cell `"(not verifiable)"`, and the **Spec**
 cell `(no spec)` when no spec was provided) and the same §7.2 prompt.

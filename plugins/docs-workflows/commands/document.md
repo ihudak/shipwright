@@ -493,7 +493,7 @@ Ask about:
 - **Output filename / sub-path under the resolved `docs_repo_path`** (Phase 0) (default: `<KEY>-<slug>.md`; the `doc-location-finder` in Phase 5.5 may override this per target).
 - **Repo refresh policy**:
   ```
-  choices: ["fetch only (Recommended)", "fetch + pull default branch", "no refresh — resolve refs from local objects only; a ref not yet fetched will not resolve, and a dirty clone stops blocking"]
+  choices: ["fetch only (Recommended)", "fetch + pull default branch", "no refresh — resolve refs from local objects only; a ref not yet fetched will not resolve"]
   ```
   The `fetch only` default matches the `diff-summarizer` default (`refresh.fetch: true, refresh.pull: false`) — the diffs of refs the implementation record already named don't need the current branch tip, and pulling risks moving HEAD away from the commit we want to reach. Under `fetch + pull default branch`, `docs_repo_path` is still not pulled where it is one of the repositories diff-summarised (Phase 5's dispatch): this run writes there — on a run whose Phase 6.2 step 5 cuts the docs branch from the base, Phase 6.2 step 1 updates that base first; an inline-profiling run's HEAD must stay on `profile_branch`; and a run with no branch writes where HEAD stands.
 - **Repos search base (`$REPOS_PATH`) — resolved, never asked.** Phase 2's plan shows it on its `Repos:` line. **The repositories question is put in Phase 0 step 3a on a run whose record holds no block, and otherwise here — never in both.** On a run whose record holds no block (`record_blocks`, Phase 0 step 1), step 3a has already resolved `$REPOS_PATH` as this bullet resolves it, and put the repositories question there wherever no entry was an existing directory: take `$REPOS_PATH` as that step left it, with its answer (`repos_answer`), and ask nothing here. On a run whose record holds a block, resolve `${REPOS_PATH:-/workspace}` here (the container mounts every repo under `/workspace`; a single directory or a colon-separated list) and record it as `$REPOS_PATH`; **only where no entry is an existing directory**, put the repositories question, naming `REPOS_PATH`, per the `Required path environment variable unset` rule in `workflows-core:escalation-rules` — with this command's own way on without code beside it, and no option marked, since whether the code is reachable is the operator's to know:
@@ -875,6 +875,8 @@ choices: ["Proceed with PRD-only content (Recommended — writer/planner draw fr
 ```
 
 **Where the run holds no ref at all** — no block in the run's scope, and no commit in the scan's latest result — **the aggregate gate is not put**: "every ref is unresolved" would hold of no ref. Go on as its first option does — PRD-only content, the final report noting that no diff content stands behind it. A run reaches that state after Phase 0 step 3a's nothing-built question was answered *Go on*; or where a later scan found none, or did not look, which asks nothing — Phase 3's over a base named at Phase 2's *Revise plan*, or a Phase 4 re-run of key discovery, whose result replaces the earlier one and the refs built from it — and where the result it replaced had found a commit, the run has printed and recorded that as Phase 3's *A later scan that finds none* says.
+
+**The files the claims are checked against.** Once every repository is settled, make `code_repos` as `${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md` §7 says and print its `Code check:` lines, which Phase 9's `### Repos analysed` repeats. Phases 5.7, 5.8 and 7 take `code_repos` from here. Its `<export root>` is removed as Phase 3's `landed_dir` is: in Phase 8, and by a run that stops before it.
 
 ---
 
@@ -1546,7 +1548,7 @@ Invoke `doc-planner`:
   > screenshot_staging_dir: [resolved <screenshot_staging_dir> from Phase 1, or null]
   > image_placement:      [Phase 5.6's image_placement — {governs: true, policy, …} where the profile places images, {governs: true, refused: …} where its images block cannot, or {governs: false} where no profile governs]
   > repo_root:            [the resolved docs_repo_path (Phase 0)]
-  > code_repos:           [the Phase-4 resolved {slug, path} map; [] if none resolved]
+  > code_repos:           [Phase 5's — one {slug, path, at, complete} per repository in scope; [] where none is]
   > specs_dir:            [the `specs_dir` Phase 3's *Which specs the planner reads is the copies' to decide, too* settles — under `landed_dir` where Phase 3 carries one, null where its scratch test refused one, Phase 0's where there is no other copy — or null]
   > profile:              [the docs-profile loaded in Phase 0 — supplies the spaces[] content roots, tokens, and link conventions]"
 
@@ -1591,24 +1593,21 @@ choices: ["Approve & write (Recommended)", "Adjust (you'll be prompted)", "Cance
 
 **Ledger first — before the skip check below.** This gate must carry a row on every run, including runs with nothing to escalate. Append the `source_truth_verification` row now, per `${CLAUDE_PLUGIN_ROOT}/references/gate-ledger.md` §3:
 
-- `code_repos` is empty → `NOT_APPLICABLE`, `precondition_unmet: "code_repos is empty"`.
-- `code_repos` is non-empty and `doc-planner` returned no `verification_warnings` of an escalating type (`CONTRADICTED`, `NOT_FOUND`, `AMBIGUOUS`, `SPEC-VS-PRD`) → `RAN`, `mechanism: "claim-class verification per source-truth.md §2–§3"`, `findings: 0`. A list of only `VERIFIED` entries counts as none for this purpose — the row is final and this phase's body does not run, save step 0 where Phase 3 took a conformance record (below).
-- `code_repos` is non-empty and at least one warning IS of an escalating type → append `RAN` provisionally now, then rewrite the row at the end of this phase per **Ledger (final)** below.
+- No entry of `code_repos` has a `path`, or it is empty → `NOT_APPLICABLE`, `precondition_unmet: "no entry of code_repos has a path"`.
+- An entry has a `path`, and `doc-planner` returned no `verification_warnings` of an escalating type (`CONTRADICTED`, `NOT_FOUND`, `AMBIGUOUS`, `SPEC-VS-PRD`) → `RAN`, `mechanism: "claim-class verification per source-truth.md §2–§3"`, `findings: 0`. A list of only `VERIFIED` entries counts as none for this purpose — the row is final and this phase's body does not run, save step 0 where Phase 3 took a conformance record (below).
+- An entry has a `path`, and at least one warning IS of an escalating type → append `RAN` provisionally now, then rewrite the row at the end of this phase per **Ledger (final)** below.
 
 Run the rest of this phase when the `doc-planner` handoff contains any `verification_warnings` with `finding: CONTRADICTED`, `NOT_FOUND`, `AMBIGUOUS`, or verdict `SPEC-VS-PRD`. If there are none, the rest of this phase does not run, save step 0 below where Phase 3 took a conformance record — with no warning still flagged, it takes no decision and only reports each open entry and how far the code has moved — the row above is already recorded — and the run goes on to Phase 6.1 — which, like Phase 6.2 after it, runs only where its own condition holds — never straight to Phase 6.3.
 
 This phase is **three-way** when a spec was provided (Phase 5.7 passed `doc-planner` a `specs_dir` that is not null, as Phase 3 settles it): it compares the **PRD** narrative, the **Spec** (authoritative "intended"), and the **Code** ("actual"), per `workflows-core:source-truth` §7. When no spec was provided, the planner emits `spec_phrasing: "(no spec)"`; the **Spec phrasing** column simply renders `(no spec)` and the run behaves exactly as the original PRD-vs-code two-way protocol.
 
 **Supplementary resolution (one attempt, before presenting anything).** For every
-`verification_warning` whose `finding` is `AMBIGUOUS` or `NOT_FOUND`, check whether the relevant repo
-is present in the Phase-4 `code_repos` map. When it is, run **one** direct grep against that resolved
-local path to try to resolve the claim — using the `workflows-core:source-truth`
-§3 technique matching the claim's type — **including when `diff-summarizer` returned `REFRESH_BLOCKED`
-for that repo**. A repo whose refresh genuinely failed — a network or auth error, or an unresolvable
-default branch — can still be grepped at its current local state, and this is exactly
-the case a user previously had to resolve by hand.
+`verification_warning` whose `finding` is `AMBIGUOUS` or `NOT_FOUND`, take the relevant repo's
+`code_repos` entry. Where it has a `path`, run **one** direct grep in that folder to try to resolve
+the claim — using the `workflows-core:source-truth` §3 technique matching the claim's type.
 
-Update the warning in place when the grep resolves it (`finding: VERIFIED` or `CONTRADICTED`, with
+Update the warning in place when the grep resolves it (`finding: VERIFIED` or `CONTRADICTED`, as
+`${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md` §7's *What an entry can show* allows, with
 `source_phrasing` and `source_location` filled from the grep). Present only what remains unresolved.
 Record the outcome in the `source_truth_verification` ledger row: a resolution obtained this way makes
 the row `DEGRADED`, with `not_run:` naming what did not run (e.g.
@@ -1648,7 +1647,7 @@ the row `DEGRADED`, with `not_run:` naming what did not run (e.g.
 
 Pass `discrepancy_decisions` and `recorded_decisions` (step 0; `[]` where it took none) to Phase 6.3.
 
-**Ledger (final).** Rewrite the `source_truth_verification` row appended at the top of this phase, per `${CLAUDE_PLUGIN_ROOT}/references/gate-ledger.md` §3: when the row you appended at the top is already `NOT_APPLICABLE` (`code_repos` was empty), leave it exactly as it is — a phase body that ran on no-source-evidence warnings does not turn an unmet precondition into a performed check; `RAN` when verification ran against the resolved repos; `DEGRADED` when any claim was resolved only by the supplementary grep, with `not_run:` naming what did not run (e.g. `mechanism: diff-summarizer refresh`, `reason: REFRESH_BLOCKED`) and a `ci_still_checks:` line; `UNAVAILABLE` when the primary verification AND the supplementary grep both failed to execute at all with `code_repos` non-empty — convert that per `gate-ledger.md` §5 before leaving this phase. `findings:` is the count of `verification_warnings` this phase settled — each presented to the user, and each step 0 decided from a conformance record.
+**Ledger (final).** Rewrite the `source_truth_verification` row appended at the top of this phase, per `${CLAUDE_PLUGIN_ROOT}/references/gate-ledger.md` §3: when the row you appended at the top is already `NOT_APPLICABLE` (no repository could be read), leave it exactly as it is — a phase body that ran on no-source-evidence warnings does not turn an unmet precondition into a performed check; `RAN` when verification ran against the resolved repos; `DEGRADED` when any claim was resolved only by the supplementary grep, with `not_run:` naming what did not run (e.g. `mechanism: diff-summarizer refresh`, `reason: REFRESH_BLOCKED`) and a `ci_still_checks:` line; `UNAVAILABLE` when the primary verification AND the supplementary grep both failed to execute at all though an entry has a `path` — convert that per `gate-ledger.md` §5 before leaving this phase. `findings:` is the count of `verification_warnings` this phase settled — each presented to the user, and each step 0 decided from a conformance record.
 
 ---
 
