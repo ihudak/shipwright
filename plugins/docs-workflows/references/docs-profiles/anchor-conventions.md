@@ -14,6 +14,16 @@ inlines these facts. The counts below were measured on 2026-08-10 against the
 docs repo mounted at `/workspace/docs` (`cloud/_content` + `self-hosted/_content`)
 and are cited so no future run re-derives them.
 
+**Where §1 to §3 bind: only where the profile's `internal_links.convention`
+names a `postid`.** Everywhere else — a site `/docs-init` scaffolded, any site
+whose profile names another form or none — a page is linked by the relative
+path of its `.md` file, `[text](../reference/limits.md)`, and a section by that
+path with `#<anchor>`, `[text](../reference/limits.md#quotas)`. The anchor is
+the one the site gives the heading: an explicit id in the syntax the site's
+pages already use, else the id its generator makes from the heading's text. A
+link by `postid` there builds and leads the reader nowhere: MkDocs leaves it as
+it is, and the page answers 404. §4 binds everywhere.
+
 ## 1. One `{:#id}` per heading — multi-anchor is unsupported
 
 A heading carries at most one hardcoded anchor, written as a kramdown-style
