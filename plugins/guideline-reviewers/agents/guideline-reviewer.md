@@ -77,13 +77,14 @@ For formal reviews, generate a checklist from `references/guidelines/checklist-t
 Run automated checks before manual review:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py '/path/to/code/'
-python3 ${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py '/path/to/code/' --guideline appheader
+python3 "${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py" '/path/to/code/'
+python3 "${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py" '/path/to/code/' --guideline appheader
 ```
 
 `check_guidelines.py` is this plugin's own heuristic scanner. It is not the repo's tooling and it
 does not replace the step below. Treat each line it prints as a place to look: report it only once
-you have confirmed it in the code, as `source: review`, with your own severity.
+you have confirmed it in the code, as `source: review`, with your own severity. Read for yourself
+each tag it names as one it could not read.
 
 ## Deterministic Accessibility Check
 
@@ -417,7 +418,7 @@ Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except
 
 Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
 
-Every other command in this prompt quotes each path the same way.
+Quote every path of what you review the same way in every other command of this prompt.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

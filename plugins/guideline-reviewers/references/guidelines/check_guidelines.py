@@ -60,10 +60,11 @@ ABORT_RE = re.compile(r'\b(AbortController|abortSignal|CancelToken|cancelPreviou
 # What stands between a tag's name and the '>' that ends it: plain characters, quoted
 # strings, and {...} with up to five levels of braces. A '>' inside a string or a
 # brace (an arrow function, a nested element) does not end the tag. A tag that cannot
-# be read to its end is not reported on.
+# be read to its end is not checked, and the report names it (unread_tags).
 # The alternatives share no first character but the apostrophe, which is a string where
-# it has a partner on its line: keep them so, or a long input takes minutes.
-IN_BRACES = (r'[^{}"\'`]|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|\'(?![^\'\n]*\')'
+# it has a partner on its line: keep them so, or a long input takes minutes. The same
+# holds for the escapes: a \" must never open a string.
+IN_BRACES = (r'\\.|[^{}"\'`\\]|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|\'(?![^\'\n]*\')'
              r'|`(?:[^`\\]|\\.)*`')
 BRACES = r'\{(?:' + IN_BRACES + r')*\}'
 for _ in range(4):
@@ -78,8 +79,12 @@ ICON_ONLY_BUTTON_RE = re.compile(
 SELF_CLOSING_ICON_BUTTON_RE = re.compile(r'<(IconButton|ActionButton|ToolbarButton)\b' + ATTRS + '/>')
 IMG_TAG_RE = re.compile(r'<img\b' + ATTRS + '>', re.IGNORECASE)
 DIV_TAG_RE = re.compile(r'<(div|span)\b' + ATTRS + '>')
+CHECKED_TAG_RE = re.compile(
+    r'<(?:div|span|button|Button|IconButton|ActionButton|ToolbarButton|[iI][mM][gG]|[A-Za-z]*Icon)\b')
+TAG_REST_RE = re.compile(ATTRS + '>')
+ATTR_VALUE_RE = re.compile(BRACES + r'|"[^"]*"|\'[^\']*\'')
 ONCLICK_RE = re.compile(r'\bonClick\b')
-STRING_RE = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
+STRING_RE = re.compile(r'(?<!\\)(?:"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\')')
 ARIA_LABEL_RE = re.compile(r'aria-label(?:ledby)?\s*=')
 KEY_HANDLER_RE = re.compile(r'\bonKey(?:Down|Press|Up)\b')
 IMPORT_LINE_RE = re.compile(r'^\s*(?:import\b.*|export\s+\*?\s*(?:\{[^}]*\})?\s*from\b.*|(?:const|let|var)\s+.*=\s*require\(.*)$', re.MULTILINE)
@@ -99,6 +104,17 @@ class Violation:
 def line_of(content: str, index: int) -> int:
     """1-based line number for a character offset."""
     return content.count('\n', 0, index) + 1
+
+
+def has_attribute(tag: str, name: str) -> bool:
+    """Whether a tag has the attribute itself, not a word like it inside a value."""
+    return re.search(rf'(?<![\w-]){name}(?![\w-])', ATTR_VALUE_RE.sub('', tag)) is not None
+
+
+def unread_tags(content: str) -> list[int]:
+    """The offset of each tag the accessibility checks look at and cannot read to its end."""
+    return [tag.start() for tag in CHECKED_TAG_RE.finditer(content)
+            if not TAG_REST_RE.match(content, tag.end())]
 
 
 def without_imports(content: str) -> str:
@@ -284,7 +300,7 @@ class AccessibilityChecker(GuidelineChecker):
         # SC 1.1.1 Non-text Content: every <img> needs an alt attribute
         # (alt="" for decorative images).
         for match in IMG_TAG_RE.finditer(content):
-            if 'alt=' not in match.group(0):
+            if not has_attribute(match.group(0), 'alt'):
                 violations.append(Violation(
                     guideline='accessibility',
                     severity='critical',
@@ -316,9 +332,9 @@ class AccessibilityChecker(GuidelineChecker):
         # a role, a tab stop, and key handling.
         for match in DIV_TAG_RE.finditer(content):
             tag = match.group(0)
-            if not ONCLICK_RE.search(tag):
+            if not has_attribute(tag, 'onClick'):
                 continue
-            if 'role=' not in tag or 'tabIndex' not in tag:
+            if not has_attribute(tag, 'role') or not has_attribute(tag, 'tabIndex'):
                 violations.append(Violation(
                     guideline='accessibility',
                     severity='critical',
@@ -346,7 +362,8 @@ class AccessibilityChecker(GuidelineChecker):
 class TerminologyChecker(GuidelineChecker):
     """Check alert/notification terminology (alerting-terminology.md)."""
 
-    # Each is searched for inside one string literal at a time.
+    # Each is searched for inside one string literal at a time. Text between JSX tags
+    # and template literals are not read: they are left to the review.
     NOTIFICATION_WITH_ACTION = re.compile(
         r'(?:action required|requires action|must respond|respond immediately|'
         r'immediate|urgent|acknowledge).*notification|'
@@ -448,9 +465,11 @@ EXTENSIONS = {'.ts', '.tsx', '.js', '.jsx', '.json', '.vue', '.svelte', '.html'}
 SKIP_DIRS = {'node_modules', 'dist', 'build', '.next', 'coverage', 'vendor', '__snapshots__'}
 
 
-def scan_directory(path: str, checkers: list[GuidelineChecker]) -> tuple[list[Violation], int]:
-    """The violations in a file, or in the files below a directory, and how many files were read."""
+def scan_directory(path: str, checkers: list[GuidelineChecker]) -> tuple[list[Violation], int, list[str]]:
+    """The violations in a file, or in the files below a directory; how many files were
+    read; and the place of each tag that could not be read."""
     violations = []
+    unread = []
     scanned = 0
     path_obj = Path(path)
 
@@ -470,11 +489,23 @@ def scan_directory(path: str, checkers: list[GuidelineChecker]) -> tuple[list[Vi
         scanned += 1
         for checker in checkers:
             violations.extend(checker.check_file(str(filepath), content))
+        if any(isinstance(checker, AccessibilityChecker) for checker in checkers):
+            unread.extend(f"{filepath}:{line_of(content, start)}" for start in unread_tags(content))
 
-    return violations, scanned
+    return violations, scanned, unread
 
 
-def format_violations(violations: list[Violation], output_format: str, scanned: int) -> str:
+def format_unread(unread: list[str]) -> str:
+    """One line on the tags that were not checked, or nothing."""
+    if not unread:
+        return ''
+    count, their = (f'{len(unread)} tags', 'their') if len(unread) > 1 else ('1 tag', 'its')
+    more = f', and {len(unread) - 20} more' if len(unread) > 20 else ''
+    return (f"{count} could not be read to {their} end and {'were' if len(unread) > 1 else 'was'} "
+            f"not checked: {', '.join(unread[:20])}{more}")
+
+
+def format_violations(violations: list[Violation], output_format: str, scanned: int, unread: list[str]) -> str:
     """Format violations for output."""
     if output_format == 'json':
         return json.dumps([asdict(v) for v in violations], indent=2)
@@ -485,7 +516,7 @@ def format_violations(violations: list[Violation], output_format: str, scanned: 
 
     files = f"{scanned} file{'' if scanned == 1 else 's'}"
     if not violations:
-        return f"No violations found in {files}."
+        return '\n'.join(filter(None, [f"No violations found in {files}.", format_unread(unread)]))
 
     lines = [f"Found {len(violations)} violation(s) in {files}:\n"]
 
@@ -505,7 +536,8 @@ def format_violations(violations: list[Violation], output_format: str, scanned: 
                     lines.append(f"  Fix: {v.suggestion}")
                 lines.append("")
 
-    return '\n'.join(lines)
+    lines.append(format_unread(unread))
+    return '\n'.join(lines).rstrip('\n')
 
 
 # --- Self-test ----------------------------------------------------------------
@@ -526,6 +558,16 @@ HANDLERS = {
 CASES = [
     ('div: the clickable one comes after a plain one', 'accessibility', 'a.tsx',
      '<div className="a">\n<div onKeyDown={key} onClick={() => open()}>x</div></div>', [('critical', 2)]),
+    ('div: the word role in a nested element only', 'accessibility', 'a.tsx',
+     '<div onKeyDown={key} onClick={() => open()} tabIndex={0} title={<b role="x" />}>x</div>', [('critical', 1)]),
+    ('div: a clickable element in an attribute', 'accessibility', 'a.tsx',
+     '<div onKeyDown={key} aside={<button onClick={() => open()}>x</button>}>x</div>', []),
+    ('img: the word alt in a handler only', 'accessibility', 'a.tsx',
+     '<img onError={(e) => { e.target.alt="x"; }} src={src} />', [('critical', 1)]),
+    ('img: data-alt is not alt', 'accessibility', 'a.tsx',
+     '<img data-alt="x" src={src} />', [('critical', 1)]),
+    ('icon button: the name is on the icon', 'accessibility', 'a.tsx',
+     '<IconButton icon={<TrashIcon aria-label="Delete" />} />', []),
     ('div: a tag that never ends', 'accessibility', 'a.tsx',
      '<div onKeyDown={key} onClick={() => open(', []),
     ('img: an arrow handler, then alt', 'accessibility', 'a.tsx',
@@ -574,7 +616,8 @@ for _name, _handler in HANDLERS.items():
 # Input on which a pattern that backtracks badly takes minutes.
 HOSTILE = ['<div ' + 'a ' * 150_000, '<div onClick={' * 20_000, '<img "' * 50_000,
            '<div onClick={' + '{}' * 150_000, "<div a={'" * 30_000, '<IconButton {{{{{{' * 15_000,
-           '<img ' + '"<img" ' * 40_000, "'" * 300_001, '"urgent ' * 40_000]
+           '<img ' + '"<img" ' * 40_000, "'" * 300_001, '"urgent ' * 40_000,
+           '\\"' * 100_000, '<div {\\"' * 20_000, "<img {\\'" * 20_000, '<div ' * 50_000 + '{']
 
 NO_ALT = '<img src={src} />'
 
@@ -585,7 +628,11 @@ SCANS = [
      {'src/a.tsx': NO_ALT, 'src/dist/b.tsx': NO_ALT, 'node_modules/c/c.js': NO_ALT}, '.', 1, 1, 'in 1 file'),
     ('a file named directly in dist', {'dist/a.tsx': NO_ALT}, 'dist/a.tsx', 1, 1, 'in 1 file'),
     ('nothing to scan', {'dist/a.tsx': NO_ALT, 'readme.md': 'x'}, '.', 0, 0, 'No file was scanned'),
-    ('nothing to report', {'a.tsx': '<p>x</p>', 'b.ts': 'x'}, '.', 0, 2, 'No violations found in 2 files'),
+    ('nothing to report', {'a.tsx': '<p>x</p>', 'b.ts': 'x'}, '.', 0, 2, 'No violations found in 2 files.'),
+    ('tags that cannot be read are named',
+     {'a.tsx': '<p onKeyDown={key}>\n<div onClick={() => {\n  // a } here\n  go(); }}>x</div>\n<IconButton<string> onClick={go} />'},
+     '.', 0, 1, 'a.tsx:2, a.tsx:5'),
+    ('one of them, beside a finding', {'a.tsx': NO_ALT + '<div {'}, '.', 1, 1, '1 tag could not be read'),
 ]
 
 
@@ -600,6 +647,7 @@ def selftest() -> int:
 
     started = time.monotonic()
     for source in HOSTILE:
+        unread_tags(source)
         for cls in CHECKERS.values():
             cls().check_file('settings.tsx', source)
     if time.monotonic() - started > 20:
@@ -611,8 +659,8 @@ def selftest() -> int:
                 file = Path(folder, name)
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(source, encoding='utf-8')
-            violations, scanned = scan_directory(str(Path(folder, path)), get_checkers('accessibility'))
-            report = format_violations(violations, 'text', scanned)
+            violations, scanned, unread = scan_directory(str(Path(folder, path)), get_checkers('accessibility'))
+            report = format_violations(violations, 'text', scanned, unread).replace(folder + os.sep, '')
         if (len(violations), scanned) != (findings, count) or words not in report:
             failed.append(f'{case}: {len(violations)} finding(s), {scanned} file(s), {report.splitlines()[0]!r}')
 
@@ -655,11 +703,11 @@ def main():
         sys.exit(1)
 
     checkers = get_checkers(args.guideline)
-    violations, scanned = scan_directory(args.path, checkers)
+    violations, scanned, unread = scan_directory(args.path, checkers)
 
-    print(format_violations(violations, args.output, scanned))
+    print(format_violations(violations, args.output, scanned, unread))
     if args.output == 'json':
-        print(f"Files scanned: {scanned}", file=sys.stderr)
+        print('\n'.join(filter(None, [f"Files scanned: {scanned}", format_unread(unread)])), file=sys.stderr)
 
     # Exit with an error code if critical violations were found.
     critical_count = sum(1 for v in violations if v.severity == 'critical')
