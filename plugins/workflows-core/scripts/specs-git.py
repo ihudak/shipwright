@@ -1291,11 +1291,10 @@ START_TIMEOUT_MS = 600000  # the Bash call the skill runs start and end in
 def _first_line(r, error=False):
     """The first non-empty line of a git call's stderr, else of its stdout; else how it exited. With <error>, the first
     that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error. Each
-    stream is redacted whole (redact_text), the command lines git ran taken out first (sb.without_commands, by the call's
-    `ran`), before it is split into lines: an older git, or a transport helper, can quote origin's URL whole, and a
-    credential a line break splits is stripped only across the break. A shell says nothing of a command on stdout."""
-    found = [line.strip() for stream, ran in ((r.stderr, getattr(r, "ran", None)), (r.stdout, ()))
-             for line in redact_text(sb.without_commands((stream or b"").decode("utf-8", "replace"), ran)).splitlines() if line.strip()]
+    stream, of which only what may be shown is read (sb.streams), is redacted whole (redact_text) before it is split into
+    lines: an older git, or a transport helper, can quote origin's URL whole, and a credential a line break splits is
+    stripped only across the break."""
+    found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]
     if error:
         found = [line for line in found if line.startswith(("fatal:", "error:"))] or found
     return found[0] if found else "git exited %d" % r.returncode

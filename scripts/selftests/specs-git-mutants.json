@@ -627,8 +627,8 @@
     "id": "redact_url_first_line",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "             for line in redact_text(sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"), ran)).splitlines() if line.strip()]",
-    "new": "             for line in sb.without_commands((stream or b\"\").decode(\"utf-8\", \"replace\"), ran).splitlines() if line.strip()]",
+    "old": "    found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]",
+    "new": "    found = [line.strip() for stream in sb.streams(r) for line in stream.splitlines() if line.strip()]",
     "fails": "redact-url: git's first error line comes back redacted"
   },
   {
@@ -3787,8 +3787,8 @@
     "id": "quote_cut_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(without_commands(said, ran)).strip()[:QUOTE_CAP]",
-    "new": "    return redact_text(without_commands(said, ran).strip()[:QUOTE_CAP])",
+    "old": "    return redact_text(without_commands(said, ran, hooks)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(without_commands(said, ran, hooks).strip()[:QUOTE_CAP])",
     "fails": "i_quote_branch_merged_long:"
   },
   {
@@ -4328,22 +4328,6 @@
     "fails": "i_filter_bare:"
   },
   {
-    "id": "i_filter_command",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    alone = ran is None or any(words is None for _, _, words in ran) or re.search(r\"(?:clean|smudge) filter '\", text) is not None \\",
-    "new": "    alone = ran is not None and any(words is None for _, _, words in ran) or re.search(r\"(?:clean|smudge) filter '\", text) is not None \\",
-    "fails": "i_filter_shells_untold:"
-  },
-  {
-    "id": "i_filter_command_git",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return redact_text(without_commands(said, ran)).strip()[:QUOTE_CAP]",
-    "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
-    "fails": "i_filter_command_quoted:"
-  },
-  {
     "id": "i_filter_told_twice",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -4390,14 +4374,6 @@
     "old": "                and config(root, \"remote.origin.promisor\", as_bool=True) != \"true\":",
     "new": "                and False:",
     "fails": "i_bring_promisor:"
-  },
-  {
-    "id": "i_filter_killed",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    re.compile(r\"((?:error|fatal|warning): )(.*)( died of signal \\d+)\", re.DOTALL),",
-    "new": "",
-    "fails": "i_filter_killed:"
   },
   {
     "id": "merged_tree_store",
@@ -4880,155 +4856,315 @@
     "fails": "t_merged_ignored:"
   },
   {
-    "id": "i_command_made",
-    "group": "inert",
+    "id": "leak_quoted",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if re.search(r\"`|\\$(?![@*0-9]|HOME\\b|\\{HOME\\})\", line):",
-    "new": "    if False:",
-    "fails": "i_filter_shells_made:"
+    "old": "    return redact_text(without_commands(said, ran, hooks)).strip()[:QUOTE_CAP]",
+    "new": "    return redact_text(said).strip()[:QUOTE_CAP]",
+    "fails": "leak_seen: a filter that cannot be run"
   },
   {
-    "id": "i_command_named",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        or any(shape.search(text) for shape in _NAMES_COMMAND)",
-    "new": "        or False",
-    "fails": "i_filter_killed_words: \"enc: a word of its own"
+    "id": "leak_first_line",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]",
+    "new": "    found = [line.strip() for stream in ((r.stderr or b\"\").decode(\"utf-8\", \"replace\"), \"\") for line in redact_text(stream).splitlines() if line.strip()]",
+    "fails": "leak_seen: a filter that cannot be run"
   },
   {
-    "id": "i_command_whole",
-    "group": "inert",
+    "id": "leak_no_log",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        text = text.replace(line, \"\\0\")  # stands for a command line from here on",
-    "new": "        pass",
-    "fails": "i_filter_killed_words: 'enc x: 1"
+    "old": "        return text if ran == () else _by_first_word(text)",
+    "new": "        return text",
+    "fails": "leak_no_log:"
   },
   {
-    "id": "i_command_repeats",
-    "group": "inert",
+    "id": "leak_no_events",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if (not alone or _TOLD_APART.fullmatch(line)) and \"\\0\" not in line and not repeats.search(line)]",
-    "new": "                if (not alone or _TOLD_APART.fullmatch(line)) and \"\\0\" not in line]",
-    "fails": "i_filter_killed_words: \"sh:1: parse error"
-  },
-  {
-    "id": "i_command_told_apart",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if (not alone or _TOLD_APART.fullmatch(line)) and \"\\0\" not in line and not repeats.search(line)]",
-    "new": "                if not alone and \"\\0\" not in line and not repeats.search(line)]",
-    "fails": "i_filter_killed_words: 'fatal: no', not 'git@example.invalid"
-  },
-  {
-    "id": "i_command_in_gits_line",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                line = repeats.sub(\"...\", re.sub(r\"'[^']*'\", lambda m: \"'...'\" if repeats.search(m[0]) else m[0], line))",
-    "new": "                pass",
-    "fails": "i_filter_killed_words: 'warning: gpg.ssh.defaultKeyCommand failed: no key for hunter2'"
-  },
-  {
-    "id": "i_command_gits_prefix",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            opens, colon, line = line.partition(\": \")",
-    "new": "            opens = colon = \"\"",
-    "fails": "i_filter_command:"
-  },
-  {
-    "id": "i_command_filter_failed",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if not _FILTER_FAILED.search(line):",
-    "new": "            if True:",
-    "fails": "i_filter_killed_words: \"fatal: a.md: ... filter"
-  },
-  {
-    "id": "i_command_unknown_quote",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                said = re.sub(r\"'.*'\", unknown, said, count=1, flags=re.DOTALL)",
-    "new": "                pass",
-    "fails": "i_filter_killed_words: \"fatal: path 'a b.md' is none\""
-  },
-  {
-    "id": "i_command_path",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    line = re.sub(r\"'([^']+)'\", lambda m: \" \" if os.path.lexists(os.path.join(root, m[1])) else m[0], line)",
-    "new": "    line = line + \"\"",
-    "fails": "i_filter_killed_words: '', not 'lint:"
-  },
-  {
-    "id": "i_command_no_events",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not any(e[\"event\"] == \"start\" for e in events):",
+    "old": "        if top is None:",
     "new": "        if False:",
-    "fails": "i_command_events: events that do not say"
+    "fails": "leak_no_events:"
   },
   {
-    "id": "i_command_hooks_file",
-    "group": "inert",
+    "id": "leak_log_ended",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            elif argv[0] == \"git\" or kind in (\"hook\", \"dashed\") or kind.startswith(\"transport/\") or argv[1:3] == _GITS_ARGUMENTS[0] \\",
-    "new": "            elif argv[0] == \"git\" or kind in (\"dashed\",) or kind.startswith(\"transport/\") or argv[1:3] == _GITS_ARGUMENTS[0] \\",
-    "fails": "i_command_events: ("
+    "old": "        hidden = failed = not any(e[\"event\"] == \"exit\" and e[\"sid\"] == top for e in events)",
+    "new": "        hidden = failed = False",
+    "fails": "leak_by_hand:"
   },
   {
-    "id": "i_command_read",
-    "group": "inert",
+    "id": "leak_no_log_names",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        r.ran = _INERT_READ",
-    "new": "        r.ran = ()",
-    "fails": "i_filter_command_read:"
+    "old": "            said = re.sub(shape, masked, said, flags=re.DOTALL)",
+    "new": "            pass",
+    "fails": "leak_by_hand: 'error: enc -k x died of signal 9'"
   },
   {
-    "id": "i_command_read_reason",
-    "group": "inert",
+    "id": "leak_message_whole",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if text.startswith(whole + \"\\n\", at):",
+    "new": "            if text.startswith(whole, at):",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_word",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                word = row[:m.start()] if row[:m.start()] in (\"fatal\", \"error\", \"warning\") else \"error\"",
+    "new": "                word = row[:m.start()]",
+    "fails": "leak_by_hand: 'Schwerwiegend:"
+  },
+  {
+    "id": "leak_message_command",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                return at + len(whole) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", _masked(shown, ran)))",
+    "new": "                return at + len(whole) + 1, shown and \"%s: %s\\n\" % (word, re.sub(\"'?\\0'?\", \"'...'\", shown))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_as_configured",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        lines += [helper[1]] if helper else [named]  # as the configuration has it, and git's messages",
+    "new": "        lines += [helper[1]] if helper else []  # as the configuration has it, and git's messages",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_cut",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            whole = (row[:m.end()] + said).encode(\"utf-8\", \"replace\")[:4095].decode(\"utf-8\", \"ignore\")",
+    "new": "            whole = (row[:m.end()] + said).encode(\"utf-8\", \"replace\")[:40950].decode(\"utf-8\", \"ignore\")",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_repeats",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                shown = form.split(\"%\")[0].rstrip(\" :'\") if _REPEATS.match(form) else text",
+    "new": "                shown = text",
+    "fails": "leak_url:"
+  },
+  {
+    "id": "leak_message_signing",
+    "group": "leak_table",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if e[\"sid\"] in signs and form.split(\"\\n\")[-1] == \"%s\":  # what the signing program said",
+    "new": "                if False:",
+    "fails": "leak_table: gpg"
+  },
+  {
+    "id": "leak_fixed",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row))",
+    "new": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if row and not (\"\\0\" in row or repeats.search(row))",
+    "fails": "leak_seen:"
+  },
+  {
+    "id": "leak_repeats",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row))",
+    "new": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row)",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_line_whole",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (\"\\0\" in row or repeats.search(row))",
+    "new": "    return \"\".join(row + \"\\n\" for n, row in enumerate(rows) if _FIXED.fullmatch(row) or row and not (repeats.search(row))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_unlogged",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
+    "new": "                   and (_UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_hidden",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
+    "new": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and n >= start))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_hooks",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
+    "new": "                   and (not ran.failed and _UNLOGGED.match(row) or ran.hooks and not ran.hidden and n >= start))",
+    "fails": "leak_hooks:"
+  },
+  {
+    "id": "leak_hook_ran",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and ran.hooks and not ran.hidden and n >= start))",
+    "new": "                   and (not ran.failed and _UNLOGGED.match(row) or hooks and not ran.hidden and n >= start))",
+    "fails": "leak_by_hand: 'enc: a word of its own"
+  },
+  {
+    "id": "leak_far_hook",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    hooks |= {e[\"argv\"][0]} if e[\"sid\"] not in far else set()",
+    "new": "                    hooks |= {e[\"argv\"][0]}",
+    "fails": "leak_by_hand: 'key s3"
+  },
+  {
+    "id": "leak_far_shell",
+    "group": "leak_table",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        lines += argv[-1:] if e[\"child_class\"] == \"transport/ssh\" else []  # what the shell at the other end is given",
+    "new": "        pass",
+    "fails": "leak_table: receivepack over ssh, beside a hook"
+  },
+  {
+    "id": "leak_unlogged_git",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        hidden = failed = True",
+    "new": "        pass",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_shell_line",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            start = n + 1",
+    "new": "            pass",
+    "fails": "leak_shells:"
+  },
+  {
+    "id": "leak_shell_ahead",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if m and m[1] not in ran.hooks and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "new": "        if m and m[1] not in ran.hooks and (not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "fails": "leak_by_hand: 'if x; then enc"
+  },
+  {
+    "id": "leak_shell_hook",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if m and m[1] not in ran.hooks and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "new": "        if m and (any(rows[:n]) or not m[1] or not (_PLAIN.fullmatch(m[1]) or os.path.isfile(m[1]))):",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_no_secret",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_QUOTED = r\"'(?:[^']|'\\\\'')*'\"  # one word as git quotes it for a shell",
+    "new": "_QUOTED = r\"'.*'\"",
+    "fails": "leak_no_secret:"
+  },
+  {
+    "id": "leak_glued",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    parts = lambda words: {x.strip() for w in words for x in (w, *re.split(r\"[=:,@&]\", w), *re.findall(r\"(?s)^-\\w(.+)\", w))}",
+    "new": "    parts = lambda words: {x.strip() for w in words for x in (w, *re.split(r\"[=:,@&]\", w))}",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_ours",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if code in (126, 127) and e[\"use_shell\"] and (probe or kind != \"ssh command\"):  # else it can be the far shell's",
+    "new": "                if False:",
+    "fails": "leak_seen:"
+  },
+  {
+    "id": "leak_redact",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                     GIT_TRACE2_REDACT=\"0\") if folder else env)",
+    "new": "                     GIT_TRACE2_REDACT=\"1\") if folder else env)",
+    "fails": "leak_url:"
+  },
+  {
+    "id": "leak_log_signal",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if signal.getsignal(s) is signal.SIG_DFL:",
+    "new": "                if False:",
+    "fails": "leak_log_signal: git,"
+  },
+  {
+    "id": "leak_log_left",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        for left in () if _swept else os.scandir(tempfile.gettempdir()):",
+    "new": "        for left in ():",
+    "fails": "leak_log_left:"
+  },
+  {
+    "id": "leak_log_alive",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    os.kill(int(pid[1]), 0)",
+    "new": "                    raise ProcessLookupError",
+    "fails": "leak_log_left:"
+  },
+  {
+    "id": "leak_monitor",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            for step in (\"stop\", \"start\") if b'\"fsmonitor--daemon\",\"start\"' in told else ():",
+    "new": "            for step in ():",
+    "fails": "leak_monitor:"
+  },
+  {
+    "id": "leak_reads_only",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    r.ran = None if inert else ()",
+    "new": "    r.ran = None",
+    "fails": "leak_reads_only:"
+  },
+  {
+    "id": "leak_read",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    r.ran = None if inert else ()",
+    "new": "    r.ran = ()",
+    "fails": "leak_read:"
+  },
+  {
+    "id": "leak_read_reason",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    return quoted(re.sub(r\"( exited \\d+): (?!(?:fatal|error|warning|hint): ).*\", r\"\\1\", str(e), flags=re.DOTALL), ())",
     "new": "    return quoted(str(e), ())",
-    "fails": "i_filter_command_read:"
+    "fails": "leak_read:"
   },
   {
-    "id": "i_command_events_kept",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        shutil.rmtree(folder, ignore_errors=True)",
-    "new": "        pass",
-    "fails": "i_command_events_gone:"
-  },
-  {
-    "id": "i_command_unwatched",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                r.ran = _ran(fh.read(), root)",
-    "new": "                pass",
-    "fails": "i_command_hook_says:"
-  },
-  {
-    "id": "i_command_first_line",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    found = [line.strip() for stream, ran in ((r.stderr, getattr(r, \"ran\", None)), (r.stdout, ()))",
-    "new": "    found = [line.strip() for stream, ran in ((r.stderr, ()), (r.stdout, ()))",
-    "fails": "i_command_hook:"
-  },
-  {
-    "id": "i_command_push",
-    "group": "inert",
+    "id": "leak_push_outcome",
+    "group": "leak",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    said = [x.strip() for x in host.redact_text(sb.said(p)).splitlines() if x.strip()]",
-    "new": "    said = [x.strip() for x in host.redact_text((p.stderr or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if x.strip()]",
-    "fails": "i_command_push:"
+    "old": "    if _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if any(map(_ACCESS.search, said)) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "fails": "leak_push: ssh -k hunter2"
   },
   {
-    "id": "i_command_kept",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    made.ran = getattr(r, \"ran\", None)",
-    "new": "    pass",
-    "fails": "i_command_hook_kept:"
+    "id": "leak_push_unstarted",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if _ACCESS.search(raw) and not (getattr(p, \"ran\", None) and p.ran.ours):",
+    "new": "    if _ACCESS.search(raw):",
+    "fails": "leak_push:"
   }
 ]
