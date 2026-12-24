@@ -57,8 +57,12 @@ for the register (or, as already_recorded with recorded_on, that this register o
 branch holds the scan already) -- new findings, findings reported again (each finding carrying a reported
 plugin ID, with history: whether the scan's commit comes before the finding's last-seen commit, so the
 sighting moves nothing), possibly-same matches to confirm (each with its candidates, those the match would
-move nothing for as history, and the fixed ones it would reopen as reopens), findings a covering scan closes
-(auto: a fixing finding whose last-seen commit the scan descends from) or proposes closing (every other: a
+move nothing for as history, and the fixed ones it would reopen as reopens), as recheck the false positives and
+accepted risks whose judgement no longer stands, since the block of code their ID names stands at other places
+too, as copies the findings that share such a block where fewer copies of it stand now, for a person to say which
+is fixed, findings a covering scan closes
+(auto: a fixing finding whose last-seen commit the scan descends from, in a file where the scan reports nothing
+new) or proposes closing (every other, one beside a new finding naming it as beside: a
 squash names the unit, not the fix; and one raised for no unit and last seen off the default branch, which the
 scan is later than only through a later commit of --default-ref, is marked via: moved -- the default branch has
 moved on past the sighting, and nothing records that the fix merged), findings it did not report, as not_judged
@@ -156,6 +160,9 @@ KINDS = ("scan", "import", "triage", "verify")
 # keeps the name its stamp holds.
 FULL_SCAN = ("scan.full", "scan")
 CHANGE_SCAN = ("scan.changes", "scan.commit", "changes", "commit")
+# A register.py older than the reading of listed and repeated places cannot replay a record that holds one. It prints a
+# scan folder's name that is not one path component, so such a record says this there, and names its folder in kept_in.
+OLDER = "written by a newer security-workflows: update that plugin on this machine, and delete no record"
 NEAR = 10
 # Every pattern that validates a whole value ends in \Z, never $, which would admit a trailing newline, and is
 # ASCII, so \d is 0-9 and never another script's digits.
@@ -216,7 +223,7 @@ def _write(path, text):
     """Write a file whole: under another name beside it, then renamed over it, so a run cut off leaves no half of it, and a
     symbolic link in its place is replaced and never followed."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    part = "%s.%s.part" % (path, os.urandom(4).hex())
+    part = os.path.join(os.path.dirname(path), ".%s.%s.part" % (os.path.basename(path), os.urandom(4).hex()))
     fh = open(part, "x", encoding="utf-8", newline="\n")
     try:
         with fh:
@@ -346,6 +353,19 @@ def blob(read, commit, path):
     """The git object path names at commit, or None where there is none or this clone cannot tell."""
     held = entry(read, commit, path)
     return held.split(" ")[2] if held else None
+
+
+def _text(read, oid):
+    """A blob's lines as Claude Security reads them for a finding's ID, whitespace aside; None where it cannot be read."""
+    r = _git_read().run(read, "cat-file", "blob", oid, capture_output=True) if oid else None
+    if r is None or r.returncode != 0:
+        return None
+    return [" ".join(each.split()) for each in r.stdout.decode("utf-8", "surrogateescape").split("\n")]
+
+
+def _block(text, line):
+    """The code a finding's ID names: its line and the three either side; None for a line that is none of the file's."""
+    return "\n".join(text[max(line - 4, 0):line + 3]) if text and 1 <= line <= len(text) else None
 
 
 def commit_date(read, commit):
@@ -479,7 +499,8 @@ def load_scan(folder, listed=True):
     with an ID of its own: each is a finding too, with `under` the report id of the one that lists it, that one's
     confidence, and no report id of its own (`fid`), since Claude Security takes no patch request for it. listed=False leaves
     them out, for a record made before they were read. The ID hashes a finding's path and the lines around it, so code
-    copied within a file gives one ID at several places: the first by line keeps it, and the others take .2, .3, ..."""
+    copied within a file gives one ID at several places: the first by line keeps it, and the others take .2, .3, ...
+    A listed place within three lines of one the report gives already under the same ID is that same place."""
     if not os.path.isdir(folder):
         raise Unrunnable("SCAN_PRODUCTS_UNREADABLE: %s is not a directory" % folder)
     stamps = sorted(n for n in os.listdir(folder) if n.startswith(STAMP_PREFIX) and n.endswith(".json"))
@@ -513,7 +534,7 @@ def load_scan(folder, listed=True):
     path = os.path.join(folder, JSONL)
     if not os.path.isfile(path):
         raise Unrunnable("SCAN_PRODUCTS_UNREADABLE: %s has no %s" % (folder, JSONL))
-    findings = []
+    rows = []
     with open(path, encoding="utf-8") as fh:
         for n, raw in enumerate(fh, 1):
             if not raw.strip():
@@ -524,13 +545,21 @@ def load_scan(folder, listed=True):
                 raise Unrunnable("SCAN_PRODUCTS_UNREADABLE: %s line %d: %s" % (JSONL, n, e))
             w = "%s line %d" % (JSONL, n)
             own = _finding(rec, w, prefix)
-            findings.append(own)
+            rows.append([own])
             also = rec.get("also_at") if listed else None
             if not isinstance(also, (list, type(None))):
                 raise Unrunnable("SCAN_PRODUCTS_UNREADABLE: %s: also_at is not a list" % w)
             for k, e in enumerate(also or [], 1):
                 e = dict(e, confidence=own["confidence"]) if isinstance(e, dict) else e
-                findings.append(dict(_finding(e, "%s: also_at %d" % (w, k), prefix), fid="", under=own["fid"]))
+                rows[-1].append(dict(_finding(e, "%s: also_at %d" % (w, k), prefix), fid="", under=own["fid"]))
+    given = [own for own, *_ in rows]
+    findings = []
+    for own, *others in rows:
+        findings.append(own)
+        for f in others:
+            if not any((g["pid"], g["path"]) == (f["pid"], f["path"]) and abs(g["line"] - f["line"]) <= 3 for g in given):
+                given.append(f)
+                findings.append(f)
     places = {}
     for f in sorted(findings, key=lambda f: (f["path"], f["line"])):
         places[f["pid"]] = n = places.get(f["pid"], 0) + 1
@@ -754,9 +783,11 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
         return g
 
     if scan:
-        if not _segment(scan.get("folder")):
+        scan = dict(scan, folder=scan.get("kept_in", scan.get("folder")))
+        scan.pop("kept_in", None)
+        if not _segment(scan["folder"]):
             raise Unrunnable("REGISTER_UNREADABLE: run %s names scan folder %r, which is not one path component"
-                             % (r["_file"], scan.get("folder")))
+                             % (r["_file"], scan["folder"]))
         if not isinstance(scan.get("commit"), str) or not COMMIT_RE.match(scan["commit"]):
             raise Unrunnable("REGISTER_UNREADABLE: run %s names a scan commit that is not a commit id" % r["_file"])
         if not any(s["id"] == scan["id"] for s in st["scans"]):
@@ -933,6 +964,54 @@ def _reserved_moves(fs, merged, reserved, local):
 
 # ---- plan ----
 
+def _held(ordered, version, pid):
+    """The findings that carry pid, the ID of a block of code, or it numbered as load_scan numbers its copies, under the
+    scan's ID_VERSION: {the ID carried: its findings}."""
+    out = {}
+    for g in ordered:
+        head, _, n = g["plugin_id"].rpartition(".")
+        if g["plugin_id_version"] == version and (g["plugin_id"] == pid or head == pid and DIGITS_RE.match(n)):
+            out.setdefault(g["plugin_id"], []).append(g)
+    return out
+
+
+def _same_place(g, f):
+    """Whether a place the scan reports is the very one the finding was last seen at: the same line of the same file."""
+    return f["blob"] is not None and f["blob"] == g["last_seen"].get("blob") and f["line"] == g["line"]
+
+
+def _share_out(places, held, live):
+    """Whose each place is, {the place's ID in this scan: the ID its findings carry}: the findings last seen at that very
+    place; else those that carry the place's own ID; else, of those left, the next, since a shared ID tells no copy from
+    another. A fixed finding takes a place only by that own ID and once every other has one. A place that gets none is new,
+    and must not carry an ID another finding holds, so where it would, the places are shared out by ID alone."""
+    def share(at):
+        at.update({f["pid"]: f["pid"] for f in places if f["pid"] in live and f["pid"] not in at and f["pid"] not in at.values()})
+        rest = [f["pid"] for f in places if f["pid"] not in at]
+        at.update(zip(rest, [k for k in live if k not in at.values()]))
+        at.update({n: n for n in rest if n not in at and n in held and n not in live})
+        return at
+    seen = {}
+    for f in places:
+        k = next((k for k in live if k not in seen.values() and any(_same_place(g, f) for g in held[k])), None)
+        if k is not None:
+            seen[f["pid"]] = k
+    at = share(seen)
+    return share({}) if any(f["pid"] in live and f["pid"] not in at for f in places) else at
+
+
+def _standing(read, text, places, held):
+    """The lines at which the block of code these places share stands in the scanned file, or None where that cannot be
+    told. A place's own line is where Claude Security found the code; a listed one's is as the scanner declared it, so it
+    counts only where the lines there are those a finding of this ID was last seen at."""
+    was = lambda: {_block(_text(read, g["last_seen"].get("blob")), g["line"]) for gs in held.values() for g in gs}
+    for f in sorted(places, key=lambda f: f["under"] is not None):
+        block = _block(text, f["line"])
+        if block is not None and (f["under"] is None or block in was()):
+            return [n for n in range(1, len(text) + 1) if _block(text, n) == block]
+    return None
+
+
 def _later(read, g, commit, default=None):
     """How commit is later than the finding's last sighting: "ancestor" where it descends from the last-seen commit,
     "squash" where it carries a squash of the finding's unit after the sighting instead, and, for a finding raised for
@@ -1048,6 +1127,7 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
            "origins": {str(n): g["origin"] for n, g in sorted(fs.items())},
            "scan": None, "already_recorded": False, "recorded_on": None, "id_version_changed": False,
            "new": [], "again": [], "possibly_same": [], "closable": [], "not_reported": [], "not_judged": [], "reopen": [],
+           "recheck": [], "copies": [],
            "gone": [], "unverifiable": [], "open": [], "pending_fix": [], "review_due": [], "unconfirmed": []}
     ordered = [fs[k] for k in sorted(fs)]
     if scan_folder:
@@ -1066,7 +1146,8 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
         if len(versions) > 1:
             raise Unrunnable("SCAN_PRODUCTS_UNREADABLE: %s mixes finding-ID versions %s" % (scan_folder, sorted(versions)))
         version = versions.pop() if versions else None
-        scan = dict(meta, folder=scan_folder, id_version=version, listed=True)
+        scan = dict(meta, folder=scan_folder, id_version=version, listed=True,
+                    newer=any(f["under"] is not None or f["pid"] != f["reported_pid"] for f in found))
         scan["covering"] = covering(scan)
         # Rule 4, per finding: a sighting is history for a finding where the scan's commit comes before its last
         # sighting; a fixed finding reported again is reopened unless the sighting is history for it or comes before
@@ -1093,20 +1174,54 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
         for g in ordered:
             if g["plugin_id_version"] == version:
                 by_pid.setdefault(g["plugin_id"], []).append(g)
+        # One ID can stand at several places of a file, and there it names the block of code and no place.
+        spots, whose, shared = {}, {}, []
+        for f in found:
+            spots.setdefault(f["reported_pid"], []).append(f)
+        for pid, places in spots.items():
+            places = sorted(places, key=lambda f: f["line"])
+            held = _held(ordered, version, pid)
+            live = [k for k, gs in held.items() if any(g["status"] != "fixed" for g in gs)]
+            at = _share_out(places, held, live)
+            whose.update(at)
+            judged = [g for k in live for g in held[k] if g["status"] in REVIEWED and not history(g)]
+            left = [k for k in live if k not in at.values()]
+            standing = _standing(read, _text(read, places[0]["blob"]), places, held) if judged or left else None
+            slots = [[g["id"] for g in held[k] if g["status"] != "fixed"] for k in live]
+            shared.append({"pid": pid, "places": places, "standing": standing, "slots": slots, "known": set(),
+                           "left": {g["id"] for k in left for g in held[k] if g["status"] != "fixed"}})
+            # A person's judgement covers the code that person saw. It stands where that is the very place reported, or an
+            # unchanged file's that is not; and where the block stands once, for one finding. Anywhere else the ID, or
+            # the order of the lines, would hand it to a copy nobody judged.
+            once = len(live) == len(places) == len(standing or ()) == 1
+            for g in judged:
+                mine = [f for f in places if at.get(f["pid"]) == g["plugin_id"]]
+                if once or (_same_place(g, mine[0]) if mine else places[0]["blob"] is not None
+                            and places[0]["blob"] == g["last_seen"].get("blob")):
+                    shared[-1]["known"] |= {g["id"]} if mine else set()  # judged at this place, in this very file
+                    continue
+                count = lambda n, noun: "%d %s%s" % (n, noun, "" if n == 1 else "s")
+                out["recheck"].append({"id": g["id"], "places": standing, "why": (
+                    "the code judged stands at %s of the file, and %s held its ID, so nothing says which place was judged"
+                    % (count(len(standing), "place"), count(len(live), "finding")) if standing else
+                    "nothing shows that the code judged stands once in the file")})
         claimed = set()
         for f in found:
-            for g in by_pid.get(f["pid"], []):
+            for g in by_pid.get(whose.get(f["pid"]), []):
                 claimed.add(g["id"])
                 out["again"].append({"plugin_id": f["pid"], "id": g["id"], "fid": f["fid"], "under": f["under"], "cwe": f["cwe"],
                                      "path": f["path"], "line": f["line"], "blob": f["blob"], "history": history(g)})
                 if reopens(g):
                     out["reopen"].append(g["id"])
         for f in found:
-            if f["pid"] in by_pid:
+            if f["pid"] in whose:
                 continue
             entry = {"plugin_id": f["pid"], "fid": f["fid"], "under": f["under"], "title": f["title"], "severity": f["severity"],
                      "confidence": f["confidence"], "cwe": f["cwe"], "path": f["path"], "line": f["line"],
                      "blob": f["blob"]}
+            twins = [n for c in shared if c["pid"] == f["reported_pid"] for ids in c["slots"] for n in ids]
+            if twins:
+                entry["shares"] = twins
             cands = [g for g in ordered if g["id"] not in claimed and g["path"] == f["path"]
                      and g["cwe"] == f["cwe"] and abs(g["line"] - f["line"]) <= NEAR]
             if cands:
@@ -1120,15 +1235,36 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                 entry["suggested"] = "fix" if f["severity"] in ("CRITICAL", "HIGH") else "open"
                 out["new"].append(entry)
         cand_ids = {n for e in out["possibly_same"] for n in e["candidates"]}
-        reported = {f["reported_pid"] for f in found}
         not_later = "the scan is not later than its last sighting"
+        fresh = out["new"] + out["possibly_same"]
+
+        def beside(g, moved=False):
+            """The scan's new findings that may be this very flaw, for its closure's row: any in its file, and, for a file
+            that is gone, any of its CWE or in a file of its name."""
+            near = [e["plugin_id"] for e in fresh if e["path"] == g["path"] or moved and (
+                e["cwe"] == g["cwe"] or posixpath.basename(e["path"]) == posixpath.basename(g["path"]))]
+            return {"beside": near} if near else {}
 
         def unjudged(g, why):
             if unit is None or unit in g["units"]:
                 out["not_judged"].append({"id": g["id"], "why": why})
 
+        # Of the copies of a block, fewer stand than findings hold its ID: some are fixed. Nothing says which, save where
+        # a person judged every other one at the place it has, in this very file; then the rules below close the rest.
+        asked, leftover = set(), set()
+        for c in (c for c in shared if c["left"]):
+            slots = [ids for ids in c["slots"] if not set(ids) & c["known"]]
+            ids = {n for s in slots for n in s}
+            n = len(c["slots"]) - max(len(c["places"]), len(c["standing"] or ()))
+            if n <= 0 or cand_ids & ids or _uncovered(scan, c["places"][0]["path"]) is not None or not all(
+                    _later(read, fs[i], sha, default_sha) and _changed(read, fs[i], sha) for i in c["left"]):
+                leftover |= c["left"]
+            elif n < len(slots):
+                out["copies"].append(dict({"slots": slots, "gone": n, "places": c["standing"]}, **beside(fs[min(ids)])))
+                out["closable"] += [{"id": i, "auto": False, "via": "copies"} for i in sorted(ids)]
+                asked |= ids
         for g in ordered:
-            if g["status"] not in ACTIVE or g["id"] in claimed or g["id"] in cand_ids:
+            if g["status"] not in ACTIVE or g["id"] in claimed | cand_ids | asked:
                 continue
             exists = file_exists(read, sha, g["path"])
             if not exists:
@@ -1137,7 +1273,7 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                 # cannot tell whether the file is there.
                 later = _later(read, g, sha, default_sha)
                 if later and exists is False:
-                    out["gone"].append(_gone(g["id"], later))
+                    out["gone"].append(dict(_gone(g["id"], later), **beside(g, True)))
                 elif later is not False:
                     out["unverifiable"].append(g["id"])
                 else:
@@ -1148,10 +1284,6 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                 # Rule 3, per finding: one recorded under another ID_VERSION is not judged by this scan. A scan
                 # that reported nothing has no version to compare, so it judges every finding.
                 why = "the scan's finding IDs are of another version"
-            if why is None and g["plugin_id"].rpartition(".")[0] in reported:
-                # Copies of one block share an ID, and are told apart by their order alone: while the scan reports the ID
-                # at fewer places, nothing says which copy is gone.
-                why = "the scan still reports its finding ID in the same file"
             later = _later(read, g, sha, default_sha) if why is None else None
             if later is False:
                 why = not_later  # no evidence about it either way
@@ -1161,11 +1293,15 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
             changed = _changed(read, g, sha) if later else None
             if later is None or changed is None:
                 out["unverifiable"].append(g["id"])
+            elif changed and g["id"] in leftover:
+                unjudged(g, "the scan reports its finding ID elsewhere in the file, where its code may still stand too")
             elif changed:
                 # Automatic only where the scan descends from the sighting: a squash names the unit, not the
                 # fix, so a closure reached only through one is proposed, for a person to confirm; one reached only
-                # through the keyless leg is marked too, since nothing records that its fix merged.
-                entry = {"id": g["id"], "auto": g["status"] == "fixing" and later == "ancestor"}
+                # through the keyless leg is marked too, since nothing records that its fix merged. Nor beside a new
+                # finding in the file, which an incomplete fix or another CWE for the same line leaves behind.
+                entry = dict({"id": g["id"], "auto": g["status"] == "fixing" and later == "ancestor"}, **beside(g))
+                entry["auto"] = entry["auto"] and "beside" not in entry
                 if later == "moved":
                     entry["via"] = "moved"
                 out["closable"].append(entry)
@@ -1283,6 +1419,17 @@ def allocate(p, dec):
     return allocated, matched
 
 
+def _copies_fixed(p, fixed):
+    """Of each copies entry, the slots a person confirms fixed; TRIAGE_INVALID where they are more than the copies gone."""
+    out = []
+    for c in p.get("copies", []):
+        out.append([ids for ids in c["slots"] if set(ids) <= fixed])
+        if len(out[-1]) > c["gone"]:
+            raise Unrunnable("TRIAGE_INVALID: at most %d of %s is fixed: the scan still finds the code they share at the other"
+                             " places" % (c["gone"], ", ".join("[SEC#%d]" % n for ids in c["slots"] for n in ids)))
+    return out
+
+
 def check_person(p, dec, role):
     """The statuses a person's decisions file may set, checked where the command hands it in (the commit
     subcommand): a person decides open, fix, false-positive, accepted-risk or fixed, and fixed only on a closure
@@ -1305,6 +1452,7 @@ def check_person(p, dec, role):
                              " gone entry of a scan; a finding is never closed on a person's word alone" % t)
         if role == "dev" and proposed[n].get("via") == "moved":
             raise Unrunnable("TRIAGE_INVALID: %s: a closure marked via: moved is confirmed only in a sec run" % t)
+    _copies_fixed(p, {int(d["target"][3:]) for d in dec.get("decisions", []) if d["status"] == "fixed"})
 
 
 def rebase(answered, p, dec):
@@ -1404,7 +1552,19 @@ def commit(specs, slug, p, dec, by, kind, unit, at, role="sec", repo_name=None, 
 
     user = resolve(p, dec, allocated, matched, role)
     decided = {d["origin"] for d in user}
+    # A place the plan gave a finding a person then says is the fixed copy is the next one's that has none.
+    again = p["again"] if scan else []
+    for c, gone in zip(p.get("copies", []), _copies_fixed(p, {d["id"] for d in user if d["status"] == "fixed"})):
+        without = [ids for ids in c["slots"] if ids not in gone and not {e["id"] for e in again} & set(ids)]
+        for ids in gone:
+            mine = [e for e in again if e["id"] in ids]
+            if mine:
+                again = [e for e in again if e not in mine] + [dict(mine[0], id=n) for n in without.pop(0)]
+    p = dict(p, again=again)
     auto = []
+    for e in p.get("recheck", []):
+        if of(e["id"]) not in decided:
+            auto.append(_auto(e["id"], of(e["id"]), "open", "the judgement no longer stands, by scan %s: %s" % (scan["id"], e["why"])))
     for c in p["closable"]:
         if c["auto"]:
             auto.append(_auto(c["id"], of(c["id"]), "fixed", "covering scan %s no longer reports it, and its file"
@@ -1437,7 +1597,8 @@ def commit(specs, slug, p, dec, by, kind, unit, at, role="sec", repo_name=None, 
             user.append(_auto(d["id"], d["origin"], "fixing", "follow-up written", links))
     rec = {"format": 1, "seq": p["next_seq"], "at": at, "by": by, "kind": kind, "role": role, "unit": unit,
            # A plan an earlier register.py made, in a run resumed since, read no listed finding and says nothing of them.
-           "scan": dict({k: scan[k] for k in SCAN_KEYS}, listed=scan.get("listed") is True) if scan else None,
+           "scan": dict({k: scan[k] for k in SCAN_KEYS}, listed=scan.get("listed") is True,
+                        **({"folder": OLDER, "kept_in": scan["folder"]} if scan.get("newer") else {})) if scan else None,
            "allocated": allocated, "matched": matched,
            "again": [{"plugin_id": e["plugin_id"], "id": e["id"], "origin": of(e["id"]), "blob": e.get("blob"),
                       "history": e["history"]} for e in p["again"]] if scan else [],
@@ -2739,28 +2900,276 @@ def case_renumbering_moves_only_the_colliding_record(tmp):
     assert plan(a, "code", repo, None, None, "2026-10-16")["renumbered"] == []
 
 
+BLOCK = "".join("  step %d\n" % i for i in range(1, 8))  # the seven lines Claude Security's ID hashes, its line the fourth
+
+
+def _with(repo, *parts):
+    """Commit src/a.py as the parts give it, "B" for the block and a number for that many lines of its own; (commit, the
+    line a finding in each block stands at)."""
+    text, at = "", []
+    for k, part in enumerate(parts):
+        if part == "B":
+            at.append(text.count("\n") + 4)
+        text += BLOCK if part == "B" else part if isinstance(part, str) else "".join("own %d.%d\n" % (k, i) for i in range(part))
+    return _change(repo, "src/a.py", text), at
+
+
+def _aa(line, pid="v3:aa"):
+    return (pid, "src/a.py", line, "CWE-89", "HIGH")
+
+
+JUDGED = ({"status": "accepted-risk", "reason": "admins only", "review_by": "2027-01-01"},
+          {"status": "false-positive", "reason": "it is escaped", "evidence": "src/a.py:9 escapes it"})
+
+
 def case_one_id_at_two_places_is_two_findings(tmp):
     """Claude Security's ID is a hash of the lines around a finding, so one block copied within a file gives one ID twice."""
-    specs, repo, c1 = _setup(tmp)
+    specs, repo, _ = _setup(tmp)
+    c1, (up, low) = _with(repo, 6, "B", 13, "B", 3)
     # F1 stands below F3, so the numbers follow the lines and not the report's order.
-    _scan(specs, "s1", c1, [("v3:aa", "src/a.py", 30, "CWE-89", "HIGH"), ("v3:bb", "src/b.py", 1, "CWE-79", "LOW"),
-                            ("v3:aa", "src/a.py", 10, "CWE-89", "HIGH")])
+    _scan(specs, "s1", c1, [_aa(low), ("v3:bb", "src/b.py", 1, "CWE-79", "LOW"), _aa(up)])
     p, res = _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"},
                                                     {"target": "plugin:v3:aa.2", "status": "fixing"}]})
-    assert [(e["plugin_id"], e["line"]) for e in p["new"]] == [("v3:aa.2", 30), ("v3:bb", 1), ("v3:aa", 10)], p["new"]
+    assert [(e["plugin_id"], e["line"]) for e in p["new"]] == [("v3:aa.2", low), ("v3:bb", 1), ("v3:aa", up)], p["new"]
     one, two = res["ids"]["v3:aa"], res["ids"]["v3:aa.2"]
-    assert (_state(specs)[one]["line"], _state(specs)[two]["line"]) == (10, 30)
-    # One copy fixed: the scan reports the ID once, and nothing says which copy is left, so neither closes.
-    c2 = _change(repo, "src/a.py", "one copy fixed\n")
-    _scan(specs, "s2", c2, [("v3:aa", "src/a.py", 28, "CWE-89", "HIGH")])
-    p, _ = _run(specs, repo, "s2")
-    assert [e["id"] for e in p["again"]] == [one] and not p["closable"] and two not in p["not_reported"], p
-    assert [e["id"] for e in p["not_judged"]] == [two], p["not_judged"]
+    assert (_state(specs)[one]["line"], _state(specs)[two]["line"]) == (up, low)
     # Neither reported any more: both close.
-    c3 = _change(repo, "src/a.py", "both fixed\n")
-    _scan(specs, "s3", c3, [("v3:bb", "src/b.py", 1, "CWE-79", "LOW")])
-    p, _ = _run(specs, repo, "s3")
+    c2, _ = _with(repo, 30)
+    _scan(specs, "s2", c2, [("v3:bb", "src/b.py", 1, "CWE-79", "LOW")])
+    p, _ = _run(specs, repo, "s2")
     assert sorted((e["id"], e["auto"]) for e in p["closable"]) == sorted([(one, True), (two, True)]), p["closable"]
+
+
+def case_a_judgement_never_passes_to_another_copy_of_its_code(tmp):
+    """The ID a person judged names the block, not the place: a copy pasted beside it carries it too."""
+    for k, was in enumerate(JUDGED):
+        for only_new in (False, True):  # a Dev's change scan can report the new copy alone
+            specs, repo, _ = _setup(os.path.join(tmp, "%d%s" % (k, only_new)))
+            c1, (at,) = _with(repo, 20, "B", 3)
+            _scan(specs, "s1", c1, [_aa(at)])
+            _run(specs, repo, "s1", {"decisions": [dict(was, target="plugin:v3:aa")]})
+            c2, (new, old) = _with(repo, 2, "B", 20, "B", 3)
+            _scan(specs, "s2", c2, [_aa(new)] + ([] if only_new else [_aa(old)]), mode="scan.changes" if only_new else "scan.full")
+            p, _ = _run(specs, repo, "s2")
+            assert [e["id"] for e in p["recheck"]] == [1] and p["recheck"][0]["places"] == [new, old], p["recheck"]
+            assert "2 places" in p["recheck"][0]["why"] and p["again"][0]["id"] == 1, p["recheck"]
+            assert [e.get("shares") for e in p["new"]] == ([] if only_new else [[1]]), p["new"]
+            g = _state(specs)[1]
+            assert g["status"] == "open" and g["owner"] is None and g["review_by"] is None and g["confirmed"] is None, g
+            assert [h["status"] for h in g["history"]] == [was["status"], "open"] and g["history"][0]["reason"] == was["reason"]
+    # Decided in the same run, it holds: for the file as it was shown, and until the file changes again.
+    _scan(specs, "s3", c2, [_aa(new), _aa(old)])
+    _run(specs, repo, "s3", {"decisions": [dict(was, target="id:1"), dict(was, target="plugin:v3:aa.2")]})
+    _scan(specs, "s4", c2, [_aa(new), _aa(old)])
+    p, _ = _run(specs, repo, "s4")
+    assert not p["recheck"] and {g["status"] for g in _state(specs).values()} == {was["status"]}, p["recheck"]
+    # As many copies as findings, but the file changed: which is which would rest on their order alone.
+    c3, (new, old) = _with(repo, 5, "B", 20, "B", 3)
+    _scan(specs, "s5", c3, [_aa(new), _aa(old)])
+    p, _ = _run(specs, repo, "s5")
+    assert [e["id"] for e in p["recheck"]] == [1, 2] and {g["status"] for g in _state(specs).values()} == {"open"}, p["recheck"]
+
+
+def case_a_judgement_stands_while_its_code_stands_once(tmp):
+    specs, repo, _ = _setup(tmp)
+    c1, (at,) = _with(repo, 20, "B", 3)
+    _scan(specs, "s1", c1, [_aa(at)])
+    _run(specs, repo, "s1", {"decisions": [dict(JUDGED[0], target="plugin:v3:aa")]})
+    c2, (at,) = _with(repo, 9, "B", 30)
+    _scan(specs, "s2", c2, [_aa(at)])
+    p, _ = _run(specs, repo, "s2")
+    assert not p["recheck"] and _state(specs)[1]["status"] == "accepted-risk" and _state(specs)[1]["line"] == at, p["recheck"]
+    # Listed under another, its line is as the scanner declared it: it stands where the lines there are the ones judged.
+    b = ("v3:bb", "src/b.py", 1, "CWE-79", "HIGH")
+    c3, (at,) = _with(repo, 12, "B", 30)
+    for name, line, asked in (("s3", at + 2, [1]), ("s4", at, [])):
+        _scan(specs, name, c3, [b], also={1: [_aa(line)]})
+        assert [e["id"] for e in plan(specs, "code", repo, name, None, "2026-10-16")["recheck"]] == asked, name
+    _run(specs, repo, "s4")
+    # A copy the scanner never reports: asked once the file holds it, and never again over that same file.
+    c4, (at, other) = _with(repo, 12, "B", 30, "B")
+    _scan(specs, "s5", c4, [_aa(at)])
+    p, _ = _run(specs, repo, "s5", {"decisions": [dict(JUDGED[0], target="id:1")]})
+    assert [e["id"] for e in p["recheck"]] == [1], p["recheck"]
+    _change(repo, "src/b.py", "x = 9\n")
+    _scan(specs, "s6", _g(repo, "rev-parse", "HEAD"), [_aa(at)])
+    assert not plan(specs, "code", repo, "s6", None, "2026-10-16")["recheck"]
+    _scan(specs, "s7", _g(repo, "rev-parse", "HEAD"), [_aa(other)])  # the other copy, which nobody judged
+    assert [e["id"] for e in plan(specs, "code", repo, "s7", None, "2026-10-16")["recheck"]] == [1]
+    # A line that is none of the file's: nothing shows that the code stands once.
+    _change(repo, "src/a.py", "gone\n")
+    _scan(specs, "s8", _g(repo, "rev-parse", "HEAD"), [_aa(0)])
+    p = plan(specs, "code", repo, "s8", None, "2026-10-16")
+    assert [(e["id"], e["places"]) for e in p["recheck"]] == [(1, None)] and "nothing shows" in p["recheck"][0]["why"], p["recheck"]
+
+
+def case_a_place_recorded_late_never_takes_a_judgement(tmp):
+    """A report whose second place was dropped until this version read it: no code changed, and the place now stands above."""
+    specs, repo, _ = _setup(tmp)
+    c1, (up, low) = _with(repo, 2, "B", 20, "B", 3)
+    _scan(specs, "s1", c1, [_aa(low)])
+    _, res = _run(specs, repo, "s1", {"decisions": [dict(JUDGED[0], target="plugin:v3:aa")]})
+    _scan(specs, "s2", c1, [_aa(low)], also={1: [_aa(up)]})
+    p, _ = _run(specs, repo, "s2")
+    by_line = {g["line"]: g["status"] for g in _state(specs).values()}
+    assert [e["id"] for e in p["recheck"]] == [1] and by_line == {up: "open", low: "open"}, (p["recheck"], by_line)
+    # An unchanged file with both on record: a judgement stays with its line, or goes back to open.
+    _scan(specs, "s3", c1, [_aa(low)], also={1: [_aa(up)]})
+    _run(specs, repo, "s3", {"decisions": [dict(JUDGED[0], target="id:2")]})
+    judged = _state(specs)[2]["line"]
+    _scan(specs, "s4", c1, [_aa(judged)], also={1: [_aa(0)]})
+    p, _ = _run(specs, repo, "s4")
+    g = _state(specs)[2]
+    assert g["status"] == "open" or g["line"] == judged, (g["status"], g["line"], judged)
+
+
+def _two_copies(tmp, first, second):
+    """A register of two copies of one block, [SEC#1] above [SEC#2], decided as given; (specs, repo)."""
+    specs, repo, _ = _setup(tmp)
+    c1, (up, low) = _with(repo, 6, "B", 13, "B", 3)
+    _scan(specs, "s1", c1, [_aa(up), _aa(low)])
+    _run(specs, repo, "s1", {"decisions": [dict(first, target="plugin:v3:aa"), dict(second, target="plugin:v3:aa.2")]})
+    return specs, repo
+
+
+def case_where_one_of_two_copies_is_fixed_a_person_says_which(tmp):
+    fixing = {"status": "fixing"}
+    for k, (first, second, fixed, kept) in enumerate(((JUDGED[0], fixing, 2, 1), (fixing, JUDGED[0], 1, 2), (fixing, JUDGED[1], 1, 2))):
+        specs, repo = _two_copies(os.path.join(tmp, str(k)), first, second)
+        # The copy of `fixed` goes, and the other moves.
+        c2, (left,) = _with(repo, *((8, "B", 20) if fixed == 2 else (22, "B", 3)))
+        _scan(specs, "s2", c2, [_aa(left)])
+        p = plan(specs, "code", repo, "s2", None, "2026-10-16")
+        assert [(c["slots"], c["gone"], c["places"]) for c in p["copies"]] == [([[1], [2]], 1, [left])], p["copies"]
+        assert p["closable"] == [{"id": 1, "auto": False, "via": "copies"}, {"id": 2, "auto": False, "via": "copies"}], p["closable"]
+        assert [e["id"] for e in p["recheck"]] == [kept] and not p["not_judged"], p
+        both = {"decisions": [{"target": "id:%d" % n, "status": "fixed"} for n in (1, 2)]}
+        for call in ((check_person, p, both, "sec"), (commit, specs, "code", p, both, "T", "scan", None, "2026-10-17T10:00:00Z")):
+            assert "at most 1 of" in _refuses("TRIAGE_INVALID", *call)
+        dec = {"decisions": [{"target": "id:%d" % fixed, "status": "fixed"}, dict(JUDGED[0], target="id:%d" % kept)]}
+        check_person(p, dec, "sec")
+        # Decided later, nothing closes and the judgement does not stand; the next scan asks again.
+        _run(specs, repo, "s2")
+        assert {n: g["status"] for n, g in _state(specs).items()} == {fixed: "fixing", kept: "open"}
+        _scan(specs, "s3", c2, [_aa(left)])
+        p, _ = _run(specs, repo, "s3", dec, kind="verify")
+        fs = _state(specs)
+        assert [c["slots"] for c in p["copies"]] == [[[1], [2]]], p["copies"]
+        assert (fs[fixed]["status"], fs[fixed]["links"]["fixed_in_scan"]) == ("fixed", "s3"), fs[fixed]
+        assert (fs[kept]["status"], fs[kept]["line"], fs[kept]["last_seen"]["scan"]) == ("accepted-risk", left, "s3"), fs[kept]
+        # And it is settled: the ID the scan goes on reporting is the kept one's, and the fixed one is not reopened.
+        for name, parts in (("s4", (11, "B", 20)), ("s5", (14, "B", 9))):
+            c, (left,) = _with(repo, *parts)
+            _scan(specs, name, c, [_aa(left)])
+            p, _ = _run(specs, repo, name)
+            assert [e["id"] for e in p["again"]] == [kept], p["again"]
+            assert not any(p[key] for key in ("copies", "recheck", "reopen", "closable", "not_judged", "new")), p
+
+
+def case_a_copy_judged_where_it_stands_leaves_the_fixed_one_known(tmp):
+    """The Dev's change scan asked again for the accepted copy, in the file as the fix leaves it: the other one is the fixed one."""
+    specs, repo = _two_copies(tmp, JUDGED[0], {"status": "fixing"})
+    c2, (left,) = _with(repo, 8, "B", 20)
+    _scan(specs, "s2", c2, [_aa(left)], mode="scan.changes")
+    p, _ = _run(specs, repo, "s2", {"decisions": [dict(JUDGED[0], target="id:1")]})
+    assert [e["id"] for e in p["recheck"]] == [1] and not p["copies"], p
+    c3 = _change(repo, "src/b.py", "x = 9\n")
+    _scan(specs, "s3", c3, [_aa(left)])
+    p, _ = _run(specs, repo, "s3")
+    assert not p["copies"] and not p["recheck"] and p["closable"] == [{"id": 2, "auto": True}], p
+    assert [g["status"] for g in _state(specs).values()] == ["accepted-risk", "fixed"]
+
+
+def case_a_copy_that_still_stands_is_never_called_fixed(tmp):
+    specs, repo = _two_copies(tmp, {"status": "fixing"}, {"status": "fixing"})
+    c2, (up, low) = _with(repo, 9, "B", 13, "B", 3)
+    _scan(specs, "s2", c2, [_aa(low)])  # the scanner missed one
+    p, _ = _run(specs, repo, "s2")
+    assert not p["copies"] and not p["closable"] and [e["id"] for e in p["not_judged"]] == [2], p
+    c3, (left,) = _with(repo, 9, "B", 3)
+    for name, kw in (("s3", dict(mode="scan.changes")), ("s4", dict(outside=1)), ("s5", dict(verified=False))):
+        _scan(specs, name, c3, [_aa(left)], **kw)
+        p = plan(specs, "code", repo, name, None, "2026-10-16")
+        assert not p["copies"] and not p["closable"] and [e["id"] for e in p["not_judged"]] == [2], (name, p)
+
+
+def case_nothing_closes_by_itself_beside_a_new_finding(tmp):
+    """An incomplete fix moves the flaw's lines, and with them its ID; a scan can also call it by another CWE."""
+    for k, (found, beside, auto) in enumerate((
+            ([("v3:zz", "src/a.py", 34, "CWE-89", "HIGH")], ["v3:zz"], False),    # further than a possibly-same match reaches
+            ([("v3:zz", "src/a.py", 10, "CWE-564", "HIGH")], ["v3:zz"], False),   # the same line, by another name
+            ([("v3:zz", "src/b.py", 1, "CWE-89", "HIGH")], None, True))):         # another file's says nothing
+        specs, repo, c1 = _setup(os.path.join(tmp, str(k)))
+        _scan(specs, "s1", c1, [_aa(10)])
+        _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
+        c2 = _change(repo, "src/a.py", "".join("changed %d\n" % i for i in range(1, 41)))
+        _scan(specs, "s2", c2, found)
+        p, _ = _run(specs, repo, "s2")
+        assert p["closable"] == [dict({"id": 1, "auto": auto}, **({"beside": beside} if beside else {}))], p["closable"]
+        assert _state(specs)[1]["status"] == ("fixed" if auto else "fixing")
+    # A new finding that may be another one's is new to this one until a person has said so.
+    specs, repo, c1 = _setup(os.path.join(tmp, "same"))
+    _scan(specs, "s1", c1, [_aa(5), _aa(30, "v3:cc")])
+    _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
+    c2 = _change(repo, "src/a.py", "".join("changed %d\n" % i for i in range(1, 41)))
+    _scan(specs, "s2", c2, [_aa(28, "v3:zz")])
+    p = plan(specs, "code", repo, "s2", None, "2026-10-16")
+    assert p["possibly_same"][0]["candidates"] == [2] and p["closable"] == [{"id": 1, "auto": False, "beside": ["v3:zz"]}], p
+    # A renamed file: gone here, and new there.
+    for path, cwe, beside in (("src/c.py", "CWE-89", ["v3:zz"]), ("lib/a.py", "CWE-20", ["v3:zz"]), ("src/b.py", "CWE-20", None)):
+        specs, repo, c1 = _setup(os.path.join(tmp, path.replace("/", "-")))
+        _scan(specs, "s1", c1, [_aa(10)])
+        _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
+        _change(repo, path, "moved\n")
+        c2 = _change(repo, "src/a.py", None)
+        _scan(specs, "s2", c2, [("v3:zz", path, 10, cwe, "HIGH")])
+        p = plan(specs, "code", repo, "s2", None, "2026-10-16")
+        assert p["gone"] == [dict({"id": 1}, **({"beside": beside} if beside else {}))], (path, p["gone"])
+
+
+def case_a_place_listed_and_reported_is_one_finding(tmp):
+    specs, repo, c1 = _setup(tmp)
+    b = ("v3:bb", "src/b.py", 1, "CWE-79", "HIGH")
+    for name, listed, kept in (("s1", [_aa(13)], [10]), ("s2", [_aa(14)], [10, 14]), ("s3", [_aa(7), _aa(30), _aa(31)], [10, 30])):
+        _scan(specs, name, c1, [b, _aa(10)], also={1: listed})  # listed under F1, before the line that reports it
+        found = load_scan(os.path.join(specs, "security", "code", "scans", name))[1]
+        assert sorted(f["line"] for f in found if f["path"] == "src/a.py") == kept, (name, found)
+        assert next(f for f in found if f["line"] == 10)["fid"] == "F2", "the place the report gives its own line stays"
+
+
+def case_a_record_an_older_script_cannot_read_says_to_update(tmp):
+    specs, repo, c1 = _setup(tmp)
+    a, b = _aa(10), ("v3:bb", "src/b.py", 1, "CWE-79", "LOW")
+    _scan(specs, "s1", c1, [a])
+    _, res = _run(specs, repo, "s1")
+    rec = _json(os.path.join(specs, res["record"]))
+    assert rec["scan"]["folder"] == "s1" and "kept_in" not in rec["scan"], rec["scan"]
+    _scan(specs, "s2", c1, [a], also={1: [b]})
+    _, res = _run(specs, repo, "s2")
+    rec = _json(os.path.join(specs, res["record"]))
+    assert "update" in rec["scan"]["folder"] and not _segment(rec["scan"]["folder"]) and rec["scan"]["kept_in"] == "s2", rec["scan"]
+    assert [(s["folder"], "kept_in" in s) for s in replay(specs, "code")["scans"]] == [("s1", False), ("s2", False)]
+    assert sorted(_state(specs)) == [1, 2]
+    _wf(specs, res["record"], _dump(dict(rec, scan=dict(rec["scan"], kept_in="../s2"))))
+    _refuses("REGISTER_UNREADABLE", replay, specs, "code")
+
+
+def case_a_write_cut_off_leaves_nothing_that_looks_like_a_record(tmp):
+    path, seen, real = os.path.join(tmp, "runs", "0001.json"), [], os.replace
+
+    def cut(src, dst):
+        seen.append(os.path.basename(src))
+        raise KeyboardInterrupt
+
+    os.replace = cut
+    try:
+        _write(path, "{}")
+        raise AssertionError("the cut is not passed on")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        os.replace = real
+    assert seen[0].startswith(".") and not seen[0].endswith(".json") and os.listdir(os.path.dirname(path)) == [], seen
 
 
 def case_a_whole_scan_covers_under_either_name_of_its_mode(tmp):
@@ -5129,11 +5538,16 @@ HELP = {
             " commit it shares with --default-ref, or null without the flag"
             " or where the ref shares no history with it; a ref naming no commit stops the run), already_recorded,"
             " id_version_changed; new, again (one entry per finding carrying a reported plugin ID, with under, the report"
-            " id of the finding that lists it, or null, as on a new and a possibly_same entry, and with history: the"
+            " id of the finding that lists it, or null, as on a new and a possibly_same entry, which also name as shares the"
+            " findings that hold the same ID, and with history: the"
             " scan comes before the finding's last sighting, and the sighting moves nothing), possibly_same (with"
             " candidates, history -- the candidates a match moves nothing for -- and reopens -- the fixed candidates a"
-            " match reopens), closable (each {id, auto}: auto only for a fixing finding whose last-seen"
-            " commit the scan descends from; one later only through a squash of its unit is proposed; one raised for no"
+            " match reopens), recheck (each {id, places, why}: a false positive or an accepted risk whose code stands"
+            " at places nobody judged, open again unless the run decides it), copies (each {slots, gone, places}: the"
+            " findings that share one block of code, how many of them are fixed, and the lines it still stands at),"
+            " closable (each {id, auto}: auto only for a fixing finding whose last-seen"
+            " commit the scan descends from, and never beside a new finding in its file, which beside names; each finding"
+            " of a copies entry is one marked via: copies; one later only through a squash of its unit is proposed; one raised for no"
             " unit and last seen off the default branch, later only through a later commit of --default-ref outside the"
             " sighting's base, is proposed and marked via: moved -- the default branch has moved on past the sighting,"
             " and nothing records that the fix merged -- and without --default-ref that leg counts no commit),"
