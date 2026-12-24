@@ -90,7 +90,7 @@ flowchart TD
 |---|---|
 | 0 — Resolve | Strip the flags; resolve the git top level; run the specs-repo preflight; read the profile and its `images` block; check the backlog and profile are committed; read the backlog's shape. |
 | 0 — continued | Name any directory an earlier run left under `.dev-workflows/unfinished/`; run the toolchain check, unless `--prepare`; read the not-yet-verified marker the page must open with; classify the run. |
-| 1 — Select | Take the named unit, or the next actionable one; check its page, and a user page's walkthrough; fetch `origin`; pass over one that a branch not landed yet, or the default branch since yours left it, moved. |
+| 1 — Select | Take the named unit, or the next actionable one; check its page, and a user page's walkthrough; fetch `origin`; pass over one moved by a branch not landed yet, or by the default branch since. |
 | 2 — Evidence | A user page: its walkthrough, and whether the answers it records count. An engineering page: each entry of its `evidence:`, resolved to a code repository or a decision record. |
 | 3 — Consent | Ask once, showing what the run will read, write and execute, and the branch. |
 | 4 — Branch | Continue on your branch or cut a new one, told how far it is behind, and where and why the run could not tell if the default branch moved the unit; re-read the unit, page, walkthrough and profile. |
