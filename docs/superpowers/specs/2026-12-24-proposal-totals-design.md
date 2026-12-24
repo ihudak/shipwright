@@ -1,17 +1,17 @@
 # The BRD price proposal: totals that add up and promises that hold
 
-Date: 2026-12-24, revision 1. Status: **draft, for the maintainer's approval.** The first half is for the decision; the annex holds the exact rules for the builders.
+Date: 2026-12-24, revision 2, after a design review. Status: **draft, for the maintainer's approval.** The first half is for the decision; the annex holds the exact rules for the builders.
 
 ## In short
 
 `/prd-proposal` prices one slice of a BRD. `/brd-proposal` puts the slices' prices together into one proposal for the whole programme, the **umbrella**. The full review of the plugins found that the umbrella can tell a customer two untrue things:
 
-1. **A total that is too high.** It adds one release campaign on top of the one each slice has priced already. In a worked example of three slices it gives 556 hours where 435 is right. The check that should find work two slices share compares numbers that mean something else in each slice, so it finds none of it and flags unrelated work instead.
-2. **A promise that is not kept.** It counts every requirement a slice took on as priced, also where the slice later deferred it, or the customer withdrew it. On the bookstore BRD of October it would say that 19 of 19 requirements are priced. The truth is 16, and the reviewer's own check would reject the true sentence.
+1. **A total that is too high.** It adds one release campaign for the whole programme on top of the one each slice has priced already. The check that should find work two slices share compares numbers that mean something else in each slice, so it finds none of it and flags unrelated work instead. In a worked example of three slices, today's text gives 556 hours. The rules below give about 500.
+2. **A promise that is not kept.** It counts every requirement a slice took on as priced, also where that slice later dropped it. On the bookstore BRD of October, where one of the two slices is priced, it would say that 11 of 19 requirements are priced. The truth is 8: the customer had withdrawn three. The reviewer's own check would reject the true sentence.
 
-`/prd-proposal` is sound and is only patched, outside this design. The umbrella's rules are written anew, in six short rules, and a small script adds up the figures, so that neither the author nor the reviewer has to do sums.
+The umbrella's rules are written anew, in six short rules, and a small script adds up the tables. For that, a slice's proposal gains tables with fixed columns. `/prd-proposal`'s other defects are patched outside this design.
 
-Four questions at the end need your answer. "Yes to all" is enough.
+Three questions at the end need your answer. "Yes to all" is enough.
 
 ## Words used
 
@@ -19,78 +19,94 @@ Four questions at the end need your answer. "Yes to all" is enough.
 - **Included slice** — one whose proposal the umbrella counts. The operator decides this at the start of the run.
 - **Package** — a `[WP#n]`, a piece of work with its hours. **Driver** — an `[ED#n]`, a reason why a package costs what it does, with its evidence.
 - **Grade** — High, Medium or Low, for each package. It decides how wide the range round its hours is.
+- **Tier** — how far a slice is worked out, from 1 (requirements only) to 4 (specified).
 - **Ledger** — `coverage-ledger.md`, one row for each requirement, saying what became of it. The BRD has one, and so has each slice.
 
 ## The six rules
 
-1. **A slice's line is what the script reads from that slice's proposal**: its hours, its range, its hours by grade, its tier. The umbrella computes none of them again. A proposal the script cannot read is named, and priced again by `/prd-proposal`.
-2. **The statement of what is covered follows each requirement into its slice.** The BRD's ledger says which slice took it; that slice's ledger says what the slice did with it. The proposal then prints counts: priced; withdrawn or rejected; deferred; in a slice left out; not given to any slice; not readable. Each requirement that is not priced is listed with its words, not only its number.
-3. **The umbrella prices only work that no slice holds**: running the programme, joining the slices, testing them together, and one release across them. Each slice's own test and release hours stay in its line. Every package states what it rests on, such as "three slices, two of them dependent". It carries no drivers of its own; the proposal shows each slice's largest driver instead.
-4. **Shared work is found by reading, not by comparing numbers.** The run reads the slices' packages side by side, proposes the pairs that seem to build the same thing, quotes both, and the operator decides. Where it is the same work, the smaller of the two is taken off, as a line of its own. The proposal says that work which neither slice names cannot be found this way.
+1. **A slice's line is what the script reads from that slice's proposal**: its hours, its range, its hours by grade, its tier. The umbrella computes none of them again. A proposal the script cannot read is named while the operator chooses the slices, and priced again by `/prd-proposal`.
+2. **The statement of what is covered follows each requirement into its slice.** The BRD's ledger says which slice took it; that slice's ledger says what the slice did with it. The proposal then prints counts: priced; withdrawn or rejected; deferred; in a slice left out; not yet placed; not readable. Each requirement that is not priced is listed with its words, not only its number. The count is of the requirements in the customer's document as first taken in. One the customer added in a review is priced in its slice and is in no count, and the statement says so.
+3. **The umbrella prices only work that no slice holds**: running the programme, the design across slices, joining them, testing them together, and one release across them. Each slice's own test and release hours stay in its line, and the proposal says that they do. Every package states what it rests on, such as "three slices, two of them dependent". The umbrella carries no drivers of its own; it shows each slice's largest driver instead.
+4. **Shared work is found by reading, not by comparing numbers.** The run reads the slices' packages side by side, proposes the rows that seem to build the same thing, quotes them, and the operator decides: two pieces of work, one, or partly the same. Where it is the same work, it is counted once, and what comes off is a line of its own. The two packages every slice has, design and release, are not proposed: rule 3 keeps them. The proposal says that work which no slice names cannot be found this way.
 5. **The total is the slices' lines, plus rule 3, less rule 4**, added up by the script.
 6. **A programme with no included slice has no proposal.** The run stops and says so.
 
-In the example: 435 hours, where today's text gives 556.
+In the example: 487 hours, plus the test and release work across the slices. That is 502 if this work is 15 hours. Today's text gives 556.
 
 ## The script
 
-`proposal-record.py`, which already keeps the record of what a proposal was priced from, learns one more command, `figures`. It reads the tables of a proposal and adds up the rows, the columns, the ranges, and the hours by role and by grade. It prints the totals and every figure that does not agree. Both proposal commands run it before the review, and again after the last edit. Today nothing but a reader checks the sums, and an edit after the review is checked by nobody.
+`proposal-record.py`, which already keeps the record of what a proposal was priced from, learns one more command, `figures`. It reads the tables of a proposal and adds up the rows, the columns, the ranges, and the hours by role and by grade. It prints the totals and every figure that does not agree. The proposal commands run it before the review, and again after the last edit; a run does not hand off while a figure disagrees. Today nothing but a reader checks the sums, and an edit after the review is checked by nobody.
 
-For that, a slice's proposal needs tables with fixed columns. They are the ones the October run chose by itself. A proposal without them is priced again before an umbrella can include it.
+A trial on the real proposal of October read all its tables and found every sum right. It had to be told how a total row is marked and how some cells are written, so the format fixes both.
 
 ## Batches
 
 | Batch | What |
 |---|---|
-| 1 | The fixed tables, how a package's hours are reached, the rounding rule, and `figures`, in `/prd-proposal` and the format |
+| 1 | The fixed tables, the rounding rule and `figures`, in `/prd-proposal`, the format and the reviewer |
 | 2 | The six rules, in `/brd-proposal`, the format and the reviewer |
 
-`/brd-proposal` stays out of the demo until both have landed. Batch 2 comes after the design for the customer's requirements and corrections, since a withdrawn requirement reaches the slice's ledger more often then.
+Batch 2 needs batch 1 and nothing else. "Priced" is true of a requirement only where the slice's PRD holds it, which the first batch of the design *From the customer's requirements to the PRD* checks. Until that has landed, the statement says "taken on by a priced slice". I recommend leaving `/brd-proposal` out of the demo until both batches have landed (question 17 of the review).
 
 ## What this leaves alone
 
-- Hours only, no money, as decided.
-- The hours stay the model's own estimate, as decided. What is new is that the document shows how each package's hours are made up.
+- Hours only, no money.
+- The hours stay the model's own estimate.
 - Who decides which slices are included, and the record of what a proposal was priced from.
 
 ## Risks
 
 - **Every umbrella written before reads as out of date once.** That is true of it: its coverage was counted by the old rule. The release notes say so.
-- **Two slices may share work that neither describes.** The reading misses it, as today's check did. The proposal says so to the customer.
-- **A slice priced before batch 1 is priced again.** Its hours should not move by more than the rounding, and the next proposal's changelog names each that does.
+- **Slices may share work that none of them describes.** The reading misses it, as today's check did. The proposal says so to the customer.
+- **A slice priced before batch 1 may have to be priced again**, where the script cannot read its tables. The October one would need its total rows marked and nothing else.
 
 ## Questions
 
-1. **Is shared work found by reading the slices' packages, with the operator deciding on each pair?** Recommended: yes. The comparison of numbers has never been able to work.
-2. **Do the slices' own test and release hours stay in the total, with the umbrella adding only what goes across slices?** Recommended: yes. The other way, one campaign for the whole programme, means taking hours out of each slice's price.
-3. **Does the umbrella have no cost drivers of its own, and show each slice's largest one instead?** Recommended: yes. Its own packages rest on the shape of the programme, not on a finding in the code.
-4. **Does `/prd-proposal` show its hours once before it writes the document, and let the operator correct a package, with a reason?** Recommended: yes. It is one more question in each run, and the first time anybody but the reviewer sees the numbers.
+1. **Is shared work found by reading the slices' packages, with the operator deciding on each?** Recommended: yes. The comparison of numbers has never been able to work. The other choice is no check at all, and a sentence that says so.
+2. **Do the slices' own test and release hours stay in the total, with the umbrella adding only what goes across slices?** Recommended: yes (about 500 hours in the example). A programme that is in fact released only once is then priced above its work, by up to 60 hours in the example, and the proposal says that each slice's line holds its own release. The other way takes those hours out of the slices' prices (435 hours in the example).
+3. **Does the umbrella have no cost drivers of its own, and show each slice's largest one instead?** Recommended: yes. Its own packages rest on the shape of the programme, not on a finding in the code. The other way loads each slice's findings into the umbrella's run, megabytes of them on a large programme.
 
 ---
 
 # Annex: the exact rules
 
-Tree: `771197c7f`. Findings covered: P10-1 to P10-6, P10-13, P10-15 (the umbrella's half), P10-19, P10-22, P10-23, P10-25 and CE2-1 of the full review of 2026-12-24. Patched outside this design: P10-7 to P10-12, P10-14, P10-16 to P10-18, P10-20, P10-21, P10-24, P10-26 to P10-29.
+Tree: `771197c7f`. Findings covered: P10-1 to P10-6, P10-15 (the umbrella's half), P10-19, P10-22, P10-23, P10-25 and CE2-1 of the full review of 2026-12-24. Patched outside this design, in `/prd-proposal`: P10-7 to P10-14, P10-16 to P10-18, P10-20, P10-21, P10-24, P10-26 to P10-29. Two of those touch the tables fixed here: P10-14's rule for the week table, and P10-11's `Withdrawn` package, which the tables admit as a row with no hours.
 
 ## B1. Tables and sums (batch 1)
 
-- **Drivers:** `Driver | What it is | Evidence | Packages and hours | Hours`, the October run's columns word for word (`proposal-format.md` §8).
-- **How a package's hours are reached.** The hours of its requirements at face value, plus the hours each driver adds to it; the two fixed packages carry the rest, stated. Printed as one line per package that adds up to its hours. At tier 1, where drivers are not known, the third part reads "not evidenced". No rate for each kind of requirement: the approved design keeps the hours the model's own.
-- **The hours, the grades and the weeks** take fixed tables too; the week table is the October run's.
+- **The columns**, the October run's word for word:
+  - Drivers: `Driver | What it is | Evidence | Packages and hours | Hours`.
+  - Baseline: `Requirement | Face-value reading | Hours`.
+  - Hours: `Package | <one column for each role of the profile, by its name> | Expected | Low | High`.
+  - Grades: `Package | Confidence | Band | Range (hours) | Reason`.
+  - Weeks: the October run's table.
+- **How they are read.** A table is found by its header row. A total row has `**Total**` in its first cell. A cell of *Packages and hours* is `[WP#n] <hours>`, joined by `, `. The format fixes the forms of a band, a range and a week's cell, and how a cell writes a `|`. The tier is the frontmatter's `readiness_tier`.
 - **Rounding.** A total is the sum of the figures as printed. One decimal place, halves up, computed with `decimal`, never with binary floats.
-- **A range** is tested on each side by itself, with a floor for High. The proposal states its hours by grade; no table, and no check, speaks of one grade for a whole slice.
-- **`proposal-record.py figures <proposal.md>`** reads those tables, adds up rows, columns, ranges and the lines of the second point, and prints as JSON the totals, the hours by role, the hours by grade, the baseline, each package's largest driver, and every mismatch by table and row. Exit 0 with none, 1 with some, 2 where a table is missing or cannot be read. It writes nothing.
-- **Who runs it:** both commands, in the pre-lint and again after the last edit. `proposal-reviewer` check 2 keeps what a script cannot judge.
-- **The question** (question 4), before `/prd-proposal` Phase 7: `["Use these hours (Recommended)", "Correct a package — you'll be prompted for the package, the hours and the reason"]`. A correction is kept, with its reason, beside the package.
+- **A range** is tested on each side by itself, with a floor for High. No table and no check speaks of one grade for a whole slice.
+- **`proposal-record.py figures <proposal.md>`** adds up rows, columns and ranges, and prints as JSON: `readable`, with each table that is missing or cannot be read; the totals; the hours by role and by grade; the baseline; the total of the drivers and the largest driver; the tier; and every mismatch by table and row. It keeps the script's contract: exit 0 whenever it ran, 2 where it could not. It writes nothing.
+- **Who runs it:** `/prd-proposal`, in the pre-lint and again after the last edit; `/brd-proposal` from batch 2 on. A mismatch is put right in the total, never in a cell, and the script is run again. The run does not hand off while one stands. `proposal-reviewer` check 2 keeps the figures in prose and what a script cannot judge.
+- **Texts:** `proposal-format.md` §4, §6, §8, §15.3; `/prd-proposal` Phases 5 to 7 and 9; `proposal-reviewer` check 2; `docs/commands/prd-proposal.md`; `docs/reference/proposal-format.md`; the script's docstring and self-test.
 
-## B2. The umbrella (batch 2), `proposal-format.md` §14 and `/brd-proposal` Phases 6 and 7
+## B2. The umbrella (batch 2)
 
-- **Rule 1.** The row is `figures`' output for the slice's landed `proposal.md`, with a note where the slice's inputs have moved since.
-- **Rule 2.** For **every** slice, included or not, the hop of `coverage-ledger-format.md` §6.1 is resolved in that slice's `coverage-ledger.md`, as the same commit holds it. `covered-here` in an included slice is priced. `deferred-to`, `rejected`, an excluded slice, `unallocated`, and a ledger that cannot be read are counted and listed apart. A row a sibling took over is followed to that sibling. A `superseded-by` row is in no count: its replacement is. A root row that reads `covered-here` counts as not given to any slice. `proposal-record.py`'s `umbrella_inputs` and `_ref_umbrella` take each slice's `coverage-ledger.md` as an input, and §15.1's umbrella table with them.
-- **Rule 3.** The package that today reads "one release and one acceptance campaign rather than one per slice" becomes testing the slices together and one release across them. The umbrella mints no `[ED#n]`. Section 4 carries one line for each slice: its baseline, the total of its drivers, and its largest driver as `<SLICE-KEY>/[ED#n]`. The umbrella's baseline is their sum. The slices' grounding files are not landed: they run to megabytes, and the slice's own review has resolved each driver.
-- **Rule 4.** The pairs are proposed from the landed proposals' package and driver rows. The two-option array of Phase 6 step 4 stays. A record both slices cite by its qualified form, `<BRD-KEY>/<id>`, is offered first. The deduction is the smaller row's hours, at the range of the package they stand in, split over the roles as that package is.
-- **Rule 5.** `figures` on the umbrella: the rows, plus its own packages, less the named deductions.
-- **Rule 6.** `BRD_PROPOSAL_NO_SLICE_INCLUDED`, after the walk of the slices and before anything is written. `--included ""` goes from the script's help and its error text.
-- **`proposal-reviewer`** check 9 derives rule 2's counts from the ledgers it is given; check 2 asks for no grade of a whole slice.
-- **Texts that say the same:** `proposal-format.md` §13, §14, §15.1; `/brd-proposal` Phases 5 to 7, the Final report and the frontmatter; `docs/commands/brd-proposal.md`; `docs/reference/proposal-format.md`; `coverage-ledger-format.md`'s list of readers and `phase-handoff.md` §4.0's row for a slice's ledger, that last one a GIT-G1 file, to be named in the pull request.
+- **Rule 1.** The readiness walk (Phase 3) runs `figures` on each slice's proposal as the default branch holds it. One it cannot read has a row of its own there, recommended *Re-price it*, with the options Phase 6 step 1 has today. The line carries a note where the slice's inputs have moved since; where a requirement was withdrawn after it was priced, the note says that its hours are still in the line.
+- **Rule 2.** Each row of the root ledger is counted once, and a slice's row is read only for the root row that names that slice, in that slice's `coverage-ledger.md` as the same commit holds it. The slice's word comes first:
+
+  | The slice's row | Count |
+  |---|---|
+  | `rejected`, in any slice | withdrawn or rejected |
+  | `deferred-to`, in any slice | deferred |
+  | `covered-here`, included slice | priced |
+  | `covered-here`, excluded slice | in a slice left out |
+  | `unallocated`, in any slice | not yet placed |
+  | `superseded-by` | none: its replacement is counted by its own row |
+  | `covered-by`, no row for the requirement, or any other cause of `coverage-ledger-format.md` §6.2 | not readable; nothing is followed a second hop (§6.1) |
+
+  A root row that reads `deferred-to` or `rejected` is counted as such; one that reads `unallocated` or `covered-here` is not yet placed; one that reads `superseded-by` is in no count. The statement opens "N requirements, and M more replaced by another". A requirement's words are the root ledger's `text`. `proposal-record.py`'s `umbrella_inputs` and `_ref_umbrella` take each slice's `coverage-ledger.md` as an input, and §15.1's umbrella table with them.
+- **Rule 3.** The package "one release and one acceptance campaign rather than one per slice" becomes testing the slices together and one release across them. The discovery and design package stays, as the one across slices. The umbrella mints no `[ED#n]`. Section 4 carries one line for each slice: its baseline, the total of its drivers and its largest driver as `<SLICE-KEY>/[ED#n]`, or "not known" for a tier-1 slice. The umbrella's baseline is their sum, and the brief's first section argues from those lines. The slices' grounding files are not landed.
+- **Rule 4.** Proposed from the landed proposals' package and driver rows, each at the smallest row that names the work: one driver's hours in one package, else a package. Slices that hold the same work are proposed as one group, and all but the largest come off. A record two slices cite by its qualified form, `<BRD-KEY>/<id>`, is offered first. The array: `["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same — you'll be prompted for the hours and the reason"]`. What comes off is one line for each package it comes from: its hours, with Low and High in the proportion that package's bear to its Expected, and the roles in that package's proportion, the largest role taking what the rounding leaves. The umbrella lists every group the operator ruled on, kept or taken off. A re-run reads that list in the prior revision first, asks again only where one of its rows has changed, and names in the changelog each group the prior run did not propose.
+- **Rule 5.** `figures` on the umbrella, whose three tables have fixed columns too: `Slice | <roles> | Expected | Low | High | Tier`; the hours table for its own packages; and `Deduction | From | <roles> | Expected | Low | High`.
+- **Rule 6.** `BRD_PROPOSAL_NO_SLICE_INCLUDED`, after the walk, and again after an exclusion in Phase 6. `record` refuses an empty `--included`, and its help and error text no longer offer one.
+- **`proposal-reviewer`:** check 9 derives rule 2's counts from the ledgers it is given; check 2 asks for no grade of a whole slice; checks 1 and 7 and its count of the places that read a check differently on an umbrella follow.
 - **An inclusion against the walk's advice** is named in the run's report, not in the document (P10-25).
+- **Texts:** `proposal-format.md` §4, §10, §13, §14, §15.1; `/brd-proposal` *Ending early*, Phases 0 to 3 and 5 to 11, Phase 13, the Final report and the frontmatter; `docs/commands/brd-proposal.md`; `docs/reference/proposal-format.md`; `docs/README.md`; the two map lines in `.claude/rules/product-workflows.md`; `coverage-ledger-format.md`'s list of readers; and `phase-handoff.md` §4.0's row for a slice's ledger, a GIT-G1 file, to be named in the pull request.
