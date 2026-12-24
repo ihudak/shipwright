@@ -63,15 +63,31 @@ Given a resolved `PRD-` folder (`references/addressing.md` §3) and no Epic in t
 
 ## The marker, and where it comes from
 
-**Each command supplies its own done-predicate, and the predicate is always a file in the Epic
-folder** — never a status somebody declared:
+**Each command supplies its own done-predicate, and the predicate is a file in the Epic
+folder** — never a status somebody declared — save for an Epic the run itself has finished (*An Epic
+this run has finished*, below):
 
-- **○ not started** — the command's output artifact is absent → selectable.
-- **◐ in progress** — a resume file exists but the final artifact does not → selectable as a resume.
-- **● done** — the artifact exists → shown greyed and not default-selectable; selecting it does what
+- **○ not started** — neither the command's output artifact nor its resume file is there → selectable.
+- **◐ in progress** — a resume file or a draft of the artifact exists, and no finished one → selectable as a resume.
+- **● done** — the artifact is there, finished → shown greyed and not default-selectable; selecting it does what
   the command's own ● rule says — `/specify` rewrites the specification behind an archive, and stops on a
   published one. For `/implement` and `/dev-workflows:fix` the artifact is a record — an `implementation.md` holding at least one
   block, never a file holding only its heading (`references/implementation-format.md` §1).
+
+**Finished, or a draft.** A command that writes its document before its run is over leaves one behind
+wherever the run stops, so the file alone does not say that the work is done. A document its command
+stamps with a lineage record (`${CLAUDE_PLUGIN_ROOT}/references/document-lineage.md` §5 step 2) is
+**finished** where the folder's copy carries `upstreams:` in its frontmatter, or is the default
+branch's copy (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*),
+or where only the default branch holds one. Any other copy is a **draft**. The stamp comes last, and
+`/specify`'s and `/design`'s first write over an earlier copy leaves its `upstreams:` out, so a rewrite
+that stopped half way is a draft too. Where the command stamps nothing — on a PRD folder outside the specs repository's
+work tree — the file's presence decides.
+
+**An Epic this run has finished** — its handoff offered in the command's *Next Epic* loop, whatever
+the answer — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take
+its files out of the working tree. That loop's picker leaves it out, and any option that takes no Epic
+with it; `/specify`'s and `/design`'s *Next Epic* sections say how the loop ends.
 
 `/implement` shows ○ and ● alone: it lists only Epics whose `specification.md` and `design.md` are on
 the default branch, and no file in an Epic's folder marks one of its runs under way, so it has no ◐
@@ -148,7 +164,7 @@ applied: the row the default cursor lands on (*The marker, and where it comes fr
 the example's first row does. This rule binds the Epic pick only; a picker of the second set marks
 by its own command's rules. A command's own rule recommends something else, or nothing, in four
 places, two per command, and wins there. `/specify`, on a multi-component PRD with no PRD-level
-`specification.md`, recommends the broad PRD-level spec — over the one Epic in its one-Epic question
+`specification.md`, recommends the broad PRD-level spec, wherever it offers one — over the one Epic in its one-Epic question
 and over every Epic row in this picker (`/specify` Phase 2). `/implement` recommends nothing wherever
 its broad PRD-level slice stands beside the Epics — in its one-Epic question and in this picker alike,
 which is where the PRD folder holds its own `specification.md` and `design.md` on the default branch
@@ -159,8 +175,8 @@ question's own text (`${CLAUDE_PLUGIN_ROOT}/references/escalation-rules.md`,
 *When no option is safe to recommend*).
 
 **A command that adds its own option to this picker counts it against the four.** `/specify`
-appends *"Author one broad PRD-level spec instead"* on every run — it is the command that authors
-the spec, so nothing can condition it — so up to three Epics fit beside it, and with four or more
+appends *"Author one broad PRD-level spec instead"* to a run's first picker, whatever the PRD holds —
+it is the command that authors the spec — and to none its *Next Epic* loop renders, so up to three Epics fit beside it, and with four or more
 its array carries at most **two** Epic rows plus that option plus the remainder option. `/implement` appends *"Implement one broad PRD-level slice
 instead"* **only where the PRD folder holds its own `specification.md` and `design.md` on the default branch and the PRD is not multi-component** (`${CLAUDE_PLUGIN_ROOT}/references/components.md` §3), the same condition its
 one-Epic branch above carries, so, where the Epics and that option do not fit in four, its array carries at most **two** Epic rows where it appends that option and at most **three** where it does not, the freed row going back to the Epics. The added
@@ -171,8 +187,8 @@ file on the default branch the slice is a unit its gate would stop on, and on a 
 
 **Reading the artifact rather than a declared status is the point, not an accident of the rewrite.**
 A status is a human's claim about the work and can lag it — which is why the version of this picker
-that read one had to print the raw status text beside each row as a hedge. A file either exists or
-does not.
+that read one had to print the raw status text beside each row as a hedge. A file, and the record
+stamped in it, is either there or not.
 
 **A command whose done-predicate artifact does not exist yet shows the markers it can support and
 says which it cannot.** Claiming ● on a signal the tree cannot supply is worse than a shorter legend.
