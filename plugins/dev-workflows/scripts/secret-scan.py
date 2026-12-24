@@ -465,6 +465,7 @@ def selftest_reads(failures):
         subprocess.run(["git", "init", "-q", "-b", "main", path], check=True)
         g(path, "config", "user.email", "t@example.invalid")
         g(path, "config", "user.name", "t")
+        g(path, "config", "maintenance.auto", "false")  # git's own clean-up runs on beside the test
         return path
 
     def answer(repo, paths):
@@ -787,6 +788,7 @@ def selftest():
         run("init", "-q")
         run("config", "user.email", "t@example.invalid")
         run("config", "user.name", "t")
+        run("config", "maintenance.auto", "false")
         for rel, body in files.items():
             p = os.path.join(tmp, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)

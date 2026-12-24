@@ -28,7 +28,7 @@ check() {
 
 # ask <folder> [<prompt>]: what the hook prints there in OUT, its exit code in RC
 ask() { OUT=$(cd "$1" && printf '{"prompt":"%s"}' "${2:-/implement do it}" | "${BASH:-bash}" "$HOOK" 2>&1); RC=$?; }
-g() { git -C "$1" -c user.name=t -c user.email=t@example.invalid "${@:2}" < /dev/null; }
+g() { git -C "$1" -c user.name=t -c user.email=t@example.invalid -c maintenance.auto=false "${@:2}" < /dev/null; }
 repo() { git init -q -b main "$1"; echo base > "$1/a.txt"; g "$1" add -A; g "$1" commit -q -m "first commit"; }
 # section <heading> <next heading>: the lines between the two in OUT
 section() { awk -v a="$1" -v b="$2" '$0 == b { on = 0 } on { print } $0 == a { on = 1 }' <<<"$OUT"; }

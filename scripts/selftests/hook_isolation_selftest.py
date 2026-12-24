@@ -182,9 +182,11 @@ def main():
                 fh.write("#!/bin/sh\necho \"$@\" >> '%s'\n" % os.path.join(tmp, "notes"))
             os.chmod(os.path.join(stubs, name), 0o755)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "CLAUDE"))}
-        env.update(HOME=home, PATH=stubs + os.pathsep + env["PATH"], GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+        env.update(HOME=home, PATH=stubs + os.pathsep + env["PATH"], GIT_CONFIG_GLOBAL=os.path.join(tmp, "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
                    PYTHONDONTWRITEBYTECODE="1", SPECS_PATH=os.path.join(tmp, "specs"), REPOS_PATH=tmp,
                    GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t")
+        with open(env["GIT_CONFIG_GLOBAL"], "w") as fh:
+            fh.write("[maintenance]\n\tauto = false\n")  # git's own clean-up runs on beside a test that deletes the folder
         subprocess.run(["git", "init", "-q", here], env=env, check=True)
         for args in (("add", "docs"), ("commit", "-q", "-m", "x")):
             subprocess.run(["git", "-C", here, *args], env=env, check=True)

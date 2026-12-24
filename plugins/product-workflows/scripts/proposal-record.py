@@ -125,7 +125,7 @@ def _write_text(path, text):
 def _git(cwd, *args):
     if args[0] in ("config", "init"):
         _open.cache_clear()  # what a run never does to the repository it reads
-    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", *args],
+    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", "-c", "maintenance.auto=false", *args],
                           cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
@@ -1073,7 +1073,7 @@ def case_a_ref_that_names_no_commit_cannot_run(tmp):
 
 
 def _git_in(cwd, data, *args):
-    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", *args],
+    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", "-c", "maintenance.auto=false", *args],
                           cwd=cwd, check=True, capture_output=True, input=data).stdout
 
 
