@@ -4859,7 +4859,7 @@
     "id": "i_put_back_rest",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                failed.append(\"%s could not be put back through the filter that applies to it: %s\" % (p, e))",
+    "old": "                failed.append((\"%s could not be put back through the filter that applies to it: \" % p, e))",
     "new": "                raise",
     "fails": "i_put_back_rest:"
   },
@@ -4867,8 +4867,8 @@
     "id": "i_put_back_told",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        raise NotRun(failed[0] + ",
-    "new": "        str(failed[0] + ",
+    "old": "        raise _within(*failed[0], ",
+    "new": "        _within(*failed[0], ",
     "fails": "i_put_back_fails:"
   },
   {

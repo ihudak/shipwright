@@ -116,16 +116,17 @@ def _core():
 
 
 # Of git's own words those that say why it failed: its messages, a ref it could not push, and, under one of them, a file's
-# name on a tab and the sentences that end a refusal. A hint, and a command to type, which git names behind a tab, are advice.
-_WHY = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t(?!git )|Please |and the repository exists|Aborting$")
+# name on a tab and the sentence that ends a refusal. A hint, and a command to type, which git names behind a tab, are advice.
+_WHY = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t(?!git )|Please |and the repository exists")
 
 
 def git_said(core, r):
-    """Why the git call <r> failed, on one line: from git's first fatal:, error: or refused ref on, "" where it said nothing.
-    Only git's own words, no hook's either, since a hook prints what it likes, under set -x a password (session-branch.py's
-    streams); a credential in them is stripped, and only then are they cut."""
-    lines = [x for x in core.sb.streams(r, hooks=False)[0].splitlines() if _WHY.match(x)]
-    first = next((n for n, x in enumerate(lines) if x.lstrip().startswith(("fatal:", "error:", "! ["))), len(lines))
+    """Why the git call <r> failed, on one line: from the first fatal:, error:, refused ref or usual message of ssh's, a forge's
+    or gpg's on (session-branch.py's _FIXED), "" where there is none. Only these and git's own words, no hook's either, since a
+    hook prints what it likes, under set -x a password (its streams); a credential is stripped, and only then are they cut."""
+    usual = core.sb._FIXED.fullmatch
+    lines = [x for x in core.sb.streams(r, hooks=False)[0].splitlines() if _WHY.match(x) or usual(x)]
+    first = next((n for n, x in enumerate(lines) if x.lstrip().startswith(("fatal:", "error:", "! [")) or usual(x)), len(lines))
     return " ".join(" ".join(core.redact_text("\n".join(lines[first:])).split())[:500].split())
 
 

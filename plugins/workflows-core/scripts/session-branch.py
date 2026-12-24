@@ -683,6 +683,14 @@ def _refused(r, before, after="", said=None):
     return e
 
 
+def _within(before, e, after=""):
+    """The NotRun <e> between <before> and <after>, still with the git call it carries, if it does (_refused)."""
+    out = NotRun("%s%s%s" % (before, e, after))
+    if hasattr(e, "around"):
+        out.result, out.around = e.result, (before + e.around[0], e.around[1] + after)
+    return out
+
+
 class Partial(NotRun):
     """A replay that could not go on after it moved a branch: main() prints <result> -- moved true --
     on stdout before its one "not run" line, and exits 2, so the caller says what stands."""
@@ -2801,7 +2809,7 @@ def put_back(root, branch, default_ref):
             try:
                 write_through(root, tip, p, until=until)
             except NotRun as e:
-                failed.append("%s could not be put back through the filter that applies to it: %s" % (p, e))
+                failed.append(("%s could not be put back through the filter that applies to it: " % p, e))
                 continue
         else:
             write_from(root, tip, p)
@@ -2809,7 +2817,7 @@ def put_back(root, branch, default_ref):
             mark(root, put={p: want})
         (removed if want is None else written).append(p)
     if failed:
-        raise NotRun(failed[0] + ("; nor could %d more" % (len(failed) - 1) if failed[1:] else ""))
+        raise _within(*failed[0], "; nor could %d more" % (len(failed) - 1) if failed[1:] else "")
     return {"written": written, "removed": removed, "merged": merged, "skipped": skipped, "sync": synced}
 
 

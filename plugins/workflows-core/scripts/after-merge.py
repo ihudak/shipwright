@@ -1139,8 +1139,8 @@ def _still_recorded(op, item):
 
 def _said(sg, r):
     """Why the git call <r> failed, as one line of git's own words (forge.py's git_said), without what session-branch.py's git
-    puts before them where it could not take a move back: _half_made says it."""
-    return _fo().git_said(sg, getattr(r, "gits", r)) or "git exited %d" % r.returncode
+    puts before them where it could not take a move back: _half_made says it. Where its limit ended it (_capped), that."""
+    return getattr(r, "late", None) or _fo().git_said(sg, getattr(r, "gits", r)) or "git exited %d" % r.returncode
 
 
 def _count(sg, root, tips, *known):
@@ -1173,11 +1173,13 @@ def _beyond(sg, root, item, tip):
 
 
 def _capped(sg, root, seconds, *args):
-    """git <args>, a call to origin whose words can be shown, capped at <seconds>: its result, 124 where the cap ended it, with
-    what git says ran in it, by which _said tells git's own words from a hook's. A signal that ends the call ends this run too,
-    as it would between two calls: nothing goes on after it."""
+    """git <args>, a call to origin whose words can be shown, capped at <seconds>: its result, 124 where the cap ended it, which
+    `late` says then, with what git says ran in it, by which _said tells git's own words from a hook's. A signal that ends the
+    call ends this run too, as it would between two calls: nothing goes on after it."""
     try:
-        return sg.sb.git_bounded(root, seconds, *args)
+        r = sg.sb.git_bounded(root, seconds, *args)
+        r.late = "the %s did not finish within %d s" % (args[0], seconds) if r.returncode == 124 else None
+        return r
     except sg.NotRun as e:
         signum = sg._signal_of(e)
         if signum is not None:
@@ -1837,8 +1839,7 @@ def _fetch(sg, root, at):
         r = _capped(sg, root, sg.CAP, *FETCH, "origin", "+refs/heads/%s:%s" % (at["default"], _full(at["default_ref"])))
     except OSError as e:  # the call could not start
         return _reason(e)
-    return None if r.returncode == 0 else "the fetch did not finish within %d s" % sg.CAP if r.returncode == 124 \
-        else _said(sg, r)
+    return None if r.returncode == 0 else _said(sg, r)
 
 
 def _bring_back(sg, root, at, specs, merged, entry, fetch):
@@ -6172,22 +6173,32 @@ def group_secrets(tmp):
     check(word not in everything and "hook" in report, "a hook that refuses: what it printed is nowhere: " + report)
 
     # In session-branch mode git's words come through session-branch.py's exceptions: where a hook refuses the commit of the
-    # session files, and where one cannot be lifted, which is noted, and the clean-up goes through all the same.
+    # session files, where one cannot be lifted, and where those a filter covers cannot be put back, which is noted, and the
+    # clean-up goes through all the same. git runs the last hook after each restore; before the switch it would spoil the lift.
     session = "specifications/PRD-A-1-x/dev-workflows/cost/s1.md"
-    for name, hook, body, done in (("a hook that refuses the session branch", "reference-transaction",
-                                    "grep -q session && exit 1\nexit 0", False),
-                                   ("a hook beside a file that cannot be written", "post-index-change", "exit 0", True)):
-        repo, head = world(FEAT, (("user.initials", "me"), ("workflows.sessionBranch", "true")), files=(session,))
-        _write(os.path.join(repo, session), "mine\n")
-        _write(os.path.join(repo, ".git", "hooks", hook), "#!/bin/sh\nset -x\ntrue -pass %s\n%s\n" % (word, body), 0o755)
-        os.chmod(os.path.dirname(os.path.join(repo, session)), 0o555 if done else 0o755)
+    covered = (("filter.turn.clean", "cat"), ("filter.turn.smudge", "cat"), ("filter.turn.required", "true"))
+    for name, hook, body, done, settings, said in (
+            ("a hook that refuses the session branch", "reference-transaction", "grep -q session && exit 1\nexit 0", False, (),
+             "session-branch: not run (git update-ref refs/heads/session/me: fatal: "),
+            ("a hook beside a file that cannot be written", "post-index-change", "exit 0", True, (),
+             "session-branch: not run (git restore --source=HEAD: error: "),
+            ("a hook that refuses once the checkout stands on main", "post-checkout", "exit 1", True, covered,
+             "%s could not be put back through the filter that applies to it: git restore: git exited 1; nor could 1 more)" % session)):
+        other = os.path.join(os.path.dirname(session), "s2.md")
+        repo, head = world(FEAT, (("user.initials", "me"), ("workflows.sessionBranch", "true"), *settings), files=(session, other))
+        _write(os.path.join(repo, ".git", "info", "attributes"), "specifications/** filter=turn\n" if settings else "")
+        for file in (session, other):
+            _write(os.path.join(repo, file), "mine\n")
+        _write(os.path.join(repo, ".git", "hooks", hook), "#!/bin/sh\n%sset -x\ntrue -pass %s\n%s\n" % (
+            "grep -q refs/heads/main .git/HEAD || exit 0\n" if settings else "", word, body), 0o755)
+        locked = os.path.dirname(os.path.join(repo, session))
+        os.chmod(locked, 0o555 if hook == "post-index-change" else 0o755)
         report, everything = run(repo, head, specs=repo)
-        os.chmod(os.path.dirname(os.path.join(repo, session)), 0o755)
-        if done and os.geteuid() == 0:  # root writes it all the same
+        os.chmod(locked, 0o755)
+        if hook == "post-index-change" and os.geteuid() == 0:  # root writes it all the same
             continue
-        check((word in everything, "session-branch: not run (git " in report, "deleted " + FEAT in report, _read(repo, session))
-              == (False, True, done, "mine\n"), "session-branch mode, %s: what it printed is nowhere, and git's word is there: %s" % (
-                  name, report))
+        check((word in everything, said in report, "deleted " + FEAT in report) == (False, True, done),
+              "session-branch mode, %s: what it printed is nowhere, and git's word is there: %s" % (name, report))
 
     # A line that opens as git's own do, by a hook or by the command that reaches origin: in the fetch, in the reason of any
     # call that failed, in what is asked of origin and in the push.
@@ -6212,6 +6223,21 @@ def said(call, *args):
     check(word not in everything and "not brought up to date: fatal: " in report, "the ssh command at the fetch: " + report)
     got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head), patch="os.environ.pop('GIT_SSH_COMMAND')\n" + reason)
     check("cannot be read: fatal: " in got and word not in got, "and where origin's branches are asked: %r" % got)
+    for usual in ("git@github.com: Permission denied (publickey).", "ERROR: Repository not found.",
+                  "ssh: Could not resolve hostname github.com: Name or service not known"):
+        repo, head = world("main", (("core.sshCommand", "echo '%s' >&2; echo with %s >&2; exit 255" % (usual, word)),))
+        report, everything = run(repo, head, "GIT_SSH_COMMAND")
+        check(word not in everything and "not brought up to date: %s fatal: Could not read from remote repository." % usual in report,
+              "ssh's and a forge's usual messages say why: " + report)
+
+    # What the limit ends says so: the push, and what is asked of origin.
+    repo, head = world(FEAT, hooks=["pre-push"], body="sleep 20")
+    got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head), patch="sg.CAP = 1\n" + reason)
+    check(got.endswith(" was not pushed: the push did not finish within 1 s"), "a push that takes too long: %r" % got)
+    got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head),
+                patch="sg.LS_REMOTE_CAP = 1\nos.environ['GIT_SSH_COMMAND'] = 'sleep 20; false'\n" + reason)
+    _same(got, "origin's branches cannot be read: the ls-remote did not finish within 1 s", "and an answer that does")
+
     repo, head = world(FEAT)
     _write(os.path.join(tmp, "remote", "acme", os.path.basename(repo) + ".git", "hooks", "pre-receive"),
            "#!/bin/sh\necho not on a Friday\nexit 1\n", 0o755)
@@ -6314,8 +6340,12 @@ def said():
 """ % repo)
     check(got.startswith("git restore --: ") and word not in got, "nor in the reason of a call that failed: %r" % got)
     with open(os.path.join(HERE, "session-branch.py"), encoding="utf-8") as fh:
-        found = [line.strip() for line in fh if re.search(r"NotRun\(.*\bquoted\(r\b", line)]
-    _same(len(found), 1, "there each exception that quotes a call carries it, by the one function that makes them: %s" % found)
+        source = fh.read()
+    # Each exception made of a call's words or of another exception's carries the call: by _refused and by _within. Of the two
+    # besides them the one names a signal, and the other is the replay's, which no run of this command makes.
+    found = {part.split("(")[0] for part in source[:source.index("\ndef selftest():")].split("\ndef ")[1:]
+             if re.search(r"NotRun\([^\n]*(\bquoted\(r\b|\bstr\(e\)|, e\b|\bfailed\[)|= failed\[0\]", part)}
+    _same(found, {"_refused", "_within", "_pulled", "_undo_partial"}, "and each exception that quotes one carries the call")
 
     # The clean-up pull request's push, and forge.py's.
     repo, head = world(FEAT, hooks=["pre-push"])

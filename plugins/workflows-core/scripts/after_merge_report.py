@@ -70,7 +70,7 @@ FORMS = [re.compile(form.replace("AT", "git -C " + _WORD).replace("WORD", _WORD)
     r"Put each back with AT reset -- <file>, which touches no file, only what is staged of that one",
     r"AT remote set-head origin -a", r"AT config --remove-section branch\.WORD", r"gh auth status",
     r"git [a-z][a-z-]*(?:(?!\bgit )[^;()])*?(?: exited \d+|, which runs the filter that applies to it, could not store it)?: "
-    r"(?:fatal|error): ")]
+    r"(?:fatal: |error: |git exited \d|the \d+ seconds for writing )")]
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
 # word, and what shows that all it waits for has happened: OWN, the merge of the request its own run opened; BROUGHT, only that
 # the default branch has the pointer with work, since a run that wrote this one pushed nothing, so that a request of that branch
