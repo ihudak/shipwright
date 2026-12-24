@@ -46,8 +46,8 @@ and passes over `kind: specification`, so the carrier is never this file. The fi
 
 Rules: `Published` starts `no` (only a human sets `yes`). `Version` starts `1`, and each
 `/update-spec` run raises it by one; `Created`, `Author` and `Published` stand through an update.
-`Open questions` must equal the count of
-`- [ ]` items across all "Open questions" sub-headings. Sections appear in stage order:
+`Open questions` is the number of `- [ ]` items in the file, wherever they stand, and each command that
+adds or ticks one sets it. Sections appear in stage order:
 Problem statement → Scope → User stories (with nested Acceptance criteria → Test cases).
 
 ## Stage 1 — Problem statement
@@ -126,8 +126,9 @@ outcome asserting the *parent* AC's behaviour, reusing the AC's exact terms). Va
 - Asserts only what its parent AC states: an expected result that checks a behaviour the criterion
   does not name needs that behaviour added to the criterion (or a criterion of its own) first.
 - Ordered within an AC by criticality (primary success first).
-- Open questions: `- *Open questions:* [q]` on a test, or an `Open questions` sub-heading for broader
-  items.
+- `###### Open questions` after the criterion's last test case, each item a `- [ ]` naming the `[TCxx]`
+  it is about, where it is about one; omit if none. Never between two test cases: the lineage check
+  reads a test case under that heading as part of the questions, so a change to it goes unseen.
 
 Each field takes this literal micro-format — match it exactly, so every test case reads the same
 field by field to `spec-reviewer`, to `/design` and `/implement`, which trace each `[TCxx]`, and to a
@@ -209,10 +210,17 @@ merged specification, whose IDs it supersedes or withdraws and never renumbers.
 `/dev-workflows:design` adds an `## Engineering review` section, `- [ ]` open questions and
 `Engineering proposal (/design): …` answers (`dev-workflows:design-format`); `/dev-workflows:implement`
 adds `- [ ]` notes for a conformance gap or a post-review departure; `/dev-workflows:conformance` adds
-notes on a PRD run. They are not a stage: a reader reads them as context, every `- [ ]` among them
-counts toward `Open questions`, and none is renumbered. `/update-spec` offers each open one as an item
-to change; one it adopts is ticked `- [x] … — adopted in Version <N>`, one it declines is ticked with
-the reason, and neither is deleted.
+notes on a PRD run. `/specify` and `/update-spec` add `## Refinement notes`: one plain `- ` bullet for each
+review finding the user deferred. None of these is a stage: a reader reads them as context, and none is
+renumbered.
+
+**What an update settles.** `/update-spec` offers, as an item to change, every open `- [ ]` in the file
+save one under an item that is not live — a stage's own open question and a note alike — and each
+`## Refinement notes` bullet still plain. One it adopts becomes `- [x] … — adopted in Version <N>`, one it
+declines `- [x] …` with the reason, one the user leaves open stays as it is, and none is deleted. **An
+item that is not live keeps no open question**: an update ticks each `- [ ]` under one,
+`- [x] … — closed with [ACxx]`, the ID of the item superseded or withdrawn, and writes one that is open
+for the replacement too under the replacement.
 
 ## Archiving before a rewrite
 
