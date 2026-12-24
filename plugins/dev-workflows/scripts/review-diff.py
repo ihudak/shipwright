@@ -111,8 +111,8 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     env = os.environ if env is None else env
     read = GR.inert(repo, env)
 
-    def git(*command, none=()):
-        r = GR.run(read, *command, stdout=subprocess.PIPE, stderr=stderr)
+    def git(*command, none=(), **kw):
+        r = GR.run(read, *command, stdout=subprocess.PIPE, stderr=stderr, **kw)
         if r.returncode and r.returncode not in none:
             raise Failed(r.returncode)
         return r.stdout
@@ -158,6 +158,26 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     git("add", "-N", "--ignore-removal", "--", ":/", *(":(top,exclude,literal)" + name for name in left_out))
     base = line("rev-parse", "--verify", given + "^{tree}") if given else (
         line("rev-parse", "-q", "--verify", "HEAD", none=(1,)) or line("hash-object", "-t", "tree", "--stdin"))
+    nests = set()  # the user's repositories inside this one, read against a tree that holds them
+    if given:
+        # The add above leaves out what git ignores. A path that tree holds and the index lacks, though it stands on disk, is
+        # one a rule written since ignores, not one the run deleted: the copy takes that tree's own entry for it, and git
+        # compares the file. One that HEAD holds is out of the index by somebody's hand, and it stays a deletion. A nested
+        # repository takes that entry too, since git lists one the add has marked even where nothing in it changed; what is
+        # uncommitted inside one is asked for below, since git no longer lists it for that.
+        held = modes(":/")
+        old = nests = {name for name, mode in held.items() if mode == "160000" and name not in tracked}
+        gone = {name for name in items("diff", "--no-relative", "--name-only", "--no-renames", "--diff-filter=D", "-z", base)
+                if name not in held and os.path.lexists(under(name))
+                and not any(name[:at] in held for at, c in enumerate(name) if c == "/")}  # in what is a repository now
+        head = gone and line("rev-parse", "-q", "--verify", "HEAD", none=(1,))
+        old = nests | gone.difference(items("ls-tree", "-r", "-z", "--name-only", "--full-tree", head) if head else ())
+        entries = [entry for entry in items("ls-tree", "-r", "-z", "--full-tree", base) if (name := entry.partition("\t")[2]) in old
+                   and (os.path.lexists(under(name + "/.git")) if entry.startswith("160000") else os.path.islink(under(name))
+                        or not os.path.isdir(under(name)))] if old else []
+        nests |= {entry.partition("\t")[2] for entry in entries if entry.startswith("160000")}
+        if entries:
+            git("update-index", "-z", "--index-info", input=b"".join(os.fsencode(entry) + b"\0" for entry in entries))
     asked = ("diff", "--no-relative", "--name-only", "--no-renames", "-z", base, "--", *paths)
     names, notes, covered, ignore = items(*asked), [], set(), {}
 
@@ -192,11 +212,13 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     # A submodule at another commit, or a new one, can hold uncommitted changes as well. The others are asked where the read
     # above could not say: at one submodule git cannot read it ends, and it leaves out the untracked files that
     # diff.ignoreSubmodules=none has git count.
-    rest = [name for name in (modes(*paths) if paths else subs) if tracked.get(name) == "160000" and name not in listed
-            and name not in inside and (unread or ignore.get(name, ignore.get(None)) == "none")]
+    rest = [name for name in (modes(*paths) if paths else [*subs, *sorted(nests)]) if name not in listed and (
+        name in nests or tracked.get(name) == "160000" and name not in inside
+        and (unread or ignore.get(name, ignore.get(None)) == "none"))]
     for name in names + rest:
         if os.path.lexists(under(name + "/.git")) and here(name) and not os.path.islink(under(name)):
-            untracked = "normal" if ignore.get(name, ignore.get(None)) == "none" else "no"
+            # That tree cannot say which untracked files in a nested repository the run wrote: that there are any is said.
+            untracked = "normal" if name in nests or ignore.get(name, ignore.get(None)) == "none" else "no"
             try:
                 edits, unsure = GR.changes(GR.inert(under(name), own), untracked=untracked)
             except GR.NotRun as e:
@@ -285,6 +307,14 @@ class _Repos:
         path = os.path.join(self.tmp, "t%d" % self.count)
         os.mkdir(path)
         return path
+
+    def tree(self, repo):
+        """The working tree as a git tree, as code-handoff section 6.1 records one."""
+        copy = os.path.join(self.folder(), "index")
+        shutil.copy2(os.path.join(repo, ".git", "index"), copy)
+        env = {**self.env, "GIT_INDEX_FILE": copy}
+        self.git(repo, "add", "-A", "--", ":/", env=env)
+        return self.git(repo, "write-tree", env=env).stdout.decode().strip()
 
     def commit(self, repo, message="c"):
         self.git(repo, "add", "-A")
@@ -692,14 +722,6 @@ def case_base(t):
     """--base: what changed since a tree recorded earlier, and nothing of what was there before it."""
     repo = t.make()
 
-    def tree():
-        """The working tree as a git tree, as code-handoff section 6.1 records one."""
-        copy = os.path.join(t.folder(), "index")
-        shutil.copy2(os.path.join(repo, ".git", "index"), copy)
-        env = {**t.env, "GIT_INDEX_FILE": copy}
-        t.git(repo, "add", "-A", "--", ":/", env=env)
-        return t.git(repo, "write-tree", env=env).stdout.decode().strip()
-
     def lines(first, last):
         return b"".join(b"line 1 %d\n" % n for n in range(1, 19)).join((first, last))
 
@@ -707,14 +729,14 @@ def case_base(t):
     t.put(repo, "f2.txt", data=b"the user's\n")
     t.put(repo, "notes.md", data=b"the user's\n")
     os.remove(os.path.join(repo, "f3.txt"))
-    before = tree()
+    before = t.tree(repo)
     for args in FORMS:
         yield "nothing since %s" % (args,), (0, b"", b""), t.mine(repo, "--base", before, *args)
     t.put(repo, "f1.txt", data=lines(b"the user's\n", b"the fix\n"))
     t.put(repo, "f4.txt", data=b"the fix\n")
     t.put(repo, "sub dir", "new.md", data=b"the fix\n")
     os.remove(os.path.join(repo, "f5.txt"))
-    after = tree()
+    after = t.tree(repo)
     for args in FORMS:
         want = t.git(repo, "diff", "--no-color", before, after, *args).stdout
         yield "since %s" % (args,), (0, want, b""), t.mine(repo, "--base", before, *args)
@@ -728,6 +750,93 @@ def case_base(t):
     for what, name in (("no object", "0" * 40), ("no tree", t.git(repo, "rev-parse", "HEAD:f1.txt").stdout.decode().strip())):
         r = t.script(repo, "--base", name)
         yield what, (128, b"", True), (r.returncode, r.stdout, bool(r.stderr))
+
+
+def case_base_ignored(t):
+    """--base, and a path no commit held that a rule written since ignores: it stands on disk, so it was not deleted."""
+    repo = t.make()
+    t.put(repo, "se cret.env", data=b"KEY=the user's\n")
+    t.put(repo, "left", "a.txt", data=b"left\n")
+    t.put(repo, "left", "b.txt", data=b"left\n")
+    t.put(repo, "left", "gone.txt", data=b"left\n")
+    os.symlink("a.txt", os.path.join(repo, "left", "to a"))
+    nested = os.path.join(repo, "nest")
+    os.mkdir(nested)
+    t.git(nested, "init", "-q", "-b", "main")
+    t.put(nested, "n.txt")
+    t.commit(nested)
+    before = t.tree(repo)
+    t.put(repo, ".gitignore", data=b"*.env\nleft/\nnest/\nf6.txt\n", mode="ab")
+    want = t.git(repo, "diff", "--no-color", before, "--", ".gitignore").stdout
+    yield "a rule alone", (0, want, b""), t.mine(repo, "--base", before)
+    yield "a rule alone, listed", (0, b".gitignore\0", b""), t.mine(repo, "--base", before, "--name-only", "-z")
+    t.put(repo, "left", "b.txt", data=b"the run's\n")
+    os.remove(os.path.join(repo, "left", "gone.txt"))
+    t.git(repo, "rm", "-q", "--cached", "f6.txt")  # a commit holds it and the next will not: a deletion, though it stands
+    out = t.mine(repo, "--base", before)[1]
+    yield "what the run did there", (0, b".gitignore\0f6.txt\0left/b.txt\0left/gone.txt\0", b""), t.mine(
+        repo, "--base", before, "--no-renames", "--name-only", "-z")
+    yield "a changed line, not a deleted file", (True, False, 2), (
+        b"-left\n+the run's\n" in out, b"the user's" in out, out.count(b"\ndeleted file mode"))
+    yield "one of them by its name", (0, b"left/b.txt\0", b""), t.mine(repo, "--base", before, "--name-only", "-z", "--", "left/b.txt")
+    t.put(repo, "swap", data=b"a file\n")
+    before = t.tree(repo)
+    os.remove(os.path.join(repo, "swap"))
+    t.put(repo, "swap", "in.txt")
+    yield "a folder in a file's place", (0, b"swap\0swap/in.txt\0", b""), t.mine(repo, "--base", before, "--no-renames", "--name-only", "-z")
+    t.put(repo, "lib", "l.txt")
+    before = t.tree(repo)
+    t.git(os.path.join(repo, "lib"), "init", "-q", "-b", "main")
+    t.commit(os.path.join(repo, "lib"))
+    yield "a folder that is a repository now", (0, b"lib\0lib/l.txt\0", b""), t.mine(repo, "--base", before, "--no-renames", "--name-only", "-z")
+    shutil.rmtree(os.path.join(repo, "sub dir"))
+    t.put(repo, "sub dir", data=b"the user's file, where a commit holds a folder\n")
+    before = t.tree(repo)
+    t.put(repo, ".gitignore", data=b"sub dir\n", mode="ab")
+    yield "a file in a folder's place", (0, b".gitignore\0", b""), t.mine(repo, "--base", before, "--name-only", "-z")
+    t.put(repo, "lib", "l.txt", data=b"moved\n")
+    t.commit(os.path.join(repo, "lib"))
+    yield "a commit in a nested repository", True, b"\n+Subproject commit " in t.mine(repo, "--base", before)[1]
+    yield "nothing staged for the user", b"", t.git(repo, "diff", "--cached", "--name-only", "--", "left", "nest", "*.env").stdout
+
+
+def case_base_nested(t):
+    """--base, and a repository of the user's inside this one: what the run changed in it, committed or not, is said."""
+    repo = t.make()
+    nest = os.path.join(repo, "ne st")
+    os.mkdir(nest)
+    t.git(nest, "init", "-q", "-b", "main")
+    t.put(nest, "n.txt")
+    t.commit(nest)
+    t.put(repo, "zz.txt")
+    before = t.tree(repo)
+    line = b'# "ne st": ' + INSIDE.encode() + b"\n"
+    kinds = (("a file edited", lambda: t.put(nest, "n.txt", data=b"the run's\n")),
+             ("a file added", lambda: (t.git(nest, "checkout", "-q", "--", "."), t.put(nest, "new.txt"))))
+    for hidden in (False, True):
+        rule = [b".gitignore\0", t.git(repo, "diff", "--no-color", before, "--", ".gitignore").stdout] if hidden else [b"", b""]
+        for form, clean in (((), rule[1]), (("--name-only", "-z"), rule[0])):
+            yield "nothing in it, hidden %s %s" % (hidden, form), (0, clean, b""), t.mine(repo, "--base", before, *form)
+        for what, write in kinds:
+            write()
+            for spec in ((), ("--", "ne st"), ("--", "ne st", "f1.txt")):
+                name = "%s, hidden %s %s" % (what, hidden, spec)
+                yield name, (0, line + (b"" if spec else rule[1]), b""), t.mine(repo, "--base", before, *spec)
+                for form, entry in ((("--name-only", "-z"), b"ne st\0"), (("--numstat", "-z"), b"0\t0\tne st\0")):
+                    code, out, said = t.mine(repo, "--base", before, *form, *spec)
+                    yield "%s %s" % (name, form), (0, True, line), (code, out.endswith(entry), said)
+            yield "%s, hidden %s, elsewhere" % (what, hidden), (0, b"", b""), t.mine(repo, "--base", before, "--name-only", "-z", "--", "f1.txt")
+        os.remove(os.path.join(nest, "new.txt"))
+        t.put(repo, ".gitignore", data=b"ne st/\n", mode="ab")
+    t.put(nest, "n.txt", data=b"the run's\n")
+    t.commit(nest)
+    t.put(nest, "new.txt")
+    out = t.mine(repo, "--base", before)[1]
+    yield "a commit there, and a file beside it", (True, True), (line in out, b"\n+Subproject commit " in out)
+    shutil.rmtree(os.path.join(nest, ".git"))
+    t.git(repo, "checkout", "-q", "--", ".gitignore")
+    yield "no repository any more", (0, b"ne st\0ne st/n.txt\0ne st/new.txt\0", b""), t.mine(
+        repo, "--base", before, "--no-renames", "--name-only", "-z")
 
 
 def case_fails(t):
@@ -813,7 +922,7 @@ def case_runs_no_program(t):
 
 CASES = (case_as_plain_git, case_settings, case_command, case_submodules, case_submodule_settings, case_filter,
          case_folder_inside, case_same_second,
-         case_partial_clone, case_base, case_fails, case_signalled, case_runs_no_program)
+         case_partial_clone, case_base, case_base_ignored, case_base_nested, case_fails, case_signalled, case_runs_no_program)
 
 
 def selftest():

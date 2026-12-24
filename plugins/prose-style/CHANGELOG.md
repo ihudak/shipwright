@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.3 — 2026-12-24
+
+Needs nothing from the other plugins' releases. Known defects, batch K10. Not run live; the changed command was run alone, in zsh.
+
+### Fixed
+
+- **`/prose-review-pr` can offer its fixes in a zsh set to protect files (`noclobber`).** The list of the files it had read was never written there, so it took your checkout to hold another version of each.
+
 ## 0.10.2 — 2026-12-24
 
 Documentation only. Needs nothing from the other plugins' releases.

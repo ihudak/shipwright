@@ -1289,7 +1289,7 @@ in its frontmatter whose `path` ends in `/brd/brd-inventory.md`, held to
 
 ```bash
 w=$(command mktemp -t prd-ground-was-XXXXXX) && {
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<blob>' 2>/dev/null > "$w" &&
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<blob>' 2>/dev/null >| "$w" &&
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reworded --was "$w" --now "<BRD-dir>/brd/brd-inventory.md" &&
   command grep -o -E '^\| *\[BR#[0-9]+\]' "$w" | command tr -d '| \n'
   r=$?; command rm -f -- "$w"; (exit "$r")
@@ -1724,7 +1724,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   dispatch that names it — `<frame_set_dir>` a set *The frame sets on disk* (below) lists in the
   class, the only kind a dispatch names, and each file's name in it reaching the shell only as the
   variable `$f`, never as text a command is built from:
-  `mkdir -p "<folder>/scratch/frames" && (builtin cd "<frame_set_dir>" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) > "<folder>/scratch/frames/<frame set>.txt"`.
+  `mkdir -p "<folder>/scratch/frames" && (builtin cd "<frame_set_dir>" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) >| "<folder>/scratch/frames/<frame set>.txt"`.
   No prompt names that file: the agent reads the directory itself, and a derive dispatch reads
   nothing in the run folder but the claim-list files its dispatch attaches, and writes only its own
   result and its temporary file. So
@@ -1734,7 +1734,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   puts after its receipt to `<folder>/scratch/notices/<name>.txt`, before `done`, `<name>` being the name of the
   file `dispatch` returned as `result` without its `.md` — `<id>.<nonce>`, which no other dispatch
   takes — through a here-document of `workflows-core:run-folder` §1's
-  (`cat > "<folder>/scratch/notices/<name>.txt" <<'<delimiter>'`, `mkdir -p` of its directory
+  (`cat >| "<folder>/scratch/notices/<name>.txt" <<'<delimiter>'`, `mkdir -p` of its directory
   first). A reused result's notices are read from the file
   so named after the `result` its `dispatch` returned, so notices written for another dispatch of
   the id — by a session that died before its `done`, or that another session took over — are never
@@ -2084,7 +2084,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
 - **Phase 8's writes, one part or one block at a time.** Phase 8 writes its staged parts into the
   grounding files: an append copies a part and types none of its bytes again, and an Edit types only
   the lines it changes and the few beside them that make them unique. **A file is appended to one part at a
-  time**, in the parts' order, one call for each: `command cat -- "<the part>" >> "<the file>"`. **A
+  time**, in the parts' order, one call for each: `command touch -- "<the file>" && command cat -- "<the part>" >> "<the file>"`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **A
   block on file is edited where it stands, one Edit for each run of contiguous lines it changes**
   — a supersession's `verdict` and the `prior_verdict` written after it one run, its note another; an
   `extend`'s `outcome` and `notes` one run, and each run of the evidence entries it adds or widens
@@ -2109,7 +2109,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   holds none; and, where it replaces one on file, by copying the file's lines outside every section
   of that name, with `sed -n`, and the staged parts in the first one's place, into a `mktemp` file,
   then that file over the grounding file,
-  `t=$(command mktemp -t prd-ground-p8-XXXXXX) && { command sed -n '1,<a>p' -- "<the file>"; command cat -- "<part 1>" "<part 2>" …; command sed -n '<b>,$p' -- "<the file>"; } > "$t" && command cat -- "$t" > "<the file>"; command rm -f -- "$t"`
+  `t=$(command mktemp -t prd-ground-p8-XXXXXX) && { command sed -n '1,<a>p' -- "<the file>"; command cat -- "<part 1>" "<part 2>" …; command sed -n '<b>,$p' -- "<the file>"; } >| "$t" && command cat -- "$t" >| "<the file>"; command rm -f -- "$t"`
   — `<a>` the last line before the section and `<b>` the first line after it, as `grep -n` locates
   them, the first `sed -n` left out where the section opens the file, and each later section of
   that name left out the same way, between two slices. The derivation matrix's rows are reconciled
@@ -2119,7 +2119,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   grounding files at a time, and hands it to the script in parts (Phase 8, *Write the coverage
   ledger's `evidence` column*). List each file's `id:` and `claim:` lines once, with their line
   numbers, a listing the run makes where it reads it —
-  `command grep -n -E '^[[:space:]]*(- )?(id|claim):' -- "<the file>" > "<folder>/scratch/p8/lines-<code or design>.txt"`
+  `command grep -n -E '^[[:space:]]*(- )?(id|claim):' -- "<the file>" >| "<folder>/scratch/p8/lines-<code or design>.txt"`
   — and read the listing **250** lines at a time with `sed -n`: at about 260 bytes a block's two
   lines, about 32,500 bytes. Read a block itself, with `sed -n`, wherever its listed lines do not
   show the requirement id its `claim` names. For each slice, write a **pairs part**,
@@ -2665,7 +2665,7 @@ Then write the record back,
 `generation` `<g>`, `decisions` as read this session and, as `findings`, the paths of the parts the
 record named that gave entries, in their order, then the new parts, where it held, and only the new
 parts where it did not, so that no judgement made against other decisions stands under these:
-through a here-document of `workflows-core:run-folder` §1's, `cat > "<folder>/scratch/phase6.json" <<'<delimiter>'`
+through a here-document of `workflows-core:run-folder` §1's, `cat >| "<folder>/scratch/phase6.json" <<'<delimiter>'`
 (`mkdir -p "<folder>/scratch"` first); then
 `fact <folder> phase6 --set 'scratch/phase6.json'`. A class-4 `[DG#n]` is in no entry: it takes
 what its cited `[CG#n]` is settled at. Where no prerequisite has a frozen decision, there is
@@ -3782,7 +3782,7 @@ it is drawn from and never held whole. Then the **index**, one JSON object holdi
 each of those three lists under its name with `_parts` after it — `inputs_read_parts`, `report_parts`,
 `notices_parts` — as the paths of its parts relative to the run folder, in their order, `[]` for a list with no entry, which has no
 part — written to `<folder>/scratch/phase8.json` through a
-here-document of `workflows-core:run-folder` §1's, `cat > "<folder>/scratch/phase8.json" <<'<delimiter>'`; then `fact <folder> phase8 --set 'scratch/phase8.json'` — a path
+here-document of `workflows-core:run-folder` §1's, `cat >| "<folder>/scratch/phase8.json" <<'<delimiter>'`; then `fact <folder> phase8 --set 'scratch/phase8.json'` — a path
 relative to the run folder, which a reader resolves against it — then `effect <folder> p8-write
 done`. The fact names the index rather than holding the record because a fact is one command-line
 argument, whose length Linux caps (at 128 KiB with the usual 4 KiB pages), and a large run's lists

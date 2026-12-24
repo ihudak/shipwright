@@ -259,6 +259,7 @@ KEYS = [
     ("fable_escalation", {"source": None, "choice": None}),
     ("branch_answer", {"answer": None, "moves": [], "lines": []}), ("branch", None),
     ("stash_before", None), ("stash_ref", None), ("pre_existing_dirty", None), ("check_run_answers", []),
+    ("pre_edit_tree", None),
     ("session_branch_lift", False),
     ("session_branch_created", None), ("test_decision", None), ("test_typechecks", []),
     ("clean_finish", True),
@@ -280,7 +281,7 @@ KEYS = [
 KEYS_LINE = " ".join(k + ("{%s}" % " ".join(d) if isinstance(d, dict) else "") for k, d in KEYS)
 # The keys added since format 2, which a file an earlier format-2 release wrote can lack: load gives
 # each one it lacks its KEYS default. No other key is filled -- `format` least of all.
-FILLED = ("fable_escalation", "address")
+FILLED = ("fable_escalation", "address", "pre_edit_tree")
 
 
 # The one redaction rule, and the credential line, as workflows-core's scripts hold them -- redact_url and the line
@@ -2543,6 +2544,13 @@ def selftest():
         code, out = call(["read", "address"], repo=g, session="H")
         check("read of address a file lacks prints its default, writing nothing", code == 0
               and json.loads(out) == AD0 and open(gf, "rb").read() == raw)
+        # ---- pre_edit_tree: the tree each review diff is read against, filled the same way ----
+        raw = lacking("pre_edit_tree")
+        code, out = call(["read", "pre_edit_tree"], repo=g, session="H")
+        check("read of pre_edit_tree a file lacks prints null, writing nothing", code == 0
+              and json.loads(out) is None and open(gf, "rb").read() == raw)
+        code, _ = call(["set", "pre_edit_tree", json.dumps("a" * 40)], repo=g, session="H")
+        check("set into it saves the id", code == 0 and st().get("pre_edit_tree") == "a" * 40)
         # the fill acts on an absent key alone: a stored value -- null, an object lacking a member, a wrong
         # type -- is returned as the file holds it, never filled over, so a damaged record still shows
         kept = []
