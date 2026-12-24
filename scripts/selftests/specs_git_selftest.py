@@ -32846,8 +32846,12 @@ exit 3
                 check("git status" in said and "hunter2" not in said, "leak_read: %r" % said)
                 r.git("config", "--unset", "filter.up.process")
                 r.git("reset", "-q", "--hard")
-            said = sb.quoted(sb.git(base + "/no such", "config", "--get", "a.b", check=False))
-            check("/no such'" in said, "leak_reads_only: %r" % said)
+            os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"  # git's own switch: a repository of another user's
+            try:
+                said = sb.said(sb.git(r.path, "worktree", "list", check=False))
+            finally:
+                del os.environ["GIT_TEST_ASSUME_DIFFERENT_OWNER"]
+            check("/leak calls'\n" in said and "--add safe.directory" in said, "leak_reads_only: %r" % said)
             r.git("config", "gpg.format", "ssh")
             r.git("config", "gpg.ssh.defaultKeyCommand", script("login", "u=${1#https://ann:}\necho \"login of ann with ${u%%@*} refused\" >&2\nexit 1\n") + " https://ann:hunter2@h/")
             done = sb.git(r.path, "commit", "-S", "--allow-empty", "-m", "x", check=False)
