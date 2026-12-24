@@ -22,7 +22,7 @@ questions it held, are what this command gates on and packages.
 - **`<BRD-KEY>`** (mandatory) — the slice this run packages. `resolve-address` searches every
   level it bounds (three) — a root, a slice, an idea-route PRD folder or an Epic folder alike — because a root has to resolve before it can be refused by name;
   format-validated only, never checked against a tracker. **Only a slice is packaged**: a resolved
-  root stops with `BRD_PACKAGE_ROOT_LEVEL`, naming [`/brd-split`](brd-split.md) as the way to carve one, and an idea-route PRD folder — a `PRD-`
+  root stops with `BRD_PACKAGE_ROOT_LEVEL`, naming the slices it is carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has none, and an idea-route PRD folder — a `PRD-`
   folder no BRD carved, carrying no `brd-link.md` — stops with `BRD_PACKAGE_NOT_A_SLICE`, naming
   [`/create-ard`](create-ard.md) and [`/specify`](specify.md) as the way that route goes on, once its PRD is on the default branch wherever the specs tree is a git repository — after [`/create-prd`](create-prd.md), its handoff merged, where the folder holds none yet. An `EPIC-` folder stops with `BRD_PACKAGE_EPIC_LEVEL`, naming the slice the Epic sits in where it sits in one — or, where that slice's `brd-link.md` names no `parent:`, the run stops with `BRD_PACKAGE_BRD_LINK_NO_PARENT` on that slice instead.
 - **A slice whose `brd-link.md` names its `parent:`.** [`/brd-split`](brd-split.md) writes a `parent:` into every slice's `brd-link.md`; one a hand edit left with none stops the run with `BRD_PACKAGE_BRD_LINK_NO_PARENT` in Phase 0, before anything is read through it. The stop names the file, prints `git log -p` on it to find the commit that carried the line, and says to restore the line and land it — or, where no commit carried it, to write it by hand as the key of the BRD folder the slice sits in, or to report it. A legacy folder with no kind prefix whose `brd-link.md` names no `parent:` beside its ledger or inventory is read as a BRD container instead, as before (the [`coverage-ledger-format`](../reference/references.md) reference states the stop once).
@@ -30,8 +30,8 @@ questions it held, are what this command gates on and packages.
 - **`--depends-on <BRD-KEY>`** (optional, repeatable) — declares a prerequisite BRD. Persisted
   additively to `brd-link.md`, never replacing what is already there. Any key at any level is
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
-  sibling express identically; the declarer is always the slice being packaged. Each resolved prerequisite's own files are copied into the bundle and marked *not
-  for re-review*, and each one whose decisions are not yet customer-reviewed is named to the
+  sibling express identically; the declarer is always the slice being packaged, whose own key is dropped with a warning. Each resolved prerequisite's own files are copied into the bundle, from the latest package of its that the default branch holds, and marked *not
+  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, line endings aside, naming the files and the command that puts them back, with `BRD_PACKAGE_PREREQ_BUNDLE_LINK` where the default branch itself holds a symbolic link there, and with `BRD_PACKAGE_LFS_POINTER` where a git-lfs file was never fetched — and each one whose decisions are not yet customer-reviewed is named to the
   customer under *what could still move* — the test read off its register as the default branch
   holds it, so a customer decision only your working tree holds does not count.
 
@@ -49,7 +49,7 @@ else: no plugin to resolve a path against, nobody to ask what a citation means, 
 missing file from a withheld one.
 So the rendered prompt, the delivery note and every document in the bundle carry **no path rooted at
 the plugin's install directory, no citation of the plugin's reference files, no slash command, no agent or skill name,
-and no section-sign reference** of the plugin's own.
+no section-sign reference** of the plugin's own, and neither the plugin's own name nor the path of your specs checkout.
 
 **How the command guarantees that** is a property of its phase order, not of its prose. The review
 schema is rendered out of its own file from the boundary that file declares, never in full — the
@@ -84,8 +84,8 @@ flowchart TD
     p10 --> p11["Phase 11 — Session maintenance, feedback & cost"]
 ```
 
-`brd-package-reviewer` is dispatched on Opus (frontmatter-pinned; no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one) for the adversarial pass, and once more when a `fixed`
-disposition changed the package the review was written against. `workflows-core:impl-maintenance` runs in the
+`brd-package-reviewer` is dispatched on Opus (frontmatter-pinned; no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one) for the adversarial pass, once more when a `fixed`
+disposition changed the package the review was written against, and after either pass to reword a finding whose words the package could not ship. `workflows-core:impl-maintenance` runs in the
 terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. No other subagent is dispatched.
 
 ## What it needs
@@ -96,8 +96,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder's asserted `kind:`. An `EPIC-` folder stops with `BRD_PACKAGE_EPIC_LEVEL` before any gate runs: an Epic holds none of what this command reads, so the stop names `/brd-package <SLICE-KEY>` on the slice above it where there is one — a `PRD-` folder carrying a `brd-link.md`, whatever its `parent:` says, the run stopping with `BRD_PACKAGE_BRD_LINK_NO_PARENT` on that slice instead where it names none — and no command where there is none. A `PRD-` folder carrying no `brd-link.md` was never carved from a BRD
   and stops with `BRD_PACKAGE_NOT_A_SLICE` before any gate runs: it has no register and no customer to package for, so the stop sends it on along the
   idea route — `/create-ard` or `/specify`. A resolved root stops with
-  `BRD_PACKAGE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` to carve a slice and
-  then `/brd-package <SLICE-KEY>` on it; where the root already carries package artifacts,
+  `BRD_PACKAGE_ROOT_LEVEL`, naming the slices it is carved into and `/brd-package <SLICE-KEY>`
+  for the one to package — or, where it has none, `/brd-split <BRD-KEY> "<how to cut it>"` to carve
+  one first; where the root already carries package artifacts,
   the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
   `resolve-address` bounds (three below `specifications/`) — stops with `BRD_PACKAGE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to exist
@@ -228,7 +229,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
 - **No repository, and no `$REPOS_PATH`.** Every commit this package cites was pinned and proven
   clean by `/prd-ground`; the repo→SHA table is read from that run's `baselines.md`, and the three
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
-- **`python3`** — for one bundled script, standard library only: `scripts/bundle-scan.py`, which runs
+- **`python3`** — for the bundled scripts, standard library only: `scripts/git-read.py`, which makes the
+  run's reads of the specs repository from Phase 0 on, and `scripts/bundle-scan.py`, which checks the self-review's words in Phase 3, runs
   the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
   nothing, before any of the three checks.
 
@@ -289,8 +291,10 @@ when the handoff's pull request merges: on the repository route the run prints, 
 before it offers to send it, the branch and pull request the handoff pushed and says the note is
 true once that pull request merges — or, where nothing was pushed, what must happen first, and
 where the handoff declared a path and staged nothing for it, that the note is not true for that file
-on any outcome; the *Send it* next step waits on the same condition, and names it under its own label in the prompt. The archive command is printed
-only on the archive route. **The prompt itself
+on any outcome; the *Send it* next step waits on the same condition, and names it under its own label in the prompt. On the archive route
+the run makes the archive itself, `<BRD-KEY>-bundle-<date>.zip` in the slice's folder, and prints its path and how many files it
+holds: the files the last check passed, and nothing that has come to stand beside them since. It is made
+only on that route, and no step commits it. **The prompt itself
 names no route** — it is handed on to a reader the run cannot see, and a path is correct exactly
 once, so only the delivery note names where the bundle is.
 
@@ -304,7 +308,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 2 | What each package in the bundle is for | this BRD, plus each prerequisite package, marked *not for re-review*, and any prerequisite of one that this bundle does not hold, named as context not included |
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
-| 5 | The single most important claim to verify first | the finding the most decisions rest on, else the most-relied-on open assumption, else the finding the most held `[C]` questions bear on — or a statement that none rests on one |
+| 5 | The single most important claim to verify first | the finding the most standing decisions rest on, never a superseded one, else the most-relied-on open assumption, else the finding the most held `[C]` questions bear on — or a statement that none rests on one |
 | 6 | Review scope | the ledger's dispositions — the rows this slice answers for, each orphan row (a claim the parent withdrew) as another BRD's, `<PARENT-KEY> [BR#n]`, not for review — plus every `in-scope` `[CDF#n]` |
 | 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
@@ -338,7 +342,7 @@ log cites, under three sub-headings: the strategic questions, each with why it i
 questions its answer settles and the answer your team proposes; then the questions carrying a
 proposed answer, as one table to confirm or correct; then the rest. A question's proposal is read
 from its round's record, so one your answer made for a question an earlier package already carried
-— whose entry is never edited — reaches the customer in the next package. A proposal is shown only
+— whose entry does not carry it — reaches the customer in the next package. A proposal is shown only
 while the decision it follows reads decided and the interview has not withdrawn it: one whose
 decision was reopened, superseded or withdrawn since, or cannot be read, is left out, and one the
 interview marked `Proposal withdrawn` — because one of your answers re-decided its decision and
@@ -402,6 +406,12 @@ mark on it.
   carries no `Reopened` paragraph. One left out is not a stop: the question is put without it, and
   the final report names it with the status its decision reads, the `Reopened` paragraph, why that
   decision could not be read, or its withdrawal.
+- **Phase 3 — the findings' words.** A finding you accept or escalate reaches the prompt as the reviewer
+  wrote it, so a token in it that the checks below report could hold the package after every finding had
+  been disposed. `scripts/bundle-scan.py findings` looks for every such token as soon as the review
+  returns, and the reviewer is asked once to reword them. What is left is shown at the gate, and your
+  disposition settles it: where you accept or escalate the finding, you give the words to put in its
+  place, and a token that is your customer's own is ruled on there and not asked about again.
 - **Phase 4 — the disposition gate.** No bundle is built while any `[SR#n]` is undisposed. The gate
   is keyed on **every finding carrying a non-`undisposed` value**, and on nothing else: the reviewer
   agent returns no severity and no PASS/BLOCK verdict by design, so the disposition is the only gate
@@ -464,7 +474,9 @@ mark on it.
   from it before writing the prompt, so no file's name is ever typed into a shell command: a name
   holding a space, `$(`, a backtick, a quote or a leading `-` is copied, staged and committed as it
   stands. Every copy and every name is decided before anything is copied, so the names the prompt
-  carries are the ones the bundle gets. Among the captured files, a name that is not a printable
+  carries are the ones the bundle gets. A git-lfs pointer standing where the file itself was never fetched is not
+  copied: the run names it with `BRD_PACKAGE_LFS_POINTER` and the two commands that fetch it, `git lfs install --local`, which
+  sets git-lfs up in that repository alone, and `git lfs pull`, and looks again once you have run them. Among the captured files, a name that is not a printable
   value — one holding a control character such as a line feed — a symbolic link, an entry that is
   neither a file nor a folder (a FIFO, a socket), a file that cannot be read and a folder that cannot
   be listed or entered stop the run with `BRD_PACKAGE_NAME_REFUSED`, naming each by its position in
@@ -500,7 +512,7 @@ mark on it.
   content (their captured files, and the parts of the transcription, the inventory, the coverage
   ledger and the register that quote them) or a locator naming their own files, headings and links,
   in the positions where the bundle-packaging rules recognise one — and a model id in their naming a
-  grounding finding quotes, and, wherever it sits, a route that bears one of this family's one-word
+  grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6` or `Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner
   cannot tell from this family's own: one after a folder of yours, such as
   `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
@@ -517,7 +529,8 @@ mark on it.
   one-word one a sentence of the package uses as a command, *run /specify next* — a `references/`
   path naming one of this family's reference files or directories exactly with nothing before it, or
   after one of this family's plugin folders or a version folder under one, as an installed copy lays
-  them out; a bare `references/<name>.md`, an extension-less
+  them out; the plugin's own name standing alone, a path variable of its or the id of one of its stops; the path
+  `SPECS_PATH` holds, unless it is a single folder such as `/specs`, which a route of your customer's can equal; a bare `references/<name>.md`, an extension-less
   `references/<name>` or `references/` alone outside a finding's evidence path; and a path into one of this family's plugins still stop the run;
   any other leading-slash name, such as a `/health` route, is no hit at all; a hit an earlier ruling in the run
   covered is not asked about again, and the report opens its list of them with a
@@ -528,8 +541,11 @@ mark on it.
   identifiers of its own; whether each one actually lands is what the citation-resolution check
   below verifies.
 - **Phase 7 — the delivery note's 200-word ceiling.** A ceiling, not a target. Over it, the note is
-  shortened and re-rendered; the two facts that are never trimmed are which file is the prompt and
-  which file comes back.
+  shortened and re-rendered; the two facts that are never trimmed are which file is the prompt, by its
+  name in the bundle, and which file comes back. On the repository route the note gives the specs
+  repository's address with any credential in it left out, and only an address a stranger could open:
+  one with `https` or `ssh` and a public host. Where the origin is a path on your machine, an alias of your
+  own ssh configuration, or missing, the note gives no address and the run tells you so.
 - **Phase 7 — the review comes back the way the bundle went out.** On the repository route the note
   asks the customer to commit their review beside the bundle, under the exact name the prompt gives
   it, on a branch of their own with a pull request — changing nothing else, since a change they want
@@ -544,10 +560,11 @@ mark on it.
   another BRD's key at the point of use — one naming its own partition, such as a slice's
   `resolved-by` in that slice's own bundle, is resolved there like an unqualified id; a class-4
   `[DG#n]`'s `cites` resolves within the same partition and names the same requirement as the citing
-  finding's own claim; and a bare `<name>.md` token names a document that is actually in the bundle
+  finding's own claim; and a `<name>.md` token names a document that is actually in the bundle
   — scoped to the tokens that claim to be bundle references, meaning the token carries the
   `<BRD-KEY>-` prefix every bundle document's filename carries or exactly matches the working
-  filename of a document the allow-list admits or excludes by name. That scoping is the relation:
+  filename of a document the allow-list admits or excludes by name, whatever date it carries, bare or at
+  the end of a path into the specs repository. That scoping is the relation:
   unscoped, it would refuse a bundle over a correct `docs/api.md:12` sitting in a grounding
   finding's `evidence` list. It never tests a repository locator in that list, nor, outside it, a
   `<name>.md:<line>` whose name carries no key — a grounding note's `CLAUDE.md:79`, or a working
@@ -561,7 +578,10 @@ mark on it.
   — a `[BR#n]` or a filename visible in their screenshot among them, or one they wrote into an
   answer or a reason the register quotes — is reported and put to the operator rather than stopping
   the run by itself, for the same reason the plugin-free scan treats it that way, and only the
-  operator's *hold* stops it. A reference that resolves to nothing stops with
+  operator's *hold* stops it. A working filename, a frontmatter block or a wikilink left in a document
+  this run rendered is its own rendering unfinished: it finishes the copy and checks again — the file
+  of a review you got back earlier is written *your review of 12 October 2026*, since the bundle does not
+  hold it. Any other reference that resolves to nothing stops with
   `BRD_PACKAGE_DEAD_CITATION`. A requirement this slice does not claim, cited bare in a question, a held
   entry or a register record, is such a reference — the package carries
   this slice's inventory alone, and the interview, the PRD's
@@ -585,10 +605,12 @@ mark on it.
 - **Phase 8 — the set-resolution check**, by `scripts/bundle-scan.py sets`, so every run checks the same way. Run last, and the three passes hunt different failures: a
   token the reviewer cannot resolve or, a model id, has no use for, a token they resolve to the wrong thing, and a **set restated
   wrongly** — every identifier resolving, every filename real, and the set they compose not being
-  the one its source holds. Three relations, all comparing membership rather than counts, because
+  the one its source holds. Five relations, all comparing membership rather than counts, because
   two sets of the same size with different members read as correct: a part that enumerates
   identified records names exactly what its filter selects; the manifest and the bundle name the
-  same review documents; and the delivery note's repositories and pins are the bundle's baselines'.
+  same review documents; the delivery note's repositories and pins are the bundle's baselines'; the note names
+  the prompt and the file to send back by their exact names; and each rendered copy holds every record of the document it
+  was rendered from, with the same status, verdict, disposition or resolution.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
@@ -607,7 +629,10 @@ mark on it.
   lets it pair each repository with its own commit and so catch a swapped pair. A prompt or manifest
   missing one of those forms stops the run. A mismatch stops with `BRD_PACKAGE_SET_MISMATCH`; an
   empty source side with `BRD_PACKAGE_SET_UNREADABLE`; and a note's commit abbreviated so far that
-  it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`.
+  it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`. The same call lists what the
+  folder holds beside the package — an editor's backup of a working document, say. Nothing is sent
+  while such a file is there: the run names it with `BRD_PACKAGE_STRAY_FILE`, prints the commands that move it
+  out, and asks you to run them or to stop. The archive and the handoff take the files that check passed and no other.
 
 A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. Where you chose to hand the package off at the delivery note and the run stops before its handoff runs — in assembling the bundle, say — a `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line ahead of the `Specs repo:` line says so and names the files that stay written and uncommitted. Where you declined the handoff there instead — *Just write the files* or *Cancel* — and the run stops before its handoff runs, a `Phase handoff: skipped at your request — …` line takes that place, naming the files the decline recorded, and the `Specs repo:` line says they stay uncommitted as you asked. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
@@ -650,8 +675,8 @@ commit, push and open a pull request — and, on a yes where the specs repo can 
 has a remote to push to, how the customer gets the bundle — renders the note, assembles
 `bundle-<date>/` with the prerequisite's own documents copied in — never its prompt, its manifest or a package it carried in itself — and marked *not for re-review* in the manifest and the prompt, and hands
 it off as answered. The next-step phase prints the delivery note in full and, directly after it and
-before its offer, the delivery route and why — the archive command with an absolute path on the
-archive route, or a line saying none was produced because the customer pulls the committed bundle,
+before its offer, the delivery route and why — the archive's absolute path and its count of files on the
+archive route, or a line saying none was made because the customer pulls the committed bundle,
 with the branch and pull request the note waits on — and the report names both rather than
 repeating them, then prints the repo→SHA table and the ledger line.
 
