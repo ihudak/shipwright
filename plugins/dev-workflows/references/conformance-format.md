@@ -147,7 +147,7 @@ A verdict the re-check could not settle is no flag: it is listed under `## Unver
 
 A `[DD#n]` is permanent: never renumbered or reused, and its entry is never deleted. A re-run:
 
-- carries each decided entry forward without asking again while its discrepancy persists — save an `accept` on a mitigation or on a walk-only Rule, which it puts again (below) — and queues a `fix-code` entry's follow-up again where no line asks for it any more, each ticked in some copy of `follow-ups.md` or written in none: a ticked line says that a fix was committed, never that it held;
+- carries each decided entry forward without asking again while its discrepancy persists — save an `accept` on a mitigation or on a walk-only Rule, which it puts again (below) — and queues a `fix-code` entry's follow-up again where no line asks for it any more, each ticked in some copy of `follow-ups.md` or written in none, save an entry the PE overruled: a ticked line says that a fix was committed, never that it held;
 - marks an entry `resolved` once the code satisfies its requirement — which is how a fix is confirmed — and ticks a `fix-code` entry's line;
 - asks about an entry of its own record at `resolved` whose requirement is a discrepancy again, as it asks about a new one, its earlier decision shown: the entry keeps its `[DD#n]` and takes the new decision;
 - carries as it stands, with no flag, an entry whose requirement an untraced repository (§2) left not traced;

@@ -602,7 +602,8 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   items queues one follow-up per item decided *Fix the code*, as above. A PRD-level
   requirement, as Phase 4 reads one, names the Epic Phase 4 named or chose for it, or `<PRD-KEY>` on a PRD with no
   Epic folder. A `still open` Dev entry the PE confirms keeps its
-  follow-up where that line is still open in `follow-ups.md` — and where the checkout's `follow-ups.md`
+  follow-up where that line, or that line asked for again by the Epic's own run
+  (`— confirmed: <EPIC-KEY>/[DD#k] @ <commit7>`), is still open in `follow-ups.md` — and where the checkout's `follow-ups.md`
   holds the line nowhere while a `conformance/` branch carrying that Epic's record (Phase 1 (d))
   holds it open (`git -C "$SPECS_PATH" show "<carrier>:./<the Epic's folder>/follow-ups.md" 2>/dev/null`,
   `<carrier>` as Phase 0 step 5.4 listed it and the folder as step 5.2 lists it): the line reaches
@@ -610,23 +611,24 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   `— confirmed:` line would stand beside it once the branch merged, and the report names the line beside
   the branch. Where it is neither — cancelled at the Epic
   run's preview, ticked, or equal to a `withdraws:` value of this record (a ruling on a record since
-  discarded), which `/dev-workflows:fix` or `/dev-workflows:implement` would skip — a new one is queued, ending `— confirmed: <PRD-KEY>/[DD#n]`, which `workflows-core:followup-emission`
+  discarded), which `/dev-workflows:fix` or `/dev-workflows:implement` would skip — a new one is queued, any `— confirmed: …` it ends with replaced by `— confirmed: <PRD-KEY>/[DD#n]`, which `workflows-core:followup-emission`
   § *Re-queuing a confirmed fix* writes where its §5 dedupe would otherwise skip it. A line that only
   a session branch carries (`workflows-core:specs-repo-git` §8) is not seen here, so it is queued
   again, and the two stand side by side once that branch merges.
 - **A fix the run still finds undone is asked for again** → where an entry of the unit's own record decided `fix-code` is
   carried forward because this run confirmed its discrepancy again, or was at `resolved` and is decided *Fix the code*
-  again (Phase 4), look for its line in the `follow-ups.md` of the unit the line names, as checked out, at `<default-ref>`, and on a
+  again (Phase 4), look for its line, any `— confirmed: …` it ends with set aside, in the `follow-ups.md` of the unit the line names, as checked out, at `<default-ref>`, and on a
   `conformance/` branch that carries that unit's record, and for each line that asked for it again, the same text ending
   `— confirmed: …`. Where one of these lines is open in a copy and ticked in none, it still asks, and nothing is queued.
   Otherwise — each ticked, as by the run that committed a fix, or never written because the preview cancelled it — it is a
-  follow-up item for Phase 8 again: the entry's line, ending
+  follow-up item for Phase 8 again: the entry's line, any `— confirmed: …` it ends with replaced by
   `— confirmed: <KEY>/[DD#n] @ <commit7>`, `<KEY>` this record's own and `<commit7>` the first seven characters of the
   commit its repository was traced at (`workflows-core:followup-emission` § *Re-queuing a confirmed fix*). A line a cluster
   shares is queued once, naming its first entry. A carried-forward entry's `effect:` stays as it is, and the report marks
   the entry `asked for again — still found at <commit7>`: the fix is not in that commit, or did not hold. **Never for what
   the PE overruled**: on an Epic run, an entry holding `superseded-by:`, or whose line a `withdraws:` of the PRD folder's
-  record holds, read as `${CLAUDE_PLUGIN_ROOT}/references/followup-readback.md` §1 reads one, is asked for by nobody.
+  record holds, read as `${CLAUDE_PLUGIN_ROOT}/references/followup-readback.md` §1 reads one, is asked for by nobody. **Nor for a unit
+  traced under *Trace anyway*** (Phase 1 (c)): its fix may wait in its pull request, and the report says so.
 - **Amend the document on a design's `[DT#N]`** → no note on either run, a PRD run confirming an Epic run's proposal included; its `effect:` is `conformance-format.md` §3's, naming `/dev-workflows:design <KEY>`.
 - **Amend the document — on a PRD run**, a `[DT#N]` aside → add a `- [ ]` note under an `## Engineering review` heading
   (created at the end of the document where it has none) on the document holding the requirement —
@@ -927,11 +929,11 @@ Written to: <absolute path>.
 ```
 
 The `### Next step` follows `Skill(skill: "workflows-core:reference", args: "next-phase-offer dev")`, the *Dev — build, verify & deliver* lane:
-- an Epic run with a `fix-code` decision → `/dev-workflows:fix <EPIC-KEY>` from repository
+- an Epic run with a `fix-code` decision, or a fix asked for again (Phase 5) → `/dev-workflows:fix <EPIC-KEY>` from repository
   `<slug>` — the repository its follow-up names, since `/fix` reads it back only there — which
   continues on the Epic's branch while its pull request is open and needs neither the Epic's
   `specification.md` nor its `design.md`, then
-  `/dev-workflows:conformance <EPIC-KEY>` again; an Epic run with none → for each repository whose
+  `/dev-workflows:conformance <EPIC-KEY>` again; an Epic run with neither → for each repository whose
   branch it traced before the merge — `after_merge` false — `/security-workflows:scan <EPIC-KEY>`
   (Dev, before its pull request merges: a key run is the `dev` role's scan) from that repository,
   since the scan reads the repository it is run from, then the pull request's
@@ -940,7 +942,7 @@ The `### Next step` follows `Skill(skill: "workflows-core:reference", args: "nex
   pull request by the ARD's landing order, as `workflows-core:next-phase-offer`'s
   *The remaining Epics are named* says, then the PE's `/dev-workflows:conformance <PRD-KEY>` once
   every Epic has merged — the whole route where the run traced no branch before the merge;
-- a PRD run → for a `fix-code` decision, `/dev-workflows:fix <EPIC-KEY>` from repository
+- a PRD run → for a `fix-code` decision, or a fix asked for again, `/dev-workflows:fix <EPIC-KEY>` from repository
   `<slug>`, as its follow-up names it — for a PRD-level
   requirement, as Phase 4 reads one, the Epic Phase 4 named or chose, or `<PRD-KEY>` where the PRD has no Epics — which
   needs neither document of that unit; or, for an Epic holding no block, `/dev-workflows:implement <EPIC-KEY>`, as
