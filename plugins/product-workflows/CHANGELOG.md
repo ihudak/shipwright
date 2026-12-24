@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.112.1] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/idea`, `/create-ard`, `/specify`, `/epics` and `/prd-ground` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over.
+
+### Fixed
+
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: the look at a package, a split, a proposal or a promotion then ended with an error on such a name. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+
 ## [3.112.0] — 2026-12-24
 
 Install with `dev-workflows` 4.80.0 and `workflows-core` 1.145.0, on every machine that harvests one specs repository. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.

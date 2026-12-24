@@ -139,7 +139,7 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 | The plan | every run | Approve it, change it, or cancel. |
 | Which clone | a repository has several clones | Use the preferred one (recommended), or name another. |
 | A repository has no clone | the work names a repository the run cannot find | Mount it and have the run look again (recommended), give its path, or go on without its changes. |
-| A code clone has uncommitted changes | the clone was to be switched and pulled | *Stash* **puts them away, and only you bring them back**: the report gives the commands. Or read the clone as it stands, or skip it. |
+| A code clone has uncommitted changes, other than a walkthrough or a capture's record | the clone was to be switched and pulled | *Stash* **puts them away, and only you bring them back**: the report gives the commands. Or read the clone as it stands, or skip it. |
 | A code clone could not be refreshed | a fetch or a pull failed | Go on with what the clone holds, or skip that repository. |
 | A read-only clone is old | what it holds is more than 14 days old, or its checkout is ahead of its branch | Go on with it, or cancel and refresh it where it can be written. |
 | No commit could be read | every commit the work names is missing here | Go on from the PRD alone (recommended), or cancel. |

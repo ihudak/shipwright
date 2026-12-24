@@ -66,22 +66,22 @@ remote's URL, with any credential in it. A fetch below that prints `FETCH FAILED
 
 **The default branch.** Every command below that names the default branch writes it
 as `main`. Where the repository's is another, put its **name** in `main`'s place:
-`origin/<name>...origin/<branch>`, `<name>...<branch>`, `<name>...remotes/origin/<branch>`. Take
-the name from `git -C '<top>' ls-remote --symref origin HEAD 2>/dev/null`, whose first line is
+`refs/remotes/origin/<name>...refs/remotes/origin/<branch>`, `<name>...<branch>`,
+`<name>...refs/remotes/origin/<branch>`. A branch of `origin` is named in full in each: beside a tag, or
+a local branch, itself named `origin/<name>`, git reads the short name as that one. Take the name from `git -C '<top>' ls-remote --symref origin HEAD 2>/dev/null`, whose first line is
 `ref: refs/heads/<name>`, a tab and `HEAD`; where it prints no such line, from
-`git -C '<top>' symbolic-ref --quiet --short refs/remotes/origin/HEAD`, which prints `origin/<name>`:
-the name is what follows `origin/`. Before any command names it, the name must match `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$`: git allows `$`, `(`, `)`, `;`, a backtick and quotes in a branch name, and a command that wrote such a name would run what it holds. Test it with a quoted here-document, `grep -Eqx '[A-Za-z0-9_][A-Za-z0-9._/@+-]*' <<'EOF'`, the name, `EOF`; where it fails, treat it as a name the probes below reject, and never print it. `symbolic-ref` without `--short` prints
-`refs/remotes/origin/<name>`, which is not a name — put in `main`'s place in `origin/main`, it makes
-`origin/refs/remotes/origin/<name>`, a revision git rejects, and in the other two it turns a diff
-against the local branch into one against the remote.
+`git -C '<top>' symbolic-ref --quiet refs/remotes/origin/HEAD`, which prints `refs/remotes/origin/<name>`:
+the name is what follows `refs/remotes/origin/`. Before any command names it, the name must match `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$`: git allows `$`, `(`, `)`, `;`, a backtick and quotes in a branch name, and a command that wrote such a name would run what it holds. Test it with a quoted here-document, `grep -Eqx '[A-Za-z0-9_][A-Za-z0-9._/@+-]*' <<'EOF'`, the name, `EOF`; where it fails, treat it as a name the probes below reject, and never print it. What `symbolic-ref` prints
+is not the name yet — put whole in `main`'s place in `refs/remotes/origin/main`, it makes a revision git
+rejects, and in the other two it turns a diff against the local branch into one against the remote.
 A remote that renamed its default branch leaves this clone's `origin/HEAD` naming the old one, whose
 own ref stays, since neither fetch deletes one; so origin is asked first. A clone made before the rename
 keeps the old branch locally too. So resolve the name after 2a's or 2b's fetch, whichever runs, just
 before the first command that uses it, and check it against the form it goes into:
-- **In `origin/main`**, the name so taken counts only where
-  `git -C '<top>' rev-parse --verify --quiet origin/<name> >/dev/null` succeeds. Where
+- **In `refs/remotes/origin/main`**, the name so taken counts only where
+  `git -C '<top>' rev-parse --verify --quiet refs/remotes/origin/<name> >/dev/null` succeeds. Where
   neither command gives one (`origin/HEAD` is unset), or that probe rejects it, the name is
-  `master` if the same probe of `origin/master` succeeds and that of `origin/main` does not;
+  `master` if the same probe of `refs/remotes/origin/master` succeeds and that of `refs/remotes/origin/main` does not;
   otherwise it is `main`.
 - **In the two local forms**, the name so taken counts only where
   `git -C '<top>' rev-parse --verify --quiet refs/heads/<name> >/dev/null` finds the local branch,
@@ -123,15 +123,15 @@ a subject that ends in `(#<NUMBER>)` a squash merge's. Keep none where the ref a
 Take the first of these that applies:
 
 1. **There is a `<head>`**: its text is the one reviewed, and a commit that is left only helps to find
-   where the pull request began. `git -C '<top>' merge-base --is-ancestor <head> origin/main` answers
+   where the pull request began. `git -C '<top>' merge-base --is-ancestor <head> refs/remotes/origin/main` answers
    with its exit status:
    - `1`, not merged as it stands — open, squashed or rebased: the range is `<base>..<head>`, `<base>`
-     being what `git -C '<top>' merge-base <head> origin/main '<SHA>^'` prints, with one `'<SHA>^'` for
+     being what `git -C '<top>' merge-base <head> refs/remotes/origin/main '<SHA>^'` prints, with one `'<SHA>^'` for
      each commit left whose parent does not hold `<head>` (`merge-base --is-ancestor <head> '<SHA>^'`
      exits `1`), and none where there is no such commit. It prints the nearest start, so a pull request
      squashed into a release branch is not compared with `main`.
    - `0`, merged: `<M>` is the commit left whose second parent, `<SHA>^2`, is `<head>`; where there is
-     none, it is the last line `git -C '<top>' rev-list --first-parent --ancestry-path <head>..origin/main`
+     none, it is the last line `git -C '<top>' rev-list --first-parent --ancestry-path <head>..refs/remotes/origin/main`
      prints. The range is `<M>^1...<head>`. Where there is no `<M>`, or `<M>^1` is `<head>` itself, the
      branch was fast-forwarded, or reached the default branch through another one, and no commit on it
      marks where the pull request began: stop, say so, and suggest `/prose-review-docs` on its files.
@@ -160,7 +160,7 @@ suggest checking the branch out and running `/prose-review-docs` on its files.
 ```bash
 git -C '<top>' fetch --no-prune origin 2>/dev/null || echo 'FETCH FAILED'
 git -C '<top>' fetch origin '+refs/heads/<branch>:refs/remotes/origin/<branch>' 2>/dev/null || echo 'BRANCH NOT FETCHED'
-git -C '<top>' -c core.fsmonitor=false diff 'origin/main...origin/<branch>' --name-only -- '*.md'
+git -C '<top>' -c core.fsmonitor=false diff 'refs/remotes/origin/main...refs/remotes/origin/<branch>' --name-only -- '*.md'
 ```
 
 The second line prints `BRANCH NOT FETCHED` for a branch `origin` does not hold as well: where no
@@ -168,9 +168,9 @@ The second line prints `BRANCH NOT FETCHED` for a branch `origin` does not hold 
 said.
 
 If the diff is empty, also try `main...<branch>` (local branch) and
-`main...remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
+`main...refs/remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
 name instead (**The default branch**, above). The form that lists files is the range. Where every form
-git could read is empty, stop: where `git -C '<top>' merge-base --is-ancestor 'origin/<branch>' origin/main`
+git could read is empty, stop: where `git -C '<top>' merge-base --is-ancestor 'refs/remotes/origin/<branch>' refs/remotes/origin/main`
 exits `0` — for a branch `origin` does not hold, the same with `'<branch>' main` — say that the default
 branch already holds the whole branch, so there is nothing to compare, and suggest `/prose-review-docs` on
 its files; otherwise give step 4's message for no files.
