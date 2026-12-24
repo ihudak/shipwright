@@ -668,8 +668,8 @@ This phase dispatches one grounding agent, the docs grounder.
 **Docs.** Phase 1 resolved documentation grounding and showed its line; this phase resolves nothing again. Where it resolved `docs_grounding: ON`, `dispatch-docs-grounder` (`workflows-core:docs-grounding`) with `feature_summary` = the idea's problem/goal + PRD themes, `key` = `<KEY>`, and `themes` from the idea. Where it resolved OFF, dispatch nothing.
 
 **On the BRD route the docs grounder runs unchanged; only its inputs are substituted**, because
-there is no `idea.md` to take them from. `feature_summary` and `themes` come from `prd-seed.md`
-(falling back to the `statement` of each product-altitude `decided` record when the seed is absent).
+there is no `idea.md` to take them from. `feature_summary` and `themes` come from the requirement
+rows in Phase 2's file, as the `decided` product records amend them, and from `prd-seed.md` where one was read.
 It is not given `ard-seed.md` or `spec-seed.md`.
 
 Carry the digest into Phase 3 with **grill-rank** consumption. When docs grounding is OFF the PRD is authored exactly as it is without a digest.

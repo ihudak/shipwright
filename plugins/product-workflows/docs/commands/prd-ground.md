@@ -143,7 +143,9 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   subdirectory per set — images plus an index file naming what each frame depicts, which
   `design-grounder` refuses to run without, since a filename is not a reliable statement of what a
   frame shows. No **design/**
-  folder means the pass is skipped and the run says so. A set's folder name must be in the
+  folder means the pass is skipped and the run says so. A design finding on a requirement whose
+  wording has changed since stands as it was on such a run, and the report names it, with the run
+  that grounds its set again. A set's folder name must be in the
   folder-name class every folder name the family reads is held to — letters, digits and combining
   marks of any script and `. _ @ + -`, first a letter, a digit or `_`, no `..`: the run reads a set
   named outside it nowhere, and names it by its position in a listing of **design/**'s folders, with

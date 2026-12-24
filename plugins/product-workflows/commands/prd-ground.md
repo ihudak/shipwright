@@ -4338,7 +4338,7 @@ with its successor's id and both horizons — or, for a design finding no frame 
 successor and the horizon it would have written — and every `--no-code` horizon it did not move; every reworded claim (Phase 3), with each finding Phase 8
 superseded for it and the one that answers it now, or, where this run made none, the repository that
 owes one, that a decision resting on it waits, and the run that brings it, `/product-workflows:prd-ground
-<KEY> --repos <that repository>` — and, where any claim was reworded, that `/product-workflows:brd-interview <KEY>`
+<KEY> --repos <that repository>` — and, where any claim was reworded, each live `[DG#n]` on it that no rule of Phase 8 retired, as on a `--no-design` run, by its id and its frame set: it answers the old wording until `/product-workflows:prd-ground <KEY>`, without that flag, grounds the set again; and that `/product-workflows:brd-interview <KEY>`
 decides whether a decision resting on it is put again;
 every earlier baseline finding Phase 8 superseded, with the fresh one that replaced it, and any
 earlier `baselines.md` entry that named no id, or an id no block carries;

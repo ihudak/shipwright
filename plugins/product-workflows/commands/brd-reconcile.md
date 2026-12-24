@@ -5056,6 +5056,12 @@ returned review* step 4 copied this run's sent material into or found it in, by 
 which is there on a run given no `--sent` and after the paths a run was given are gone. Each path that holds a space
 stands in double quotes.
 
+**A decision the customer goes on refusing** has no line of its own in the list. Where no trigger fired but the first or the
+last, over a `[VD#n]` that two or more `[CD#n]` of the register, whatever their `status`, each reject
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), and this slice passes its ledger tests
+(above) and holds no finished `prd.md`, print beside the list:
+`You and the customer have now disagreed on <[VD#n], …> more than once, and each package asks them again. To go on without their agreement, type /product-workflows:create-prd <SLICE-KEY> <merge-clause>: the PRD names the disagreement by both ids and settles it for neither side.`
+
 **A requirement they want and the ledger does not build** has no line. Print for each `[BR#n]` their words
 and what the row reads, then these lines, the command on a line of its own:
 

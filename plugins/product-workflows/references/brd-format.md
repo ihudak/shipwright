@@ -811,7 +811,8 @@ it came from (§2), and the note's `<item>` — the customer's lead-in or an anc
 cell — would stand in the bundle where the plugin-free scan reads the plugin's own writing, so a
 `§` in it would stop the package (`references/bundle-packaging.md` §6.3). A write that adds a row
 to a slice's inventory or withdraws one copies its notes again by the same test, so a note never
-outlives a row it names there. Where a `/brd-intake` re-run over a revised document changes a row the
+outlives a row it names there, and `/brd-split`'s reconcile step copies them again where the parent alone
+gained or lost one. Where a `/brd-intake` re-run over a revised document changes a row the
 slice claims, `/brd-split`'s reconcile step copies it again, and writes `source:` again where the
 document came under another name (`commands/brd-split.md` Phase 4 Step 3).
 **"Its parent" is literal and unambiguous**: nesting is capped at one level
