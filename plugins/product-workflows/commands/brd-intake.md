@@ -37,7 +37,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    the key behind a typed folder prefix (`BRD-<KEY>`) or a folder's whole name, and carries the bare key from then on — a whole name, or a key behind
    a prefix other than `BRD-`, that resolution then finds `absent` takes step 7's `absent` stop, since this run creates a
    `BRD-` folder. On `needs-tree` (`$SPECS_PATH` unset), take step 5's `$SPECS_PATH`
-   stop now — answered with a path, return here and read the token again before steps 2–4. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. If absent — with no `@<path>` address (below) either — or invalid, **stop gracefully**:
+   stop now — answered with a path, return here and read the token again before steps 2–4. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. **Where it is invalid and an `@` token that is no `@<path>` address stands before it**, it may be the rest of a source typed without quotes, `@~/Acme BRD.md ACME-80`: read each later such token the same way, and take the first that reads as a key. Every token passed over is left over for step 2, whose stop names it. If absent — with no `@<path>` address (below) either — or invalid, none being found so, **stop gracefully**:
    `BRD_INTAKE_NEEDS_KEY: /brd-intake needs a BRD key (shape ^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-001) — pick a short stable identifier for this business requirements document, then re-run '/product-workflows:brd-intake <KEY> @<brd-file>'.`
    Beneath it, print the lines `key-summary` returns (`Skill(skill: "workflows-core:reference", args: "addressing key-summary")`, §1), so the operator picking a key sees the keys this specs tree already holds; it proposes none.
 
@@ -267,7 +267,9 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    or not any disposition stands**: a ledger whose every row is still `unallocated` has nothing to
    discard, but the re-run still rewrites the inventory, and an operator who re-runs by mistake
    deserves to be told so before it does. Where the folder holds no inventory row, there is nothing
-   to keep or discard and this confirmation is skipped silently.
+   to keep or discard and this confirmation is skipped silently — save on a run given `--sort-existing`
+   where a `prd-seed.md`, an `ard-seed.md` or a `spec-seed.md` stands there: Phase 6 writes each of them
+   again whole, so the question is asked over those files alone, naming each.
 
    **A single illegal root `covered-here` row does not need this run**, and the offer says so rather
    than letting a re-run be taken for the only exit: `coverage-ledger-format.md` §5 names the
