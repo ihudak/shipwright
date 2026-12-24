@@ -1092,8 +1092,12 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
             # /dev-workflows:implement line comes back in /fix form; it names the register's slug, which is what
             # /security-workflows:scan passes as --repo-name.
             links["followup"] = _followup_line(g["id"], g["cwe"], g["path"], g["line"], links.get("patch"), st["repo"], unit)
-        # An older record marks no decision as upheld, and asked no judgement again either.
-        upheld = _same_evidence(g, d) and d.get("upheld", not (scan or {}).get("listed"))
+        # An older record marks no false positive as upheld or not, and asked a judgement again only on a match.
+        upheld = _same_evidence(g, d) and d.get("upheld", d["origin"] not in {
+            e["origin"] for e in (r.get("matched", []) if scan else []) if not e.get("history")})
+        named_at = d.get("evidence_commit")
+        if named_at is not None and not (isinstance(named_at, str) and COMMIT_RE.match(named_at)):
+            raise Unrunnable("REGISTER_UNREADABLE: run %s names an evidence commit that is not a commit id" % r["_file"])
         g["status"] = d["status"]
         g["owner"] = d.get("owner") if d["status"] == "accepted-risk" else None
         g["review_by"] = d.get("review_by") if d["status"] == "accepted-risk" else None
@@ -1105,6 +1109,8 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
             mine = st["sight"].get(d["origin"])
             st["guessed"].discard(g["origin"])
             taken = before_it["taken"] if upheld and before_it else mine
+            if named_at:  # a triage in a clone without the last-seen commit read its evidence at another
+                taken = {"commit": named_at, "blob": None, "path": None}
             st["judged"][g["origin"]] = dict(mine, taken=taken) if mine and (d["origin"] != g["origin"] or mine == _spot(g)) else None
         if d["status"] == "reopened":
             for k in LINKS:  # what the fix left behind no longer holds; the history keeps it
@@ -1664,6 +1670,8 @@ def _check_decisions(dec):
         for k in ("reason", "evidence"):
             if k in d and not isinstance(d[k], str):
                 raise bad("%s: %s is not a string" % (where, k), d)
+        if "evidence_commit" in d and not (isinstance(d["evidence_commit"], str) and COMMIT_RE.match(d["evidence_commit"])):
+            raise bad("%s: evidence_commit is not a commit id" % where, d)
         if d.get("review_by") is not None and not isinstance(d["review_by"], str):
             raise bad("%s: review_by is not a string" % where, d)
         links = d.get("links")
@@ -1811,6 +1819,8 @@ def resolve(p, dec, allocated, matched, role):
                     "review_by": review_by if s == "accepted-risk" else None, "owner": None,
                     "confirmed": (role == "sec") if s in REVIEWED else None, "links": dict(d.get("links") or {}),
                     "default": False})
+        if s == "false-positive" and "evidence_commit" in d:
+            out[-1]["evidence_commit"] = d["evidence_commit"]
     return out
 
 
@@ -1868,11 +1878,10 @@ def commit(specs, slug, p, dec, by, kind, unit, at, role="sec", repo_name=None, 
     user = resolve(p, dec, allocated, matched, role)
     newer = scan and (scan.get("newer") or any("place" in e for e in allocated + matched))
     decided = {d["origin"] for d in user}
-    asked = {e["id"] for e in p.get("recheck", [])}
+    asked = {of(e["id"]) for e in p.get("recheck", [])} | {m["origin"] for m in matched if not m["history"] and not _match_unchanged(p, m)}
     for d in user:
-        g = held.get(d["origin"])
-        if g and g["id"] not in asked and _same_evidence(g, d):
-            d["upheld"] = True  # its line is still the one of the commit it was given at
+        if d["status"] == "false-positive":  # upheld: its line is still the one of the commit it was given at
+            d["upheld"] = d["origin"] in held and d["origin"] not in asked and _same_evidence(held[d["origin"]], d)
     # A place the plan gave a finding a person then says is the fixed copy is the next one's that has none.
     again = p["again"] if scan else []
     for c, gone in zip(p.get("copies", []), _copies_fixed(p, {d["id"] for d in user if d["status"] == "fixed"})):
@@ -3495,6 +3504,48 @@ def case_a_confirmed_false_positive_keeps_the_line_its_evidence_names(tmp):
     assert held(specs)["evidence_commit"] == _g(repo, "rev-parse", "HEAD"), "other words name the line of the commit they were given at"
     _run(specs, repo, None, {"decisions": [{"target": "id:1", "status": "open"}]}, kind="triage")
     assert "evidence_commit" not in held(specs)
+
+
+def case_the_evidence_line_is_of_the_commit_its_person_read(tmp):
+    clean = "def clean(q):\n    q = q.strip()\n    return escape(q)\n"
+    text = "".join("line %d\n" % i for i in range(1, 31))
+    fp = {"status": "false-positive", "reason": "it is escaped", "evidence": "src/clean.py:3 escapes it"}
+    held = lambda specs: json.loads(open(os.path.join(specs, "security", "code", "register.json"), encoding="utf-8").read())["findings"][0]
+    # A triage in a clone without the last-seen commit reads HEAD, and says so.
+    specs, repo, _ = _setup(os.path.join(tmp, "triage"))
+    _change(repo, "src/clean.py", clean)
+    clone = _clone(os.path.join(tmp, "triage"), repo, "clone")
+    _scan(specs, "s1", _change(repo, "src/a.py", text), [_aa(15)])
+    _run(specs, repo, "s1")
+    _change(clone, "src/clean.py", "import re\n" + clean)
+    head = _change(clone, "src/a.py", text, "squashed")
+    named = dict(fp, target="id:1", evidence="src/clean.py:4 escapes it", evidence_commit=head)
+    _refuses("TRIAGE_INVALID", _run, specs, clone, None, {"decisions": [dict(named, evidence_commit="$(id)")]}, None, "triage")
+    _, res = _run(specs, clone, None, {"decisions": [named]}, kind="triage")
+    assert held(specs)["evidence_commit"] == head, held(specs)
+    _g(repo, "pull", "-q", "--no-rebase", "--no-edit", "-X", "theirs", clone, "main")
+    assert not plan(specs, "code", repo, _scan(specs, "s2", _change(repo, "src/b.py", "x = 2\n"), [_aa(15)]), None, "2026-10-16")["recheck"]
+    _scan(specs, "s3", _change(repo, "src/clean.py", "import re\n" + clean.replace("escape(q)", "q")), [_aa(15)])
+    assert "evidence" in plan(specs, "code", repo, "s3", None, "2026-10-16")["recheck"][0]["why"]
+    rec = _json(os.path.join(specs, res["record"]))
+    rec["decisions"][-1]["evidence_commit"] = "$(id)"
+    _wf(specs, res["record"], _dump(rec))
+    _refuses("REGISTER_UNREADABLE", replay, specs, "code")
+    # The same words on a match are said of the commit scanned, in a record of this version or of an older one.
+    for older in (False, True):
+        specs, repo, _ = _setup(os.path.join(tmp, "match%s" % older))
+        _change(repo, "src/clean.py", clean)
+        _scan(specs, "s1", _change(repo, "src/a.py", text), [_aa(15)])
+        _run(specs, repo, "s1", {"decisions": [dict(fp, target="plugin:v3:aa")]})
+        c2 = _change(repo, "src/a.py", text.replace("line 14\n", "other\n"))
+        _scan(specs, "s2", c2, [_aa(15, "v3:zz")])
+        _, res = _run(specs, repo, "s2", {"matches": [{"plugin_id": "v3:zz", "id": 1}], "decisions": [dict(fp, target="id:1")]})
+        if older:
+            rec = _json(os.path.join(specs, res["record"]))
+            del rec["decisions"][-1]["upheld"], rec["scan"]["listed"]
+            _wf(specs, res["record"], _dump(rec))
+            rebuild(specs, "code")
+        assert held(specs)["evidence_commit"] == c2, (older, held(specs))
 
 
 def case_a_guard_above_a_closure_counts_in_every_language(tmp):
