@@ -41,7 +41,7 @@ A **context** input is one that sharpens the enumeration without being the thing
 
 Every path a `capability_map[]` entry names is relative to that repository's root and denotes content **at `prep.scanned_ref`** — never at the working tree, which may be a different branch, dirty, or both. `workflows-core:read-only-repos` is the authority on this posture and on why a read-only mount changes nothing about it.
 
-**Test every path before you read it**, one call per repository, one line of output per path, `<ref>` being that repository's `prep.scanned_ref` and each path single-quoted, each `'` it holds written `'\''`:
+**Test every path before you read it**, one call per repository, with a Bash timeout of 600000 ms, since it asks git path by path, one line of output per path, `<ref>` being that repository's `prep.scanned_ref` and each path single-quoted, each `'` it holds written `'\''`:
 
 ```bash
 inert_read() { python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' "$@" 2>/dev/null; }; for p in '<path>' …; do if inert_read rev-parse --verify --quiet "<ref>:./$p" >/dev/null; then echo "OK $p"; elif o=$(inert_read ls-tree "<ref>" -- "./$p") && [ -z "$o" ]; then echo "MISSING $p"; else echo "UNREAD $p"; fi; done

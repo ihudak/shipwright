@@ -310,7 +310,7 @@ Where neither the folder nor `own_commit` holds one, stop:
   *either present* below.
 
   **Everywhere else, list that folder as `<default-ref>` holds it**:
-  `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -r --name-only '<default-ref>' -- './<P>/' 2>/dev/null`,
+  `env "GIT_CONFIG_COUNT=$((${GIT_CONFIG_COUNT:-0} + 1))" "GIT_CONFIG_KEY_${GIT_CONFIG_COUNT:-0}=core.quotePath" "GIT_CONFIG_VALUE_${GIT_CONFIG_COUNT:-0}=false" python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -r --name-only '<default-ref>' -- './<P>/' 2>/dev/null`,
   `<P>` its path relative to `$SPECS_PATH`, each `'` in it written `'\''`. A line names one of the two
   where what follows `<P>/` is, whole, the file's name, or one folder's name, a `/` and the file's
   name, that folder none `workflows-core:addressing` §2 reserves (*Which files count*). **Where it exits other than 0**, in a partial clone that lacks one of those trees,
@@ -553,7 +553,7 @@ here is asked, and no record is written.
 
    **Which copy each token is read from.** Where `focus_key` is null, the `EPIC-` folders are those
    directly under the PRD folder in the working tree and on `<default-ref>` together — there, the ones
-   `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only '<default-ref>' -- './<P>/' 2>/dev/null`
+   `env "GIT_CONFIG_COUNT=$((${GIT_CONFIG_COUNT:-0} + 1))" "GIT_CONFIG_KEY_${GIT_CONFIG_COUNT:-0}=core.quotePath" "GIT_CONFIG_VALUE_${GIT_CONFIG_COUNT:-0}=false" python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only '<default-ref>' -- './<P>/' 2>/dev/null`
    lists, `<P>` the PRD folder's path relative to `$SPECS_PATH`, a line naming one only where it is,
    whole, `<P>/` followed by one path component — each name held to `workflows-core:addressing` §2's
    class as Phase 0 holds it. A folder's key is read off its carrier, as §4 says. Its `workitem_key` is

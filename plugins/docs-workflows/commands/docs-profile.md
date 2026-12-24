@@ -209,7 +209,13 @@ for p, oid, cr, inside in pages:
     stats[cr]["internal_pages" if inside else "pages"] += 1
     if not inside:
         public.append((p, oid, cr))
-sizes = git(["cat-file", "--batch-check"], b"".join(o.encode() + b"\n" for _, o, _ in public)).stdout.split(b"\n")
+def objects(form, ids):  # git's answer for the ids; a call git ended early answers for some of them alone
+    r = git(["cat-file", form], b"".join(o.encode() + b"\n" for o in ids))
+    if r.returncode != 0:
+        sys.stderr.write("git cat-file exited %d\n" % r.returncode)
+        sys.exit(3)
+    return r.stdout
+sizes = objects("--batch-check", [o for _, o, _ in public]).split(b"\n")
 small = []
 if any(line.endswith(b" missing") for line in sizes):  # a partial clone that never fetched a page HEAD holds
     sys.stderr.write("git holds no copy here of %d page(s) HEAD names\n" % sum(line.endswith(b" missing") for line in sizes))
@@ -220,7 +226,7 @@ for (p, oid, cr), line in zip(public, sizes):
         small.append((p, oid, cr))
     else:
         out["too_large"] += 1
-blob = git(["cat-file", "--batch"], b"".join(o.encode() + b"\n" for _, o, _ in small)).stdout
+blob = objects("--batch", [o for _, o, _ in small])
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 INLINE = re.compile(r"!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))+))")
 DEF = re.compile(r" {0,3}\[[^\]\n]+\]:[ \t]*(?:<([^<>\n]*)>|(\S+))")
