@@ -831,7 +831,8 @@ placement that tell it it holds a slice, before its first read through `parent:`
 `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify`,
 before *the slice's ledger tests*; each command says where against its own order of reads, and cites
 this section for the condition, the message and the remedy, which none restates. A command that reads
-`parent:` only in a no-PRD remedy that names the parent's `/brd-split` takes the stop at the head of
+`parent:` only in a no-PRD remedy that names the parent's `/brd-split`, or, as
+`/product-workflows:update-prd` does, for passages it can go on without too, takes the stop at the head of
 that remedy wherever it applies it — to the resolved folder, and, in its refusal of an Epic address,
 to the folder above the Epic. A command whose refusal of an Epic address names its own run on the
 slice above, a run that would stop there, takes the stop on that slice in place of its refusal. **The level of a prefixed folder is its prefix** (`workflows-core:addressing`

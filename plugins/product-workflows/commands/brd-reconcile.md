@@ -4955,7 +4955,7 @@ default branch, or in the folder where that condition reads the folder's own fil
 that is no git repository, or in a slice folder outside the work tree of the repository `$SPECS_PATH` stands in — the PRD line is left out of
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
-Print beside the list `<SLICE-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <SLICE-KEY>'.`,
+Print beside the list `<SLICE-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <SLICE-KEY>' <merge-clause>.`,
 and present:
 
 ```
@@ -5178,8 +5178,10 @@ run's *Handoff* phase lands — so each would stop on a register this run wrote 
 and an offer that did not say so would send the operator into that stop unwarned. This run emits two
 `Phase handoff:` lines, and the clause resolves from the *Handoff* phase's — the one reporting the
 artifact those gates target — never from the canonicalised review's
-(`workflows-core:next-phase-offer`, *where a run emitted more than one*). **What the clause does not
-cover** is each command's other gate: `/create-prd`'s on `idea.md`, a file no `/brd-*` command writes
+(`workflows-core:next-phase-offer`, *where a run emitted more than one*). **The line that names
+`/product-workflows:update-prd` carries it too**: that run stops on neither file, and reads the register
+and the ledger as the default branch holds them, so before the merge it takes in nothing of this
+review. **What the clause does not cover** is each command's other gate: `/create-prd`'s on `idea.md`, a file no `/brd-*` command writes
 and one the BRD route resolves no ladder for, and `/create-ard`'s and `/specify`'s on `prd.md`, a
 file this run does not write either — the same derivation this phase applies to
 `/product-workflows:prd-proposal`'s offer — so neither of those adds a wait the clause could name.

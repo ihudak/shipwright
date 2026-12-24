@@ -1031,8 +1031,10 @@ dropped, the run would say which test failed and end without a question, since a
 holds *Stop here* alone. Had the slice held a `prd.md` written and not yet on the default branch,
 all three would be dropped too, and the run would print that file's landing in their place and end
 without a question. Had it held one already on the default branch, only the first line would be
-dropped: the run would print `ACME-001-01's PRD is already authored: revise it with '/product-workflows:update-prd ACME-001-01'.`
-beside the other two. Had the run instead reopened a decision or left a question held for the customer,
+dropped: the run would print `ACME-001-01's PRD is already authored: revise it with '/product-workflows:update-prd ACME-001-01' once the pull request above is merged.`
+beside the other two: that run reads the decisions and the ledger as the default branch holds them,
+so typed before the merge it takes in nothing of the review. Had the run instead reopened a
+decision or left a question held for the customer,
 the slice could not advance, and Phase 14 would offer the re-entry the trigger names — another
 `/brd-interview` round where every round is closed, or the resume of an open one that is not held
 only for the customer, a re-package, or a `/prd-ground --rebaseline` pass — never the three above. Whatever else it offers, a record its propagation sweep reopened in a

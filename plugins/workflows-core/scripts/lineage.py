@@ -4573,6 +4573,37 @@ def test_prd_behind_its_inventory():
     _with_repo(body)
 
 
+def test_a_prd_is_told_which_rows_and_decisions_moved():
+    """What /update-prd rests on (document-lineage §10 step 1): of a slice's inventory and register, the rows and the product
+    decisions that moved, where git's diff prints their neighbours too, and a stamp of its own run's."""
+    def body(r):
+        inv, reg, doc = f"{r.dir}/brd/brd-inventory.md", f"{r.dir}/decisions.md", os.path.join(r.root, r.prd)
+        os.makedirs(os.path.join(r.root, r.dir, "brd"))
+        for rel, text in ((inv, INVENTORY), (reg, REGISTER), (r.prd, PRD)):
+            r.write(rel, text)
+        r.commit()
+        stamp(r.root, "main", doc, capture(r.root, "main", [reg, inv], []))
+        r.commit()
+
+        def moved_items():
+            r.commit()
+            got = resume(r.root, "main", None, capture(r.root, "main", [reg, inv], []), refined=doc)[0]
+            _check("compared", got["recorded"] and not got["new"] + got["gone"] + got["behind"] + got["unchecked"], json.dumps(got))
+            return {c["path"]: c["added"] + c["changed"] + c["withdrawn"] for c in got["changed"]}
+        r.write(inv, INVENTORY + "| [BR#3] | The report can be exported. | 3. Export | |\n")
+        shown = r.run("diff", "HEAD", "--", inv)
+        _check("git prints the neighbour", "[BR#2]" in shown, shown)
+        _check("a neighbour given later", moved_items() == {inv: ["[BR#3]"]})
+        r.write(reg, REGISTER.replace("consumed_by: none", "consumed_by: [PRD]"))
+        _check("a stamp was made", r.read(reg) != REGISTER)
+        _check("a stamp moves nothing", moved_items() == {inv: ["[BR#3]"]})
+        r.write(reg, REGISTER.replace("Cards go through the gateway.", "Cards go direct."))
+        _check("an architecture decision is no PRD's", moved_items() == {inv: ["[BR#3]"]})
+        r.write(reg, REGISTER.replace("Buyers pay by card.", "Buyers pay by card or wallet."))
+        _check("a product decision", moved_items() == {inv: ["[BR#3]"], reg: ["[VD#1]"]})
+    _with_repo(body)
+
+
 def test_stamp_register_without_frontmatter():
     def body(r):
         gr = f"{r.dir}/code-grounding.md"
