@@ -4,6 +4,7 @@ recurring across the security registers, which workflows-core's weakness-classes
 
   promotion-signals.py --specs <root> --ref <ref> [--layout vi|prd] --signals [--reconsider] [--arch <root> --arch-ref <ref>]
   promotion-signals.py --specs <root> --ref <ref> --arch <root> --arch-ref <ref> [--specs-name <name>] --reconcile
+  promotion-signals.py --specs <root> --ref <ref> --arch <root> --arch-ref <ref> --next-number
   promotion-signals.py --specs <root> --mark <plan.json> [--check]
   promotion-signals.py --selftest
 
@@ -19,6 +20,10 @@ never a spec artifact, so no line of theirs counts as a link, a deviation or fri
 --reconcile: the promotion keys each record should carry, given the `Origin: team decisions …` lines
 of the ADRs at <arch-ref> (only the lines naming <specs-name>, when it is given), the records marked
 proposed whose ADR is on no such line, and the proposed ADRs that propose to supersede another.
+--next-number: the number the next ADR takes, `next`: past the highest in the ADR folder at <arch-ref> (`highest`, or
+null), in that folder on each other branch the clone holds, its own or origin's, and among the ids the records were
+promoted to. `elsewhere` lists each number above `highest`, with the branches and the records that take it, and
+`unread` each branch that could not be read. It fetches nothing, so it knows origin as last fetched.
 --mark: writes or clears the promotion keys of the named records in the working tree, preserving
 every other byte, and writes nothing else; with --check it validates the plan and writes nothing.
 
@@ -71,6 +76,8 @@ ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
 ITEM_RE = re.compile(r"^(\s*)[-*]\s+(?:\[([ xX]?)\]\s)?")
 KEY_LINE_RE = re.compile(r"^([A-Za-z_][\w-]*):")
+NUMBERED_RE = re.compile(r"(?!\d{4}-\d\d-\d\d)((?:[A-Za-z]+-)?)0*(\d{1,5})(?![^-_. ])")  # 0005-x, ADR-0005-x, DEC-5; no date
+BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*")  # a name that may be shown: read-only-repos's safe class
 CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
 ADR_DIRS = ("decisions/", "adr/", "adrs/", "docs/adr/", "docs/adrs/", "docs/decisions/", "docs/architecture/decisions/")
 ORIGIN_RE = re.compile(r"^\s*Origin:\s*team decisions\s+(.*)$")
@@ -329,7 +336,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
     sha = H.resolve(specs, ref)
     recs = load_records(specs, sha, H.list_files(specs, sha))
     asha = H.resolve(arch, arch_ref)
-    adrs, named, problems, superseding = [], {}, [], []
+    adrs, named, problems, superseding, called = [], {}, [], [], {}
     for p in sorted(H.list_files(arch, asha)):
         base = p.rsplit("/", 1)[-1]
         if (not p.endswith(".md") or base.lower() in ("readme.md", "index.md")
@@ -347,9 +354,10 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
             m = SUPERSEDE_RE.match(ln)
             if m and supersedes is None:
                 supersedes = m.group(1)
+        aid = artifact_id(b, base)
+        called.setdefault(aid, []).append(p)
         if not origin and not supersedes:
             continue
-        aid = artifact_id(b, base)
         if not PROMOTED_TO_RE.fullmatch(aid):
             problems.append(H.problem("invalid-id", p, 0, "its id %r is no artifact id (letters, digits, . _ -), so "
                                       "it names nothing for this command" % aid))
@@ -365,6 +373,8 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
         adrs.append({"id": aid, "file": p, "status": status, "origin": origin})
         for rid in origin:
             named.setdefault(rid, []).append((aid, status, p))
+    problems += [H.problem("duplicate-id", ps[-1], 0, "%s is the id of %s: give the one that merged last the next free number, in its file's "
+                           "name, its id, its title line, its catalog entry and its row" % (aid, " and ".join(ps))) for aid, ps in sorted(called.items()) if len(ps) > 1]
     changes, unresolved = [], []
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
@@ -399,6 +409,60 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
                                       "its Origin line names %s, which is no record" % rid))
     return {"sha": sha, "arch_sha": asha, "adrs": adrs, "changes": changes, "unresolved": unresolved,
             "superseding": superseding, "problems": problems}
+
+
+def next_number(specs, ref, arch, arch_ref):
+    """The number the next ADR takes, with each one above the ADR folder's own highest that is taken elsewhere. A file whose
+    name gives no number goes by its id."""
+    said, usual, taken, unread = {}, set(), {}, []  # said: {content: the id it gives}
+
+    def held(at):
+        """The numbers of the ADRs at <at>."""
+        files = {}
+        for row in H.git(arch, "ls-tree", "-r", "-z", "--full-tree", at, "--", *ADR_DIRS).split("\0"):
+            head, _, p = row.partition("\t")
+            base = p.rsplit("/", 1)[-1]
+            if p.endswith(".md") and base.lower() not in ("readme.md", "index.md"):
+                files[p] = (base[:-3], head.split()[-1])
+        if not usual:  # the first call, for <arch_ref>: what most of its files open with counts beside ADR- and nothing
+            kinds = [m.group(1).lower() for m in (NUMBERED_RE.match(stem) for stem, _ in files.values()) if m]
+            usual.update({"", "adr-"} | {k for k in kinds if kinds.count(k) * 2 > len(files)})
+        out = set()
+        for stem, blob in files.values():
+            n = number(stem)
+            if n is None:
+                if blob not in said:
+                    said[blob] = H.fm_scalar(H.fm_blocks(H.split_frontmatter(H.git(arch, "cat-file", "blob", blob))[0])[1], "id") or ""
+                n = number(said[blob])
+            out.add(n)
+        return out - {None}
+
+    def number(name):
+        m = NUMBERED_RE.match(name)
+        return int(m.group(2)) if m and m.group(1).lower() in usual else None
+
+    here = max(held(H.resolve(arch, arch_ref)), default=None)
+
+    def take(n, where, name):
+        if n is not None and n > (-1 if here is None else here):
+            names = taken.setdefault(n, {"number": n, "branches": [], "records": []})[where]
+            if name not in names:
+                names.append(name)
+    for full in H.refs(arch, "refs/heads", "refs/remotes/origin"):
+        if full == "refs/remotes/origin/HEAD":
+            continue
+        name = full[len("refs/heads/"):] if full.startswith("refs/heads/") else full[len("refs/remotes/"):]
+        name = name if BRANCH_RE.fullmatch(name) else "a branch whose name is outside the safe class"
+        try:
+            for n in held(full):
+                take(n, "branches", name)
+        except Abort:
+            unread.append(name)
+    sha = H.resolve(specs, ref)
+    recs = load_records(specs, sha, H.list_files(specs, sha))
+    for rid in sorted(recs, key=H.natural):
+        take(number(recs[rid]["promoted_to"] or ""), "records", rid)
+    return {"next": max([here or 0, *taken]) + 1, "highest": here, "elsewhere": [taken[n] for n in sorted(taken)], "unread": unread}
 
 
 def check_keys(rid, keys):
@@ -885,6 +949,61 @@ def selftest():
         r = run_mark(tmp, {"ACME-7-AD99": {"promotion": "declined", "promotion_note": "x"}})
         check(r.returncode == 2 and b"no record ACME-7-AD99" in r.stderr, "--mark on no record: %r" % r.stderr)
 
+    # ---- the next ADR's number: past what any branch holds and what the records wait for
+    with tempfile.TemporaryDirectory() as lab:
+        arch, tmp = os.path.join(lab, "arch"), os.path.join(lab, "specs")
+        os.makedirs(arch), os.makedirs(tmp)
+        init(arch), init(tmp)
+        git(arch, "checkout", "-q", "-b", "main")
+        git(tmp, "checkout", "-q", "-b", "main")
+        commit(tmp, {orders + "ACME-1_ARD.md": ard("Orders", [ad(n, "D%d" % n) for n in (1, 2, 3)])}, "ard")
+        H.harvest(tmp, "HEAD", "vi", write=True)
+        snapshot(tmp, "harvest")
+
+        def numbered(*args):
+            r = cli("--specs", tmp, "--ref", "main", "--arch", arch, "--arch-ref", "main", "--next-number", *args)
+            got = json.loads(r.stdout.decode("utf-8") or "{}")
+            return got.get("next"), got.get("highest"), {x["number"]: x["branches"] + x["records"] for x in got.get("elsewhere", [])}, got.get("unread"), r.returncode
+
+        def on(branch, files, remote=False):
+            git(arch, "checkout", "-q", "-b", "lab", "main")
+            commit(arch, files, branch)
+            git(arch, "update-ref", ("refs/remotes/origin/" if remote else "refs/heads/") + branch, "lab")
+            git(arch, "checkout", "-q", "main")
+            git(arch, "branch", "-q", "-D", "lab")
+
+        plain = "# A decision\n"
+        commit(arch, {"decisions/ADR-0001-first.md": plain, "decisions/README.md": "---\nid: ADR-0070\n---\n# ADRs\n", "decisions/ADR-template.md": plain,
+                      "standards/STD-API-040-lists.md": plain, "notes/ADR-0050-minutes.md": plain}, "adrs")
+        check(numbered() == (2, 1, {}, [], 0), "a folder alone: the next past its highest: %s" % (numbered(),))
+        on("feat/adr-promote-1", {"decisions/ADR-0002-a.md": plain}, remote=True)
+        on("feat/adr-promote-2", {"decisions/ADR-0003-b.md": plain, "decisions/2026-10-01-notes.md": plain, "decisions/20261001-notes.md": plain, "decisions/top-10-list.md": plain})
+        check(numbered() == (4, 1, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"]}, [], 0),
+              "a branch of origin's and one of the clone's own each hold a number; a date or a slug's number is none: %s" % (numbered(),))
+        run_mark(tmp, {"ACME-1-AD1": {"promotion": "proposed", "promoted_to": "ADR-0005"}, "ACME-1-AD2": {"promotion": "covered", "promoted_to": "STD-API-040"},
+                       "ACME-1-AD3": {"promotion": "proposed", "promoted_to": "ADR-0005"}})
+        snapshot(tmp, "marks")
+        check(numbered() == (6, 1, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"], 5: ["ACME-1-AD1", "ACME-1-AD3"]}, [], 0),
+              "a number a record waits for is taken, wherever its branch is; a standard's id is none: %s" % (numbered(),))
+        on("feat/$(id)", {"docs/adr/use-queues.md": "---\nid: ADR-0007\n---\n# Queues\n"}, remote=True)
+        check(numbered()[:3] == (8, 1, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"], 5: ["ACME-1-AD1", "ACME-1-AD3"], 7: ["a branch whose name is outside the safe class"]}),
+              "a file whose name gives no number goes by its id, and a branch's unsafe name is not printed: %s" % (numbered(),))
+        on("feat/lost", {"decisions/ADR-0009-lost.md": plain}, remote=True)
+        tree = subprocess.run(["git", "-C", arch, "rev-parse", "refs/remotes/origin/feat/lost^{tree}"], stdout=subprocess.PIPE, check=True).stdout.decode().strip()
+        os.remove(os.path.join(arch, ".git", "objects", tree[:2], tree[2:]))
+        got = numbered()
+        check((got[0], got[3], got[4]) == (8, ["origin/feat/lost"], 0), "a branch that cannot be read is named, and stops nothing: %s" % (got,))
+        for names, want in ((("0007-a.md", "0012-b.md"), 13), (("DEC-0003-a.md", "DEC-0004-b.md", "use-2024-plan.md"), 5), (("2026-10-01-a.md",), 1), (("adr-0009-a.md",), 10)):
+            other = os.path.join(lab, "o%d" % want)
+            os.makedirs(other), init(other)
+            commit(other, {"docs/adr/" + n: plain for n in names}, "adrs")
+            r = cli("--specs", other, "--ref", "HEAD", "--arch", other, "--arch-ref", "HEAD", "--next-number")
+            check(r.returncode == 0 and json.loads(r.stdout.decode("utf-8"))["next"] == want, "the next after %s is %s: %r %r" % (names, want, r.stdout, r.stderr))
+        check(cli("--specs", tmp, "--ref", "main", "--next-number").returncode == 2, "--next-number needs --arch and --arch-ref")
+        commit(arch, {"decisions/ADR-0002-a.md": plain, "docs/adr/ADR-0002-b.md": "---\nid: ADR-0002\n---\n# B\n"}, "two of one number, both merged")
+        got = [(p["kind"], p["file"]) for p in reconcile(tmp, "HEAD", arch, "main")["problems"]]
+        check(got == [("duplicate-id", "docs/adr/ADR-0002-b.md")], "two ADRs of one id are a problem: %s" % got)
+
     # ---- the prd layout ----------------------------------------------------------------
     with tempfile.TemporaryDirectory() as tmp:
         init(tmp)
@@ -910,7 +1029,7 @@ def selftest():
 
         # git runs nothing the configuration names, and what a clone lacks is never read as not there
         git(tmp, "branch", "-M", "main")
-        asked = [("--signals", "--layout", "prd"), ("--reconcile", "--arch", None, "--arch-ref", "main")]
+        asked = [("--signals", "--layout", "prd"), ("--reconcile", "--arch", None, "--arch-ref", "main"), ("--next-number", "--arch", None, "--arch-ref", "main")]
         with tempfile.TemporaryDirectory() as lab:
             ran = H.lab_hostile(tmp, lab)
             want, (clones, fetched) = {}, H.lab_partial(tmp, lab)
@@ -958,7 +1077,8 @@ def main():
     ap.add_argument("--signals", action="store_true", help="print every record's signals")
     ap.add_argument("--reconsider", action="store_true", help="count declined and rejected records as candidates")
     ap.add_argument("--reconcile", action="store_true", help="print the key changes the architecture repository implies")
-    ap.add_argument("--arch", help="with --reconcile, or --signals: the architecture repository's top level")
+    ap.add_argument("--next-number", action="store_true", help="print the number the next ADR takes, and what takes those before it")
+    ap.add_argument("--arch", help="with --reconcile, --next-number or --signals: the architecture repository's top level")
     ap.add_argument("--arch-ref", help="with --arch: the ref to read, its default branch")
     ap.add_argument("--mark", metavar="PLAN", help="write the promotion keys a plan file names")
     ap.add_argument("--check", action="store_true", help="with --mark: validate the plan and write nothing")
@@ -971,9 +1091,9 @@ def main():
         pass
     if a.selftest:
         return selftest()
-    modes = [m for m in ("signals", "reconcile", "mark") if getattr(a, m)]
+    modes = [m for m in ("signals", "reconcile", "next_number", "mark") if getattr(a, m)]
     if len(modes) != 1 or not a.specs or (a.check and not a.mark):
-        print("promotion-signals: give --specs and exactly one of --signals, --reconcile, --mark "
+        print("promotion-signals: give --specs and exactly one of --signals, --reconcile, --next-number, --mark "
               "(--check only with --mark)", file=sys.stderr)
         return 2
     try:
@@ -983,10 +1103,10 @@ def main():
             if bool(a.arch) != bool(a.arch_ref):
                 raise Abort("--signals takes --arch and --arch-ref together")
             out = signals(a.specs, a.ref, a.layout, a.reconsider, a.arch, a.arch_ref)
-        elif a.reconcile:
+        elif a.reconcile or a.next_number:
             if not (a.ref and a.arch and a.arch_ref):
-                raise Abort("--reconcile needs --ref, --arch and --arch-ref")
-            out = reconcile(a.specs, a.ref, a.arch, a.arch_ref, a.specs_name)
+                raise Abort("--%s needs --ref, --arch and --arch-ref" % modes[0].replace("_", "-"))
+            out = reconcile(a.specs, a.ref, a.arch, a.arch_ref, a.specs_name) if a.reconcile else next_number(a.specs, a.ref, a.arch, a.arch_ref)
         else:
             out = mark(a.specs, a.mark, a.check)
     except Exception as e:  # anything unexpected is "could not run", never a partial result

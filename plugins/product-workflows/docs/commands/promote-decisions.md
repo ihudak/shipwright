@@ -39,14 +39,14 @@ flowchart TD
    - A class that no decision prevents and nothing covers is listed for information, with each register's last run date and a pointer to `/create-ard`. A class an ADR or standard already covers, or one whose preventing decision no row or entry on the lists names — a cluster's row names its members, and a superseding proposal may still name it among its evidence without counting as such a row — is counted in one line instead.
    - No ADR is ever drafted from a class alone. Where a run that holds a class would number no row, nothing is asked and the run records only what reconciliation found. A run that holds a class and has no candidate decision does the same where the comparison with the architecture repository fails — even one whose designs and ARDs depart from an ADR, which that run then proposes no superseding ADR for.
 5. **Draft and check.**
-   - **Scaffold.** The repository's own ADR template is followed: the next number, its file-name pattern, its catalog entry where it keeps one.
+   - **Scaffold.** The repository's own ADR template is followed: the next number nobody has taken, its file-name pattern, its catalog entry where it keeps one. The number is past every ADR on the default branch, on any other branch of your clone or of origin, and past those your team's records still wait for, so a proposal still in review keeps its own. The report names what it passed over.
    - **Write.** `workflows-core:adr-drafter` (Opus) writes the body. The command adds the overview row.
    - **Check.** The repository's own decision tests run, where it has any.
 6. **Hand off.** One pull request in the architecture repository with the drafts. One in the specs repository on `kb/promote-<date>`, recording `promotion`, `promoted_to` and `promotion_note` on each record.
 
 ## What it needs
 
-- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and not ahead of origin; where it is behind, the run asks whether to go on or to stop so that you can pull, since two ADRs may otherwise get one number. A completed run returns it to that branch.
+- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and not ahead of origin; where it is behind, the run asks whether to go on or to stop so that you can pull, since the pull request may otherwise conflict in the catalog and the table of ADRs. A completed run returns it to that branch.
 - **`$SPECS_PATH`**, on its default branch, with `architecture/index.yaml` there, no uncommitted change under `architecture/`, and no unmerged `kb/` branch.
 - **`python3`** — the signals are product-workflows' bundled script `scripts/promotion-signals.py`, run with `--layout prd`. `uv` is optional: it runs the repository's decision tests from prebuilt wheels, which needs the network; without it the run says the tests did not run.
 - **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it, save where it was only to list the ADRs a review asked to replace, which the run then goes on without. The run's other git calls are plain ones.
@@ -86,6 +86,8 @@ It asks no next-step question. The report ends with the steps that apply, also w
 2. Merge the specs repository's pull request, which holds the marks on the team's decisions.
 3. Run `/promote-decisions` once more: it records on the team's decisions what became of their ADRs.
 4. Run [`/apply-decisions`](apply-decisions.md): it carries what is decided into the chapters.
+
+**Two proposals in review at once** conflict in the catalog and the table of ADRs, where the repository keeps them: keep both lines. They have different numbers, save where the run could not see the other one: in a clone nobody has pushed from, in a fork, or on a branch pushed after the run looked. With origin out of reach it goes by your last fetch, and the report says so. The number of a proposal that was closed, its branch deleted, is given again. If two do meet under one number, whoever merges second gives theirs the next free one, in its file's name and its title as well as in the three places above, and the next run corrects the team's records. Where the repository keeps neither a catalog nor a table, both can merge without a conflict, and the next run reports it.
 
 ## See also
 
