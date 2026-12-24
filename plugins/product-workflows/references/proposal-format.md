@@ -17,9 +17,9 @@ prior run of theirs left there — §8's stability anchor, read in Phase 4 by `/
 `/brd-proposal`, and archived only in the `proposal.md`-authoring phase, **Phase 7 in `/prd-proposal`
 and Phase 8 in `/brd-proposal`** (the two do not share the number: `/prd-proposal`'s Phase 8 authors the
 *brief*), which is what lets §12's changelog name the cause of every figure that moved, and each first
-reads that proposal's `priced-against` record: to settle which copy, this one or the default branch's,
-is the anchor (§2), `commands/prd-proposal.md` in Phase 0 and `commands/brd-proposal.md` in Phase 6, and,
-`commands/brd-proposal.md` in Phase 2, to say whether its umbrella is still current (§15.5) — and the reviewer
+reads that proposal's `priced-against` record, to say whether it is still current (§15.5),
+`commands/prd-proposal.md` in Phase 0 and `commands/brd-proposal.md` in Phase 2, and to settle which copy,
+this one or the default branch's, is the anchor (§2), in Phase 0 and in Phase 6 — and the reviewer
 above opens the `proposal.md` it is handed and refuses without it. **That own-folder read is why an
 umbrella's `proposal.md` is classed `advisory` rather than `unread`** in
 `workflows-core:phase-handoff` §4.0: a later run of the command that wrote it is a reader like any
@@ -1000,7 +1000,7 @@ itself**, and no run enumerates the copies it reads.
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, at least one slice included, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
 | `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; that umbrella once more without it, there and in Phase 6; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
-| `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
+| `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 0, 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
 | `coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]` | counts each requirement of the container's ledger by §14 rule 2, over the copies `land` wrote under `<dir>`, every slice there that `--excluded` does not name being included, and finds rule 1's notes, by the `prd.md` each slice's record names; prints `ledger`, `n`, `replaced`, the seven `counts`; `rows`, each with its count and reason, the stories that carry it and the packages that price them, its parts left out and its open questions; `slices`, each with its title, how many requirements count as priced in it and its `notes`; and under `undecided` each requirement a file in another form leaves open, with `why` | `/brd-proposal` Phase 6 step 1, and again where a slice is left out after it |
 
 `check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
@@ -1054,7 +1054,8 @@ branch holds counts, and a working copy no merge carried does not**: a re-run pr
 every caller passes `check` the default branch as `--ref`, and the record read is the one in the
 proposal the default branch holds — a slice re-priced on a branch nobody has merged is judged as the
 copy an umbrella rolls up. Only a check of a record its own run just stamped (the authoring phase),
-`commands/brd-proposal.md` Phase 2's of the umbrella on disk, and that of an anchor the default branch
+one of the proposal in the command's own folder (`commands/prd-proposal.md` Phase 0,
+`commands/brd-proposal.md` Phase 2), and that of an anchor the default branch
 does not hold as it stands (`commands/prd-proposal.md` Phase 4, `commands/brd-proposal.md` Phase 6),
 read the working copy's record, with `--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
 rule decides, finding a proposal the default branch does not hold undecidable.
@@ -1066,7 +1067,8 @@ counting as not current. A slice whose own inputs moved needs re-pricing, and so
 that included it, which is why no included slice's `prd.md` sits in the umbrella's set; an excluded
 slice holding no proposal is the opposite case, watched through its own inputs (§15.1), because
 nothing else would show it becoming estimable. `commands/brd-proposal.md` Phase 2 runs this test before the walk and offers to
-stop where the umbrella is current.
+stop where the umbrella is current; `commands/prd-proposal.md` Phase 0 does the same for a slice's or an
+idea-route proposal that is current and whose tables add up (§4.1).
 
 **The readers**: `commands/brd-proposal.md` — each slice's record in Phase 2, as the one command
 reading another folder's proposal, and its own umbrella's, as an own-folder read — and

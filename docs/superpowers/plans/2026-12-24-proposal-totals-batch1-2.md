@@ -87,11 +87,13 @@
 
 ## Questions for the maintainer
 
-No other task waits for either. Tasks 8 and 15 are built when the answer is there.
+All three were answered with yes on 2026-12-24. Tasks 8, 15 and 18 build them.
 
 **A. What waits on an open branch (Task 8).** `phase-handoff.md` §3.7 lists the six commands that may read the branch gate's answer and go on where it says stop, and says that a caller that wants to adds itself there first. May `/brd-proposal` be added, to learn which slice proposals wait on an open pull request, and `/prd-proposal`, to find the shared profile on one? *Recommended: yes.* Its cost: on a first umbrella run the gate runs once for each slice without a merged proposal, and asks `origin` each time which branches it has. Otherwise both read only the `prd/` branches this clone already knows, so a proposal a colleague has pushed since the last fetch still counts as never written.
 
 **B. The same question in `/brd-proposal` (Task 15).** Question 33 was answered for `/prd-proposal`. The programme's proposal has the same defect (P10-10 names both). May `/brd-proposal` ask too which version the customer has, where the file on disk is not the merged one? *Recommended: yes, and only then.* Until then it goes on taking the file on disk.
+
+**C. Stopping where nothing has changed (Task 18).** A run of `/prd-proposal` over a proposal whose inputs are all as they were writes a new revision in which nothing moved. `/brd-proposal` offers to stop there. May `/prd-proposal` offer it too?
 
 ## The worked example
 
@@ -1327,6 +1329,16 @@ A note is of a requirement, `{id, text, now, stories}`: `now` the word that took
 - [x] **Step 2: The command**, `split-rows.py`'s `rows` read for each ledger, `_hidden_in` and the hours table of `figures` for the rest.
 - [x] **Step 3: Mutations**, 24, each failing the case that holds its rule. The self-test once, and once on a file system that does not tell capitals apart. Commit: `feat(proposal-record): coverage counts what became of each requirement, and names the hours still in a line`.
 - [x] **Step 4: The texts**, in one commit: Phase 6 step 1, Phases 7, 10 and 11 and the Final report of the command; the reviewer's *Inputs*, checks 2 and 9; §14 rules 1 and 2 and §15.3 of the format; the page; the map line. The files hold them, and where Tasks 10, 12 and 13 quote rule 1, rule 2, the notes, Phase 7 or checks 2 and 9, this step has replaced what they quote. What §14 left open and decides a count or a note stands there now, one clause each. HARB-7 traced from the shipped text, up to the statement.
+
+### Task 18: `/prd-proposal` offers to stop where nothing has changed — question C answered yes on 2026-12-24
+
+**Files:** `commands/prd-proposal.md` Phase 0 and the Final report; `references/proposal-format.md` its opening, §15.3 and §15.5; both pages; the map lines.
+
+- [x] **Step 1: The offer**, before the question on the customer's version, since a run that stops needs no answer to it: `check` says whether the copy in the checkout is current, else whether the merged one is. The same array as the umbrella's, with *the proposal*. `--redo` and `--profile` skip it there, and here `--baseline` does too, which asks for a section the last run did not write.
+- [x] **Step 2: Only where its tables add up** (`figures`). The umbrella's walk sends a slice whose tables do not to this command, current or not, and a stop recommended there would send the person round in a circle.
+- [x] **Step 3: The stop** takes the emitter tail, as the umbrella's does, and removes the landed copies and a profile the run brought in. It stands before Phase 1, so the person is not asked about the model for a run that ends.
+- [x] **Step 4: Trace**, sixteen states with the shipped script, two of them by the bytes of the tree before and after the stop.
+- [x] **Step 5: Checks, then commit**: `feat(prd-proposal): it offers to stop where nothing has changed since the last proposal (question C)`.
 
 ## Where each finding is closed
 
