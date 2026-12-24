@@ -139,7 +139,8 @@ name the run creates:
   written at mode `0644`, so a source on a mount that marks its files executable is not committed
   executable, and a re-run resets to `0644` any file already there at another mode — taken this run
   or not — and hands the mode change off with the rest, beside any file an earlier run reset and
-  never handed off. Every copy, every reset and every hash is made by a small program that reads
+  never handed off, save one that git-lfs or another filter covers: the run runs no filter, so it
+  cannot tell whether that file's content changed too, and the report names it for you to commit. Every copy, every reset and every hash is made by a small program that reads
   the names itself, so a customer's file name holding a space, `$(`, a backtick, a quote or a
   leading `-` is copied and committed as it stands and runs nothing; and it follows no symbolic
   link, so a linked file that is one — pointing at a key file outside the folder, say — or that the
