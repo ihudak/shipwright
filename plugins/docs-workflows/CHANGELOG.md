@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.59.2] — 2026-12-24
+
+### Fixed
+
+- **On a Mac, the documentation commands no longer stop over their own temporary folder.** `/document`, `/docs-write`, `/docs-verify` and `/docs-capture` check that such a folder lies in the session's scratchpad, and macOS's `mktemp -t` made it elsewhere whatever it was told. With `workflows-core` 1.133.0 or later the place is given as a full path.
+
 ## [1.59.1] — 2026-12-24
 
 Nothing breaks beside an older version of another plugin.

@@ -28,7 +28,7 @@ Make one Bash call, with a timeout of 600000 ms:
 ```bash
 (
 out=; trap '[ -n "$out" ] && command rm -f -- "$out"' EXIT; trap 'exit 129' HUP
-out=$(TMPDIR="<scratchpad>" command mktemp -t dw-weakness-classes-XXXXXX.json 2>/dev/null) || { echo 'weakness-classes: not run (no temporary file could be made)'; exit; }
+out=$(command mktemp "<scratchpad>/dw-weakness-classes-XXXXXX" 2>/dev/null) || { echo 'weakness-classes: not run (no temporary file could be made)'; exit; }
 err=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/weakness-classes.py" <verb> --specs "${SPECS_PATH-}" <flags> 2>&1 > "$out"); code=$?
 if [ "$code" -ne 0 ]; then
   case "$err" in
@@ -58,7 +58,7 @@ fi
 ```
 
 - `<verb>` is the argument's verb. `<flags>` is each flag the rule kept, in the argument's order, each followed by its value between single quotes: `--repo 'api' --component 'api:src/orders'`. A value the rule passed holds no quote, so it cannot leave its quotes.
-- `<scratchpad>` is the scratchpad directory your session names. Where it names none, or one that does not exist, drop `TMPDIR="<scratchpad>" ` and run `command mktemp` as written — `workflows-core:run-flags` §7, stated here so you read nothing more.
+- `<scratchpad>` is the scratchpad directory your session names. Where it names none, or one that does not exist, write `command mktemp -t dw-weakness-classes-XXXXXX` where the call has `command mktemp "<scratchpad>/dw-weakness-classes-XXXXXX"` — `workflows-core:run-flags` §7, stated here so you read nothing more.
 - Where your run took `$SPECS_PATH` from an answer rather than from the environment, open the call with `export SPECS_PATH='<the value>';`, as `specs-git` does.
 
 ## What it prints

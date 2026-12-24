@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.28] — 2026-12-24
+
+### Changed
+
+- `/scan --verify-fixes` says that its temporary worktree stays out of the session's scratchpad, where a later session could not find what a crash left.
+
 ## [0.13.27] — 2026-12-23
 
 ### Fixed
