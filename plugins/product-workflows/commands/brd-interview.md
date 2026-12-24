@@ -1517,7 +1517,7 @@ would have to state:
   structured fact read across the slices, never a search of round records for the id — the round
   records are read only to say which entries and lines they name — so this source never
   raises a defect asked once again, whichever slice asked it and whoever owns it now. **An answer the
-  will-change rule held `open` keeps every defect its entry carries `asked` and `open` alike** — the
+  will-change rule held `open` keeps every defect its entry carries that no other answer withdraws `asked` and `open` alike** — the
   entry still carries the lines, and `/product-workflows:brd-reconcile` resolves nothing from a `[CD#n]` it froze `open` —
   so this source raises none of them again, and each reaches the customer a second time only on the
   question that re-puts that record (*A decision the re-grounding moved*, below). One the rule held
