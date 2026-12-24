@@ -91,7 +91,9 @@ tagged line not — dividing it:
   `code-writer`'s: step 5's re-run of the repro, against the working tree; then the
   **red-capability check** — the reviewed regression test from step 4, run in a scratch checkout of
   `HEAD`, the pre-change tree, with that test file copied in at its own path, must fail there on its
-  assertion of this bug's symptom, not on a symbol only the change adds. On `/implement` two paths
+  assertion of this bug's symptom, not on a symbol only the change adds — read from its output or the
+  report it writes, never from its exit status alone, since the Maven command `test-baseliner` runs
+  exits 0 over a failing test. On `/implement` two paths
   reach it, both on bug work (`task_shape: bug`) alone: Phase 3B step 8 on SIGNIFICANT / HIGH-RISK
   work, and, at every class, a plan step `code-writer` left to the caller that runs a test the run
   created or changed and expects it to fail — the repro written as a new test, a test-first step —
@@ -122,6 +124,13 @@ content**, a submodule's directory standing empty there, so a run that needs one
 it. Where the run needs a dependency directory git does not track — `node_modules`, say — link it
 from the working tree inside the same call
 (`ln -s "<top level>/<dir>/node_modules" "$d/tree/<dir>/node_modules"`) rather than installing one.
+
+**No run here goes through a package runner to a tool the project has not installed**, a repro on the
+working tree included: `npx` and `npm exec` fetch it, or run a copy left in npm's cache, and
+`pnpm dlx`, `yarn dlx`, `bunx`, `uvx` and `pipx run` fetch one too. Use the first two only where
+`test -e` finds `node_modules/.bin/<the tool>` in the directory the run starts from or in one above
+it, in the scratch checkout for a run made there, and the others never. Where it finds none, the tool
+is not installed: the run is not made, and what reports it says so.
 
 ## Steps
 
