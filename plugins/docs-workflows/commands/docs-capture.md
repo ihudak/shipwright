@@ -2094,7 +2094,7 @@ Kept:      <each image kept, by its slot and its path — a URL by its slot alon
 <each path left as it stands — one whose hold failed, or one something stood at before the commit — and why, its copy named>
 
 ### Git state
-Branch: <name> (cut from <base> | adopted | cut from where HEAD stood); commits this run made: <n>; push: <pushed | skipped | cancelled | failed — <git exited <n>, or on GitLab the reason §3.2 gives> | not offered — why, no `origin` among the reasons>; pull request: <opened: <url> | already open: <url> | not opened — <reason, or that the host is one the run cannot open one on: open it from the draft below> | none — not pushed>; never merged by this run
+Branch: <name> (cut from <base> | adopted | cut from where HEAD stood); commits this run made: <n>; push: <pushed | skipped | cancelled | failed — <git exited <n>, or on GitLab the reason §3.2 gives> | not offered — why, no `origin` among the reasons>; pull request: <opened: <url> | already open: <url>[, a draft] | not opened — <reason, or that the host is one the run cannot open one on: open it from the draft below> | none — not pushed>; never merged by this run
 <any stash the run took, by its message, with its restore commands, as `workflows-core:escalation-rules`' § Stashing the user's changes step 4 names it>
 <each other unit's walkthrough or record not committed, as §6.2 step 3 of the finish names it — omit the line where there is none>
 <where the run switched onto <base> and ended there, the switch back>
