@@ -655,7 +655,8 @@ option is picked.
 - **Phase 4 — merging before the first question.** Once tagging is final, questions asking the
   same substance are merged into one, which cites every row and finding of the ones merged into it;
   a question no answer would change is dropped with its reason; and a `[V]` a decision on file
-  already determines is recorded as applied. Never across a tag, never a question a package has
+  already determines is recorded as applied. A decision of yours that the customer rejected and
+  you keep, and their rejection of it, settle no question until they have answered. Never across a tag, never a question a package has
   already carried to the customer, never a question that puts a decision on file again, and never a
   held `[C]` whose entry is already written, which the next package would carry whatever was
   recorded here. A question merged into another leaves it every requirement defect and rejected row
@@ -704,7 +705,8 @@ option is picked.
   for the customer, save one you asked to answer yourself (below), are read against it, and a `[V]`
   it settles in a line is recorded as an applied
   decision, never asked — save a strategic question, which stays to be put, since its own answer
-  closes what it covers; nothing is closed on a guess. The end-of-sitting list shows every question closed without being asked singly, each
+  closes what it covers; nothing is closed on a guess, and nothing from an answer that keeps a decision
+  the customer rejected, which goes back to them first. The end-of-sitting list shows every question closed without being asked singly, each
   applied one grouped by the decision it follows, and the operator confirms it all or names what
   to reopen — a reopened applied answer or table row takes every answer applied from it back to
   the queue with it, a question it had narrowed or re-tagged goes back to how it stood, one answered, applied or

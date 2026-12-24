@@ -2228,16 +2228,25 @@ record as it stands, to be put again in the next round opened.
 write the planner's input as indented JSON,
 `{"mode": "merge", "budget": <the budget in force>, "questions": [every question as the registry file holds it, in the file's order], "decisions": [...], "findings": [...]}`:
 `decisions`, every record on file that reads `decided`, is no torn write (§8), carries no
-`conditional_on`, is not the record a question of the registry puts again, and is no record whose
-basis moved (*A decision reopened elsewhere*) — a record conditional on a prerequisite holds only
-while that holds, which an answer applied from it would not say, and each of the other two stands
-on ground that is moving — as
+`conditional_on`, is not the record a question of the registry puts again, is no record whose
+basis moved (*A decision reopened elsewhere*), and is neither a `[VD#n]` a rejection of the customer's
+stands against nor a `[CD#n]` that rejects it (below) — a record conditional on a prerequisite holds only
+while that holds, which an answer applied from it would not say, each of the next two stands
+on ground that is moving, and between the last two the customer has still to answer — as
 `{"id", "statement", "chosen", "argumentation"}` — this register's by its own id, and each other
 register's that *Resolve inputs and gate the grounded BRD*, step 9, read by the cross-BRD form
 `<KEY>/[VD#n]` or `<KEY>/[CD#n]`, `<KEY>` that register's BRD (`decision-register-format.md` §5),
 in the order the registers were read and then by id; and `findings`, every `[CG#n]` and `[DG#n]`
 a question of the input carries, as `{"id", "verdict", "outcome", "evidence"}` copied from the
-grounding files, in id order. Write it with `put <folder> 'scratch/p4/planner-input.json' --from -`
+grounding files, in id order. **A rejection stands against a `[VD#n]`** where the customer's latest
+word on it rejects it — of the `- **Frozen:**` entries of its slice's reconciliation records that name
+it, as what they answer or after `rejects`, less what a later pass names as not written, the last names
+it after `rejects`, or its record's `chosen` is `not as the package states` — and the `[VD#n]` reads
+`reopened`, or was decided again and keeps, in whole or in part, what they rejected
+(`decision-register-format.md` §1, `options_considered`). So the two stay out until the customer has
+answered what the team decided again. Where one of those records cannot be read, a `[VD#n]` of that
+register with a `Reopened` paragraph counts as one a rejection stands against, by each `[CD#n]` the
+paragraph names. Write the input with `put <folder> 'scratch/p4/planner-input.json' --from -`
 — a resumed run that finds the file reads it and builds none, so the merge it reuses is the one
 built from that input — or, where the run folder is unavailable, into a file `command mktemp`
 creates. Then dispatch:
@@ -2596,8 +2605,7 @@ none. A strategic sitting opens with its strategic plan instead, never with this
 sittings*, below). Write the planner's input as indented JSON,
 `{"mode": "plan", "budget": <the budget in force>, "questions": [every question as the registry file holds it, in the file's order], "decisions": [...], "findings": [...]}`:
 `decisions`, as the applier's input lists them (*Then the answer is applied forward*, below), less
-each `[VD#n]` of this run whose position may yet be held, which that paragraph names — nothing is
-applied from one; and `findings`, built as *Tag every question*'s merge input builds them. Write
+each `[VD#n]` of this run from which that paragraph applies nothing; and `findings`, built as *Tag every question*'s merge input builds them. Write
 it with `put <folder> 'scratch/p6/plan-<sitting>.json' --from -` — a resumed run that finds the
 file reads it and builds none — or, where the run folder is unavailable, into a file
 `command mktemp` creates. Then dispatch `workflows-core:question-planner` as *Tag every question*'s
@@ -3125,9 +3133,13 @@ or confirmed as a row of the table, never a deferral's — before the next quest
 decision whose position may yet be held**:
 one every finding of whose `evidence` carries `horizon: will-change`, which *The will-change rule*
 holds `open` or `conditional_on` its prerequisite unless re-based, and one written `conditional_on`
-a prerequisite's decision. Nothing is applied from either, by its coverage or by the applier: an
-answer applied from it would stand `decided` while its source waits on a prerequisite, and carry no
-`conditional_on` of its own for `/product-workflows:brd-reconcile`'s propagation sweep to find. The
+a prerequisite's decision — **and save one that decides again a `[VD#n]` the customer rejected and
+leaves their rejection standing** (*Tag every question*, *Then merge*), which the next package puts back
+to them. Nothing is applied from any of
+the three, by its coverage or by the applier: an
+answer applied from one of the first two would stand `decided` while its source waits on a prerequisite, and carry no
+`conditional_on` of its own for `/product-workflows:brd-reconcile`'s propagation sweep to find, and one
+applied from the third would rest on a position the customer has not accepted. The
 questions it might have closed stay open, to be asked. Where such an answer is a re-decision, the
 proposals that followed the answer it replaces are withdrawn all the same, as step 2's *Where the
 answer is a re-decision* says, no result of this answer proposing again.
