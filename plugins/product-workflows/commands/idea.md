@@ -111,6 +111,8 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    `<default-ref>` does not exist, the files are read where they stand, the *not landed* row never
    matches and no landing line is printed:
 
+   A `prd.md` that is a draft by `workflows-core:epic-picker`'s *Finished, or a draft* test counts in every row as none.
+
    | The folder is | `<remedy>` |
    |---|---|
    | a BRD-route slice already holding a `prd.md` | `Its PRD is already authored: revise it with '/product-workflows:update-prd <KEY>'.` |
