@@ -31,6 +31,15 @@ Install with `workflows-core` 1.153.0, **on every machine that shares a specs re
 - Where a customer keeps refusing a decision and the slice has a PRD, `/brd-reconcile` says how to go on.
 - `/brd-reconcile`'s offer of another interview round says to merge its pull request first. From a checkout without that merge, the round saw nothing of the review.
 
+## [3.115.2] — 2026-12-24
+
+Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`/epics` on one Epic proposes only the requirements that fit that Epic.** It used to offer that Epic every requirement no Epic of the whole PRD covered, more than sixty at a time, and many of them were work for another repository or another Epic. Whoever took the offer waited while the run tried, failed and came back with a shorter list. Now the run reads every such requirement against two tests before it shows its plan: does the Epic's component build it, and does the Epic's goal, scope or stories hold it? The plan lists the ones that fit, each with the reason, and the others by the Epic they belong to. Approving the plan settles both lists, and you are not asked about the others again.
+- **The question about a requirement the draft left out recommends one answer, with the reason.** Where the requirement fits no Epic of the run, assigning it is not offered. A requirement you add yourself is refused where another component builds it, and the run says which Epic takes it.
+
 ## [3.115.1] — 2026-12-24
 
 With `workflows-core` 1.152.0; nothing breaks where one side lags.
