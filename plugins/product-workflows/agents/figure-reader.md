@@ -102,8 +102,8 @@ notes: <anything the caller should know — an image that is plainly several unr
         resolution too low for small text — or empty>
 ```
 
-Return every entry you were handed, once, in the order received — a dropped entry becomes an image
-nobody transcribed and nobody was told about. An entry with `read: false` carries `path`, `read` and
+Return every entry you were handed, once, in the order received — a dropped entry is an image nobody
+transcribed. An entry with `read: false` carries `path`, `read` and
 `reason` and nothing else.
 
 **What `/brd-intake` writes from this** is `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.2's
