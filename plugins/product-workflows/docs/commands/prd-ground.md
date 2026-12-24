@@ -209,10 +209,10 @@ per repository — or, where a repository has more than 30 claims to answer, one
   `scripts/ledger-evidence.py`, which writes the coverage ledger's `evidence` column in Phase 8.
   Without it the run stops at its start, having written nothing, before any of the four runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
-  `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat`, and a line-count check on anything
-  `status --porcelain` reports, **before any finding is written**, each read in a way that runs no
+  `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat HEAD`, and a line-count check on any
+  tracked file `status --porcelain` reports, **before any finding is written**, each read in a way that runs no
   program the clone's own git configuration names ([Environment](../reference/environment.md)). Any
-  non-empty content diff stops the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would
+  non-empty content diff, staged or not, stops the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would
   cite an unidentifiable snapshot. So does a file git-lfs or another filter covers that was written
   since git last looked at it, even with the same content, since no filter is run: the stop says so,
   and your own `git status` in that clone settles it. And so does a clone whose files git cannot
@@ -224,16 +224,16 @@ per repository — or, where a repository has more than 30 claims to answer, one
 - **`--rebaseline` when code has moved.** If a repository's `HEAD` has moved since the last
   recorded pin and `--rebaseline` was not given, the run stops with `PRD_GROUND_NEEDS_REBASELINE`
   rather than silently grounding against a snapshot the last package never saw.
-- **A repository that stays put for the whole run.** If a resolved repository's `HEAD` moves
-  *after* Phase 3 pinned it, the verifier refuses rather than verifying and the run stops with
-  `PRD_GROUND_VERIFY_COMMIT_MISMATCH`, naming the finding, the pinned commit, and the `HEAD` it
-  actually found. The remedy is a re-run from a clean tree **with `--rebaseline`**: a new pin is
+- **A repository that stays put for the whole run.** If a resolved repository's `HEAD` moves, or a
+  tracked file in it changes, *after* Phase 3 pinned it, the verifier refuses rather than verifying and the run stops with
+  `PRD_GROUND_VERIFY_COMMIT_MISMATCH`, naming the finding, and the pinned commit with the `HEAD` it
+  actually found, or that the files changed. The remedy is a re-run from a clean tree **with `--rebaseline`**: a new pin is
   written to `grounding/baselines.md` only in Phase 8, with the findings it pins, so the pin an
   earlier run recorded still stands, and a plain re-run would find its `HEAD` no longer matching it
   and stop again, this time with `PRD_GROUND_NEEDS_REBASELINE`. Because no stop before Phase 8
   records a pin, a `--rebaseline` run that stops midway leaves the old pin recorded, and its re-run
-  supersedes the old findings as a completed run would have. The same applies to a `code-grounder` dispatch that reports a
-  moved `HEAD` in Phase 5.
+  supersedes the old findings as a completed run would have. A `code-grounder` dispatch that finds a moved
+  `HEAD` in Phase 5 stops the run with `PRD_GROUND_COMMIT_MISMATCH`, whose remedy is the same.
 
 ### On the BRD route
 

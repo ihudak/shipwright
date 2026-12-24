@@ -1163,7 +1163,7 @@ written**:
 
 ```bash
 git -C "<repo>" rev-parse HEAD
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes
 ```
 
@@ -1174,7 +1174,7 @@ written since git last looked at it, and then ends its line `(in doubt: …)`.
 
 1. Record `rev-parse HEAD` as the repo's pinned commit — held by this run, and written to
    `grounding/baselines.md` only in Phase 8 (below).
-2. `diff --ignore-cr-at-eol --stat` must exit 0 and name no file that `changes` lists too. **A file the `diff` names and `changes` does not is unchanged, and stops nothing**: match the two by file and not by spelling, since `--stat` shortens a long path with `...`. A file both name → **non-empty content diff, stop**:
+2. `diff --ignore-cr-at-eol --stat HEAD` must exit 0 and name no file that `changes` lists too. **A file the `diff` names and `changes` does not is unchanged, and stops nothing**: match the two by file and not by spelling, since `--stat` shortens a long path with `...`. A file both name → **non-empty content diff, stop**:
    `PRD_GROUND_DIRTY_TREE: <repo> has content changes at <sha> — grounding it would cite an unidentifiable snapshot. Settle that repository's working tree and re-run '/product-workflows:prd-ground <KEY>': commit the changes, stash them, or check out a clean copy — the plugin will not do it for you, because these are your files in a code repository this route never writes to. If the changes are what you want grounded, commit them first and re-run with --rebaseline so the new commit becomes the recorded pin.`
 
    **Where `changes` marks every file both name in doubt**, the stop reads instead: `PRD_GROUND_DIRTY_TREE: <repo> may hold content changes at <sha>: git-lfs or another filter covers <paths>, they were written since git last looked at them, and this run runs no filter, so it cannot tell. Run 'git -C "<repo>" status' yourself, where that clone can be written, since git then records what it saw: where it lists none of them, nothing changed, and re-running '/product-workflows:prd-ground <KEY>' goes on; settle each it does list — commit it, stash it, or check out a clean copy.`
@@ -1337,7 +1337,7 @@ finding — it stopped the run instead); `evidence` — the three command output
 with no `path`, in this order and in exactly these words, so that a later session builds the same
 finding from the same tree (Phase 5, *Saved dispatches*):
 `- note: git -C "<repo>" rev-parse HEAD printed <the pinned commit>`,
-`- note: git -C "<repo>" diff --ignore-cr-at-eol --stat printed nothing`, and
+`- note: git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD printed nothing`, and
 `- note: git -C "<repo>" status --porcelain printed nothing` — or, where it listed entries,
 `- note: git -C "<repo>" status --porcelain listed <the paths step 3 read, in the order `changes` lists them, separated by ", ">, each absent at the pinned commit or holding as many lines as it holds there`
 — `"<repo>"` written so, and each note naming the plain git command its check stands for, as the
@@ -2177,10 +2177,12 @@ unavailable, nothing is recorded, and the cut is held for the session. Dispatch 
 
 Handle `status`: `OK` → collect `findings` — save any *A chunk's return numbers no further than its claims* (below) leaves out, each tested against Phase 4.5's rule on a repository's prose files before any `cg_findings` part is written from it (*Bounded parts*, above) — **and collect `notes`** — a claim that touched a false-friend name, a claim whose search budget was exhausted. Report them with the findings: without them a `NOT-PROVABLE` `[CG#n]` whose search ran out is indistinguishable from one the code genuinely refutes, and only the first is worth another pass. `INPUT_MISSING` / `REPO_MISSING` → should not occur
 (Phases 0/1/3 already checked); if it does, stop and name the gap — save an `INPUT_MISSING` naming
-`result_path`, which is met as *Saved dispatches* says and never stops the run. `COMMIT_MISMATCH` → the tree
-moved between Phase 3 and this dispatch — stop and re-run from Phase 3 **with `--rebaseline`**, for
-the reason Phase 7's `PRD_GROUND_VERIFY_COMMIT_MISMATCH` row states: a pin recorded before this
-run still stands, `HEAD` has left it, and a plain re-run stops with `PRD_GROUND_NEEDS_REBASELINE`.
+`result_path`, which is met as *Saved dispatches* says and never stops the run. `COMMIT_MISMATCH` → the repository
+moved between Phase 3 and this dispatch. Stop:
+`PRD_GROUND_COMMIT_MISMATCH: <repo> could not be ground — it is at <resolved-HEAD>, not the pinned <commit>. No finding was written; re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given and --rebaseline, from a clean tree.`
+`--rebaseline` is part of the remedy for the reason Phase 7's `PRD_GROUND_VERIFY_COMMIT_MISMATCH`
+row states: a pin recorded before this run still stands, `HEAD` has left it, and a plain re-run
+stops with `PRD_GROUND_NEEDS_REBASELINE`.
 
 **A dispatch that fails outright** has no status to handle: its Agent call ends in an error, or it
 leaves nothing this run can read — no result file, or an empty one, and no whole return in its reply
@@ -2798,8 +2800,9 @@ finding exactly as hard as any other without being told which it is.
 - **`OK`** — act on each finding's own `status`, below.
 - **`COMMIT_MISMATCH`** — a repository moved between Phase 3's pin and this dispatch. Stop:
   `PRD_GROUND_VERIFY_COMMIT_MISMATCH: <the batch's finding ids> could not be verified — <repo> is at <resolved-HEAD>, not the pinned <commit>. Re-run '/product-workflows:prd-ground <KEY> --rebaseline' from a clean tree.`
+  Where the two commits are equal, the clause after the dash reads `<repo>'s files have changed, or could not be read, since this run pinned it`.
   **Under `--no-code` the same message names the re-run without the mode** — `'/product-workflows:prd-ground <KEY> --rebaseline'`, no `--no-code` — since that mode refuses the flag the remedy requires, and the finding that failed here is pinned to a repository the design pass cannot re-pin on its own.
-  The same repair as Phase 5's own `COMMIT_MISMATCH`: re-run from Phase 3, which re-pins and re-grounds. **`--rebaseline` is part of the remedy, not an optional extra**, and the message says so: where `grounding/baselines.md` recorded a pin for this repository when the run began, this run never replaced it — Phase 8 records a new pin, and this stop comes before it — and `HEAD` has moved off it, so the re-run stops with `PRD_GROUND_NEEDS_REBASELINE` unless the flag is given. "Re-run from a clean tree" on its own would send the operator straight into that second stop. Where no pin was recorded, the flag changes nothing and costs nothing.
+  The same repair as Phase 5's `PRD_GROUND_COMMIT_MISMATCH`: the operator's re-run, which re-pins and re-grounds. **`--rebaseline` is part of the remedy, not an optional extra**, and the message says so: where `grounding/baselines.md` recorded a pin for this repository when the run began, this run never replaced it — Phase 8 records a new pin, and this stop comes before it — and `HEAD` has moved off it, so the re-run stops with `PRD_GROUND_NEEDS_REBASELINE` unless the flag is given. "Re-run from a clean tree" on its own would send the operator straight into that second stop. Where no pin was recorded, the flag changes nothing and costs nothing.
 - **`INPUT_UNBLIND`** (derive only) — this command handed the blind step a finding's answer, in a field or in a claim-list file holding more than claims. Stop, and fire `emit-block` per Phase 11's capture-at-block invariant — a dispatch this command controls getting the contract wrong is a plugin gap:
   `PRD_GROUND_VERIFY_UNBLIND: the derive dispatch for <the batch's finding ids> carried <field> on <finding-id> — the blind step must never be handed the answer it re-derives. No finding was written.`
   Where the agent named a claim-list file, the message reads `named <file>, a claim-list file holding more than claims` in place of `carried <field> on <finding-id>`.
@@ -4025,8 +4028,8 @@ legacy folder holding an `idea.md` and no `prd.md`, whose missing input is the P
 an inventory carrying no claim at all
 (`PRD_GROUND_EMPTY_INVENTORY`, which is a fact about what the
 parent allocated, not about this plugin), and an unset `$REPOS_PATH`. The list is illustrative and
-the rule is what binds: a Phase 0 stop added later is covered by it without being named here. `PRD_GROUND_DIRTY_TREE`, `PRD_GROUND_NEEDS_REBASELINE`, `PRD_GROUND_AMBIGUOUS_PIN` (two repositories at one pin, which the operator settles), and Phase 7's
-`PRD_GROUND_VERIFY_COMMIT_MISMATCH` are repository state, not a plugin gap, either — unlike Phase
+the rule is what binds: a Phase 0 stop added later is covered by it without being named here. `PRD_GROUND_DIRTY_TREE`, `PRD_GROUND_NEEDS_REBASELINE`, `PRD_GROUND_AMBIGUOUS_PIN` (two repositories at one pin, which the operator settles), Phase 5's
+`PRD_GROUND_COMMIT_MISMATCH` and Phase 7's `PRD_GROUND_VERIFY_COMMIT_MISMATCH` are repository state, not a plugin gap, either — unlike Phase
 7's `INPUT_MISSING` and `INPUT_UNBLIND` (`PRD_GROUND_VERIFY_UNBLIND`), which are this command getting its own dispatch contract wrong, and
 `PRD_GROUND_VERIFY_INCOMPLETE`, which is the verifier getting its return contract wrong, and
 `PRD_GROUND_DOC_EVIDENCE` (Phase 4.5), which is `code-grounder` getting its evidence contract wrong: all four do
