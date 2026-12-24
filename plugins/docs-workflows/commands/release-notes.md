@@ -922,7 +922,7 @@ two-option array above. Check prose supplied there against
 the entries `conformance_applied` reports `left out`, and where it states one of those claims, say
 which and ask again.
 
-**Remove the run's copies** once no gap is left to ask about, since no dispatch of the writer can follow: each `rn-read-` file the run still holds, with `command rm -f -- '<file>'`, and `<export root>`, where Phase 5 made one, with `command rm -rf -- '<export root>'`, only where `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's scratch test, run on it again immediately before, prints it; where it does not, the report names the directory left behind.
+**Remove the run's copies** once no gap is left to ask about, since no dispatch of the writer can follow: each `rn-read-` file the run still holds, with `command rm -f -- '<file>'`, and `<export root>`, where Phase 5 made one, with `command rm -rf -- '<export root>'`, only where `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's scratch test, run on it again immediately before with the template `code-check-`, prints it; where it does not, the report names the directory left behind.
 
 ---
 
