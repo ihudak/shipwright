@@ -16,7 +16,7 @@ customer to [`/brd-package`](brd-package.md), and a challenged code or design fi
 [`/prd-ground --rebaseline`](prd-ground.md), each of which leads back here. It runs again on the
 same review itself in five cases: to finish a run cancelled or stopped partway, where the re-run goes on
 after the answers you had given ([*Stopping and resuming*](#stopping-and-resuming)), and
-skips what the earlier pass already froze and offers the rest — a run that stopped after freezing
+skips what the earlier pass already froze, or holds as answered with nothing frozen, and offers the rest — a run that stopped after freezing
 leaves its pass open in `reconciliation-<date>.md`, listing what it froze and what that freeze was
 to supersede or reopen, and recording each correction and each sweep item as it is disposed, and each banner as it is written; the
 re-run adopts that pass, finishing its corrections, banners, defect resolutions, put-backs, ledger moves and
@@ -834,7 +834,7 @@ A run that stops — on a refusal under *What it needs*, a gate above, or a *Can
 
 **A walk that is cut off goes on where it stopped.** A session can end in the middle of the confirmations: you type `cancel`, the conversation is compacted, a container restarts. So the run keeps its working state in a **run folder**, which it opens just before it reads the review: the review as its reader read it, and each answer as you give it, screen by screen. Run the command again on the same review, on the same machine, and it says how many answers it holds and offers to go on after them. At most the screen you were on is asked again. Choose *Start over* to answer every question afresh; it deletes the kept answers.
 
-**Nothing is frozen until every decision has its answer**, whether you gave them in one session or in three. Once they are frozen the folder is removed: from there the pass in `reconciliation-<date>.md` is what a re-run goes on from. It holds what was frozen. An answer that froze nothing, such as a refusal, is written down only when the run ends, so a run cut off between the two asks it again.
+**Nothing is frozen until every decision has its answer**, whether you gave them in one session or in three. Once they are frozen the folder is removed: from there the pass in `reconciliation-<date>.md` is what a re-run goes on from. It holds what was frozen, and beside it every answer that froze nothing, such as a refusal, with your reason. So a run cut off between the freeze and its end asks none of them again. The one exception is a review read as free text, where a second reading can quote a passage otherwise.
 
 **A kept answer is used again only where the question would read exactly the same**, and where every record it names — a ledger row, a requirement defect, a decision, the question as it was put — still reads as it did when you answered. Where one has changed, that question is asked again, with what has changed, and so is a later one whose text gave your earlier answer, if that answer changes.
 
@@ -1048,7 +1048,7 @@ Phase 14 presents one of two lists, decided by what this run left behind, and ru
   - a row on a requirement or on a decision of yours that you sent back → the customer's written reply, taken in with `/brd-reconcile <BRD-KEY> @<reply> --free-text`; a reply that only takes the row back leaves nothing to take in, so run this command on the same review again and reject the row there;
   - a requirement they call missing that you recorded for a person → this command again on the same review, to take it in or reject it;
   - a `not-approved` verdict or a blocker → the customer, in a written reply that says they approve, or in the review of another package; the run prints their words on what would clear it;
-  - a requirement they want built that your ledger does not build → you. To build it, set its row's `disposition` to `covered-here` by hand in the slice's `coverage-ledger.md`, commit it, land it, and run this command on the same review again. To leave it out, ask them to say so in writing, and take their reply in with `--free-text`;
+  - a requirement they want built that your ledger does not build → you. To build it, set its row's `disposition` to `covered-here` by hand in the slice's `coverage-ledger.md`, commit it, land it, and run this command on the same review again. To leave it out, ask them to say so in writing, and take their reply in with `--free-text`. A row the run was to move and could not write holds the three back too: set it by hand to what the run names, and land it;
   - a decision of yours they rejected and you have decided again since → another package, which shows them the new decision and asks. Their word on it settles it. Where you gave them what they asked, one package that shows it is enough, whether or not they answer.
 
   A challenged finding that `/prd-ground` derived again and upheld is answered by you: run this command on the same review again, and it asks. The record then names the finding on an `- **Upheld:**` line, and nothing is held for it any more.

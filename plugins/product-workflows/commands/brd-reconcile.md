@@ -1276,7 +1276,7 @@ Dispatch `customer-review-reader` **once**, at `reader_model`:
   >   self_review: [path to the landed copy (Phase 0 step 7b) of the self-review of the package this review answers, resolved below — omitted where it cannot be determined, or where the default branch holds none]
   >   inventory:   [path to the landed copy (Phase 0 step 7b) of brd/brd-inventory.md; omitted where the default branch holds none]
   >   source:      [path to the landed copy (Phase 0 step 7b) of the customer's document the inventory's source: names; omitted where it names none, the default branch holds none, or the file cannot be read]
-  >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder, less what a later pass names as not written — the team has decided it again since: it reads decided, a Reopened paragraph of its argumentation naming that record; or none]
+  >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder that name it, as what they answer or after rejects, less what a later pass names as not written — the team has decided it again since: it reads decided, a Reopened paragraph of its argumentation naming that record; or none]
   > mode: [auto, or free-text where --free-text was given]"
 
 **Resolve the self-review of the package this review answers, before the dispatch.** An `[SR#n]` is
@@ -1562,7 +1562,7 @@ put as *An answer and the answers applied from it* (below) sets out — with:
 
 **One that waited is composed only once what it bears on is answered**, so its facts give that answer as it was taken, *Reject* and *Ask the customer* included.
 
-**An answer decides its own question and no other on the screen.** Once the call returns, take the answers one by one in the walk's order, and with each what it calls for, before the next screen: the plain-text question an option announces, then the pickers and tests below that follow a *Confirm* or a *Correct it*. Each such question opens with the number and the target of the decision it is for, `8 of 26, 1/15:`, and every question's `header` is its target (`1/15`, `[SR#2]`, `missing 1`). So *Reject* or *Ask the customer* on one leaves the others as they were given; a free-text answer that lands on no option puts that one question again, on a screen of its own; and a typed `cancel` aborts the walk (below), no answer of that screen counting, since a person who stops has not said that the rest of it stands. **A question that comes back with no answer — left out, skipped, or marked as no preference — is unanswered**: it is never read as *Confirm* or as any other option and never passed over, nothing is recorded for it, and it is put again on the next screen, the others standing. **Where an answer changes what another question of the same screen said** — a corrected row that drops a requirement, a re-point onto what another answers — that other one is put again on a screen of its own, saying what has moved, unless the conflicting-answer picker (below) takes the pair.
+**An answer decides its own question and no other on the screen.** Once the call returns, take the answers one by one in the walk's order, and with each what it calls for, before the next screen: the plain-text question an option announces, then the pickers and tests below that follow a *Confirm* or a *Correct it*. Each such question opens with the number and the target of the decision it is for, `8 of 26, 1/15:`, and every question's `header` is its target (`1/15`, `[SR#2]`, `missing 1`, `unmatched`, and for a group its root's). So *Reject* or *Ask the customer* on one leaves the others as they were given; a free-text answer that lands on no option puts that one question again, on a screen of its own; and a typed `cancel` aborts the walk (below), no answer of that screen counting, since a person who stops has not said that the rest of it stands. **A question that comes back with no answer — left out, skipped, or marked as no preference — is unanswered**: it is never read as *Confirm* or as any other option and never passed over, nothing is recorded for it, and it is put again on the next screen, the others standing. **Where an answer changes what another question of the same screen said** — a corrected row that drops a requirement, a re-point onto what another answers — that other one is put again on a screen of its own, saying what has moved, unless the conflicting-answer picker (below) takes the pair.
 
 **Say first how many there are.** Before the first screen print how many decisions the walk will
 put, by what they answer, that they come up to four to a screen, each answered on its own, and that a
@@ -1918,7 +1918,7 @@ unfinished pass this phase meets is one — and there can be more than one, wher
 that adopted one stopped too. Its `- **Frozen:**` list is that pass's list for the same-review rule
 above — no candidate it names is offered again, and the chain starts that name an earlier record's
 list (an answer frozen `open`, an `[SR#n]`'s answer) find their records on it, less what a later
-pass names as not written (the same-review rule above). **A listed entry was not written** where `decisions.md` does not carry the id, or, for a record
+pass names as not written (the same-review rule above). **Nor is a decision offered again that one of its `- **Not frozen:**` lines holds**, its rows being the ones the line quotes, whitespace collapsed: it is reported as *already answered*, with the line's fate, and that fate, words and reason are this run's from here on, in the freeze, in every later phase, in the reports and in *Next steps*. One held with a source this run puts again is put with it. Where the review was read as free text, its rows can be cut otherwise on a second reading: a decision that matches no line is put, each line left unmatched shown beside it. A pass with no such line was opened by an earlier release or froze every decision put. **A listed entry was not written** where `decisions.md` does not carry the id, or, for a record
 listed as completed from `open`, where it still reads `open` for want of its reason, or, for a record
 listed as re-decided in place, where it still reads `reopened` — a re-decided record is always
 written `decided` or `open`: the run
@@ -2018,7 +2018,7 @@ the earliest record frozen against the target:
   way. A `--sent` run resolves no
   `[SR#n]` at all (*Resolve inputs and gate the sent package*, step 8);
 - **a `[BR#n]` or a `[VD#n]`**: every `[CD#n]` an earlier pass's `- **Frozen:**` line names against
-  that id, less what a later pass names as not written, in the order they were frozen. These are its
+  that id, as what it answers and never after `rejects`, less what a later pass names as not written, in the order they were frozen. These are its
   chain, never the `[VD#n]` itself, and the last is its live record — or none is, where no pass names
   one or the last reads `withdrawn`, since the customer's word is about the requirement or the
   position, which still stands. **A `[BR#n]` that a question's `- **Rejected row:**` line names
@@ -2295,7 +2295,7 @@ strategic question, so no later strategic question covers it again (`/product-wo
 *Plan the sittings*).
 
 **The gate.** Any decision in the digest still unconfirmed when this phase would end → stop. A
-candidate the same-review rule skips, as already reconciled, declined already or answered since, is disposed and
+candidate the same-review rule skips, as already reconciled, already answered, declined already or answered since, is disposed and
 does not count; one
 the operator confirmed and the re-affirmation test then recorded is confirmed, a group member held
 takes ask-the-customer, and one whose live
@@ -2309,12 +2309,12 @@ earlier and that asks about no other requirement and has no record of its own, o
 
 **Settle first, then look once more, then open the pass**, nothing standing between the look and the pass.
 
-**Settle what this phase will write, writing nothing**: the lines of the pass, and every outcome of steps 2 and 3 below, taken from what the run folder holds where it is open — `answers <folder> --match p4-`, each `<n>.md` and each `<n>-row.md` — never from memory.
+**Settle what this phase will write, writing nothing**: the lines of the pass, and every outcome of steps 2 and 3 below, taken from what the run folder holds where it is open — `answers <folder> --match p4-`, each `<n>.md` and each `<n>-row.md` — never from memory, save an answer that could not be recorded.
 
 **Look once more, right before the first write.** Where the run folder is open, `phase <folder> 5`: an exit 9 stops the run (*Ingest the review*, *Taken over*). Then, in either mode, read every `reconciliation-<YYYYMMDD>.md` in this folder again. A pass over this run's file that this run did not find in Phase 0 was opened by another run since, which has frozen these answers or is freezing them, and freezing them again would give one question two decisions. Stop, with nothing written:
 `BRD_RECONCILE_FROZEN_MEANWHILE: <record> now holds a pass over <file> that another run opened after this one began — this run froze nothing. Once that run has ended, re-run '/product-workflows:brd-reconcile <BRD-KEY> @<file>', adding --contract where that file is a contract-answer record: it goes on from that pass.`
 
-**In the same look, after a walk, read the register again, with every other file that holds an entry a question names**: step 4 of *The walk is kept as it goes*, over every answer of the walk — or, where no run folder is open, each entry an answered question names, read again and held against what its question said. **An answer that no longer stands stops the freeze**: something it rests on changed while the walk went on. Say which entries changed, and how; put those questions again, and no other, as *Confirm every candidate* puts them; then settle and look again.
+**In the same look, after a walk, read the register again, with every other file that holds an entry a question names**: step 4 of *The walk is kept as it goes*, over every answer of the walk — or, where no run folder is open or an answer could not be recorded, each entry an answered question names, read again and held against what its question said. **An answer that no longer stands stops the freeze**: something it rests on changed while the walk went on. Say which entries changed, and how; put those questions again, and no other, as *Confirm every candidate* puts them; then settle and look again.
 
 **Then open the pass** (below). Once its opening lines are on file, and before anything else this phase writes, `log <folder> 'pass open'` where the run folder is open: an exit 9 stops this run too, its pass on file with nothing frozen under it, which the next run over this file adopts.
 
@@ -2335,10 +2335,10 @@ position, an `[AS#n]`, an `[SR#n]` with the self-review file named, a `[BR#n]`, 
 `missing <n>` by its place in this review — and, for one frozen taken `applied`, `applied from` and the
 record it follows, and, where the operator was asked which defects a corrected text answers, `amends`
 and each `[DEF#n]` named, or `amends none` (*Confirm every candidate*, *The defects a corrected text
-answers*) — `[CD#12] — [BR#4], amends [DEF#2], [DEF#5]` — entries separated by `; `; new ids assigned now by the `id` row below —
+answers*) — `[CD#12] — [BR#4], amends [DEF#2], [DEF#5]`; and, where a row joined to an answer rejects a `[VD#n]`, `rejects` and that id, `[CD#6] — 1/9, rejects [VD#4]` — entries separated by `; `; new ids assigned now by the `id` row below —
 each source's before the ids of the records applied from it, and the new records later written in
 the order of their ids, so a freeze cut off part-way leaves no gap in the sequence (§1) — or
-`none`. Then `- **Effects:**`, listing every write steps 2 and 3 below are about to
+`none`. Then one `- **Not frozen:**` line for each decision the walk put that this phase freezes nothing from, none in contract mode: `- **Not frozen:** <target> — <fate> — "<its rows, quoted whole, each line break written as a space>" — <the reason the operator typed, or none>`. `<target>` is written as on the `- **Frozen:**` line, or reads `unmatched`. `<fate>` is one of `declined by the customer`, `rejected`, `sent back to the customer`, `recorded for a human`, `set aside for [CD#n]`, `set aside`, `held with <round>/<position>` and `re-affirms [CD#n]`. The first two slots are read by position. The line holds the customer's words, so it is written with the Write or the Edit tool. Then `- **Effects:**`, listing every write steps 2 and 3 below are about to
 make on a record already in the register, each with the status the record holds once the catch-up
 below, where there is one, is applied, and every `[CD#n]` that causes it — `[AS#3] open → superseded by [CD#7]`,
 `[CD#2] decided → superseded by [CD#5]`, `[VD#4] decided → reopened by [CD#5], [CD#6]` — and every
@@ -4535,7 +4535,7 @@ changed, why, which ids, and what still needs a human:
   and the record it was copied from, with whether the assumption's row in the review's section 8
   marks the acceptance contingent — a mark that changes nothing written; and where a `[CD#n]`
   answers an assumption carrying `conditional_on`, or re-decides a record carrying one, without
-  copying it, that value beside the `[CD#n]`'s own or beside its absence; every candidate rejected, with *declined by the customer* and their words where they refused to answer, or else the operator's reason, and every one sent back to the customer, with its reason — a group member held because its source was not frozen as the review gives it among them, with that source (*Confirm every candidate*, *An answer and the answers applied from it*); every candidate
+  copying it, that value beside the `[CD#n]`'s own or beside its absence; every candidate rejected, with *declined by the customer* and their words where they refused to answer, or else the operator's reason, and every one sent back to the customer, with its reason — a group member held because its source was not frozen as the review gives it among them, with that source (*Confirm every candidate*, *An answer and the answers applied from it*) — the `- **Not frozen:**` lines under this pass, and under each pass it adopts, are that list, and it is not written again; every candidate
   skipped as
   *already reconciled* by the same-review rule, with the record in its chain that pass wrote and,
   where it is no longer the live record, the successor or withdrawal since; every candidate recorded
@@ -4884,7 +4884,7 @@ reads off the files as it leaves them, rather than a judgement:
 | the operator **sent back** a row on a `[BR#n]`, a `[VD#n]` or a requirement already taken in | no question holds it, so no package asks again; the customer's written reply settles it, taken in by this command |
 | a requirement the customer calls missing was **recorded for a human** | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
 | section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no pass opened after the first over this review is over one that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
-| a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest) | the PRD is authored from the register, so it would build what the ledger says we do not; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
+| a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest), or whose row this run was to move and the script refused (*Update the coverage ledger*) | the PRD is authored from the register, so it would build what the ledger says we do not, or what the customer dropped; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
 | a decision of ours the customer **rejected and the team has decided again since** waits for their answer: a `[VD#n]` that the dispatch's `standing` (*Ingest the review*) names once this run's own pass is counted too — save one whose new position meets the rejection (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`; in doubt it does not), from the time a pass in this folder is over a review of a package whose prompt lists it, with its `statement` as it now reads, under *Decisions of ours you rejected, and what we have decided since* | both records read `decided`, so a document authored now would build on a position the customer refused and has not answered. The next package (`/product-workflows:brd-package <BRD-KEY>`) lists it for their word: accepted, their later record ends it; refused again, it reads `reopened`, the first trigger; and where the team gave them what they asked, one package that shows it is enough, whether or not they speak of it |
 
 **What a later run sees of these.** One over any file reads the reopened records, the decisions rejected and
@@ -5039,6 +5039,7 @@ dependent*'s, end with the `--free-text` this run was given.
 
 **A requirement they want and the ledger does not build** has no line. Print for each `[BR#n]` their words
 and what the row reads, then: `To build it: in <the slice's folder>/coverage-ledger.md, set this row's disposition to covered-here by hand, commit it and land it on <default>, then run this command on the same review again. To leave it out: ask them to say so in writing, then '/product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text'.`
+For a row the script refused, print in its place: `In <the slice's folder>/coverage-ledger.md, set this row's disposition to <what it was to take> by hand, commit it and land it on <default>, then run this command on the same review again.`
 
 ```
 choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the reopened decision, the flagged code defect or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]
