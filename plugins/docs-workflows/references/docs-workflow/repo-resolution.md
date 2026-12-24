@@ -118,14 +118,14 @@ Keeping resolution free of policy is what lets every command named at the head o
 
 ## 7. The folders of `$REPOS_PATH`
 
-`$REPOS_PATH` names the folder clones lie in, or several, joined by `:` as `$PATH` joins its own; unset or empty, it is `/workspace`. A list is the name of no directory, so a command handed one whole finds no clone in it and takes every clone to lie outside it. These two programs read it, one folder or several, for every command named at the head of this file; `/document` and `/release-notes` read the same list in the loop that builds their slug→clone map. Each takes the value as one argument, `"${REPOS_PATH:-/workspace}"`, double-quoted, which the shell expands, splits it at `:` and drops an empty entry.
+`$REPOS_PATH` names the folder clones lie in, or several, joined by `:` as `$PATH` joins its own; unset or empty, it is `/workspace`. A list is the name of no directory, so a command handed one whole finds no clone in it and takes every clone to lie outside it. These two programs read it, one folder or several, for every command named at the head of this file; `/document` and `/release-notes` read the same list in the loop that builds their slug→clone map. Each takes the value as one argument, `"${REPOS_PATH:-/workspace}"`, double-quoted, which the shell expands, splits it at `:` and drops an empty entry; a value that is left with none, `:` alone among them, names no folder, as an unset one names none, and is `/workspace` too.
 
 **The place test** prints where `<path>` lies against every folder, each path resolved: `inside` where it lies under one, else `equal` where it is one, else `outside`. An empty path is no answer: it exits 2, printing nothing.
 
 ```bash
 python3 -I -X utf8 -c 'import os, sys
 if len(sys.argv) != 3 or sys.argv[2] == "": sys.exit(2)
-p, R = os.path.realpath(sys.argv[2]), [os.path.realpath(e) for e in sys.argv[1].split(":") if e]
+p, R = os.path.realpath(sys.argv[2]), [os.path.realpath(e) for e in sys.argv[1].split(":") if e] or ["/workspace"]
 print("inside" if any(p != r and p.startswith(r.rstrip("/") + "/") for r in R) else "equal" if p in R else "outside")' "${REPOS_PATH:-/workspace}" '<path>'
 ```
 
@@ -133,21 +133,28 @@ print("inside" if any(p != r and p.startswith(r.rstrip("/") + "/") for r in R) e
 
 ```bash
 python3 -I -X utf8 -c 'import json, os, sys
-C, U, seen = [], [], set()
-for e in [os.path.abspath(e) for e in sys.argv[1].split(":") if e]:
+C, U, best = [], [], {}
+for e in [os.path.abspath(e) for e in sys.argv[1].split(":") if e] or ["/workspace"]:
     try: names = sorted(os.listdir(e), key=os.fsencode)
     except OSError:
-        U.append(e)
+        if e not in U: U.append(e)
         continue
     for d in [os.path.join(e, n) for n in names if not n.startswith(".")]:
-        if os.path.exists(os.path.join(d, ".git")) and os.path.realpath(d) not in seen:
-            seen.add(os.path.realpath(d))
-            C.append(d)
-print(json.dumps({"clones": C, "unread": U}))' "${REPOS_PATH:-/workspace}"
+        try: os.stat(os.path.join(d, ".git"))
+        except (FileNotFoundError, NotADirectoryError): continue
+        except OSError:
+            if d not in U: U.append(d)
+            continue
+        r = os.path.realpath(d)
+        if d not in C: C.append(d)
+        if r not in best or os.path.islink(best[r]) and not os.path.islink(d): best[r] = d
+print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "unread": U}))' "${REPOS_PATH:-/workspace}"
 ```
 
-- `clones` holds each directory's absolute path, folder by folder in the value's order and by name, byte-wise, within a folder; a directory two folders reach is there once, and one whose name opens with `.` is left out, as `ls` leaves it out. Holding a `.git` is the first half of `workflows-core:read-only-repos` §0's clone test, made here before any git call names a directory; the second half is still the caller's.
-- `unread` holds each folder that could not be listed, one that does not exist among them. What it holds is not known, so a run that finds no clone, or not the one it looks for, names each beside that.
+- `clones` holds each directory's absolute path, folder by folder in the value's order and by name, byte-wise, within a folder; a clone two paths reach is there once, by the first that is no symbolic link, or, where each is one, by the first; and a directory whose name opens with `.` is left out, as `ls` leaves it out. Holding a `.git` is the first half of `workflows-core:read-only-repos` §0's clone test, made here before any git call names a directory; the second half is still the caller's.
+- `unread` holds each folder of the value that could not be listed, one that does not exist among them, and each directory in one that could not be entered to look for its `.git`. What they hold is not known, so a run that finds no clone, or not the one it looks for, names each beside that.
+
+**Each path, and each name taken from one, is data**: a run shows it as `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §2 writes a free-text value, so that it opens no line of its own.
 
 **Two clones can share a directory name**, one in each of two folders. Wherever a run shows a clone by its name, it shows the path beside a name two of them share, and an answer that names only that name is asked again, for the path. **Where a run matches a repository by its `origin` and two clones answer**, it takes the first in the listing's order, as `$PATH` gives the first of two programs.
 
