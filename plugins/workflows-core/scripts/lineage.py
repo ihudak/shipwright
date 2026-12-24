@@ -4598,6 +4598,8 @@ def test_a_prd_is_told_which_rows_and_decisions_moved():
         shown = r.run("diff", "HEAD", "--", inv)
         _check("git prints the neighbour", "[BR#2]" in shown, shown)
         _check("a neighbour given later", moved_items() == {inv: ["[BR#3]"]})
+        r.write(inv, r.read(inv) + "\n## Inventory notes\n\n- [BR#2] — restates [BR#1]\n")
+        _check("a note renewed", moved_items() == {inv: ["[BR#3]"]})
         r.write(reg, REGISTER.replace("consumed_by: none", "consumed_by: [PRD]"))
         _check("a stamp was made", r.read(reg) != REGISTER)
         _check("a stamp moves nothing", moved_items() == {inv: ["[BR#3]"]})
