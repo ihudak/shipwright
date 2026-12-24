@@ -1,6 +1,6 @@
 # /harvest-decisions
 
-Harvests the architecture decisions of every ARD on the specs repository's default branch into the team knowledge base at `$SPECS_PATH/architecture/` — the records `/create-ard`, `/specify` and `/dev-workflows:design` ground on.
+Harvests the architecture decisions of every ARD on the specs repository's default branch into the team knowledge base at `$SPECS_PATH/architecture/` — the records `/create-ard`, `/specify`, `/update-spec` and `/dev-workflows:design` ground on.
 
 ## Who runs it
 
@@ -49,7 +49,7 @@ flowchart TD
 
 ## What it produces
 
-`$SPECS_PATH/architecture/`: a `decisions/<id>.md` record per `[AD#N]` (id `<KEY>-AD<N>`), an `index.yaml` catalog and a `README.md`. Each record carries the decision's **Binds**, **Prevents**, **Rule** and **Alternatives** verbatim, but for a comment before or behind it, its status (`accepted`, `superseded`, `withdrawn`), the designs that apply it and every `- ARD deviation:` line its own PRD's folder records against it, an older specification's checkbox form among them — one ticked as closed is a departure that ended, and is left out. A later ARD of another PRD replaces a record with `**Supersedes:**`, and the next harvest marks the record superseded; a record of the same PRD changes only by refining the ARD it came from. Records are generated: to change one, refine its ARD and harvest again. Nothing is ever deleted. A heading in an HTML comment or a code block of an ARD is none, so a decision you comment out is no longer read, though its record stays live: to retire a decision, give it **Withdrawn:** with the reason instead. Each decision that is there and not read, or read only in part, is named among the problems with its line.
+`$SPECS_PATH/architecture/`: a `decisions/<id>.md` record per `[AD#N]` (id `<KEY>-AD<N>`), an `index.yaml` catalog and a `README.md`. Each record carries the decision's **Binds**, **Prevents**, **Rule** and **Alternatives** verbatim, but for a comment before or behind it, its status (`accepted`, `superseded`, `withdrawn`), the designs that apply it and every `- ARD deviation:` line its own PRD's folder records against it, an older specification's checkbox form among them — one ticked as closed is a departure that ended, and is left out, and so is a line quoted in a code block or an HTML comment. A later ARD of another PRD replaces a record with `**Supersedes:**`, and the next harvest marks the record superseded; a record of the same PRD changes only by refining the ARD it came from. Records are generated: to change one, refine its ARD and harvest again. Nothing is ever deleted. A heading in an HTML comment or a code block of an ARD is none, so a decision you comment out is no longer read, though its record stays live: to retire a decision, give it **Withdrawn:** with the reason instead. Each decision that is there and not read, or read only in part, is named among the problems with its line.
 
 ## Gates
 
@@ -68,7 +68,7 @@ The first shows what would change and every problem (an unparseable decision, a 
 
 It asks no next-step question. The report ends with the steps that follow, also when the knowledge base was up to date, but not after a `--dry-run` or with nothing to harvest:
 
-1. Merge the harvest's pull request. The next [`/create-ard`](create-ard.md), [`/specify`](specify.md) or `/dev-workflows:design` run then grounds on the harvested records, which a declined handoff leaves for you to bring there.
+1. Merge the harvest's pull request. The next [`/create-ard`](create-ard.md), [`/specify`](specify.md), [`/update-spec`](update-spec.md) or `/dev-workflows:design` run then grounds on the harvested records, which a declined handoff leaves for you to bring there.
 2. Run [`/promote-decisions`](promote-decisions.md) in the architecture repository: it proposes the decisions worth an ADR.
 3. Run [`/apply-decisions`](apply-decisions.md) there: it carries what is decided into the chapters.
 
@@ -79,6 +79,6 @@ A project with no architecture repository yet gets one from [`/init-architecture
 - [`/promote-decisions`](promote-decisions.md) — a later step for the product architect, which this run does not offer: promotes the team's decisions this command harvests to organisation ADRs. It stops while the knowledge base has uncommitted changes.
 - [`/apply-decisions`](apply-decisions.md) — carries the live decisions into the architecture repository's chapters.
 - [`/create-ard`](create-ard.md) — grounds on the live records, and writes the `Supersedes` the next harvest applies.
-- [`/specify`](specify.md) and `/dev-workflows:design` — ground on the live records too.
+- [`/specify`](specify.md), [`/update-spec`](update-spec.md) and `/dev-workflows:design` — ground on the live records too.
 - [Architecture knowledge base](../workflow.md#architecture-knowledge-base) — the whole loop, from merged ARDs to organisation ADRs and back into grounding.
 - The `architecture-kb` reference (shipped in `workflows-core`, listed on its References page) — the format: identity, statuses, citations and every problem kind with its fix.
