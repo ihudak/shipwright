@@ -189,6 +189,7 @@ FINDING_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z", re.ASCII)  # w
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\Z", re.ASCII)
 AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z", re.ASCII)
 COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}\Z", re.ASCII)
+BLOB_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})\Z", re.ASCII)
 STAMP_RE = re.compile(r"^CLAUDE-SECURITY-REVISION-[A-Za-z0-9._-]+\.json\Z", re.ASCII)
 FOLDER_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{7}\Z", re.ASCII)
 DIGITS_RE = re.compile(r"^[0-9]+\Z", re.ASCII)
@@ -400,7 +401,7 @@ def blob(read, commit, path):
 
 def _lines(read, oid):
     """A blob's lines, less the carriage return that may end one; None where this clone cannot read it."""
-    r = _git_read().run(read, "cat-file", "blob", oid, capture_output=True) if oid else None
+    r = _git_read().run(read, "cat-file", "blob", oid, capture_output=True) if oid and BLOB_RE.match(oid) else None
     return [each.removesuffix(b"\r") for each in r.stdout.split(b"\n")] if r is not None and r.returncode == 0 else None
 
 
@@ -452,6 +453,8 @@ def _within(text, line):
 def _follow(read, was, now):
     """The line of blob `now` that a line of blob `was` is, by git's diff of the two, as a function that gives None for a
     line the diff takes out or changes; None where this clone cannot make that diff."""
+    if not (BLOB_RE.match(was) and BLOB_RE.match(now)):
+        return None
     if was == now:
         return lambda k: k
     # -a: with no hunk for a binary file every line would read as carried.
@@ -1064,6 +1067,9 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
                              % (r["_file"], scan["folder"]))
         if not isinstance(scan.get("commit"), str) or not COMMIT_RE.match(scan["commit"]):
             raise Unrunnable("REGISTER_UNREADABLE: run %s names a scan commit that is not a commit id" % r["_file"])
+        base = scan.get("base")
+        if base is not None and not (isinstance(base, str) and COMMIT_RE.match(base)):
+            raise Unrunnable("REGISTER_UNREADABLE: run %s names a base that is not a commit id" % r["_file"])
         if not any(s["id"] == scan["id"] for s in st["scans"]):
             st["scans"].append(dict(scan, seq=seq))
         _, found = load_scan(os.path.join(regdir(specs, slug), "scans", scan["folder"]), scan.get("listed") is True)
@@ -1076,6 +1082,8 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
                 raise Unrunnable("REGISTER_UNREADABLE: run %d leaves finding %s of scan %s unplaced" % (seq, f["pid"], scan["id"]))
             for how, e in placed[f["pid"]]:
                 b = e.get("blob")
+                if b is not None and not (isinstance(b, str) and BLOB_RE.match(b)):
+                    raise Unrunnable("REGISTER_UNREADABLE: run %s names a file's blob that is not an object id" % r["_file"])
                 if not e.get("history"):
                     st["sight"][e["origin"]] = {"commit": scan["commit"], "blob": b, "path": f["path"], "line": f["line"]}
                 if how == "allocated":
@@ -3007,6 +3015,35 @@ def case_fixing_finding_whose_line_was_never_written_is_offered_again(tmp):
     r = subprocess.run([sys.executable, "-I", me, "plan", "--specs", specs, "--slug", "code", "--repo", repo, "--unit",
                         "ACME-1-01", "--followups", os.path.join(specs, "none.md")], capture_output=True, text=True)
     assert r.returncode == 0 and json.loads(r.stdout)["pending_fix"] == [1], (r.stdout, r.stderr)
+
+
+def case_a_record_hands_git_nothing_but_object_ids(tmp):
+    """Anyone who can push to the specs repository can commit a record, and git takes a word that opens with - for an option."""
+    specs, repo, c1 = _setup(tmp)
+    _scan(specs, "s1", c1, [_aa(10)])
+    _, res = _run(specs, repo, "s1", {"decisions": [dict(JUDGED[0], target="plugin:v3:aa")]}, default_ref="main")
+    path = os.path.join(specs, res["record"])
+    rec = _json(path)
+    good = rec["allocated"][0]["blob"]
+
+    def load(blob_, base=c1):
+        r = json.loads(json.dumps(rec))
+        r["allocated"][0]["blob"], r["scan"]["base"] = blob_, base
+        _write(path, _dump(r))
+        return _state(specs)[1]["last_seen"]
+    assert load(good)["blob"] == good and load(None)["blob"] is None and load("a" * 64)["blob"] == "a" * 64
+    assert load(good, None)["base"] is None and load(good, c1[:7])["base"] == c1[:7]
+    for bad in ("-w", "-Osrc/b.py", "--output=" + os.path.join(tmp, "OUT"), "HEAD:src/a.py", good[:39], good + "\n", good.upper(), "", 5, [good]):
+        said = _refuses("REGISTER_UNREADABLE", load, bad)
+        assert os.path.basename(path) in said and "OUT" not in said, said
+        if bad != good[:39]:
+            _refuses("REGISTER_UNREADABLE", load, good, bad)
+    load(good)
+    # What reaches git by another way is held to the same shape there.
+    now, read = blob(_open(repo), _change(repo, "src/a.py", "other\n"), "src/a.py"), _open(repo)
+    assert _follow(read, good, now)(10) is None and _lines(read, good)[9] == b"line 10"
+    for bad in ("-w", "-Osrc/b.py", "HEAD:src/a.py", good[:39]):
+        assert _follow(read, bad, now) is None and _follow(read, good, bad) is None and _lines(read, bad) is None, bad
 
 
 def case_pending_fix_never_offers_what_the_scan_closes_or_proposes_closed(tmp):
