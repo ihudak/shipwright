@@ -78,12 +78,14 @@ the first hit; do not merge two overlays.
 
 Where the caller supplied `repo_root`, that is `<repo-root>`, and nothing is derived: a
 caller that checks a copy of a file kept outside its repository — `/release-notes` checks
-its draft in a scratch file — names the repository the file belongs to, whose rules apply.
-Otherwise derive `<repo-root>` for order 2 as follows, taking the first that works:
+its draft in a scratch file, `/prose-review-pr` a pull request's files — names the repository
+the file belongs to, whose rules apply.
+Otherwise derive `<repo-root>` for order 2 as follows, taking the first that works, the file's path in
+single quotes and a `'` in it written `'\''`, since a name can hold `$(…)`:
 
 ```bash
 # a. the repository containing the files being checked
-git -C "$(dirname "<first file in files>")" rev-parse --show-toplevel 2>/dev/null
+git -C "$(dirname '<first file in files>')" rev-parse --show-toplevel 2>/dev/null
 # b. the repository containing the current working directory
 git rev-parse --show-toplevel 2>/dev/null
 # c. no repository — use the deepest common parent directory of `files`

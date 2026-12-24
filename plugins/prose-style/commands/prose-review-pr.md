@@ -2,9 +2,9 @@
 name: prose-review-pr
 description: >
   Reviews documentation changes from a pull request against the active prose style
-  rules. Accepts a PR number (merge-commit convention) or a source branch name.
-  Extracts changed markdown files, runs prose-style-checker, and optionally runs Vale
-  if the repo has a Vale configuration file. Reports violations with file, line, severity, and
+  rules. Accepts a PR number or a source branch name. Reads the changed markdown files
+  as the pull request has them, whatever is checked out, runs prose-style-checker on
+  them, and optionally runs Vale if the repo has a Vale configuration file. Reports violations with file, line, severity, and
   suggested fix.
 allowed-tools: Read Bash Glob Grep Task
 disable-model-invocation: true
@@ -22,7 +22,7 @@ The command receives its input via `$ARGUMENTS`. Accepted formats:
 
 | Format | Example | Behaviour |
 |---|---|---|
-| PR number | `9089` | Finds merge commit or remote branch for that PR |
+| PR number | `9089` | Finds the commit that merged that PR, or its head on the git host |
 | Branch name | `feat/improve-install-guide` | Diffs the branch against the default branch (`main` unless the repository's is another) |
 | `--repo <path>` | `--repo /workspace/product-docs` | Override the repo path (default: current working directory) |
 | `--doc-type <type>` | `--doc-type product-docs` | Passed to prose-style-checker for severity calibration (default: `product-docs`) |
@@ -46,100 +46,159 @@ If no target is found, ask the user: "Please provide a PR number or source branc
 
 ### 2. Resolve changed files
 
-Run every git command with `git -C <repo_path>`.
+`<top>` is what `git -C '<repo_path>' rev-parse --show-toplevel` prints. Where it prints nothing, stop:
+git finds no working tree there. Run every git command with `git -C '<top>'`: git names a changed file
+from the top level, whichever folder it is asked in. **Every path and every branch name you put
+into a command goes in single quotes, a `'` in it written `'\''`**, because the pull request's author
+chose it and git allows `$(…)` in both.
 
 A plain `git log` or `git diff` can run a program the repository's configuration names: gpg, an
-external diff or a text conversion. The `log` below and step 7's `diff` carry the options that switch
-those off, so write them whenever either is written again; the other reads run none. A read that exits
-other than `0` was not made, which is never an empty answer: go on to the next form this step gives,
-and where no form is left, stop, saying that git could not read the changes. Never quote git's own
-message: in a partial clone a read fetches, and a fetch that fails can name the remote's URL, with any
-credential in it.
+external diff, a text conversion or a file-system monitor. The `log` below and each `diff` carry the
+options that switch those off, so write them whenever either is written again; the other reads run
+none. A read that exits other than `0` was not made, which is never an empty answer: go on to the next
+form this step gives, and where no form is left, stop, saying that git could not read the changes —
+and, where `git -C '<top>' rev-parse --is-shallow-repository` prints `true`, that the clone is shallow
+and that `git fetch --unshallow`, run there by the user, brings the history the review needs. Never
+quote git's own message: in a partial clone a read fetches, and a fetch that fails can name the
+remote's URL, with any credential in it. A fetch below that prints `FETCH FAILED` stops nothing: go on,
+and say so on step 8's `Reviewed:` line.
 
-**The default branch.** Every diff below that names the default branch writes it
+**The default branch.** Every command below that names the default branch writes it
 as `main`. Where the repository's is another, put its **name** in `main`'s place:
 `origin/<name>...origin/<branch>`, `<name>...<branch>`, `<name>...remotes/origin/<branch>`. Take
-the name from `git -C <repo_path> symbolic-ref --quiet --short refs/remotes/origin/HEAD`, which
+the name from `git -C '<top>' symbolic-ref --quiet --short refs/remotes/origin/HEAD`, which
 prints `origin/<name>`: the name is what follows `origin/`. Before any command names it, the name must match `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$`: git allows `$`, `(`, `)`, `;`, a backtick and quotes in a branch name, and a command that wrote such a name would run what it holds. Test it with a quoted here-document, `grep -Eqx '[A-Za-z0-9_][A-Za-z0-9._/@+-]*' <<'EOF'`, the name, `EOF`; where it fails, treat it as a name the probes below reject, and never print it. `symbolic-ref` without `--short` prints
 `refs/remotes/origin/<name>`, which is not a name — put in `main`'s place in `origin/main`, it makes
 `origin/refs/remotes/origin/<name>`, a revision git rejects, and in the other two it turns a diff
 against the local branch into one against the remote.
 A remote that renamed its default branch, fetched with `--prune` as 2a does, leaves `origin/HEAD`
 naming the branch it deleted, while a clone made before the rename keeps that branch locally. So
-resolve the name after 2a's or 2b's fetch, whichever runs, just before the first diff that uses it,
+resolve the name after 2a's or 2b's fetch, whichever runs, just before the first command that uses it,
 and check it against the form it goes into:
 - **In `origin/main`**, the name `symbolic-ref` printed counts only where
-  `git -C <repo_path> rev-parse --verify --quiet origin/<name> >/dev/null` succeeds. Where
+  `git -C '<top>' rev-parse --verify --quiet origin/<name> >/dev/null` succeeds. Where
   `symbolic-ref` prints nothing (`origin/HEAD` is unset), or a name that probe rejects, the name is
   `master` if the same probe of `origin/master` succeeds and that of `origin/main` does not;
   otherwise it is `main`.
 - **In the two local forms**, the name `symbolic-ref` printed counts only where
-  `git -C <repo_path> rev-parse --verify --quiet refs/heads/<name> >/dev/null` finds the local branch,
+  `git -C '<top>' rev-parse --verify --quiet refs/heads/<name> >/dev/null` finds the local branch,
   and otherwise falls back the same way, probing `refs/heads/master` and `refs/heads/main`.
 
 #### 2a. If target is a PR number
 
 ```bash
-# Look for the merge commit in ALL branches/tags
-git -C <repo_path> log --no-show-signature -5 --all --oneline --grep="Pull request #<NUMBER>:"
+git -C '<top>' fetch --all --prune 2>/dev/null || echo 'FETCH FAILED'
+git -C '<top>' ls-remote origin 'refs/pull/<NUMBER>/head' 'refs/merge-requests/<NUMBER>/head' 'refs/pull-requests/<NUMBER>/from' 2>/dev/null
 ```
 
-Repositories that use GitHub's default merge subject line record it differently — if
-the search above finds nothing, retry with `--grep="(#<NUMBER>)"` before falling
-through to the branch search.
+GitHub, GitLab and Bitbucket Server keep one of those refs for every pull request, a fork's and one
+whose branch is gone included. Take the line whose ref is exactly one of the three: its id is `<head>`,
+and `git -C '<top>' fetch --no-tags origin '<ref>' 2>/dev/null` brings the commit. Where no line is
+printed, or that fetch fails, there is no `<head>`.
 
-- **Merge commit found** (PR is merged):
-  - Extract the commit SHA.
-  - Get the diff: `git -C <repo_path> diff <SHA>^..<SHA> --name-only -- '*.md'`
-  - This gives the list of changed markdown files.
+Then look for the commit that merged it, with `--not <head>` added at the end where there is a
+`<head>`, which leaves the pull request's own commits out:
 
-- **No merge commit** (PR is open/unmerged):
-  - Search remote branches for the PR number or related branch:
-    ```bash
-    git -C <repo_path> fetch --all --prune 2>/dev/null
-    git -C <repo_path> branch -r | grep -i "<NUMBER>" | head -5
-    ```
-  - Test each matching name as the default branch's is tested above, with the quoted here-document, before any command names it: one outside `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$` is skipped, never printed and never diffed — a remote branch is pushed by anyone with push access, and a diff naming one would run what it holds.
-  - If a matching remote branch is found, diff it:
-    ```bash
-    git -C <repo_path> diff origin/main...origin/<branch> --name-only -- '*.md'
-    ```
-  - If no branch is found, tell the user:
-    "Could not find PR #<NUMBER> in the local git history or remote branches.
-    Try providing the source branch name instead."
+```bash
+git -C '<top>' log --no-show-signature --all --format='%H %s' -E --grep='^(Merge pull request #<NUMBER> |Pull request #<NUMBER>:)' --grep='\(#<NUMBER>\)$'
+```
+
+Keep only the lines whose **subject** matches, since `--grep` reads the whole message:
+`Merge pull request #<NUMBER> …` is a merge commit's, `Pull request #<NUMBER>: …` a Bitbucket one's, and
+a subject that ends in `(#<NUMBER>)` a squash merge's. Keep none where the ref above was
+`refs/merge-requests/…`: on GitLab, `#<NUMBER>` is an issue.
+
+Take the first of these that applies:
+
+1. **One commit is left**, `<SHA>`: the range is `<SHA>^..<SHA>`.
+2. **There is a `<head>`.** `git -C '<top>' merge-base --is-ancestor <head> origin/main` answers with its
+   exit status:
+   - `1`, not merged as it stands — open, squashed or rebased: the range is `origin/main...<head>`.
+   - `0`, merged: `<M>` is the last line `git -C '<top>' rev-list --first-parent --ancestry-path <head>..origin/main`
+     prints, and the range is `<M>^1...<head>`. Where it prints nothing, or `<M>^1` is `<head>` itself,
+     the branch was fast-forwarded and no commit marks where the pull request began: stop, say so, and
+     suggest `/prose-review-docs` on its files.
+3. **Several commits are left**: ask the user which one merged the pull request, giving each one's id
+   and subject. The range is as in 1.
+4. **Nothing was found.** Search the remote branches for the PR number:
+   ```bash
+   git -C '<top>' branch -r | grep -i "<NUMBER>" | head -5
+   ```
+   - Test each matching name as the default branch's is tested above, with the quoted here-document, before any command names it: one outside `^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$` is skipped, never printed and never diffed — a remote branch is pushed by anyone with push access, and a diff naming one would run what it holds.
+   - If a matching remote branch is found, the range is `origin/main...origin/<branch>`.
+   - If no branch is found, tell the user:
+     "Could not find PR #<NUMBER> on the git host, in the local git history or in the remote
+     branches. Try providing the source branch name instead."
 
 #### 2b. If target is a branch name
 
+Test the name as the default branch's is tested above, before any command names it. Where it fails,
+stop: say that the name holds a character this command does not take, and suggest checking the branch
+out and running `/prose-review-docs` on its files.
+
 ```bash
-git -C <repo_path> fetch origin <branch> 2>/dev/null
-git -C <repo_path> diff origin/main...origin/<branch> --name-only -- '*.md'
+git -C '<top>' fetch origin 2>/dev/null || echo 'FETCH FAILED'
+git -C '<top>' fetch origin '+refs/heads/<branch>:refs/remotes/origin/<branch>' 2>/dev/null || echo 'FETCH FAILED'
+git -C '<top>' -c core.fsmonitor=false diff 'origin/main...origin/<branch>' --name-only -- '*.md'
 ```
 
 If the diff is empty, also try `main...<branch>` (local branch) and
 `main...remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
-name instead (**The default branch**, above).
+name instead (**The default branch**, above). The form that lists files is the range; where every form
+git could read is empty, stop with step 4's message for no files.
 
-#### 2c. Record the range
+#### 2c. Settle the two commits
 
-Whichever of 2a and 2b found the files, record the diff range that found them as **range** —
-`<SHA>^..<SHA>`, or whichever `<base>...<head>` form returned them. Step 7 diffs against it, so a
-file's context never comes from a range other than the one that found it.
+Put an id in place of each side of the range 2a or 2b settled, the one
+`git -C '<top>' rev-parse --verify --quiet '<side>^{commit}'` prints, and keep its two or three dots.
+From here on **`<range>`** is that pair of ids and **`<head>`** the id on its right: every file is read at
+`<head>`, and its context comes from `<range>`.
 
-### 3. Filter to documentation files
+### 3. Copy the files out of the pull request
 
-From the list of changed files, keep only `.md` files. Exclude:
-- `CHANGELOG.md`, `README.md`, `CONTRIBUTING.md`, `RELEASING.md` (repo meta files)
-- Files under `node_modules/`, `.git/`, `vendor/`, `build/`, `dist/`
+The files on disk are whatever is checked out, with the user's own edits, so nothing is read from
+there. This one Bash call writes each changed file, as `<head>` holds it, into a scratch folder of its
+own, and touches neither the working tree nor the index:
 
-If no documentation files remain after filtering, report:
-"No documentation markdown files were changed in this PR."
+```bash
+(
+t=$(command mktemp -d) && command mkdir "$t/files" || exit 1
+printf 'FOLDER %s\n' "$t"
+set -- '*.md' \
+  ':(exclude,glob)**/CHANGELOG.md' ':(exclude,glob)**/README.md' \
+  ':(exclude,glob)**/CONTRIBUTING.md' ':(exclude,glob)**/RELEASING.md' \
+  ':(exclude,glob)**/node_modules/**' ':(exclude,glob)**/vendor/**' \
+  ':(exclude,glob)**/build/**' ':(exclude,glob)**/dist/**'
+git -C '<top>' -c core.fsmonitor=false diff --name-only -z --diff-filter=d '<range>' -- "$@" > "$t/names" || echo 'NOT READ'
+git -C '<top>' -c core.fsmonitor=false -c core.quotePath=false diff --name-only --diff-filter=D '<range>' -- "$@" > "$t/deleted" || echo 'NOT READ'
+git -C '<top>' -c core.fsmonitor=false -c core.quotePath=false diff --no-ext-diff --no-textconv --submodule=short '<range>' -- "$@" > "$t/changes.diff" || echo 'NOT READ'
+command sed 's/^/DELETED /' "$t/deleted"
+while IFS= read -r -d '' f; do
+  case "/$f/" in */../*|*/.git/*|*[[:cntrl:]]*) printf 'REFUSED %q\n' "$f"; continue ;; esac
+  case "$f" in */*) command mkdir -p "$t/files/${f%/*}" ;; esac
+  if git -C '<top>' cat-file blob "<head>:$f" > "$t/files/$f" </dev/null
+  then printf 'FILE %s\n' "$f"; printf '%s\0' "$f" >> "$t/read"
+  else printf 'UNREAD %s\n' "$f"; fi
+done < "$t/names"
+) 2>/dev/null
+```
 
-### 4. Verify files exist on disk
+The `mktemp -d` takes step 6's form where the session names a scratchpad directory, with `dw-prose` in
+place of `dw-vale`. The pathspecs keep the `.md` files and leave out the repo's meta files and whatever
+stands under `node_modules/`, `vendor/`, `build/` or `dist/`. No file name is typed here, so none can run.
 
-For each changed file, check if it exists in the working tree. Files that were
-deleted in the PR won't exist — skip those and note them in the report.
+### 4. Read what the call printed
 
-For files that exist, resolve to absolute paths.
+- **`FOLDER`** — `<t>`, the scratch folder. A run that stops after this removes it first, with
+  `command rm -r -- '<t>'`; any other removes it in step 9.
+- **`FILE <path>`** — `<t>/files/<path>` is the file as the pull request has it: review it.
+- **`DELETED <path>`** — the pull request deletes it: skip it, and list it in the report.
+- **`REFUSED <path>`** (a `..`, a `.git` or a control character in the path) and **`UNREAD <path>`** (git
+  could not read a file there) — not reviewed: list each in the report, and never open it.
+- **`NOT READ`**, or no `FOLDER` line — stop, as step 2 says of a read that was not made.
+
+With no line but `FOLDER`, report "No documentation markdown files were changed in this PR." and stop.
+With no `FILE` line, skip steps 5 to 7.
 
 ### 5. Run prose-style-checker
 
@@ -147,38 +206,49 @@ Invoke the `prose-style-checker` agent (`subagent_type: prose-style:prose-style-
 with:
 
 ```yaml
-files:      [<absolute paths of existing changed files>]
+files:      [<`<t>/files/<path>` for each `FILE` line>]
+repo_root:  <top>
 doc_type:   <doc_type from arguments>
 rules_path: <rules_path from arguments, when provided>
 ```
 
-Collect the violation report, including its `rules_source` and `dialect` fields.
+`repo_root` names the repository whose rules apply, since the copies stand outside it.
+
+Collect the violation report, including its `rules_source` and `dialect` fields. Where it returns
+`status: ERROR`, the report gives its `error` in place of the violations, and never a count of 0.
 
 ### 6. Run Vale (optional)
 
-Find the Vale configuration: look in `<repo_path>` and then in each directory above it up to
-`<repo_root>`, the nearest first, where `<repo_root>` is what
-`git -C <repo_path> rev-parse --show-toplevel` prints — the order Vale's own search takes, climbing
-from the directory it runs in. In each directory look for all five names Vale reads its
-configuration from, not only `.vale.ini`: `.vale`, `_vale`, `vale.ini`, `.vale.ini` and
-`_vale.ini`, of which Vale takes, in one directory, the first in that order (Vale 3.21) — so a
-repository whose only one is `_vale.ini` is linted all the same. The nearest directory holding one
-is the one Vale must read from, and `<vale_root>` is that directory. If there is one:
+Find the Vale configurations of the checkout:
+
+```bash
+find -H '<top>' -mindepth 1 -type d \( -name .git -o -name node_modules -o -name vendor -o -name build -o -name dist \) -prune \
+  -o \( -name .vale -o -name _vale -o -name vale.ini -o -name .vale.ini -o -name _vale.ini \) ! -type d -print
+```
+
+Those are the five names Vale reads its configuration from, not only `.vale.ini`: in one directory it
+takes the first in the order `.vale`, `_vale`, `vale.ini`, `.vale.ini`, `_vale.ini` (Vale 3.21), so a
+repository whose only one is `_vale.ini` is linted all the same. The one that governs a changed file is
+in the nearest directory at or above the file's place in the repository, up to `<top>` — the order
+Vale's own search takes, climbing from the directory it runs in — and `<vale_root>` is that directory;
+a changed file with none is not linted. A configuration that only the pull request holds is not used:
+nobody has reviewed it. If any changed file has one:
 
 ```bash
 which vale 2>/dev/null || echo "NOT_INSTALLED"
 ```
 
-If Vale is installed and a configuration file was found, run it on the changed files **from `<vale_root>`**,
-in one Bash call, in the form that configuration file decides — whether it sets `StylesPath`, a
+If Vale is installed, run it **from `<vale_root>`**, once for each such directory, over the
+`<t>/files/<path>` copies of the files it governs, in one Bash call each, in the form that
+configuration file decides — whether it sets `StylesPath`, a
 `StylesPath` key, written with `=` or `:`, with the case as written, above its first `[section]`
 header, the one place Vale accepts the key (a key in any other case Vale ignores, with `W101`):
 
 ```bash
 # The configuration sets StylesPath:
-(builtin cd "<vale_root>" >/dev/null && unset VALE_CONFIG_PATH && command vale --no-global --output=line <file1> <file2> ... 2>&1)
+(builtin cd '<vale_root>' >/dev/null && unset VALE_CONFIG_PATH && command vale --no-global --output=line <file1> <file2> ... 2>&1)
 # It sets none:
-(builtin cd "<vale_root>" >/dev/null && unset VALE_CONFIG_PATH && h=$(command mktemp -d) && { XDG_CONFIG_HOME="$h" command vale --output=line <file1> <file2> ... 2>&1; s=$?; command rm -r -- "$h"; exit $s; })
+(builtin cd '<vale_root>' >/dev/null && unset VALE_CONFIG_PATH && h=$(command mktemp -d) && { XDG_CONFIG_HOME="$h" command vale --output=line <file1> <file2> ... 2>&1; s=$?; command rm -r -- "$h"; exit $s; })
 ```
 
 Vale looks for its configuration in the directory it runs in and then in each directory above it,
@@ -188,10 +258,11 @@ configuration there. Run from a directory outside `<vale_root>`'s tree — the s
 the first configuration at or above that directory instead, which may be another repository's; where
 there is none, it falls back to a configuration in the home directory — the first of the same five
 names — which neither form above sets aside, and only where the home directory holds none either
-does it stop with `E100 [.vale.ini not found]`. The subshell keeps the `cd` to this one call, and the file paths are
-step 4's absolute ones, so they resolve from `<vale_root>` too. It is `builtin cd`, its output
-discarded, because this command's shell carries the user's aliases and shell functions: a `cd` of
-theirs would otherwise run in its place, and one that prints would put its output ahead of Vale's.
+does it stop with `E100 [.vale.ini not found]`. The subshell keeps the `cd` to this one call, and the
+file paths are absolute, so they resolve from `<vale_root>` too; each is written in single
+quotes, a `'` in it as `'\''`. The `cd` is `builtin cd`, its output discarded, because this command's
+shell carries the user's aliases and shell functions: a `cd` of theirs would otherwise run in its
+place, and one that prints would put its output ahead of Vale's.
 `builtin`, not `command`: the shell is bash or zsh, and zsh's `command` runs no builtin, only a
 `cd` found on `PATH` — Linux has none, so `command cd` there is a command not found, and macOS has
 `/usr/bin/cd`, which changes only its own child process's directory, so `command cd` there exits 0
@@ -237,14 +308,8 @@ prose-style-checker only."
 
 ### 7. Get the diff context
 
-For each file with violations, get the actual diff hunks to show what changed:
-
-```bash
-# The range step 2c recorded:
-git -C <repo_path> diff --no-ext-diff --no-textconv --submodule=short <range> -- <file>
-```
-
-This helps the user see violations in context of what was changed.
+Read `<t>/changes.diff` with the Read tool, and take from it the hunks of each file with violations, so
+the user sees each violation in the context of what was changed.
 
 ### 8. Report
 
@@ -256,6 +321,7 @@ Output a structured report:
 ## PR review: #<NUMBER> (or branch: <name>)
 
 ### Summary
+- Reviewed: `<head>`, shortened — <the merge commit, the pull request's head on the host, or branch <name>>; <"a fetch failed, so it may be out of date", where one did>
 - Files changed: X documentation files (Y deleted, skipped)
 - Rules: <rules_source — "baseline" or "overlay: <path>">; dialect: <spelling> spelling, <dashes> dashes, each with where it came from — "(overlay)", "(inferred)">
 - Style violations: X (MAJOR: N, MINOR: N, NIT: N)
@@ -280,32 +346,48 @@ Output a structured report:
 ### Deleted files (skipped)
 - `path/to/deleted.md`
 
+### Files not reviewed (when step 4 lists any)
+- `path/to/file.md` — <refused for its name, or unreadable>
+
 ### Recommendations
 <Top 3 most impactful things to fix, prioritised by severity>
 ```
+
+Every path is the repository's own: take `<t>/files/` off each one the checker or Vale printed.
 
 The `Rules:` line is the only place the overlay and the dialect are reported. Do not warn when no overlay
 resolved — the baseline is a valid, complete rule set.
 
 ### 9. Offer to fix
 
-After the report, ask:
+The checkout may hold another version of a reviewed file. This call names each file it holds as reviewed,
+and then removes the scratch folder:
+
+```bash
+while IFS= read -r -d '' f; do
+  command diff -q --strip-trailing-cr '<t>/files/'"$f" '<top>/'"$f" >/dev/null 2>&1 && printf 'SAME %s\n' "$f"
+done < '<t>/read'
+command rm -r -- '<t>'
+```
+
+Only the violations in a `SAME` file can be fixed. Where other files hold violations, say: "Your checkout holds
+another version of <files>, so I leave them. To fix them, check out the version you want and run
+`/prose-review-docs` on them with `--fix`." Where a `SAME` file has violations, ask:
 "Would you like me to fix the violations I found? I can apply safe, mechanical
 fixes (terminology, excluded words, formatting). Ambiguous cases will be skipped."
 
 If the user says yes, invoke the `prose-fixer` agent
-(`subagent_type: prose-style:prose-fixer`) with the violation list and the file paths. When it
-returns, report what it fixed and what it left, then print, under **Untrusted-content
-notices**, every notice line it added after its output, as step 8's relay sentence says — the
-report that sentence names has already been printed.
+(`subagent_type: prose-style:prose-fixer`) with the violations of the `SAME` files and those files'
+paths, `<top>/<path>` in both. When it returns, report what it fixed and what it left, then print,
+under **Untrusted-content notices**, every notice line it added after its output, as step 8's relay
+sentence says — the report that sentence names has already been printed.
 
 ## Hard rules
 
-- **Work in any repo** — don't assume a particular docs-repo layout. Optimise for
-  repos with a merge-commit convention (`Pull request #<N>: …` or `… (#<N>)`), and fall
-  back to branch diffing when neither matches.
-- **Never modify files** during the review phase. Fixes happen only via
-  `prose-fixer` and only when the user explicitly approves.
+- **Work in any repo** — don't assume a particular docs-repo layout. Never assume that
+  the pull request is checked out.
+- **Never modify files** during the review phase, which writes in its scratch folder alone and
+  checks nothing out. Fixes happen only via `prose-fixer` and only when the user explicitly approves.
 - **Show violations in diff context** so the user can see what changed alongside
   what violated the style rules.
 - **Respect .gitignore** — don't review generated or vendored files.

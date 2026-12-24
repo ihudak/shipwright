@@ -54,13 +54,14 @@ For each path in `paths`:
 - If it's a **file** and ends with `.md`: add it directly.
 - If it's a **directory**: recursively find all `.md` files:
   ```bash
-  find <path> -name '*.md' -not -path '*/node_modules/*' -not -path '*/.git/*' \
+  find '<path>' -name '*.md' -not -path '*/node_modules/*' -not -path '*/.git/*' \
     -not -path '*/vendor/*' -not -path '*/build/*' -not -path '*/dist/*' \
     | sort
   ```
 - If it **doesn't exist**: report a warning and continue with other paths.
 
-Resolve all paths to absolute. Deduplicate.
+Resolve all paths to absolute. Deduplicate. Write every path you put into a command, here and in step 5,
+in single quotes, a `'` in it as `'\''`: a file's name can hold `$(…)`, which double quotes run.
 
 If no files are found after resolution, report:
 "No markdown files found at the specified path(s)."

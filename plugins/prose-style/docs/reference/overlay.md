@@ -13,7 +13,7 @@ The first of these that resolves is the overlay, and the search stops there — 
 | 3 | `$PROSE_STYLE_PATH` | the same |
 | 4 | *(none)* | always — the baseline alone is the rule set |
 
-`<repo-root>` is the repository the checked files belong to: the one a calling plugin names, where it checks a copy kept outside its repository, as `/release-notes` does with its draft; otherwise the repository holding the first file checked, then the working directory's, and, outside any repository, the deepest directory holding every checked file.
+`<repo-root>` is the repository the checked files belong to: the one the calling command names, where it checks a copy kept outside its repository, as `/prose-review-pr` does with a pull request's files and `/release-notes` with its draft; otherwise the repository holding the first file checked, then the working directory's, and, outside any repository, the deepest directory holding every checked file.
 
 **Every miss is a silent fall-through.** A missing `.prose-style/` directory, an unset `$PROSE_STYLE_PATH`, an unreadable path, a directory with no markdown in it — each falls through to the next order with no error, warning or question. The only report is the `Rules:` line in the review's summary. Nothing in this plugin fails because your style guide is not configured.
 
