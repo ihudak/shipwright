@@ -13,7 +13,7 @@ Not a writer — this agent plans; the main command writes.
 ## Inputs
 
 ```yaml
-folder_read:    <the YAML the orchestrator assembled by reading the PRD folder — the resolved folder, or the one above it where the address named an Epic folder — the PRD frontmatter and body, the Epic set, and the artifacts present, restricted to that Epic's folder where the dispatch says so; the orchestrator names its keys in the dispatch, since no schema file defines them>
+folder_read:    <the YAML the orchestrator assembled by reading the PRD folder — the resolved folder, or the one above it where the address named an Epic folder — the PRD frontmatter and body, the Epic set, and the artifacts present, restricted to that Epic's folder and the PRD's own prd.md where the dispatch says so; the orchestrator names its keys in the dispatch, since no schema file defines them>
 diff_summaries:         <array of diff-summarizer outputs; one entry per repo>
 write_targets:          <confirmed list from doc-location-finder + user; each has kind, section, path, rationale>
 screenshots:            [<array of user-provided absolute image paths; possibly empty>]
@@ -27,7 +27,7 @@ image_policy_resolution: <present only on the re-invocation /document Phase 5.7 
 image_placement:        <how /document Phase 5.6's The image placement settled an image's placement: {governs: true, policy: in-repo | object-store | cdn, …} where the repository's own profile records an images block that holds to its classes; {governs: true, refused: …} where it does not, and screenshots is then []; {governs: false} where no profile governs — the built-in profile, or one recording no images block>
 ```
 
-Refuse to run without `folder_read`, `write_targets`, and `repo_root`. **`folder_read` is assembled by the orchestrator** from the PRD folder — it is not an agent's return value, and no schema file defines it; the dispatch names its keys.
+Refuse to run without `folder_read`, `write_targets`, and `repo_root`. **`folder_read` is assembled by the orchestrator** from the PRD folder — it is not an agent's return value, and no schema file defines it; the dispatch names its keys. **Where it is restricted to one Epic, the PRD beside it is background**: a statement of the PRD's that is not about that Epic makes no topic and no claim.
 
 ## Process
 
