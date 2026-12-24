@@ -112,13 +112,19 @@ The loop is **capped at three review rounds**, counted from round 1 until the ca
 
 `choices: ["Keep going", "Accept the open findings (you'll be prompted for the reason)", "Stop"]`
 
-**Keep going** runs that round's fixer pass, then allows the three rounds after the round that asked — rounds 4 to 6 after round 3 — and asks again only where the last of them leaves a `BLOCKER` or `MAJOR` surviving, or sooner, where you keep a verdict triage no longer supports or a round a change needs has none left. **Accept the open findings** records the reason and each finding under `### Deferred items`, sets `clean_finish: false` and clears the gate. **Stop** stops. Where the question is asked because a round a change needs has none left, **Accept the open findings** accepts that change unreviewed, recorded under `### Deferred items`. A finding that makes an item's fix not small goes to the next section instead of the fixer.
+**Keep going** runs that round's fixer pass, then allows the three rounds after the round that asked — rounds 4 to 6 after round 3 — and asks again only where the last of them leaves a `BLOCKER` or `MAJOR` surviving, or sooner, where a finding needs you (below), where you keep a verdict triage no longer supports or a round a change needs has none left. **Accept the open findings** records the reason and each finding under `### Deferred items`, sets `clean_finish: false` and clears the gate. **Stop** stops. Where the question is asked because a round a change needs has none left, **Accept the open findings** accepts that change unreviewed, recorded under `### Deferred items`. A finding that makes an item's fix not small goes to the next section instead of the fixer.
+
+**A finding that needs you is put to you at once**, not after the third round. Where the fixer leaves a `BLOCKER` or `MAJOR` because its fix needs a decision, the run asks as soon as that pass ends, its other fixes made, one question per finding, with the fixer's reason:
+
+`choices: ["Keep going (you'll be prompted for the decision)", "Accept the open finding (you'll be prompted for the reason)", "Stop"]`
+
+**Keep going** hands your decision to the fixer, and the next round reviews what it did; a decision that would change what a document states, or go beyond the reported defect, sends the fix to `/implement` instead. **Accept the open finding** leaves that finding as it is, recorded with your reason under `### Deferred items`, so the pull request opens as a draft; no fixer takes it again, and the review goes on for the other findings. **Stop** stops. The run waits for your answer, and until then nothing more is reviewed or committed.
 
 Three more questions can come in this phase, each only where it applies:
 
 - **Apply what the review left open?** Before a fixer pass in a round that is not blocked, you are offered the nits, and the findings whose fix is only an edit, that the pass would not take: *Apply them* (recommended), or go on without them.
 - **What now, when triage leaves the review's verdict without support?** Where no finding survives triage, or a `BLOCK` keeps no blocker behind it, you settle it: **Proceed** goes on, **Keep the verdict** leads to the cap question above, and **Cancel** stops. The first review's question also offers **Re-review**.
-- **The brief or the finding?** Where a finding contradicts the fix brief you confirmed, you say which governs; where the finding does, the fixer is dispatched again to apply it.
+- **The brief or the finding?** Where a finding contradicts the fix brief you confirmed, you say which governs, at the same point: *The finding governs*, and the fixer applies it, or *The brief governs*, and the finding is recorded as accepted.
 
 ### Phase 7 — Tests
 

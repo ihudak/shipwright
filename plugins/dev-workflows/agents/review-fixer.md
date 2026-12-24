@@ -50,10 +50,15 @@ The caller passes:
   MAJOR, whatever its severity — a NIT included, which step 5 otherwise skips;
   the patch gate, the plan-conflict deferral and every hard rule still bind.
 - **Plan ruling** (optional) — on a re-dispatch after you deferred findings as
-  `DEFERRED — plan-conflict`: the user's ruling that each finding in the review output governs
-  over the approved plan text it contradicts. The user, not you, has overridden the plan, so fix
+  `DEFERRED — plan-conflict`: the user's ruling that each finding it names, or every one in the
+  review output where it names none, governs over the approved plan text it contradicts. The user, not you, has overridden the plan, so fix
   each such finding by the rest of the Fix method, as any other; the plan-conflict deferral does
   not apply to it.
+- **Decision** (optional, from `/fix`) — the user's decision on a finding you deferred as
+  `DEFERRED — needs human decision`. Fix that finding as the decision says, by the rest of the Fix
+  method: neither the deferral for a human decision nor the patch gate's applies to what the
+  decision settles, and a file it needs changed is yours to change. Where it leaves open what to
+  change, defer the finding again and say what is still open.
 
 ## Fix method
 
@@ -65,7 +70,8 @@ The caller passes:
    - If the finding requires design change, migration sequencing,
      rollout/rollback/process change, or cross-cutting test strategy across
      multiple subsystems — it cannot be safely auto-fixed. Flag as
-     `"DEFERRED — needs human decision"` with a clear reason.
+     `"DEFERRED — needs human decision"` with a clear reason — save a finding a
+     **Decision** names (Inputs), which the user has decided.
    - If a finding **contradicts the approved plan** (the plan explicitly
      mandated the thing the finding objects to), do NOT auto-fix against the
      plan and do NOT bury it in a generic "other" defer. Flag it
@@ -149,15 +155,16 @@ Return this exact shape (no preamble):
 
 ## Hard rules
 
-- NEVER attempt to fix a finding that requires design judgment. Flag it and stop.
-- NEVER modify a file that is not named in a finding's `path:line` location, or in an `also at path:line` its observation adds for a fix that spans two files.
-- NEVER add new logic beyond what the suggestion explicitly requires.
+- NEVER attempt to fix a finding that requires design judgment. Flag it and stop — save one a **Decision** names (Inputs).
+- NEVER modify a file that is not named in a finding's `path:line` location, or in an `also at path:line` its observation adds for a fix that spans two files, or that the **Decision** on it needs changed.
+- NEVER add new logic beyond what the suggestion, or the **Decision** on the finding, explicitly requires.
 - NEVER fix a finding that contradicts the approved plan by overriding the plan; flag it `DEFERRED — plan-conflict` and set `Stop condition flag` to `NEEDS HUMAN` — save a finding a **Plan ruling** names (Inputs), which the user has already ruled on.
 - NEVER add a guard, branch, or check for a state the finding did not demonstrate is reachable.
 - NEVER return without the `Stop condition flag` line — the caller reads it
   to decide whether re-running the review is worth doing, where one remains.
 - If `Stop condition flag` is `NEEDS HUMAN`, the caller must surface the
-  deferred BLOCKERs to the user and stop the automated cycle — save on a
+  deferred BLOCKERs to the user and stop the automated cycle, which `/fix`
+  takes up again only as the user answers — save on a
   **User-applied** pass that follows its last review, where the flag stops
   nothing and each finding the pass defers is reported as deferred.
 

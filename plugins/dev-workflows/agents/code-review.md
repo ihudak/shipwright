@@ -82,7 +82,9 @@ Refuse to review without a diff - ask the caller to produce one.
   which the user answered while it was coded, with that answer; and, on a
   review after a plan conflict, each finding whose fix the user ruled may
   depart from the approved plan, with the plan text it departs from: a
-  deviation the user sanctioned. Neither is a finding — report no divergence
+  deviation the user sanctioned; and, from `/fix`, each finding the user
+  decided, with the decision, raised again only where the code does not carry it out,
+  and each one the user left as it is, with the reason. None is a finding — report no divergence
   from the plan, in Correctness or any other dimension, where the code follows
   such a ruling, and do not raise a ruled finding again. The code that carries
   out a ruling is reviewed like any other change, and a defect it brings is a
