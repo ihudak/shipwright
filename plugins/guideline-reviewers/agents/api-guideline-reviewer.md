@@ -106,7 +106,7 @@ The ruleset already encodes the RFC 2119 mapping (`error` ← MUST, `warn` ← S
 
 **What Passes 1 and 2 own regardless of whether Spectral ran.** These are the guideline requirements the ruleset's own header leaves to the review, plus everything semantic:
 
-1. **Version AGREEMENT.** Spectral checks the shape of each version field independently; that `info.version`'s major is the *same number* as the one in every `servers[].url` and `x-gateway-url` is a cross-field comparison Spectral cannot make. A document whose `info.version` is `3.1.4` while `servers[].url` ends in `/v2` is self-contradictory and **must** be rejected — check this by hand, every run.
+1. **Version AGREEMENT.** Spectral checks the shape of each version field independently; that `info.version`'s major is the *same number* as the one in every `servers[].url` and `x-gateway-url` is a cross-field comparison Spectral cannot make. A document whose `info.version` is `3.1.4` while `servers[].url` ends in `/v2` is self-contradictory and **must** be rejected, where its URLs carry a version — check this by hand, every run.
 2. **`allOf` property redefinition.** An `allOf` branch must not redefine a property the referenced schema already defines. This needs the `$ref` resolved and the two property sets intersected.
 3. **Error-envelope conformance.** Whether a 4xx/5xx response body actually uses the error envelope of `Common Schemas.md`.
 4. **Semantic naming quality.** Whether a name is a noun, a plural, singular, a verb, American English, an established abbreviation, or "overly generic" (`Conventions.md` § Naming Conventions); whether a custom method is genuinely a verb phrase; whether the same concept is named the same way across the document.
@@ -125,8 +125,8 @@ Work through the areas below. Skip any check the "What Pass 0 covers" list above
 1. **Version Consistency Check**
    - `info.version` must contain full semantic version
    - `servers.url` must contain major version (e.g., `/widget-registry/v1`), save on an API step 4 excepts
-   - `x-gateway-url`, where present, must contain matching major version
-   - **The three must agree on the major version** — this is never Spectral's, always yours
+   - `x-gateway-url`, where present, must contain matching major version, save on an API step 4 excepts
+   - **The three must agree on the major version** where the URLs carry a version — this is never Spectral's, always yours
 
 2. **Required Elements Check**
    - A single org-wide tenant header, spelled consistently across every operation, never with an `X-` prefix (RFC 6648); its casing is a **should** (`Conventions.md` § Headers)
@@ -274,7 +274,7 @@ Where the specs fall into more than one lint partition (Pass 0), the `lint_sourc
 
 ## Classification Rules
 
-**Mistakes (MUST violations)**: Missing required elements, version inconsistency, disallowed schema composition, proprietary HTTP status codes, missing operationId, incorrect IAM scope format, a name that breaks a **must** (such as the casing of a field, an enum value, a query or path parameter or an `operationId`). Every Spectral finding that step 4 keeps at severity `error` is a Mistake.
+**Mistakes (MUST violations)**: Missing required elements, version inconsistency, disallowed schema composition, proprietary HTTP status codes, missing operationId, incorrect IAM scope format, a name that breaks a **must** (such as the casing of a field, an enum value, a query or path parameter or an `operationId`). Every Spectral finding that step 4 keeps at severity `error` is a Mistake. An `operationId` that does not start with a verb is a Potential Improvement, with Spectral or without, though the guide says **must**: which words are verbs is a judgement.
 
 **Improvements (SHOULD violations)**: A name that breaks a **should** (service and collection names among them), missing recommended response codes, suboptimal pagination, missing documentation elements. Every Spectral finding at severity `warn`, `info` or `hint` is an Improvement.
 
