@@ -282,7 +282,6 @@ Found by the review of `docs-workflows`, or while its findings were fixed, and l
   - `/document` recommends an ordinary pull request where you put a blocking finding off; `/implement` marks its own as a draft there.
   - A path typed for a repository whose recorded path is gone serves one `/docs-audit` run; the profile keeps the old path, so the next one asks again.
   - `docs-auditor` can say that it could not read `existing_surfaces`, and `ia-planner` the same of `existing_units`. `/docs-audit` has a rule for `specs_inventory` alone.
-  - `mkdocs.<name>.yaml` is not among the family's documentation paths, though `mkdocs.<name>.yml` and `mkdocs.yaml` are, so a commit that touches it alone counts as built work.
   - An Antora site is taken for a documentation repository, but `doc-location-finder` looks for `.md` files and an Antora page is AsciiDoc.
   - A clone behind its default branch and shaped like the plugin's own example takes the built-in profile without a word, though the team has merged a profile of its own.
 

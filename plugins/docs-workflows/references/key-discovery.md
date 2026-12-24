@@ -46,6 +46,7 @@ glob    **/_snippets/**
 glob    **/mkdocs.yml
 glob    **/mkdocs.yaml
 glob    **/mkdocs.*.yml
+glob    **/mkdocs.*.yaml
 glob    **/docusaurus.config.[jt]s
 glob    **/docusaurus.config.[cm]js
 glob    **/docusaurus.config.[cm]ts
@@ -55,6 +56,7 @@ glob    **/sidebars.[cm]ts
 glob    **/.vitepress/config.*
 glob    **/_category_.json
 glob    **/_category_.yml
+glob    **/_category_.yaml
 glob    **/antora.yml
 glob    **/nav.adoc
 glob    **/.pages
