@@ -251,7 +251,7 @@ hold it `open`, and close its question, so its round can close: what waits is th
 is a later round — and, for one written `conditional_on`, also `/brd-reconcile`'s propagation sweep,
 which reaches it by that field when the prerequisite's decision moves; that sweep's citation pass
 also reaches a held record of either kind that names an id its reconciliation changed. The round comes once the
-prerequisite has shipped, or its customer has dropped or put off what it would have built, which the
+prerequisite has shipped, or its customer or your own team has dropped or put off what it would have built, which the
 route sees as a `/prd-ground` pass whose successor
 findings no longer carry `will-change`: every such pass supersedes the findings it re-grounds, but
 keeps `will-change` on a successor until the prerequisite ships. Then a new `/brd-interview` round is

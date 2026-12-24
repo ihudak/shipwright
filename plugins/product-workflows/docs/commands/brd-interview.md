@@ -775,7 +775,7 @@ option is picked.
   by that field when the prerequisite's decision moves and may revert or reopen it in place; that
   sweep's citation pass also reaches a held record of either kind that names an id its
   reconciliation changed. The
-  round comes once the prerequisite has shipped, or its customer has dropped or put off what it would have
+  round comes once the prerequisite has shipped, or its customer or your own team has dropped or put off what it would have
   built, which the route observes as a successor finding
   no longer `will-change`: a [`/prd-ground --rebaseline`](prd-ground.md) pass supersedes every
   finding it re-grounds, shipped or not, and keeps `will-change` on a successor until the naming

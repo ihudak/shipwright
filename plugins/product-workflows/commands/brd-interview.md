@@ -1738,7 +1738,7 @@ that as a test that did not pass.
   prerequisite ships re-grounds the second as `will-change` again — the ground as it stood, which
   confirms. The pass after it ships writes that successor `current`, a horizon the finding did not
   carry, so the record is reopened then: the move from `will-change` to `current` is the
-  prerequisite's shipping, or its customer's dropping what it would have built, and the premise the record was decided on has changed. **The test is the
+  prerequisite's shipping, or its customer's or the delivery side's dropping what it would have built, and the premise the record was decided on has changed. **The test is the
   same for a `[VD#n]` and a `[CD#n]`**, and
   it reads the grounding files alone: `prior_verdict` is the verdict the finding carried when it was
   superseded, which the superseding run writes into the block (`workflows-core:grounding-format` §2),

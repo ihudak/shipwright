@@ -1509,6 +1509,14 @@ the list holds it, say so and leave it for the operator to remove by hand):
      prerequisite's default state — grounding is what tells the operator when a decision is about
      to move the ground it is standing on, so it is stated even when obvious.
 
+   **Where one is frozen, read too what says that the delivery side has since left its requirement
+   unbuilt**, each as landed and with no `Landed copy:` line: the prerequisite's `brd-link.md`, for the
+   `[BR#n]`s its `claims:` names, and the `coverage-ledger.md` of the parent folder above it, for the
+   disposition of each it does not. A parent walked again after a revised document can reject or put off a
+   requirement this prerequisite had decided on, and that prerequisite's own ledger and register keep
+   what they held (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2, the third route).
+   One that cannot be read says nothing, and Phase 6 goes by the register alone.
+
 No declared prerequisite but this slice's own key, or none at all → `prerequisites: none declared`. Hold this block, and each
 prerequisite's report above, for the final report; Phase 6 also uses it to decide which findings get
 `horizon: will-change`, and Phase 10 to decide whether its offer names deciding a prerequisite
@@ -2584,7 +2592,9 @@ nothing**, since nothing is built from it; what the same decision keeps or choos
 as any other. **Nor does another decision taken only on what they dropped or put off**: one taken on at least
 one requirement, by the headings, in that prerequisite's round records, of the question it answers and of
 each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
-`[CD#n]` of that register drops or puts off by its `statement` — save a `[CD#n]` that still reads `decided` beside a drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and save a `[VD#n]` decided again since, a `Reopened` paragraph of it naming that `[CD#n]`. Each of those is judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
+`[CD#n]` of that register drops or puts off by its `statement`, or the delivery side has left unbuilt — the
+prerequisite's `claims:` no longer names it, and the parent's ledger reads its row `rejected` or
+`deferred-to` (Phase 4 step 3) — save a `[CD#n]` that still reads `decided` beside a drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and save a `[VD#n]` decided again since, a `Reopened` paragraph of it naming that `[CD#n]`. Each of those is judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is
@@ -2606,7 +2616,8 @@ change which findings Phase 7 verifies, and under which numbers (`workflows-core
 The record is `scratch/phase6.json`, named by fact `phase6` as a path relative to the run folder:
 one JSON object holding `generation`, a whole number counted from 1, `decisions` — for each prerequisite with a frozen decision, by key, every
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
-`interview/` (the round records that tell a torn write, Phase 4 step 3), each by its path relative
+`interview/` (the round records that tell a torn write, Phase 4 step 3), and the two that step reads for
+what is left unbuilt, each by its path relative
 to `$SPECS_PATH` and its blob — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>" 2>/dev/null`,
 the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- "<its path>"` — each file's name
 under `interview/` held first to `workflows-core:addressing` §2's class, checked as text for a `'`,
@@ -2667,7 +2678,7 @@ frozen yet, or one this run had nothing to declare against — because "every fi
 A finding already carrying `horizon: will-change` from an earlier run keeps it
 unless the naming decision itself has since shipped (superseded by a later finding, per §3), or was
 taken, whatever its `status` reads now, only on what the prerequisite's customer has since dropped or
-put off (above): nothing will be built from it, so the finding is judged again against the other frozen
+put off, or its delivery side left unbuilt (above): nothing will be built from it, so the finding is judged again against the other frozen
 decisions, and moves to `current` where none of them determines it.
 `will-change` findings are never silently reverted to `current`: the Final report names each one moved.
 
