@@ -48,7 +48,10 @@ Phase 6.5 does NOT re-run the prose linter — that is Phase 6.4's `docs-style-c
 The **dev-server boot becomes the build proof** — a server that boots and serves HTTP 200s proves
 that what its build compiles compiled — in two cases, and only there. One is a repo that genuinely
 declares **no** build command at any of the three levels — no `builds[]`, no
-`commands.per_space.<space>.build`, no `commands.build` — where every server §2 boots stands in.
+`commands.per_space.<space>.build`, no `commands.build` — where every server §2 boots stands in. Where
+such a repo records no dev server either for the spaces of the verification set, nothing can be built
+or booted: `build_check` is `NOT_APPLICABLE`, no question is asked, no smoke check is offered, and
+§5's table is what the run leaves.
 The other is a build that will not run for an environmental reason — its tool missing, a missing
 `.docstack` shim — while the tools its boot needs are present: the smoke check's own, which §2's
 tool check names (`bash`, `curl`, and off Linux `ps`), and the tool of the command of one of **that
