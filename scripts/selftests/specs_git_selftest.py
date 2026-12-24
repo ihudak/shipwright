@@ -1068,8 +1068,10 @@ def selftest(groups=None):
         helper = os.path.join(tmp, "redact-helper")
         os.makedirs(helper)
         with open(os.path.join(helper, "git-remote-fake"), "w", encoding="utf-8") as fh:
-            fh.write("#!/bin/sh\nprintf \"fatal: unable to access '%s/': The requested URL returned error: 403\\n\" "
-                     "\"$2\" >&2\nexit 128\n")
+            # it logs its message as git's own helper does, or it would be another program's and not shown at all
+            fh.write("#!/bin/sh\nsaid=\"unable to access '$2/': The requested URL returned error: 403\"\n"
+                     "printf '{\"event\":\"error\",\"sid\":\"h\",\"msg\":\"%s\",\"fmt\":\"\"}\\n' \"$said\" >> \"$GIT_TRACE2_EVENT\"\n"
+                     "printf 'fatal: %s\\n' \"$said\" >&2\nexit 128\n")
         os.chmod(os.path.join(helper, "git-remote-fake"), 0o755)
         r = new_repo(tmp, "redact-pull")
         r.git("remote", "add", "origin", "fake::https://alice:pa'ss@git.example.com/org/specs.git")
@@ -32892,7 +32894,7 @@ exit 3
                     os.unlink(os.path.join(logs, "began"))
                     with contextlib.suppress(OSError):
                         os.unlink(os.path.join(r.path, ".git", "index.lock"))
-                    check((len(left) == 1) == (sent == signal.SIGKILL) and (code == -sent or call == "git_bounded"), "leak_log_signal: %s, %s: %r, exit %r" % (call, sent, left, code))
+                    check(len(left) == (sent == signal.SIGKILL) and (code == -sent or call == "git_bounded"), "leak_log_signal: %s, %s: %r, exit %r" % (call, sent, left, code))
             r.git("config", "--unset", "filter.up.clean")
             kept = ["session-branch-log-%d-alive" % os.getpid(), "session-branch-x", "session-branch-log-0-x"]
             for name in kept:
