@@ -1016,7 +1016,7 @@ No option is marked `(Recommended)`, and the question's own text says so: whethe
 Then take one answer at a time:
 
 1. **The question.** Ask in plain text which question the contract document answers, by its `<round>/<position>` — or `done` where there are no more, which ends the walk as step 5's *That is all* does, or `cancel`, which aborts it (*Aborting the walk*, below). Resolve the answer against the admitted addresses less those this walk has confirmed, and nothing else: one naming none is answered with the test the question fails, or that no such question is held, and asked again — never read as the nearest one. Where the address is a contract answer to correct, say so, and show the record it would replace.
-2. **Where the answer came from.** Show the question as the question set holds it — its text, the options listed under it, and its `- **Findings:**`, `- **Altitude:**` and any `- **Requirement defect:**` line — and ask in plain text for the four things §10 names: the document (its title, and a path under `$SPECS_PATH` where it sits in the specs tree), its version or date, the place in it, and the passage, verbatim. Run §10's checks on them, and ask again for what fails. One of them asks a question of its own: of a passage under §10's minimum — six words, or twelve characters where it holds no whitespace — ask in plain text whether it is a whole row, cell or clause of the document; `yes` admits it, and the show-back says so, and any other answer but `cancel` (*Aborting the walk*, below) asks for the passage again.
+2. **Where the answer came from.** Show the question as the question set holds it — its text, the options listed under it, its `- **Findings:**` and `- **Altitude:**` lines and every `- **Requirement defect:**` line it has — and ask in plain text for the four things §10 names: the document (its title, and a path under `$SPECS_PATH` where it sits in the specs tree), its version or date, the place in it, and the passage, verbatim. Run §10's checks on them, and ask again for what fails. One of them asks a question of its own: of a passage under §10's minimum — six words, or twelve characters where it holds no whitespace — ask in plain text whether it is a whole row, cell or clause of the document; `yes` admits it, and the show-back says so, and any other answer but `cancel` (*Aborting the walk*, below) asks for the passage again.
 3. **The option.** Ask in plain text which of the listed options the passage chooses — by its position in the list or its text, `yes` or `no` where none is listed — or *outside the options*. Normalise the answer onto one of those, or ask again; it never becomes a value of its own.
 4. **Show it back, and confirm.** A correction whose `chosen`, passage and `contract_source` are the replaced record's own corrects nothing: say so, and return to step 2. Test the will-change rule on it first, as *Freeze the customer decisions* will (`decision-register-format.md` §6), then show the record as it will be written — the question by its address; the document, version or date, place and passage, and the `contract_source` it makes; whether the passage was checked against the file — that it occurs there, whitespace and quote marks normalised, and nothing more — and why not where it was not; where the passage is under §10's minimum, that the operator confirmed it a whole row, cell or clause; the `options_considered` and the `chosen` it will be frozen with; the `statement` as it would be registered, one sentence this run words from the question and that `chosen`; the `evidence`, `defects`, `settles`, `altitude` and `round` it copies; the `status` it takes and any `conditional_on` the will-change rule writes; on a correction, the record it replaces; and that it is frozen `taken: contract` and closes the question *answered by the customer* — then put:
 
@@ -2157,8 +2157,8 @@ candidate*, *Completing an `open` record*): that record already holds a `chosen`
 so the candidate is a new answer and mints a new `[CD#n]`, which step 3 below sets against the
 earlier one. Where the held entry it answers gained a `- **Requirement defect:**` line after that
 record was frozen (`/product-workflows:brd-interview`, *One question per row* or *Hold every
-`[C]`*), the record's `settles` is written from that line in the same step — copied, as the
-`settles` row below copies it, never inferred. **A candidate answering an entry whose `- **Re-puts:**` line names a record
+`[C]`*), the record's `settles` is written again in the same step from every such line of the entry,
+the ones it held before among them — copied, as the `settles` row below copies them, never inferred. **A candidate answering an entry whose `- **Re-puts:**` line names a record
 whose live record (*Confirm every candidate*) reads `status: reopened` —
 read as the register stood before this phase wrote anything (step 3) — mints nothing either** (`/product-workflows:brd-interview`, *A decision the re-grounding moved* and *A decision reopened elsewhere*): it
 re-decides that record in place, under `decision-register-format.md` §4's per-field rules, as step
@@ -2463,7 +2463,7 @@ Then, in the same phase and from the same confirmed set:
      record written `decided`; the customer's reason, quoted, is appended to `argumentation`
      beneath the `Reopened` paragraph and never over it; `round` becomes the round of the question
      it answers; `consumed_by` returns to `none`; `id`, `altitude` and `settles` stand
-     (`decision-register-format.md` §4). The defect its `settles` names keeps the resolution Phase 8
+     (`decision-register-format.md` §4). Each defect its `settles` names keeps the resolution Phase 8
      wrote when the record was first written `decided` — frozen so, or completed from `open` — and
      *Resolve the defects the review settled* writes none over it, save a withdrawal it puts back
      where the record, re-decided, no longer withdraws the requirement (its *Put back a withdrawal
@@ -2783,9 +2783,9 @@ where the `[CD#n]` drops the requirement the defect was raised against, obligati
 sketch"* ends for an obligation only an image stated, and a row dropped while its obligation
 survives in another is not this case (below); `customer-amended <SLICE-KEY> <date>` where the review
 supplied corrected text for it; otherwise `resolved-by: <SLICE-KEY>/[CD#n]`. **A `[CD#n]` frozen
-`open` resolves nothing**, and its defect stays open with it: one open for want of its reason keeps
-its question held for the customer and its defect travels with that question (*Freeze the customer
-decisions*, step 1), and one the will-change rule held open resolves its defect no sooner than the
+`open` resolves nothing**, and every defect it settles stays open with it: one open for want of its reason keeps
+its question held for the customer and its defects travel with that question (*Freeze the customer
+decisions*, step 1), and one the will-change rule held open resolves its defects no sooner than the
 sequence that closes the record — an answer not yet usable downstream settles nothing downstream.
 
 **A withdrawal no answer still stands on is put back.** Where a record this run froze supersedes (*Freeze the customer decisions* step 3) the record whose answer withdrew a requirement — a correction of a contract answer that misread it (`decision-register-format.md` §10, *A correction undoes what the misread answer wrote, where it can*), or a later review's answer to the question that record closed — and does not withdraw that requirement itself, or where that record has since been re-decided in place, reverted or withdrawn, what the withdrawal wrote is put back once no answer it rested on still stands: the row an earlier run of the *Update the coverage ledger* phase moved to `rejected: [DEF#n]` or `rejected: <SLICE-KEY>/[CD#n]` for it, first, and then each defect raised on the requirement that an earlier run of this phase resolved `withdrawn` for it — *Put back a withdrawal no answer still stands on* (below) says how, and what it names for a person where it cannot. Where this run's record withdraws the requirement too, it stays withdrawn and nothing is named. The next paragraph, on a row the delivery side rejected, does not reach this case.
@@ -2986,7 +2986,7 @@ dispositions outvote a round's last `Status:` line (`decision-register-format.md
 `/product-workflows:brd-interview` never raises a defect a question has asked, and
 `/product-workflows:brd-package` renders held entries alone. **An entry whose last state names a
 record** — `answered by the customer — [CD#n]` — **is never held again**: *Put back a withdrawal no
-answer still stands on* resolves its defect where a `decided` record settles it, and names it for a
+answer still stands on* resolves each defect put back where a `decided` record settles it, and names it for a
 person where none does and the entry's live record reads `withdrawn`. An entry a sibling slice's
 question set holds is that slice's to hold again, and that section names the run that does it.
 
@@ -4283,7 +4283,7 @@ changed, why, which ids, and what still needs a human:
   be made, with why; then every `[SR#n]` answer carried `unmatched` because the package the
   review answers could not be determined (*Ingest the review*), with the customer's words; every
   record the *Resolve the defects the review settled* phase sent here — one whose `settles` names a
-  defect already resolved outside its own chain, with the resolution it found; one whose defect this
+  defect already resolved outside its own chain, with the resolution it found; one whose `settles` names a defect this
   run withdrew on another answer; one that lost on target order, naming the record that
   decided the defect in its place; corrected text the review supplied for a requirement this run
   withdrew, with the customer's words; and each held entry with a record of its own whose requirement
