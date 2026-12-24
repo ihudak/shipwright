@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.150.0] — 2026-12-24
+
+Known defects, batch K9. Install with `product-workflows` 3.113.1, `dev-workflows` 4.81.1 and `docs-workflows` 1.63.5; nothing breaks where one side lags. None of it has been run live.
+
+### Security
+
+- **No stop tells you to commit a file your repository ignores, save the document it is about.** Where a merge, a switch or a pull would write over an ignored file of yours, the stop named `git add -f` and a commit for it, at every path the other branch holds. A branch that holds a `.env` or a key file could so have you commit your own, and the handoff then pushed it. Now the stop names the file and the rule that hides it, says to commit it nowhere, and gives a command that moves it into a new folder in your home folder. The branch check and the line on a folder that stands elsewhere (`locate`) printed it since 1.115.0, and the stop on files a switch would not carry since 1.141.0, which offered `git stash push -a` too. **If you followed such a line, look in the branch it was on for a file that should not be there, and change any secret it holds.** The document a gate checks keeps its commit, since your command names it, not another branch.
+
+### Changed
+
+- **Where several branches hold a PRD you are looking for, the stop names the PRD's own branch**, one under `prd/`, before a newer one that was cut from it, whose merge would land its architecture decision with the PRD. Where two branches are equally good, the line names both.
+
+### Fixed
+
+- **No switch and no replay a run makes moves a submodule**, though you set `submodule.recurse`: git writes over an ignored file inside one. One line at the end of the call names each submodule left behind, with the command that brings it up. A pull has left them alone since 1.147.0. A switch you run yourself, a printed one too, does what your own setting says.
+- **A stop that names a merge says which ignored files the merge would write over, at every path it brings.** Three stops of the handoff gate looked at the checked document alone, and the line on a push `origin` rejected at none.
+- **The notice on uncommitted files no longer commits half of a submodule's move.** Where you moved or added one by hand, its command took `.gitmodules` and the old path and left the new path. Both now stay for you to commit, and `git status` shows them together.
+- **A tag or a local branch named `origin/<default branch>` no longer takes the place of `origin`'s own.** A start then gives its `default_ref` in full, and the scripts cut a branch from `origin`'s by its full name. In every other clone nothing changes.
+- The free name a stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
+- **A session file that a run commits by hand is named at its end**, in session-branch mode, where the script runs that end and said that there was nothing to commit.
+- `adr-drafter` says what becomes of a link or an `[AD#n]` inside a team Rule it copies into an organisation ADR: the link's words alone, and in place of the number what that decision requires, or a gap for the architect to fill where the number can mean another ARD's decision.
+
 ## [1.149.0] — 2026-12-24
 
 With `product-workflows` 3.113.0 and `dev-workflows` 4.81.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.

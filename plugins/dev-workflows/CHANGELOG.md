@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.81.1] — 2026-12-24
+
+Known defects, batch K9, with `workflows-core` 1.150.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- `/conformance`: the free name its stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
+
 ## [4.81.0] — 2026-12-24
 
 Install with `workflows-core` 1.149.0 and `product-workflows` 3.113.0. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.

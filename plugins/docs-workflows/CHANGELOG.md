@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.63.5] — 2026-12-24
+
+Known defects, batch K9, with `workflows-core` 1.150.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- On a read-only mount of the specs repository, a tag or a local branch named `origin/<default branch>` no longer takes the place of `origin`'s own: a run then reads the default branch by its full name, as a start does (`backlog-run.md` §8).
+
 ## [1.63.4] — 2026-12-24
 
 Documentation only. Needs nothing from the other plugins' releases.
