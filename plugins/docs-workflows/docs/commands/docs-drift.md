@@ -137,7 +137,7 @@ Read the sentence and the change side by side.
 
 **A page you marked no longer counts as published.** Set its unit to `published` again once the corrected page is live. The coverage figures in the backlog change, both times, only at the next [`/docs-audit --refresh`](docs-audit.md).
 
-For a page that was not compared, or not read, the report says why. Where you can cure that, do, and run the command on that unit again: run the command the line gives, make the clone that was not found, correct the path or the entry, set `$SPECS_PATH`, or, for a specs repository that is misplaced or blocked, do what the run's notice says. Where you cannot, as with a change too large to read, read the page against its sources yourself, and set the `ref` to the commit you read them at; where the last lines give none for that repository, `git rev-parse origin/<branch>` in its clone prints it.
+For a page that was not compared, or not read, the report says why. Where you can cure that, do, and run the command on that unit again: run the command the line gives, make the clone that was not found, correct the path or the entry, set `$SPECS_PATH`, or, for a specs repository that is misplaced or blocked, do what the run's notice says. Where you cannot, as with a change too large to read, read the page against its sources yourself, and set the `ref` to the commit you read them at; where the last lines give none for that repository, `git rev-parse origin/<branch>` in its clone prints it, or, for a clone the report shows as `no origin: its local branch`, `git rev-parse refs/heads/<branch>`.
 
 ## Limits
 
