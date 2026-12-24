@@ -17,11 +17,11 @@ The argument after the key is classified into one of **two** source forms (Phase
 - **An existing `.md` or `.markdown` path** — a note, a saved community post the operator downloaded, a Product Requirements Document handed over as prior art, or a previously-written `idea.md` handed back for re-refinement. Its links are **walked in full** — asking you first where the walk goes past two levels of pages, twelve pages or six images — and the images it links are **transcribed** — see [What it reads](#what-it-reads). What kind of markdown it is, the reader works out from the file itself: a community post is read for its demand signals (upvotes, duplicate reports, the shape of the complaint), and a document carrying `kind: prd` becomes the brief's `## Prior art`. Nothing fetches a URL.
 - **Anything else — an inline prompt.** The argument text itself becomes the raw idea.
 
-There is no third classification and no tracker-export source form. An argument that looks like a path — it starts with `@`, or it holds no space and either contains a `/` or ends in a file extension — but names no `.md` or `.markdown` file, because nothing is there or because it is a PDF, say, is put back to you rather than ingested as prose. Prose with a slash in it, *Support CI/CD pipelines*, is a prompt.
+There is no third classification and no tracker-export source form. An argument that looks like a path but names no `.md` or `.markdown` file, because nothing is there or because it is a PDF, say, is put back to you rather than ingested as prose. It looks like one where it starts with `@`, `/`, `~/`, `./` or `../`, names a file, ends in `.md` or `.markdown`, holds a `/` and ends in another file extension, or holds no space and either contains a `/` or ends in one. Prose with a slash in it, *Support CI/CD pipelines*, is a prompt.
 
 **The key may be given as an `@<path>` instead.** An `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address, not the source: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. Every bare token is then the prompt, save the first bare token, where it is the first and names the same key, which is dropped as the same address typed twice; a key inside the text stays text. Any other `@` token is the source file.
 
-With no source after the key and its flags — or only an unfilled placeholder such as `<idea>` — the run asks you for the idea before it classifies the source, rather than grilling the placeholder.
+With no source after the key and its flags — or only an unfilled placeholder such as `<idea>` — the run asks you for the idea before it classifies the source, rather than grilling the placeholder. Where you refine a brief the folder already holds, it asks for none: the brief is the idea, and the run goes to its open questions.
 
 Four flags: `--deep` switches the grill from bounded (≤10 questions) to relentless (runs to convergence, no cap); `--ground-code` adds an optional code-grounding pass; `--no-docs` turns documentation grounding off; `--docs <path>` points documentation grounding at a specific docs root instead of the resolved default.
 
@@ -101,11 +101,12 @@ through a folder that is one, is copied nowhere and reported.
 - **Names never collide silently.** A second file with the same basename becomes `notes_01.md`, a
   third `notes_02.md`, and a suffix is never appended to a suffix. A copy whose content is already
   there byte-for-byte is reused rather than duplicated, so a re-run does not grow the folder.
-- **An edited file refreshes its own copy, never another file's.** Edit your note and re-run, and its
-  copy is **refreshed in place**. So is the copy of an edited page or image it links, as long as the
-  brief has had that one source and only one file of that name. Otherwise nothing tells whose copy it
-  is, so the new text lands beside it under the next number, and the report names the older copy as
-  possibly stale.
+- **An edited file refreshes its own copy.** Edit your note and re-run, and its copy is **refreshed in
+  place**. So is the copy of an edited page or image, as long as the brief has had that one source, the
+  same link still leads to it, and it is the only file of that name. A copy that two files share is never
+  refreshed. Otherwise nothing tells whose copy it is, so the new text lands beside it under the next
+  number, and the report names the older copy as possibly stale. The same relative path given from
+  another folder looks the same as an edit, so the report names the file each refreshed copy now holds.
 - **A repointed link comes out as standard markdown, never a wikilink.** The specs repo is browsed on a
   forge and in editors, where `[[wikilink]]` is literal text that resolves to nothing — so a link
   repointed into the repo but left in wikilink syntax still would not open anywhere the record is
@@ -214,11 +215,11 @@ Here the run walks every link that note makes, has each linked image transcribed
 
 ## What it offers next
 
-Phase 5 names the next step and never runs it for you. What it names depends on the brief's `status`, and on whether the folder already holds a `prd.md`: where it does, each `/create-prd` below is [`/update-prd`](update-prd.md) instead, which revises that PRD and takes in the brief as the default branch holds it, or as a note where you name its path. Where you gave the run an `@<path>` address, each command carries that in place of `<KEY>`.
+Phase 5 names the next step and never runs it for you. What it names depends on the brief's `status`, and on whether the folder already holds a `prd.md`: where it does, each `/create-prd` below is [`/update-prd`](update-prd.md) instead, which revises that PRD, takes in the brief as the default branch holds it, or as a note where you name its path, and stops on nothing: before the merge it reads the earlier brief, or none. Where the folder holds its PRD under its old file name, `<KEY>_<slug>.md`, the offer is the rename to `prd.md`, then `/update-prd`. Where you gave the run an `@<path>` address, each command carries that in place of `<KEY>`.
 
 - **A refined brief** → it first offers the handoff (branch, commit, push, pull request), then, whichever answer you give, recommends [`/create-prd <KEY>`](create-prd.md), which finds `idea.md` in the same folder. The offer says what has to reach the specs repo's default branch first, worded for how the handoff ended: while the pull request is open, `/create-prd <KEY>` stops on it.
 - **A refined brief whose handoff you declined, or whose gate, commit or branch switch failed** → it also offers `/create-prd <KEY> @<path to idea.md>`, which reads the brief where it sits and waits for nothing.
-- **A draft brief** (any open `[NEEDS CLARIFICATION]` marker) → no handoff and no question, but it still names two steps: `/idea <KEY> <the same source>` (recommended), which puts the open markers to you first, one at a time, or, only to author the PRD from the draft as it stands, `/create-prd <KEY> @<path to idea.md>`. Neither waits on a merge, since nothing was handed off.
+- **A draft brief** (any open `[NEEDS CLARIFICATION]` marker) → no handoff and no question, but it still names two steps: `/idea <KEY> <the same source>` (recommended; you may leave the source out), which puts the open markers to you first, one at a time, or, only to author the PRD from the draft as it stands, `/create-prd <KEY> @<path to idea.md>`. Neither waits on a merge, since nothing was handed off.
 
 ## See also
 

@@ -16,7 +16,7 @@ slug: <candidate-kebab-slug>
 sources:
   - provenance: prd | markdown | community-post | prompt
     ref: <path>                                        # the source file's path as the run was given it; absent on a prompt entry
-    vendored: <PRD-folder-relative path of the copy>   # present IFF this source was vendored
+    vendored: <PRD-folder-relative path of the copy>   # present IFF this source was copied, or a copy with its bytes re-used
 created: <YYYY-MM-DD>
 status: draft | refined        # refined IFF zero open [NEEDS CLARIFICATION] remain
 ---
@@ -44,9 +44,9 @@ the entry as it stands.
 
 **`ref` is never rewritten; `vendored` is what a later reader follows.** `ref` answers how the idea
 arrived, and a path that resolves on nobody else's machine is still the true answer to that question.
-`vendored` — written only where **Vendored sources** below actually copied that source — answers where
-it can be read now. Carrying both is what lets one entry answer both questions without either of them
-lying; see that section for the copy set and the rewriting rule.
+`vendored` — written only where **Vendored sources** below copied that source, or re-used a copy that
+already held its bytes — answers where it can be read now. Carrying both is what lets one entry answer
+both questions without either of them lying; see that section for the copy set and the rewriting rule.
 
 ## Section 1 — Problem
 
@@ -305,25 +305,33 @@ is free, and rules 2–4 settle a name that is already taken:
    basename, never a name that already carries one, so the third collision is `notes_03.md` and never
    `notes_01_01.md`. Derive the number from the directory; never derive it from the last name minted.
 
-4. **An edited file refreshes its own older copy, and no copy that may be another file's.** Where the
-   candidate name is taken and the content differs, the older copy is *overwritten* and no suffix is
-   minted in two cases:
-   - **the source itself**, where a `sources:` entry whose `ref` is this source's carries a
+4. **An edited file refreshes its own older copy.** Where the candidate name is taken and the content
+   differs, the older copy is *overwritten* and no suffix is minted in two cases. **A copy belongs to
+   one file**, so both are settled last, after every file that rule 1 or a free name settles, and
+   neither holds where the copy is another file's too: a `sources:` entry with another `ref` names it,
+   or this run re-used it for another file (rule 1).
+   - **The source itself**, where a `sources:` entry whose `ref` is this source's carries a
      `vendored:` naming a file that stands in this destination: that file is its copy, whatever suffix
-     it carries, the last such entry's where there are several;
-   - **any file**, where `idea.md` carries a link whose target is the destination-relative path of the
-     candidate name, every `sources:` entry that has a `ref` has this run's source's, no other file of
-     this run's copy set has that basename, and no `_NN` twin of it stands in the destination — the
-     program below then gives `_01`: the copy at the candidate name.
+     it carries, the last such entry's where there are several.
+   - **A page or image the walk reached**, where `idea.md` carries a link whose target, less any
+     anchor, is the destination-relative path of the candidate name; every `sources:` entry that
+     carries a `ref` carries this run's; no other file of this run's copy set has that basename; no
+     `_NN` twin of it stands in the destination — the program below then gives `_01`; and the older
+     copy of the file it is linked `from` still holds the same `target`. That older copy is the
+     source's `vendored:`, or a page's copy at its basename; read it with the Read tool, before the
+     first refresh. The copy at the candidate name is then this file's.
 
    A vendored copy mirrors a source; it is not a version history, and git holds the previous bytes
-   once a run committed them. Report every refresh, like every substitution.
+   once a run committed them. **Report every refresh with the full path of the file the copy now
+   holds**, and say that whatever linked the copy before opens that text now: a relative path given
+   from another folder, or a wikilink that now finds another file, cannot be told from an edit.
 
    **Everywhere else rule 2 applies unchanged.** Two sources, or two pages one source links, may each
    be a `notes.md`, and nothing records which page a copy was made from: overwriting the wrong one
    loses it, and leaves `idea.md` opening another file under its link. Where rule 2 then lands a file
-   while `idea.md` still links an older copy at that basename or a `_NN` twin of it, one this run
-   neither wrote nor reused, report that copy as possibly stale: it may be this same file before an edit.
+   while `idea.md` still links an older copy at that basename or a `_NN` twin of it, report that copy
+   as possibly stale, save one this run wrote or re-used for a file of that basename: it may be this
+   same file before an edit.
 
 The same rule, with the same counter semantics, applies in **both** destinations.
 
