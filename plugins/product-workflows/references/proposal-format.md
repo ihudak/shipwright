@@ -461,8 +461,10 @@ question. Its hours are a figure the vendor set, so a line of the bridge carries
 row in the baseline. It leaves section 20, section 21 maps it to that `[WP#n]`, the package is graded
 Low, and the package's gate names what is still open. The line is carried while that is open. **Once it
 is settled the run prices the requirement itself and the line goes**, never one on top of the other, and
-the changelog names what was settled as the cause. Taken back, the requirement stands in section 20
-again; withdrawn, it takes its line with it.
+the changelog names what was settled as the cause. Taken back, or settled as the work of somebody else,
+the requirement stands in section 20 again, without the line; withdrawn, it takes its line with it;
+superseded while still open, it hands its line to the one in its place. In a package of its own a
+correction of the package changes that line, and no second one stands beside it.
 
 **QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
 the document says which of the two it used** — a ratio silently replaced by a count is a change of basis

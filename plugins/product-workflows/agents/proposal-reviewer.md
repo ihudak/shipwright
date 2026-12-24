@@ -234,11 +234,12 @@ filed as a **BLOCKER** rather than a lesser severity. Where no brief renders at 
 
 ## 8. Completeness of obligations
 
-Every open `[AS#n]` assumption record, every entry of `interview/customer-questions.md` whose
-question's last `- **State:**` line in its round record reads *held for the customer*, and every
-`conditional` `[CDF#n]` with its `blocked_on`, reaches §4 section 13 (Dependencies) — §8's
-open-items sweep is derived from those records rather than authored, so nothing open may be missing
-from it. An open item on record but absent from section 13 is a **BLOCKER**.
+Every open `[AS#n]` assumption record, every entry of `interview/customer-questions.md` whose question's
+last `- **State:**` line in its round record reads *held for the customer*, and every `conditional`
+`[CDF#n]` with its `blocked_on`, reaches §4 section 13 (Dependencies) — §8's open-items sweep is derived
+from those records rather than authored, so nothing open may be missing from it. An open item on record
+but absent from section 13 is a **BLOCKER**. So is the work section 20 gives to somebody else, where a
+package waits for it and section 13 does not name it.
 
 ## 9. Coverage
 
@@ -285,17 +286,17 @@ reference file's name or the file name of a self-review in either artifact, outs
 without its words where it first stands, or a key that leaves out a kind of id, is a
 **RECOMMENDATION**.
 
-**Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one
-of `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20
-does not name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced.
-One that either section names in another form than §4.1's is a **RECOMMENDATION**.
-Section 20's reason names something not yet decided or not yet described that settles whether or how the
+**Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one of
+`prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20 does not
+name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced. One that
+either section names in another form than §4.1's is a **RECOMMENDATION**. For a live requirement section
+20's reason names something not yet decided or not yet described that settles whether or how the
 requirement is built, or who other than the vendor does the work and where the PRD or a decision says
-so. Any other reason, such as small, unclear in size or new to the team, is a **BLOCKER**, and so is a
-thing the records under `Sources:` settle already, or work they give to nobody else. A requirement a
-line of the bridge prices (§8) stands in section 21 under that line's package and not in section 20, and
-the package is graded Low with a gate naming what is still open; else a **BLOCKER**. So is one that such
-a line and the baseline or a driver both price.
+so. Any other reason for it, such as small, unclear in size or new to the team, is a **BLOCKER**, and so
+is a thing the records under `Sources:` settle already, or work they give to nobody else. A requirement
+a line of the bridge prices (§8) stands in section 21 under that line's package and not in section 20,
+and the package is graded Low with a gate naming what is still open; else a **BLOCKER**. So is one that
+such a line and the baseline or a driver both price.
 
 **Every live success measure is traced** (§4 section 21): on a `PRD-` slice's proposal, every
 `[SM#n]` and `[SMC#n]` in `prd.md` not marked `Superseded by` or `Withdrawn` appears in section 21
