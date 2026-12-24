@@ -1149,7 +1149,7 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
      repository rule violations`, a policy code), so the few transient reasons
      are what is matched, and everything else is a refusal. Write its
      push-refusal record (§1 rule 8),
-     `mkdir -p "$(dirname "<record>")" && date +%Y-%m-%d > "<record>"`, and
+     `mkdir -p "$(dirname "<record>")" && date +%Y-%m-%d >| "<record>"`, and
      where that fails, the older key,
      `git -C "$SPECS_PATH" config branch.<branch>.workflowsPushRefused "$(date +%Y-%m-%d)"`;
      and report. The commit stays local, and step 5 pushes this branch no more

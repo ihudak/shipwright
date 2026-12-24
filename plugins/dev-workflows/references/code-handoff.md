@@ -541,11 +541,11 @@ A **unit** is §6's — one CVE in `/vuln`, one component in `/upgrade` — and 
    ```
    ( t=$(command mktemp -t dw-revert-XXXXXX) && o=$(command mktemp -t dw-revert-XXXXXX) || exit 5
      trap 'command rm -f -- "$t" "$o"' EXIT
-     bash > "$o" <<'REVERT_EOF'
+     bash >| "$o" <<'REVERT_EOF'
    <§6.2's script, its two values replaced as §6.2 says>
    REVERT_EOF
      command cat -- "$o"
-     { command cat -- '<folder>/scratch/<unit>-a<m>/revert.md' 2>/dev/null; command cat -- "$o"; } > "$t" || exit 5
+     { command cat -- '<folder>/scratch/<unit>-a<m>/revert.md' 2>/dev/null; command cat -- "$o"; } >| "$t" || exit 5
      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<unit>-a<m>/revert.md' --from "$t" )
    ```
 
@@ -607,7 +607,7 @@ The caller guards each call of §2 it makes — §2.12's unit-level call and the
 
 The files this machinery hands on lie in the run folder (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, **Hand off by file, not paste**), each kept as `workflows-core:run-folder` §5 says. **A capture a resumed run reads back** — a review's diff and its tree id (§7.8), the tree read of `pre_existing_dirty` — is made and kept in one shell command, which exits `5` where the capture fails, before anything is kept:
 
-    ( t=$(command mktemp -t dw-capture-XXXXXX) || exit 5; trap 'command rm -f -- "$t"' EXIT; <the capture> > "$t" || exit 5; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<path>' --from "$t" )
+    ( t=$(command mktemp -t dw-capture-XXXXXX) || exit 5; trap 'command rm -f -- "$t"' EXIT; <the capture> >| "$t" || exit 5; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<path>' --from "$t" )
 
 `run-folder.py` never exits `5`, so the two failures stay apart. Exit `5` is the capture's, met as the caller meets that capture failing — a tree read that read nothing as the caller's own text says, taken once more and then a stop; a diff that could not be captured as the caller meets an unreadable `review_diff_file`, stopping that unit — and nothing was kept, so no half-written or failed capture is ever found and read. Any other exit but `0` is the `put`'s, met as `workflows-core:run-folder` §2 says.
 

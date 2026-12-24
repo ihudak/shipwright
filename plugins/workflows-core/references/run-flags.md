@@ -144,6 +144,13 @@ that does not exist, `mktemp` runs as written.
 **A template ends in its `XXXXXX`**: macOS's `mktemp` replaces no `X` that something follows, such as
 `.json`, so every call would ask for one same name.
 
+**A file that stands is written onto with `>|`, never a plain `>`** — a `mktemp` file among them,
+which stands from the moment it is made. Where the user's shell profile sets `noclobber`, the Bash
+tool's shell has it too, and refuses a plain `>` there (`cannot overwrite existing file`), so nothing
+is written and the step fails. Write it so wherever this command, or a reference it loads, only says
+that something goes into such a file, and wherever a recipe of theirs still has the plain form. bash,
+zsh and a POSIX `sh` take `>|` alike, with or without that option.
+
 **A file that a process outliving the session goes on writing is not this run's temporary file**,
 and keeps the system's temporary directory: the scratchpad is the session's own, and the file must
 still be there for the run that ends that process. A server's log is the case — the call that
