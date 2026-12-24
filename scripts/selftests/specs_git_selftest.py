@@ -2752,7 +2752,7 @@ def selftest(groups=None):
                                         "default.removed", "default.found", "default.here.found",
                                         "default.removed.found", "none.found",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
-                                        "none", "none.no-origin", "unread", "started-none")]
+                                        "branch.mount", "none", "none.no-origin", "unread", "started-none")]
         missing = [i for i in loc_ids if i not in ph_t]
         check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
               "l_loc_ids: every line locate prints is a PH_T template, and no other loc. one (missing %r)" % missing)
@@ -4100,6 +4100,19 @@ def selftest(groups=None):
                 got = gate(r.path)
                 check(got["state"] == "read-only" and got["lines"] == [] and got["misrooted"] is False,
                       "g_read_only: a git directory with no write bit (%r)" % got)
+                # misplaced on a mount as in a clone: the notice, and the flag under which no gate names a switch
+                os.makedirs(os.path.join(r.path, "team", "docs"))
+                below = os.path.join(r.path, "team", "docs")
+                got = gate(below)
+                check(got["state"] == "read-only" and got["misrooted"] is True and len(got["lines"]) == 1
+                      and "below the top level of its repository (%s)" % got["top"] in got["lines"][0],
+                      "g_read_only_below_top: a mount's folder below the top level is not said to be misplaced (%r)" % got)
+                inside = os.path.join(r.path, "specifications")
+                os.makedirs(inside)
+                got = gate(inside)
+                check(got["state"] == "read-only" and got["misrooted"] is True
+                      and got["lines"] == specs_root_check(inside)["lines"] != [],
+                      "g_read_only_inside: a mount's specifications/ is not said to be inside the tree (%r)" % got)
             finally:
                 os.chmod(git_dir, 0o755)
 
@@ -16812,9 +16825,9 @@ def selftest(groups=None):
             ran = [n for d in (tmp, os.getcwd()) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
             return not ran, "ran: %r" % ran
 
-        def rom(env, *args, path=None, specs=None, command="/specify"):
+        def rom(env, *args, path=None, specs=None, command="/specify", stdin=None):
             return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "require-on-main", "--command", command,
-                       "--path=" + (PRD if path is None else path), *args, env=env)
+                       "--path=" + (PRD if path is None else path), *args, env=env, stdin=stdin)
 
         FETCH = {"<folder>": "specifications", "<script dir>": HERE}
 
@@ -17506,8 +17519,9 @@ def selftest(groups=None):
                 got["_days"] = days
             say("rom_stop_cdoubleprime_read_only: on a read-only mount, every command naming <writable path>",
                 (True, "") if got is None else best(got, "C″", cdf(v),
-                                                    lambda d: [S("rom.stop.read-only")] + commit + tail(d), v,
-                                                    degraded=degraded))
+                                                    lambda d: [S("rom.stop.read-only")] + commit + tail(d) + [
+                                                        S("rom.stop.once-merged"), C("rom.stop.switch"),
+                                                        C("rom.stop.c.pull")], v, degraded=degraded))
             r, env = rworld("cdp-h", H)
             r.write(H, EDITED)
             got = run(env, "--prefix", "spec", path=H)
@@ -17519,7 +17533,8 @@ def selftest(groups=None):
             if got is not None:
                 got["_days"] = days
                 vw = V(r, H, **{"<SPECS_PATH>": W})
-                ok, why = best(got, "C″", cdf(vw), lambda d: [S("rom.stop.read-only")] + commit + tail(d), vw,
+                ok, why = best(got, "C″", cdf(vw), lambda d: [S("rom.stop.read-only")] + commit + tail(d) + [
+                                   S("rom.stop.once-merged"), C("rom.stop.switch"), C("rom.stop.c.pull")], vw,
                                degraded=degraded)
                 ok2, why2 = pasted(got, H, W)
                 say("rom_paste_quoting_cdoubleprime_read_only: on a read-only mount, the path one word beside "
@@ -17613,14 +17628,15 @@ def selftest(groups=None):
             os.makedirs(nogh)
             hook(os.path.join(nogh, "gh"), "printf '[]\\n'\n")
 
-            def d(env, *a, pr=True):
+            def d(env, *a, pr=True, **kw):
                 return rom(dict(env, PATH=(gh if pr else nogh) + os.pathsep + os.environ["PATH"]), "--prefix", "spec",
-                           *a, path=EPIC)
+                           *a, path=EPIC, **kw)
 
             def df(v):
                 return lines.fill(PT["rom.finding.d"], v) if "rom.finding.d" in PT else None
 
             forge = S("rom.stop.d.forge")
+            merged = [S("rom.stop.once-merged"), C("rom.stop.switch"), C("rom.stop.c.pull")]
             r, env = de_world("d-sync")
             v = V(r, EPIC, SPEC, **{"<n>": 7})
             say("rom_stop_d_in_sync: the local branch level with origin's: nothing pushed, the forge's merge",
@@ -17636,8 +17652,23 @@ def selftest(groups=None):
             vw = dict(v, **{"<SPECS_PATH>": W})
             say("rom_stop_d_read_only: on a read-only mount, the push naming <writable path>",
                 (True, "") if got is None else stop_ok(got, "D", df(vw), [S("rom.stop.read-only"),
-                                                                          C("rom.stop.push-branch"), forge], vw,
+                                                                          C("rom.stop.push-branch"), forge] + merged, vw,
                                                        degraded=degraded))
+            r, env = de_world("d-mount")
+            vw = V(r, EPIC, SPEC, **{"<n>": 7, "<SPECS_PATH>": W})
+            got = read_only(r, lambda: d(env))
+            say("rom_stop_d_once_merged: on a read-only mount, nothing to push: the repository the mount shows brought up to "
+                "date once the pull request is merged, or the re-run stops here again",
+                (True, "") if got is None else stop_ok(got, "D", df(vw), [S("rom.stop.read-only"), forge] + merged, vw,
+                                                       degraded=degraded))
+            got = read_only(r, lambda: d(env, pr=False))
+            say("rom_stop_e_once_merged: the same after row E's pull request",
+                (True, "") if got is None else stop_ok(got, "E", lines.fill(PT["rom.finding.e"], vw),
+                                                       [S("rom.stop.read-only"), S("rom.stop.e.forge")] + merged, vw,
+                                                       degraded=degraded))
+            got = read_only(r, lambda: d(env, "--misrooted-stdin", stdin=b"Specs preflight: misplaced\n"))
+            say("rom_stop_d_misrooted_mount: under misrooted, no switch and no pull named on a mount",
+                (True, "") if got is None else stop_ok(got, "D", df(vw), [forge], vw, degraded=degraded))
             r, env = de_world("d-ahead", ahead=True)
             say("rom_stop_d_push_ahead: the local branch ahead alone: the push",
                 stop_ok(d(env), "D", df(v := V(r, EPIC, SPEC, **{"<n>": 7})), [C("rom.stop.push-branch"), forge], v))
@@ -21135,10 +21166,21 @@ def selftest(groups=None):
                 got = loc(env, "--key", "ACME-1")
             finally:
                 os.chmod(os.path.join(r.path, ".git"), 0o755)
+            line = lines.fill(PT.get("loc.branch.mount", "<none>").replace("[ (as far as this clone knows)]",
+                                                                      " (as far as this clone knows)"),
+                              V(r, **{"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": W}))
+            say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows, and "
+                "the fetch the mount's own run cannot make",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[lead, line]))
+            os.chmod(os.path.join(r.path, ".git"), 0o555)
+            try:
+                got = loc(env, "--key", "ACME-1", "--misrooted-stdin", stdin=b"Specs preflight: misplaced\n")
+            finally:
+                os.chmod(os.path.join(r.path, ".git"), 0o755)
             line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
                                                                       " (as far as this clone knows)"),
                               V(r, **{"<branch>": "prd/ACME-1-x"}))
-            say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows",
+            say("loc_misrooted_mount_branch: a misplaced mount: no fetch named",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[line]))
 
         case("loc_read_only", read_only)
@@ -30972,10 +31014,54 @@ exit 3
             got = sb.put_back(r.path, "session/aa", "main")
         except NotRun as e:
             said = str(e)
-        check(got is not None and got["skipped"] == [res] and got["written"] == [] and worktree(r, res) == "one\n",
-              "i_put_back_filtered: (%r, %r)" % (got, said))
+        check(got is not None and got["skipped"] == [] and got["written"] == [res] and worktree(r, res) == "two\n",
+              "i_put_back_filtered: a filtered file is not written back through its filter (%r, %r)" % (got, said))
+        touch(r, res)
+        said = raised(lambda: check(sb.worktree_blob(r.path, res) == r.git("rev-parse", "session/aa:" + res),
+                                    "i_put_back_known: another blob"))
+        check(said is None, "i_put_back_known: the copy just put back is one no read can tell (%r)" % said)
+        got = None
+        said = raised(lambda: check(sb.lift(r.path, "session/aa")["lifted"] == [res], "i_lift_session: not lifted"))
+        check(said is None and worktree(r, res) == "one\n" and r.git("status", "--porcelain") == "", "i_lift_session: (%r)" % said)
         said = raised(lambda: sb.align(r.path, head, tip))
-        check(said is None and worktree(r, res) == "one\n", "i_align_filtered: (%r)" % said)
+        check(said is None and worktree(r, res) == "two\n", "i_align_filtered: (%r)" % said)
+
+        # a filter that fails, marked required or not: the copy that stood there stays, every other file is put back, and
+        # the file is named; a later commit takes no file for deleted, a pending cost file, which a run may delete, included
+        costs = ["dev-workflows-cost/2026-12-2%d-mate.md" % n for n in (1, 2)]
+        for required in ("true", "false"):
+            r = new_repo(base, "put-back-fails-" + required)
+            r.git("config", "filter.up.clean", "tr a-z A-Z")
+            r.git("config", "filter.up.smudge", "tr A-Z a-z")
+            r.git("config", "filter.up.required", required)
+            r.write(".gitattributes", "%s filter=up\n" % costs[0])
+            for rel in (*costs, res):
+                r.write(rel, "one\n")
+            head = r.commit_all("one")
+            r.git("switch", "-q", "-c", "session/aa")
+            for rel in (*costs, res):
+                r.write(rel, "two\n")
+            tip = r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.git("status")
+            r.git("config", "filter.up.smudge", "cat; exit 3")
+            said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+            check(said is not None and costs[0] in said and "nor could" not in said and "exit 3" not in said,
+                  "i_put_back_fails: required %s: the file is not named, or the command is (%r)" % (required, said))
+            check(os.path.exists(os.path.join(r.path, costs[0])) and worktree(r, costs[0]) == "one\n",
+                  "i_put_back_stood: required %s: the copy that stood there is gone, or is what git stores" % required)
+            check([worktree(r, rel) for rel in (costs[1], res)] == ["two\n"] * 2, "i_put_back_rest: required %s: not put back" % required)
+            said = raised(lambda: sb.align(r.path, head, tip))
+            check(said is None and worktree(r, costs[0]) == "one\n", "i_align_fails: required %s: (%r)" % (required, said))
+            sb.commit(r.path, "session/aa", "main", "m")
+            check(r.git("rev-parse", "session/aa:" + costs[0]) == r.git("rev-parse", tip + ":" + costs[0]),
+                  "i_put_back_commit: required %s: the branch lost its version" % required)
+            r.git("config", "filter.up.smudge", "tr A-Z a-z")
+            said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+            check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_again: required %s: (%r)" % (required, said))
+            r.git("config", "filter.up.smudge", "cat; exit 3")
+            said = raised(lambda: sb.lift(r.path, "session/aa"))
+            check(said is not None and worktree(r, costs[0]) == "two\n", "i_lift_fails: required %s: (%r)" % (required, said))
 
         # --- partial clones ---
         up = new_repo(base, "upstream")
@@ -31106,9 +31192,13 @@ exit 3
         c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
         check(got.get("paths") == [fu, log] and got.get("unsettled") == [], "i_filter_next: the next run's change is not committed (%r)" % got)
-        said = raised(lambda: sb.lift(c.path, "session/aa"))
-        check(said is not None and "could not be put back" in said and worktree(c, fu).endswith("three\n"),
-              "i_filter_lift: a copy put-back could not write again is lifted (%r)" % said)
+        ours = {rel: worktree(c, rel) for rel in (fu, log)}
+        got = went(lambda: sb.lift(c.path, "session/aa"))
+        check(got.get("lifted") == [fu, log] and worktree(c, fu) == "- [ ] one\n", "i_filter_lift: (%r)" % got)
+        got = went(lambda: sb.put_back(c.path, "session/aa", "origin/main"))
+        check(got.get("written") == [fu, log] and {rel: worktree(c, rel) for rel in (fu, log)} == ours,
+              "i_filter_put_back: a session file is not as it was before the move (%r)" % got)
+        marked()
         tip = c.git("rev-parse", "session/aa")
         up.write(log, "# LOG\n\n## 2026-12-22 \u2014 /implement\n\nTHEIRS\n")
         up.commit_all("theirs")

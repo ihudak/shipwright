@@ -1235,8 +1235,8 @@ def gate(specs, notices=True):
     directory, or rev-parse --git-dir fails there); read-only (its git directory is not writable); or pass. top and
     git_dir where git gives them. With <notices>, also the lines §3.1 prints and whether they set misrooted: on a
     non-repository path its notice — on the same line as specs-root-check's stop where that finds a signal in a
-    directory, its left-behind line after — and where the gate passes, specs-root-check's lines, else the
-    below-top-level notice where --show-prefix is not empty. With notices off, state, top and git_dir alone."""
+    directory, its left-behind line after — and in a repository, writable or on a read-only mount, specs-root-check's
+    lines, else the below-top-level notice where --show-prefix is not empty. With notices off, state, top and git_dir alone."""
     out = {"state": "unset", "top": None, "git_dir": None}
     found = []
     misrooted = False
@@ -1260,7 +1260,7 @@ def gate(specs, notices=True):
             found = [notice + " " + root["lines"][0]] + root["lines"][1:]
         else:
             found = [notice]
-    elif out["state"] == "pass":
+    elif out["state"] in ("pass", "read-only"):
         found = specs_root_check(specs)["lines"]
         misrooted = bool(found)
         if not found and _git_line(specs, "--show-prefix"):
@@ -5463,19 +5463,15 @@ def _write_version(root, e, p, source, want):
     """<p> written back as <want>: from <source>, a commit, by sb.write_from; from <e>'s lift override (<source> None)
     through a tree holding <want> at <p>, or none (removed). An override whose blob git no longer holds -- an entry held
     past gc's pruning -- falls back to <e>'s c1. Returns the blob written, None where the path was removed. Where a
-    filter driver applies to a file to write, which sb.write_from does not answer for, plain git writes it (restore, which
-    runs the filter), so a lift is never left half done."""
+    filter driver applies to a file to write, which sb.write_from does not answer for, sb.write_through runs it, so a
+    lift is left half done only where that filter fails."""
     if source is None and want is not None and sb.git(root, "cat-file", "-e", want, check=False).returncode != 0:
         source, want = e["c1"], sb.blob(root, e["c1"], p)
     if source is None:
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
     if want is not None and sb.filtered_paths(root, [p]):
-        entries = sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", ":(literal)" + p))
-        # From the index where it holds that version, which records the file as looked at; from a commit restore does not,
-        # and the next start would find a copy no read can tell.
-        same = [entry.split()[1:3] for entry in entries] == [[want, "0"]]
-        sb.git(root, "restore", *([] if same else ["--source=" + source]), "--worktree", "--", ":(literal)" + p)
+        sb.write_through(root, source, p)
     else:
         sb.write_from(root, source, p)
     return want

@@ -697,6 +697,8 @@ PH_T = {
     "rom.stop.d.wt.push": "git -C '<worktree>' push -u origin <branch>",
     "rom.stop.d.forge": "Then merge pull request #<n> in the forge.",
     "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
+    # On a read-only mount alone, after the forge's step or the protected branch's pull request, before row C's commands
+    "rom.stop.once-merged": "Once the pull request is merged, bring the repository this mount shows up to date, since a run on the mount fetches nothing:",
     "rom.stop.e.merge": "git -C \"$SPECS_PATH\" merge <branch>",
     # phase-handoff §6's branch-check (specs_git_handoff.branch_check, branch_switch). A stop is bc.stop, <the stop>
     # its finding, " — ", the form's words and, after a space, rom.stop.rerun; a §6.1 form that names a merge is
@@ -891,6 +893,7 @@ PH_T = {
     # Its first bracket holds no placeholder: the renderer keeps it on every line, since no fetch made here refreshes the
     # branch it names (ruling R-AH), before fill().
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
+    "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then fetch that merge into the repository this mount shows, since a run on the mount fetches nothing (git -C \"<SPECS_PATH>\" fetch origin), then re-run; do not author <folder> again.",
     "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
     "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
     "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications; then re-run.",

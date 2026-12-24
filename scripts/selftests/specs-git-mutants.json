@@ -3627,9 +3627,65 @@
     "id": "i_put_back_filtered",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if p in filtered and want is not None:",
+    "old": "        if want is not None and p in filtered:",
     "new": "        if False:",
     "fails": "i_put_back_filtered:"
+  },
+  {
+    "id": "i_filter_lifted",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\")",
+    "new": "        write_from(root, \"HEAD\", p)",
+    "fails": "i_filter_lift:"
+  },
+  {
+    "id": "i_put_back_known",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _known(root, path, want, _bytes_of(root, path), made)",
+    "new": "        pass",
+    "fails": "i_put_back_known:"
+  },
+  {
+    "id": "i_put_back_stood",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if stood is not None and not os.path.lexists(full):",
+    "new": "        if False:",
+    "fails": "i_put_back_stood: required true"
+  },
+  {
+    "id": "i_put_back_required",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "\"GIT_CONFIG_VALUE_%d\" % i: \"true\",",
+    "new": "\"GIT_CONFIG_VALUE_%d\" % i: \"false\",",
+    "fails": "i_put_back_fails: required false"
+  },
+  {
+    "id": "i_put_back_rest",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                failed.append(\"%s could not be put back through the filter that applies to it: %s\" % (p, e))",
+    "new": "                raise",
+    "fails": "i_put_back_rest:"
+  },
+  {
+    "id": "i_put_back_told",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        raise NotRun(failed[0] + ",
+    "new": "        str(failed[0] + ",
+    "fails": "i_put_back_fails:"
+  },
+  {
+    "id": "i_align_fails",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                except NotRun:  # left as it stood: the next put_back tries it, and says why",
+    "new": "                except KeyError:",
+    "fails": "i_align_fails:"
   },
   {
     "id": "i_align_filtered",
@@ -4072,14 +4128,6 @@
     "fails": "i_filter_unsettled:"
   },
   {
-    "id": "i_filter_lifted",
-    "group": "inert",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if blob(root, tip, p) not in (None, blob(root, \"HEAD\", p)):",
-    "new": "        if False:",
-    "fails": "i_filter_lift:"
-  },
-  {
     "id": "i_filter_merged",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -4114,9 +4162,9 @@
   {
     "id": "i_filter_restored",
     "group": "inert",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        same = [entry.split()[1:3] for entry in entries] == [[want, \"0\"]]",
-    "new": "        same = False",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    same = [entry.split()[1:3] for entry in held] == [[want, \"0\"]]",
+    "new": "    same = False",
     "fails": "i_filter_land_clean:"
   },
   {
@@ -4195,7 +4243,7 @@
     "id": "i_filter_versions",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    kept = [e for e in held[\"stored\"].get(path, []) if e[\"blob\"] != fields[1]]",
+    "old": "    kept = [e for e in held[\"stored\"].get(path, []) if e[\"blob\"] != sha]",
     "new": "    kept = []",
     "fails": "i_filter_later:"
   },
@@ -4406,5 +4454,45 @@
     "old": "        if \"@\" in asked:  # what stands before it can be a password's own text",
     "new": "        if False:",
     "fails": "owner-repo: https://usr7:FAKE#0000@git.example.com/acme/docs.git's"
+  },
+  {
+    "id": "gate_g_read_only_misrooted",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    elif out[\"state\"] in (\"pass\", \"read-only\"):",
+    "new": "    elif out[\"state\"] == \"pass\":",
+    "fails": "g_read_only_below_top:"
+  },
+  {
+    "id": "rom_stop_once_merged",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [_say(ctx, \"rom.stop.once-merged\")] + _form_c(ctx)",
+    "new": "    return []",
+    "fails": "rom_stop_d_once_merged:"
+  },
+  {
+    "id": "rom_stop_once_merged_misrooted",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not ctx.read_only or _misrooted_of(ctx) is not None:",
+    "new": "    if not ctx.read_only:",
+    "fails": "rom_stop_d_misrooted_mount:"
+  },
+  {
+    "id": "locate_loc_branch_mount",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        mount = ctx.read_only and ctx.remote == \"origin\" and ctx.misrooted is None",
+    "new": "        mount = False",
+    "fails": "loc_read_only_branch:"
+  },
+  {
+    "id": "locate_loc_branch_mount_misrooted",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        mount = ctx.read_only and ctx.remote == \"origin\" and ctx.misrooted is None",
+    "new": "        mount = ctx.read_only",
+    "fails": "loc_misrooted_mount_branch:"
   }
 ]
