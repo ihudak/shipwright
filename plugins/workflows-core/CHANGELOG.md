@@ -15,6 +15,7 @@ With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks wher
 - **A gate can stop where it went on before**: an optional document, an `ard.md` say, that stands on a branch pushed from another clone was read as never written, and is now named as a document waiting for its merge, as it always was where that branch had been fetched.
 - `specs-git.py locate` takes `--path=<path>`, which looks for a file rather than a key's folder, and `--create`, for a run that creates what it does not find. `docs-workflows`' two commands that stop on a folder with no `prd.md` do not use it yet.
 - A placement stop, on a folder from before the kind prefixes, looks on the other branches for its `prd.md` before it names `/create-prd`.
+- **The environment page says what a fetch or a write still runs.** The family's reads run no program a repository's own configuration names; a fetch, pull, push, commit or switch is ordinary git and does. The page says what to look at in a repository that came with its `.git` folder, and how to write an encryption filter so that its failure shows.
 
 ### Fixed
 
