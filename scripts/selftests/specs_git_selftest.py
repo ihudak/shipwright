@@ -35977,9 +35977,9 @@ exit 3
             no_login, plain_ssh = [("credential.helper", "")], [("core.sshCommand", "ssh")]
             lint = "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n"
             commit_gpg = commit + ("-S",)
-            # one failure, three reports: git ends where the shell is bash, and goes on without the filter where it is dash (Debian, Ubuntu),
-            # which can be gone before git has written its first line, or only when git reads the answer
-            no_start = ("fatal: the remote end hung up unexpectedly", "error: could not read greeting from subprocess", "error: Could not write client identification")
+            # one failure, two reports: git ends where the shell is bash, and goes on without the filter where it is dash (Debian, Ubuntu); its
+            # lines ahead of this one say how far it had come when the shell was gone, and differ from run to run
+            no_start = ("fatal: the remote end hung up unexpectedly", "error: initialization for subprocess '...' failed")
             SEEN = [  # (what fails, what is made ready, settings, the call, the words)
                 ("a hook that refuses", lambda: hook(r, lint), [], commit, ("lint: 3 errors", "12: a: b", "no-such-lint")),
                 ("a hook that says error:", lambda: hook(r, "echo 'error: 3 problems'\nexit 1\n"), [], commit, ("error: 3 problems",)),
