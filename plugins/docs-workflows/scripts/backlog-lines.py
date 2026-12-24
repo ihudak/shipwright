@@ -18445,6 +18445,197 @@ def case_quotes_settled(tmp):
     _eq((code, obj["held"], spec), (0, True, True), "the capture return test holds the settled return")
 
 
+# ---- a marker as a formatter leaves it: section 10.2's test, docs-verify.md's marker program and its return test ----
+
+MK_FRONT = '---\ntitle: Orders\nunit: "U-001"\n---\n\n'
+MK_TEXT = "Open the Orders list.\n"
+MK_TAIL = ("' '${CLAUDE_PLUGIN_ROOT}/references/docs-audit/evidence-contract.md' '<top>/<page path>' '<visibility>'"
+           " '<mode>'")
+
+
+def _mk_page(tmp, text, name="page.md"):
+    """The page `text` is, written byte for byte as UTF-8: its path."""
+    path = os.path.join(tmp, name)
+    with open(path, "wb") as fh:
+        fh.write(text.encode("utf-8"))
+    return path
+
+
+def _mk_program(page, visibility, mode):
+    """docs-verify.md's marker program, run from the command's own bytes on `page`: (its exit, the line numbers it
+    printed)."""
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _dv_program(MK_TAIL), EC_PATH, page, visibility, mode],
+                         capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    _eq(ran.stderr, b"", "the marker program writes nothing to standard error")
+    return ran.returncode, [int(n) for n in ran.stdout.split()]
+
+
+def _mk_unmapped(tmp, page):
+    """The lines docs-verify.md's return test, run from the command's own bytes, finds a claim's marker on in `page`:
+    its `unmapped` for a return whose one coverage entry names a line past the page's end."""
+    held = os.path.join(tmp, "held.json")
+    with open(held, "w", encoding="utf-8") as fh:
+        json.dump({"mode": "compose", "roles": ["customer"], "steps_now": [], "attestations_now": [], "status": "DONE",
+                   "role": "customer", "preconditions": [], "claims": [[9999, "x"]],
+                   "steps": [{"action": "click", "target": "Orders", "expect": {"kind": "visible", "label": "Orders"}}],
+                   "coverage": [{"quote": "x", "line": 9999, "steps": [1]}]}, fh)
+    prog = _dv_program("' '<walk dir>/held.json' '<walk dir>/environment.json in compose, or nothing'")
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", prog, held, "", "", "", page, "", ""],
+                         capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    obj = json.loads(ran.stdout)
+    _eq((ran.returncode, obj["held"]), (0, True), "the return test holds the return")
+    return obj["unmapped"]
+
+
+def _mk_rows(rows, got):
+    """Each of `rows`, (name, ..., want), whose got(name, ...) is not its want, named with both; none may be."""
+    wrong = ["%s: got %r, want %r" % (r[0], g, r[-1]) for r in rows for g in [got(*r[:-1])] if g != r[-1]]
+    _eq(wrong, [], "rows")
+
+
+def case_page_marker_wrapped(tmp):
+    """PROSEWRAP-MARKER: backlog-run.md section 10.2's test, run from its text, takes the page-level marker as a
+    formatter that wraps prose leaves it: on one line, broken at each of its spaces alone and at all of them, in LF and
+    CRLF, blanks beside the line end, two blanks for one, blanks after it, the page's last line with or without a line
+    end, and text on the line under it. On an internal page it stands after the visibility marker, a blank line between
+    them or not. It refuses a page whose text a formatter joined to the marker's last line -- the marker on one line or
+    two -- and one whose marker is indented, below other text, parted by a blank line or a no-break space, in another
+    word or letter case, or, on an internal page, without the visibility marker before it, with two of them, or read at
+    the other visibility."""
+    m, vis = _ec_marker(), VISIBILITY_MARKER
+    words = m.split(" ")
+    at = [" ".join(words[:k]) + "\n" + " ".join(words[k:]) for k in range(1, len(words))]
+    two, end = at[10], "\n\n" + MK_TEXT
+    rows = [("one line", m + end, "public", 0), ("every space broken", "\n".join(words) + end, "public", 0),
+            ("CRLF", (two + end).replace("\n", "\r\n"), "public", 0),
+            ("blanks beside the line end", two.replace("\n", " \t\n  ") + end, "public", 0),
+            ("two blanks for one", m.replace(" ", "  ", 1) + end, "public", 0),
+            ("blanks after it", two + " \t" + end, "public", 0), ("the last line", two + "\n", "public", 0),
+            ("no line end", two, "public", 0), ("text on the next line", two + "\n" + MK_TEXT, "public", 0),
+            ("internal", vis + "\n\n" + two + end, "internal", 0),
+            ("internal, no blank line", vis + "\n" + two + end, "internal", 0),
+            ("internal, CRLF", (vis + "\n\n" + two + end).replace("\n", "\r\n"), "internal", 0),
+            ("text joined to it", m + " " + MK_TEXT, "public", 1),
+            ("text joined, broken", two + " " + MK_TEXT, "public", 1),
+            ("indented", " " + m + end, "public", 1), ("below other text", MK_TEXT + "\n" + two + end, "public", 1),
+            ("a blank line in it", two.replace("\n", "\n\n") + end, "public", 1),
+            ("a no-break space in it", m.replace(" was ", "\u00a0was ") + end, "public", 1),
+            ("another word", m.replace("drafted", "written") + end, "public", 1),
+            ("another letter case", m.replace("NEEDS", "Needs") + end, "public", 1),
+            ("internal, no visibility marker", two + end, "internal", 1),
+            ("internal, two of them", (vis + "\n") * 2 + two + end, "internal", 1),
+            ("internal, read as public", vis + "\n\n" + two + end, "public", 1)]
+    rows += [("broken after word %d" % (k + 1), text + end, "public", 0) for k, text in enumerate(at)]
+    _mk_rows(rows, lambda name, text, v: _br_marker_test(_mk_page(tmp, MK_FRONT + text), v))
+
+
+def case_claim_marker_as_formatted(tmp):
+    """PROSEWRAP-MARKER: a claim's marker as a formatter leaves it is a marker, counted once, at the line that holds its
+    NEEDS, by docs-verify.md's marker program and by its return test alike, each run from the command's bytes on one
+    page a row, whose first body line is the page-level marker: on one line; broken in a paragraph, a list item, a
+    nested one under a tab, a quote and a quote in a list; with the quote's > carried into it by a second formatting, on
+    one line, two and three; in CRLF; parted by a no-break space or a form feed; in lower case after a bracket; its
+    opening bracket gone after one, broken or not; two on a line, one of them broken or not; in inline code; and in a
+    fence that does not close. For each, check exits 1 printing the page-level marker's line and the claims', and remove
+    exits 1 printing the claims' alone, the page as it was. No marker, so that remove passes: one in a fence that
+    closes, broken or not; the words without their colon, without a bracket, after a bracket and a blank, with a word
+    between them or with nothing between them; and NEEDS before a fence that opens with the other word."""
+    c = "[NEEDS CLARIFICATION: no schedule found]"
+    b = c.replace(" ", "\n", 1)
+    rows = [("one line", "It runs nightly %s.\n" % c, [1]),
+            ("a paragraph", "It runs\nnightly %s.\n" % b, [2]),
+            ("a list item", "- It runs %s.\n" % b.replace("\n", "\n  "), [1]),
+            ("a nested item, a tab", "- Outer.\n\t- It runs %s.\n" % b.replace("\n", "\n\t  "), [2]),
+            ("a quote", "> It runs %s.\n" % b.replace("\n", "\n> "), [1]),
+            ("a quote in a list", "- It:\n\n  > It runs %s.\n" % b.replace("\n", "\n  > "), [3]),
+            ("a carried >, one line", "> It runs %s.\n" % b.replace("\n", " > "), [1]),
+            ("a carried >, two lines", "> It runs %s.\n" % b.replace("\n", " >\n> "), [1]),
+            ("a carried >, three lines", "> > It runs %s.\n" % b.replace("\n", "\n> > >\n> > "), [1]),
+            ("CRLF", ("> It runs %s.\n" % b.replace("\n", " >\n> ")).replace("\n", "\r\n"), [1]),
+            ("a no-break space", "It runs %s.\n" % b.replace("\n", "\u00a0"), [1]),
+            ("a form feed", "It runs %s.\n" % b.replace("\n", "\f"), [1]),
+            ("lower case after a bracket", "It shows [Draft]%s.\n" % c.lower(), [1]),
+            ("the bracket gone", "It shows [Draft]%s.\n" % c[1:], [1]),
+            ("the bracket gone, broken", "> It shows [Draft]%s.\n" % b[1:].replace("\n", "\n> "), [1]),
+            ("two on a line", "It runs %s and stops %s.\n" % (c, c), [1]),
+            ("two on a line, one broken", "It runs %s and stops %s.\n" % (c, b), [1]),
+            ("two on two lines", "It runs %s and\nstops %s.\n" % (b, c), [1, 3]),
+            ("inline code", "It says `%s`.\n" % c, [1]),
+            ("a fence that does not close", "```\nIt runs %s\n" % b, [2]),
+            ("after a fence that closes", "```\nIt runs %s\n```\n\nIt runs %s.\n" % (b, b), [6]),
+            ("a fence that closes", "```\nIt runs %s\n%s\n```\n" % (b, c), []),
+            ("no colon", "It says [NEEDS CLARIFICATION].\n", []), ("no bracket", "It NEEDS CLARIFICATION: no.\n", []),
+            ("a bracket and a blank", "[Draft] needs clarification: no.\n", []),
+            ("a word between", "It [NEEDS no CLARIFICATION: x].\n", []),
+            ("nothing between", "It [NEEDSCLARIFICATION: x].\n", []),
+            ("split by a fence", "It [NEEDS\n```\nCLARIFICATION: x]\n```\n", [])]
+    head = MK_FRONT + _ec_marker() + "\n\n"
+    first = head.count("\n")
+
+    def got(name, body):
+        page = _mk_page(tmp, (head.replace("\n", "\r\n") if "\r\n" in body else head) + body)
+        before = _bytes_of(page)
+        seen = [_mk_unmapped(tmp, page), _mk_program(page, "public", "check"), _mk_program(page, "public", "remove")]
+        return seen + [_bytes_of(page) == before]
+
+    def want(lines):
+        lines = [first + k for k in lines]
+        return [lines, (1, [first - 1] + lines), (1, lines) if lines else (0, []), bool(lines)]
+    _mk_rows([(name, body, want(lines)) for name, body, lines in rows], got)
+    page = _mk_page(tmp, MK_FRONT + "".join(body for _, body, lines in rows if not lines))
+    _eq(_mk_program(page, "public", "check"), (0, []), "check passes a page holding what is no marker")
+
+
+def case_page_marker_removed(tmp):
+    """PROSEWRAP-MARKER: docs-verify.md's marker program in remove mode, run from the command's bytes, takes off the
+    page-level marker as a formatter leaves it -- on one line, on two, on as many as it has words -- every line of it,
+    and one blank line under it where there is one, every other byte, the line endings, a leading byte-order mark and
+    the file's mode kept, and no other file left beside the page. It exits 1 with the page as it was where text was
+    joined to the marker, where it is indented, below other text or worded otherwise, where an internal page is read as
+    a public one, where a claim's marker stands below it, broken as a quote formatted twice leaves it, and where the
+    page is a symbolic link."""
+    m, vis = _ec_marker(), VISIBILITY_MARKER
+    two = m.replace(" code and ", " code and\n")
+    _eq(two.count("\n"), 1, "the marker broken over two lines")
+    crlf = lambda text: text.replace("\n", "\r\n")
+    rows = [("one line", MK_FRONT + m + "\n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("two lines", MK_FRONT + two + "\n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("a line a word", MK_FRONT + m.replace(" ", "\n") + "\n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("CRLF", crlf(MK_FRONT + two + "\n\n" + MK_TEXT), "public", crlf(MK_FRONT + MK_TEXT)),
+            ("no blank line under it", MK_FRONT + two + "\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("two blank lines under it", MK_FRONT + two + "\n\n\n" + MK_TEXT, "public", MK_FRONT + "\n" + MK_TEXT),
+            ("blanks after it", MK_FRONT + two + "  \n\n" + MK_TEXT, "public", MK_FRONT + MK_TEXT),
+            ("no line end", MK_FRONT + two, "public", MK_FRONT),
+            ("internal", MK_FRONT + vis + "\n\n" + two + "\n\n" + MK_TEXT, "internal",
+             MK_FRONT + vis + "\n\n" + MK_TEXT),
+            ("a byte-order mark", "\ufeff" + crlf(MK_FRONT + vis + "\n" + two + "\n\n" + MK_TEXT), "internal",
+             "\ufeff" + crlf(MK_FRONT + vis + "\n" + MK_TEXT))]
+    kept = [("text joined to it", two + " " + MK_TEXT, "public"),
+            ("indented", " " + two + "\n\n" + MK_TEXT, "public"),
+            ("below other text", MK_TEXT + "\n" + two + "\n", "public"),
+            ("another word", two.replace("drafted", "written") + "\n\n" + MK_TEXT, "public"),
+            ("internal, read as public", vis + "\n\n" + two + "\n\n" + MK_TEXT, "public"),
+            ("a claim's marker below", two + "\n\n> It runs [NEEDS >\n> CLARIFICATION: when].\n", "public")]
+    rows += [(name, MK_FRONT + text, v, None) for name, text, v in kept]
+    top = os.path.join(tmp, "docs")
+    os.mkdir(top)
+
+    def got(name, text, v):
+        page = _mk_page(top, text)
+        os.chmod(page, 0o640)
+        code = _mk_program(page, v, "remove")[0]
+        _eq((os.listdir(top), stat.S_IMODE(os.stat(page).st_mode)), (["page.md"], 0o640),
+            name + ": the page alone, its mode kept")
+        after = _bytes_of(page).decode("utf-8")
+        return None if (code, after) == (1, text) else after if code == 0 else (code, after)
+    _mk_rows(rows, got)
+    page = _mk_page(top, rows[0][1])
+    link = os.path.join(tmp, "link.md")
+    os.symlink(page, link)
+    _eq((_mk_program(link, "public", "remove"), _bytes_of(page).decode("utf-8")), ((1, []), rows[0][1]),
+        "a link refused")
+
+
 def case_capture_return_notes_held(tmp):
     """docs-capture.md's capture return test, run from the command's own bytes. In the notes form, an account of four
     lines -- three numbered, and one stating a precondition alone, uncoverable -- against four images: the
@@ -23795,6 +23986,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
          case_capture_reader_slices_merged, case_capture_reader_none_handed, case_capture_return_notes_held,
          case_quotes_settled,
+         case_page_marker_wrapped, case_claim_marker_as_formatted, case_page_marker_removed,
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
          case_align_normalisation_and_expect, case_align_digest_pairs, case_align_left_record,
          case_align_record_step_left, case_align_nothing_pairs, case_align_prints_no_text, case_align_bad_args,
