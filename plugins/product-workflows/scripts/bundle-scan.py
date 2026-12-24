@@ -3466,7 +3466,7 @@ def homes_selftest(check):
     fam = {"names": set(), "commands": set(), "agents": set(), "homes": set()}
 
     def got(text, name="K-1-doc.md", **kw):
-        kw.setdefault("machine", ({"/home/ivan", "/srv/people/ivan", "/root"}, {"ivan"}))
+        kw.setdefault("machine", ({"/home/jonas", "/srv/people/jonas", "/root"}, {"jonas"}))
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -3475,17 +3475,17 @@ def homes_selftest(check):
     def tokens(text, **kw):
         return [(n, g["token"]) for g in got(text, **kw) for n in g["lines"]]
 
-    own = ["Kept in /home/ivan.", "`/srv/people/ivan/x`", "![a](file:///home/ivan/m/i.png)", "at /Users/ivan/x", "C:\\Users\\ivan\\x",
-           "c:/users/Ivan/x", "C:%5CUsers%5Civan%5Cx", "/mnt/c/Users/ivan/x", "/var/home/ivan/x", "PATH=/bin:/home/ivan/bin",
-           "/run/media/ivan/USB/x", "/media/ivan/USB/x"]
+    own = ["Kept in /home/jonas.", "`/srv/people/jonas/x`", "![a](file:///home/jonas/m/i.png)", "at /Users/jonas/x", "C:\\Users\\jonas\\x",
+           "c:/users/Jonas/x", "C:%5CUsers%5Cjonas%5Cx", "/mnt/c/Users/jonas/x", "/var/home/jonas/x", "PATH=/bin:/home/jonas/bin",
+           "/run/media/jonas/USB/x", "/media/jonas/USB/x"]
     check("homes: this machine's home folder and its login name are found wherever they stand, in each system's form",
           sorted(tokens("\n".join(own))) == [
-              (1, "/home/ivan"), (2, "/srv/people/ivan"), (3, "/home/ivan"), (4, "/Users/ivan"), (5, "C:\\Users\\ivan"),
-              (6, "c:/users/Ivan"), (7, "C:%5CUsers%5Civan"), (8, "/mnt/c/Users/ivan"), (9, "/var/home/ivan"), (10, "/home/ivan"),
-              (11, "/run/media/ivan"), (12, "/media/ivan")])
+              (1, "/home/jonas"), (2, "/srv/people/jonas"), (3, "/home/jonas"), (4, "/Users/jonas"), (5, "C:\\Users\\jonas"),
+              (6, "c:/users/Jonas"), (7, "C:%5CUsers%5Cjonas"), (8, "/mnt/c/Users/jonas"), (9, "/var/home/jonas"), (10, "/home/jonas"),
+              (11, "/run/media/jonas"), (12, "/media/jonas")])
     check("homes: a longer name, a web address, a relative path and /root in a sentence are none",
-          tokens("/home/ivanka/x /home/ivan-2 /home/ivan.old/x https://x.example/home/ivan/a.png data/home/ivan ./home/ivan "
-                 "$ROOT/home/ivan as /root/x\n") == [])
+          tokens("/home/jonaska/x /home/jonas-2 /home/jonas.old/x https://x.example/home/jonas/a.png data/home/jonas ./home/jonas "
+                 "$ROOT/home/jonas as /root/x\n") == [])
     check("homes: another name's home folder in the customer's text about their servers is no hit",
           tokens("Logs go to /home/app/logs/app.log, `C:\\Users\\Public\\x.txt` and file:///home/app/x.png; WORKDIR /home/node/app\n") == [])
     theirs = ["![a](/home/anna/m/i.png)", '<img src="/Users/anna/i.png"', "[r]: /home/anna/i.png", "![[/home/anna/i.png|300]]",
@@ -3504,12 +3504,12 @@ def homes_selftest(check):
     began = time.time()
     check("homes: a line of 400,000 characters, all of it folders, is read in seconds",
           tokens("![a](/home/x/" + "/home/x/" * 50000 + ")\n") == [] and time.time() - began < 20)
-    g = got("![a](/home/ivan/m/1.png)\n![b](/home/ivan/m/2.png)\n/home/ivan/specs/x\n", captured=["K-1-doc.md"],
-            local_paths=["/home/ivan/specs"])
+    g = got("![a](/home/jonas/m/1.png)\n![b](/home/jonas/m/2.png)\n/home/jonas/specs/x\n", captured=["K-1-doc.md"],
+            local_paths=["/home/jonas/specs"])
     check("homes: two pictures in one folder are one group, uncertain, with its span; the specs checkout below it stays certain (%r)" % (g,),
           [(x["class"], x["token"], x["certain"], x["span"], x["lines"]) for x in g] == [
-              ("home-path", "/home/ivan", False, "captured-file", [1, 2]),
-              ("local-path", "/home/ivan/specs", True, "captured-file", [3])])
+              ("home-path", "/home/jonas", False, "captured-file", [1, 2]),
+              ("local-path", "/home/jonas/specs", True, "captured-file", [3])])
     with tempfile.TemporaryDirectory() as d:
         try:
             import pwd
