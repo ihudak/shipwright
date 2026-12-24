@@ -53,7 +53,7 @@ from the reference too.
 
 check tests the shape. It prints {"shape": "ok", "schema_version": "<digits>"|null, "units": <n>, "duplicates":
 [<id>...], "duplicates_outside_class": <n>, "ids_outside_class": <n>, "unprotected": [<key>...]}: schema_version the
-top-level key's plain digits where it is given once, else null; units the number of entries; duplicates each id two or
+top-level key's plain digits where it holds them, else null; units the number of entries; duplicates each id two or
 more entries hold, in file order, printed only where it is in the unit-id class, ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$, and
 otherwise counted, once per id, in duplicates_outside_class; ids_outside_class the number of entries whose id is outside
 that class; and unprotected each top-level key but schema_version, generated_at and generated_by, in file order, whose
@@ -964,7 +964,7 @@ marker where that file cannot be read as UTF-8 text, gives no marker in those wo
 the relative-path class refuses. It reads the working backlog as edit does, exit 2 where it is unreadable or out of
 shape, and refuses unit where no entry, or two, hold --id, or where the entry names no one release surface: the one
 surface whose id is the text of its surface: and whose kind is release -- the entry naming none (null, ~ or empty),
-no surface or two of that id, surfaces: a top-level key twice, or the surface's kind absent, given twice or not
+no surface or two of that id, or the surface's kind absent, given twice or not
 release, each refusing it. Each value is compared as its text as a one-line scalar -- a plain one's own, a quoted
 one's with its quotes and escapes read. A surface is read only as an item of the block sequence directly under the
 top-level surfaces:, opening with "- " and a key, its keys those at that key's column, or written as a flow mapping on
@@ -1863,8 +1863,8 @@ class _Shape:
     """The backlog read: its schema_version, its unit entries and its lines' texts; surfaces, release-page's
     read of the surfaces table -- an _Entry for each item directly under the one top-level surfaces: that is a mapping,
     in block form, its keys at the item's key column, or on one line (_flow_pairs), its values' places then those in
-    that mapping's text; each key given twice held as None, its id left None -- or None where surfaces: is
-    a top-level key more than once; and tops, (line, key) for each top-level key."""
+    that mapping's text; each key given twice held as None, its id left None; and tops, (line, key) for each top-level
+    key."""
     __slots__ = ("schema_version", "entries", "texts", "surfaces", "tops")
 
     def __init__(self, schema_version, entries, texts, surfaces=(), tops=()):
@@ -2066,14 +2066,14 @@ def _seq(n, line, col):
 
 
 class _Reader:
-    """The structure of one backlog, a line at a time: a stack of open blocks, the units key, the entries; and,
-    bookkeeping alone that puts no line out of shape, each top-level key's line, each top-level surfaces: key and the
-    surfaces under it."""
+    """The structure of one backlog, a line at a time: a stack of open blocks, each top-level key's line, none given
+    twice, the units key and the entries; and, bookkeeping alone that puts no line out of shape, the surfaces: key and
+    the surfaces under it."""
 
     def __init__(self):
         self.stack = [_Frame(0, "map", "root")]
-        self.entries, self.schema, self.units_item = [], [], None
-        self.surfaces_items, self.surfaces, self.tops = [], [], []
+        self.entries, self.schema, self.units_item = [], None, None
+        self.surfaces_item, self.surfaces, self.tops = None, [], []
 
     def line(self, n, line, i, seq):
         """Place one line that is neither blank nor a comment, at indent i; Out where it is out of shape. Every entry
@@ -2112,7 +2112,7 @@ class _Reader:
             units = item is self.units_item
             if units and not seq:
                 raise Out(n, "entry-opener")
-            surfaces = seq and any(item is s for s in self.surfaces_items)
+            surfaces = seq and item is self.surfaces_item
             top = _Frame(i, "seq" if seq else "map", "units" if units else "surfaces" if surfaces else None)
             self.stack.append(top)
         if top.kind == "map":
@@ -2131,10 +2131,12 @@ class _Reader:
                 if not (value.kind == "empty" or (value.kind == "flow" and value.text == "[]")):
                     raise Out(n, "units-not-block")
                 self.units_item = item
+            elif top.role == "root" and any(key == held for _, held in self.tops[:-1]):
+                raise Out(n, "duplicate-key")
             elif top.role == "root" and key == "schema_version":
-                self.schema.append(value)
+                self.schema = value
             elif top.role == "root" and key == "surfaces":
-                self.surfaces_items.append(item)
+                self.surfaces_item = item
             elif top.role == "entry":
                 if key in top.entry.keys:
                     raise Out(n, "duplicate-key")
@@ -2181,9 +2183,9 @@ def read_shape(data):
     texts, last = _read_lines(data, SHAPE_CAP, reader)
     reader.end(last)
     sv = None
-    if len(reader.schema) == 1 and reader.schema[0].kind == "plain" and DIGITS_RE.fullmatch(reader.schema[0].text):
-        sv = reader.schema[0].text
-    return _Shape(sv, reader.entries, texts, reader.surfaces if len(reader.surfaces_items) < 2 else None, reader.tops)
+    if reader.schema is not None and reader.schema.kind == "plain" and DIGITS_RE.fullmatch(reader.schema.text):
+        sv = reader.schema.text
+    return _Shape(sv, reader.entries, texts, reader.surfaces, reader.tops)
 
 
 def _under_ignore(texts, n):
@@ -9120,8 +9122,7 @@ def _rp_unit(top, uid, version):
     one-line scalar (_rp_text) held to its class -- type and audience --status's class, visibility public or internal
     -- else NotRun(WHY_RP_UNIT); or a refusal word. unit where no entry, or two, hold --id, or where the entry names
     no one release surface: the one surface whose id is the text of its surface: and whose kind is release -- the
-    entry naming none (null, ~ or empty), no surface or two of that id, surfaces: a top-level key twice, or its kind
-    absent, given twice or not release, among the causes. version where --version is not, whole, the text of that
+    entry naming none (null, ~ or empty), no surface or two of that id, or its kind absent, given twice or not release, among the causes. version where --version is not, whole, the text of that
     release surface's title -- absent, given twice or not a one-line scalar among the causes. A backlog out of shape
     is NotRun(WHY_WORKING_SHAPE)."""
     data, _ = _read_backlog(top)
@@ -9134,7 +9135,7 @@ def _rp_unit(top, uid, version):
         return "unit"
     keys = hits[0].keys
     sid = _rp_text(keys.get("surface"))
-    rows = [] if sid in (None, "") or sid in NULL_WORDS or shape.surfaces is None else [
+    rows = [] if sid in (None, "") or sid in NULL_WORDS else [
         s for s in shape.surfaces if _rp_text(s.keys.get("id")) == sid]
     if len(rows) != 1 or _rp_text(rows[0].keys.get("kind")) != "release":
         return "unit"
@@ -10275,6 +10276,25 @@ def case_flow_items_out(tmp):
             "[a, b, ]", "{ a: 1, }", "{ a, b: 2 }", "{ \"a\":1, 'b': 2 }", "[a: b, c]", "[a b, c d]", "[]", "{ }",
             "[[a], [b, c]]", "{ a: [1, 2], b: { c: 3 } }", "[{ a: 1 }, { b: }]", "[x:y, a#b, http://x.y/z]", "[ [], {} ]")):
         _eq(_shape(tmp, MINI.replace("    roles: [customer]\n", "    roles: %s\n" % value), "in%d" % k), _ok(), value)
+
+
+def case_top_key_twice_out(tmp):
+    """E9-6: a top-level key given twice, as a merge that kept both sides leaves one, is out of shape at its second line
+    (duplicate-key), whatever it holds, an unknown key among them; units: keeps its own word. So every verb that reads
+    the backlog names that line, and writes nothing."""
+    data = _bf_sample()
+    for key in ("schema_version", "generated_at", "sources", "surfaces", "tutorial_candidates", "coverage", "threshold"):
+        at = re.search(r"(?m)^%s:" % key, data).start()
+        end = re.compile(r"(?m)^(?:# prettier-ignore$|[a-z_]+:|\Z)").search(data, at + 1).start()
+        block = data[at:end]
+        _out(tmp, data + block, data.count("\n") + 1, "duplicate-key", key)
+        _out(tmp, data[:at] + "%s:\n" % key + data[at:], data[:at].count("\n") + 2, "duplicate-key", key + "-first")
+    _out(tmp, MINI + "notes: a\nnotes: b\n", 11, "duplicate-key", "unknown")
+    _out(tmp, MINI + "units: []\n", 10, "units-twice", "units")
+    twice = MINI + "threshold: 3\n"
+    top = _repo(tmp, twice, "verbs")
+    _edit_refused(top, twice, {"refused": "shape", "line": 10, "reason": "duplicate-key"}, "U-001", "drafted")
+    _refused(*_moved(top, "U-001"), WHY_WORKING_SHAPE)
 
 
 def case_flow_multiline_out(tmp):
@@ -23902,7 +23922,7 @@ def case_release_page_hash_refused(tmp):
     """R12: a body file whose sha256 is not --sha256 refuses hash; an evidence-contract reference giving no
     page-level marker by its phrase -- none after it, one holding a bidirectional control, or no file -- refuses
     marker; an --id no entry, or two entries, hold, or one whose entry names no one release surface -- the unit naming
-    none, two surfaces of that id, a second surfaces:, a surface of kind task, or one whose kind is absent or given
+    none, two surfaces of that id, a surface of kind task, or one whose kind is absent or given
     twice -- refuses unit (Task 3.2's review, I1); and a --version that is not, whole, the title of that release
     surface -- another title, or one given twice -- refuses version: each exit 3, no page and no directory written. A
     --body that is no regular file is exit 2."""
@@ -23927,7 +23947,6 @@ def case_release_page_hash_refused(tmp):
                        ("unit", data.replace("    surface: S-U-1\n", "    surface: null\n")),
                        ("unit", _rp_units(("U-1", '"1.0"', "public"), ("U-2", '"1.0"', "public")).replace(
                            "S-U-2", "S-U-1")),
-                       ("unit", data.replace("threshold: 2\n", "surfaces: []\nthreshold: 2\n")),
                        ("unit", data.replace("    kind: release\n", "    kind: task\n")),
                        ("unit", data.replace("    kind: release\n", "")),
                        ("unit", data.replace("    kind: release\n", "    kind: release\n    kind: release\n")),
@@ -24314,7 +24333,7 @@ def case_utf8_restart(tmp):
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unprotected_named, case_formatter_form_told,
          case_formatter_stops_pinned, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
-         case_flow_items_out, case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
+         case_flow_items_out, case_top_key_twice_out, case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
          case_anchor_alias_tag_tab_out, case_control_out, case_encoding_out, case_key_out, case_second_id_out,
          case_duplicate_status_out, case_column0_entries_out, case_nbsp_indent_out, case_trailing_text_out,
          case_status_missing_out, case_status_flow_out, case_document_start_line_one_only,
