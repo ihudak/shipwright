@@ -115,8 +115,9 @@ def _repo(tmp, data, name="top", branch="main"):
     return top
 
 
-def _branch_with(top, name, data, start="main"):
-    """A branch `name` cut from `start` whose one commit sets the backlog to `data` (None removes it); HEAD stays."""
+def _branch_with(top, name, data, start="main", date=None):
+    """A branch `name` cut from `start` whose one commit, dated `date` where one is given, sets the backlog to `data`
+    (None removes it); HEAD stays."""
     head = _fx(top, "symbolic-ref", "--short", "HEAD").strip()
     _fx(top, "switch", "-q", "-c", name, start)
     if data is None:
@@ -124,7 +125,7 @@ def _branch_with(top, name, data, start="main"):
     else:
         _put(top, data)
         _fx(top, "add", "-A")
-    _fx(top, "commit", "-qm", "backlog on a branch")
+    _fx(top, "commit", "-qm", "backlog on a branch", date=date)
     _fx(top, "switch", "-q", head)
 
 
@@ -645,14 +646,23 @@ def case_moved_on_branch(tmp):
 
 
 def case_ref_name_outside_class(tmp):
+    """A ref whose short name is outside the branch class, docs/#12-orders among them, is read as any ref is, and named
+    by OUTSIDE_NAME alone wherever it moved a unit or cannot be read, each time its own entry; names_outside_class
+    still counts it."""
     top = _repo(tmp, MINI)
-    _branch_with(top, "x$(id)", DRAFTED)
-    code, out, err = _moved(top, "U-001")
-    _eq((code, err), (0, ""))
-    _eq(_obj(out), {"moved": {}, "unreadable": [], "base": {"moved": {}, "unreadable": [], "presumed": {}, "why": {},
-                                                            "dropped": []},
-                    "read": 0, "more": 0, "names_outside_class": 1})
-    _true("$(" not in out + err and "x$" not in out + err, "the name is printed nowhere")
+    _branch_with(top, "x$(id)", DRAFTED, date=1700000000)
+    _branch_with(top, "docs/#12-orders", DRAFTED, date=1700000100)
+    _branch_with(top, "docs/named", DRAFTED, date=1700000200)
+    base = {"moved": {}, "unreadable": [], "presumed": {}, "why": {}, "dropped": []}
+    for own in (False, True):
+        code, out, err = _moved(top, "U-001", own_moves=own)
+        _eq((code, err), (0, ""))
+        _eq(_obj(out), {"moved": {"U-001": ["docs/named", OUTSIDE_NAME, OUTSIDE_NAME]}, "unreadable": [], "base": base,
+                        "read": 3, "more": 0, "names_outside_class": 2})
+        _true(not any(s in out + err for s in ("$(", "x$", "#12")), "the names are printed nowhere")
+    _branch_with(top, "bad(shape)", MINI.replace("status: missing", "status: Drafted!"), date=1700000300)
+    got = _obj(_moved(top, "U-001")[1])
+    _eq((got["unreadable"], got["names_outside_class"]), ([OUTSIDE_NAME], 3), "one that cannot be read")
 
 
 def case_ref_unreadable(tmp):
@@ -1783,7 +1793,7 @@ def case_moved_past_landed_refs(tmp):
 def case_own_moves_unchanged_without_flag(tmp):
     """Without --own-moves, moved prints what it printed before the flag existed, byte for byte, with the `base` member
     B48 added and its presumed, why and dropped, which F2 added: every key, a moved unit, an unreadable ref and a name
-    outside the class, pinned to a literal."""
+    outside the class, its ref read as any other and here moving nothing, pinned to a literal."""
     top = _open_draft_repo(tmp)
     _branch_with(top, "bad-shape", DRAFTED.replace("    roles: [customer]\n", "    roles: |\n"))
     _branch_with(top, "x$(id)", DRAFTED)
@@ -1808,7 +1818,7 @@ def case_own_moves_unchanged_without_flag(tmp):
              '    "why": {},\n'
              '    "dropped": []\n'
              '  },\n'
-             '  "read": 3,\n'
+             '  "read": 4,\n'
              '  "more": 0,\n'
              '  "names_outside_class": 1\n'
              '}\n', "stdout, byte for byte")
