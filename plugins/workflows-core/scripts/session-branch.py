@@ -14,7 +14,8 @@ Python standard library only.
 Every git call is built in one place, _command. A read (READS) is made inert by git-read.py, loaded from beside this
 file: no program the repository's configuration names is run by it -- no filter, file-system monitor, external diff,
 gpg, merge driver or hook. A call on a scratch index (its env sets GIT_INDEX_FILE) is inert whatever it asks, save one:
-storing a session file for a commit is a write, and runs the filter that applies to it, as git add does (store_blob).
+storing a session file for a commit is a write, and runs the filter that applies to it, as git add does (store_blob);
+so is writing one back into the work tree, as a checkout does (write_through).
 The writes, the fetches and the calls that run nothing (PLAIN) are plain git, and a subcommand in neither set is not run.
 Where the inert read can give only the unfiltered form of a file -- a filter driver applies to it, git-lfs say -- what
 is asked of it is answered from what the index, or store_blob, recorded of the file, or not at all (changed_paths,
