@@ -111,31 +111,34 @@ the package holds, stands in words alone, and is not seen.
 coverage: what became of each requirement of a BRD container (the reference's section 14, rules 1 and 2), and writes
 nothing. <dir> is where land wrote the copies, or, on a specs root that is no git work tree, the BRD folder itself;
 --excluded names the slices left out, and every other slice there is included. It reads those copies and, by the id a
-slice's record holds, the prd.md its proposal priced; never the working tree. It prints
+slice's record holds, the prd.md its proposal priced; never the working tree. It prints, on lines a reader can page
+through,
   "ledger": "read"; "none" where the container holds no coverage-ledger.md; or "unread", "why" the cause, where its
     table cannot be split. In the last two "n", "replaced" and "counts" are null, and "rows" is empty;
   "n", "replaced", "counts": the requirements, those replaced by another, and the seven counts, which add up to "n";
   "undecided": the ids that are in no count, since a file they rest on does not say it in the form the rule reads;
-  "rows": [{"id", "text", "disposition", "slice", "count", "reason", "why", "stories", "parts", "questions",
+  "rows": [{"id", "text", "disposition", "slice", "count", "reason", "why", "stories", "parts", "questions", "loose",
     "taken_on_by"}], one for each row of the container's ledger: disposition the word that settles it, and slice the
     key of the slice it was looked up in, or null; count one of the seven, "replaced", or null, with why; reason the
     words section 14 gives for it, null where it is priced or replaced; stories {[US#n]: [the packages with hours that
-    price it]}, the live ones that carry it; parts [{"story", "text", "whole"}], what of it is left out: a line of
-    section 20 as it stands, or its reason alone where it opens with the story's id and title, whole true where it
-    opens with the id and so leaves the story out; the same of a story neither section names; and with story null what
-    a "not in this PRD" line of the PRD gives; questions, the open ones on it; taken_on_by, where the container reads
-    unallocated, the included slices that read covered-here;
+    price it]}, the live ones that carry it; parts [{"story", "title", "text", "whole"}], what of it is left out: a
+    line of section 20 as it stands, less its bold marks, whole false; its reason alone, whole true, where it opens
+    with the story's id and title and so leaves the story out; the same of a story neither section names; and with
+    story and title null what a "not in this PRD" line of the PRD gives; questions, the open ones on it; loose, each
+    open question that holds its id elsewhere than at the end, which counts for nothing until somebody has read it;
+    taken_on_by, where the container reads unallocated, the included slices that read covered-here;
   "slices": [{"key", "folder", "title", "included", "traced", "priced", "notes", "untold"}]: title the landed
     prd.md's, else what the folder is named after the key; traced false where its PRD holds no Traces to: line, so
     that each row it reads covered-here counts as priced; priced how many do; notes what its line still holds hours
     for: {"id", "text", "now", "stories"}, a requirement it no longer builds as it was priced, now the word that says
     so, the container's (null for no row) where that gives it to another, and covered-here where the PRD alone
     changed, and {"story", "text", "replaced_by"}, a story by itself; and untold why some could not be told, or null.
-A line of section 20 that names a story section 21 maps, and does not open with its id, takes nothing from the count
-and is a part, whole false: one an older proposal wrote may name the story whole, which no script can tell and a
-reader is to. A proposal without the two headings of section 4.1, and one whose section 21 gives a package work in a
-line that is no row naming a story, leave each row undecided that rests on it. No slice of the key there, an
---excluded that is none, or every one of them, cannot run.
+A line of section 20 that names a story section 21 maps, and does not open with its id and title, takes nothing from
+the count and is a part, whole false: one an older proposal wrote may name the story whole, which no script can tell
+and a reader is to. Where git no longer holds the PRD a proposal priced, a requirement no section names is not priced,
+and its reason says what could not be checked. A proposal without the two headings of section 4.1, and one whose
+section 21 gives a package work in a line that is no row naming a story, leave each row undecided that rests on it. No
+slice of the key there, an --excluded that is none, or every one of them, cannot run.
 
 --ref: the folder's inputs are those the commit the ref names holds, each identified by its blob id
 there and enumerated by the same rules as on disk; a symlink at the commit is no input, since nothing
@@ -3182,7 +3185,7 @@ def case_coverage_counts_a_programme_worked_out_by_hand(tmp):
         "[BR#10]": ("not yet placed", "its slice's PRD does not hold it"),
         "[BR#12]": ("not readable", "our own records on it do not agree yet")}, got["rows"]
     assert _of(got, 11)["questions"] == ["How long crane plans are kept"] and _of(got, 11)["stories"] == {"[US#3]": ["[WP#2]"]}, _of(got, 11)
-    assert _of(got, 3)["parts"] == [{"story": "[US#1]", "text": "The night shift of the crane plan ([US#1])", "whole": False}] and _of(got, 1)["stories"] == {"[US#1]": ["[WP#2]", "[WP#3]"]}, got["rows"]
+    assert _of(got, 3)["parts"] == [{"story": "[US#1]", "title": "Plan", "text": "The night shift of the crane plan ([US#1])", "whole": False}] and _of(got, 1)["stories"] == {"[US#1]": ["[WP#2]", "[WP#3]"]}, got["rows"]
     assert (_of(got, 9)["slice"], _of(got, 9)["disposition"], _of(got, 10)["slice"], _of(got, 10)["disposition"]) == (None, "deferred-to: HARB-7", "HARB-7-03", "covered-here"), got["rows"]
     assert _notes(got) == {"HARB-7-02": [("[BR#4]", "rejected: [DEF#2]", ["[US#2]"])],
                            "HARB-7-03": [("[BR#5]", "covered-here", ["[US#1]"]), ("[BR#10]", "covered-here", ["[US#2]"])]}, got["slices"]
@@ -3330,7 +3333,7 @@ def case_a_criterion_is_the_storys_its_label_names(tmp):
     for s21, count in (([("[AC#1]", "[WP#2]")], "priced"), ([("[AC#2]", "[WP#2]"), ("[US#1] List", "section 20")], "not priced")):
         assert _one(tmp, stories, criteria=criteria, s21=s21)[0]["count"] == count, s21
     row, _ = _one(tmp, stories, criteria=criteria, s20=["All of them, [AC#1]: not decided"], s21=[("[US#1] List", "[WP#2]")])
-    assert row["count"] == "priced" and row["parts"] == [{"story": "[US#1]", "text": "All of them, [AC#1]: not decided", "whole": False}], row
+    assert row["count"] == "priced" and row["parts"] == [{"story": "[US#1]", "title": "List", "text": "All of them, [AC#1]: not decided", "whole": False}], row
 
 
 def case_two_ids_of_one_kind_joined_by_a_dash_name_each_between_them(tmp):
@@ -3357,7 +3360,7 @@ def case_a_line_of_section_20_leaves_the_story_out_that_opens_it(tmp):
                               ("The list of berths, [US#2]: not described", "priced", "The list of berths, [US#2]: not described"),  # an older one may name it whole: the run reads it
                               ("[US#1] Map: it waits for [US#2]", "priced", "[US#1] Map: it waits for [US#2]"), ("[US#1], [US#2]: not described", "priced", "[US#1], [US#2]: not described")):
         row, _ = _one(tmp, stories, s20=[line], s21=s21)
-        assert row["count"] == count and row["parts"] == ([{"story": "[US#2]", "text": part, "whole": False}] if part else []), (line, row)
+        assert row["count"] == count and row["parts"] == ([{"story": "[US#2]", "title": "List", "text": part, "whole": False}] if part else []), (line, row)
 
 
 def case_what_no_row_of_the_table_covers_is_not_readable(tmp):
@@ -3378,9 +3381,9 @@ def case_a_package_withdrawn_or_of_no_hours_prices_nothing(tmp):
 def case_coverage_names_a_part_and_never_a_form_it_cannot_read(tmp):
     two = [(1, "List", "[BR#1]"), (2, "List by phone", "[BR#1]")]
     row, _ = _one(tmp, two, s20=["[US#2] List by phone: no phone system is named"], s21=[("[US#1] List", "[WP#2]"), ("[US#2] List by phone", "section 20")])
-    assert row["count"] == "priced" and row["stories"] == {"[US#1]": ["[WP#2]"], "[US#2]": []} and row["parts"] == [{"story": "[US#2]", "text": "no phone system is named", "whole": True}], row
+    assert row["count"] == "priced" and row["stories"] == {"[US#1]": ["[WP#2]"], "[US#2]": []} and row["parts"] == [{"story": "[US#2]", "title": "List by phone", "text": "no phone system is named", "whole": True}], row
     row, _ = _one(tmp, two, s21=[("[US#1] List", "[WP#2]")])
-    assert row["count"] == "priced" and row["parts"] == [{"story": "[US#2]", "text": "its slice's proposal gives no hours for it", "whole": True}], row
+    assert row["count"] == "priced" and row["parts"] == [{"story": "[US#2]", "title": "List by phone", "text": "its slice's proposal gives no hours for it", "whole": True}], row
     # section 21 as an earlier proposal wrote it: a list, or a table of requirements; nothing is told of a story that no row of it names
     for old in ("- [US#1] → [WP#2]\n", "| [BR#1] List the berths | [WP#2] |\n", "| US#1 | [WP#2] |\n", "| 3.1 List the berths | [WP#2] |\n"):
         row, got = _one(tmp, two[:1], proposal=_priced_text(SLICE_S1) + old)
@@ -3394,6 +3397,66 @@ def case_coverage_names_a_part_and_never_a_form_it_cannot_read(tmp):
     assert row["count"] is None and "hours" in row["why"], row
     row, _ = _one(tmp, (), prd="---\nkind: prd\n---\n\n## User Stories\n\n### Story 1\n\nTraces to: [BR#1]\n", s21=[("[US#1] List", "[WP#2]")])
     assert row["count"] is None and "PRD-PORT-1-01-berths/prd.md: the `Traces to:` line 9 " in row["why"], ("a Traces to: line of no story", row)
+
+
+def case_a_line_that_opens_with_the_id_and_other_words_is_a_part(tmp):
+    stories, mapped = [(1, "The list", "[BR#1]")], [("[US#1] The list", "[WP#2]")]
+    for line in ("[US#1] paging of the list is not estimated: no design of it", "[US#1]: as PDF, later", "**[US#1]** The list on paper: later"):
+        row, _ = _one(tmp, stories, s20=[line], s21=mapped)
+        plain = line.replace("**", "")
+        assert row["count"] == "priced" and row["parts"] == [{"story": "[US#1]", "title": "The list", "text": plain, "whole": False}], (line, row)
+        # of a story no row of section 21 names it is the reason all the same
+        row, _ = _one(tmp, stories, s20=[line], s21=())
+        assert (row["count"], row["reason"]) == ("not priced", plain), (line, row)
+    assert _why(_one(tmp, stories, s20=["**[US#1] The list:** not described"], s21=mapped)[1], 1) == ("not priced", "not described")
+
+
+def case_a_table_row_of_section_20_is_a_line_of_it(tmp):
+    proposal = _priced_text(SLICE_S1, ["x"], [("[US#1] The list", "[WP#2]")]).replace("- x\n", "| Left out | Why |\n|---|---|\n| [US#1] The list | later |\n")
+    row, _ = _one(tmp, [(1, "The list", "[BR#1]")], proposal=proposal)
+    assert row["count"] == "priced" and row["parts"] == [{"story": "[US#1]", "title": "The list", "text": "| [US#1] The list | later |", "whole": False}], row
+
+
+def case_an_open_question_in_another_form_is_given_to_be_read(tmp):
+    row, got = _one(tmp, [(1, "List", "[BR#1]")], ["How long — [BR#1] (asked on 3 May)", "[BR#2]: which bank?", "Does [BR#1] hold for guests? — [BR#7]", "Which? — [BR#1]"], s21=[("[US#1] List", "[WP#2]")],
+                    rows=((1, "List the berths", "covered-here"), (2, "Pay", "covered-here")))
+    assert (row["count"], row["questions"], row["loose"]) == ("priced", ["Which?"], ["How long — [BR#1] (asked on 3 May)"]), row
+    assert (_of(got, 2)["count"], _of(got, 2)["loose"]) == ("not yet placed", ["[BR#2]: which bank?"]), got["rows"]
+
+
+def case_the_long_dash_before_a_questions_ids_joins_no_two(tmp):
+    row, got = _one(tmp, [(1, "List", "[BR#1]")], ["Does it take the place of [BR#1] — [BR#3]"], s21=[("[US#1] List", "[WP#2]")], rows=[(n, "Row %d" % n, "covered-here") for n in (1, 2, 3)])
+    assert row["questions"] == [] and _why(got, 2) == ("not yet placed", "its slice's PRD does not hold it") and _why(got, 3) == ("not priced", "Does it take the place of [BR#1]"), got["rows"]
+
+
+def case_a_traces_line_in_another_form_does_not_make_a_slice_taken_on(tmp):
+    for line in ("- Traces to: [BR#1]", "**Traces to:** [BR#1]", "> Traces to: [BR#1]", "Traces to [BR#1]"):
+        row, got = _one(tmp, [(1, "List", None, line)], s20=["[US#1] List: not described"])
+        assert row["count"] is None and "in another form than" in row["why"] and got["slices"][0]["traced"] is None, (line, row)
+
+
+def case_a_requirement_whose_priced_prd_is_lost_is_counted_and_says_what_is_not_known(tmp):
+    held = {"rows": [(1, "List the berths", "covered-here")], "prd": _prd_text("Berths", [(1, "List", "[BR#1]")]), "proposal": _priced_text(SLICE_S1, s21=[("[US#1] List", "[WP#2]")])}
+    port = _Programme(tmp, "PORT-1", [(1, "List the berths", "covered-by: PORT-1-01")], {"PRD-PORT-1-01-berths": held}, git=False)
+    port.put("PRD-PORT-1-01-berths", "prd.md", _prd_text("Berths", [(1, "List", "[BR#1]", "**Superseded by:** [US#2]"), (2, "List by day", "[BR#1]")]))
+    got = port.told()
+    assert _why(got, 1) == ("not priced", "this estimate gives no hours for it as it is worded now; whether hours for an earlier wording are still in it could not be checked"), got["rows"]
+    assert got["undecided"] == [] and "as it was priced" in got["slices"][0]["untold"], got
+
+
+def case_a_row_the_container_puts_off_for_another_is_not_readable(tmp):
+    rows = [(1, "List", "deferred-to: PORT-1"), (2, "Map", "deferred-to: PORT-1-01")]
+    got = _Programme(tmp, "PORT-1", rows, {"PRD-PORT-1-01-berths": {"rows": [(2, "Map", "covered-here")]}}, git=False).told()
+    assert [_why(got, n)[0] for n in (1, 2)] == ["deferred", "not readable"], got["rows"]
+
+
+def case_what_coverage_prints_is_read_by_lines(tmp):
+    port = _harb(tmp)
+    into = os.path.join(tmp, "landed")
+    land(port.specs, port.brd, "HARB-7", [port.names[3]], port.head(), into, included=port.names[:3])
+    out = subprocess.run([sys.executable, os.path.abspath(__file__), "coverage", "--specs", port.specs, "--landed", into, "--brd-key", "HARB-7", "--excluded", port.names[3]],
+                         capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
+    assert len(out) > 200 and max(map(len, out)) < 200 and json.loads("\n".join(out)) == port.told(port.names[3]), (len(out), max(map(len, out)))
 
 
 def case_coverage_of_a_prd_without_traces(tmp):
@@ -3439,18 +3502,19 @@ def case_a_new_intake_says_which_slices_hold_a_row_already(tmp):
 
 
 def case_a_story_gone_since_the_pricing_has_a_note_of_its_own(tmp):
-    before = [(1, "List", "[BR#1]"), (2, "List by phone", "[BR#1]"), (3, "Night watch", "[CD#3]"), (4, "Never priced", "none"), (5, "Tides", "[BR#2]")]
+    before = [(1, "List", "[BR#1]"), (2, "List by phone", "[BR#1]"), (3, "Night watch", "[CD#3]"), (4, "Never priced", "none"), (5, "Tides", "[BR#2]"), (7, "List on paper", "[BR#1]")]
     port = _Programme(tmp, "PORT-1", [(1, "List the berths", "covered-by: PORT-1-01"), (2, "Show the tides", "covered-by: PORT-1-01")], {"PRD-PORT-1-01-berths": {
         "rows": [(1, "List the berths", "covered-here"), (2, "Show the tides", "covered-here")], "prd": _prd_text("Berths", before),
-        "proposal": _priced_text(SLICE_S1, ["[US#4] Never priced: open"], [("[US#%d]" % n, "[WP#2]") for n in (1, 2, 3, 5)])}})
+        "proposal": _priced_text(SLICE_S1, ["[US#4] Never priced: open"], [("[US#%d]" % n, "[WP#2]") for n in (1, 2, 3, 5, 7)])}})
     assert _notes(port.told()) == {}
     now = [(1, "List", "[BR#1]"), (2, "List by phone", "[BR#1]", "**Withdrawn:** cut"), (3, "Night watch", "[CD#3]", "**Superseded by:** [US#6] — by day too"), (4, "Never priced", "none", "**Withdrawn:** cut"), (6, "Watch", "[CD#3]")]
     port.put("PRD-PORT-1-01-berths", "prd.md", _prd_text("Berths", now))
     got = port.told()
     assert _why(got, 1) == ("priced", None) and _why(got, 2) == ("not yet placed", "its slice's PRD does not hold it"), got["rows"]
-    # [US#2]'s row still counts as priced through [US#1], [US#3] carries none, no hours stood for [US#4], and [BR#2]'s note covers [US#5]
+    # [US#7] is no longer in the PRD, with no mark; [US#2]'s row still counts as priced through [US#1], [US#3] carries none, no hours stood for [US#4], and [BR#2]'s note covers [US#5]
     assert got["slices"][0]["notes"] == [{"id": "[BR#2]", "text": "Show the tides", "now": "covered-here", "stories": ["[US#5]"]},
-                                         {"story": "[US#2]", "text": "List by phone", "replaced_by": None}, {"story": "[US#3]", "text": "Night watch", "replaced_by": "[US#6]"}], got["slices"]
+                                         {"story": "[US#2]", "text": "List by phone", "replaced_by": None}, {"story": "[US#3]", "text": "Night watch", "replaced_by": "[US#6]"},
+                                         {"story": "[US#7]", "text": "List on paper", "replaced_by": None}], got["slices"]
 
 
 def case_what_a_line_still_holds_is_untold_without_the_prd_it_priced(tmp):
@@ -3462,7 +3526,7 @@ def case_what_a_line_still_holds_is_untold_without_the_prd_it_priced(tmp):
         port.put("", prop, text)
         got = port.told("PRD-HARB-7-04-captain-desk")
         assert _notes(got).get("HARB-7-03") is None and words in got["slices"][2]["untold"] and got["slices"][0]["untold"] is None, (words, got["slices"])
-        assert _of(got, 5)["count"] is None and words in _of(got, 5)["why"] and _of(got, 10)["count"] == "not yet placed", ("why [US#3] has no hours is not told", got["rows"])
+        assert _why(got, 5)[0] == "not priced" and _of(got, 10)["count"] == "not yet placed" and got["undecided"] == [], got["rows"]
     # the PRD it priced says of no story which row it carries: a story by itself is told all the same
     before = _prd_text("Berths", [(1, "List", None), (2, "Map", None)])
     port = _Programme(os.path.join(tmp, "untraced"), "PORT-1", [(1, "List the berths", "covered-by: PORT-1-01")], {"PRD-PORT-1-01-berths": {
@@ -3502,7 +3566,7 @@ def case_coverage_from_the_command_line(tmp):
 
     def run(*args):
         r = subprocess.run(me + list(args), capture_output=True, text=True, encoding="utf-8")
-        assert len(r.stderr.splitlines()) == (1 if r.returncode else 0) == 1 - len(r.stdout.splitlines()), r
+        assert (len(r.stderr.splitlines()), bool(r.stdout)) == ((1, False) if r.returncode else (0, True)), r
         return r.returncode, json.loads(r.stdout) if r.returncode == 0 else r.stderr
 
     good = ["--specs", port.specs, "--landed", into, "--brd-key", "HARB-7"]
@@ -5487,6 +5551,7 @@ COUNTS = ("priced", "not priced", "withdrawn or rejected", "deferred", "in a sli
 SETTLED = {"deferred-to": ("deferred", "put off; nothing in this programme builds it"), "unallocated": ("not yet placed", "it is not decided yet which part builds it"),
            "superseded-by": ("replaced", None)}  # what a word settles by itself, the container's or a slice's: the count, and the reason in section 14's words
 UNLIKE = ("not readable", "our own records on it do not agree yet")
+UNCHECKED = "this estimate gives no hours for it as it is worded now; whether hours for an earlier wording are still in it could not be checked"
 DASH = "[-\u2010-\u2015\u2212]"
 SPANS = {kind: re.compile(r"\[%s#([1-9][0-9]*)\](?:[ \t]*%s[ \t]*\[%s#([1-9][0-9]*)\])?" % (kind, DASH, kind)) for kind in ("BR", "US", "AC", "WP")}
 STORY_RE = re.compile(r"\[US#([1-9][0-9]*)\][ \t]*(?::|%s)?[ \t]*(.*?)[ \t]*" % DASH)
@@ -5495,8 +5560,8 @@ TRACES_RE = re.compile(r"[ \t]*Traces to:(.*)")
 LABEL_RE = re.compile(r"[ \t]*\*\*(?:For[ \t]+)?\[US#([1-9][0-9]*)\].*")
 CRITERION_RE = re.compile(r"[ \t]*[-*+][ \t]+\[AC#([1-9][0-9]*)\].*")
 OPEN_BOX_RE = re.compile(r"[ \t]*[-*+][ \t]+\[ \][ \t]+(.*?)[ \t]*")
-# an open question: its words, the ids at its end, and what may stand after them
-ASKED_RE = re.compile(r"(.*?)((?:(?:%s/)?\[[A-Z]+#[1-9][0-9]*\](?:(?:[ \t]*(?:[,;&]|and\b|%s)[ \t]*|[ \t]+)(?=[\[A-Z]))?)+)(?:, (not in this PRD|left to)\b(.*)|[ \t.)]*)" % (KEY, DASH))
+# an open question: its words, the ids at its end, and what may stand after them; the long dash stands before the ids and joins no two
+ASKED_RE = re.compile(r"(.*?)((?:(?:%s/)?\[[A-Z]+#[1-9][0-9]*\](?:(?:[ \t]*(?:[,;&]|and\b|%s)[ \t]*|[ \t]+)(?=[\[A-Z]))?)+)(?:, (not in this PRD|left to)\b(.*)|[ \t.)]*)" % (KEY, "[-\u2010-\u2013\u2212]"))
 MARK_RE = re.compile(r"[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]+")
 
 
@@ -5532,6 +5597,8 @@ class _Prd:
                     raise _Unread("the `Traces to:` line %d stands under no `### [US#n]:` heading" % (n + 1))
                 self.traced = True
                 self.stories[at]["traces"] += TRACES_RE.fullmatch(line).group(1) + ";"
+            elif re.match(r"[ \t]*(?:[-*+>][ \t]+)?\**Traces to\b", line):
+                raise _Unread("line %d opens with `Traces to` in another form than `Traces to: [BR#n]`" % (n + 1))
             elif at and GONE_RE.fullmatch(line):
                 self.stories[at]["gone"] = GONE_RE.fullmatch(line).group(1)
             elif not at and LABEL_RE.fullmatch(line):
@@ -5584,13 +5651,13 @@ class _Priced:
         self.odd = [n for n, line in held[1] if SPANS["WP"].search(line) and not (LE.TABLE_LINE_RE.match(line) and re.search(r"\[(?:US|AC|SM|SMC|UC|FR)#[1-9]", line))]
 
     def on(self, us, prd):
-        """(the packages that price the story, [(a line of section 20 on it, whether it leaves the story out whole, which its id at the start says)])."""
-        told = [line for line in self.left if prd.tells(line, us)]
-        rows, opens = [line for line in self.rows if prd.tells(line, us)], [SPANS["US"].match(line.lstrip("*")) for line in told]
-        whole = [bool(m and _names("US", m.group(), us)) for m in opens]
+        """(the packages that price the story, [(a line of section 20 on it, whether it leaves the story out whole: it opens with the id and the title, or,
+        where no row of section 21 names the story, with the id)])."""
+        told, titled = [line.replace("**", "") for line in self.left if prd.tells(line, us)], "[US#%d] %s: " % (us, prd.stories[us]["title"])
+        rows, opens = [line for line in self.rows if prd.tells(line, us)], [SPANS["US"].match(line) for line in told]
+        whole = [bool(m and _names("US", m.group(), us)) and (line.startswith(titled) or not rows) for line, m in zip(told, opens)]
         if self.odd and not rows and not any(whole):
             raise _Unread("line %d of its proposal.md gives a package work and is no row that names a story, and no row names [US#%d]" % (self.odd[0], us))
-        titled = "[US#%d] %s: " % (us, prd.stories[us]["title"])
         packages = [n for n in self.packages if not any(whole) and any(_names("WP", line, n) for line in rows)]
         return ["[WP#%d]" % n for n in packages], [(line[len(titled):] if line.startswith(titled) else line, all_of_it) for line, all_of_it in zip(told, whole)]
 
@@ -5659,7 +5726,7 @@ class _Taken:
         """(count, reason, stories, parts, questions) of a requirement this included slice's ledger reads covered-here; _Unread where a file does not tell."""
         prd = _need(self.prd)
         carry, on = prd.carry(n), prd.on(n)
-        parts, asked = [{"story": None, "text": text, "whole": False} for text in on["not in this PRD"]], on[""]
+        parts, asked = [{"story": None, "title": None, "text": text, "whole": False} for text in on["not in this PRD"]], on[""]
         if not prd.traced:
             return "priced", None, {}, parts, asked
         if not carry and (asked or on["left to"]):
@@ -5670,12 +5737,14 @@ class _Taken:
         stories = {us: packages for us, (packages, _) in got.items()}
         if not any(stories.values()):
             return "not priced", "; ".join(line for _, lines in got.values() for line, _ in lines) or self.no_hours(n), stories, parts, asked
-        parts += [{"story": us, "text": line, "whole": whole} for us, (packages, lines) in got.items() for line, whole in lines or ([] if packages else [(self.no_hours(n, stories), True)])]
+        parts += [{"story": us, "title": prd.stories[int(us[4:-1])]["title"], "text": line, "whole": whole} for us, (packages, lines) in got.items() for line, whole in lines or ([] if packages else [(self.no_hours(n, stories), True)])]
         return "priced", None, stories, parts, asked
 
     def no_hours(self, n, now=()):
         """Why a story that neither section names has no hours: one that carried the requirement when it was priced, and is none of now's, had them, or none did."""
-        was = _need(self.was)
+        if isinstance(self.was, _Unread):
+            return UNCHECKED
+        was = self.was
         before = [us for us in was.carry(n) if not now or not now.get("[US#%d]" % us)]
         return "its wording has changed since its slice was priced" if any(self.priced.on(us, was)[0] for us in before) else "its slice's proposal gives no hours for it"
 
@@ -5745,6 +5814,8 @@ def coverage(specs, landed, brd_key, excluded=()):
                 whose, unread = named[0], held if isinstance(held, _Unread) else None
                 word = held[rid]["disposition"] if not unread and rid in held else word
         kind, more = SR.kind_of(word), ({}, [], [])
+        if kind == "deferred-to" and not whose and word != "deferred-to: %s" % brd_key:
+            kind = "other"  # the container puts a row off for itself alone
         if unread:
             count, reason = None, str(unread)
         elif kind == "covered-here" and whose and whose.included:
@@ -5759,7 +5830,8 @@ def coverage(specs, landed, brd_key, excluded=()):
             count, reason = SETTLED.get("unallocated" if kind == "covered-here" else kind, UNLIKE)
         held_by = [one.key for one in taken if one.included and isinstance(one.rows, dict) and rid in one.rows and one.rows[rid]["disposition"] == "covered-here"]
         rows.append({"id": rid, "text": row["text"], "disposition": word, "slice": whose and whose.key, "count": count, "reason": reason if count else None, "why": None if count else reason,
-                     **dict(zip(("stories", "parts", "questions"), more)), "taken_on_by": held_by if row["disposition"] == "unallocated" else []})
+                     **dict(zip(("stories", "parts", "questions"), more)), "loose": [text for text in whose.prd.asked if not ASKED_RE.fullmatch(text) and _names("BR", text, int(rid[4:-1]))]
+                     if whose and whose.included and isinstance(whose.prd, _Prd) else [], "taken_on_by": held_by if row["disposition"] == "unallocated" else []})
     known = isinstance(ledger, dict)
     counts = {name: sum(row["count"] == name for row in rows) for name in COUNTS}
     given, texts = {rid: row["disposition"] for rid, row in ledger.items()} if known else None, {row["id"]: row["text"] for row in rows}
@@ -5856,7 +5928,7 @@ def main(argv):
             print(json.dumps(land(_dir(args.specs, "--specs"), _dir(args.folder, "--folder"), args.brd_key,
                                   names(args.excluded), args.ref, args.into, names(args.included)), ensure_ascii=False))
         elif args.command == "coverage":
-            print(json.dumps(coverage(_dir(args.specs, "--specs"), _dir(args.landed, "--landed"), args.brd_key, names(args.excluded)), ensure_ascii=False))
+            print(json.dumps(coverage(_dir(args.specs, "--specs"), _dir(args.landed, "--landed"), args.brd_key, names(args.excluded)), ensure_ascii=False, indent=1))
         else:
             # with --ref the proposal may be one no working tree holds, but its folder must be one
             on_disk = not args.ref or args.command == "check" and args.working_copy
