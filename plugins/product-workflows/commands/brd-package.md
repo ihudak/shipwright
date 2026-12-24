@@ -114,8 +114,8 @@ them is.
    removed. What is reported is the token, where it landed — a part of the prompt, the
    delivery note, a bundle document and its line, or a document the package is built from and its line — and the artifact it came from. **Two exceptions, neither of which stops
    the run outright.** **The customer's own words and naming** — verbatim customer content and
-   customer-derived locators, both as `bundle-packaging.md` §6.3 defines them, for the four classes that
-   section names, a model id and a bare `D<n>` among them, the customer's naming a grounding block records, and, wherever it sits, a token the scanner reads
+   customer-derived locators, both as `bundle-packaging.md` §6.3 defines them, for the five classes that
+   section names, a model id, a bare `D<n>` and a `§` among them, the customer's naming a grounding block records, and, wherever it sits, a token the scanner reads
    as uncertain in the three shapes that naming takes, a route, a path through a `references/`
    directory and a model's name in words, save one its line uses as the family's own, and a home folder's path, which that section defines too — where the customer's own token is reported and put to
    the operator, who ships it as the customer's own or
@@ -2062,11 +2062,11 @@ scan. Every group is read by its `span`:
   figures section's *Text*, *Says* or *Flow*, or its heading or *Linked from* line; a manifest map
   line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; for a model
   id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
-  evidence entry's `path` or a value one of its fields quotes, and for a path variable alone that
+  evidence entry's `path` or a value one of its fields quotes, and for a path variable or a `§` alone that
   `claim`, a value quoted from a file of theirs or a command's search pattern, never a `path` or the folder a
   command ran in; the last part of a picture's target in part 11; or a part of the prompt
   rendered from one of these or from an inventory or ledger `text` cell. **Read every line the group
-  lists**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
+  lists, and each sign on a line it lists more than once**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
 
 **`prerequisite: true` changes one class and no span**: a model id in a prerequisite's file is named
 in the Final report and left as packaged (rule 7), whatever its span; every other class is read by
@@ -2098,7 +2098,7 @@ Every group whose `certain` is `true` is read by its span as above. A `§` the s
 out, counted in `omitted_locator_sections`, sits in §6.3 rule 1's fixed position and is no hit at
 all.
 
-`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § quoting the customer's own section number with no captured path, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or "<repo>" in the command. Where <token> is a model, a D<n>, a file or a path variable the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
+`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § by which a sentence of the package names a section of the customer's own document, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or "<repo>" in the command. Where <token> is a model, a D<n>, a file, a path variable or the § of a law or a standard that the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
 
 `<where>` is `the rendered prompt, in part <n>` here, `the delivery note` over the note, what Phase 0
 step 12 says over the documents the package is built from, and the
@@ -2124,10 +2124,10 @@ byte and immutable by rule (§2.1 there, `${CLAUDE_PLUGIN_ROOT}/references/brd-f
 the parts of the figures file, the inventory, the coverage ledger and the register that transcribe
 or quote their words — and **customer-derived locators**, the customer's names for their own files,
 headings and links, in the positions §6.3 recognises them in, this package's own writing included.
-For a model id, a bare `D<n>`, an agent's filename and a path variable alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
-block records** — a block's `claim`, an evidence entry's `path`, save for a path variable, which is never theirs there, and what a field of it quotes from the customer's code,
+For a model id, a bare `D<n>`, an agent's filename, a path variable and a `§` alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
+block records** — a block's `claim`, an evidence entry's `path`, save for a path variable or a `§`, which is never theirs there, and what a field of it quotes from the customer's code,
 configuration, frames or documents beside where it comes from, in the grounding file or where a part
-of this prompt renders it from there — where a requirement names D30 retention, or a configuration line the model
+of this prompt renders it from there — where a requirement names D30 retention or the § of a law, or a configuration line the model
 the customer's own product uses. A hit inside any of these is not a leak this package committed. It
 is the customer having written the token
 themselves, in a document, a screenshot, a heading, a folder name or their own code — because they were told what
@@ -2146,7 +2146,7 @@ image does not, or a quotation saying something the customer did not — and eve
 stays a hard stop exactly as above, save one. **These two sets, with the grounding block's span and the
 uncertain readings beside them, are the plugin-free scan's only exemptions bar that one, and each covers a class of content rather
 than one file** — the citation-resolution check (Phase 8 rule 8, `bundle-packaging.md` §6) carries
-the same two over the same spans, the grounding block's four classes being nothing it tests, one of a different shape for
+the same two over the same spans, the grounding block's five classes being nothing it tests, one of a different shape for
 `[SR#n]` (§6.3), and, for the reason this scan exempts a model id below, none of its stops on what a
 prerequisite's package copied in holds of its own, which it names instead (*Assemble the bundle*
 rule 8) — and they exist because the
@@ -2562,7 +2562,7 @@ or a copy that failed, among its causes.
    The manifest is a bundle document; the delivery note is not.
 7. **Run the plugin-free scan over every document in the finished bundle** — the working directory, with
    the scanner's arguments as *The plugin-free scan* says — and stop on any hit
-   outside verbatim customer content and customer-derived locators — and, for the four classes
+   outside verbatim customer content and customer-derived locators — and, for the five classes
    `bundle-packaging.md` §6.3 names, outside
    the customer's naming a grounding block records, and outside a token the scanner reads as
    uncertain in one of the three shapes `bundle-packaging.md` §6.3 gives, wherever it sits, that its line does not use as the

@@ -207,10 +207,11 @@ named as an unpushed move is, since nothing either history holds tells the two a
 exit 2 where git says that it cannot read one but origin/HEAD, or lacks its commit; one it passes over without a word, as a folder of
 refs it may not open, or one whose name it takes for no ref's, is not seen here either --
 and drops refs/remotes/origin/HEAD, HEAD's branch, <base> and origin/<base> -- by full name, since git shortens
-refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/..." -- and
-every ref whose short name is outside the branch class, ^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$, which is counted in
-names_outside_class and named nowhere. Of the rest, newest first, it examines at most 2,000, and keeps each whose object
-id is a full object name, ^[0-9a-f]{40}([0-9a-f]{24})?$, that is not merged into the base and whose backlog differs
+refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/...". A ref whose
+short name is outside the branch class, ^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$, is read as any other, counted in
+names_outside_class and named nowhere: where moved or unreadable would name it, `a branch whose name is outside the safe
+class` stands. Of the refs left, newest first, it examines at most 2,000, and keeps each whose object id is a full object
+name, ^[0-9a-f]{40}([0-9a-f]{24})?$, that is not merged into the base and whose backlog differs
 from its merge base's (or that shares no merge base with the base), stopping once it has kept 200. A kept ref's backlog
 is read by its object id with `git cat-file`, at most 1 MiB, and tested as check tests one. An entry absent there, or
 a ref with no backlog, is not moved. A backlog over 1 MiB, out of shape, recorded in the tree as anything but a
@@ -248,7 +249,7 @@ the records read. It prints {"moved": {<id>: [<ref>...]}, "unreadable": [<ref>..
 [<ref>...]}, "unreadable": [<ref>...], "presumed": {<id>: [{"base": <name>, "status": <status>}...]}, "why": {<name>:
 "merge-base"|"backlog"|"git"}, "dropped": [<name>...]}, "read": <n>, "more": <n>, "names_outside_class": <n>}: moved
 names only the ids the base or some ref moved, the base first, by the name it resolved as -- origin/<base> or <base> --
-then the local <base>, as <base>, where it is read, then each ref by its short name, newest first; unreadable lists the
+then the local <base>, as <base>, where it is read, then each ref as above, newest first; unreadable lists the
 base first where it is unreadable, then the local <base> where it is read and unreadable, then each unreadable ref; base
 holds the part of moved and unreadable that the base and the local <base> give, and presumed, why and dropped, so that a
 caller reads a base off it and never off a printed name, which a ref can share -- a local branch named origin/<base>,
@@ -585,8 +586,9 @@ a line `# prettier-ignore` (walk-mend, below), and each line ending in \n. It ho
 where --from takes from the record, the record -- exit 3, record-absent, record-form and record-step, tested in that
 order (below) -- and the walkthrough's name last. It makes walkthroughs where it is absent, mode 0777 less the umask,
 and creates the file exclusively: a new file beside it, mode 0666 less the umask, written and synced, then linked to the
-walkthrough's name -- which fails where any entry has that name -- and removed. It prints {"created": true, "steps":
-[<n>...]}.
+walkthrough's name -- which fails where any entry has that name -- and removed; or, where the file system makes no hard
+link, created under that name, exclusively too, and removed again where its write fails. It prints {"created": true,
+"steps": [<n>...]}.
 
 walk-append appends the steps of --from, a JSON object holding steps alone, each a full step -- action, target and
 expect -- held as walk-new holds one: a record_step is walk-new's alone, and walk-append refuses it, exit 2, as it
@@ -1601,6 +1603,7 @@ LS_TREE_RE = re.compile(rb"([0-9]{6}) ([a-z]+) ([0-9a-f]{40}(?:[0-9a-f]{24})?)\t
 LS_TREE_MODES = (b"100644", b"100755", b"120000", b"040000", b"160000")  # a file, a link, a tree, a submodule
 LS_TREE_TYPES = (b"blob", b"tree", b"commit")
 BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", re.ASCII)  # read-only-repos section 3's class
+OUTSIDE_NAME = "a branch whose name is outside the safe class"  # moved's name for a ref outside it, that section's words
 STAMP_AT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", re.ASCII)  # STAMP_AT: --at
 TRACE = " # out of stale "  # what the trace of an edit out of stale opens with, its time after it (_leave_trace)
 TRACE_RE = re.compile(r" +# out of stale [0-9][0-9TZ:. +-]*(?= #|\Z)")  # one in a comment, its time in any such form
@@ -3119,8 +3122,8 @@ def _records(top, members, refs, odd, ids):
     the local <base> where moved reads it, each a (name, object id) -- hold each id's record, under MOVED_BUDGET alone;
     then, inside RECORDS_BUDGET too, its clock started with this read, which other worktree holds one (_worktrees),
     within the first half of RECORDS_BUDGET's time; then which of `refs` -- every ref moved lists past its drops,
-    newest first, each an (object id, short name, index in moved's in-class list), the name and the index None for a
-    ref whose short name is outside the branch class -- does, in what RECORDS_BUDGET leaves. A record is
+    newest first, each an (object id, short name, index in moved's own list), the name None for a ref whose short name
+    is outside the branch class -- does, in what RECORDS_BUDGET leaves. A record is
     .dev-workflows/records/<id>.yml: any entry the tree holds at that path, a file, a link, a tree or a submodule's
     entry, its object never read. At most RECORDS_REFS_CAP refs are taken; a ref `git merge-base --is-ancestor <oid>
     <base>` finds merged into the base (exit 0) is left out, the base's own read covering what it holds; examined
@@ -3203,13 +3206,13 @@ def _records(top, members, refs, odd, ids):
                     ahead, spent = True, True
             examined += 1
             if held is None:  # a tree git cannot read here: named in unreadable, or, outside the class, counted
-                if k is None:
+                if name is None:
                     unread += 1
                 else:
                     refs_unread.append(k)
                 continue
             for uid in ids:
-                if uid in held and k is None:
+                if uid in held and name is None:
                     outside.setdefault(uid, []).append({"ahead": ahead})
                 elif uid in held:
                     by_ref.setdefault(uid, []).append({"ref": name, "ahead": ahead})
@@ -3263,9 +3266,9 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
     if base_oid is None:
         raise NotRun(WHY_NO_BASE)
     drop = {"refs/remotes/origin/HEAD", "refs/heads/" + base, "refs/remotes/origin/" + base, head_ref}
-    # remaining: the refs in the branch class, newest first, which the status read takes; every_ref: those and the refs
-    # outside the class, in the listing's order, each (object id, short name, index in remaining) -- the name and the
-    # index None outside the class -- which the records read takes; odd: the rows outside the listing's form.
+    # remaining: the refs, newest first, each (object id, short name), the name OUTSIDE_NAME for one outside the branch
+    # class; every_ref: the same refs, each (object id, short name, index in remaining), the name None outside the
+    # class, which the records read takes; odd: the rows outside the listing's form.
     remaining, every_ref, outside, odd, listed = [], [], 0, 0, None
     for row in r[1].decode("utf-8", "surrogateescape").split("\n"):
         if not row:
@@ -3280,12 +3283,10 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
             listed = oid
         if full in drop:
             continue
-        if not BRANCH_RE.fullmatch(short):
-            outside += 1
-            every_ref.append((oid, None, None))
-            continue
-        every_ref.append((oid, short, len(remaining)))
-        remaining.append((oid, short))
+        named = BRANCH_RE.fullmatch(short) is not None
+        outside += not named
+        every_ref.append((oid, short if named else None, len(remaining)))
+        remaining.append((oid, short if named else OUTSIDE_NAME))
     # Every git call from here -- the status read's, and under --records the records read's -- is checked against the
     # budget first (_mgit). The calls above, four or five -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's
     # rev-parse (two, where origin/<base> does not resolve) and the listing -- took GIT_TIMEOUT alone, so a spent budget
@@ -5687,9 +5688,15 @@ def _write_walk(top, wid, data, mode, expect, place=WALK_PLACE):
             os.close(dfd)
 
 
+# What os.link raises where the file system makes no hard link here, as exFAT and some shared folders make none.
+NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV")
+                         if hasattr(errno, name))
+
+
 def _create_walk(top, wid, data, place=WALK_PLACE):
     """Create the walkthrough, or the record, holding `data`, exclusively: a new file beside it, mode 0666 less the
-    umask, written and synced, linked to its name -- which fails where any entry has that name -- then removed. Makes
+    umask, written and synced, linked to its name -- which fails where any entry has that name -- then removed; or,
+    where the file system makes no hard link (NO_HARD_LINK), created under its name by _create_at instead. Makes
     the place's directory where it is absent. False where the name is taken; NotRun where it cannot write."""
     dfd = _open_dir(top)
     tmpname = wfd = None
@@ -5708,6 +5715,13 @@ def _create_walk(top, wid, data, place=WALK_PLACE):
             os.link(tmpname, wid + ".yml", src_dir_fd=wfd, dst_dir_fd=wfd, follow_symlinks=False)
         except FileExistsError:
             return False
+        except OSError as e:
+            if e.errno not in NO_HARD_LINK:
+                raise
+            try:
+                _create_at(wfd, wid + ".yml", data, 0o666, place.why_write)
+            except FileExistsError:
+                return False
         _IO["writes"] += 1
         _READS.clear()
         with contextlib.suppress(OSError):
