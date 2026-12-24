@@ -374,7 +374,7 @@ Only the violations in a `SAME` file can be fixed. Where other files hold violat
 another version of <files>, so I leave them. To fix them, check out the version you want and run
 `/prose-review-docs` on them with `--fix`." Where a `SAME` file has violations, ask:
 "Would you like me to fix the violations I found? I can apply safe, mechanical
-fixes (terminology, excluded words, formatting). Ambiguous cases will be skipped."
+fixes (terminology, excluded words, number spelling). Ambiguous cases will be skipped."
 
 If the user says yes, invoke the `prose-fixer` agent
 (`subagent_type: prose-style:prose-fixer`) with the violations of the `SAME` files and those files'
@@ -394,4 +394,4 @@ sentence says — the report that sentence names has already been printed.
 - **A missing overlay is never an error.** Report the resolved rule source once and
   move on.
 - **If git operations fail**, report the error clearly and suggest the user
-  provide a branch name or file paths directly.
+  provide a branch name, or run `/prose-review-docs` on the files.

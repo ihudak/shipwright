@@ -44,7 +44,7 @@ Two baseline rules pick a side of a split: the spelling variant (American Englis
 Rules: baseline; dialect: british spelling (inferred), spaced dashes (inferred)
 ```
 
-**Inference sees only the files under review.** `/prose-review-pr` infers from the files a pull request changed, so a wholly British page added to an American repository is held to its own British; `/prose-review-docs` infers from every file you name; a plugin that checks one short draft usually finds too little evidence and raises nothing. An overlay is the way to fix the dialect once for every file, whatever is under review.
+**Inference sees only the files under review.** `/prose-review-pr` infers from the files a pull request changed, so a wholly British page added to an American repository is held to its own British; `/prose-review-docs` infers from every file you name, each repository's on its own; a plugin that checks one short draft usually finds too little evidence and raises nothing. An overlay is the way to fix the dialect once for every file, whatever is under review.
 
 ## A worked example
 

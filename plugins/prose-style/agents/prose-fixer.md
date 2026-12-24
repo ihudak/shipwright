@@ -3,7 +3,7 @@ name: prose-fixer
 description: >
   Applies safe, mechanical fixes for prose style violations found by
   prose-style-checker. Handles terminology swaps, excluded-word replacements, and
-  formatting corrections. Skips ambiguous fixes that need human judgment. Reports
+  number spelling. Skips ambiguous fixes that need human judgment. Reports
   what was fixed and what was left for manual review.
 tools: ["Read", "Edit", "Glob", "Grep"]
 ---
