@@ -1334,16 +1334,20 @@ def case_text_no_utf_8_holds_is_the_callers_input_refused(tmp):
     os.remove(_reg(tmp))
     code, _out, err = _run(tmp, "init", stdin=json.dumps({"budget": 5, "questions": [_q("1/1", text=half)]}))
     assert code == 3 and "not UTF-8" in err and not os.path.exists(_reg(tmp)), (code, err)
-    real = sys.stdin
+    _init(tmp, [_q("1/1")])
+    before, real = _get(tmp), sys.stdin
     for errors in ("strict", "surrogateescape"):  # a byte that is no UTF-8, however this Python reads its input
-        sys.stdin = io.TextIOWrapper(io.BytesIO(b'{"budget": 5, "questions": [], "x": "\xff"}'), encoding="utf-8", errors=errors)
-        err = io.StringIO()
-        try:
-            with contextlib.redirect_stderr(err):
-                code = main(["init", "--registry", _reg(tmp)])
-        finally:
-            sys.stdin = real
-        assert code == 3 and "not UTF-8" in err.getvalue(), (errors, code, err.getvalue())
+        for argv, text in ((["init"], b'{"budget": 5, "questions": [], "x": "\xff"}'), (["add"], b'{"questions": [], "x": "\xff"}'),
+                           (["record", "--sitting", "1"], b'{"qid": "1/1", "event": "deferred", "reason": "\xff"}'),
+                           (["rank"], b'{"\xff": 1}')):
+            sys.stdin, err = io.TextIOWrapper(io.BytesIO(text), encoding="utf-8", errors=errors), io.StringIO()
+            try:
+                with contextlib.redirect_stderr(err):
+                    code = main(argv + ["--registry", _reg(tmp)])
+            finally:
+                sys.stdin = real
+            _unchanged(tmp, before, code)
+            assert "not UTF-8" in err.getvalue(), (argv, errors, err.getvalue())
 
 
 def case_no_lock_no_write(tmp):
