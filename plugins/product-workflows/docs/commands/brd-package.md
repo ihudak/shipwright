@@ -186,7 +186,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
   is in the folder, not gated on the default branch — may flag one of its entries for a human: the
-  reconciliation moved a decision the entry rests on and may not rewrite it. Each flag no interview
+  reconciliation moved a decision the entry rests on, or, in this slice's own record, the customer's
+  review disputes the entry, and a reconciliation may not rewrite it. Each flag no interview
   round has answered is listed, and you are asked once: stop with `BRD_PACKAGE_FLAGGED_DEFECTS` and
   run [`/brd-interview`](brd-interview.md), which opens a round for the flags, or ship anyway, with
   the flags named in the final report and nowhere the customer sees. The answer is not remembered;

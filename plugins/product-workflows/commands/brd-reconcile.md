@@ -2673,6 +2673,23 @@ carried out — or refused, on the record.
 | `refused-with-reason` | The reason is recorded and travels into the reconciliation record. A refusal the customer never sees is a refusal they will re-request next round |
 | `deferred-to-next-round` | The change is real and cannot be made now; what blocks it is named, and the row is carried into the reconciliation record's *what still needs a human* |
 
+**The run proposes, and the operator confirms the list once.** First settle each row's disposition by
+the rules below — an earlier pass's disposition, the document its bundled filename resolves to, that
+target's class — and write nothing. Then print the list, one line for each row left to dispose: its
+position, the document and section it names, the disposition, and the edit to be made or the reason
+there is none. Ask:
+
+```
+choices: ["Take the list as it stands (Recommended)", "Change some rows (you'll be prompted for which, and what each takes)"]
+```
+
+A change names a row by its position and one of the four dispositions with what it obliges, never an
+edit a class below refuses; the changed list is shown and asked again. A free-text answer that names a
+row and a disposition is the second option's; any other is asked again. A typed `cancel`, which the
+question names, stops with `BRD_RECONCILE_UNDISPOSED_CORRECTION`. With no row left to dispose nothing
+is asked. Then carry the list out. A row the cross-BRD write guard stops is deferred as its own row
+says, and the report names it as changed since the list.
+
 **A row an earlier pass over this same review already applied or refused is not put again, where
 its record names the row by position.** Each pass sits under a heading naming the canonical review
 file it reconciled, suffix included (*Canonicalise the returned review*, step 3) — or, in an older
@@ -2760,12 +2777,12 @@ needs a human*. The bundle copy is never rewritten either way.
    | Target | Disposition |
    |---|---|
    | `slices.md`, a seed file, and the **prose** of any document below whose row does not refuse it | Corrected in place. Nothing else owns these. A correction to `slices.md` edits the prose under its headings and keeps its layout — frontmatter, headings and their order — as `coverage-ledger-format.md` §7 fixes it; a legacy file, one without `kind: slices` frontmatter, keeps the layout it has and is never converted (§7 there) |
-   | `coverage-ledger.md` — a row's `disposition` | **`refused-with-reason`**, naming the ledger phase as where a `[CD#n]` may move a row and `/product-workflows:brd-split` as the only allocator (`coverage-ledger-format.md` §3, §4). A customer asking for a row to be built here is asking for an allocation, and this command writes exactly three dispositions and never `covered-here` or `covered-by`. **Name no command for a row that already carries a fate**: `/brd-split` on this slice walks only `unallocated` rows, and its sibling re-cut runs on the parent, moving only a row a slice deferred and only on an instruction a person gives (`coverage-ledger-format.md` §3.2), so no run this record could name allocates it, and the row goes to *what still needs a human* with the customer's words (*Update the coverage ledger*). Only a row still `unallocated` is `/product-workflows:brd-split <BRD-KEY>`'s — a slice this route interviewed never holds one, `/brd-interview` refusing an unallocated ledger, but a `--sent` review of a slice never interviewed can find one |
-   | `brd/brd-inventory.md` — a row's `id`, `text` or `source_anchor` | **`refused-with-reason`**, for the reason class 3 gives about `brd/source/` itself: `text` is the requirement **verbatim** from the immutable source — on a row drawn from an image, the element it quotes from that image's transcription — and `source_anchor` locates it there (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1, §2), so rewriting the row edits the customer's document in the one place it is mirrored. The amendment is carried by a `customer-amended` defect resolution where the *Resolve the defects the review settled* phase writes one, and is otherwise named under *what still needs a human* — where this run withdrew that requirement, or no defect on it was still open |
+   | `coverage-ledger.md` — a row's `disposition` | **`refused-with-reason`**, naming the ledger phase as where a `[CD#n]` may move a row and `/product-workflows:brd-split` as the only allocator (`coverage-ledger-format.md` §3, §4). A customer asking for a row to be built here is asking for an allocation, and this command writes exactly three dispositions and never `covered-here` or `covered-by`. **Name no command for a row that already carries a fate**: `/brd-split` on this slice walks only `unallocated` rows, and its re-cut runs on the parent, moving only a row a slice or the parent deferred, onto a slice not yet interviewed, and only on an instruction a person gives (`coverage-ledger-format.md` §3.2), so no run this record could name allocates it, and the row goes to *what still needs a human* with the customer's words (*Update the coverage ledger*). Only a row still `unallocated` is `/product-workflows:brd-split <BRD-KEY>`'s — a slice this route interviewed never holds one, `/brd-interview` refusing an unallocated ledger, but a `--sent` review of a slice never interviewed can find one |
+   | `brd/brd-inventory.md` — a row's `id`, `text` or `source_anchor` | **`refused-with-reason`**, for the reason class 3 gives about `brd/source/` itself: `text` is the requirement **verbatim** from the immutable source — on a row drawn from an image, the element it quotes from that image's transcription — and `source_anchor` locates it there (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1, §2), so rewriting the row edits the customer's document in the one place it is mirrored. The amendment is carried by the `[CD#n]` the requirement's own row is frozen as, and by the defects it closes `customer-amended`; one the operator did not confirm is named under *what still needs a human* |
    | `brd/brd-figures.md` — a section's *Text*, *Annotations*, *Flow*, *Illegible* or *Depicts* — **the parent's on a slice**, one hop, as the defect log is (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1) | **`applied`**, in place: it is the plugin's reading of the customer's image, not the customer's document, and the reviewer is the reader certain to know what their own picture says — text the transcription recorded as illegible is the likeliest correction. The corrected part is written in the form `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.2 fixes for it — *Text* the image's own strings only, inside its fenced `text` block, *Flow* one list item per edge in `figure-reader`'s notation, a label with no mark around it — so a corrected labelled edge cannot bring a bracketed label back. The image itself is class 3 below and never touched. On a slice this write takes the cross-BRD write guard above, and **where the guard stops it the row is `deferred-to-next-round`**, naming the branch/PR state the gate reported — never `applied`, because a row marked `applied` whose artifact is unchanged is not applied. A later `/product-workflows:brd-intake` run keeps the corrected section while the image's bytes are unchanged, since its Phase 2.5 re-uses a section whose content hash still matches; a changed image is re-transcribed and the correction does not carry over. **Where the correction changes the element an image-drawn inventory row quotes, that row is not rewritten and no defect is closed**: a corrected transcription is not corrected requirement text, so the *Resolve the defects the review settled* phase writes nothing for it, and any defect the row carries — typically an `ambiguity` about whether the image binds at all — stays open for its own question. The row goes to *what still needs a human*, named with the corrected element. A section-12 row asking to edit the inventory row itself still takes the row above's `refused-with-reason` |
    | `brd/brd-figures.md` — a section's *Read*, *Appearance*, *Content hash*, *Linked from* or *Rows* line | **`refused-with-reason`**, naming `/product-workflows:brd-intake` as their writer: *Read* and *Appearance* record what `figure-reader` could open and what the image looks like, the hash is of the image's bytes, and *Linked from* and *Rows* are written by every intake from its own walk and the final inventory — *Rows* kept as it stood only by an `EMPTY` read, which extracted nothing to write it from (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.2) — none of them is a reading of the picture a customer can correct, and an edit to the last two says something a later intake overwrites |
-   | `decisions.md` — **any field of a record**: the complete set `decision-register-format.md` §4 names, all sixteen, `argumentation` among them | **`refused-with-reason`** where the row asks for a direct edit — the set is cited rather than listed, so a field §4 adds is refused on the day it is added and no field of §1's sixteen falls through this row as prose. Those move only through this command's own freeze, §4's two reopening causes, the propagation sweep's four dispositions, or — for `consumed_by` alone — the stamp `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify` each write on a record they drew on. A customer who wants a decision changed has already changed it: their answer is a `[CD#n]`, frozen in the *Freeze the customer decisions* phase, which reopens what it contradicts |
-   | `code-defect-log.md` — a `[CDF#n]`'s `disposition` or `blocked_on`, **and its `statement`/`intent` prose too** | **`refused-with-reason`**, and, as for an effort proposal and the documents other commands own (the rows below), its prose is not corrected in place either: every disposition on this log is the **operator's** (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §4), and `/product-workflows:brd-interview` is its only writer. The customer sees every entry because the log ships in the bundle (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.1) — seeing is not deciding. Surface the row to the operator naming the entry and what was asked, so a later interview round settles it on the record rather than the customer's channel writing a disposition nobody on the delivery side took |
+   | `decisions.md` — **any field of a record**: the complete set `decision-register-format.md` §4 names, all sixteen, `argumentation` among them | **`refused-with-reason`** where the row asks for a direct edit — the set is cited rather than listed, so a field §4 adds is refused on the day it is added and no field of §1's sixteen falls through this row as prose. Those move only through this command's own freeze, §4's two reopening causes, the propagation sweep's four dispositions, or — for `consumed_by` alone — the stamp `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify` each write on a record they drew on. The change itself is not refused: a row that rejects a `[VD#n]` is a candidate on that record (*Ingest the review*); confirmed, the `[CD#n]` it is frozen as reopens it; sent back, it is named under *what still needs a human* |
+   | `code-defect-log.md` — a `[CDF#n]`'s `disposition` or `blocked_on`, **and its `statement`/`intent` prose too** | **`refused-with-reason`**, and, as for an effort proposal and the documents other commands own (the rows below), its prose is not corrected in place either: every disposition on this log is the **operator's** (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §4), and `/product-workflows:brd-interview` is its only writer. The customer sees every entry because the log ships in the bundle (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.1) — seeing is not deciding. A row naming an entry is written as a flag on it (*Write the reconciliation record*), which the next `/product-workflows:brd-interview` round puts to the team |
    | `brd-link.md` — `parent:` or `claims:` | **`refused-with-reason`**. Both are written by `/product-workflows:brd-split`, and `claims:` disagreeing with the ledger is the state the whole allocation gate exists to prevent. `depends-on:` is prose-adjacent and merged additively by `/product-workflows:prd-ground` and `/product-workflows:brd-package`; a row asking to add one is `applied`, merged the same additive way — the one field of `brd-link.md` this command writes |
    | `proposal.md` or `proposal-brief.md` — a slice's or the umbrella's, **any line of it, its prose included**, and every archived revision of either under `revisions/` — reachable where a `--sent` package carried one, since a package `/product-workflows:brd-package` builds carries none | **`refused-with-reason`**, and the file is **never edited**, for the reason the stale cross-reference sweep's proposal row gives: a proposal moves only by a revision, the next run of the command that wrote it archiving the prior revision and classifying every moved figure as a **re-estimate** and every withdrawn or contradicted statement as a **correction** (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §2, §12), and an edit in place changes what the customer was sent with neither the archive nor the classification to show it. Name that run as the remedy, as the sweep's row does — `/product-workflows:prd-proposal <SLICE-KEY>` for a slice's proposal, `<SLICE-KEY>` being the slice whose folder holds it, and `/product-workflows:brd-proposal <PARENT-KEY>` for the umbrella in the parent's folder, the slice's first where both are named — and carry the row, with the customer's words, into *what still needs a human*. A row naming only an archived revision names no re-run: the revision is history |
    | every file under `grounding/` — `code-grounding.md`, `design-grounding.md`, the baselines — `interview/customer-questions.md`, and `brd/brd-defect-log.md`, **the parent's on a slice** | **`refused-with-reason`**, prose included, naming the owner. The grounding files are `/product-workflows:prd-ground`'s, and a claim in them moves only by its re-derivation (the `[CG#n]` paragraph below). `customer-questions.md` is `/product-workflows:brd-interview`'s, this command writing only step 1's *answered by the customer* lines of the *Freeze the customer decisions* phase. A defect log entry takes only the resolution the *Resolve the defects the review settled* phase writes, and the parent's log is another BRD's file, which this phase's writes do not reach. Carry the row, with the customer's words, into *what still needs a human* |
@@ -2794,14 +2811,13 @@ needs a human*. The bundle copy is never rewritten either way.
    records what was sent, asked or found on its date. The next phase says what happens instead and why.
 3. **`brd/source/` and `brd/source-external/`** — the customer's own document and every file
    captured with it, images included. **Never touched at all** (D11,
-   `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1). A correction to the source is a defect
-   resolution beside it, which the *Resolve the defects the review settled* phase writes. Editing
+   `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1). A correction to the source is a `[CD#n]`
+   beside it, and a resolution of each defect it answers. Editing
    the customer's document destroys the ability to say precisely what they gave us and what we
    changed, and a review row asking for it is asking for something this workflow does not do —
-   refuse it with that reason, and say that the amendment is held in the returned review this run
-   reconciled, which the defect's `customer-amended <SLICE-KEY> <date>` resolution names where the
-   *Resolve the defects the review settled* phase writes one, and which is otherwise named under
-   *what still needs a human*.
+   refuse it with that reason, and say that the amendment is carried by the `[CD#n]` the requirement's
+   own row is frozen as, and by the defects it closes `customer-amended`; one the operator did not
+   confirm is named under *what still needs a human*.
 
 **A correction that would change a `[CG#n]` or a `[DG#n]` is not applied here.** The review's
 sections 5 and 6 challenge code and design claims, and the delivery side re-adjudicates them
@@ -2809,7 +2825,9 @@ sections 5 and 6 challenge code and design claims, and the delivery side re-adju
 `/prd-ground` performs. Every such challenge is recorded verbatim, in the reviewer's own words, and
 named in the reconciliation record with the concrete next step: a
 `/product-workflows:prd-ground <BRD-KEY>` run, with `--rebaseline` where the repository has moved since
-the pin.
+the pin. Print each beside the grounding offer (*Next steps*) in the customer's words, and say that the
+run named there derives the finding again without reading them, so the operator compares its result with
+them. A challenge to a `[VD#n]` is a candidate, one to a `[CDF#n]` a flag: neither is this paragraph's.
 
 ---
 
@@ -2867,7 +2885,7 @@ way:**
 | Resolution | Written when |
 |---|---|
 | `open` | only back over `withdrawn`, by *Put back a withdrawal no answer still stands on* (below): the defect is on a `- **Withdrawal:**` line of this slice's, no answer that withdrawal rested on still stands, and the cell still reads `withdrawn`. Never over any other resolution, and reading an answer only to read a reverted or unread ground again |
-| `customer-amended <SLICE-KEY> <date>` | the review supplies corrected text for the requirement the defect was raised against. `<SLICE-KEY>` is this run's own slice, whose returned review holds the text, and the `<date>` is the **review's**, not this run's — the amendment is the customer's act |
+| `customer-amended <SLICE-KEY> <date>` | the `- **Frozen:**` entry of a record this run froze or adopted `amends` the defect: the review supplies corrected text for the requirement it was raised against, and the operator said that the text answers it. `<SLICE-KEY>` is this run's own slice, whose returned review holds the text, and the `<date>` is the **review's**, not this run's — the amendment is the customer's act |
 | `withdrawn` | the customer withdrew the requirement the defect was raised against — every `open` defect raised against it, whether or not the withdrawing `[CD#n]`'s `settles` names it: a requirement no longer asked for leaves nothing for its defect to be about |
 | `resolved-by: <SLICE-KEY>/[CD#n]` | a `[CD#n]` this run froze, completed from `open` or re-decided in place, and did not leave `open`, `settles` the defect, the defect is still `open`, and neither row above applies — the customer said which reading they meant. The `[CD#n]` named is the one whose `settles` names the defect, never one that merely looks related, and `<SLICE-KEY>` is this run's own slice |
 
@@ -2884,26 +2902,30 @@ there — never one read out of a folder name.
 where the `[CD#n]` drops the requirement the defect was raised against, obligation and all — the
 *Update the coverage ledger* phase then writes `rejected: [DEF#n]`, which is how *"it was only a
 sketch"* ends for an obligation only an image stated, and a row dropped while its obligation
-survives in another is not this case (below); `customer-amended <SLICE-KEY> <date>` where the review
-supplied corrected text for it; otherwise `resolved-by: <SLICE-KEY>/[CD#n]`. **A `[CD#n]` frozen
+survives in another is not this case (below); `customer-amended <SLICE-KEY> <date>` where the
+`- **Frozen:**` entry of a record this run froze or adopted `amends` it; otherwise `resolved-by: <SLICE-KEY>/[CD#n]`. **An adopted entry with no `amends`, whose record rests on a section-4
+row marked `corrected`, was put no question on it**: put *The defects a corrected text answers* (*Confirm
+every candidate*) for it now, where that section asks it, before this phase writes. **A `[CD#n]` frozen
 `open` resolves nothing**, and every defect it settles stays open with it: one open for want of its reason keeps
 its question held for the customer and its defects travel with that question (*Freeze the customer
 decisions*, step 1), and one the will-change rule held open resolves its defects no sooner than the
 sequence that closes the record — an answer not yet usable downstream settles nothing downstream.
 
-**A withdrawal no answer still stands on is put back.** Where a record this run froze supersedes (*Freeze the customer decisions* step 3) the record whose answer withdrew a requirement — a correction of a contract answer that misread it (`decision-register-format.md` §10, *A correction undoes what the misread answer wrote, where it can*), or a later review's answer to the question that record closed — and does not withdraw that requirement itself, or where that record has since been re-decided in place, reverted or withdrawn, what the withdrawal wrote is put back once no answer it rested on still stands: the row an earlier run of the *Update the coverage ledger* phase moved to `rejected: [DEF#n]` or `rejected: <SLICE-KEY>/[CD#n]` for it, first, and then each defect raised on the requirement that an earlier run of this phase resolved `withdrawn` for it — *Put back a withdrawal no answer still stands on* (below) says how, and what it names for a person where it cannot. Where this run's record withdraws the requirement too, it stays withdrawn and nothing is named. The next paragraph, on a row the delivery side rejected, does not reach this case.
+**A withdrawal no answer still stands on is put back.** Where a record this run froze supersedes (*Freeze the customer decisions* step 3) the record whose answer withdrew a requirement — a correction of a contract answer that misread it (`decision-register-format.md` §10, *A correction undoes what the misread answer wrote, where it can*), or a later review's answer to the question that record closed, or its word on the same requirement — and does not withdraw that requirement itself, or where that record has since been re-decided in place, reverted or withdrawn, what the withdrawal wrote is put back once no answer it rested on still stands: the row an earlier run of the *Update the coverage ledger* phase moved to `rejected: [DEF#n]` or `rejected: <SLICE-KEY>/[CD#n]` for it, first, and then each defect raised on the requirement that an earlier run of this phase resolved `withdrawn` for it — *Put back a withdrawal no answer still stands on* (below) says how, and what it names for a person where it cannot. Where this run's record withdraws the requirement too, it stays withdrawn and nothing is named. The next paragraph, on a row the delivery side rejected, does not reach this case.
 
 **A requirement this ledger already reads `rejected: [DEF#n]`, where no earlier run resolved that entry `withdrawn` (as the log stood before this run), is not dropped by the answer.** The
 delivery side dropped it (`coverage-ledger-format.md` §3), and `/product-workflows:brd-interview` put that rejection to the customer
 in a question carrying its defect; a customer who answers it — accepting the rejection, or not — has
-answered the question the defect raised, not withdrawn anything. The defect is
+answered the question the defect raised, not withdrawn anything. Nor is it dropped by the customer's own
+word on the requirement, which `settles` no defect and leaves this one as it reads. Where
+the answer `settles` it, the defect is
 `resolved-by: <SLICE-KEY>/[CD#n]`, whichever rung of the order above the answer's wording would
 otherwise reach — save a `conflict` or `duplicate` settled by keeping one row and dropping the other,
-where the two rules meet (below) — and the row does not move. **Where the answer asks for it to be
+where the two rules meet (below) — and the row does not move. **Where the answer or that word asks for it to be
 built after all, no command reverses a `rejected` disposition the delivery side wrote**: no row of a
 slice's ledger returns to `unallocated` (`coverage-ledger-format.md` §3), no `/brd-split` run moves a
-`rejected` row — its walk takes only `unallocated` rows, and its sibling re-cut only a row a slice
-deferred (`coverage-ledger-format.md` §3.2) — and this command's put-back rewrites only a row its own
+`rejected` row — its walk takes only `unallocated` rows, and its re-cut only a deferred one
+(`coverage-ledger-format.md` §3.2) — and this command's put-back rewrites only a row its own
 recorded withdrawal rejected (*Put back a withdrawal no answer still stands on*, below;
 `coverage-ledger-format.md` §3), which this row is not — so no route is named. The row goes into the reconciliation
 record's *what still needs a human*, with the customer's words quoted, for a person to take up with
@@ -2998,7 +3020,8 @@ is not amended: an amendment resolves only a defect still `open` that no record 
 `open` settles. **Where two of this run's records,
 answering two questions, would each resolve one `open` defect** some way other than `withdrawn`, the
 one whose target comes first in **target order** — a `[C]` question by round, then position,
-before any `[AS#n]`, by number, and those before any `[SR#n]`, by number — decides its resolution, and the other goes to a human, naming the record that decided it, so that too turns
+before any `[AS#n]`, by number, and those before any `[SR#n]`, by number, then a `[BR#n]`, then a
+`[VD#n]`, each by number, then a `missing` row by its place — decides its resolution, and the other goes to a human, naming the record that decided it, so that too turns
 on the record and never on the walk.
 
 **The amendment stays in the returned review it came from — this slice's, as the resolution's key
@@ -3106,7 +3129,8 @@ phase says how), and the operator answers the rest as the earlier pass did.
 
 **A requirement this phase withdrew comes back once no answer it was withdrawn on still stands.** A
 correction superseding the record whose answer withdrew it — a contract answer that misread it
-(`decision-register-format.md` §10), or a later review's answer to the question that record closed —
+(`decision-register-format.md` §10), or a later review's answer to the question that record closed, or its word
+on the same requirement —
 a re-decision of that record in place, or a propagation sweep's reversion or withdrawal of it, can
 each leave a requirement withdrawn on an answer that no longer withdraws it. So this phase records
 every withdrawal it makes, tests every recorded one again on every run, in either mode, and puts back
@@ -3444,8 +3468,8 @@ recorded withdrawal took it away, and that phase never writes `covered-by`. **A 
 otherwise want to allocate is named in the reconciliation record's *what still needs a human*, with
 the customer's words — and no command is named for it where it already carries a fate**: `/brd-split`
 on this slice walks only `unallocated` rows, and a row `rejected`, `deferred-to` or `superseded-by` is
-not one, so naming it would send the operator to a run that moves nothing. Its sibling re-cut, which
-runs on the parent, re-points only a row a slice deferred, onto a sibling not yet interviewed, on an
+not one, so naming it would send the operator to a run that moves nothing. Its re-cut, which
+runs on the parent, re-points only a row a slice or the parent deferred, onto a slice not yet interviewed, on an
 instruction the operator gives (`coverage-ledger-format.md` §3.2) — a person's call, which is why the
 record names the row for a human rather than a command. Only a row still `unallocated` is
 named with `/product-workflows:brd-split <BRD-KEY>`: a slice this route interviewed never holds one,
@@ -3631,7 +3655,8 @@ slice's row, or the root's, is not followed, since this command reads no other B
 `[CD#n]` frozen, completed from `open`, re-decided in place, reopened or superseded this run
 (*Freeze the customer decisions*: its mint rule, and its step 3); every `[VD#n]` this
 run reopened or superseded; every `[AS#n]` superseded; every `[SR#n]`
-answered; every `[BR#n]` whose ledger row moved; and every `[DEF#n]` that gained a resolution —
+answered; every `[BR#n]` whose ledger row moved, against which a record of this run is frozen, or whose section-4
+row marked `corrected` one rests on; and every `[DEF#n]` that gained a resolution —
 each of those counting a record an adopted pass froze, completed or re-decided as this run's, and,
 from a pass reading `frozen`, or from a `freezing` one's `- **Effects:**` entries that landed, one
 that pass superseded or reopened because of it
@@ -4301,8 +4326,8 @@ changed, why, which ids, and what still needs a human:
   step 6b's list as well — every other file that pull request changed, with its state on the default
   branch now — or that it was empty or could not be made, with the limits that step names.
 - **What changed** — every `[CD#n]` frozen, with its quotation, its status, what it answers — a
-  `[C]` by round and position, an `[AS#n]`, or an `[SR#n]` with the self-review file named above —
-  and how it was confirmed — for one taken `applied`, the record it follows and that it was
+  `[C]` by round and position, an `[AS#n]`, an `[SR#n]` with the self-review file named above, a
+  `[BR#n]`, a `[VD#n]` or `missing <n>`, with what it `amends` — and how it was confirmed — for one taken `applied`, the record it follows and that it was
   confirmed in that answer's group; for one answering a question whose proposal's basis had moved,
   the line saying so — and, where its `altitude` had nothing to copy, that this run decided
   the `altitude`; where the `[CD#n]` copied `conditional_on` (the field table above), the value
@@ -4366,6 +4391,22 @@ changed, why, which ids, and what still needs a human:
   against its own log's path, `<entry>` against that log's ids and `<outcome>` against
   `needs-a-human` — so every hit takes the line, and a hit in a code-defect log never takes
   `none`.
+
+  **A `[CDF#n]` the customer's review disputes takes the same line**, whichever section the row stands
+  in: one line for each entry, `<what was found>` opening `the customer: ` and quoting every row against
+  it, each line break written as a space, and `<outcome>` `needs-a-human`. The entry is one of the ids
+  this slice's `code-defect-log.md` holds; a row that names the log and none of them goes to *what still
+  needs a human*. It is written once for a review: none where an earlier pass over this same review holds
+  a line on that entry that opens so.
+
+  **Where the review, read in schema mode, agrees that a requirement whose row this ledger reads
+  `rejected` on the delivery side's account** (`coverage-ledger-format.md` §3) **is not built**, the pass
+  names each on one line, `- **Agreed:** [BR#6], [BR#8]`. It agrees where its section 4 marks the
+  requirement `confirmed` or `withdrawn`, or where its section 7 says so to the question whose
+  `- **Rejected row:**` line names it and the operator confirmed that answer, a record left `open` for
+  want of its reason included; never where a `[CD#n]` that reads `decided` or `open`, as this run leaves
+  the register, asks for it to be built. The line is no decision and freezes nothing:
+  `/product-workflows:brd-package` reads it, and asks for no row on them again.
 - **What still needs a human** — first, every case *Resolve the defects the review settled* names
   for a person under *Put back a withdrawal no answer still stands on* (its *What stays named for a
   person*), each with what it names there, and every run that section, or *The propagation sweep*,
@@ -4387,8 +4428,11 @@ changed, why, which ids, and what still needs a human:
   an escalated `[SR#n]` the customer passed over is not lost
   behind the `[C]` questions that were — in contract mode, which reads no review, the count of questions the walk admitted and left as they stand instead, for the next package to put; every candidate not frozen; every correction deferred or
   refused, a refused correction to an effort proposal with the proposal re-run the *Apply the
-  required corrections* phase names as its fix; every code and design challenge, with `/prd-ground`
-  as the fix; every `will-change` finding needing a rebaseline, with
+  required corrections* phase names as its fix; each challenge that is no candidate and no flag, with the customer's words and, for one to a code or a
+  design claim, `/prd-ground` as the run that derives it again; what the review leaves to the delivery team
+  to propose, in its words — beside a `none` in its section 10, or in its section 6; each row on a `[BR#n]` or a `[VD#n]` sent back, with the customer's
+  words, which their written reply settles; a `not-approved` verdict and each blocker, with its words on
+  what would clear it and who clears it, or that the review does not say; every `will-change` finding needing a rebaseline, with
   `/product-workflows:prd-ground <DEPENDENT-KEY> --rebaseline` naming the dependent BRD whose
   grounding holds it (*The propagation sweep*); every record adopted from a pass reading `freezing`
   that carries no `- **Effects:**` line, for its step-3 effect to be checked, and every
@@ -4439,20 +4483,20 @@ changed, why, which ids, and what still needs a human:
   cross-reference sweep names as its fix; every entry the stale cross-reference sweep's listing
   passed over — each `name`, `folder` and `link` line, by its position, and each `unreadable` line,
   by its path — and, where that listing did not finish, the parent's folder, each as a place that
-  sweep did not read, for a person to read for the positions this run changed; every requirement the customer asked for that no `[BR#n]`
-  covers; and every row the customer dropped that another BRD holds (*Resolve the defects the
+  sweep did not read, for a person to read for the positions this run changed; each missing requirement recorded for a human, with the customer's words and the one route that gives it
+  a row (*Update the coverage ledger*); and every row the customer dropped that another BRD holds (*Resolve the defects the
   review settled*), with that BRD named; and every `duplicate` settled by keeping the part, with
   the obligations the kept row does not cover named; and every inventory row drawn from an image
   whose quoted element an `applied` transcription correction changed, with the row and the
   corrected element named — any defect the row carries stays open for its own question; every
   `unmatched` answer the operator recorded for a human, with the identifier its row names, where it names one, and the customer's words
-  quoted (*Confirm every candidate*, *Update the coverage ledger*); every requirement the review
-  marks `withdrawn` in its section 4 alone, with the customer's words (*Update the coverage
-  ledger*); every row the customer asked to be built that is still `unallocated`, with
+  quoted (*Confirm every candidate*, *Update the coverage ledger*); every row the customer asked to be built that is still `unallocated`, with
   `/product-workflows:brd-split <BRD-KEY>` as the run that allocates it (*Update the coverage
   ledger*); and every row the customer asked to be built that already carries a fate, a `rejected`
   one after all among them, with the row and the customer's words, naming no command, because no
-  run the record could name allocates it (*Update the coverage ledger*).
+  run the record could name allocates it (*Update the coverage ledger*) — save one kept `rejected` on a
+  decision this run reopened, named with that decision, whose question, put again by
+  `/product-workflows:brd-interview`, settles the row.
 
 **Every pass sits under a heading of its own, `## Pass <n> — <file>`**: `<n>` its place among the
 file's passes, from 1, and `<file>` the name of the canonical review it reconciled — or, in contract mode, of the contract-answer record — suffix
@@ -5029,7 +5073,8 @@ set carried in beside it; per dependent BRD, the `conditional_on` positions firs
 its disposition, plus every dependent recorded-not-written with its concrete state; **the
 stale cross-reference sweep** — the hit counts by outcome and every `needs-a-human` hit named,
 and every entry its listing passed over, by its position or path, or an explicit "none", and
-whether that listing finished;
+whether that listing finished; each code defect the customer's review disputes, with their words, flagged
+for the next `/product-workflows:brd-interview` round;
 **what still needs a human**, in full; the artifacts written, by path; the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line);
 **both** `Phase handoff:` outcome lines — §4.1 counts one **per handoff offered** and this command
 offers two — **each labelled with the handoff it reports and neither printed bare**, as that

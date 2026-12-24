@@ -290,6 +290,9 @@ Under the BRD folder:
 | `reconciliation-<date>.md` | What changed, why, which ids, and what still needs a human. Stamped with the run's date; a same-day pass appends. Each pass, under `## Pass <n> — <the file it is over>`, opens before the first freeze |
 | `contract-answers-<date>.md` | Contract mode only: each answer you confirmed — its question, document, version or date, place, passage, option and statement — written before the freeze, handed off, never edited |
 
+The reconciliation record also names, on an `- **Agreed:**` line, each requirement you rejected that the
+review agrees is not built, so that the next package does not ask about it again.
+
 A **customer decision that overturns an earlier customer decision** is handled like any other
 overturn, not left to mint a rival answer: the earlier `[CD#n]` is `superseded` where the new answer
 replaces it — answers its own question again, whatever it chooses, so the same option with a
@@ -548,9 +551,9 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   of an effort proposal or of an archived revision of one is **`refused-with-reason`** — each is
   fixed by a rule this command does not own, and the customer cannot be expected to know which; a
   proposal moves only by a revision, which archives the prior and classifies what moved, so it is
-  never edited at all. The refusal names the channel that *does* carry the substance: a `[CD#n]`, a
-  `customer-amended` defect resolution where one is written (otherwise the reconciliation record's
-  *what still needs a human*), a later [`/brd-interview`](brd-interview.md) round, whose
+  never edited at all. The refusal names the channel that *does* carry the substance: a `[CD#n]`, with
+  a `customer-amended` resolution of each defect it answers (one you did not confirm is under *what
+  still needs a human* in the reconciliation record), a later [`/brd-interview`](brd-interview.md) round, whose
   operator owns every code-defect disposition, the next [`/brd-intake`](brd-intake.md) run, a re-run
   of the command that wrote the proposal ([`/prd-proposal`](prd-proposal.md) for a slice's,
   [`/brd-proposal`](brd-proposal.md) for the umbrella's, none for a row naming only an archived
@@ -764,7 +767,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   record this run's own answers replace takes that instead.
 - **Phase 6 — the correction gate.** Every section-12 row takes `applied`,
   `applied-with-deviation`, `refused-with-reason` or `deferred-to-next-round`
-  (`BRD_RECONCILE_UNDISPOSED_CORRECTION`).
+  (`BRD_RECONCILE_UNDISPOSED_CORRECTION`). The run proposes one for each row and shows them as one list,
+  which you take as it stands or change row by row; nothing is edited before that.
 - **Phase 7 — dated snapshots are bannered, never rewritten.** A banner is prepended; nothing beneath
   it changes. Rewriting a dated prompt or self-review to match a later position falsifies the record
   the customer's review responds to, and every quotation in that review then points at a sentence
@@ -906,7 +910,9 @@ only in a report.
   so no flag exists to switch it.
 - **It writes no finding.** A customer challenge to a code or design claim is recorded verbatim and
   named as needing a `/prd-ground` pass — a finding is not evidence until independently re-derived
-  by a different agent, and this command re-derives nothing.
+  by a different agent, and this command re-derives nothing. That pass does not read the challenge, so
+  compare its result with the customer's words yourself. A code defect they dispute is flagged on a
+  `- **Hit:**` line of the record, and the next [`/brd-interview`](brd-interview.md) round puts it to you.
 - **It never supersedes a `will-change` finding.** One whose prerequisite decision this run froze is
   named with `/prd-ground <DEPENDENT-KEY> --rebaseline` as the fix, the dependent BRD whose grounding
   holds the finding; a supersession written here would have nothing on the other
@@ -922,8 +928,8 @@ only in a report.
   in the delivery organisation owns the work — and no row of its ledger ever returns to
   `unallocated`. So a row the customer asks to be built after it was rejected, deferred or
   superseded has no command to name: [`/brd-split`](brd-split.md) on the slice walks only
-  `unallocated` rows, and its sibling re-cut, run on the parent, moves only a row a slice deferred,
-  on an instruction a person gives. It is recorded, with the customer's words, as needing a human. A
+  `unallocated` rows, and its re-cut, run on the parent, moves only a row a slice or the
+  parent deferred, onto a slice not yet interviewed, on an instruction a person gives. It is recorded, with the customer's words, as needing a human. A
   row still `unallocated` is named for `/brd-split` — an interviewed slice never holds one, but a
   `--sent` review of a slice never interviewed can.
 - **It never writes into another BRD's ledger, and it never mints a `[BR#n]`.** A requirement the
