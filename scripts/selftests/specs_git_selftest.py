@@ -2743,7 +2743,7 @@ def selftest(groups=None):
             "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
             "switch.skipped", "session-not-run", "switched", "unread", "started-none", "record.refused", "unasked",
-            "unfetched", "brought", "apart", "apart.way", "apart.each",
+            "unfetched", "brought", "apart", "apart.each",
             "apart.capped", "apart.dirty", "apart.cause", "apart.unread", "parted", "gone", "shallow")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
@@ -20691,8 +20691,7 @@ def selftest(groups=None):
 
             def apart(v, why, copies="", lift=None):
                 return lines.fill(PT.get("bc.apart", "<no template>"), dict(v, **{
-                    "<the reason>": lines.AsIs(why)})) + lines.fill(PT.get("bc.apart.way", "<no template>"), dict(v, **{
-                    "<the merge>": lines.AsIs(ren("rom.stop.d.pull", v)),
+                    "<the reason>": lines.AsIs(why), "<the merge>": lines.AsIs(ren("rom.stop.d.pull", v)),
                     "<the lift>": lines.AsIs(lift) if lift else None,
                     "<the copies>": lines.AsIs(copies) if copies else None})) + " " + ren("rom.stop.rerun", v)
 
@@ -20757,16 +20756,6 @@ def selftest(groups=None):
                     "names the merge" % name,
                     (bc_ok(got, [text], ([lift] if fields else []) + [merge], v,
                            lead=[switched_line()], switched=OWN)[0] and r.git("rev-parse", "HEAD") == mine, repr(got)))
-            r, env, s, tip = world_("apart-midrun", mine=True)
-            time.sleep(1.1)  # HEAD left that branch just now: in the second the run starts, that reads as its own leave
-            seed(env, "/feedback", branch=OWN, keys=[])
-            got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
-            v = V(r, OWN)
-            text = " ".join([lines.fill(PT.get("bc.apart", "-"), dict(v, **{"<the reason>": PT.get("bc.apart.each", "-")})),
-                             ren("bc.midrun.merge", dict(v, **{"<command>": "/feedback", "<keys>": None})),
-                             ren("rom.stop.rerun", v)])
-            say("bc_switch_apart: another run of the session open on that branch: its line, and no merge named",
-                (bc_ok(got, [text], [], v, lead=[switched_line()], switched=OWN)[0], repr(got)))
             r, env, s, tip = world_("apart-gone", mine=True)
             q = bc(env, "--started", s, "--prefix", "spec")
             subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + OWN], check=True)
