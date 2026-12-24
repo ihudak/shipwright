@@ -1943,7 +1943,9 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             return False
     before = set()  # where the user has changes, those a mark hides among them
     if to and to != was:
-        before.update(found if switch else _changes(sg, root, "no")[0], *_marked(sg, root).values())
+        found, untold = (found, untold) if switch else _changes(sg, root, "no")
+        # Not one of which that is not told: git looks into it, and where it changed refuses before it writes anything.
+        before.update(set(found) - untold, *_marked(sg, root).values())
     mode = sg.sb.mode(root, at["default"]) if specs else {"mode": "off"}
     if mode["mode"] == "on" and mode["branch"]:
         session = sg._Session(
@@ -5432,6 +5434,21 @@ def group_settle_unread(tmp):
         _git(tmp, repo, "status")
         _same((settle(repo, head)[1], _read(repo, "big.bin")), (after, text), "and the command it names tells which it is")
 
+    # On main, which brings a version of its own: git looks into the file, refuses, and has begun nothing.
+    repo, head = _filtered(tmp, "onmain")
+    theirs = repo + "-theirs"
+    _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", "onmain.git"), theirs)
+    _driver(tmp, theirs)
+    _commit(tmp, theirs, "big.bin", "xyz\n")
+    _git(tmp, theirs, "push", "-q", "origin", "main")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+    _write(os.path.join(repo, "big.bin"), "new\n")
+    _in_one_tick(repo, "big.bin")
+    s, now, _ = settle(repo, head)
+    _same((now[0], "big.bin" in s["pull_error"], s["notes"], _read(repo, "big.bin")), ("main", True, [], "new\n"), "one that did "
+          "change is never written over: " + s["pull_error"])
+
     # In a linked worktree, which no run can switch to main: the way on is that one first.
     repo, head = _filtered(tmp, "side")
     _git(tmp, repo, "checkout", "-q", "main")
@@ -6924,9 +6941,10 @@ def group_settle_broken(tmp):
           "refused: " + entry["pull_error"])
     os.unlink(os.path.join(repo, fresh[0]))
     _git(tmp, repo, "config", "filter.turn.smudge", breaks)
+    _in_one_tick(repo, "z.bin")  # as the restore above leaves it on a fast machine
     entry, notes = settle(repo, head)
     check(len(notes) == 1 and "changed or missing: z.bin. Once" in notes[0], "where git's work can be taken back, all but the one "
-          "file is: %s" % notes)
+          "file is, also where it was not told before the move whether that had changed: %s" % notes)
     follow(repo, notes)
     settle(repo, head)
     _same((_read(repo, "z.bin"), _read(repo, fresh[0])), ("two\n", "two\n"), "and is made once none does")
