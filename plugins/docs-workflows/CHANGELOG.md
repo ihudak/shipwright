@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.63.0] — 2026-12-24
+
+With `workflows-core` 1.143.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Changed
+
+- **The style check of `/document`, `/docs-write` and `/docs-verify` runs your repository's lint command only where it knows every program and option in it to only read**: Vale, markdownlint, remark, textlint, ESLint and Prettier. A command with anything else, a spelling checker or a script of your own among them, is not run, and neither is a linter whose configuration makes it write. The check goes on with the next linter. The report says why a command was not run where no other linter gave a result (Q1-33, question 22).
+- `/release-notes` no longer prints the commands that merge a PRD a stopped `/create-prd` left half-written. It names `/create-prd`, which starts it again (P7-3).
+
 ## [1.62.1] — 2026-12-24
 
 ### Fixed

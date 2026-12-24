@@ -5,6 +5,57 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.79.0] — 2026-12-24
+
+Install with `workflows-core` 1.143.0 and `security-workflows` 0.15.0. `/vuln`, `/upgrade`, `/fix` and `/conformance`, from the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" is explained too.
+
+**None of this has been run live.** npm, pip and uv were run against a registry on the local machine. pnpm, yarn, Composer, pipenv, Poetry, Maven, Gradle, .NET, Go and Cargo were not: what the rules say of them rests on their documentation.
+
+### Security
+
+- **SECURITY: `/vuln`, `/upgrade`, `/implement` and `/fix` no longer run code that a dependency taken from a git repository ships.** npm prepared such a dependency during an install, and ran its code although install scripts were switched off. The install refuses it now, and the summary names it (D5-1, question 26).
+- **SECURITY: a line in a requirements file, or a setting of pip's or uv's, no longer turns the build of a Python package back on** during an install (D5-2, question 26).
+- **SECURITY: the command that builds a skipped package takes its name from the folder it stands in, in quotes.** It was made from the name the package gives itself, which could hold a command. Every package name, version and branch name in a command is quoted now (D5-22, review of D5).
+- **SECURITY: no password of a package index is shown** while the settings of pip or uv are read (review of D5).
+- The secret scan before a commit reads every credential on a line, not the first alone (D5-19).
+
+### Changed
+
+- **Install a project that lists a git dependency once by hand** before `/vuln`, `/upgrade`, `/implement` or `/fix` works on it. The run refuses such a dependency, also one your project has listed for long, and then goes through once it is there. For a Python package that has to be built, use `--allow-install-scripts <name>`, which now works with uv too (D5-1, CE5-1, questions 26 and 28).
+- **Run `/implement` in a session with a large context window, about 1M tokens.** It does not fit one of 200K. The getting-started page says so now (LB23, final review).
+- **With an npm too old to refuse git dependencies the run goes on.** It reads your project's own lists and those of the package it moves, refuses a git dependency it finds there, and says that nothing deeper was checked (question 27).
+- **A run of `/vuln` or `/upgrade` that an earlier version began makes its saved research, plans and reviews again** where its agents changed. It says how many (review of D5).
+- **`/vuln` checks every installed copy after a fix.** Where an older, vulnerable copy remains, the CVE reads `STILL_VULNERABLE`, and its pull request is a draft marked do not merge, with the reason in its first line (D5-4, question 29).
+- **`/vuln` says when a library is already safe, and when no release is fixed yet** (`NO_FIX`). It used to guess a version (D5-3).
+- **`/vuln` confirms all branch names in one question**, after its research. It takes no name you or `origin` already have (D5-14, D5-15, question 30).
+- **`/upgrade`: the risk plan you approve reaches the agent that makes the upgrade** (D5-9).
+- **`/upgrade` does not ask again about a test failure you kept**, and does not charge it to the next component (D5-8).
+- **A resumed `/upgrade` goes back to where its branch is to start.** It used to plan on whatever branch you had gone back to (D5-7).
+- **`/fix` ticks the follow-up of each fix it commits**, and `/implement` that of a fix `/conformance` or `/security-workflows:scan` queued. A second `/fix` of the Epic no longer takes up what the first one fixed. The tick says that the change was made; `/conformance` and the scan still decide whether the defect is gone (D4-1, S1-4, question 15).
+- **`/fix` and `/implement` build no follow-up whose defect is settled already**, and print it as settled. They build a security finding's follow-up only where the findings register confirms which finding it means, and otherwise say what to correct (D4-1, review of S1).
+- **`/conformance` asks for a fix again** where it still finds the discrepancy and no follow-up asks for it, as after a fix that did not hold or a follow-up you cancelled (D4-9).
+- **`/conformance` asks about a resolved discrepancy that is back.** The record used to go on saying resolved (D4-7).
+- After fixing a scan's finding, `/fix` names `--verify-fixes` for after the merge. Before the merge that run has nothing to verify, and stops (FIX-OFFERS-VERIFY-EARLY).
+- **Where `/implement`, `/fix` or `/conformance` removes the reference of a branch the remote has deleted, it prints the commit it stood at** and the command that brings the branch back. The fetches of `/conformance`, and those `/design` makes for the other Epics, delete no branch reference in your clone (review of the join).
+- `/design` and `/implement` no longer print the commands that merge a PRD a stopped `/create-prd` left half-written. They name `/create-prd`, which starts it again (P7-3).
+- `/design`, `/ready` and `/implement` say that `/brd-split` can carve a slice from requirements the BRD put off (P2-8).
+- `/vuln` and `/upgrade`, typed with nothing after them, print their usage line (D5-21).
+
+### Fixed
+
+- **Files your tests leave behind no longer end up in a commit, and a reverted fix no longer opens a pull request** (D5-5).
+- **The review of a risky fix or upgrade is shown that change alone**, not your own uncommitted work (D5-6).
+- **Python tests that would run on the old version are reported as not run**, not as passed. The run installs into the project's own environment (D5-12).
+- The Spring Boot 3 step renames only the packages that moved, static imports and Kotlin files among them (D5-10).
+- A version range in the manifest no longer makes the run refuse a good report as out of date (D5-11).
+- `/upgrade`'s plan holds the many versions a repository's `.github/workflows` files pin (D5-23).
+- An install runs in the folder of the manifest it changes, or for the member of a workspace that lists the package (D5-13).
+- The summary names the install scripts skipped in every result a run can end with, `/fix`'s report included (D2-13, review of D5).
+- A package you allowed is no longer reported as built where npm ran nothing (D5-16).
+- Where the second, stronger pass disagrees with the first, the run goes on with the second (D5-17).
+- The rules for Gradle say what its lock and checksum files need, and those of `/vuln` agree on the lowest safe release (D5-18, D5-20).
+- The lookup rules for Go, Node and the CVE database are corrected (D5-24), with small slips (D5-25).
+
 ## [4.78.4] — 2026-12-24
 
 With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
