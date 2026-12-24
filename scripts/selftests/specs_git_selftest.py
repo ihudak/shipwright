@@ -11217,8 +11217,8 @@ def selftest(groups=None):
         for name, after in (("hidden", hidden), ("plain", lambda r, inner: None),
                             ("ignored whole", lambda r, inner: r.git("config", "submodule.a sub.ignore", "all")),
                             ("broken", lambda r, inner: r.write("a sub/.git", "gitdir: nowhere\n"))):
-            r, env, said, stayed = sm_world(name.replace(" ", "-"), after)
-            check(stayed and said == sm_line(r, "a sub") and stands_at(r, "a sub/more.md") == ("my own\n" if name == "hidden" else None),
+            r, env, said, kept_place = sm_world(name.replace(" ", "-"), after)
+            check(kept_place and said == sm_line(r, "a sub") and stands_at(r, "a sub/more.md") == ("my own\n" if name == "hidden" else None),
                   "t_catch_up_submodule: %s: the pull made, the submodule as it stood, the line naming it (%r)" % (name, said))
             if name == "plain":  # the line's command, run as printed
                 subprocess.run(["sh", "-c", said.split("updates a submodule. ")[1].split(" does; ")[0]], cwd=tmp, check=True,
@@ -11242,8 +11242,8 @@ def selftest(groups=None):
                 said = catch_up(r.path, "main", "origin/main")
             check(said == sm_line(r, at), "t_catch_up_submodule: new at %s: a submodule the pull brings to a path is named (%r)" % (at, said))
         # one whose remote cannot be reached fails neither a fetch nor the pull
-        r, env, said, stayed = sm_world("unreachable", lambda r, inner: os.rename(inner.path, inner.path + ".gone"))
-        check(stayed and said == sm_line(r, "a sub"), "t_catch_up_submodule: unreachable: the pull made all the same (%r)" % said)
+        r, env, said, kept_place = sm_world("unreachable", lambda r, inner: os.rename(inner.path, inner.path + ".gone"))
+        check(kept_place and said == sm_line(r, "a sub"), "t_catch_up_submodule: unreachable: the pull made all the same (%r)" % said)
         # t_g1_submodule_said: a later start lists it in G1's block, and names the command after it; not one a person
         # moved on, nor one changed inside alone
         r, env, said, _ = sm_world("g1")
