@@ -5891,8 +5891,8 @@
     "id": "bcheck_bc_own_submodule_said",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if ctx.subs:",
-    "new": "    if False:",
+    "old": "    left = ctx.host.submodules_line(ctx.root, ctx.sb.submodules_behind(ctx.subs))",
+    "new": "    left = None",
     "fails": "bc_own_submodule: submodule.recurse set"
   },
   {
@@ -6003,15 +6003,15 @@
     "id": "bcheck_bc_own_submodule_absent",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if after != \"160000\" or before == \":160000\" and not os.path.lexists(os.path.join(there, \".git\")):",
-    "new": "        if after != \"160000\":",
+    "old": "            if not known:",
+    "new": "            if True:",
     "fails": "bc_own_submodule: a submodule not checked out"
   },
   {
     "id": "t_catch_up_submodule_said",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        return submodules_line(root, sb.submodules_behind(root, stood, \"HEAD\"))",
+    "old": "        return submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, \"HEAD\")))",
     "new": "        return None",
     "fails": "t_catch_up_submodule: hidden"
   },
@@ -6131,8 +6131,8 @@
     "id": "t_catch_up_submodule_new",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if after != \"160000\" or before == \":160000\" and not os.path.lexists(os.path.join(there, \".git\")):",
-    "new": "        if after != \"160000\" or not os.path.lexists(os.path.join(there, \".git\")):",
+    "old": "            if not known:",
+    "new": "            if False:",
     "fails": "t_catch_up_submodule: new at lib"
   },
   {
@@ -6147,8 +6147,40 @@
     "id": "t_catch_up_submodule_there",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if stands != wanted:",
-    "new": "        if True:",
+    "old": "            if stands != wanted:",
+    "new": "            if True:",
     "fails": "t_catch_up_submodule: one that stands at the new commit"
+  },
+  {
+    "id": "t_catch_up_submodule_unreachable",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        args = (sub, \"--no-recurse-submodules\", *args[1:])",
+    "new": "        pass",
+    "fails": "t_catch_up_submodule: unreachable"
+  },
+  {
+    "id": "t_g1_submodule_said",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if said:",
+    "new": "        if False:",
+    "fails": "t_g1_submodule_said: a submodule a pull left behind"
+  },
+  {
+    "id": "t_g1_submodule_moved_on",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if stands and stands != named and (sb.rev(there, named) is None or sb.is_ancestor(there, stands, named)):",
+    "new": "            if stands and stands != named:",
+    "fails": "t_g1_submodule_said: one a person moved on"
+  },
+  {
+    "id": "bcheck_bc_switch_submodule",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            ctx.subs = sb.submodules_named(root, mine, ctx.theirs)",
+    "new": "            ctx.subs = [x for x in sb.submodules_named(root, mine, ctx.theirs) if sb.submodules_behind([x])]",
+    "fails": "bc_switch_submodule:"
   }
 ]

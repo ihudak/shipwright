@@ -11205,8 +11205,8 @@ def selftest(groups=None):
             o.git("push", "-q", "origin", "main")
             after(r, inner)
             stood = r.git("-C", "a sub", "rev-parse", "HEAD", check=False)
+            r.git("fetch", "-q", "--no-recurse-submodules", "origin")
             with in_env(dict(env, GIT_ALLOW_PROTOCOL="file")):
-                sb.git(r.path, "fetch", "-q", "origin")
                 said = catch_up(r.path, "main", "origin/main")
             return r, env, said, head(r) == head(o) and r.git("-C", "a sub", "rev-parse", "HEAD", check=False) == stood
 
@@ -11241,7 +11241,20 @@ def selftest(groups=None):
                 sb.git(r.path, "fetch", "-q", "origin")
                 said = catch_up(r.path, "main", "origin/main")
             check(said == sm_line(r, at), "t_catch_up_submodule: new at %s: a submodule the pull brings to a path is named (%r)" % (at, said))
+        # one whose remote cannot be reached fails neither a fetch nor the pull
+        r, env, said, stayed = sm_world("unreachable", lambda r, inner: os.rename(inner.path, inner.path + ".gone"))
+        check(stayed and said == sm_line(r, "a sub"), "t_catch_up_submodule: unreachable: the pull made all the same (%r)" % said)
+        # t_g1_submodule_said: a later start lists it in G1's block, and names the command after it; not one a person
+        # moved on, nor one changed inside alone
         r, env, said, _ = sm_world("g1")
+        got = run_start(env, "/feedback")
+        check(got.get("print", [""])[-1] == sm_line(r, "a sub") and "UNCOMMITTED" in got["print"][-2],
+              "t_g1_submodule_said: a submodule a pull left behind is named on each later start (%r)" % got.get("print"))
+        r.git("-C", "a sub", "-c", "protocol.file.allow=always", "pull", "-q", "origin", "HEAD")
+        r.git("-C", "a sub", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "mine")
+        got = run_start(env, "/feedback")
+        check("UNCOMMITTED" in got.get("print", [""])[-1], "t_g1_submodule_said: one a person moved on is named (%r)" % got.get("print"))
+        r, env, said, _ = sm_world("g1-block")
         # t_g1_submodule: the next start's G1 names no staging of it, which would take it back to the commit before
         got = _g1_block(lines, r.path, ["a sub"])
         check(lines.fill("g1.by-hand.fix", {"<SPECS_PATH>": r.path}) in got and "update-index" not in got
@@ -11249,7 +11262,7 @@ def selftest(groups=None):
               "t_g1_submodule: G1 stages a submodule a pull left behind (%r)" % got)
         r.git("config", "--unset", "submodule.recurse")
         with in_env(env):
-            check(sb.submodules_behind(r.path, "HEAD~1", "HEAD") == [],
+            check(sb.submodules_named(r.path, "HEAD~1", "HEAD") == [],
                   "t_catch_up_submodule: with submodule.recurse not set git's own pull moves none, and none is named")
 
         # t_flush
@@ -21423,6 +21436,36 @@ def selftest(groups=None):
 
         case("bc_ask", asks)
         case("bc_switch_behind", lagging)
+
+        # bc_switch_submodule: git's own switch moves a submodule back to the commit the branch here names, and the
+        # fast-forward after it leaves it there: named, though it stood at origin's commit before the switch
+        def switch_submodule():
+            r, env = bworld("sw-sm")
+            lib = new_repo(tmp, "bc-sw-sm-lib")
+            r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", lib.path, "lib")
+            r.commit_all("a submodule")
+            r.git("push", "-q", "origin", "main")
+            branch_at(r, OWN, {D + "/notes/open.md": "open work\n"})
+            one = r.git("-C", "lib", "rev-parse", "HEAD")
+            lib.write("f", "2\n")
+            lib.commit_all("two")
+            r.git("-C", "lib", "-c", "protocol.file.allow=always", "pull", "-q", "origin", "HEAD")
+            r.commit_all("the submodule moved")
+            r.git("push", "-q", "origin", "main")
+            o = clone(r, "bc-sw-sm-o")
+            o.git("switch", "-q", OWN)
+            o.git("merge", "-q", "-m", "main merged in", "origin/main")
+            o.git("push", "-q", "origin", OWN)
+            r.git("config", "submodule.recurse", "true")
+            s = own(env, branch="main")
+            got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
+            say("bc_switch_submodule: a submodule the switch moved back and the merge left there is named",
+                (got.get("print") == [switched_line(), lines.fill(PT.get("bc.brought", "-"), {
+                    "<branch>": OWN, "<sha7>": o.git("rev-parse", "HEAD")[:7]}), lines.fill("pre.submodules", {
+                        "<path list>": ["lib", lines.pathspecs(["lib"])], "<SPECS_PATH>": r.path})]
+                 and r.git("-C", "lib", "rev-parse", "HEAD") == one, repr(got)))
+
+        case("bc_switch_submodule", switch_submodule)
         case("bc_own", own_behind)
         case("bc_lift_pushed", lift_pushed)
 

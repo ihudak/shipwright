@@ -1654,14 +1654,15 @@ def _pull_line(root, default):
     p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
     lines = _load_module("specs_git_lines")
     if p.returncode == 0:
-        return submodules_line(root, sb.submodules_behind(root, stood, "HEAD"))
+        return submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, "HEAD")))
     why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
 def submodules_line(root, left):
     """specs-repo-git §3.4's line on the submodules at <left>, which a fast-forward left behind (sb.submodules_behind),
-    the one line for the catch-up's pull, row C's repair's and branch-check's merge; None where it left none."""
+    the one line for the catch-up's pull, row C's repair's, branch-check's merge and, on a later start, those G1 lists
+    (_g1_behind); None where there is none."""
     lines = _load_module("specs_git_lines")
     return lines.fill("pre.submodules", {"<SPECS_PATH>": root, "<path list>": [
         lines.shown_list(left), lines.pathspecs(left)]}) if left else None
@@ -3571,6 +3572,26 @@ def _g1_fix_lists(specs, paths):
     return staged, committed, embedded
 
 
+def _g1_behind(specs, paths):
+    """Of the OTHER <paths>, the submodules checked out here that stand at an older commit than the index names, as a pull
+    leaves one, or at one whose repository lacks the named commit: git status names adding them, which takes them back."""
+    listed = sb.git(specs, "ls-files", "-s", "-z", check=False)  # one that fails lists none
+    out, paths = [], set(paths)
+    for entry in sb.nul_list(listed):
+        head, _, p = entry.partition("\t")
+        mode, named = head.split(" ")[:2]
+        there = os.path.join(specs, p)
+        if mode != "160000" or p not in paths or not os.path.lexists(os.path.join(there, ".git")):
+            continue
+        try:
+            stands = sb.rev(there, "HEAD")
+            if stands and stands != named and (sb.rev(there, named) is None or sb.is_ancestor(there, stands, named)):
+                out.append(p)
+        except NotRun:
+            pass  # git cannot read it here, so its status says that
+    return out
+
+
 def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     """specs-repo-git §5's G1 block for the OTHER <paths>: <path list> on the Found line each path escaped as shown_path
     writes it, comma-separated (shown_list); on the Fix line's update-index each path _g1_fix_lists stages, as it
@@ -4543,6 +4564,10 @@ def _guards(run):
     elif found[0] == "G2" and _under(run, head):
         shown = _g2_midrun(lines, found[1], _under(run, head))
     _emit(run, _make_default_fix(lines, specs, rec["default"], rec.get("default_ref"), shown or found[1]))
+    if found[0] == "G1" and not rec.get("guard_in_progress") and not _under(run, head):  # either form names nothing to run
+        said = submodules_line(specs, _g1_behind(specs, found[2]))
+        if said:
+            _emit(run, said)
     _advance(run, "done")
 
 

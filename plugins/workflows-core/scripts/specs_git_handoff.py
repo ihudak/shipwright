@@ -988,7 +988,7 @@ def _moves(ctx):
                     return "diverged", _refused_over(ctx, p), False
                 return "pull", _refused_over(ctx, p), True
             with _no_lazy_fetch():
-                left = host.submodules_line(root, sb.submodules_behind(root, stood, "HEAD"))
+                left = host.submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, "HEAD")))
             if left:
                 ctx.notes.append(left)
         return None
@@ -2074,7 +2074,7 @@ def _bc_own(ctx, lead, asked, short):
         lead.append(lines.fill("bc.parted", {"<branch>": head, lines.placeholder("bc.parted", "<your <branch>"): 0}))
         return None
     _mode(ctx)  # read, with what follows, before the call's first write
-    ctx.subs = sb.submodules_behind(root, "refs/heads/" + head, ctx.theirs)
+    ctx.subs = sb.submodules_named(root, "refs/heads/" + head, ctx.theirs)
     runs = [r for r in _others_open(ctx) if r[1].get("started") not in ctx.ended]
     if not has:
         _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered
@@ -2122,11 +2122,10 @@ def _bc_merge(ctx):
 
 
 def _bc_brought(ctx, branch):
-    """The lines after a fast-forward that went through (_bc_merge)."""
-    out = [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})]
-    if ctx.subs:
-        out.append(ctx.host.submodules_line(ctx.root, ctx.subs))
-    return out
+    """The lines after a fast-forward that went through (_bc_merge), ctx.subs what submodules_named read before the
+    call's first write; where each stands is read now, since a switch before the merge moves a submodule along."""
+    left = ctx.host.submodules_line(ctx.root, ctx.sb.submodules_behind(ctx.subs))
+    return [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})] + ([left] if left else [])
 
 
 def _first_said(host, e):
@@ -2226,7 +2225,7 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
             ctx.lags = {0: "apart", 2: None}.get(said, "parted")
         if ctx.lags == "behind":
             brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))
-            ctx.subs = sb.submodules_behind(root, mine, ctx.theirs)
+            ctx.subs = sb.submodules_named(root, mine, ctx.theirs)
         words, cmds = _bc_warn(ctx, brings)
         _mode(ctx)
         if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing

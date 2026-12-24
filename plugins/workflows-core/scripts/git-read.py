@@ -446,7 +446,8 @@ def inside(read: Inert, paths: Sequence[str], untracked: "str | None" = None, ti
             below = inside(own, [p for _, both in records for p in both], how if untracked else None, timeout)
             base = _answer(own, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n")
         head = run(own, "rev-parse", "-q", "--verify", "HEAD", capture_output=True, timeout=timeout).stdout  # b"" with no commit
-        index = run(own, "diff-index", "--cached", "--raw", "-z", "--no-abbrev", "HEAD", capture_output=True, timeout=timeout).stdout
+        index = run(own, *(("diff-index", "--cached", "--raw", "-z", "--no-abbrev", "HEAD") if head else ("ls-files", "-s", "-z")),
+                    capture_output=True, timeout=timeout).stdout
         told = [head, index, [(xy, [(p, below.get(p) or _held(os.path.join(base, p))) for p in both]) for xy, both in records]]
         out[path] = hashlib.sha256(ascii(told).encode()).hexdigest() + "?" * bool(doubt or any(v.endswith("?") for v in below.values()))
     return out
@@ -1313,6 +1314,12 @@ def _other_cases(lab):
         now, ids, ran = told()
         if not ids["outer"].endswith("?") or ran:
             wrong.append(("a file a filter covers written again in one of its own", ids, ran))
+        other = lab.id("nest/outer", "HEAD:new/a")
+        lab.git("nest/outer", "symbolic-ref", "HEAD", "refs/heads/none")  # no commit yet: the index as it is, not against one
+        unborn = told()[1]
+        lab.git("nest/outer", "update-index", "--cacheinfo", "100644,%s,f.txt" % other)
+        if told()[1] == unborn:
+            wrong.append(("another content staged, on a branch with no commit", unborn))
         lab.put("nest/other/.git/HEAD", b"ref: refs/heads/main\n")
         lab.git("nest", "config", "submodule.s.ignore", "dirty")
         if told()[1] or told(("other", "f.txt"))[1]:
