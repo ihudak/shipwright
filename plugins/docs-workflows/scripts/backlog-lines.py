@@ -3828,6 +3828,10 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     specs = [] if whole else ["--"] + [":(literal)" + held[p] for p in paths]
     spelled = () if "".join(specs).isascii() else AS_SPELLED
     r = _xgit(repo, *spelled, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs)
+    if r is not None and r[0] != 0:  # git before 2.45 stops at a blob whose size a partial clone cannot give, and lists it without -l
+        plain = _xgit(repo, *spelled, "ls-tree", "-r", "-z", "--full-tree", commit, *specs)
+        if plain is not None and plain[0] == 0:
+            return 3, {"refused": "blob-absent", "files": None, "bytes": None}
     if r is None or r[0] != 0:
         raise NotRun(WHY_TREE)
     path_max = _path_max(out_dir)

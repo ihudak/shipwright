@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.2.16] — 2026-12-24
+
+### Fixed
+
+- On a Mac, the reviewer's lint report lands in the session's scratchpad, as on Linux.
+
 ## [1.2.15] — 2026-12-23
 
 ### Fixed

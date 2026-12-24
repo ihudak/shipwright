@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.107.0] — 2026-12-24
+
+Install with `workflows-core` 1.133.0 or later.
+
+### Added
+
+- **`/init-architecture`, run again in a repository that is set up, adds standards from documents.** So far it stopped there, and somebody who had no document to name at the start had to write every standard by hand. It asks for the documents, drafts and reviews as on the first run, and opens a pull request with the new standards alone. What stands there is never changed: a rule an active standard states is not written twice, and one that contradicts a standard or an accepted ADR is left out and shown to you with both sides quoted.
+- **The technology radar knows what no package file declares**: the languages of the source files, Docker, the pipeline and Claude Code plugins, each with its number of files. A project made only of scripts used to get no radar at all.
+
+### Changed
+
+- Packages that only a test's fixture asks for are marked and left out of the radar.
+
+### Fixed
+
+- **On a Mac, `/create-ard` and `/specify` make their temporary files in the session's scratchpad**, as on Linux.
+
 ## [3.106.2] — 2026-12-23
 
 With `workflows-core` 1.132.1; nothing breaks where one side lags.

@@ -3845,6 +3845,11 @@ def case_no_answer(tmp):
         if damaged:
             _put(here, os.path.relpath(at, here), "no object")
         got = _compare(tmp, {"U-1": _ev("api", path, then)}, {"api": _handed(here, ref="main")})
+        if lost == between and git(here, "merge-base", "--is-ancestor", _now(top), then) == (1, b""):
+            # git before 2.45 says so of a history it cannot follow; the files are compared all the same, and rightly
+            _eq(_told(got), {"U-1": ["read"]}, what + ", with an older git")
+            shutil.rmtree(here)
+            continue
         _eq(_told(got), {"U-1": ["not-compared", NO_ANSWER]}, what)
         _eq(got["pages"][0]["causes"], [_cause("no-answer", path=path)], what + ": its cause")
         shutil.rmtree(here)

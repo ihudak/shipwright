@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.76.4] — 2026-12-24
+
+### Fixed
+
+- **On a Mac, the temporary files of `/implement`, `/fix`, `/design` and `/ready` land in the session's scratchpad**, as on Linux. macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place.
+
 ## [4.76.3] — 2026-12-23
 
 Pages only; no command changes. With `docs-workflows` 1.59.0.

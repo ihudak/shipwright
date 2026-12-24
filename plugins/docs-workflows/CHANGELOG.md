@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.59.1] — 2026-12-24
+
+### Fixed
+
+- **On a Mac, the documentation commands no longer stop over their own temporary folder.** `/document`, `/docs-write`, `/docs-verify` and `/docs-capture` check that such a folder lies in the session's scratchpad, and macOS's `mktemp -t` made it elsewhere whatever it was told. With `workflows-core` 1.133.0 or later the place is given as a full path.
+- **With Ubuntu 24.04's git, `/docs-write` and `/docs-verify` say what a partial clone lacks**, as with a newer git. The run stopped there with `git could not list the commit's tree`.
+
 ## [1.59.0] — 2026-12-23
 
 With `workflows-core` 1.132.3 and `dev-workflows` 4.76.3, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.

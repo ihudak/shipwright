@@ -179,7 +179,7 @@ Used for the description segment (§1.2) or the §1.4 `<slug>`:
 - `/upgrade` — `upgrade-<component>-to-<version>`, or `upgrade-<first>-and-<N>-more` for a batch
 - `/promote-decisions` — `promote-<YYYY-MM-DD>` where the pattern carries an ADR marker of its own (`feat/adr-<slug>`), else `adr-promote-<YYYY-MM-DD>`
 - `/apply-decisions` — `apply-<YYYY-MM-DD>`
-- `/init-architecture` — `init-<YYYY-MM-DD>`
+- `/init-architecture` — `init-<YYYY-MM-DD>`, or `standards-<YYYY-MM-DD>` where it adds standards to a repository that is set up
 
 When the documented pattern has **no** issue-key segment but the run has a key, the commands that are keyed (`/document` keyed mode, `/implement` and `/fix` with a resolved key) prepend it to the slug — `<KEY>-<slug>` — matching `/document`'s and `/implement`'s pre-existing behaviour. In the §1.4 no-convention case the same applies.
 
