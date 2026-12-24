@@ -15,7 +15,7 @@ Make one Bash call, with a timeout of 120000 ms:
 
 ```bash
 (
-out=$(TMPDIR="<scratchpad>" command mktemp -d -t dw-sibling-epics-XXXXXX 2>/dev/null) || { echo 'sibling-epics: not run (no temporary folder could be made)'; exit; }
+out=$(command mktemp -d "<scratchpad>/dw-sibling-epics-XXXXXX" 2>/dev/null) || { echo 'sibling-epics: not run (no temporary folder could be made)'; exit; }
 err=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling-epics.py" collect --specs "${SPECS_PATH-}" <flags> --out "$out" 2>&1 >/dev/null); code=$?
 if [ "$code" -eq 0 ] && [ -s "$out/index.json" ]; then printf '%s\n' "$out/index.json"
 else command rm -rf -- "$out"; case "$err" in 'sibling-epics: not run ('*')') printf '%s\n' "$err" | head -n 1 ;; *) printf 'sibling-epics: not run (the script exited %s)\n' "$code" ;; esac
@@ -24,7 +24,7 @@ fi
 ```
 
 - `<flags>` is each flag as the argument gave it, its value between single quotes.
-- `<scratchpad>` is the scratchpad directory your session names. Where it names none, or one that does not exist, drop `TMPDIR="<scratchpad>" ` and run `command mktemp` as written.
+- `<scratchpad>` is the scratchpad directory your session names. Where it names none, or one that does not exist, write `command mktemp -d -t dw-sibling-epics-XXXXXX` where the call has `command mktemp -d "<scratchpad>/dw-sibling-epics-XXXXXX"`.
 - Where your run took `$SPECS_PATH` from an answer rather than from the environment, open the call with `export SPECS_PATH='<the value>';`.
 
 Print the call's one line, verbatim, as your last line: the absolute path of `index.json`, or the line opening `sibling-epics: not run (`. Where the call prints nothing — the harness stopped it — print `sibling-epics: not run (the call did not finish)`. The folder is a temporary one: what it holds is a copy, never edited and never committed.

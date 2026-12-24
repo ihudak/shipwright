@@ -94,7 +94,7 @@ Run `python3 "<scripts>/promotion-signals.py" --specs "$SPECS_PATH" --ref "<defa
 
 Run `python3 "<scripts>/promotion-signals.py" --specs "$SPECS_PATH" --ref "<default-ref>" --layout prd --signals` (with `--reconsider` when given). Exit 2 → stop with its stderr line. Its walk of the specs tree's markdown at the ref skips `architecture/` and `security/`: the findings registers, and the scan reports copied beside them, are scanner-written text and never a spec artifact, so no line there counts as a link, a deviation or friction.
 
-Write the JSON to `command mktemp -t dw-promotion-signals-XXXXXX.json`, never inside a repository.
+Write the JSON to `command mktemp -t dw-promotion-signals-XXXXXX`, never inside a repository.
 
 **The weakness classes recurring across registers.** Then read, at the same `<default-ref>`, the weakness classes that recur across the specs repository's security findings registers (`workflows-core:security-register-format` §7.5): each a CWE that two or more registers hold a finding of judged real — a register being one code repository's, kept under `$SPECS_PATH/security/` by `/security-workflows:scan` — with the registers it recurs in and the team records that prevent it. The command reads them through one skill call, which no agent makes, and neither the command nor its agents ever open a register.
 
@@ -272,7 +272,7 @@ The mark plan:
 - one `proposed` per drafted ADR, for every record in its Origin line, whether or not its branch was pushed — §4 reports a pull request it cannot find;
 - one `declined` (with the reason) and one `covered` (with its artifact id: the scout's, or the one the architect named) per answer.
 
-It is one file, `{"marks": {…}}` in `command mktemp -t dw-promotion-marks-XXXXXX.json`, the one §11.1 step 2 checked. Where no ADR was drafted, §11.1 did not run: write and check it here first with `--check`, exactly as that step does. Then run `python3 "<scripts>/promotion-signals.py" --specs "$SPECS_PATH" --layout prd --mark <file>`. Exit 2 → stop with its stderr line; nothing was written.
+It is one file, `{"marks": {…}}` in `command mktemp -t dw-promotion-marks-XXXXXX`, the one §11.1 step 2 checked. Where no ADR was drafted, §11.1 did not run: write and check it here first with `--check`, exactly as that step does. Then run `python3 "<scripts>/promotion-signals.py" --specs "$SPECS_PATH" --layout prd --mark <file>`. Exit 2 → stop with its stderr line; nothing was written.
 
 Then hand the marks off: request `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` at the consent step, its `workflows-core:phase-handoff` §4.3 push-target probe and its **gated — stopping** array — this command stops while records are uncommitted (§1.4) — and, on the array's first option, request it again to execute `handoff-to-main` (§2) with:
 - `prefix: kb`, no `feature_folder` (§2.2's keyless form names `kb/promote-<YYYY-MM-DD>`);
