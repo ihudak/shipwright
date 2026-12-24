@@ -1,6 +1,6 @@
 # From the customer's requirements to the PRD: nothing lost on the way
 
-Date: 2026-12-24, revision 3, after two looks by a design reviewer. Status: **approved by the maintainer on 2026-12-24; batches 1 and 2 are in `product-workflows` 3.111.0, batch 3 in 3.115.0, batch 4 is to come.** The first half is for the decision; the annex holds the exact rules for the builders.
+Date: 2026-12-24, revision 3, after two looks by a design reviewer. Status: **approved by the maintainer on 2026-12-24; batches 1 and 2 are in `product-workflows` 3.111.0, batch 3 in 3.115.0, batch 4 in 3.116.0.** The first half is for the decision; the annex holds the exact rules for the builders.
 
 ## In short
 
