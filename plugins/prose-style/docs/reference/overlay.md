@@ -8,7 +8,7 @@ The first of these that resolves is the overlay, and the search stops there — 
 
 | Order | Source | Resolves when |
 |---|---|---|
-| 1 | `--rules <path>` on a command, or the `rules_path` a calling plugin passes | it is a readable directory holding at least one `.md` file |
+| 1 | `--rules <path>` on a command, or the `rules_path` a calling plugin passes | it is a readable directory holding at least one `.md` file other than `README.md` |
 | 2 | `<repo-root>/.prose-style/rules/` | the same |
 | 3 | `$PROSE_STYLE_PATH` | the same |
 | 4 | *(none)* | always — the baseline alone is the rule set |
@@ -30,7 +30,7 @@ Per file name:
 | An overlay file's name matches no baseline file | It is read as an additional rule source, at overlay authority |
 | A baseline file has no overlay counterpart | It is fully in force |
 
-Only `.md` files in the overlay directory are rules; a `source.yml`, a README or an editor's leftovers are ignored. An overlay can therefore add rules, tighten them, contradict them and switch them off, without editing anything the plugin ships.
+Only `.md` files in the overlay directory are rules; `README.md`, a `source.yml` or an editor's leftovers are ignored. An overlay can therefore add rules, tighten them, contradict them and switch them off, without editing anything the plugin ships.
 
 **A heading a calling plugin names as fixed is never checked.** A plugin writing a format whose section headings are fixed — a PRD's `## User Stories`, an Epic's `## Independent Test` — passes those headings, and no rule, the overlay's included, raises anything on them, because renaming one would break every check and reader that finds the section by it.
 
@@ -78,6 +78,8 @@ Your organization says "workspace" where the product used to say "tenant", write
 | Term | Why |
 |---|---|
 | click | Acme Desktop is mouse-only; "click" is accurate. |
+
+## Spelling
 
 | ❌ Avoid | ✅ Use instead | Severity |
 |---|---|---|

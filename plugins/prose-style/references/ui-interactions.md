@@ -125,7 +125,7 @@ Prefer "turn on" and "turn off" for switches, toggles, and settings the reader f
 
 "Enable" is acceptable when the subject is a capability rather than a control:
 "Encryption enables compliance with…". Do not use "enable/disable" for the act of
-flipping a setting — see `accessibility.md`.
+flipping a setting.
 
 ---
 
