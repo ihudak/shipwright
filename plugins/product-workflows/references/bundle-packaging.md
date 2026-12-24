@@ -210,9 +210,10 @@ this scan is where it is found; the repair is the operator's, by hand, in the fi
 **A model the customer's own material names is theirs, and the token cannot tell it from that
 one** — `claude-sonnet-4-6` reads the same in their configuration and in a tier line — so the row
 fires on every model id, and where one sits in the customer's naming a grounding block records,
-§6.3 puts it to the operator rather than stopping on it. **Three more of these a customer's material
+§6.3 puts it to the operator rather than stopping on it. **Four more of these a customer's material
 can hold as its own**: a bare `D<n>`, D30 retention; an agent's filename, their `docs/code-review.md`;
-and a path variable, a `$DOCS_PATH` their script reads. §6.3 says where each of them goes to that ruling. **A model id inside a prerequisite's package copied
+a path variable, a `$DOCS_PATH` their script reads; and a `§`, the section of a law their requirement
+cites. §6.3 says where each of them goes to that ruling. **A model id inside a prerequisite's package copied
 in is no stop**: that package is never rewritten (§5), so its text reaches the customer as written
 whether or not it already has, and a copy of it in this bundle exposes nothing it does not.
 `commands/brd-package.md`'s *Assemble the bundle* rule 7 names each such hit in the run's Final
@@ -932,19 +933,21 @@ relation 3's (§6.2). Four rules follow, for the plugin-free scan and this check
    in an image anchor, in that row's `text`, in its ledger row's `text` and in the figures file's
    *Flow* is three lines, not four reports.
 
-**A model id, a bare `D<n>`, an agent's filename or a path variable in the customer's naming a
-grounding block records reports too — for those four classes alone, of the readings the scan gives as
+**A model id, a bare `D<n>`, an agent's filename, a path variable or a `§` in the customer's naming a
+grounding block records reports too — for those five classes alone, of the readings the scan gives as
 certain.** In `grounding/code-grounding.md` and `grounding/design-grounding.md`, a block's `claim`,
 which quotes the requirement as the inventory gives it, an evidence entry's `path`, and a value a
 field of the block quotes from
 the customer's code, configuration, frames or documents — beside the requirement id, or the path, it
 comes from, or as what a command run against the repository searches for — are the
 customer's naming (`workflows-core:grounding-format` §2.3), and such a token there is theirs: a
-requirement that summaries be written by `claude-sonnet-4-6`, one that asks for D30 retention, the
-`docs/code-review.md` and the `$DOCS_PATH` their repository holds. **A path variable counts only in the
-`claim`, in a value quoted from a file of theirs, or as the pattern a command searched for**: one in an evidence entry's `path`, which is
+requirement that summaries be written by `claude-sonnet-4-6`, one that asks for D30 retention, one
+that cites § 14 of a tax act, the
+`docs/code-review.md` and the `$DOCS_PATH` their repository holds. **A path variable and a `§` count only in the
+`claim`, in a value quoted from a file of theirs, or as the pattern a command searched for.** A path variable in an evidence entry's `path`, which is
 written from the repository's root, or naming the folder a command ran in, `git -C "$REPOS_PATH/…"`, is
-the run's own and stays a stop, and so is one whose line does not show which it is.
+the run's own and stays a stop. So does a `§` in an evidence entry's `path` or in the block's own words, where it is this
+plugin's notation for a cross-reference, and so does either of the two whose line does not show which it is.
 A hit of the plugin-free scan on one there is reported, grouped as rule 4 fixes, and
 put to the operator on the question below, and so is the same text where a part of the prompt
 renders it from there. **The span is recognised by where the token sits, never by the token**,
@@ -952,7 +955,7 @@ which reads the same in the customer's configuration and in a record of the mode
 the operator's ruling is the guard: a token there that is not the customer's after all — the
 model a run of the operator's ran on, written into a quoted line — is one the operator holds, and
 removes by hand from the file it came from before the re-run. Every other certain reading's hit in that
-naming stays a hard stop, as `commands/prd-ground.md` reports it, and so does one of the four anywhere else in a
+naming stays a hard stop, as `commands/prd-ground.md` reports it, and so does one of the five anywhere else in a
 grounding file — its opening lines, a run's heading, a sentence's own words in a field — which is
 where the plugin's own record of a model sits, and where a writer that quoted the customer's loose
 left it; the stop says how each is repaired (`commands/brd-package.md`, *The plugin-free scan*). **A
@@ -960,7 +963,7 @@ model id** in a document `commands/brd-package.md`'s *Assemble the bundle* rule 
 prerequisite's package is that phase's rule 7's, whatever span it sits in, this one and the verbatim
 spans above included: named in the run's Final report as left as packaged (§1.2), and never put to
 the ruling below, since that package is never rewritten (§5) and no answer could change it. The
-citation-resolution check never meets one of the four: none is an identifier or a bundle document's filename.
+citation-resolution check never meets one of the five: none is an identifier or a bundle document's filename.
 
 **A token the scan reads as uncertain is put to the operator too, wherever it sits — for three
 shapes.** `scripts/bundle-scan.py tokens` reads a model's name and version in words, `Claude Opus
@@ -1019,7 +1022,7 @@ choices: ["Ship it — these are the customer's own words and naming, left exact
 
 The recommendation stands because every hit reported here is, by the definitions above, a token the
 customer wrote, and its only repair would falsify the record — save the two guard cases above, a token
-of the four classes in a grounding block's naming that is not the customer's, and an uncertain
+of the five classes in a grounding block's naming that is not the customer's, and an uncertain
 reading that is the plugin's own, or names a model of the operator's, after all, each of which the operator holds and removes by hand.
 
 **Where the report holds a home folder's path or the specs checkout's, ask this instead**, the question's own
@@ -1032,7 +1035,7 @@ choices: ["Ship it — what the report names goes to the customer as it stands",
 
 On either question, *Ship it* continues the run. *Hold the package* stops it:
 
-`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id or a model's name that records what your own tooling ran on, or a leading-slash name, a references/ path, a D<n>, a file's name or a path variable that a sentence of the package wrote, or a path on a machine of yours, and is never edited here: take it up with the customer, then re-run. Such a token is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run. In a file under brd/source/ or brd/source-external/, which no one edits, convert the document again without the path and run '/product-workflows:brd-intake <PARENT-KEY> @<brd-file>' over it instead: that sets every requirement's allocation back.`
+`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id or a model's name that records what your own tooling ran on, or a leading-slash name, a references/ path, a D<n>, a §, a file's name or a path variable that a sentence of the package wrote, or a path on a machine of yours, and is never edited here: take it up with the customer, then re-run. Such a token is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run. In a file under brd/source/ or brd/source-external/, which no one edits, convert the document again without the path and run '/product-workflows:brd-intake <PARENT-KEY> @<brd-file>' over it instead: that sets every requirement's allocation back.`
 
 A free-text answer is read onto one of the two, or the question is asked again; it never becomes a
 third outcome. **A hit an earlier ruling in this run already covered is listed under that ruling and

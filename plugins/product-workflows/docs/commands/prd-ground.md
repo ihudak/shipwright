@@ -466,7 +466,7 @@ failure: the run rewords it out before writing and the final report lists it.
 **The three grounding files are written for a reader with no plugin, and name nothing of your
 machine.** On the BRD route they go to the customer in the review bundle as written, and
 [`/brd-package`](brd-package.md) stops on any command, agent or skill name, section-sign reference,
-decision-row id or model id it finds in them, save a model id, or another name of the customer's that reads like one of this family's own, in the naming a finding quotes (below), a home folder's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
+decision-row id or model id it finds in them, save a model id, or another name or a section sign of the customer's that reads like one of this family's own, in what a finding quotes from them (below), a home folder's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
 what happened in plain words; nothing it writes names the model or the tier the corpus was ground at
 — that goes on its own line of the final report — or a directory of your machine: a command run
 against a repository names its checkout `"<repo>"`, and a path in your code repository is written

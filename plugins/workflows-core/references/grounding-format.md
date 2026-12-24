@@ -392,7 +392,7 @@ requirement asks for — and it stays all
 the same, since rewording it would break the record. The package's scan stops on such a token, save
 those it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
 §6.3): a model id, a bare `D<n>` or an agent's filename quoted where the record shows whose it is, a
-path variable quoted from a file of the customer's, in the `claim` or as the pattern a command
+path variable or a `§` quoted from a file of the customer's, in the `claim` or as the pattern a command
 searched for, never in an evidence `path`, a model's name and version in words, `Claude Opus 4.6`, a
 home folder's path their code names, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes

@@ -3260,7 +3260,7 @@ report — and *The record*'s report parts, from which the Final report prints, 
 writing it** (`workflows-core:grounding-format` §2.3). On `route: brd` every grounding file this
 phase writes — `grounding/code-grounding.md`, `grounding/design-grounding.md`,
 `grounding/baselines.md` — goes to the customer in the review bundle as written, and
-`/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save a model id, a bare `D<n>`, an agent's filename or a path variable in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, a home folder's path the customer's code names, and a route or a path through a `references/`
+`/product-workflows:brd-package` stops the package on a plugin token or a model id it finds in them — save a model id, a bare `D<n>`, an agent's filename, a path variable or a `§` in the customer's naming a block records, a model's name and version in words, `Claude Opus 4.6`, a home folder's path the customer's code names, and a route or a path through a `references/`
 directory that its scanner cannot tell from the plugin's own, which it puts to the operator to rule
 on (`bundle-packaging.md` §6.3) — days after this run, where the only repair is a hand edit. So, on both routes — the idea route bundles nothing,
 but the same agents write both:
@@ -3341,11 +3341,11 @@ but the same agents write both:
    report — on `route: brd` as one `/product-workflows:brd-package` will stop on or put to the
    operator to rule on, as `bundle-packaging.md` §6.3 decides: a model id, a bare `D<n>` or an
    agent's filename in a block's `claim`, an evidence entry's `path` or what a block quotes beside
-   where it comes from, a path variable in that `claim`, in a value quoted from a file of theirs or
+   where it comes from, a path variable or a `§` in that `claim`, in a value quoted from a file of theirs or
    as the pattern a command searched for, a model's name and version in words, `Claude Opus 4.6`, a
    home folder's path the customer's code names, and a route or a path through a `references/`
    directory that the package's scanner cannot tell from the plugin's own, go to that ruling, and any
-   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file or a `$DOCS_PATH` that the customer's material names and that stands loose in a sentence
+   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file, a `$DOCS_PATH` or the `§` of a law that the customer's material names and that stands loose in a sentence
    of this run's own is rewritten to quote it beside the requirement id or the path it comes from,
    as point 1 says, never removed; one that records what a run of the operator's ran on is reworded
    out. Record every rewrite for the Final report, by finding id, or
