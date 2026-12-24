@@ -5459,9 +5459,9 @@
     "id": "t_catch_up_submodule_behind",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if r.returncode == 0 and config(root, \"submodule.recurse\", as_bool=True) == \"true\":  # as git pull does then",
-    "new": "        if False:",
-    "fails": "t_catch_up_submodule:"
+    "old": "            _submodules_along(root, stood, until)",
+    "new": "            pass",
+    "fails": "t_catch_up_submodule: a pull under"
   },
   {
     "id": "rr_blocking_exact_path",
@@ -5890,9 +5890,9 @@
   {
     "id": "bcheck_bc_own_submodule",
     "group": "bcheck",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if ctx.sb.config(ctx.root, \"submodule.recurse\", as_bool=True) != \"true\":",
-    "new": "    if False:",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if not old or config(root, \"submodule.recurse\", as_bool=True) != \"true\":",
+    "new": "    if not old:",
     "fails": "bc_own_submodule: submodule.recurse not-set"
   },
   {
@@ -6010,9 +6010,145 @@
   {
     "id": "bcheck_bc_own_submodule_absent",
     "group": "bcheck",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            and os.path.lexists(os.path.join(ctx.top, p, \".git\"))]",
-    "new": "            and True]",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if (before, after) != (\":160000\", \"160000\") or not os.path.lexists(os.path.join(there, \".git\")):",
+    "new": "        if (before, after) != (\":160000\", \"160000\"):",
     "fails": "bc_own_submodule: a submodule not checked out"
+  },
+  {
+    "id": "t_catch_up_submodule_hidden",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if rev(there, \"HEAD\") == was and not hidden and not os.path.lexists(os.path.join(there, \".gitmodules\")):",
+    "new": "            if rev(there, \"HEAD\") == was and not os.path.lexists(os.path.join(there, \".gitmodules\")):",
+    "fails": "t_catch_up_submodule: hidden"
+  },
+  {
+    "id": "t_catch_up_submodule_moved",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if rev(there, \"HEAD\") == was and not hidden and not os.path.lexists(os.path.join(there, \".gitmodules\")):",
+    "new": "            if not hidden and not os.path.lexists(os.path.join(there, \".gitmodules\")):",
+    "fails": "t_catch_up_submodule: moved"
+  },
+  {
+    "id": "t_catch_up_submodule_nested",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if rev(there, \"HEAD\") == was and not hidden and not os.path.lexists(os.path.join(there, \".gitmodules\")):",
+    "new": "            if rev(there, \"HEAD\") == was and not hidden:",
+    "fails": "t_catch_up_submodule: nested"
+  },
+  {
+    "id": "t_catch_up_submodule_said",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                                             \"<SPECS_PATH>\": root}) if left else None",
+    "new": "                                             \"<SPECS_PATH>\": root}) if False else None",
+    "fails": "t_catch_up_submodule: hidden"
+  },
+  {
+    "id": "bcheck_bc_lift_kept",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if self.committed and got.get(\"committed\"):",
+    "new": "        if False:",
+    "fails": "bc_lift_pushed: alone: the lift's commit"
+  },
+  {
+    "id": "bcheck_bc_lift_counted",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    made = [{\"committed\": x[\"sha\"], \"paths\": x[\"paths\"]} for x in saved.get(\"session_commits\") or []]",
+    "new": "    made = []",
+    "fails": "bc_lift_pushed: alone: the end counts"
+  },
+  {
+    "id": "locate_ask_origin_named",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        asked, why = _ask_marked(ctx, named), 1",
+    "new": "        asked, why = _ask_marked(ctx), 1",
+    "fails": "ask_origin_seen: narrowed"
+  },
+  {
+    "id": "locate_ask_origin_prefix",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if where == \"gone\" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
+    "new": "            if where == \"gone\" and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
+    "fails": "ask_origin_gone: plain"
+  },
+  {
+    "id": "locate_ask_origin_own",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if where == \"gone\" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
+    "new": "            if where == \"gone\" and named(name):",
+    "fails": "ask_origin_gone: plain"
+  },
+  {
+    "id": "locate_ask_origin_own_all",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if where == \"gone\" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
+    "new": "            if where == \"gone\" and named(name) and full == theirs:",
+    "fails": "ask_origin_gone: plain"
+  },
+  {
+    "id": "locate_ask_origin_offline",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    elif rec and rec.get(\"offline\"):",
+    "new": "    elif False:",
+    "fails": "ask_origin_unasked: a run whose start"
+  },
+  {
+    "id": "locate_ask_origin_misrooted",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if _misrooted(host, root, rec, misrooted_notice) is not None:",
+    "new": "    if False:",
+    "fails": "ask_origin_unasked: under misrooted"
+  },
+  {
+    "id": "locate_ask_origin_read_only",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    elif g[\"state\"] == \"read-only\":",
+    "new": "    elif False:",
+    "fails": "ask_origin_unasked: on a read-only"
+  },
+  {
+    "id": "locate_ask_origin_unfetched",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if short:",
+    "new": "    if False:",
+    "fails": "ask_origin_unfetched:"
+  },
+  {
+    "id": "rom_repair_rr_submodule",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if left:",
+    "new": "            if False:",
+    "fails": "rr_submodule:"
+  },
+  {
+    "id": "bcheck_bc_lift_resumed",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    paths = _unique([p for x in rec.get(\"session_commits\") or [] for p in x[\"paths\"]]",
+    "new": "    paths = _unique([]",
+    "fails": "bc_lift_pushed: beside: an end cut off"
+  },
+  {
+    "id": "bcheck_bc_lift_carried",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "               session_commits=list(old.get(\"session_commits\") or []),",
+    "new": "               session_commits=[],",
+    "fails": "bc_lift_pushed: a re-run keeps"
   }
 ]

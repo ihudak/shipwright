@@ -27,6 +27,8 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   changes(read, *pathspecs, untracked=None, timeout=None)  what a plain status lists there, as ([(XY, paths)], the paths
       FILTERED is true of), a submodule changed inside among it. Raises NotRun.
   FILTERED                             what to say beside each of those paths
+  inside(read, paths, timeout=None)    {path: id} for each path changes() lists that is a submodule: another id is another
+      state of what it holds uncommitted, which its one record does not tell. Raises NotRun.
   FIXED, ENV                           what every read carries
   NotRun                               no inert read can be made; str() is the reason, one printable line
 A script's own arguments and settings are not checked. --ext-diff, --textconv and the others the command refuses run the
@@ -102,6 +104,7 @@ directory and checks that each program runs under plain git and not under the in
 """
 import ast
 import contextlib
+import hashlib
 import json
 import os
 import pty
@@ -385,26 +388,79 @@ def _submodules(read, top, pathspecs, untracked, timeout):
     if not paths:
         return set(), []
     ignore, shown = _ignore_settings(top, timeout)
-    without, inside = (untracked or shown).lower() in ("", "no", "false", "off", "0"), []
+    inside = []
+    for path, sub, env, new in _asked(top, paths, untracked, ignore, shown, timeout):
+        with _in_submodule(path):
+            records, doubt = changes(inert(sub, env, timeout), timeout=timeout, untracked=None if new else "no")
+        if records:
+            inside.append((path, all(xy == " M" and inner[0] in doubt for xy, inner in records)))
+    return {path for path in paths if ignore.get(path, ignore.get(None)) == "all"}, inside
+
+
+def _asked(top, paths, untracked, ignore, shown, timeout):
+    """Of the submodules at these paths, each whose own status git's looks at: (path, where it stands, the environment a
+    read of it takes, whether its untracked files count)."""
+    without = (untracked or shown).lower() in ("", "no", "false", "off", "0")
     # As git runs its own status there: none of what names this repository, all of the settings, and no search for the
     # repository, which could end at another one or ask who owns it.
-    local = set(_answer(read, "rev-parse", "--local-env-vars", timeout=timeout).split())
-    env = {k: v for k, v in read.env.items() if k not in local or k in ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")}
+    local = set(_answer(top, "rev-parse", "--local-env-vars", timeout=timeout).split())
+    env = {k: v for k, v in top.env.items() if k not in local or k in ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")}
     env["GIT_DIR"] = ".git"
     for path in paths:
         sub, setting = os.path.join(top.repo, path), ignore.get(path, ignore.get(None))
         # Through a symbolic link it is no submodule, and could be this repository again.
-        if setting in ("dirty", "all") or not os.path.exists(os.path.join(sub, ".git")) \
-                or os.path.realpath(sub) != os.path.join(os.path.realpath(top.repo), path):
-            continue
-        try:
-            records, doubt = changes(inert(sub, env, timeout), timeout=timeout, untracked="no" if setting == "untracked"
-                                     or without and path not in ignore else None)
-        except NotRun as e:
-            raise NotRun(_line("in the submodule %s: %s" % (path, e))) from None
-        if records:
-            inside.append((path, all(xy == " M" and inner[0] in doubt for xy, inner in records)))
-    return {path for path in paths if ignore.get(path, ignore.get(None)) == "all"}, inside
+        if setting not in ("dirty", "all") and os.path.exists(os.path.join(sub, ".git")) \
+                and os.path.realpath(sub) == os.path.join(os.path.realpath(top.repo), path):
+            yield path, sub, env, not (setting == "untracked" or without and path not in ignore)
+
+
+@contextlib.contextmanager
+def _in_submodule(path):
+    """A NotRun of a read made in the submodule at `path` names it."""
+    try:
+        yield
+    except NotRun as e:
+        raise NotRun(_line("in the submodule %s: %s" % (path, e))) from None
+
+
+def inside(read: Inert, paths: Sequence[str], timeout: "float | None" = None) -> dict[str, str]:
+    """For each of the paths, spelled as changes() spells them, that is a submodule git's status looks into: one id for
+    the commit it stands at, what changes() lists in it, every untracked file by itself, and what each of those files
+    holds, a submodule of its own by its id. The ids of two reads differ where anything in it changed in between, which
+    the submodule's one record shows only the first time. A mode alone shows as its record does. NotRun as changes()."""
+    top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
+    folders = [p for p in paths if os.path.lexists(os.path.join(top.repo, p, ".git"))]
+    if not folders:
+        return {}
+    listed = _answer(top, "ls-files", "-s", "-z", "--", *(":(top,literal)" + p.rstrip("/") for p in folders), timeout=timeout)
+    links = [entry.partition("\t")[2] for entry in listed.split("\0") if entry.startswith("160000 ")]
+    out = {}
+    for path, sub, env, new in _asked(top, links, None, *_ignore_settings(top, timeout), timeout) if links else ():
+        with _in_submodule(path):
+            own = inert(sub, env, timeout)
+            records, _ = changes(own, timeout=timeout, untracked="all" if new else "no")
+            below = inside(own, [p for _, both in records for p in both], timeout)
+            base = _answer(own, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n")
+        head = run(own, "rev-parse", "-q", "--verify", "HEAD", capture_output=True, timeout=timeout).stdout  # b"" with no commit
+        told = [head, [(xy, [(p, below.get(p) or _held(os.path.join(base, p))) for p in both]) for xy, both in records]]
+        out[path] = hashlib.sha256(ascii(told).encode()).hexdigest()
+    return out
+
+
+def _held(path):
+    """What stands at `path`: a link's text, a file's hash, or what kind of thing it is."""
+    try:
+        if os.path.islink(path):
+            return "link " + os.readlink(path)
+        if not os.path.isfile(path):
+            return "folder" if os.path.isdir(path) else "-"
+        with open(path, "rb") as fh:
+            h = hashlib.sha256()
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+            return h.hexdigest()
+    except OSError:
+        return "-"
 
 
 def _ignore_settings(top, timeout):
@@ -1120,6 +1176,7 @@ def _other_cases(lab):
     def nested():
         """`nest`, a repository in a repository in a repository, each with a file and a filter for it, and two index
         entries that are no submodule here: one with no work tree, one through a link that leads back to `nest`."""
+        shutil.rmtree(lab.path("nest"), ignore_errors=True)
         for root in ("nest/outer/inner", "nest/outer", "nest"):
             lab.git(lab.tmp, "init", "-q", root)
             lab.put(root + "/f.txt", b"one\n")
@@ -1207,6 +1264,39 @@ def _other_cases(lab):
         except NotRun as e:
             wrong += [] if str(e).startswith("in the submodule outer: ") else [str(e)]
         return _problem(not wrong and listed >= 7 and not any("outer" in p for _, p in got), wrong, listed, got)
+
+    def inside_a_submodule():
+        """The id is another one after each change in a submodule that had changes before, in one of its own too, and the
+        same one where nothing changed, though the superproject's record is the same throughout; nothing runs."""
+        nested()
+        lab.put("nest/outer/inner/g.txt", b"two\n")
+        lab.put("nest/outer/new/a", b"a\n")
+        nest, outer = lab.path("nest"), lab.path("nest", "outer")
+
+        def told(paths=("outer", "f.txt", "gone")):
+            lab.before("nest")
+            read = inert(nest, lab.env)
+            return sorted(changes(read, untracked="all")[0]), inside(read, paths), lab.marks()
+        records, first, ran = told()
+        wrong = [] if set(first) == {"outer"} and not ran and told() == (records, first, []) else [(records, first, ran)]
+        for state, change in (
+                ("a file edited again", lambda: lab.put("nest/outer/inner/g.txt", b"three\n")),
+                ("a second file in a new folder", lambda: lab.put("nest/outer/new/b", b"b\n")),
+                ("a new file written again", lambda: lab.put("nest/outer/new/b", b"c\n")),
+                ("a link in place of a file", lambda: (os.remove(outer + "/new/b"), os.symlink("a", outer + "/new/b"))),
+                ("a link to elsewhere", lambda: (os.remove(outer + "/new/b"), os.symlink("../f.txt", outer + "/new/b"))),
+                ("a change staged", lambda: lab.git("nest/outer", "add", "new/a")),
+                ("a commit made in it", lambda: lab.git("nest/outer", "commit", "-q", "-m", "a", "new/a"))):
+            change()
+            now, ids, ran = told()
+            if now != records or ids == first or set(ids) != {"outer"} or ran:
+                wrong.append((state, now, ids, ran))
+            first = ids
+        lab.put("nest/other/.git/HEAD", b"ref: refs/heads/main\n")
+        lab.git("nest", "config", "submodule.s.ignore", "dirty")
+        if told()[1] or told(("other", "f.txt"))[1]:
+            wrong.append(("one its setting hides, or a folder that is no submodule", told()[1], told(("other",))[1]))
+        return _problem(not wrong, wrong)
 
     def changes_with_the_work_tree_elsewhere():
         """core.worktree sets the top level inside another repository, whose own configuration names a filter: the read
@@ -1547,7 +1637,7 @@ def _other_cases(lab):
     cases = [(f.__name__, "", f) for f in (
         settings_ahead, starts_on_python_3_9, plain_answers, index_unwritten, index_written_by_diff, env_set,
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
-        old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules,
+        old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules, inside_a_submodule,
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
         changes_under_a_filter, changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_hash_object, cli_refused, cli_accepted,

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.145.0] — 2026-12-24
+
+Known defects, batch K8. Install with `product-workflows` 3.111.3, whose two commands ask for the new call; `dev-workflows` 4.79.3, `docs-workflows` 1.63.3 and `security-workflows` 0.15.2 stand alone. None of it has been run live.
+
+### Added
+
+- **A scan for an open branch asks `origin` first.** The `specs-git` skill has a new call, `ask-origin`: it asks `origin` once which branches it has, brings the ones a command is about to look for, in a clone narrowed to some branches too, and names the ones `origin` has no longer, which that command then leaves out. It deletes no reference. Where `origin` does not answer, one line says so. What it learned serves the rest of the run, so a later gate asks no more. `/update-spec`, `/harvest-decisions` and `/promote-decisions` use it.
+
+### Fixed
+
+- **In session-branch mode, a run's end pushes the session files a branch move committed on the way, and says so.** Where a session file was written between the start and a move of the checkout (a branch check, a gate's repair or a handoff), its commit stayed on your clone until the next start, and the end said that there was nothing to commit.
+- **A pull no longer writes over an ignored file inside a submodule**, where `submodule.recurse` is set. A submodule in which nothing can be lost comes along with the pull, as before. One that holds an ignored file or a submodule of its own, that you moved yourself, or that git cannot bring stays as it stands, and one line names it with the command that brings it up. Where a submodule could not be updated, the pull is no longer reported as failed.
+- **A further change inside a submodule that already had one is seen**: by the comparison of the tree before and after a check run (`tree-snapshot.py`), and by a run folder's record of what a writer left or wrote (`run-folder.py`). A run stopped before this update names such a submodule once more than it has to when it resumes.
+
 ## [1.144.0] — 2026-12-24
 
 Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.

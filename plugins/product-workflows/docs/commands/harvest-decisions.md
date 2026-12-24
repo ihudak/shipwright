@@ -45,7 +45,7 @@ flowchart TD
 - **`python3`** — the harvest is product-workflows' bundled script `scripts/architecture-harvest.py`, run with `--layout prd` (ARDs are `ard.md` and `ard-<area>.md` in `PRD-` and `EPIC-` folders; `ard-seed.md`, the seed [`/brd-intake`](brd-intake.md) `--sort-existing` writes, is never one).
 - **A full clone** of the specs repository. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it. The run's other git calls are plain ones.
 - **The default branch checked out** — the harvest branches from it, so a run on any other branch stops, naming it.
-- **No earlier harvest left unmerged** — a `kb/` branch not yet merged stops the run, naming it; a squash- or rebase-merged one counts as merged.
+- **No earlier harvest left unmerged** — a `kb/` branch not yet merged stops the run, naming it, one a teammate pushed included, since the run asks `origin` for its branches first; a squash- or rebase-merged one counts as merged. One deleted on `origin` does not count, save where your own branch of that name holds commits that never reached it. Where `origin` does not answer, the run says so and goes on by the branches your clone holds.
 
 ## What it produces
 

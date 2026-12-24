@@ -37,6 +37,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
   specs-git.py --specs "<value>" branch-check --command /<name> [--started <stamp>] --folder=<f>... [--prefix <pfx>]
                [--reuse-later] [--misrooted-stdin] [--ended <stamp>]... [--switch <branch>, with --prefix]
   specs-git.py --specs "<value>" open-runs --command /<name> [--started <stamp>]
+  specs-git.py --specs "<value>" ask-origin --command /<name> --prefix <prefix>... [--started <stamp>] [--misrooted-stdin]
   specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
   specs-git.py --specs "<value>" locate --command /<name> (--key <K> [--kind brd|prd|epic] | --path=<p>)
                [--create] [--started <stamp>] [--no-fetch] [--misrooted-stdin]
@@ -109,7 +110,9 @@ names (specs_git_handoff.py) -- where it names none, as with no record, a line o
 §6.2's reuse question, which it asks no one, else §6.1's stop for each root its
 --folder= values lie under where HEAD's plugin branch is behind the default branch there; its --switch call, the
 question's first option, switches to the branch the question named -- asking first where another run of the session
-is open on HEAD's branch -- and returns §6.1's read of it. ignored is
+is open on HEAD's branch -- and returns §6.1's read of it. ask-origin is workflows-core:addressing §3's *A scan for an
+open branch asks first*: origin asked which branches it has, each of its --prefix values' written to a remote-tracking
+ref here, and the refs of branches origin has no longer, which such a scan leaves out. ignored is
 phase-handoff §4.4's read of a copy an ignore rule hides: for each path given, a copy of which stands untracked in the
 repository at --specs and an ignore rule hides, the rule that does. locate is workflows-core:addressing §3's *A
 not-found stop looks on the refs first*: where the folder of --key, or the file at --path, is on the refs -- HEAD's
@@ -130,7 +133,7 @@ carries -- or, where the disk refused that record, naming no call there, its rea
 status and gh pr create with the run's --title and --body-file, and the one line of §4.1's row it reaches, the
 clauses act recorded in it. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
-primitives above: specs_git_handoff.py only for require-on-main, branch-check, open-runs, ignored, locate, handoff, and where a
+primitives above: specs_git_handoff.py only for require-on-main, branch-check, open-runs, ask-origin, ignored, locate, handoff, and where a
 start that is not its run's first, or a start's replay of HEAD's branch, reaches a move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
@@ -1547,12 +1550,13 @@ class _Session:
     put-back could not run, which the step reports while the run goes on (§8's opening); <created> takes <base short
     sha> where a commit made here created the session branch -- a creation by any call but §3.4's flush, which reports
     its own (§8.2). <message> is §4 step 4's. commits: every sb.commit result this object made, in order.
-    before_commit: called, where set, just before each sb.commit -- end's, which saves the pending end_commit."""
+    before_commit: called, where set, just before each sb.commit -- end's, which saves the pending end_commit;
+    committed: called, where set, with the result of each that made a commit -- a gate's, which records it."""
 
     def __init__(self, lines, specs, branch, default, default_ref, message, report, created):
         self.lines, self.specs, self.branch, self.default, self.default_ref = lines, specs, branch, default, default_ref
         self.message, self.report, self.created, self.commits = message, report, created, []
-        self.before_commit = None
+        self.before_commit = self.committed = None
 
     def call(self, fn, *args):
         try:
@@ -1581,6 +1585,8 @@ class _Session:
             if carry:
                 self.created(got["base"])
         self.commits.append(got)
+        if self.committed and got.get("committed"):
+            self.committed(got)
         return got, None
 
     def put_back(self):
@@ -1615,7 +1621,7 @@ class _Session:
 def catch_up(root, default, default_ref, on_write=None, wrap=None):
     """specs-repo-git §3.4's catch-up, which §4 step 2 runs again: where HEAD is on <default>, <default_ref> is
     origin/<default> and HEAD is strictly behind it, `pull --ff-only --no-rebase origin <default>`, capped at 60 s.
-    None where it had nothing to do or succeeded; otherwise its pre.pull-failed line, git's first error line in its
+    None where it had nothing to do or succeeded, or _pull_line's pre.submodules; otherwise its pre.pull-failed line, git's first error line in its
     parenthesis, or the capped pull's words. <on_write> is called just before the pull, the call's first write. <wrap>,
     in session-branch mode with a session branch, is _Session.wrap: the pull runs inside lift and put-back (§8.3),
     after <on_write>, so a budget check there comes before the lift; where a second unpreserved skips the pull, the
@@ -1638,15 +1644,19 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 def _pull_line(root, default):
     """`pull --ff-only --no-rebase origin refs/heads/<default>`, made by its two halves (sb._pulled), capped at 60 s,
-    standing on <default>: None where it succeeded, else its pre.pull-failed line -- in its parenthesis git's first error
+    standing on <default>: None where it succeeded, or pre.submodules where a submodule did not come along
+    (sb.submodules_behind); else its pre.pull-failed line -- in its parenthesis git's first error
     line, with the files in its way (_switch_refused), an ignored one included, or the capped pull's words.
     The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
     where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
     known = sb.rev(root, "refs/remotes/origin/" + default)
+    stood = sb.rev(root, "HEAD")
     p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
-    if p.returncode == 0:
-        return None
     lines = _load_module("specs_git_lines")
+    if p.returncode == 0:
+        left = sb.submodules_behind(root, stood, "HEAD")
+        return lines.fill("pre.submodules", {"<default>": default, "<path list>": lines.shown_list(left),
+                                             "<SPECS_PATH>": root}) if left else None
     why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
@@ -2081,7 +2091,7 @@ def _landed_session(root, rec):
     before the run's first §8.2 commit, base the session branch's tip then, or None where it did not exist -- where any
     landed: the non-merge commits on the branch that neither <base>, the record's <default-ref> nor origin's copy of the
     branch holds (§8.2 step 3's merges bring theirs in). Their facts as end_commit holds them: sha7 the newest, files
-    every path they change, the session facts empty (the commit's own output is lost), and, where <base> was None,
+    every path they and the record's session_commits change, the session facts empty (the commit's own output is lost), and, where <base> was None,
     created -- the commit the branch was created at, the oldest's parent. None where none landed."""
     pending = rec["end_commit"]
     branch = pending.get("branch") or ""
@@ -2092,7 +2102,8 @@ def _landed_session(root, rec):
     commits = sb.text(sb.git(root, "rev-list", "--no-merges", tip, "--not", *nots)).split()
     if not commits:
         return None
-    paths = _unique([p for c in reversed(commits) for p in _commit_paths(root, c)])
+    paths = _unique([p for x in rec.get("session_commits") or [] for p in x["paths"]]
+                    + [p for c in reversed(commits) for p in _commit_paths(root, c)])
     created = None if pending.get("base") else (sb.rev(root, commits[-1] + "^") or "")[:7] or None
     return {"sha7": commits[0][:7], "files": len(paths), "branch": branch, "paths": paths, "hook_paths": [],
             "session": {}, "created": created}
@@ -3078,7 +3089,8 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     files are dirty (else nothing to commit). Otherwise step 2's catch-up runs inside lift and put-back (§8.3), a lift
     or put-back that could not run printed as end.session-not-run before the outcome line (§8's opening); step 4 is
     §8.2's commit, the session-not-run row where it could not run and nothing else of the run's committed. The run's
-    commit is the last that committed among its commits -- a lift's unpreserved commit with step 4's message before the
+    commit is the last that committed among its commits -- those a lift made before a gate's, a branch-check's or a
+    handoff's move (the record's session_commits), a lift's unpreserved commit with step 4's message before the
     catch-up, and step 4's -- its file count every path they changed; none committed is nothing to commit, and a step 4
     that could not run after a lift's commit did is reported as end.session-not-run, that commit pushed. Just before the
     first of them the pending end_commit is saved (_landed_session reads it on --resume). A creation by any of them is
@@ -3120,13 +3132,15 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     if not run["wrote"]:
         boundary()
     c, err = sess.commit()
-    made = [x for x in sess.commits if x.get("committed")]
+    made = [{"committed": x["sha"], "paths": x["paths"]} for x in saved.get("session_commits") or []]
+    made += [x for x in sess.commits if x.get("committed")]
     if c is None and not made:
         return ending("session-not-run", lines.fill("row.session-not-run", {"<the first line of its stderr>": err}))
     if c is None:
         report(err)
-    last = c or sess.commits[-1]
-    facts = {"sync": last["sync"], "unsettled": last["unsettled"], "filtered": last.get("filtered"), "stranded": last["stranded"]}
+    last = c or (sess.commits or [{}])[-1]
+    facts = {"sync": last.get("sync"), "unsettled": last.get("unsettled"), "filtered": last.get("filtered"),
+             "stranded": last.get("stranded")}
     if not made:
         return ending("nothing", lines.fill("row.nothing", {}), facts)
     paths = _unique([p for x in made for p in x.get("paths") or []])
@@ -4224,7 +4238,7 @@ def _answered(run, head, top, now):
 def _to_default(run, branch, field):
     """B2's and B4's move (specs-repo-git §3.5), which §3.4's merged-branch leave also makes outside session-branch
     mode: switch to the default branch, <field> (b2_left or b4_left) saved as <branch>, then `pull --ff-only --no-rebase
-    origin <default>` where _pulls holds, its pre.pull-failed line printed where it fails. git's first error line where
+    origin <default>` where _pulls holds, the line it returns printed (_pull_line). git's first error line where
     it refused the switch, nothing moved; else None. In session-branch mode with a session branch this is the one place
     B2's and B4's switch and pull are wrapped in lift and put-back (§8.3, _Session.wrap), the caller's budget checked
     before it; a second unpreserved skips the move, which returns text.lift-unpreserved in place of git's first error
@@ -4763,7 +4777,8 @@ def _carry(rec, old):
     <rec> -- specs_git where this one sets none, with what set it (the misrooted notice; G0's block, which _guards then
     keeps beside a block the re-run prints), the -D advisories given and the once-a-run reports printed, the branch B2
     or the merged-branch leave reported (which §3.4's loop skips for the whole run), the branch B4 left, the declined
-    paths, the session branch's creation by a call other than the flush, which the run carries to its end (§8.2), and
+    paths, the session branch's creation by a call other than the flush, which the run carries to its end (§8.2),
+    the commits a lift made on it before a gate's move, which the end reports (session_commits, §8.3), and
     the run's snapshot (§7), since a re-run takes none of its own and _close only narrows the one it carries, and the
     open run the earlier start was typed under (midrun), which start then tests again (specs-repo-git §3.5), the
     members of the tail the run has called (tail, specs_git_tail.py), and the run's earlier stamps (started_before,
@@ -4783,6 +4798,7 @@ def _carry(rec, old):
     rec.update(advised_D=list(old.get("advised_D") or []), reported=list(old.get("reported") or []),
                b2_left=old.get("b2_left"), b4_left=old.get("b4_left"), declined=list(old.get("declined") or []),
                session_branch_created=old.get("session_branch_created"),
+               session_commits=list(old.get("session_commits") or []),
                start_dirty=dict(snap) if isinstance(snap, dict) else None,
                midrun=dict(old["midrun"]) if isinstance(old.get("midrun"), dict) else None,
                tail=dict(old["tail"]) if isinstance(old.get("tail"), dict) else {},
@@ -6555,6 +6571,25 @@ def open_runs_cli(a):
     return _load_module("specs_git_handoff").open_runs(_handoff_host(), a.specs, a.command, a.started)
 
 
+def ask_origin_cli(a):
+    """The ask-origin subcommand (workflows-core:addressing §3's *A scan for an open branch asks first*): its flags
+    checked, then specs_git_handoff.ask_origin, whose JSON it returns. Before anything is read, each is a usage error: a
+    --command outside /<name>, no --prefix or one outside specs-repo-git §2.2's eleven, and a --started that is no
+    started stamp. It needs no session id, as locate needs none."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    if not a.prefix or any(p not in PREFIXES for p in a.prefix):
+        raise NotRun("usage: ask-origin takes one --prefix or more, each one of %s" % ", ".join(PREFIXES))
+    if a.started is not None and not state.STARTED_RE.fullmatch(a.started):
+        raise NotRun("usage: --started takes a started stamp start returned, got %s" % a.started)
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    return _load_module("specs_git_handoff").ask_origin(_handoff_host(), a.specs, a.command, a.prefix, a.started, notice)
+
+
 def ignored_cli(a):
     """The ignored subcommand (phase-handoff §4.4, *An ignored copy before a switch, a merge or a pull*): its paths --
     each --path=, then each NUL-terminated entry of each --paths-from file (_declared) -- each normalised
@@ -6792,7 +6827,7 @@ class Parser(argparse.ArgumentParser):
 def main():
     ap = Parser(description="The deterministic git primitives of specs-repo-git and phase-handoff.")
     ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, start, end, tail, "
-                                    "require-on-main, branch-check, open-runs, locate and handoff, SPECS_PATH as set, "
+                                    "require-on-main, branch-check, open-runs, ask-origin, locate and handoff, SPECS_PATH as set, "
                                     "empty where it is unset")
     ap.add_argument("--selftest", action="store_true", help="run the selftest, which the repository keeps under scripts/selftests, and exit")
     ap.add_argument("--group", action="append", metavar="NAME", help="with --selftest: run only this group; repeatable")
@@ -6899,6 +6934,11 @@ def main():
     p = sub.add_parser("open-runs")
     p.add_argument("--command", required=True)
     p.add_argument("--started")
+    p = sub.add_parser("ask-origin")
+    p.add_argument("--command", required=True)
+    p.add_argument("--prefix", action="append", default=[])
+    p.add_argument("--started")
+    p.add_argument("--misrooted-stdin", action="store_true")
     p = sub.add_parser("ignored")
     p.add_argument("--path", action="append", default=[])
     p.add_argument("--paths-from", action="append", default=[])
@@ -7027,6 +7067,11 @@ def main():
             if a.specs is None:
                 raise NotRun("usage: open-runs needs --specs, empty where SPECS_PATH is unset")
             print(json.dumps(open_runs_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "ask-origin":  # the --specs exception, as branch-check's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: ask-origin needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(ask_origin_cli(a), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "locate":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:

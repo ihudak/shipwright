@@ -98,11 +98,13 @@ tail is {} until a call of specs-git.py's tail records a member of the run's tai
 member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
 as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
-parked, started_before, call_returned, tail, ask_ended_by, gate_repaired, origin_asked, gate_switched, handoff_consent and
-handoff_branches: load gives each its default (call_returned true: returned; tail {}: no member called; ask_ended_by
+parked, started_before, call_returned, tail, ask_ended_by, gate_repaired, origin_asked, gate_switched, handoff_consent,
+handoff_branches and session_commits: load gives each its default (call_returned true: returned; tail {}: no member called; ask_ended_by
 null: no question ended it; gate_repaired []: no path repaired; origin_asked null: not asked; gate_switched []: no switch made; handoff_consent
 {}: no consent step prepared; handoff_branches []: no handoff
-stands on a branch). held_changed holds
+stands on a branch; session_commits []: no lift committed). session_commits lists the commits a lift before a gate's, a
+branch-check's or a handoff's move made on the session branch, {sha, paths} each, which the run's end counts as its own
+and pushes (specs-repo-git §8.3). held_changed holds
 the paths the held stage took out of their held entries as changed since they were held (specs-repo-git §3.2), which
 the flush reports for each it commits (§3.4); a record that lacks it reads as holding none. held_attempted holds the
 held entries (each held commit's id) the held stage has tried in this start and reported held again or stuck, which a
@@ -157,6 +159,7 @@ FIELDS = {
     "mode": None,
     "session_branch": None,
     "session_branch_created": None,
+    "session_commits": [],  # [{sha, paths}]: what a lift between the start and the end committed to the session branch (§8.3)
     "b2_left": None,
     "b4_left": None,
     "stay": None,  # {branch, kind, reason, merged, command}: the branch the preflight stayed on and would have left
@@ -272,7 +275,8 @@ def _read(target):
                            "command": None}
     # fields a record an earlier version wrote can lack, each taking its default
     for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail",
-                "ask_ended_by", "gate_repaired", "origin_asked", "gate_switched", "handoff_consent", "handoff_branches"):
+                "ask_ended_by", "gate_repaired", "origin_asked", "gate_switched", "handoff_consent", "handoff_branches",
+                "session_commits"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 

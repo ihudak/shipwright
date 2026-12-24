@@ -65,7 +65,7 @@ Each of these stops the run before anything is written:
 - there is no architecture repository (`PROMOTE_NEEDS_ARCHITECTURE_REPO`), which [`/init-architecture`](init-architecture.md) sets up, or it is a folder of a larger repository or one git does not open (`PROMOTE_ARCHITECTURE_NOT_A_REPOSITORY`), read-only, dirty, off its default branch, or ahead of origin;
 - `$SPECS_PATH` is unset, or its checkout is off its default branch;
 - the knowledge base is missing;
-- an earlier `kb/` branch is unmerged, or records under `architecture/` are uncommitted;
+- an earlier `kb/` branch is unmerged, a teammate's included (a branch deleted on `origin` does not count), or records under `architecture/` are uncommitted;
 - a session not on Opus, Fable or Mythos, unless you override.
 
 **A decision test of the repository that fails already**, on the default branch, is named before anything is compared or proposed, and the run asks whether to go on. Stopping is recommended (`ARCHITECTURE_TESTS_FAILING`): such a test cannot check what the run drafts. Where you go on, the report and the pull request name it, and the tests that did not run. Tests that leave files in the clone stop the run too (`ARCHITECTURE_TESTS_WRITE`).

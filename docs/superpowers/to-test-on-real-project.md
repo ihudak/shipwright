@@ -786,6 +786,12 @@ Install all of them together. No item below has been run. Why it needs a live ru
 - **TEAMMATE-BRANCH — a branch pushed from another clone is asked about before the work.** Setup: two clones of one specs repository; in the second, `/product-workflows:create-ard <KEY>` handed off, its pull request open. In the first, which has not fetched since, run `/product-workflows:create-ard <KEY>`. Expect the question *Switch to ard/<KEY>-<slug> and continue there*, or *Stop*, before the first question on the ARD, and, on *Switch*, the second clone's `ard.md` in the checkout and a push at the end that `origin` takes. Say how long the run waited for `origin`.
 - **RENAMED-REPO — a pull request in a renamed repository.** Setup: a throwaway GitHub specs repository, cloned and then renamed on GitHub, the clone's `origin` left on the old name. Run any handoff and accept it. Expect *PR #<n> open* with the address under the new name, and one `gh pr view` call. Until now only a stand-in for `gh` has shown it.
 
+## The known defects' batch K8 — `workflows-core` 1.145.0, `product-workflows` 3.111.3
+
+No item below has been run. The selftest covers the script's side, and the texts' command forms were run by a program; what neither shows is a session that follows them.
+
+- **PENDING-TEAMMATE — a harvest a teammate has pushed.** Setup: two clones of one specs repository, an ARD on the default branch; `/product-workflows:harvest-decisions` handed off from the first, its pull request open. In the second, without a fetch, run the same. Expect the stop `An earlier harvest is not merged yet: origin/kb/harvest-<date>`, naming the pull request. Close that pull request, delete its branch on the forge, and run it in both clones: expect a plan in both, and no word of the old branch. The same with `/dev-workflows:design` leaving a note on a specification, and `/product-workflows:update-spec` in the other clone: expect `UPDATE_SPEC_PENDING_CHANGE`, naming the `design/` branch.
+
 ## The known defects' batch K7 — `workflows-core` 1.144.0
 
 No item below has been run. The selftest covers the script's side; what it cannot show is a session that follows the lines, or that reads a section's lines and no more.
