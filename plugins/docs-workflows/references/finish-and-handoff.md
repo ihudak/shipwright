@@ -51,7 +51,7 @@ Then squash:
   also carry a change somebody else had staged — §7 bringing the index back in step after it,
   and writing the message to a file outside any repository first, since the summary is
   free text, whose backticks and `$(…)` a double-quoted `-m` would command-substitute. Never `add` a path outside the docs
-  repository — the implementation-gaps draft in the resolved PRD folder, a screenshot staged under
+  repository — the implementation-gaps draft, a screenshot staged under
   `screenshot_staging_dir`, or Phase 8's feedback file under `$SPECS_PATH` — which git refuses
   (`fatal: … is outside repository`) along with every other path in the same `add`.
 - message follows `profile.commit_convention` when present (example-docs:
@@ -121,7 +121,7 @@ Classify the docs repo's `origin` by its host and path, read with one command th
 ## 5. PR draft (always)
 
 Compose the draft before §3's question, which opens the pull request from it, and BOTH write and show it:
-- **write** to the resolved PRD folder as `pr-draft.md` (the resolved PRD folder; ask if none) — the same destination convention as the release-notes / bug drafts — the title on the file's first line, one blank line, then the body, then its **last line** (below).
+- **write** to the resolved PRD folder as `pr-draft.md` (the resolved PRD folder, or, where that folder cannot be written, the directory the command's Phase 1 took in its place; ask if none) — the same destination convention as the release-notes / bug drafts — the title on the file's first line, one blank line, then the body, then its **last line** (below).
 - **show** the draft without that last line: the title + body a footer below
   tells the user to paste is the printed one, and carries no comment.
 - **title**: per `commit_convention` (e.g. `<KEY> <summary>`).
