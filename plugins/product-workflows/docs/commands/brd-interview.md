@@ -100,8 +100,8 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   raises it again. The one later question that carries it is the re-put of a customer answer the
   will-change rule held `open` (Phase 8, below), which carries the defect that answer could not settle. A row the question names that the asking slice does not claim — another slice's, or
   one the root settled — is written with the parent's key in front, `<PARENT-KEY> [BR#n]`, because
-  the package carries only the slice's own inventory and [`/brd-package`](brd-package.md) would
-  otherwise stop on the bare id as a citation that resolves to nothing. Everything written from the
+  the package carries only the slice's own inventory and ledger, and [`/brd-package`](brd-package.md)
+  stops on an id neither holds, as a citation that resolves to nothing. Everything written from the
   question keeps that form — the held entry, the decision it becomes, and the `[CD#n]`
   [`/brd-reconcile`](brd-reconcile.md) freezes from the customer's answer, save the customer's own
   quoted words. Where a defect's owner cannot be told yet — a row it joins still unallocated, or a

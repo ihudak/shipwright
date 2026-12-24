@@ -612,9 +612,11 @@ mark on it.
   this run rendered is its own rendering unfinished: it finishes the copy and checks again — the file
   of a review you got back earlier is written *your review of 12 October 2026*, since the bundle does not
   hold it. Any other reference that resolves to nothing stops with
-  `BRD_PACKAGE_DEAD_CITATION`. A requirement this slice does not claim, cited bare in a question, a held
+  `BRD_PACKAGE_DEAD_CITATION`. One naming a requirement a re-cut moved from this slice to another is
+  followed to the row this slice's ledger keeps of it, and stops nothing. A requirement this slice never
+  held, cited bare in a question, a held
   entry or a register record, is such a reference — the package carries
-  this slice's inventory alone, and the interview, the PRD's
+  this slice's own files alone, and the interview, the PRD's
   assumptions, the reconciliation and this command's prompt write such a row `<PARENT-KEY> [BR#n]` —
   so where the stop names one, qualify that id by hand in that form, with this slice's `parent:` as
   the key, and change nothing else in the sentence. One that resolves to the wrong requirement stops

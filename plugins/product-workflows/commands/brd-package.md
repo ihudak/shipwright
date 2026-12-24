@@ -1094,7 +1094,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" findings "<that file>" --
 
 `--source-dir` is as Phase 8's `place` call takes it; `--known-key` is each prerequisite's key and
 each key that phase's `citations` call gives as one; `--corpus` is `decisions.md`, `code-defect-log.md` and the landed copies of
-the inventory, the parent's defect log and the two files of findings, each that exists. `hits` names,
+the inventory, the coverage ledger, the parent's defect log and the two files of findings, each that exists. `hits` names,
 under its finding, every token either check would report, with its `why`, its `certain` and its
 `span`. **One the customer named needs no rewording**: a `span` other than `none`, or a `certain` of
 `false` that *The plugin-free scan*'s rule for its class reads as theirs or as ordinary words, which
@@ -1530,9 +1530,9 @@ being this slice's `parent:`, whose numbering every `[BR#n]` is — and a `super
 successor the same way wherever this slice does not claim it:
 `ACME-90 [BR#12] — held by ACME-90-02`, never `[BR#12] — held by ACME-90-02`. None of these rows is
 in this slice's inventory, which holds only what the slice claims
-(`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1), so a bare id resolves to nothing there and
-the citation-resolution check stops the run on it (*Assemble the bundle* rule 8) — in a part this
-run generates, which no operator edit can repair. Which form a row takes is read off that
+(`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1), so a bare id reads as a requirement of this
+package's, and the citation-resolution check stops the run on one this slice's ledger does not hold
+either (*Assemble the bundle* rule 8) — in a part this run generates, which no operator edit can repair. Which form a row takes is read off that
 inventory, as `/product-workflows:brd-interview` reads it (*A row this slice does not claim*): a row
 it holds is cited bare.
 **Both halves matter to the customer.** Omitting the delegated rows entirely reads as scope the

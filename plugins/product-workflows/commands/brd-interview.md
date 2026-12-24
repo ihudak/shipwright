@@ -1361,10 +1361,11 @@ is the delegated row being the thing asked about; the test is whose answer would
 spelling `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.2 gives another BRD's id,
 `<PARENT-KEY>` being this slice's `parent:`, the BRD whose numbering every `[BR#n]` is. The package
 carries this slice's own inventory, which holds only the rows the slice claims (`brd-format.md`
-§2.1), so a bare `[BR#n]` naming an orphan row, a sibling's row or a row the root settled resolves
-to nothing there and `/product-workflows:brd-package` stops on it as a dead citation; relation 1
-there discharges the qualified form. Which form a row takes is read off that same inventory, the
-corpus relation 1 resolves against — a row it holds is cited bare — and never off `claims:`. This
+§2.1), and its ledger, so a bare `[BR#n]` naming a sibling's row or a row the root settled resolves
+to nothing there and `/product-workflows:brd-package` stops on it as a dead citation, and one naming an
+orphan row, which the ledger alone holds, reads as a requirement of this slice's; relation 1 there
+discharges the qualified form. Which form a row takes is read off that same inventory — a row it holds
+is cited bare — and never off `claims:`. This
 binds every question this run writes and everything written from one — the held entry the *Hold
 every `[C]`* phase builds and *Write the register and the round record* writes, the `[VD#n]` or `[AS#n]` a question becomes, and, one command later, the
 `[CD#n]` `/product-workflows:brd-reconcile` freezes from the customer's answer, in every field but
@@ -3485,8 +3486,8 @@ entry carrying, of each `[C]` merged into it, the rows and findings as its own
 the question as it will be put — its text as the question registry holds it, which an answer may
 have narrowed — every row it names that this slice does not claim cited as
 `<PARENT-KEY> [BR#n]` (*A row this slice does not claim*, in *Generate the round's question set*) —
-the entry ships in the package, and `/brd-package` resolves a bare `[BR#n]` against this slice's
-inventory alone; **its round and position, as the entry's own heading and the delimiter between
+the entry ships in the package, and `/brd-package` resolves a bare `[BR#n]` against this slice's own
+files alone; **its round and position, as the entry's own heading and the delimiter between
 entries, written exactly `## Round <N>, question <position>`** — `<position>` being the question's
 place in that round's record, counting from 1. **That heading is the entry boundary**, and pinning
 it is what lets a reader bound one entry: `/brd-package` renders each held question into part 7 and

@@ -572,7 +572,7 @@ each corpus is; inside the bundle that document carries its `<BRD-KEY>-` prefixe
 
 | Class | Corpus file, within the partition |
 |---|---|
-| `[BR#n]` | `brd/brd-inventory.md` — on a slice its **own**, defined over `claims:` (`references/brd-format.md` §2.1) |
+| `[BR#n]` | `brd/brd-inventory.md` — on a slice its **own**, defined over `claims:` (`references/brd-format.md` §2.1) — and `coverage-ledger.md`, whose rows are more than those on a slice that holds an orphan row (`references/coverage-ledger-format.md` §2) |
 | `[DEF#n]` | `brd/brd-defect-log.md` (the parent's on a slice, one hop — `references/brd-format.md` §4) |
 | `[CG#n]`, `[DG#n]` | `grounding/code-grounding.md`, `grounding/design-grounding.md` |
 | `[VD#n]`, `[CD#n]`, `[AS#n]` | `decisions.md` (`references/decision-register-format.md` §1 and §7) |
@@ -597,12 +597,14 @@ never read out of the wrong one.
 **The two rows a slice reads differently differ in opposite directions, and both are stated because
 a reader meeting one will assume the other matches.** `[DEF#n]` widens one hop: §1.1 ships the
 **parent's** defect log into a slice's bundle, so the parent's log *is* that partition's corpus for
-the class. `[BR#n]` does not widen: §1.1 ships the slice's own inventory, which is defined over
-`claims:` (`references/brd-format.md` §2.1), and the parent's is not a bundle document at all. So a
-`[BR#n]` that a structured field names one hop up — an orphan row's own `id`, a `superseded-by`, any
-a parent's defect entry names, the *Rows* line of the parent's figures file — has no corpus here
-to resolve against, and §6.2's relation 1 discharges it as a qualified cross-package reference rather
-than reporting it dead.
+the class. `[BR#n]` does not widen to the parent: §1.1 ships the slice's own inventory, which is defined
+over `claims:` (`references/brd-format.md` §2.1), and its own ledger, and the parent's of either is not a
+bundle document at all. **The ledger is read because a parent's walk takes a row off a slice's inventory
+and off nothing else**: the slice's findings, answered questions and decisions go on naming it, and its
+orphan row gives a reader its text and the slice that holds it now. A `[BR#n]` that a structured field
+names one hop up — a `superseded-by`, any a parent's defect entry names, the *Rows* line of the parent's
+figures file — may be in neither, and §6.2's relation 1 discharges it as a qualified cross-package
+reference rather than reporting it dead.
 
 **A corpus that yields zero ids is one of two states, and only one of them is a failure.** A corpus
 file holding **record-shaped content** — at least one block the format would recognise as a record,
@@ -702,7 +704,7 @@ moment it does. Those that exist today:
 | `customer-amended <SLICE-KEY> <date>` | `references/brd-format.md` §4 | the named slice's returned review of that date, which holds the amended text — qualified as `resolved-by` is, because the log is the parent's and each slice keeps its own reviews. It carries no bracketed identifier, so relation 1 has nothing in it to resolve, and names no bundle document, so relation 3 has nothing either; it is listed so a reader of the parent's log shipped into a slice's bundle knows the key may be a sibling's. A bare `customer-amended <date>`, the spelling before 3.7.0, names no slice and is read as it stands |
 | `resolved-by: <SLICE-KEY>/[CG#n]`, `resolved-by: <SLICE-KEY>/[CD#n]` | `references/brd-format.md` §4 | the grounding finding or the customer decision that settled a defect, in the named slice's own grounding file or register — grounding and deciding are both slice-only, and the log is the parent's, so the value carries that slice's key, in the one spelling `references/brd-format.md` §4 fixes. Relation 1 resolves it in the named slice's own bundle (below) and discharges it in any other. A bare value names no slice — a `resolved-by: [CG#n]` in the spelling the defect log's format gave it before 3.7.0, or either form written by hand, since no release ever wrote a bare `resolved-by: [CD#n]` — and is reported as an unqualified `prerequisite` is (below) until its slice key is added |
 | the `[BR#n]` a defect entry is raised against, a `conflict` / `duplicate` entry's counterpart `[BR#n]`, and any `[BR#n]` its `reason` cites | `references/brd-format.md` §3, §4 | a requirement in the log-owning BRD's inventory — the parent's on a slice |
-| `superseded-by: [BR#n]`, and an orphan row's own `id: [BR#n]` | `references/coverage-ledger-format.md` §2, §3 | a requirement of the parent's, one this slice "need not claim or hold a row for" |
+| `superseded-by: [BR#n]` | `references/coverage-ledger-format.md` §3 | a requirement of the parent's, one this slice "need not claim or hold a row for" |
 | the *Rows* line of `brd/brd-figures.md` — every `[BR#n]` the line names | `references/brd-format.md` §1.2 | a requirement in the figures file's owning BRD's inventory — the parent's on a slice |
 
 **The last four are routine rather than exotic**, which is why refusing them would stop the
