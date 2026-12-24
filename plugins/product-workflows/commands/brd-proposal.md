@@ -743,8 +743,8 @@ excluded and the profile is settled, and before Phase 6 reads a slice's figures.
 umbrella's inputs from here on — each included slice's `proposal.md` and `prd.md` (Phases 6 and 7),
 the container's own defect sources (Phase 6 step 3), the root ledger and every slice's (Phases 6 and
 7) and `proposal-reviewer`'s (Phase 10) — is of its landed copy, never of the working copy**, save
-the earlier `prd.md` Phase 6 step 1 names, and one with no landed copy is read nowhere and rolled up
-nowhere. The included
+the `prd.md` a slice's proposal priced, which the script of Phase 6 step 1 reads by the id in that
+proposal's record, and one with no landed copy is read nowhere and rolled up nowhere. The included
 slices' `proposal.md`s are no exception: Phase 4's gate decides whether the run goes on, and on row B
 it goes on rolling up the default branch's copy. **On a specs tree that is no git repository** there
 is no other copy: each is read where it stands, and no directory is made. **On a git tree**, into the
@@ -836,32 +836,34 @@ since is what Phase 2's `check` of the umbrella listed.
    coverage statement, together with the reason it was excluded here rather than in the walk. Where
    it leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3).
 
-   **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then see,
-   whatever a slice's currency, whether its line still holds hours for a requirement that slice no
-   longer builds as it was priced.** Take each row its landed `coverage-ledger.md` (read as Phase 7
-   reads it) reads `rejected`, in either spelling
-   (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), `deferred-to`, `superseded-by` or
-   `covered-by`, and each it reads `covered-here` that the container's landed ledger does not give to
-   that slice; and, where Phase 2's `check` of that slice lists `prd.md` under `changed` or `removed`,
-   each other row it reads `covered-here` that §14 rule 2 does not count as priced. Read the `prd.md`
-   its proposal priced: the landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under
-   `changed` or `removed`,
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`,
-   `<id>` standing beside `prd.md` in that proposal's record. Where a live story's `Traces to:` line
-   there carries the row, and that slice's proposal prices that story (§14 rule 2), the requirement was
-   priced before it went, and the note under the table names it, by id and words, says what became of
-   it, and that its hours are still in the line. Where no story there carries it, there is nothing to
-   note. **Where that `check` lists `prd.md` under `changed` or `removed`, see each story by itself
-   too**: one live in the PRD the proposal priced, and marked `Withdrawn` or `Superseded by` in the
-   landed one or no longer in it, that the proposal prices and that no note above covers. The note names
-   it, by id and words, with the story that replaced it where one did, and says that its hours are still
-   in the line. Where that ledger cannot be read, the PRD the proposal priced holds no `Traces to:`
-   line, the proposal carries no record, or git no longer holds the blob, the note says of that slice,
-   once, that this could not be told.
+   **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then have
+   the script say which lines still hold hours for what their slice no longer builds as it was priced**,
+   and, for Phase 7, what became of each requirement:
 
-   Print each note. Where the container's ledger is landed and holds no row that reads `unallocated`
-   while an included slice's reads `covered-here`, and an included slice has no requirement of the
-   container's that counts as priced (§14 rule 2), ask:
+   ```bash
+   cov="<the record file Phase 5 printed>.coverage.json" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" coverage --specs "$SPECS_PATH" --landed "<the directory>" --brd-key <BRD-KEY> --excluded <slice-dir>,<slice-dir> > "$cov" && echo "$cov"
+   ```
+
+   `--excluded` names every slice left out so far, less one whose `brd-link.md` did not land (Phase 5),
+   and is omitted where that leaves none. **Run it again wherever a slice is left out after this**, so
+   that the file follows the run's own list. Any non-zero exit stops the run with
+   `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Read the file it printed, and note its path as Phase 5 notes
+   the record's. It stands beside the record file and goes where that goes: with the landed copies'
+   directory, or, on a specs tree that is no git repository, in Phase 11. **Where a later phase does not
+   find it, run the command again**, which reads the same copies and gives the same answer. A new run
+   takes over nothing of one that was cut off: it lands its own copies and writes its own file.
+
+   Each entry of a slice's `notes` is one note under the table. One with an `id` names the requirement,
+   by id and `text`, says in §11's words what became of it, and that its hours are still in the line.
+   What became of it is `now`: the ledger's word, the container's where that no longer gives it to the
+   slice; `null`, where the container's ledger holds no row for it; or `covered-here`, where the slice's
+   PRD alone changed, and the requirement's own entry under `rows` gives the `reason`. One with a `story`
+   names that story, by id and `text`, with `replaced_by` where it is not null, and says the same of its
+   hours. Where a slice's `untold` is not null, a note says of that slice, once, that whether its line
+   holds more such hours could not be told (§14 rule 1), and the report gives `untold`.
+
+   Print each note. Where `ledger` is `read`, no entry of `rows` names a slice under `taken_on_by`, and an
+   included slice has a `priced` of 0 and no row under `undecided`, ask:
    `choices: ["Keep it — its hours stay in the total, with the notes", "Exclude it, and disclose the exclusion in the coverage statement"]`
    The second is an exclusion as above.
 2. **The umbrella's own work packages** — §14 rule 3's, in its order: running the programme, the
@@ -953,45 +955,43 @@ hours.
 
 ## Phase 7 — Coverage from the ledgers
 
-Execute §14 rule 2 over the landed ledgers (Phase 5). Read the container's rows, then each named
-slice's:
+Phase 6 step 1's `coverage` has carried out §14 rule 2 over the landed copies, for the slices this run
+includes. **Take the statement from the file it wrote**: `n` and `replaced`, the seven `counts`, and each
+entry of `rows` outside the first count, under its own, with its `id`, its `text` and its `reason`. Under
+each row name every entry of its `parts` and of its `questions`. Say of each included slice whose `traced`
+is false that *priced* means *taken on by it*, and name each slice left out with what it needs first,
+which Phase 3 and Phase 6 know and the script does not.
 
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory>" --ledger-only
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the directory>/<slice-dir>" --ledger-only
-```
+**Four things are this run's to settle, from the landed copies:**
 
-`<the directory>` is Phase 6 step 1's, and `<slice-dir>` the slice whose `brd-link.md` asserts the key
-the row names (Phase 2); a key that none asserts, or two, is *not readable*. An exit of 2 is a ledger
-the script cannot split: read that file as it stands (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
-§2.3), and count what cannot be read there as *not readable*. Any other non-zero exit stops the run with
-`BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+- **Each id under `undecided`** is in no count. Its `why` names the file that is not in the form the
+  script reads, with the line where there is one. Read that file as it stands (a ledger by
+  `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), count the row by §14 rule 2, one whose
+  ledger's row cannot be read being *not readable*, and add it to its count and to N, or to the number
+  replaced.
+- **An entry of `parts` that names a `story` and whose `whole` is false** is a line of section 20 that
+  does not open with the story's id. Where it names no part of the story, as one of a proposal written
+  before §4.1 fixed the form may, it leaves the story out whole. Where no other story under the row's
+  `stories` has a package then, the row is *not priced*, for that line's reason, and leaves the first
+  count.
+- **The words.** A `reason` or a part that is a line of section 20 as it stands is cut to the reason, or
+  to the part and its reason, in §11's words.
+- **Where `ledger` is `unread`**, `why` says what the script could not split: count every row so.
 
-For each `covered-here` row of an included slice, see that its landed `prd.md` holds it, with
-`grep -nE '^[[:space:]]*Traces to:'` once for each PRD and `grep -nF '[BR#n]'` for each row, on
-`<the directory>/<slice-dir>/prd.md`. A range on a `Traces to:` line names each row in it. These count
-for nothing: a line under a story that a line of its own marks `Withdrawn` or `Superseded by`; a
-question whose box is ticked; and an id in a question that stands elsewhere than where §14 rule 2 says.
-Where a story carries the row, see whether that slice's proposal prices it: `grep -nF` for the id of
-each story that carries the row, on `<the directory>/<slice-dir>/proposal.md`, each hit read in section
-21 first, then in section 20 (§14 rule 2); where section 21 has none, it is read whole for a range or a
-criterion that names the story.
-
-**Which slices are included is this run's own input to that**: the list as Phase 3 and Phase 6 step
-1 left it, the one `--excluded` passes to Phase 8's `stamp`. Check that the seven counts add up to N
-before writing them. Report the counts beside the statement, and each row counted *not yet placed*
-though its slice's ledger reads `covered-here`, by id: the slice's PRD and its ledger disagree.
+Check that the seven counts add up to N before writing them. Report the counts beside the statement, each
+row settled here with why, and each row counted *not yet placed* that names a `slice` and whose
+`disposition` is `covered-here`, by id: the slice's PRD and its ledger disagree.
 `/product-workflows:update-prd` on that slice brings the requirement into the PRD; the ledger's row
 moves only by a decision of the customer's that `/product-workflows:brd-reconcile` takes in.
 
-**Where the container's ledger holds `unallocated` rows that an included slice's reads `covered-here`**,
-say so in the report first, by id: `/product-workflows:brd-split <BRD-KEY>` places them, and until then
-the statement counts them as not yet placed.
+**Where a row names a slice under `taken_on_by`**, the container's ledger reads it `unallocated` and that
+slice's `covered-here`: say so in the report first, by id. `/product-workflows:brd-split <BRD-KEY>`
+places them, and until then the statement counts them as not yet placed.
 
-**Where the resolved folder holds no landed `coverage-ledger.md` at all** — a root ledger only the
-working tree holds has none, and its `Landed copy:` line names it — §14 says the document claims no
-count; say so in the report as well, so the operator knows the counts were withheld rather than
-computed as zero.
+**Where `ledger` is `none`**, the resolved folder holds no landed `coverage-ledger.md` — a root ledger
+only the working tree holds has none, and its `Landed copy:` line names it — and §14 says the document
+claims no count; say so in the report as well, so the operator knows the counts were withheld rather
+than computed as zero.
 
 ---
 
@@ -1153,6 +1153,12 @@ that file describes the archived revision and not this one.
    run does not go on to the review, nor hand off, while either list holds an entry.** The call
    failing — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
+   **The statement and the notes are held to the script here too.** Read the file Phase 6 step 1 printed
+   last, and hold the document to it: N, the number replaced, the seven counts, each requirement under
+   its count with its reason, each part and each question under its row, and under each line its notes and
+   no other. What differs is put right from the file, save what Phase 7 settled by hand, and the run does
+   not go on to the review, nor hand off, while anything differs.
+
    **What the customer must not meet is looked for here too** (§11):
 
    ```bash
@@ -1179,7 +1185,8 @@ that file describes the archived revision and not this one.
      > Profile path: [absolute path to proposal-profile.yml]
      > Readiness tier: [1 · Indicative | 2 · Grounded | 3 · Architected | 4 · Specified], capped by [the slice that set the minimum]
      > Anchor revision: [absolute path to the archived prior revision, with ' — --redo' after it where that flag was given, or 'none — first revision']
-     > Sources: [absolute path of the landed copies' directory (Phase 5), or of the resolved folder on a specs tree that is no git repository]"
+     > Sources: [absolute path of the landed copies' directory (Phase 5), or of the resolved folder on a specs tree that is no git repository]
+     > Coverage: [absolute path of the file Phase 6 step 1 printed last] — settled by hand: [each requirement Phase 7 counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none']"
 
 3. **Triage before anything is edited.** Invoke `Skill(skill: "workflows-core:reference", args: "finding-triage re-review")`
    and follow it over the reviewer's findings — that part holds `triage` as well, so the re-review below
@@ -1221,7 +1228,8 @@ run Phase 8's `stamp` once more** with the same record file and `--excluded`, so
 handoff; `{"written": true}` there is reported beside the edit that caused it. **After that stamp run
 step 1's `figures` once more, by the same rule**, since it reads the record: a figure an edit left wrong
 is put right, `stamp` run again after it, and named in the final report, and Phase 11 is not reached
-while one disagrees. **After the last inline
+while one disagrees. **Where an edit touched section 21, or a note under the slices' table, hold both to the
+script's file again**, as step 1 does. **After the last inline
 edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
 decision-attribution check too**, over every sentence an inline edit wrote or changed in either
 artifact — an edit made after the review is read by no reviewer, so this is the only check it gets.
@@ -1252,7 +1260,7 @@ removes it.
 any re-review it dispatched triaged, and every edit Phase 10's reviews led to applied — remove the
 landed copies' directory** (Phases 3 and 5), `command rm -rf -- "<the directory>"`: no step from here
 on reads a copy. On a specs tree that is no git repository neither phase made one: there, remove the
-record file Phase 5 made, `command rm -f -- "<the path it printed>"`.
+record file Phase 5 made and the coverage beside it, `command rm -f -- "<the path it printed>" "<the path it printed>.coverage.json"`.
 
 Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
@@ -1436,7 +1444,8 @@ inclusion taken against the walk's recommendation, each slice kept though no req
 as priced, and every note a line carries; **what the
 container-level defect sweep found** — every candidate confirmed and every one rejected, or that it
 found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
-priced* with its reason, and each row whose slice's ledger and PRD disagree; every slice left out,
+priced* with its reason, each row the script left open and how it was settled, each slice whose notes
+could not all be told, and each row whose slice's ledger and PRD disagree; every slice left out,
 with what it needs first — for one that has not landed, the merge of its split; whether the resolved
 folder held a root ledger at all, and, where it did not, that no count is claimed; the
 umbrella `[WP#n]` set with each package's confidence grade, and every band that deviates from §6's

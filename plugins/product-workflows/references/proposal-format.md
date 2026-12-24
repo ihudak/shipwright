@@ -630,17 +630,23 @@ the rows rules 3 and 4 quote. A proposal `figures` cannot read, or in which a fi
 priced again by `/prd-proposal`, never mended here. A line whose slice's inputs have moved since it was
 priced carries a note under the table naming them, in §11's words. Where the slice no longer builds a
 requirement as it was priced — the customer has withdrawn it since, it was deferred, replaced or given
-to another slice, or the slice's PRD has dropped it or put a new story in its place — the note names it
-and says that its hours are still in the line, whether or not anything else of the slice has moved. **It
-names a story by itself too**: one the slice's proposal prices (rule 2) that was live in the PRD it
-priced, and that the slice's PRD has withdrawn, replaced or dropped since, where its requirement still
-counts as priced through another story, or the story carries none. The note gives the story by id and
-words, and what replaced it where something did, and says the same of its hours. What the umbrella adds
-around the lines is its own: aggregated roles, one team, one schedule, the dependencies between slices,
-and the coverage statement.
+to another slice, the container's ledger no longer gives it to this one, or the slice's PRD has dropped
+it or put a new story in its place — the note names it and says that its hours are still in the line,
+whether or not anything else of the slice has moved. Where the container has no ledger that can be
+read, the slice's own ledger and PRD decide this alone. **It names a story by itself too**: one the
+slice's proposal prices (rule 2) that was live in the PRD it priced, and that the slice's PRD has
+withdrawn, replaced or dropped since, where its requirement still counts as priced through another
+story, or the story carries none. The note gives the story by id and words, and what replaced it where
+something did, and says the same of its hours. A criterion that changed under a story that stands takes
+no such note: the one that names the PRD as moved covers it. Where the slice's ledger, its PRD, its
+proposal or the PRD that proposal priced cannot be read, or where a requirement has gone so and the PRD
+that was priced has no `Traces to:` line, a note says of that slice, once, that this could not be told.
+What the umbrella adds around the lines is its own: aggregated roles, one team, one schedule, the
+dependencies between slices, and the coverage statement.
 
 **Rule 2 — coverage follows each requirement into its slice.** Each row of the container's own
-`coverage-ledger.md` is counted once. A row `covered-by: <KEY>` is read on in that slice's
+`coverage-ledger.md` is counted once, by `coverage` (§15.3), which finds rule 1's notes too; what no
+script can tell it names, and leaves to the run. A row `covered-by: <KEY>` is read on in that slice's
 `coverage-ledger.md`, as the same commit holds it (`references/coverage-ledger-format.md` §6.2 reads
 the working tree; a proposal prices what landed), and the slice's word comes first:
 
@@ -677,16 +683,20 @@ not readable.
   priced, for the reason section 20 gives; where section 20 names none of them either, as a proposal
   written before §8 asked for it may leave it, the reason reads
   `its slice's proposal gives no hours for it`; where the PRD that proposal priced (rule 1) carries the
-  row in a story it maps, the reason reads `its wording has changed since its slice was priced`. Where
-  it maps some of them alone, or section 20 leaves out a criterion or another part of one it maps, the
-  row is priced and the statement names that part under it. A row that only an open question names is
-  not priced, and its reason is the question. In a PRD with no `Traces to:` line nothing says which
-  story carries a row, and this test is not made. A range, two ids of one kind joined by a hyphen or a
-  dash, with or without spaces, in a `Traces to:` line as well, names each id in it; a criterion names
-  the story the PRD holds it under, which is the one its label line names, `**For [US#n] — …**`; and a
-  package marked `Withdrawn` or of 0 hours prices nothing. A story that section 21 maps and section 20
-  names whole is not priced; in a proposal written before §4.1 fixed the form, a line there that names
-  the story and no part of it names it whole.
+  row in a story it maps, the reason reads `its wording has changed since its slice was priced`; and
+  where that PRD cannot be read, `whether its slice's proposal gives hours for it could not be told`.
+  Where it maps some of them alone, or section 20 leaves out a criterion or another part of one it
+  maps, the row is priced and the statement names that part under it. A row that only an open question
+  names is not priced, and its reason is the question, also where a `not in this PRD` line leaves a
+  part of it out, which the statement then names under it. In a PRD with no `Traces to:` line nothing
+  says which story carries a row, and this test is not made. A range, two ids of one kind joined by a
+  hyphen or a dash, with or without spaces, in a `Traces to:` line as well, names each id in it; a
+  criterion names the story the PRD holds it under, which is the one its label line names,
+  `**For [US#n] — …**`, or `**[US#n] …**` in an older PRD; and a package that is marked `Withdrawn`,
+  has 0 hours or stands in no row of the hours table prices nothing. A story that section 21 maps and
+  section 20 names whole is not priced; in a proposal written before §4.1 fixed the form, a line there
+  that names the story and no part of it names it whole, and a line of section 21, in a list or a table
+  and under whatever heading, maps what it gives a `[WP#n]`, the story or the requirement itself.
 
 **The statement** opens `<N> requirements, and <M> more replaced by another`, then gives the seven
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;
@@ -947,8 +957,8 @@ and the proposal reads stale.
 
 ### 15.3 The script, and who runs what
 
-**One bundled script computes, writes and compares the record and adds up the tables, and nothing else
-does**:
+**One bundled script computes, writes and compares the record, adds up the tables and counts what became
+of each requirement, and nothing else does**:
 `${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py`, Python standard library only, self-tested in CI.
 Enumerating §15.1, listing what the default branch holds, hashing, sorting, parsing and adding up are
 exactly what a run re-deriving them from prose gets subtly wrong, so **no run computes, copies or edits an id
@@ -963,6 +973,7 @@ itself**, and no run enumerates the copies it reads.
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
 | `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
 | `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
+| `coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]` | counts each requirement of the container's ledger by §14 rule 2, over the copies `land` wrote under `<dir>`, every slice there that `--excluded` does not name being included, and finds rule 1's notes, by the `prd.md` each slice's record names; prints `ledger`, `n`, `replaced`, the seven `counts`; `rows`, each with its count and reason, the stories that carry it and the packages that price them, its parts left out and its open questions; `slices`, each with its title, how many requirements count as priced in it and its `notes`; and under `undecided` each requirement a file in another form leaves open, with `why` | `/brd-proposal` Phase 6 step 1, and again where a slice is left out after it |
 
 `check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
 umbrella's adding the `included` and `excluded` slices its record names, `stale_slices` (each included
@@ -991,7 +1002,8 @@ the commit named outside `workflows-core:addressing` §2's class, a `--baseline`
 whose path names no file under the folder on every system (§15.1), `land`'s write of an input that would resolve outside
 `--into` — through a link already there — and, for `record` and `land`, a slice the commit or the
 working tree holds that neither `--included` nor `--excluded` names, one only the commit holds
-printed as `slices not checked out:`, as `slices` prints it, among the causes — the cause on stderr.
+printed as `slices not checked out:`, as `slices` prints it, among the causes, or, for `coverage`, no slice
+of the key under `<dir>`, or an `--excluded` that names a folder that is none, or every one — the cause on stderr.
 A caller treats any non-zero exit as could-not-run: a `python3` a signal kills mid-run exits otherwise (128 or more).
 
 ### 15.4 When the ids are taken

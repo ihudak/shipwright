@@ -52,6 +52,13 @@ Anchor revision: <absolute path to the archived prior revision, with ' — --red
 Sources: <absolute path of the directory holding the copies of the inputs the run priced>
 ```
 
+On an umbrella `commands/brd-proposal.md` Phase 10 sends a seventh, which checks 2 and 9 read:
+
+```
+Coverage: <absolute path of the JSON file the script wrote> — settled by hand: <each requirement the run
+          counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none'>
+```
+
 **Resolve the reviewed folder as the proposal path's own parent directory** — no path names it
 separately, because none is handed. Use it for one thing: its **name**, which the folder-kind test
 of checks 2, 6, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
@@ -147,12 +154,10 @@ header, in a quotation or in a list is read by no script: two that differ are a 
   Each deduction names its slice and package, and the deductions from one package together are no more
   than its hours, nor those from one driver's part of it more than that part. The deductions and the
   list of shared work answer each other: each ruling that takes hours off has one line for each package
-  it names, with its hours, and each line is one ruling's; else a **BLOCKER**. A requirement a slice no
-  longer builds as it was priced, and that a story of its `prd.md` under `Sources:` still carries has
-  its note under the table. So has each story that section 21 of a slice's proposal maps to a package
-  and its `prd.md` under `Sources:` marks `Withdrawn` or `Superseded by`, where the note under that
-  slice's line names the PRD as moved, unless that line has a note on a requirement the story carries; a
-  note without such a story is no finding, since the run read the PRD as it was priced. Every group of
+  it names, with its hours, and each line is one ruling's; else a **BLOCKER**. Under each slice's
+  line stands a note for each entry of that slice's `notes` in the file `Coverage:` names (check 9),
+  saying that its hours are still in the line, and no such note that the file does not hold; where the
+  slice's `untold` is not null, a note says that this could not be told. Every group of
   shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14). An
   umbrella has no bridge: its table *Programme* stands in that place.
 
@@ -252,16 +257,35 @@ proposal never carries. Where the folder resolved without a prefix, answer it by
 test in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.1. On a `PRD-` slice this check
 is `N/A`, and so it is where `Sources:` holds no root ledger at all.
 
-Read the root ledger and every slice's under `Sources:`, and count each row by
-`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, the included slices' `prd.md` and
-`proposal.md`, its sections 20 and 21, beside them, before you read the document's own counts. No
-script reads a requirement, so nobody else holds these counts. The seven counts, N, the number
-replaced by another, each requirement listed under its count with its words and its reason, each part
-named as left out, each question still open on a priced row, each slice left out named with what it
-needs, and the sentence on a
-requirement added in a review: each that differs from yours is a **BLOCKER**. A requirement a slice
-rejected, deferred, left out of its PRD or does not price, and the document calls priced, is the one
-this check exists for.
+**The script has counted; hold the document to it.** Read the file `Coverage:` names: by
+`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, over the copies under `Sources:`, it
+gives `n`, `replaced`, the seven `counts` and, for each requirement under `rows`, its `count`, its
+`reason`, its `parts` and its `questions`. In the document N, the number replaced by another, each of the
+seven counts, each requirement under its count with its words and its reason, each part named as left out
+and each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
+was settled by hand. A requirement the file does not count as priced, and the document calls priced, is
+the one this check exists for. Do not count the other rows again.
+
+**Work out for yourself what no script tells**, from the ledgers and the included slices' `prd.md` and
+`proposal.md` under `Sources:`, each a **BLOCKER** where the document has it otherwise:
+
+- each id under `undecided`, and each other row the dispatch says was settled by hand: its count, by §14
+  rule 2;
+- each entry of `parts` that names a `story` and whose `whole` is false: read the line in section 20 of
+  that slice's proposal. Where it names no part of the story, it leaves the story out whole, and the row
+  is priced only where another story under its `stories` has a package;
+- the words: each reason, part and question says in the document what the file's line says, and credits
+  no decision to the other side;
+- what the file does not hold: the sentence on a requirement added in a review; of each included slice
+  whose `traced` is false, that *priced* means *taken on by it*; and each slice left out, named with what
+  it needs.
+
+Where its `ledger` is `unread`, count every row yourself by §14 rule 2. **Where the dispatch names no
+`Coverage:` file, or you cannot read it, do the same and say so in `notes`; it is no `INPUT_MISSING`.**
+Check 2 then asks for a note wherever a story that section 21 of a slice's proposal maps to a package
+carries, in the slice's `prd.md`, a requirement rule 2 does not count as priced there, or is marked
+`Withdrawn` or `Superseded by`; a note whose story you cannot find is no finding, since the run read the
+PRD as it was priced.
 
 ## 10. Identifier form
 

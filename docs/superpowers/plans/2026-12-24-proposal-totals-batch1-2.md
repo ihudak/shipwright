@@ -1307,7 +1307,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 
 ### Task 17: The script counts what became of each requirement
 
-**Files:** Modify `scripts/proposal-record.py`: a new command `coverage`, its docstring, its self-test. The texts that call it, Phase 6 step 1's note, Phases 7 and 10 of `commands/brd-proposal.md`, checks 2 and 9 of `agents/proposal-reviewer.md`, §15.3 of the format, the command's page and the map line, stand word for word in `$F/fix/PT-coverage-report.md` and go in once the reviews of those files are done.
+**Files:** Modify `scripts/proposal-record.py`: a new command `coverage`, its docstring, its self-test. The texts that call it, Phase 6 step 1's note, Phases 7 and 10 of `commands/brd-proposal.md`, checks 2 and 9 of `agents/proposal-reviewer.md`, §15.3 of the format, the command's page and the map line, went in with Step 4.
 
 **Interfaces:** Takes what `land` wrote (Task 9), the forms of §4.1 and the rules 1 and 2 of §14. Reads that directory and, by the id a slice's record holds, the `prd.md` its proposal priced; never the working tree, and no ref.
 
@@ -1338,7 +1338,7 @@ A note is of a requirement, `{id, text, now, stories}`: `now` the word that took
 - [x] **Step 1: The cases first.** HARB-7, 12 rows; both worked examples, the first in both walks; the October shape, 19 rows; the ten places of the review's section 3, one each; a ledger that cannot be split, the container's and a slice's; a PRD without `Traces to:` lines, and a slice whose PRD is gone; the story by itself, one that shares its row and one that carries none; a proposal in an older form; names with spaces, quotes and letters outside ASCII; CRLF; a tree that is no git repository; the refusals.
 - [x] **Step 2: The command**, `split-rows.py`'s `rows` read for each ledger, `_hidden_in` and the hours table of `figures` for the rest.
 - [x] **Step 3: Mutations**, 24, each failing the case that holds its rule. The self-test once, and once on a file system that does not tell capitals apart. Commit: `feat(proposal-record): coverage counts what became of each requirement, and names the hours still in a line`.
-- [ ] **Step 4: The texts**, from the report, once the reviews are done; the traces of Task 12 Step 9 again with the script's counts.
+- [x] **Step 4: The texts**, in one commit: Phase 6 step 1, Phases 7, 10 and 11 and the Final report of the command; the reviewer's *Inputs*, checks 2 and 9; §14 rules 1 and 2 and §15.3 of the format; the page; the map line. The files hold them, and where Tasks 10, 12 and 13 quote rule 1, rule 2, the notes, Phase 7 or checks 2 and 9, this step has replaced what they quote. What §14 left open and decides a count or a note stands there now, one clause each. HARB-7 traced from the shipped text, up to the statement.
 
 ## Where each finding is closed
 
