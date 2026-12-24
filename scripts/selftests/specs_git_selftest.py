@@ -2744,7 +2744,7 @@ def selftest(groups=None):
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
             "switch.skipped", "session-not-run", "switched", "unread", "started-none", "record.refused", "unasked",
             "unfetched", "brought", "apart", "apart.each",
-            "apart.capped", "apart.named", "apart.unread")]
+            "apart.capped", "apart.dirty", "apart.cause", "apart.unread", "parted", "gone", "shallow")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
         # l_loc_ids, l_loc_pins: every line locate prints is a PH_T template pinned to addressing.md, not to
@@ -20199,6 +20199,45 @@ def selftest(groups=None):
                      % shutil.which("git"))
                 return {"PATH": d + os.pathsep + os.environ["PATH"]}
 
+            r, env, s = reuse_world("ask-gone")
+            subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + OWN], check=True)
+            got = run(r, env, s)
+            say("bc_ask_gone: a branch this clone holds, which origin has no longer: asked about, under the line saying so",
+                ((got.get("ask") or {}).get("kind") == "reuse" and got["ask"].get("print") == [
+                    lines.fill(PT.get("bc.gone", "-"), {"<branch>": OWN})], repr(got)))
+            r, env = bworld("ask-short")
+            push(r, "ask-short")
+            main_changes(r, "ask-short-m", {"notes/main.md": "main moved on\n"})
+            subprocess.run(["git", "-C", r.bare, "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+            c = like(r, "short", "--depth=1")
+            env = dict(env, SPECS_PATH=c.path)
+            s = own(env, branch="main")
+            got = run(c, env, s)
+            v = V(c, OWN)
+            deepen = ren("rom.stop.bprime.deepen", v)
+            line = lines.fill(PT.get("bc.shallow", "-"), dict(v, **{"<the deepening>": lines.AsIs(deepen)}))
+            first = passed(got, [line])
+            subprocess.run(["sh", "-c", deepen], cwd=tmp, check=False, stderr=subprocess.DEVNULL)
+            again = run(c, env, own(env, branch="main"))
+            say("bc_ask_shallow: a clone too short to hold the commit the two share: the branch is named and the "
+                "deepening, which, run as printed, has the re-run ask",
+                (first and (again.get("ask") or {}).get("kind") == "reuse", repr((got, again))))
+
+            r, env = bworld("ask-pushed")
+            r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+            s = own(env, branch="main")
+            push(r, "ask-pushed")
+            shell(on(run(r, env, s), "1"), env)
+            r.write(D + "/notes/mine.md", "this run's\n")
+            r.commit_all("this run's work")
+            host = _handoff_host()
+            ctx = types.SimpleNamespace(host=host, sb=host.sb, lines=host.lines, root=r.path, default="main", lazy=None)
+            with in_env(env):
+                pushed_ = _load_module("specs_git_handoff")._ha_push(ctx, OWN)
+            say("bc_ask_pushed: a push of a branch the clone's refspecs leave out moves the ref the check fetched it into",
+                (pushed_ == ("pushed", None) and r.git("rev-parse", "refs/remotes/origin/" + OWN) == r.git("rev-parse", "HEAD"),
+                 repr(pushed_)))
+
             r, env = bworld("ask-unfetched")
             s = own(env, branch="main")
             push(r, "ask-unfetched")
@@ -20259,6 +20298,32 @@ def selftest(groups=None):
             say("bc_switch_behind: an ignored copy at a path that merge alone would write stops the switch before it",
                 (bc_ok(got, [text], cmds, v)[0] and standing(r) == before and kept == "a copy of my own\n",
                  repr((got, kept))))
+            r, env, s, tip = world_("apart-dirty", mine=True)
+            q = bc(env, "--started", s, "--prefix", "spec")
+            r.write(D + "/notes/late.md", "an untracked copy of my own\n")
+            got = shell(on(q, "1"), env)
+            v = V(r, OWN)
+            text = apart(v, PT.get("bc.apart.each", "-"), lines.fill(PT.get("bc.apart.dirty", "-"), {
+                "<path list>": D + "/notes/late.md"}))
+            say("bc_switch_apart: apart, an uncommitted file at a path the merge writes: named before the merge",
+                (bc_ok(got, [text], [ren("rom.stop.d.pull", v)], v, lead=[switched_line()], switched=OWN)[0], repr(got)))
+            for name, fields in (("start", {"offline": True}), ("later", {})):
+                r, env, s, tip = world_("parted-" + name, mine=True, **fields)
+                q = bc(env, "--started", s, "--prefix", "spec")
+                os.rename(r.bare, r.bare + "-moved-away")
+                got = shell(on(q, "1"), env)
+                say("bc_switch_parted: %s: the two have parted and origin does not answer: the run goes on and says so" % name,
+                    (passed(got, [switched_line(), lines.fill(PT.get("bc.parted", "-"), {"<branch>": OWN})], OWN),
+                     repr(got)))
+            r, env, s, tip = world_("stash")
+            r.git("config", "merge.autoStash", "true")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            r.write(D + "/notes/late.md", "an untracked copy of my own\n")
+            r.git("add", D + "/notes/late.md")
+            got = shell(on(q, "1"), env)
+            say("bc_switch_apart: merge.autoStash set, a staged file at a path the merge writes: refused, nothing stashed",
+                (got.get("stopped") is True and r.git("stash", "list") == "" and "UU" not in r.git("status", "--porcelain")
+                 and "late.md" in (got.get("finding") or ""), repr((got, r.git("status", "--porcelain")))))
             for name, fields in (("apart", {}), ("apart-sb", {"mode": "on", "session_branch": S_BRANCH})):
                 r, env, s, tip = world_(name, mine=True, **fields)
                 mine = r.git("rev-parse", OWN)
@@ -20306,7 +20371,8 @@ def selftest(groups=None):
                 (got.get("stopped") is True and got.get("switched") == OWN and "late.md" in (got.get("finding") or "")
                  and got.get("remedy") == [ren("rom.stop.d.pull", V(r, OWN))] and brought(tip) not in got.get("print", [])
                  and PT.get("bc.apart.each", "-") not in got["finding"]
-                 and "Before that merge: " + PT.get("bc.apart.named", "-") + "." in got["finding"], repr(got)))
+                 and "Before that merge: " + lines.fill(PT.get("bc.apart.dirty", "-"), {
+                     "<path list>": D + "/notes/late.md"}) + "." in got["finding"], repr(got)))
 
             r, env, s, tip = world_("between")
             q = bc(env, "--started", s, "--prefix", "spec")
@@ -20361,7 +20427,8 @@ def selftest(groups=None):
                 "on the branch as it was, the stop naming git's line",
                 (got.get("stopped") is True and got.get("switched") == OWN and r.git("rev-parse", "HEAD") == was
                  and r.git("symbolic-ref", "--short", "HEAD") == OWN and r.git("status", "--porcelain") == ""
-                 and "z.png" in (got.get("finding") or ""), repr((got, r.git("status", "--porcelain")))))
+                 and "z.png" in (got.get("finding") or "") and "Before that merge: " + PT.get("bc.apart.cause", "-") + "."
+                 in got["finding"], repr((got, r.git("status", "--porcelain")))))
 
         def switched_line(branch=OWN, root=D):
             return lines.fill(PT.get("bc.switched", "<no template>"), {"<branch>": branch, "<root>": root})

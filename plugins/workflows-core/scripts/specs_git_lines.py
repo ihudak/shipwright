@@ -755,6 +755,8 @@ PH_T = {
     "bc.offline": "Branch check: origin <could not be fetched at this run's start | did not answer, or not in full, when this run asked which branches it has>, so <branch> may already be merged there — check its pull request before you switch to it.",
     # §6.2's lines where origin did not say what it holds: no question to print above, and a branch that did not come in.
     "bc.unasked": "Branch check: origin <could not be fetched at this run's start | did not answer, or not in full, when this run asked which branches it has>, so whether another clone has pushed <branch> cannot be seen: this run goes on by what this clone holds.",
+    "bc.gone": "Branch check: origin had <branch> and has it no longer: its pull request was closed, or merged in a way this clone cannot see, so check it before you switch to it.",
+    "bc.shallow": "Branch check: <branch> is open, and this run's handoff would switch onto it, but this clone is shallow and holds no commit <branch> and <default> share, so what <branch> changed cannot be told and you are not asked about it. To be asked, deepen this clone (<the deepening>), then re-run.",
     "bc.unfetched": "Branch check: origin has a branch <branch>, which could not be fetched here, so this run goes on without the work open on it, and a push of this run's own <branch> can be refused.",
     # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
     # in the offline line's place -- where its --started names no record of <command> in this session; never where
@@ -772,11 +774,13 @@ PH_T = {
     "bc.switch.skipped": "the switch to <branch> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
     "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
-    "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to origin's copy as this run fetched it (<sha7>)",
+    "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to this clone's copy of origin's (<sha7>)",
     "bc.apart": "switched to <branch>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ Lift the session files first (<the lift>), since git will not merge over them; the re-run puts them back.][ Before that merge: <the copies>.] Merge origin's in (<the merge>), settling any conflict and committing the merge.",
     "bc.apart.each": "each holds commits the other lacks",
     "bc.apart.capped": "the merge did not finish within 60 s",
-    "bc.apart.named": "commit or remove what git names yourself",
+    "bc.apart.dirty": "commit or remove what stands uncommitted at <path list>",
+    "bc.apart.cause": "put right what stopped git here",
+    "bc.parted": "Branch check: your <branch> here and this clone's copy of origin's each hold commits the other lacks, and origin did not answer, so this run goes on from yours: merge origin's in before its handoff, whose push is refused otherwise",
     "bc.apart.unread": "look for a file an ignore rule hides, which it would write over without a word and which could not be read here (git -C \"$SPECS_PATH\" status --short --ignored)",
     "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
     # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place

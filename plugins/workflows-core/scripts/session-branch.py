@@ -3000,15 +3000,18 @@ def git_bounded(root, seconds, *args, bring=False, settings=()):
 def _pulled(root, seconds, name):
     """A fast-forward pull of origin's <name>, capped at <seconds> as one call: the fetch, then the merge, since `git pull`
     writes over a file the repository ignores without a word and takes no option that keeps it, where the merge refuses and
-    names the file. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
-    come between the two; a plain one is merged as FETCH_HEAD has it. The CompletedProcess of the half that ended it."""
+    names the file. With merge.autoStash set, git would stash an uncommitted change origin's commits touch too, merge, and
+    leave its conflict in the file, exit 0; the setting, which an older git ignores where it refuses --no-autostash, has it
+    refuse that as well. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
+    come between the two; a plain one is merged as FETCH_HEAD has it. No tag comes along, as none comes with `git pull origin
+    <name>`: one named like the branch would stand here from then on. The CompletedProcess of the half that ended it."""
     ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
     until = time.monotonic() + seconds
     try:
         r = _git_bounded(root, seconds, "fetch", "--no-tags", "origin", name if ref == name else "+%s:%s" % (name, ref))
         if r.returncode == 0:
             r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
-                             "FETCH_HEAD" if ref == name else ref)
+                             "FETCH_HEAD" if ref == name else ref, settings=("-c", "merge.autoStash=false"))
     except NotRun as e:
         raise NotRun(re.sub("^git (?:fetch|merge) ", "git pull ", str(e))) from None
     return r

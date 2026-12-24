@@ -5459,8 +5459,8 @@
     "id": "bcheck_bc_switch_between_later",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"--no-autostash\", \"--no-stat\", ctx.theirs)",
-    "new": "\"--no-autostash\", \"--no-stat\", sb.git(root, \"fetch\", \"-q\", \"origin\", branch) and \"FETCH_HEAD\")",
+    "old": "\"--no-stat\", ctx.theirs, settings=",
+    "new": "\"--no-stat\", sb.git(root, \"fetch\", \"-q\", \"origin\", branch) and \"FETCH_HEAD\", settings=",
     "fails": "bc_switch_between: a commit pushed"
   },
   {
@@ -5483,8 +5483,64 @@
     "id": "bcheck_bc_switch_apart_gone",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            ctx.lags = None  # origin has the branch no longer, so no push of it is refused",
-    "new": "            pass",
+    "old": "            ctx.lags = {0: \"apart\", 2: None}.get(said, \"parted\")",
+    "new": "            ctx.lags = {0: \"apart\"}.get(said, \"parted\")",
     "fails": "bc_switch_apart: origin has the branch no longer"
+  },
+  {
+    "id": "bcheck_bc_switch_parted",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            ctx.lags = {0: \"apart\", 2: None}.get(said, \"parted\")",
+    "new": "            ctx.lags = {2: None}.get(said, \"apart\")",
+    "fails": "bc_switch_parted: later"
+  },
+  {
+    "id": "bcheck_bc_switch_parted_start",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            said = 1 if (ctx.rec or {}).get(\"offline\") else sb.git_bounded(",
+    "new": "            said = 0 if (ctx.rec or {}).get(\"offline\") else sb.git_bounded(",
+    "fails": "bc_switch_parted: start"
+  },
+  {
+    "id": "bcheck_bc_switch_apart_dirty",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if dirty:",
+    "new": "        if False:",
+    "fails": "bc_switch_apart: apart, an uncommitted file"
+  },
+  {
+    "id": "bcheck_bc_switch_apart_stash",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "ctx.theirs, settings=(\"-c\", \"merge.autoStash=false\"))",
+    "new": "ctx.theirs)",
+    "fails": "bc_switch_apart: merge.autoStash"
+  },
+  {
+    "id": "bcheck_bc_ask_gone",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if asked and name not in asked.heads and ref.startswith(\"refs/remotes/\"):",
+    "new": "    if False:",
+    "fails": "bc_ask_gone:"
+  },
+  {
+    "id": "bcheck_bc_ask_shallow",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None, lead + [_render(ctx, \"bc.shallow\", {\"<branch>\": name, \"<the deepening>\": lines.AsIs(",
+    "new": "        return None, lead or [] and [_render(ctx, \"bc.shallow\", {\"<branch>\": name, \"<the deepening>\": lines.AsIs(",
+    "fails": "bc_ask_shallow:"
+  },
+  {
+    "id": "bcheck_bc_ask_pushed",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if landed and ours and landed != ours:",
+    "new": "        if False:",
+    "fails": "bc_ask_pushed:"
   }
 ]

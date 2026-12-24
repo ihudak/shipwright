@@ -1909,7 +1909,8 @@ def _bc_reuse(ctx):
     otherwise. origin is asked first (_bc_ask), so a branch pushed from another clone is one of them -- save where the
     refs this clone holds make HEAD's own branch the one, on which nothing is asked. Returns (the question or None, the
     lines on what origin did not say, which the question's print holds where there is one): bc.unfetched for a branch of
-    the run's own name origin has and this clone could not fetch; and, origin not fetched at the run's start or not
+    the run's own name origin has and this clone could not fetch; bc.gone for one origin has no longer; bc.shallow in
+    place of the question where a shallow clone holds no fork point; and, origin not fetched at the run's start or not
     answering, bc.offline above the question, bc.unasked where there is none."""
     host, lines = ctx.host, ctx.lines
     if not ctx.prefix or ctx.reuse_later or ctx.read_only or _misrooted_of(ctx) is not None:
@@ -1952,8 +1953,13 @@ def _bc_reuse(ctx):
     if mb.returncode not in (0, 1):
         raise host.not_run("git merge-base: %s" % host.first_line(mb, error=True))
     fork = ctx.sb.text(mb) if mb.returncode == 0 else ""
-    if not fork or not _bc_paths(ctx, root, fork, ref):  # no fork point, a shallow clone's: nothing to list
+    if not fork:  # a shallow clone's, given _rb_own's test: nothing to list, and the handoff would meet the branch
+        return None, lead + [_render(ctx, "bc.shallow", {"<branch>": name, "<the deepening>": lines.AsIs(
+            _render(ctx, "rom.stop.bprime.deepen"))})]
+    if not _bc_paths(ctx, root, fork, ref):
         return None, unsaid("bc.unasked", own)
+    if asked and name not in asked.heads and ref.startswith("refs/remotes/"):
+        lead.append(lines.fill("bc.gone", {"<branch>": name}))
     v = {"<branch>": name}
     stop = lines.fill("bc.reuse.stop", dict(v, **{"<root>": lines.Shown(lines.shown_path(root)),
                                                   "<default>": ctx.default}))
@@ -2046,9 +2052,10 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
         target = mine if sb.rev(root, mine) else theirs if ctx.theirs else None
         brings = _bc_diff(ctx, "HEAD", target) if target else []
         ctx.lags = target == mine and ctx.remote == "origin" and _bc_lags(ctx, mine)
-        if ctx.lags == "apart" and sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin",
-                                                  "refs/heads/" + branch).returncode == 2:
-            ctx.lags = None  # origin has the branch no longer, so no push of it is refused
+        if ctx.lags == "apart":  # a stop only where origin says that it has the branch, whose push it then refuses
+            said = 1 if (ctx.rec or {}).get("offline") else sb.git_bounded(
+                root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + branch).returncode
+            ctx.lags = {0: "apart", 2: None}.get(said, "parted")
         if ctx.lags == "behind":
             brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))
         words, cmds = _bc_warn(ctx, brings)
@@ -2109,7 +2116,7 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
     bc.switched; the branch recorded in the run's record's gate_switched (_mark), which require-on-main's row B reads
     as the run's own -- where the disk refuses that record, bc.record.refused after bc.switched; then bc.brought where
     that merge went through, or, where origin's copy still holds what the one here lacks, the stop bc.apart (_bc_apart),
-    since the handoff's push would be refused; then §6.1 on the new HEAD; a read of it that raises stops with bc.unread, never exit 2."""
+    since the handoff's push would be refused, and bc.parted alone where origin did not say that it has the branch; then §6.1 on the new HEAD; a read of it that raises stops with bc.unread, never exit 2."""
     host, lines, sb, root = ctx.host, ctx.lines, ctx.sb, ctx.root
     v = {"<branch>": branch}
     rerun = _render(ctx, "rom.stop.rerun")
@@ -2129,7 +2136,7 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
         r = sb.git(root, *args, check=False)
         behind = r.returncode == 0 and ctx.lags == "behind"
         return before, r, behind and sb.git_bounded(root, PULL_CAP, "merge", "--ff-only", "--no-overwrite-ignore",
-                                                    "--no-autostash", "--no-stat", ctx.theirs)
+                                                    "--no-stat", ctx.theirs, settings=("-c", "merge.autoStash=false"))
 
     ctx.lazy = lazy
     with _as_called(ctx):
@@ -2158,6 +2165,8 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
             lead.append(lines.fill("bc.record.refused", dict(v, **{"<the reason>": why})))
     if merged and merged.returncode == 0:
         lead.append(lines.fill("bc.brought", dict(v, **{"<sha7>": ctx.theirs[:7]})))
+    elif ctx.lags == "parted":
+        lead.append(lines.fill("bc.parted", v))
     elif ctx.lags:
         ctx.values["<branch>"] = branch
         with _no_lazy_fetch():
@@ -2180,24 +2189,31 @@ def _bc_apart(ctx, merged, lead, switched):
     """§6.2's stop on a branch HEAD now stands on whose copy at origin holds commits the one here lacks: bc.apart, its
     reason bc.apart.each where each holds commits the other lacks, read again where a merge was made (<merged>), since
     another session can have committed meanwhile, else bc.apart.capped or git's line and the files it names; the lift
-    first in session-branch mode, then the commit of each ignored copy the pull it names would write over (_bc_warn),
-    since a person's own does that without a word, bc.apart.unread where that cannot be read, or, where git named other
-    files in the way, bc.apart.named; then the re-run clause, printed under <lead>. Made after the switch, so no read it
-    makes ends the call."""
+    first in session-branch mode; then what has to go out of that merge's way first: the commit of each ignored copy the
+    pull it names would write over (_bc_warn), since a person's own does that without a word, and bc.apart.dirty for the
+    other files that stand uncommitted at a path it writes, bc.apart.unread where these cannot be read, or, where git
+    stopped for another reason, bc.apart.cause; then the re-run clause, printed under <lead>. Made after the switch, so
+    no read it makes ends the call."""
     lines, host = ctx.lines, ctx.host
-    each, words, cmds = not merged, "", []
+    each, words, cmds, lift = not merged, "", [], _lift(ctx)
     try:
         each = each or merged.returncode != 124 and _bc_lags(ctx, "HEAD") == "apart"
-        words, cmds = _bc_warn(ctx, _bc_diff(ctx, "HEAD", ctx.theirs))
-    except host.not_run as e:
+        paths = _bc_diff(ctx, "HEAD", ctx.theirs)
+        words, cmds = _bc_warn(ctx, paths)
+        mine = set(_changed(host, ctx.root, "HEAD", [], relative=True)[0]) | _names(
+            host, ctx.root, "ls-files", "--others", "--exclude-standard", "-z")
+        dirty = [p for p in paths if p in mine and not (lift and ctx.sb.classify(p))]
+        if dirty:
+            words += ("; " if words else "") + _render(ctx, "bc.apart.dirty", {"<path list>": lines.shown_list(dirty)})
+        elif not words and not each and merged.returncode != 124:
+            words = _render(ctx, "bc.apart.cause")
+    except (host.not_run, _Unread) as e:
         if host.signal_of(e) is not None:
             raise
         words = _render(ctx, "bc.apart.unread")
     why = (_render(ctx, "bc.apart.each") if each else _render(ctx, "bc.apart.capped") if merged.returncode == 124
            else _refused_over(ctx, merged))
-    if not words and not each and b"\n\t" in merged.stderr:
-        words = _render(ctx, "bc.apart.named")
-    lift, merge = _lift(ctx), _render(ctx, "rom.stop.d.pull")
+    merge = _render(ctx, "rom.stop.d.pull")
     rerun = _render(ctx, "rom.stop.rerun")
     text = _render(ctx, "bc.apart", {"<the reason>": why, "<the merge>": lines.AsIs(merge),
                                      "<the lift>": lines.AsIs(lift.text) if lift else None,
@@ -3336,6 +3352,10 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
             ours = sb.rev(ctx.root, "refs/heads/" + branch)
         return ("pushed", None) if ours and seen == ours else ("failed", "git push ended by signal %d" % -p.returncode)
     if p.returncode == 0:
+        with _no_lazy_fetch():  # git moves no ref the clone's refspecs leave out, one §6.2 fetched by name among them
+            landed, ours = (sb.rev(ctx.root, r + branch) for r in ("refs/remotes/origin/", "refs/heads/"))
+        if landed and ours and landed != ours:
+            sb.git(ctx.root, "update-ref", "refs/remotes/origin/" + branch, ours, check=False)
         ctx.push_said = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
         return "pushed", None
     if p.returncode == 124:
