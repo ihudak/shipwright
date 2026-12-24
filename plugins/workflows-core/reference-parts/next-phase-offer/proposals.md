@@ -165,12 +165,13 @@ array carries every option.
   `/product-workflows:prd-proposal <SIBLING-SLICE-KEY>` (PM), for the next sibling holding no current
   proposal — never one whose re-priced proposal reads current and only waits to land, which the run
   names with its landing instead. And, below tier 4, **the command that would raise the tier** —
+  `/product-workflows:prd-ground <KEY>` or `/product-workflows:brd-interview <KEY>` at tier 1 on a slice,
   `/product-workflows:create-ard <KEY>` at tier 2, `/product-workflows:specify <KEY>` at tier 3 — named
-  together with the plain statement that re-running the proposal afterwards narrows the range. Neither
-  of those two carries a clause: both gate on `prd.md`, which a proposal run does not write. On a
+  together with the plain statement that re-running the proposal afterwards narrows the range. None of
+  them carries a clause: none gates on what a proposal run writes. On a
   BRD-route slice — the folder carrying a `brd-link.md` — the one named is named as it stands, since
-  `/product-workflows:prd-proposal` names it on the tier alone and reads no slice's ledger for it, and
-  is followed, once, by `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (workflows-core:phase-handoff §4.4, The first missing document).`
+  `/product-workflows:prd-proposal` names it on the tier it graded and reads no slice's ledger for it, and
+  is followed, once, at tiers 2 and 3, by `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (workflows-core:phase-handoff §4.4, The first missing document).`
   — which that command prints citing `coverage-ledger-format.md` §5 in its own text, once and in
   this sentence's place.
 - `/product-workflows:brd-proposal <BRD-KEY>` — **no forward advance.** The umbrella is the end of this

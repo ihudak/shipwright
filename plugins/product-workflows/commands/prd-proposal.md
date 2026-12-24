@@ -1029,29 +1029,37 @@ Low and how many carry a declared re-estimate gate; the `proposal-reviewer` verd
 
 ## Phase 11 — Next steps
 
-**Three literal arrays, one per tier branch.** Every printed command name is fully qualified
+**Two literal arrays.** Every printed command name is fully qualified
 (*rule 6* of `Skill(skill: "workflows-core:reference", args: "next-phase-offer proposals")`, the *PM — effort proposals (optional, and they gate nothing on the build ladder)* lane), and each array prints exactly one positional address
 (*rule 7*).
 
 ```
-choices: ["Stop here — the proposal is written and, if you handed it off, committed", "Roll it into the programme umbrella — /product-workflows:brd-proposal <BRD-KEY> <merge-clause>", "Price the next sibling slice — /product-workflows:prd-proposal <SIBLING-SLICE-KEY>", "Re-derive it from scratch once the inputs move — /product-workflows:prd-proposal <KEY> --redo"]
+choices: ["Stop here — the proposal is written and, if you handed it off, committed", "Roll it into the programme umbrella — /product-workflows:brd-proposal <BRD-KEY> <merge-clause>", "Price the next sibling slice — /product-workflows:prd-proposal <SIBLING-SLICE-KEY>", "Re-run it once the inputs move — /product-workflows:prd-proposal <KEY>"]
 ```
 
 ```
-choices: ["Stop here — the proposal is written and, if you handed it off, committed", "Roll it into the programme umbrella — /product-workflows:brd-proposal <BRD-KEY> <merge-clause>", "Raise the tier first — /product-workflows:create-ard <KEY>, then re-run this command to narrow the range", "Price the next sibling slice — /product-workflows:prd-proposal <SIBLING-SLICE-KEY>"]
+choices: ["Stop here — the proposal is written and, if you handed it off, committed", "Roll it into the programme umbrella — /product-workflows:brd-proposal <BRD-KEY> <merge-clause>", "Raise the tier first — <RAISE>, then re-run this command to narrow the range", "Price the next sibling slice — /product-workflows:prd-proposal <SIBLING-SLICE-KEY>"]
 ```
 
-```
-choices: ["Stop here — the proposal is written and, if you handed it off, committed", "Roll it into the programme umbrella — /product-workflows:brd-proposal <BRD-KEY> <merge-clause>", "Raise the tier first — /product-workflows:specify <KEY>, then re-run this command to narrow the range", "Price the next sibling slice — /product-workflows:prd-proposal <SIBLING-SLICE-KEY>"]
-```
+The **second** is presented wherever a command can raise the tier, `<RAISE>` being that command; the
+**first** everywhere else: at tier 4, and at tier 1 on the idea route, where nothing settles a register.
 
-The **first** array is presented at tier 1 and at tier 4 — at tier 1 because nothing available raises
-the tier from a `PRD-` folder alone, at tier 4 because there is no tier above it. The **second** is
-presented at tier 2 and the **third** at tier 3: those are the two runs where a named command actually
-moves the grade, and telling the operator the document they just received is improvable is worth more
-than a forward pointer. **On a slice — the folder carrying a `brd-link.md` — the command that raises
-the tier is named as it stands**, since this command names it on the tier alone and reads no slice's
-ledger for it: where the second or third array is presented there, print once, in the question's own
+| This run | `<RAISE>` |
+|---|---|
+| tier 1 on a slice, Phase 3 having printed grounding as missing | `/product-workflows:prd-ground <KEY>` |
+| tier 1 on a slice, ground, the register missing or a round unsettled | `/product-workflows:brd-interview <KEY>` |
+| tier 2 | `/product-workflows:create-ard <KEY>` |
+| tier 3 | `/product-workflows:specify <KEY>` |
+
+On the first row, where the register is missing too, print beside the array
+`Tier 2 takes both: ground the slice, then settle its decisions with /product-workflows:brd-interview <KEY>, and only then price it again.`
+**Where what is missing is in the folder and waits to be merged** — Phase 0 step 6 printed it as not on
+the default branch — no run is needed for it: drop this option and print
+`Merge <path>, then re-run this command: the tier it grades counts it.`
+
+**On a slice — the folder carrying a `brd-link.md` — the command that raises
+the tier is named as it stands**, since this command names it on what Phase 3 graded and reads no slice's
+ledger for it: where `<RAISE>` is one of the table's last two rows there, print once, in the question's own
 text, led by that command's name — `/product-workflows:create-ard <KEY> — ` or
 `/product-workflows:specify <KEY> — ` before it — `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (coverage-ledger-format.md §5).`
 
@@ -1084,20 +1092,25 @@ re-priced proposal not yet landed, which a pricing run would only repeat. Print,
 `<its KEY>'s re-priced proposal is not on the default branch yet — land its handoff (merge its pull
 request) rather than price it again`, and count it as current for this option, which then names a
 sibling that needs a pricing run or is dropped. **Where
-dropping would leave fewer than two options, add** `"Re-derive it from scratch once the inputs move —
-/product-workflows:prd-proposal <KEY> --redo"`, which is available on every run, so the array never
+dropping would leave fewer than two options, add** `"Re-run it once the inputs move — /product-workflows:prd-proposal <KEY>"`, which is available on every run, so the array never
 falls below the two options `AskUserQuestion` requires. Nothing is ever added beyond that, and no
-option's wording is adjusted: `<merge-clause>`, `<BRD-KEY>`, `<KEY>` and `<SIBLING-SLICE-KEY>` are
+option's wording is adjusted: `<merge-clause>`, `<RAISE>`, `<BRD-KEY>`, `<KEY>` and `<SIBLING-SLICE-KEY>` are
 substitutions, not rewordings (`workflows-core:escalation-rules`, *Choice lists are presented
 verbatim*).
+
+**Where this run wrote or corrected the profile and its handoff is not merged**, on a specs tree that is
+a git repository, print beside the array:
+`The proposal profile is on <branch> alone until that is merged. Merge it before the next slice or PRD is priced, so that both are priced under one profile.`,
+`<branch>` being the one the `Phase handoff:` line names; or, where that line names none, the handoff
+having been declined or having failed,
+`The proposal profile is not committed. Land it before the next slice or PRD is priced, so that both are priced under one profile.`
 
 **`<merge-clause>` is resolved from the `Phase handoff:` line this run actually emitted**, per
 `workflows-core:next-phase-offer`'s *resolution table* — a row names a branch only where that outcome
 committed one, which the declined and gate-failed rows did not, and a declined handoff opened no
 pull request. Read which rows those are off that table rather than off this sentence. `/product-workflows:brd-proposal` runs `require-on-main`
 against the `proposal.md` this run has just written, which is why that one option carries the
-placeholder and the two tier-raising options do not: both of those gate on `prd.md`, which this run
-does not write.
+placeholder and the tier-raising one does not: no command `<RAISE>` names gates on a file this run writes.
 
 Guidance only — never auto-invokes another command. Per `Skill(skill: "workflows-core:reference", args: "next-phase-offer proposals")`, the *PM — effort proposals (optional, and they gate nothing on the build ladder)* lane.
 

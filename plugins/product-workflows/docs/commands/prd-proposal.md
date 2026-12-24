@@ -109,12 +109,12 @@ Same run, graded **tier 1 · Indicative**, ceiling **Low**. Every package is gra
 
 ## What it offers next
 
-Phase 11 picks one of three option lists by the readiness tier, drops any option whose subject does not exist on this run, and runs nothing itself:
+Phase 11 picks one of two option lists, by whether a command can raise the readiness tier, drops any option whose subject does not exist on this run, and runs nothing itself:
 
 - **Roll it into the programme umbrella** → [`/brd-proposal <BRD-KEY>`](brd-proposal.md), where the folder has a parent BRD. It gates the `proposal.md` this run wrote, so the offer says what has to reach the specs repo's default branch first, worded for how this run's handoff ended.
-- **Price the next sibling slice** → `/prd-proposal <SIBLING-SLICE-KEY>`, where some sibling holds no current proposal — judged by the proposal the default branch holds, never a working copy. A sibling whose re-priced proposal reads current but has not landed is never the one named: the run says to land its handoff instead, since pricing it again would repeat that run.
-- **Raise the tier first** → at tier 2, [`/create-ard <KEY>`](create-ard.md); at tier 3, [`/specify <KEY>`](specify.md) — then re-run this command to narrow the range. Neither waits for this run: both gate `prd.md`, which it does not write. On a BRD slice the question carries one line saying that run applies the slice's ledger tests and stops where they fail, naming what its stop names, since this command reads no slice's ledger for it.
-- **Re-derive it from scratch once the inputs move** → `/prd-proposal <KEY> --redo` — at tiers 1 and 4, where no command raises the tier, and on any run where dropping options would leave fewer than two.
+- **Price the next sibling slice** → `/prd-proposal <SIBLING-SLICE-KEY>`, where some sibling holds no current proposal — judged by the proposal the default branch holds, never a working copy. Where this run wrote or corrected the shared profile and that is not merged yet, it says to merge it first, so that both are priced under one profile. A sibling whose re-priced proposal reads current but has not landed is never the one named: the run says to land its handoff instead, since pricing it again would repeat that run.
+- **Raise the tier first** → at tier 1 on a BRD slice, [`/prd-ground <KEY>`](prd-ground.md) or [`/brd-interview <KEY>`](brd-interview.md), whichever half of tier 2 is missing; at tier 2, [`/create-ard <KEY>`](create-ard.md); at tier 3, [`/specify <KEY>`](specify.md) — then re-run this command to narrow the range. None waits for this run: none gates on what it writes. Where the missing file is in the folder and only waits to be merged, the run says to merge it instead. On a BRD slice at tiers 2 and 3 the question carries one line saying that run applies the slice's ledger tests and stops where they fail, naming what its stop names, since this command reads no slice's ledger for it.
+- **Re-run it once the inputs move** → `/prd-proposal <KEY>` — at tier 4, at tier 1 on the idea route, and where dropping options would leave fewer than two.
 - **Stop here.**
 
 ## See also

@@ -63,6 +63,8 @@ flowchart TD
     createprd -->|prd.md| specify
     createard -->|"ard.md — PRD-level, or an Epic's"| specify
     prdproposal -->|"BRD route — each included slice's proposal.md, rolled up for the BRD"| brdproposal
+    prdproposal -.->|"tier 1 on a slice — ground it, then re-price"| ground
+    prdproposal -.->|"tier 1 on a slice — settle the register, then re-price"| interview
     prdproposal -.->|"tier 2 — raise the tier, then re-price"| createard
     prdproposal -.->|"tier 3 — raise the tier, then re-price"| specify
     brdproposal -.->|"a slice stale or excluded — re-price it"| prdproposal
@@ -107,8 +109,8 @@ the split carved, once its `prd.md` is on the default branch, at whatever readin
 beyond that; it stops on a slice with no PRD — and `/brd-proposal` rolls the included
 slices' proposals up into one for the BRD. Both are optional, and neither gates a step of the
 route. Below tier 4, `/prd-proposal` also offers the command that would raise the slice's tier —
-`/create-ard` at tier 2, `/specify` at tier 3 — saying that a re-run afterwards narrows the range;
-and `/brd-proposal` sends each slice it found stale or excluded back to `/prd-proposal` for
+`/prd-ground` or `/brd-interview` at tier 1, `/create-ard` at tier 2, `/specify` at tier 3 — saying that
+a re-run afterwards narrows the range; and `/brd-proposal` sends each slice it found stale or excluded back to `/prd-proposal` for
 re-pricing, then offers itself once those land.
 
 **The `Off-platform` box is the route's defining feature, not a decoration.** Everything else in
