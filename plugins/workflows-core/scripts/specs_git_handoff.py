@@ -19,7 +19,7 @@ onto it, asking first where another run of the session is open on HEAD's branch 
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
 next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, §4.1's
-line of the row it reaches, and the record of the branch it leaves to merge. specs-git.py loads it only for require-on-main, branch-check, open-runs, ignored, locate and handoff,
+line of the row it reaches, and the record of the branch it leaves to merge. specs-git.py loads it only for require-on-main, branch-check, open-runs, ask-origin, ignored, locate and handoff,
 and where a start that is not its run's first, or a start's replay of HEAD's branch, reaches a move
 (_moving_question), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without
 this module still runs its primitives and every first start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
@@ -955,7 +955,8 @@ def _moves(ctx):
     -- or "pull" -- git refused it, or its cap ended it (refused false, line text.pull-capped) -- line git's first error
     line, redacted; or "diverged" where the pull failed, its cap aside, and the local <default> holds commits
     <default-ref> lacks (merge-base --is-ancestor exits 1, a read of refs, never of git's words, whatever git's reason),
-    which no fast-forward can bring level. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
+    which no fast-forward can bring level. A submodule the pull left behind
+    is named in ctx.notes. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
     ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
     already stood on."""
     host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
@@ -976,6 +977,7 @@ def _moves(ctx):
         ctx.switched = before != default
         if origin:
             named = "refs/heads/" + default if known else default  # in full: origin can hold a tag of the plain name
+            stood = sb.rev(root, "HEAD")
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", named)
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
@@ -985,6 +987,10 @@ def _moves(ctx):
                 if ahead.returncode == 1:
                     return "diverged", _refused_over(ctx, p), False
                 return "pull", _refused_over(ctx, p), True
+            with _no_lazy_fetch():
+                left = host.submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, "HEAD")))
+            if left:
+                ctx.notes.append(left)
         return None
 
     with _as_called(ctx):
@@ -1017,7 +1023,7 @@ def _session_of(ctx, tid="rom.repair.session-not-run"):
     bc.session-not-run) -- where the run carries session_branch (_mode), else None: its commit's message §4 step 4's
     (host.session_subject); a lift or put-back that cannot run reported as <tid>, kept in ctx.notes; a creation of the
     session branch by the commit a lift's unpreserved makes recorded in the run's record as session_branch_created
-    (§8.2)."""
+    (§8.2), and that commit in its session_commits, for the run's end to report and push (§8.3)."""
     mode, branch = _mode(ctx)
     if mode != "on" or not branch:
         return None
@@ -1028,13 +1034,16 @@ def _session_of(ctx, tid="rom.repair.session-not-run"):
     def created(base):
         _mark(ctx, session_branch_created=base)
 
-    return ctx.host.session(ctx.lines, ctx.root, branch, ctx.default, ctx.ref,
+    sess = ctx.host.session(ctx.lines, ctx.root, branch, ctx.default, ctx.ref,
                             ctx.host.session_subject((ctx.rec or {}).get("commit_key"), ctx.command), report, created)
+    sess.committed = lambda got: _mark(ctx, session_commits={"sha": got["committed"], "paths": got.get("paths") or []})
+    return sess
 
 
-def _mark(ctx, gate_repaired=None, gate_switched=None, **fields):
-    """The run's record, the one --started names, written with <fields>, <gate_repaired> added to its gate_repaired and
-    <gate_switched> to its gate_switched where each is not there yet; nothing where the run has none. Best effort: a
+def _mark(ctx, gate_repaired=None, gate_switched=None, session_commits=None, **fields):
+    """The run's record, the one --started names, written with <fields>, <gate_repaired> added to its gate_repaired,
+    <gate_switched> to its gate_switched and <session_commits>, one commit, to its session_commits, where each is not
+    there yet; nothing where the run has none. Best effort: a
     record that cannot be written is left as it stands, and the repair or the switch goes on. None, or, where the record
     could not be read or written, the reason, as _ha_save words it."""
     state = ctx.host.state
@@ -1045,7 +1054,8 @@ def _mark(ctx, gate_repaired=None, gate_switched=None, **fields):
         at, rec = state.find(session, ctx.command, ctx.started)
         if rec is None:
             return None
-        for field, value in (("gate_repaired", gate_repaired), ("gate_switched", gate_switched)):
+        for field, value in (("gate_repaired", gate_repaired), ("gate_switched", gate_switched),
+                             ("session_commits", session_commits)):
             if value is not None and value not in (rec.get(field) or []):
                 rec[field] = list(rec.get(field) or []) + [value]
         rec.update(fields)
@@ -2064,7 +2074,7 @@ def _bc_own(ctx, lead, asked, short):
         lead.append(lines.fill("bc.parted", {"<branch>": head, lines.placeholder("bc.parted", "<your <branch>"): 0}))
         return None
     _mode(ctx)  # read, with what follows, before the call's first write
-    ctx.subs = _bc_submodules(ctx, "refs/heads/" + head)
+    ctx.subs = sb.submodules_named(root, "refs/heads/" + head, ctx.theirs)
     runs = [r for r in _others_open(ctx) if r[1].get("started") not in ctx.ended]
     if not has:
         _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered
@@ -2111,23 +2121,11 @@ def _bc_merge(ctx):
                               settings=("-c", "merge.autoStash=false"))
 
 
-def _bc_submodules(ctx, mine):
-    """The submodules checked out here of which the merge brings another commit than <mine> names, and which it leaves
-    where they stand: where submodule.recurse is set, git's own pull and switch bring them along. Named after it, never
-    brought up here, since `submodule update` takes no option that keeps a file an ignore rule hides in one."""
-    if ctx.sb.config(ctx.root, "submodule.recurse", as_bool=True) != "true":
-        return []
-    raw = ctx.sb.nul_list(ctx.sb.git(ctx.root, "diff-tree", "-r", "-z", "--raw", "--no-renames", mine, ctx.theirs))
-    return [p for modes, p in zip(raw[::2], raw[1::2]) if modes.split(" ")[:2] == [":160000", "160000"]
-            and os.path.lexists(os.path.join(ctx.top, p, ".git"))]
-
-
 def _bc_brought(ctx, branch):
-    """The lines after a fast-forward that went through (_bc_merge)."""
-    out = [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})]
-    if ctx.subs:
-        out.append(_render(ctx, "bc.submodules", {"<path list>": ctx.lines.shown_list(ctx.subs)}))
-    return out
+    """The lines after a fast-forward that went through (_bc_merge), ctx.subs what submodules_named read before the
+    call's first write; where each stands is read now, since a switch before the merge moves a submodule along."""
+    left = ctx.host.submodules_line(ctx.root, ctx.sb.submodules_behind(ctx.subs))
+    return [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})] + ([left] if left else [])
 
 
 def _first_said(host, e):
@@ -2227,7 +2225,7 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
             ctx.lags = {0: "apart", 2: None}.get(said, "parted")
         if ctx.lags == "behind":
             brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))
-            ctx.subs = _bc_submodules(ctx, mine)
+            ctx.subs = sb.submodules_named(root, mine, ctx.theirs)
         words, cmds = _bc_warn(ctx, brings)
         _mode(ctx)
         if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing
@@ -2863,6 +2861,60 @@ HANDOFF_CLASSES = ("gated-stopping", "gated-fallback", "advisory", "unread")  # 
 KEYLESS = ("harvest", "promote")  # §2.2's keyless form: kb/harvest-<YYYY-MM-DD> and kb/promote-<YYYY-MM-DD>
 FETCH_CAP = 60  # seconds: §2.1's repeated fetch, capped as the preflight caps its own
 SUFFIX_LIMIT = 10000  # §2.2 rule 4's walk: a name past this many suffixes is NotRun, never a loop without end
+
+
+def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=None):
+    """workflows-core:addressing §3's *A scan for an open branch asks first*, for a run of <command> about to list this
+    clone's refs for an open branch of one of <prefixes>, on the specs tree at <root> (SPECS_PATH as set, "" meaning
+    unset): origin is asked which branches it has (_ask_marked, so what came of it stands for the run <started> names,
+    and a later gate asks no more), and each branch of <prefixes> is written to its remote-tracking ref, whatever the
+    clone's refspecs bring, so that the scan sees it. Returns {gone, print}: gone, the full refs the scan leaves out --
+    the remote-tracking ref of a branch origin has no longer, and this clone's own branch of that name where that ref
+    holds all of it -- [] where origin did not say; print, loc.scan.unasked where it was not asked or did not answer,
+    loc.scan.unfetched where it has a branch of <prefixes> this clone could not fetch. Nothing is asked, and nothing
+    said, where the tree is no git repository or has no origin; nothing is asked on a read-only mount, under misrooted
+    from any source, or where the run's start could not fetch. It needs no session id."""
+    lines, state, out = host.lines, host.state, {"gone": [], "print": []}
+    g = host.gate(root, notices=False)
+    if g["state"] in ("unset", "not-a-repo"):
+        return out
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        session = None
+    rec = state.find(session, command, started)[1] if session and started else None
+    d = rec if rec and rec.get("default") else host.resolve_default(root, False)
+    if d["remote"] != "origin" or not d["default"]:
+        return out
+    lazy = os.environ.get("GIT_NO_LAZY_FETCH")
+    ctx = types.SimpleNamespace(host=host, root=root, default=d["default"], command=command, lazy=lazy,
+                                started=started if rec else None)
+
+    def named(name):
+        return name.partition("/")[0] in prefixes
+
+    if _misrooted(host, root, rec, misrooted_notice) is not None:
+        asked, why = None, 3
+    elif g["state"] == "read-only":
+        asked, why = None, 2
+    elif rec and rec.get("offline"):
+        asked, why = None, 0
+    else:
+        asked, why = _ask_marked(ctx, named), 1
+    if asked is None:
+        out["print"] = [lines.fill("loc.scan.unasked", {lines.placeholder("loc.scan.unasked", "<could not be"): why})]
+        return out
+    short = [n if host.branch_key(n, [])["plugin_branch"] else None for n in asked.unfetched if named(n)]
+    if short:
+        shown = [n for n in short if n] + (["%d whose name is outside the safe class" % short.count(None)] if None in short else [])
+        out["print"] = [lines.fill("loc.scan.unfetched", {"<branch list>": lines.Shown(", ".join(shown))})]
+    with _no_lazy_fetch():
+        for name, commit, where, full in _branches(host, root, d["default"], asked):
+            theirs = "refs/remotes/origin/" + name
+            if where == "gone" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):
+                out["gone"].append(full)
+    out["gone"].sort()
+    return out
 
 
 def _is_shallow(host, root):

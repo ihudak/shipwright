@@ -11,6 +11,8 @@ The eleven are what the whole family needs. Nine are read by a reference this pl
 
 All four, and this plugin's own commands that commit session files, also read `$GIT_USER_INITIALS` to name your session branch where your specs repository is in session-branch mode (*Session branch*, under `$GIT_USER_INITIALS` below) — `security-workflows` there and nowhere else.
 
+Not among the eleven are two variables of Claude Code's own, which the [`skill-listing` hook](hooks.md) reads to name what sets the limit on your machine: `SLASH_COMMAND_TOOL_CHAR_BUDGET` and `CLAUDE_CONFIG_DIR`.
+
 ## `$SPECS_PATH`
 
 - **`$SPECS_PATH`** — the shared, team-visible store the whole family writes its artifacts and bookkeeping into. It is the one write root with no default: nothing is guessed.

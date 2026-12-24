@@ -106,6 +106,6 @@ A listing that prints the `unparseable` fix prints once, directly after the firs
 ## Invariants
 
 - Only `/product-workflows:harvest-decisions` and `/product-workflows:promote-decisions` write here, through `workflows-core:phase-handoff`'s `handoff-to-main` on a `kb/` branch — `/product-workflows:promote-decisions` only the promotion keys of records that exist; nothing is ever deleted, and nothing is written outside this folder.
-- An unmerged `kb/` branch stops the next harvest and the next promotion. Unmerged means neither an ancestor of the default branch nor carrying an `architecture/` tree the default branch has held — a squash or rebase merge lands the tree without the ancestry — and the script's `--pending-kb` lists them.
+- An unmerged `kb/` branch stops the next harvest and the next promotion. Unmerged means neither an ancestor of the default branch nor carrying an `architecture/` tree the default branch has held — a squash or rebase merge lands the tree without the ancestry — and the script's `--pending-kb` lists them, off the refs this clone holds. So each of the two commands asks `origin` which branches it has first, and leaves out one `origin` has no longer (`workflows-core:addressing` §3, *A scan for an open branch asks first*).
 - Every input comes from the default ref; the working tree is only written.
 - The format here and the script change together; the script's `--selftest` pins every rule above.

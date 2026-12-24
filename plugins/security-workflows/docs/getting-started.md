@@ -2,6 +2,16 @@
 
 This page takes you from zero to your first recorded scan: install the plugin, set the one environment variable it reads, check the two things Claude Security needs, and run `/security-workflows:scan` on an Epic before its pull request merges. Once you have done this once, [Workflow overview](workflow.md) shows where the command sits in the family's delivery, and [Roles and phases](roles-and-phases.md) says who runs which mode.
 
+> **Do this first, once per machine: give Claude Code room to list your skills.** Claude picks a skill by its description. With many plugins installed, Claude Code cuts descriptions or leaves them out to save room, and Claude then misses the skill that fits. Put this top-level key in `~/.claude/settings.json`, then start a new session:
+>
+> ```json
+> "skillListingBudgetFraction": 0.1
+> ```
+>
+> **In a container, set a variable instead.** Where the environment variable `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set, as [ai-containers](https://github.com/ihudak/ai-containers) always sets it, the key above does nothing. Put `export SLASH_COMMAND_TOOL_CHAR_BUDGET=80000` in your shell profile on the host, then start the container again from a new terminal.
+>
+> [Why, and how to check that it is enough](https://github.com/ihudak/shipwright#4-raise-claude-codes-skill-listing-budget).
+
 ## Install
 
 ### 1. Add this marketplace to Claude Code (once)
@@ -57,10 +67,6 @@ The shared, team-visible specs repository. The findings register lives in it, on
 
 **What the plugin does not read.** It has no `REPOS_PATH`. A run addressed by a key scans the code repository this session is open in, and a run addressed by a path scans that path's repository.
 
-### Claude Code's skill-listing budget
-
-Set it once, whichever plugins you install: the repo-root [installation step](https://github.com/ihudak/shipwright#4-raise-claude-codes-skill-listing-budget) says how, and how to check that it is enough. `/security-workflows:scan` is typed-only (`disable-model-invocation: true`), so it takes no room in the list of skills the model picks from, and asking in prose does not start it: type the command. Claude Security's own skill is model-invocable, so it does take room.
-
 ## Install the status line
 
 **Worth doing before your first real run.** The command that installs it ships in the companion `workflows-core` plugin rather than this one, so its form is qualified:
@@ -109,6 +115,8 @@ Run it from the code repository the Epic was implemented in, once `/dev-workflow
 ```
 /security-workflows:scan ACME-77-01
 ```
+
+Type it: the command is typed-only (`disable-model-invocation: true`), which keeps it out of the list of skills the model picks from, so asking in prose does not start it. Claude Security's own skill is in that list.
 
 Here is what to expect. The run resolves the Epic's folder, runs the specs-repo preflight, and stops where your specs checkout stands on a plugin branch the default branch has moved past under the folder at the top of the Epic's tree in `specifications/`, naming the paths and what to do. It takes the repository this session is open in, fetches it, finds the Epic's branch from the latest block for this repository in the Epic's `implementation.md`, and checks `python3` and the `Workflow` tool. It reserves the finding numbers that run records on other session branches of the specs repository have taken, offers to remove a temporary worktree that a crashed run left, and checks your session model. Where you stand on the Epic's branch with a clean tree, it scans the branch's tip in place; where the branch is elsewhere, it asks to switch. One confirmation states what it will scan and at which effort, `high` for a change scan, and that the scan may take a while and use a significant number of tokens. Then Claude Security scans the branch's changes against its base.
 
