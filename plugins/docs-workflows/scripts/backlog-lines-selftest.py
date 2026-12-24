@@ -10505,8 +10505,9 @@ def _untimed(real):
 
 
 def _unspent(thunk):
-    """thunk() under MOVED_BUDGET and RECORDS_BUDGET of 10**6 seconds each: for a leg that expects neither reached."""
-    return _with("MOVED_BUDGET", 10 ** 6, lambda: _with("RECORDS_BUDGET", 10 ** 6, thunk))
+    """thunk() under a RECORDS_BUDGET of 10**6 seconds, and a MOVED_BUDGET of twice that, since moved --records keeps the
+    first out of the second for its records read: for a leg that expects neither reached."""
+    return _with("MOVED_BUDGET", 2 * 10 ** 6, lambda: _with("RECORDS_BUDGET", 10 ** 6, thunk))
 
 
 def _counting(real, expire_at=None, sleep_on=None, sleep=0, clock=None):
@@ -10621,6 +10622,29 @@ def case_moved_records_budget_counted(tmp):
     10**6 seconds too."""
     clock = _VirtualClock()
     _with("_clock", clock.read, lambda: _with("_git", _untimed(_git), lambda: _records_budget_counted(tmp, clock)))
+
+
+def case_moved_records_keep_their_time(tmp):
+    """E9-2: under --records the status read of the refs, which looks at up to EXAMINE_CAP of them, ends RECORDS_BUDGET
+    before MOVED_BUDGET does, so that on a slow disk the records read still has its time: here each read of a tree's
+    backlog takes 5 of 60 seconds, so three of ten refs are examined and the others counted in more, and every ref's
+    records are read. Without --records the refs have the whole budget."""
+    clock, real = _VirtualClock(), _untimed(_git)
+
+    def slow(top_, *args):
+        if args[:1] == ("ls-tree",) and args[-1] == BACKLOG_PATH:
+            clock.advance(5)
+        return real(top_, *args)
+    top = _repo(tmp, _units(("U-2", "missing")))
+    _ref_run(top, 10, (9,), "U-2")
+    for records, more in ((True, 7), (False, 5)):
+        clock.now = 0.0
+        code, out, err = _with("_clock", clock.read, lambda: _with("MOVED_BUDGET", 60, lambda: _with(
+            "_git", slow, lambda: _moved(top, "U-2", records=records))))
+        got = _obj(out)
+        _eq((code, err, got["more"]), (0, "", more), "records=%s" % records)
+        if records:
+            _eq(got["records"], _recs(refs={"U-2": [{"ref": "r009", "ahead": True}]}, examined=10), "every ref's records")
 
 
 def _records_budget_counted(tmp, clock):
@@ -14792,7 +14816,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
          case_align_normalisation_and_expect, case_align_digest_pairs, case_align_left_record,
          case_align_record_step_left, case_align_nothing_pairs, case_align_prints_no_text, case_align_bad_args,
-         case_moved_records_past_sixty, case_moved_records_cap_counted, case_moved_records_budget_counted,
+         case_moved_records_past_sixty, case_moved_records_cap_counted, case_moved_records_budget_counted, case_moved_records_keep_their_time,
          case_moved_records_outside_class_counted, case_moved_records_blobless_hundredth,
          case_moved_records_worktree_uncommitted, case_moved_records_worktree_detached,
          case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,

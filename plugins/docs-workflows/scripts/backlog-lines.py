@@ -237,9 +237,11 @@ verb: its calls up to the listing, four or five -- `rev-parse --show-toplevel`, 
 rev-parse, made twice where origin/<base> does not resolve, and the listing -- take the 30-second timeout alone, and
 every git call after the listing -- the status read's, and under --records the records read's (below) -- is checked
 against the budget first and given the 30-second timeout or what is left of the budget, whichever is less: a call the
-budget so cuts short is the budget's end, never git's answer. Past it moved makes no further call and exits 0 with what
-it read: a base it had not decided -- the base, or a local <base> the listing holds at another commit than the base's --
-is unreadable, and each ref not yet read is counted, never named: in more, by the status read, and in records.unread, by
+budget so cuts short is the budget's end, never git's answer. Under --records the status read of the refs ends 20
+seconds before it, so that the records read keeps its time however many refs there are. Past it moved makes no further
+call and exits 0 with what it read: a base it had not decided -- the base, or a local <base> the listing holds at
+another commit than the base's -- is unreadable, and each ref not yet read is counted, never named: in more, by the
+status read, and in records.unread, by
 the records read. It prints {"moved": {<id>: [<ref>...]}, "unreadable": [<ref>...], "base": {"moved": {<id>:
 [<ref>...]}, "unreadable": [<ref>...], "presumed": {<id>: [{"base": <name>, "status": <status>}...]}, "why": {<name>:
 "merge-base"|"backlog"|"git"}, "dropped": [<name>...]}, "read": <n>, "more": <n>, "names_outside_class": <n>}: moved
@@ -3364,6 +3366,7 @@ def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, bas
             take(base, answer)
     unread = []  # the index in remaining of each ref unreadable names
     seen, lines = {}, {}  # _statuses_at's, and _landed's answers by merge base
+    _BUDGET["until"] -= RECORDS_BUDGET if records else 0  # however many refs there are, the records read keeps its time
     for k, (oid, name) in enumerate(remaining):
         if examined == EXAMINE_CAP or kept == READ_REFS_CAP:
             break
@@ -3401,6 +3404,7 @@ def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, bas
             pass
         for uid in moves:
             moved.setdefault(uid, []).append(name)
+    _BUDGET["until"] += RECORDS_BUDGET if records else 0
     found = None
     if records:  # every ref past the drops, to RECORDS_REFS_CAP, whether or not the status read's caps stopped it
         found, members_unread, refs_unread = _records(top, members, every_ref, odd, ids)
