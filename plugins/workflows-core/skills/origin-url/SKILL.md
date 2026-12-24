@@ -17,7 +17,7 @@ Make one Bash call, `<path>` single-quoted, each `'` it holds written `'\''`:
 git -c safe.bareRepository=explicit -C '<path>' remote get-url origin 2>/dev/null | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" redact-url || printf 'unknown\n'
 ```
 
-`redact-url` strips everything after a `<scheme>://` URL's `://` through the last `@` it holds, keeps an `ssh://` URL's plain login name where that is its one `@` and an scp-like `<user>@<host>:<path>`'s user where that is a plain login name, each an SSH login name, keeps a path, and prints `none` where `get-url` printed nothing. It is the rule every value of origin's URL this family prints whole, writes, records or commits takes (`workflows-core:session-hygiene` §7), so what this call prints compares equal to what `workflows-core`'s own references print of the same origin.
+`redact-url` strips everything after a `<scheme>://` URL's `://` through the last `@` it holds and everything from its first `?` or `#`, keeps an `ssh://` URL's plain login name where that is its one `@` and an scp-like `<user>@<host>:<path>`'s user where that is a plain login name, each an SSH login name, keeps a path, and prints `none` where `get-url` printed nothing. It is the rule every value of origin's URL this family prints whole, writes, records or commits takes (`workflows-core:session-hygiene` §7), so what this call prints compares equal to what `workflows-core`'s own references print of the same origin.
 
 ## What it prints
 
