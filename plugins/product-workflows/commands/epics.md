@@ -366,15 +366,15 @@ file, or one staged and never committed — the uncommitted form:
 EPICS_PRD_NOT_HANDED_OFF: <path>/prd.md is in its folder and not committed — it was written and never handed off: a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and drafted nothing.
   Land the file that is already on disk by running these; re-running /product-workflows:create-prd would author a second PRD rather than land this one.
 
-git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
+git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
 git -C "<SPECS_PATH>" add -f -- "<path>/prd.md"
 git -C "<SPECS_PATH>" commit -m "<PRD-KEY> prd" -- "<path>/prd.md"
-git -C "<SPECS_PATH>" push -u origin <new-branch>
+git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
 
   Then open a pull request from <new-branch> into <default>, merge it, and re-run this command. Ignored, every /epics run on this folder stops here until prd.md is on <default>.
 ```
 
-`<path>` is the PRD folder's path — the resolved folder's on a PRD address, the folder above's on an Epic address, never the `EPIC-` folder's — and `<PRD-KEY>` that folder's own `key`. `<new-branch>` is `prd/` and the PRD folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+`<path>` is the PRD folder's path — the resolved folder's on a PRD address, the folder above's on an Epic address, never the `EPIC-` folder's — and `<PRD-KEY>` that folder's own `key`. `<new-branch>` is `prd/` and the PRD folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
 Where HEAD holds the `prd.md` — committed on a branch no plugin prefix names, or on a local
 `<default>` that `origin` does not hold — the commands above do not apply, since the switch they
@@ -389,7 +389,7 @@ EPICS_PRD_NOT_HANDED_OFF: <path>/prd.md is committed on <branch>, a branch this 
   Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run this command. Ignored, every /epics run on this folder stops here until prd.md is on <default>.
 ```
 
-In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<path>/prd.md is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:create-prd`. `<path>`, `<PRD-KEY>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<path>/prd.md is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:create-prd`. `<path>`, `<PRD-KEY>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
 Neither form is a plugin gap, so `emit-block` does not fire.
 
@@ -737,7 +737,7 @@ For each repo in the batch:
   > "Scan this repo for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 4>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster"; left out for a path the person named>
   > capability_themes:
   >   [paste the themes array from the folder read, plus any PRD-goal-derived themes]
   > context: |
@@ -758,7 +758,7 @@ Handle per-repo status after the batch returns:
   ```
   choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]
   ```
-- `REFRESH_BLOCKED` — escalate:
+- `REFRESH_BLOCKED` — escalate per the `Refresh blocked` rule in `workflows-core:escalation-rules`, which says what each choice does, the question's own text naming the repository and giving the reason in `prep.refresh_note`:
   ```
   choices: ["Continue with current local state", "Skip this repo", "Cancel"]
   ```

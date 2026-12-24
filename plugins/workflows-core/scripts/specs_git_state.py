@@ -61,9 +61,9 @@ answered "Finished or abandoned" for this record's run, and the stamp of the ans
 stop_protecting, given ended_by). gate_repaired lists the gated paths whose row C repair the run has made
 (workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
 switch: the gate offers no second repair of a path it holds, and a second --repair call for one is a usage error.
-origin_asked is null until a require-on-main of the run asks origin which branches it has, for a path the default
-branch does not hold (§3.2 there), then "answered", or "short" where origin did not answer or a plugin branch it named
-could not be fetched: it stands for the run, so no later one asks before it answers that no branch holds a path. gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
+origin_asked is null until a read of the run asks origin which branches it has -- a require-on-main, for a path the
+default branch does not hold (§3.2 there), or a producer's branch-check (§6.2 there) -- then "answered", or "short" where origin did not answer or a plugin branch it named
+could not be fetched: it stands for the run, so no later one asks before it answers that no branch holds a path, or that none is open. gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
 *Switch*), each once, written once the switch went through from another branch: require-on-main's row B reads a
 branch it holds as the run's own (§3.3), the script having moved the run there. handoff_consent is {} until a
 handoff's consent step is prepared (workflows-core:phase-handoff §4.3): each handoff's
@@ -181,7 +181,7 @@ FIELDS = {
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
     "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
-    "origin_asked": None,  # what came of a require-on-main of this run asking origin for its branches (§3.2 there)
+    "origin_asked": None,  # what came of a read of this run asking origin for its branches (§3.2 and §6.2 there)
     "gate_switched": [],  # the branches branch-check --switch moved this run onto (phase-handoff §6.2), each once
     "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, later, closed]}: §4.3
     "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)

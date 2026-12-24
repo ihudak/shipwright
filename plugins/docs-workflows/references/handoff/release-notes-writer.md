@@ -3,13 +3,14 @@
 ## Input
 
 ```yaml
-folder_read: <the YAML the orchestrator assembled by reading the PRD folder — the resolved folder, or the one above it where the address named an Epic folder — the PRD frontmatter and body, the Epic set, and the artifacts present, the render input scoped to that Epic's folder where the dispatch says so; the orchestrator names its keys in the dispatch, since no schema file defines them>
+folder_read:         # the copies the command's Phase 3 read, each an absolute path
+  prd:  <prd.md of the PRD folder — the resolved folder, or the one above it where the address named an Epic folder; null where Phase 3 read none>
+  epic: <null on a PRD address; on an Epic one {epic_md, specification, design}, each a path, or null where Phase 3 read none>
 diff_summaries:      <optional array of diff-summarizer outputs; one entry per repo; omit when diff-grounding is off>
-code_repos:          <optional array of {slug, path}; provided when diff-grounding is on — enables the code half of the writer's Source-truth check (8b); the acceptance-criteria half (8a) runs without it>
+code_repos:          <optional array of {slug, path, at, complete}, as key-discovery.md §7 makes them; provided when diff-grounding is on — enables the code half of the writer's Source-truth check (8b); the acceptance-criteria half (8a) runs without it>
 change_type:            <change_type from the resolved PRD's frontmatter; null otherwise — nothing returns it from outside, so a value that is absent or not routable is inferred, and confirmed in the command's own grill where the inference is low-confidence>
 release_notes_category: <release_notes_category from the resolved PRD's frontmatter; null otherwise — used verbatim as the category label>
 filed_version:                   <the release this draft is filed under — the release Phase 3 resolved for `release_versions` (`--version`, else the one question); null when it files under `# Unreleased`. Read only to tell a breaking change that takes effect later from one that takes effect in this release (release-note-types.md §6)>
-run_phase:                       <"pm" | "dev" — inferred by the command from whether a specification.md or design.md stands under the PRD's specs dir on the specs repository's default branch, or in the folder itself where there is no other copy, its reserved subdirectories aside; gates the release-note-types.md §4 documentation-link rule only>
 model_routing:
   classification: MODERATE
   reason: <from orchestrator>
@@ -65,22 +66,22 @@ conformance_applied:   # one per conformance input entry; omitted when no confor
     action: <left out | left out — the entries disagree | worded as shipped | not claimed>   # per release-note-types.md §8
 
 gaps:
-  - field:              <feature_title | prose | change_type | deprecation_eol | effective_version>
+  - field:              <prose | change_type | deprecation_eol | effective_version>
     kind:               <acceptance-criteria | source-truth; required for discrepancies from step 8, omitted for other gaps>
     reason:             <why this is low-confidence or missing. For change_type: the destination was inferred and the source supports two destinations roughly equally; the proposed value is still set on release_notes_block. For deprecation_eol: a deprecation was detected but the required end-of-life date is not derivable from the source. For effective_version: the PRD says a breaking change takes effect in a later release than the one the note is filed under and names none (release-note-types.md §6, rung 3), or the break is itself a deprecation whose end-of-life date is still open (rung 2). For prose: an unverifiable claim, or a breaking note whose PRD states no remediation — its Action plan carries the `<!-- TODO: action plan -->` marker.>
     settled_by_eol:     <effective_version only — true when the gap was raised by §6 rung 2, so the command's answer to the deprecation_eol gap settles it — a supplied date drops it, a left end-of-life marker leaves it unasked, and only "not a deprecation" asks it; omitted otherwise>
-    recommended_action: "ask user" | "mark TODO in draft" | "note in report"
+    recommended_action: "ask user"   # the only value: the command asks about every gap
     draft_phrasing:     <only for kind: acceptance-criteria — the draft's contradictory wording, verbatim>
     criteria_phrasing:  <only for kind: acceptance-criteria — the acceptance criterion, verbatim>
     criteria_location:  <only for kind: acceptance-criteria — the supplied artifact and criterion identifier or heading>
     prd_phrasing:       <only for kind: source-truth — intended wording supported by the PRD, never a draft error flagged by step 8a>
     source_phrasing:    <only for kind: source-truth — what the source code actually shows>
-    source_location:    <only for kind: source-truth — file:line the source_phrasing was verified against>
+    source_location:    <only for kind: source-truth — <slug>/<path in the repository>:<line> the source_phrasing was verified against, never a path in an export>
 ```
 
 The two discrepancy kinds have disjoint evidence fields. An `acceptance-criteria` gap needs no code evidence and never requests an implementation-gap report. A `source-truth` gap requires verified code evidence; where both kinds concern the same claim, its `prd_phrasing` uses the cited criterion rather than the contradictory draft.
 
-`status: PARTIAL` when at least one gap has `recommended_action: "ask user"`.
+`status: PARTIAL` when there is at least one gap.
 
 ## Status codes
 

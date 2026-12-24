@@ -11,13 +11,13 @@ Linux and does not use it. The scripts are found, never listed: each plugins/*/s
 a new script's self-test runs on macOS with no edit here. A name is a file's base name; one matching no script is a
 usage error, as is a selection that leaves none, so a renamed script cannot drop out of a selection unseen.
 
---check runs no test. It fails where a self-test, a shipped script's or one beside this file, makes a commit and nowhere
-switches git's automatic maintenance off. A recent git (2.56.1 was measured) leaves it running after the commit, the
-merge, the fetch or the push that started it, and for some milliseconds it holds objects/maintenance.lock: a test that
-deletes, copies or lists the repository then fails now and again, over a file that was there a moment ago (review-diff.py
-on macOS, 2026-12-24; lineage.py before it). maintenance.auto=false, given with -c or in the repository's configuration,
-keeps it from starting; a push starts it in the repository it reaches, which needs the setting too. The check finds the
-words, not each repository.
+--check runs no test. It fails where a self-test, a shipped script's, one in a file beside that script, or one beside
+this file, makes a commit and nowhere switches git's automatic maintenance off. A recent git (2.56.1 was measured)
+leaves it running after the commit, the merge, the fetch or the push that started it, and for some milliseconds it
+holds objects/maintenance.lock: a test that deletes, copies or lists the repository then fails now and again, over a
+file that was there a moment ago (review-diff.py on macOS, 2026-12-24; lineage.py before it). maintenance.auto=false,
+given with -c or in the repository's configuration, keeps it from starting; a push starts it in the repository it
+reaches, which needs the setting too. The check finds the words, not each repository.
 
 Each test's output is printed whole once it ends, under a line naming it, its time and its exit code. A test that passes
 its time limit is killed with everything it started, and one that exits 0 and prints nothing has tested nothing: both
@@ -75,8 +75,9 @@ def leaves_it_on(paths):
 
 
 def check():
-    """--check, over the scripts shipped() finds and every self-test beside this file."""
-    paths = sorted({c[1] for c in shipped().values()} | set(glob.glob(os.path.join(ROOT, "scripts", "selftests", "*selftest.*"))))
+    """--check, over the scripts shipped() finds, every self-test in a file beside one and every self-test beside this file."""
+    paths = sorted({c[1] for c in shipped().values()} | set(glob.glob(os.path.join(ROOT, "scripts", "selftests", "*selftest.*")))
+                   | set(glob.glob(os.path.join(ROOT, "plugins", "*", "scripts", "*selftest.*"))))
     found = leaves_it_on(paths)
     for path in found:
         print("run-shipped: %s makes a commit and leaves git's automatic maintenance on (maintenance.auto=false switches it off)" % os.path.relpath(path, ROOT))

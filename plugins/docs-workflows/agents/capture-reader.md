@@ -20,7 +20,7 @@ images:                               # your images, in number order
   - copy: <the absolute path of the run's copy, ending in /<name>>
     name: <nn>.<ext>                  # the image's number as its file name writes it, its extension lowercased
     hint: <the rest of the person's file name> | null
-not_read: [<number>…]                 # the capture's images no reader is handed
+not_read: [<number>…]                 # the folder's numbered images no reader is handed
 others: [<number>…]                   # images handed to another slice of this draft or check
 notes_path: <absolute path>           # check only: the run's copy of the person's notes.md
 ```
@@ -31,7 +31,7 @@ notes_path: <absolute path>           # check only: the run's copy of the person
 
 - **`images`** are yours to read, each by its `copy`, and none but they: at most 50, numbered as each `name` writes it, in rising order.
 - **`hint`** is the part of the person's file name after its number, or `null` where that name held a character outside a plain file name's. It is only a hint (*Method*, step 3), never a note.
-- **`not_read`** names the capture's images no reader is handed: an SVG, a file whose bytes are not the image its extension names, or one the run could not copy. They are not yours: you write nothing for them, in `notes` or in `unread`, and the person writes their lines.
+- **`not_read`** names the folder's numbered images no reader is handed: an SVG, a file whose bytes are not the image its extension names, or one the run could not copy. They are not yours: you write nothing for them, in `notes` or in `unread`, and any line for one is the person's to write.
 - **`others`** names the images handed to another dispatch of the same run, another slice. Where it is not empty, you see part of the capture alone (*Method*, step 6).
 - **`notes_path`**, in `check` alone, is the run's copy of the person's `notes.md`.
 
