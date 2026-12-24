@@ -22265,8 +22265,13 @@ def selftest(groups=None):
             sh.git("config", "user.email", "a@x")
             sh.git("config", "user.name", "a")
             here_branch(sh, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
+            sh.git("switch", "-q", "prd/ACME-1-x")
+            subprocess.run(["git", "-C", shallow, "commit", "-q", "--amend", "--no-edit"], check=True,  # the older of the two
+                           env=dict(os.environ, GIT_COMMITTER_DATE="2001-01-01T00:00:00Z"))
+            sh.git("switch", "-q", "main")
             got = loc(dict(env, SPECS_PATH=shallow), "--key", "ACME-1")
-            say("loc_shallow_order: a branch known to hold the folder by its own work is named before one that cannot be told",
+            say("loc_shallow_order: a branch known to hold the folder by its own work is named before a newer one that "
+                "cannot be told",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x"))
             for flt in ("blob:none", "tree:0"):
                 r, env = lworld("cut-" + flt[:4])
