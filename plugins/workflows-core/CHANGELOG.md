@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.138.0] — 2026-12-24
+
+With `product-workflows` 3.110.1; nothing breaks where one side lags. Known defects, batch K6: a teammate's open branch, and a renamed repository.
+
+### Changed
+
+- **A command asks `origin` for its branches before it asks you about an open one.** The question whether to continue on the open branch of the same document, or stop, read your clone's refs alone, so nobody was told of a branch a teammate had pushed: two people wrote one ARD or one specification, and the second push was refused. Now each command that hands a document off asks `origin` first, fetches the branches your clone lacks, and asks you about the one it finds. This costs one connection a run, 1.8 to 1.95 seconds over ssh to GitHub when measured, and two where your clone lacks a branch; a later gate of the same run then asks no more for a document no branch holds. A run that stands on the document's own branch already asks nothing.
+- **Where `origin` does not answer, the run says so and goes on** by what your clone holds. A branch `origin` has and that could not be fetched is named.
+- **Choosing to continue brings your branch up to `origin`'s**, by a fast-forward, where the branch in your clone is behind it, and says so: the question is about `origin`'s copy. Where each holds commits the other lacks, or the pull fails, the run stops there and names the merge, since the push at its end would be refused.
+
+### Fixed
+
+- **A pull request opened in a renamed or transferred repository is no longer reported as not opened.** GitHub prints its address under the new name, which the handoff took for another repository's. The handoff now asks `gh pr view` for that number in `origin`'s repository, and takes it for its own only where the branch and the commit are the ones it pushed. The same serves a host whose address carries a port. Where it cannot be confirmed, the line says that one may be open, so look before you open another.
+- `read-only-repos` §9 says how a read adds a git setting through the environment without dropping those you give git that way, and `architecture-promotion`'s read of a Mac's file names does so. A `safe.directory` set by a container or a CI runner was lost there.
+
+### Left
+
+- A run that stands on its own open branch is still not told that `origin`'s copy has moved on.
+
 ## [1.137.0] — 2026-12-24
 
 With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
