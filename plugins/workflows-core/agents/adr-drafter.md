@@ -1,6 +1,6 @@
 ---
 name: adr-drafter
-description: Writes the body of one scaffolded organisation ADR for /product-workflows:promote-decisions — Context opening with the Origin line that names the team records, Decision, Consequences and Glossary terms — from the team records it promotes or, for a superseding proposal, from the accepted ADR it would replace and the evidence against it. Edits only the one ADR file it is given, keeping the repository's template headings and frontmatter. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain).
+description: Writes the body of one scaffolded organisation ADR for /product-workflows:promote-decisions — Context opening with the Origin line that names the team records, Decision, Consequences, alternatives and Glossary terms — from the team records it promotes or, for a superseding proposal, from the accepted ADR it would replace and the evidence against it. Edits only the one ADR file it is given, keeping the repository's template headings and frontmatter. Model tier assigned by the caller (dispatch-pinned to the §2 Opus chain).
 tools: ["Read", "Glob", "Grep", "Edit"]
 ---
 
@@ -22,7 +22,7 @@ Write the body of one proposed organisation ADR from the team decisions it promo
 1. **Read `adr_path`.** Its frontmatter and headings are the repository's template. Keep both:
    - change no frontmatter key;
    - leave every placeholder the template keeps for a human (approver, consulted, informed) as it is;
-   - write under the headings the template already has.
+   - write under the headings the template already has, and change none but the `# ` title line: where that still holds the template's placeholders, put the frontmatter's id and title in their place, in the form the template gives them.
 2. **Context.** Where `records` is not empty, the first line is exactly:
 
    `Origin: team decisions <id>[, <id>…] — <specs_name>`
@@ -42,7 +42,9 @@ Write the body of one proposed organisation ADR from the team decisions it promo
 4. **Consequences.** Positive and negative, from **Prevents** and **Alternatives**, then the follow-ups:
    - for `superseding`: `<supersedes.id>` becomes superseded only when this ADR is accepted, and is not edited before then;
    - for a promotion: the team records stay as they are, and `/product-workflows:promote-decisions` records the outcome on them.
-5. **Glossary terms.** `None.` unless the decision introduces or redefines a term. Where it does, name the term, and add that it must be added to the repository's glossary in the same pull request.
+5. **Alternatives considered**, or whatever the template calls it, where it has such a heading: each alternative the records' **Alternatives** name, and why it lost.
+6. **Glossary terms.** `None.` unless the decision introduces or redefines a term. Where it does, name the term with its meaning, and say that it goes into the repository's glossary once this ADR is accepted, by `/product-workflows:apply-decisions` or by hand.
+7. **Read the file once more.** No placeholder of the template is left but those step 1 keeps for a human: under a heading the records say nothing for, write `None recorded.`
 
 Never write:
 - a link into the specs repository (it does not resolve from the architecture repository);
